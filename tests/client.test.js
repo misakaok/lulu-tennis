@@ -234,6 +234,153 @@ test('本机缓存：比赛只存一份（cache_matches_all），异步写；cac
   assert.strictEqual(c2.storage.cache_matches_all, undefined);
   assert.strictEqual(c2.storage.cache_players_full, undefined);
 });
+test('本机缓存分段：超上限拆段（头最后写、每段不超上限），拼回一致；缺段/stamp 不符当没缓存；回落变回数组并删旧段；超 6 段不缓存；老格式可读；清空与 forget 清理全部段', async () => {
+  const flush = async () => { await tick(); await tick(); await tick(); };
+  const partKeys = (st) => Object.keys(st).filter((k) => k === 'cache_matches_all' || k.startsWith('cache_matches_all@'));
+
+  // 造一批带中文昵称的比赛，验证 UTF-8 字节数估算与分段
+  const env = createEnv(); env.load(); seed(env);
+  env.coll('players').p_alice.name = '网球小艾';
+  env.coll('players').p_bob.name = '网球大博';
+  addMany(env, 40);
+
+  // 基准：上限足够大（不拆段）
+  const whole = client(env, 'alice');
+  await whole.db.fetchMatchesAll();
+  await flush();
+  assert.ok(Array.isArray(whole.storage.cache_matches_all), '未超上限时按老格式直接存数组');
+  assert.deepStrictEqual(partKeys(whole.storage), ['cache_matches_all']);
+  const expectedAll = whole.db.cachedMatchesAll();
+  const expectedOfficial = whole.db.cachedMatches();
+
+  // 1. 超过上限拆成多段（2～6 段）
+  const limit = 4000;
+  const c = client(env, 'alice');
+  c.db._setCachePartBytes(limit);
+  try {
+    await c.db.fetchMatchesAll();
+    // 异步写：还没落盘
+    assert.strictEqual(c.storage.cache_matches_all, undefined);
+    // 第 1 个 tick：分段 1..n-1 落盘，头还没写（头最后写）
+    await tick();
+    assert.ok(c.storage['cache_matches_all@1'], '分段先写入');
+    assert.strictEqual(c.storage.cache_matches_all, undefined, '头最后写，分段未全完前没有头');
+    // 第 2 个 tick：头落盘
+    await tick();
+    const head = c.storage.cache_matches_all;
+    assert.ok(head && !Array.isArray(head) && head.v === 2 && head.parts > 1 && head.parts <= 6 && head.stamp, '头格式正确');
+    assert.ok(Buffer.byteLength(JSON.stringify(head), 'utf8') <= limit, '头 JSON 字节数不超上限');
+    for (let i = 1; i < head.parts; i++) {
+      const seg = c.storage['cache_matches_all@' + i];
+      assert.ok(seg && seg.stamp === head.stamp && Array.isArray(seg.list), `第 ${i} 段存在且 stamp 一致`);
+      assert.ok(Buffer.byteLength(JSON.stringify(seg), 'utf8') <= limit, `第 ${i} 段 JSON 字节数不超上限`);
+    }
+    assert.deepStrictEqual(c.db.cachedMatchesAll(), expectedAll, '拼回来的全部比赛和不拆时完全一致');
+    assert.deepStrictEqual(c.db.cachedMatches(), expectedOfficial, 'cachedMatches 一致');
+    assert.deepStrictEqual(c.db.cachedMatchesOrNull(), expectedOfficial, 'cachedMatchesOrNull 一致');
+
+    // cachedMatches 照旧去掉待确认（pending）的比赛
+    const savedSeg1 = JSON.parse(JSON.stringify(c.storage['cache_matches_all@1']));
+    const pendingId = c.storage['cache_matches_all@1'].list[0]._id;
+    c.storage['cache_matches_all@1'].list[0].status = 'pending';
+    assert.strictEqual(c.db.cachedMatchesAll().length, expectedAll.length);
+    assert.strictEqual(c.db.cachedMatches().length, expectedOfficial.length - 1);
+    assert.ok(!c.db.cachedMatches().some((m) => m._id === pendingId), 'cachedMatches 去掉 pending');
+    assert.ok(!c.db.cachedMatchesOrNull().some((m) => m._id === pendingId), 'cachedMatchesOrNull 去掉 pending');
+    c.storage['cache_matches_all@1'] = savedSeg1;
+
+    // 2. 缺一段或 stamp 不一致：当没缓存
+    delete c.storage['cache_matches_all@1'];
+    assert.strictEqual(c.db.cachedMatchesOrNull(), null, '缺一段：cachedMatchesOrNull 返回 null');
+    assert.deepStrictEqual(c.db.cachedMatches(), [], '缺一段：cachedMatches 返回空数组');
+    assert.deepStrictEqual(c.db.cachedMatchesAll(), [], '缺一段：cachedMatchesAll 返回空数组');
+
+    c.storage['cache_matches_all@1'] = Object.assign({}, savedSeg1, { stamp: 'wrong-stamp' });
+    assert.strictEqual(c.db.cachedMatchesOrNull(), null, 'stamp 不一致：cachedMatchesOrNull 返回 null');
+    assert.deepStrictEqual(c.db.cachedMatches(), [], 'stamp 不一致：cachedMatches 返回空数组');
+    c.storage['cache_matches_all@1'] = savedSeg1;
+    assert.deepStrictEqual(c.db.cachedMatchesAll(), expectedAll, '恢复后正常可读');
+
+    // 3. 数据变少回到上限以内：变回普通数组，旧分段全部删掉
+    const envSmall = createEnv(); envSmall.load();
+    envSmall.members([['alice', 'Alice'], ['bob', 'Bob']]);
+    envSmall.put('matches', { _id: 'one', _openid: 'alice', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 1 }], date: '2026-11-28', createdAt: 1 });
+    const oldCall = global.wx.cloud.callFunction;
+    global.wx.cloud.callFunction = async ({ data }) => ({ result: await envSmall.call('alice', data.action, data) });
+    require(path.join(ROOT, 'utils/memo.js')).invalidate();
+    try {
+      await c.db.fetchMatchesAll();
+      await flush();
+    } finally { global.wx.cloud.callFunction = oldCall; }
+    assert.ok(Array.isArray(c.storage.cache_matches_all), '回到上限以内后变回普通数组');
+    assert.deepStrictEqual(partKeys(c.storage), ['cache_matches_all'], '旧分段被全部删掉');
+    assert.strictEqual(c.db.cachedMatchesAll().length, 1);
+
+    // 4. 老格式（cache_matches_all 直接是数组）照样能读
+    c.storage.cache_matches_all = [
+      { _id: 'old1', a: ['Alice'], b: ['Bob'], status: 'official', sets: [{ a: 4, b: 2 }], date: '2026-10-01' },
+      { _id: 'old2', a: ['Alice'], b: ['Bob'], status: 'pending', sets: [{ a: 4, b: 0 }], date: '2026-10-02' },
+    ];
+    assert.strictEqual(c.db.cachedMatchesAll().length, 2, '老格式全部比赛可读');
+    assert.deepStrictEqual(c.db.cachedMatches().map((m) => m._id), ['old1'], '老格式去掉 pending');
+    assert.deepStrictEqual(c.db.cachedMatchesOrNull().map((m) => m._id), ['old1'], '老格式 cachedMatchesOrNull 正常');
+
+    // 5. 段数超过 6：不缓存（头和所有分段都清空）
+    c.storage['cache_matches_all@1'] = { stamp: 'stale', list: [] };
+    c.db._setCachePartBytes(1000); // 60+ 场比赛远超 6KB → 超过 6 段
+    require(path.join(ROOT, 'utils/memo.js')).invalidate();
+    await c.db.fetchMatchesAll();
+    await flush();
+    assert.deepStrictEqual(partKeys(c.storage), [], '超过 6 段不缓存，头和旧分段全部删掉');
+    assert.strictEqual(c.db.cachedMatchesOrNull(), null);
+  } finally { c.db._setCachePartBytes(); }
+
+  // 6. 写的过程中 forget()：写完后头和分段都被删掉（测试分段写入中、头写入中两个时机）
+  const c2 = client(env, 'alice');
+  c2.db._setCachePartBytes(limit);
+  try {
+    await c2.db.fetchMatchesAll();
+    c2.db.forget(); // 第 1～n-1 段还没落盘时清空
+    await flush();
+    assert.deepStrictEqual(partKeys(c2.storage), [], '分段未落盘时 forget：头和分段都删掉');
+
+    await c2.db.fetchMatchesAll();
+    await tick(); // 分段已落盘，头刚发出还没落盘
+    assert.ok(c2.storage['cache_matches_all@1']);
+    c2.db.forget();
+    await flush();
+    assert.deepStrictEqual(partKeys(c2.storage), [], '头未落盘时 forget：头和分段都删掉');
+  } finally { c2.db._setCachePartBytes(); }
+
+  // 7. 某一段写失败：删掉头和全部分段
+  const c3 = client(env, 'alice');
+  c3.db._setCachePartBytes(limit);
+  const realWarn = console.warn;
+  let warned = 0;
+  console.warn = () => { warned++; };
+  try {
+    const origSet = global.wx.setStorage;
+    global.wx.setStorage = function (o) {
+      if (o.key === 'cache_matches_all@1') { setTimeout(() => { if (o.fail) o.fail({ errMsg: 'setStorage:fail exceed max size' }); }, 0); return; }
+      return origSet.call(this, o);
+    };
+    await c3.db.fetchMatchesAll();
+    await flush();
+    assert.deepStrictEqual(partKeys(c3.storage), [], '某一段写失败：头和所有分段都删掉');
+    assert.ok(warned > 0, '写失败时控制台有警告');
+  } finally { console.warn = realWarn; c3.db._setCachePartBytes(); }
+
+  // 8. clearProtected 之后头和分段都没有
+  const c4 = client(env, 'alice');
+  c4.db._setCachePartBytes(limit);
+  try {
+    await c4.db.fetchMatchesAll();
+    await flush();
+    assert.ok(partKeys(c4.storage).length > 1, '清空前有头和分段');
+    require(path.join(ROOT, 'utils/member.js')).clearProtected();
+    assert.deepStrictEqual(partKeys(c4.storage), [], 'clearProtected 后头和分段都没有');
+  } finally { c4.db._setCachePartBytes(); }
+});
 test('共享数据只读：各页面用到的统计、等级、亮点、生涯、活动进度计算都不会改动它', async () => {
   const env = createEnv(); env.load(); seed(env);
   const c = client(env, 'alice');

@@ -38,6 +38,166 @@ function cacheSetLater(k, v) {
   } catch (e) { drop(); }
 }
 
+// 大数组本机缓存（2026-11-29）：微信本机存储单个 key 上限 1MB、总量 10MB，全部战绩约 1400 场就会超过 1MB
+// 导致整份写入失败、缓存被清掉。超过约 900KB 时按条目顺序拆成多段存（k@1…k@(n-1) 和头 k）：
+// - 先写第 1～n-1 段，第 0 段（头）最后写，写完前不会暴露半截新数据
+// - 头和各段带同一个 stamp，防正在覆盖或中途失败时读到半新半旧的数据（缺一段或 stamp 不一致就当没缓存）
+// - 超过 6 段（约 5.4MB，给其他缓存留足 10MB 总量空间）或单条本身超上限就不缓存，删掉头和全部分段
+// - 整份不超过上限时仍直接存数组（兼容老格式），并删掉以前留下的旧分段
+const DEFAULT_CACHE_PART_BYTES = 900 * 1024;
+let CACHE_PART_BYTES = DEFAULT_CACHE_PART_BYTES;
+const CACHE_MAX_PARTS = 6;
+const _setCachePartBytes = (n) => { CACHE_PART_BYTES = n > 0 ? n : DEFAULT_CACHE_PART_BYTES; };
+// 估算字符串按 UTF-8 编码后的字节数（中文按 3 字节，不依赖 TextEncoder，兼容老版本基础库）
+function utf8Bytes(s) {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length && s.charCodeAt(i + 1) >= 0xDC00 && s.charCodeAt(i + 1) <= 0xDFFF) { n += 4; i++; }
+    else n += 3;
+  }
+  return n;
+}
+function bigDropParts(k, from) {
+  for (let i = from; i < CACHE_MAX_PARTS; i++) { try { wx.removeStorageSync(k + '@' + i); } catch (e) {} }
+}
+function bigDropAll(k) {
+  try { wx.removeStorageSync(k); } catch (e) {}
+  bigDropParts(k, 1);
+}
+let bigSeq = 0;
+const bigState = {};
+function bigSetLater(k, list) {
+  const seq = ++bigSeq;
+  if (!Array.isArray(list)) { bigState[k] = { seq, dropped: true }; bigDropAll(k); return; }
+  const limit = CACHE_PART_BYTES;
+  const fullBytes = utf8Bytes(JSON.stringify(list));
+  // 整份没超上限：仍按老格式直接存数组，并清理以前可能留下的分段
+  if (fullBytes <= limit) {
+    bigState[k] = { seq, dropped: false };
+    if (typeof wx.setStorage !== 'function') {
+      try { wx.setStorageSync(k, list); bigDropParts(k, 1); } catch (e) {
+        console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e);
+        bigDropAll(k);
+      }
+      return;
+    }
+    const started = generation;
+    try {
+      wx.setStorage({
+        key: k, data: list,
+        success: () => {
+          const curState = bigState[k];
+          if (curState && curState.seq !== seq) { if (curState.dropped) bigDropAll(k); return; }
+          if (started !== generation) { bigDropAll(k); return; }
+          bigDropParts(k, 1);
+        },
+        fail: (e) => {
+          console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e);
+          const curState = bigState[k];
+          if (!curState || curState.seq === seq || curState.dropped) bigDropAll(k);
+        },
+      });
+    } catch (e) { bigDropAll(k); }
+    return;
+  }
+  // 超过上限：逐条按字节数切段，含外层包装字节，保证每段 JSON 不超上限
+  const stamp = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  const headWrap = utf8Bytes(JSON.stringify({ v: 2, parts: CACHE_MAX_PARTS, stamp, list: [] }));
+  const partWrap = utf8Bytes(JSON.stringify({ stamp, list: [] }));
+  const chunks = [];
+  let cur = [], curBytes = headWrap;
+  for (let i = 0; i < list.length; i++) {
+    const item = list[i];
+    const itemBytes = utf8Bytes(JSON.stringify(item));
+    const addBytes = cur.length ? itemBytes + 1 : itemBytes;
+    if (curBytes + addBytes > limit) {
+      if (!cur.length) { bigState[k] = { seq, dropped: true }; bigDropAll(k); return; } // 单条本身超上限：放弃缓存
+      chunks.push(cur);
+      if (chunks.length >= CACHE_MAX_PARTS || partWrap + itemBytes > limit) {
+        bigState[k] = { seq, dropped: true }; bigDropAll(k); return; // 超过 6 段或单条超上限：不缓存
+      }
+      cur = [item];
+      curBytes = partWrap + itemBytes;
+    } else {
+      cur.push(item);
+      curBytes += addBytes;
+    }
+  }
+  if (cur.length) chunks.push(cur);
+  if (chunks.length > CACHE_MAX_PARTS) { bigState[k] = { seq, dropped: true }; bigDropAll(k); return; }
+  bigState[k] = { seq, dropped: false };
+  const headData = { v: 2, parts: chunks.length, stamp, list: chunks[0] };
+  if (typeof wx.setStorage !== 'function') {
+    try {
+      for (let i = 1; i < chunks.length; i++) wx.setStorageSync(k + '@' + i, { stamp, list: chunks[i] });
+      wx.setStorageSync(k, headData); // 头最后写
+      bigDropParts(k, chunks.length);
+    } catch (e) {
+      console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e);
+      bigDropAll(k);
+    }
+    return;
+  }
+  const started = generation;
+  let failed = false, left = chunks.length - 1;
+  const superseded = () => bigState[k] && bigState[k].seq !== seq;
+  const onFail = (key, e) => {
+    if (!failed) {
+      failed = true;
+      console.warn('[缓存] 写入本机缓存失败，已清除这一项：', key, (e && (e.errMsg || e.message)) || e);
+    }
+    if (!superseded() || bigState[k].dropped) bigDropAll(k);
+  };
+  const writeHead = () => {
+    if (superseded()) { if (bigState[k].dropped) bigDropAll(k); return; }
+    if (failed || started !== generation) { bigDropAll(k); return; }
+    try {
+      wx.setStorage({
+        key: k, data: headData,
+        success: () => {
+          if (superseded()) { if (bigState[k].dropped) bigDropAll(k); return; }
+          if (failed || started !== generation) { bigDropAll(k); return; }
+          bigDropParts(k, chunks.length);
+        },
+        fail: (e) => onFail(k, e),
+      });
+    } catch (e) { onFail(k, e); }
+  };
+  // 先写第 1～n-1 段，全部成功后再写第 0 段（头）
+  for (let i = 1; i < chunks.length; i++) {
+    const pk = k + '@' + i, pd = { stamp, list: chunks[i] };
+    try {
+      wx.setStorage({
+        key: pk, data: pd,
+        success: () => {
+          if (superseded()) { if (bigState[k].dropped) bigDropAll(k); return; }
+          if (failed || started !== generation) { bigDropAll(k); return; }
+          if (--left === 0) writeHead();
+        },
+        fail: (e) => onFail(pk, e),
+      });
+    } catch (e) { onFail(pk, e); break; }
+  }
+}
+function bigGet(k, d) {
+  const head = cacheGet(k, null);
+  if (!head) return d;
+  if (Array.isArray(head)) return head; // 老格式：直接存数组
+  if (typeof head !== 'object' || head.v !== 2 || !head.stamp || !Array.isArray(head.list)) return d;
+  const parts = head.parts;
+  if (!Number.isInteger(parts) || parts < 2 || parts > CACHE_MAX_PARTS) return d;
+  const out = head.list.slice();
+  for (let i = 1; i < parts; i++) {
+    const seg = cacheGet(k + '@' + i, null);
+    if (!seg || typeof seg !== 'object' || seg.stamp !== head.stamp || !Array.isArray(seg.list)) return d;
+    for (let j = 0; j < seg.list.length; j++) out.push(seg.list[j]);
+  }
+  return out;
+}
+
 // 循环分页取全部。每页 100 条（数据网关单次上限），每页都是一次云函数调用，页越大调用次数越少
 // 不先查总数：读到不满一页就是最后一页（不到 100 条的集合只要 1 次调用）
 // 结果按「集合 + 条件 + 排序」在内存里缓存 60 秒，并合并同时发起的相同请求（见 utils/memo.js）
@@ -185,7 +345,7 @@ const matchLists = () => derived('matches', loadMatches, ({ tagged, players }) =
   const official = ID.normalizeMatches(dedupe(tagged.filter((m) => m.status === 'official')).map(publicMatch), players);
   const pending = ID.normalizeMatches(tagged.filter((m) => m.status === 'pending').map(publicMatch), players);
   const all = official.concat(pending).sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || (tsOf(y) - tsOf(x)));
-  cacheSetLater('cache_matches_all', all);
+  bigSetLater('cache_matches_all', all);
   try { wx.removeStorageSync('cache_matches'); } catch (e) {} // 以前单独存的正式战绩（和 all 重复）
   return { official, all };
 }, true);
@@ -196,10 +356,10 @@ const fetchMatchesAll = () => matchLists().then((r) => memo.clone(r.all));
 // 页面可以直接比较引用（===）判断要不要重算，不用把全部数据序列化一遍
 const matchesShared = () => matchLists().then((r) => r.official);
 const matchesAllShared = () => matchLists().then((r) => r.all);
-const cachedMatchesAll = () => cacheGet('cache_matches_all', []).map(publicMatch);
-const cachedMatches = () => cacheGet('cache_matches_all', []).filter((m) => m.status !== 'pending').map(publicMatch);
+const cachedMatchesAll = () => bigGet('cache_matches_all', []).map(publicMatch);
+const cachedMatches = () => bigGet('cache_matches_all', []).filter((m) => m.status !== 'pending').map(publicMatch);
 // 同上，但本机还没有缓存（第一次打开、24 小时没确认过身份）时返回 null：用来区分「确实没有比赛」和「还不知道」
-const cachedMatchesOrNull = () => { const a = cacheGet('cache_matches_all', null); return a ? a.filter((m) => m.status !== 'pending').map(publicMatch) : null; };
+const cachedMatchesOrNull = () => { const a = bigGet('cache_matches_all', null); return a ? a.filter((m) => m.status !== 'pending').map(publicMatch) : null; };
 
 function addMatch(data) {
   return db().collection('matches').add({ data: Object.assign({}, data, { createdAt: db().serverDate() }) });
@@ -485,4 +645,5 @@ module.exports = {
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
   fetchDraws, cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,
+  _setCachePartBytes,
 };
