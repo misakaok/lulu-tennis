@@ -2,8 +2,8 @@
   <!-- 顶部不放「战绩」大标题和「本月 N 场 · 共 N 场 · N 位球员」（2026-11-25 用户要求去掉；底部标签栏已写着「战绩」） -->
   <!-- 我的战绩卡（每页唯一的渐变块）；没有账号或还没比赛时显示全部比赛的统计 -->
   <!-- 背景：俯拍球网横在卡片底边，网球停在网带上（images/bg-mine.jpg） -->
-  <!-- 高光只在这张卡第一次出现时扫一次（和「我的」页一样），切 tab 回来不再扫（2026-11-25 用户嫌闪） -->
-  <view wx:if="{{me}}" class="mine bg-host ani-sheen">
+  <!-- 高光只在这张卡第一次出现时扫一次（和「我的」页一样），切 tab 回来不再扫（2026-11-25 用户嫌闪）；安卓 / 鸿蒙不扫 -->
+  <view wx:if="{{me}}" class="mine bg-host {{sheen ? 'ani-sheen' : ''}}">
     <image class="bg-img" src="/images/bg-mine.jpg" mode="aspectFill" />
     <view class="mine-h">
       <pl-av class="mine-av" uid="{{me.uid}}" name="{{me.name}}" />

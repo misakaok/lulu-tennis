@@ -105,4 +105,18 @@ function enter(ctx) {
 const onceSeen = {};
 function once(key) { if (onceSeen[key]) return false; onceSeen[key] = true; return true; }
 
-module.exports = { roll, stop, leave, enter, once, rollText, covered, MS, LEAVE_MS, ease };
+// 安卓 / 鸿蒙内核上高光扫过毛玻璃块每帧重算模糊会卡一下（2026-11-29 用户真机发现），iPhone 照旧扫
+let _sheenOk;
+function sheenOk() {
+  if (_sheenOk !== undefined) return _sheenOk;
+  try {
+    if (typeof wx === 'undefined') return (_sheenOk = true);
+    const info = typeof wx.getDeviceInfo === 'function' ? wx.getDeviceInfo()
+      : (typeof wx.getSystemInfoSync === 'function' ? wx.getSystemInfoSync() : null);
+    const p = String((info && info.platform) || '').toLowerCase();
+    _sheenOk = p !== 'android' && p !== 'ohos';
+  } catch (e) { _sheenOk = true; }
+  return _sheenOk;
+}
+
+module.exports = { roll, stop, leave, enter, once, sheenOk, rollText, covered, MS, LEAVE_MS, ease };

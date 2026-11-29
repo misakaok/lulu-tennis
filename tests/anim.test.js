@@ -109,9 +109,9 @@ test('页面接入：战绩、排行的入场动画类都随 play 切换，并�
     const base = path.join(__dirname, '..', 'pages', n, n);
     const wxml = fs.readFileSync(base + '.wxml', 'utf8'), js = fs.readFileSync(base + '.js', 'utf8');
     // 入场动画类（含弹出、柱子升起、高光）都只能写成 play ? 'ani-xx' : …，切 tab 回来才能重播
-    // 高光例外：战绩页「我的战绩」卡的高光只在第一次出现时扫一次（固定类），切 tab 回来不再扫
+    // 高光例外：战绩页「我的战绩」卡的高光只在第一次出现时扫一次（安卓 / 鸿蒙不扫，sheen ? 'ani-sheen' : ''），切 tab 回来不再扫
     const ANI = /'ani-(in|grow-[xy]|pop|score|sheen)'\s*:\s*''|class="[^"]*\bani-(in|grow-[xy]|pop|score)\b[^{"]*"/;
-    assert.ok(!ANI.test(wxml.replace(/play \? 'ani-(in|grow-[xy]|pop|score|sheen)'/g, '')), n + ' 有不随 play 切换的动画类');
+    assert.ok(!ANI.test(wxml.replace(/sheen \? 'ani-sheen' : ''/g, '').replace(/play \? 'ani-(in|grow-[xy]|pop|score|sheen)'/g, '')), n + ' 有不随 play 切换的动画类');
     (wxml.match(/play \? 'ani-[a-z-]+' : '[a-z-]*'/g) || []).forEach((x) => {
       const [, on, off] = x.match(/'(ani-[a-z-]+)' : '([a-z-]*)'/);
       const want = { 'ani-in': 'ani-wait', 'ani-grow-x': 'ani-wait-x', 'ani-grow-y': 'ani-wait-y', 'ani-pop': 'ani-wait-pop', 'ani-sheen': '' }[on];
@@ -120,7 +120,7 @@ test('页面接入：战绩、排行的入场动画类都随 play 切换，并�
     assert.ok(/onHide\(\)\s*\{\s*Anim\.leave\(this\)/.test(js) && /Anim\.enter\(this\)/.test(js), n + ' 没有接入 leave / enter');
   });
   const idx = fs.readFileSync(path.join(__dirname, '..', 'pages', 'index', 'index.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{me\}\}" class="mine bg-host ani-sheen"/.test(idx), '「我的战绩」卡高光只扫一次，不随 play 重播');
+  assert.ok(/wx:if="\{\{me\}\}" class="mine bg-host \{\{sheen \? 'ani-sheen' : ''\}\}"/.test(idx), '「我的战绩」卡高光只扫一次、不随 play 重播，安卓不扫');
   // 比赛卡片列表不做入场动画也不做按下缩放回弹（2026-11-25 用户要求取消）
   assert.ok(/class="mc win-\{\{item\.winner\}\}" data-id/.test(idx) && !/class="mc [^"]*"[^>]*hover-class="tap-on"/.test(idx), '战绩页比赛卡片不要入场动画和按下缩放');
   // 排行榜表格（名次行、胜率条）也不做动画（2026-11-25 用户要求取消），领奖台照旧
@@ -314,7 +314,7 @@ test('战绩页背景与记分牌（2026-11-25）：顶部淡紫柔幕、我的�
   assert.ok(/position: relative; z-index: 0;/.test(rule('.page')));
   assert.ok(/pointer-events: none; z-index: -1;/.test(rule('.page::before')) && /#A3A3CB 0%/.test(rule('.page::before')));
   // 我的战绩卡：::before 铺满整卡（z 0），内容 z 1；背景图仍是第一个子元素；::after 留给高光
-  assert.ok(/<view wx:if="\{\{me\}\}" class="mine bg-host ani-sheen"[^>]*>\s*<image class="bg-img"/.test(xml));
+  assert.ok(/<view wx:if="\{\{me\}\}" class="mine bg-host \{\{sheen \? 'ani-sheen' : ''\}\}"[^>]*>\s*<image class="bg-img"/.test(xml));
   assert.ok(/bottom: 0;[^}]*z-index: 0;/.test(rule('.mine::before')) && !/\.mine::after/.test(css));
   assert.ok(/\n\.mine-h, \.mine-stats, \.mine-form \{ position: relative; z-index: 1; \}/.test(css));
   // 比赛卡：俯视横向网球场底纹（SVG 矢量线，无圆圈、无图片），在最底层；双方和比分在上面；卡片不加入场动画
@@ -331,6 +331,43 @@ test('战绩页背景与记分牌（2026-11-25）：顶部淡紫柔幕、我的�
   assert.ok(/class="mc win-\{\{item\.winner\}\}" data-id/.test(xml) && !/class="mc [^"]*ani-/.test(xml) && !/class="mc [^"]*"[^>]*hover-class="tap-on"/.test(xml));
   const cards = xml.slice(xml.indexOf('<view class="date">'));
   assert.ok(!/<image /.test(cards.slice(0, cards.indexOf('class="fabs"'))), '比赛卡里不放图片');
+});
+
+test('sheenOk：安卓 / 鸿蒙不扫高光，iPhone 与其他平台照旧；结果只算一次；三张带毛玻璃的紫色头卡已接入', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const modPath = require.resolve('../utils/anim');
+  const prevCache = require.cache[modPath];
+  const had = Object.prototype.hasOwnProperty.call(global, 'wx'), old = global.wx;
+  const fresh = () => { delete require.cache[modPath]; return require('../utils/anim'); };
+  try {
+    delete global.wx;
+    assert.strictEqual(fresh().sheenOk(), true, '没有 wx 时为 true');
+    [['android', false], ['ohos', false], ['ios', true], ['devtools', true]].forEach(([platform, want]) => {
+      let calls = 0;
+      global.wx = { getDeviceInfo: () => { calls++; return { platform }; } };
+      const a = fresh();
+      assert.strictEqual(a.sheenOk(), want, platform);
+      assert.strictEqual(a.sheenOk(), want, platform + ' 复用缓存');
+      assert.strictEqual(calls, 1, platform + ' 只算一次');
+    });
+    // 没有 getDeviceInfo 时退回 getSystemInfoSync
+    global.wx = { getSystemInfoSync: () => ({ platform: 'android' }) };
+    assert.strictEqual(fresh().sheenOk(), false, '退回 getSystemInfoSync：android');
+    global.wx = { getSystemInfoSync: () => ({ platform: 'ios' }) };
+    assert.strictEqual(fresh().sheenOk(), true, '退回 getSystemInfoSync：ios');
+    // getDeviceInfo 抛错返回 true
+    global.wx = { getDeviceInfo() { throw new Error('不支持'); } };
+    assert.strictEqual(fresh().sheenOk(), true, 'getDeviceInfo 抛错返回 true');
+  } finally {
+    if (had) global.wx = old; else delete global.wx;
+    if (prevCache) require.cache[modPath] = prevCache; else delete require.cache[modPath];
+  }
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.ok(/class="pcard bg-host \{\{sheen \? 'ani-sheen' : ''\}\} \{\{view\.profile \? '' : 'pcard-empty'\}\}"/.test(read('components/player-home/player-home.wxml')), '球员卡 wxml 按 sheen 控制 ani-sheen');
+  assert.ok(/data:\s*\{[^{}]*\bsheen:\s*Anim\.sheenOk\(\)/.test(read('components/player-home/player-home.js')), 'player-home.js data 里有 sheen: Anim.sheenOk()');
+  assert.ok(/data:\s*\{[^{}]*\bsheen:\s*Anim\.sheenOk\(\)/.test(read('pages/index/index.js')), 'index.js data 里有 sheen: Anim.sheenOk()');
+  assert.ok(/Anim\.sheenOk\(\)\s*&&\s*Anim\.once\('match-hero'\)/.test(read('pkg-manage/match/match.js')), 'match.js 里 Anim.once(match-hero) 前有 Anim.sheenOk() 条件');
 });
 
 module.exports = T;

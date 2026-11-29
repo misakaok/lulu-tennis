@@ -81,7 +81,7 @@ Page({
   data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, previewSocial: false, changes: [], tags: [], why: null, whyOpen: false, sheen: false },
   onLoad(o) {
     this.id = o.id;
-    this.sheen = Anim.once('match-hero'); // 记分牌的高光一次启动只扫一次：每点开一场都扫一道太闪（2026-11-25 用户要求）
+    this.sheen = Anim.sheenOk() && Anim.once('match-hero'); // 记分牌的高光一次启动只扫一次：每点开一场都扫一道太闪（2026-11-25 用户要求）；安卓 / 鸿蒙不扫
     this.preview();
     if (this.sheen) this.setData({ sheen: true });
     this.load();

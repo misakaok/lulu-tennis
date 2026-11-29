@@ -1,5 +1,5 @@
 <!-- 球员卡（卡面不写标题）：头像 / 首字圆、昵称、比赛等级最突出；下方排名、场数、胜率。全部由正式战绩自动计算，只在小程序里展示 -->
-<view class="pcard bg-host ani-sheen {{view.profile ? '' : 'pcard-empty'}}">
+<view class="pcard bg-host {{sheen ? 'ani-sheen' : ''}} {{view.profile ? '' : 'pcard-empty'}}">
   <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
   <view class="court"><view class="c-line l1"></view><view class="c-line l2"></view><view class="c-line l3"></view></view>
 
