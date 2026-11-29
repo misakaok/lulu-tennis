@@ -109,6 +109,18 @@
 
 .hint { text-align: center; font-size: 21rpx; color: #84849E; margin-top: 12rpx; }
 
+/* 三四名独立区块：紧接单淘汰对阵表下方，复用 .match / .pl / .gms */
+.third-sec { margin: 18rpx 6rpx 6rpx; }
+.third-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
+.third-title {
+  font-size: 22rpx; font-weight: 800; color: #6E6EA3; letter-spacing: 1rpx;
+  background: #EFEFF8; border-radius: 14rpx; padding: 8rpx 20rpx;
+}
+.third-sub { font-size: 21rpx; color: #84849E; }
+.rtag { flex: none; margin-left: 8rpx; font-size: 18rpx; font-weight: 700; border-radius: 8rpx; padding: 2rpx 10rpx; }
+.rtag.r3 { color: #2E3600; background: #C9E33A; }
+.rtag.r4 { color: #70708C; background: #EFEFF8; }
+
 /* 分组循环：积分榜 + 轮次分节白卡比分条 */
 .group {
   background: #fff; border-radius: 30rpx; padding: 24rpx 24rpx 22rpx; margin-bottom: 22rpx;

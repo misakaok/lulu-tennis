@@ -1047,6 +1047,9 @@ async function manageDraw(drawId, uid) {
   return { d, owner, asAdmin: !owner };
 }
 
+// 新生成的对阵是否带三四名（2026-11-29 用户要求）：单淘汰和循环＋淘汰，只要淘汰阶段有 4 强那一轮（签数 >= 4）
+const hasThirdPlace = (settings, s) => E.hasKo(settings) && E.koSize(settings) >= 4 && (!s.lines || s.lines.length >= 4);
+
 // 创建球友活动：只有设置（开放报名），或连同签表一起（直接生成）
 async function createDraw({ draw }, uid) {
   const p = plainObj(draw) ? draw : {};
@@ -1068,8 +1071,10 @@ async function createDraw({ draw }, uid) {
   doc.title = title;
   doc.place = pl.place;
   if (Array.isArray(p.entrants) && settings.mode === 'rotation') deny('四人轮换双打要先开放报名，满 4 人后再生成对阵');
-  if (Array.isArray(p.entrants)) Object.assign(doc, await cleanStructure('', settings, p, uid), { status: 'drawn' });
-  else doc.status = 'signup';
+  if (Array.isArray(p.entrants)) {
+    const s = await cleanStructure('', settings, p, uid);
+    Object.assign(doc, s, { status: 'drawn', thirdPlace: hasThirdPlace(settings, s) });
+  } else doc.status = 'signup';
   const r = await db.collection('draws').add({ data: Object.assign(doc, { _openid: uid, createdAt: db.serverDate() }) });
   return { id: r._id, placeDropped: !!pl.placeDropped };
 }
@@ -1102,7 +1107,7 @@ async function generateDraw({ drawId, draw, manual }, uid) {
   }
   const settings = cleanSettings(d);
   const s = await cleanStructure(drawId, settings, p, uid, manualDraw ? d.uidOf || {} : {});
-  const data = Object.assign({}, s, { status: 'drawn', results: _.set({}), teams: _.set(s.teams), avatars: _.set(s.avatars), uidOf: _.set(s.uidOf), drawVersion: (d.drawVersion || 0) + 1 });
+  const data = Object.assign({}, s, { status: 'drawn', thirdPlace: hasThirdPlace(settings, s), results: _.set({}), teams: _.set(s.teams), avatars: _.set(s.avatars), uidOf: _.set(s.uidOf), drawVersion: (d.drawVersion || 0) + 1 });
   if (!manualDraw || d.status === 'signup') data.slots = _.set({});
   if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); } // 四人轮换：没有签位和分组
   await db.runTransaction(async (tx) => {

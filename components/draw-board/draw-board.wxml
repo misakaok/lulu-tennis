@@ -122,5 +122,42 @@
       </view>
     </view>
   </scroll-view>
+  <!-- 三四名：4 强两场负者对阵，样式与点击行为和上面对阵卡一致 -->
+  <view wx:if="{{third}}" class="third-sec">
+    <view class="third-head">
+      <text class="third-title">三四名</text>
+      <text wx:if="{{third.done}}" class="third-sub">已决出第 3、4 名</text>
+      <text wx:elif="{{third.ready}}" class="third-sub">{{editable ? '点击录入比分' : '待赛'}}</text>
+      <text wx:else class="third-sub">4 强两场负者对阵</text>
+    </view>
+    <view class="match {{editable ? 'tappable' : ''}} {{third.ready && !third.done ? 'pending' : ''}}" hover-class="{{editable ? 'tap-row-on' : ''}}" bindtap="tapThird">
+      <view class="pl {{third.a.win ? 'win' : ''}} {{third.a.lose ? 'lose' : ''}} {{third.a.mine ? 'mine' : ''}}">
+        <view wx:if="{{third.a.avs.length}}" class="pl-avs">
+          <pl-av wx:for="{{third.a.avs}}" wx:key="name" wx:for-item="av" wx:for-index="ai" class="pl-av {{third.a.avs.length > 1 ? 'sm' : ''}} {{ai ? 'ov' : ''}}" uid="{{av.uid}}" name="{{av.name}}" />
+        </view>
+        <text wx:if="{{third.a.seed}}" class="seed num">{{third.a.seed}}</text>
+        <text class="nm {{third.a.tbd ? 'tbd' : ''}}">{{third.a.tbd ? '待定' : third.a.name}}</text>
+        <text wx:if="{{third.a.rankTag}}" class="rtag {{third.a.win ? 'r3' : 'r4'}}">{{third.a.rankTag}}</text>
+        <text wx:if="{{third.a.tag}}" class="otag {{third.a.win ? 'w' : ''}}">{{third.a.tag}}</text>
+        <view wx:if="{{third.hasSets}}" class="gms">
+          <view wx:for="{{third.a.setCols}}" wx:key="index" wx:for-item="sc" class="gm-c num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="gm-tb">{{sc.tb}}</text></view>
+        </view>
+        <text wx:elif="{{third.a.win && !third.a.tag}}" class="tick">✓</text>
+      </view>
+      <view class="pl {{third.b.win ? 'win' : ''}} {{third.b.lose ? 'lose' : ''}} {{third.b.mine ? 'mine' : ''}}">
+        <view wx:if="{{third.b.avs.length}}" class="pl-avs">
+          <pl-av wx:for="{{third.b.avs}}" wx:key="name" wx:for-item="av" wx:for-index="ai" class="pl-av {{third.b.avs.length > 1 ? 'sm' : ''}} {{ai ? 'ov' : ''}}" uid="{{av.uid}}" name="{{av.name}}" />
+        </view>
+        <text wx:if="{{third.b.seed}}" class="seed num">{{third.b.seed}}</text>
+        <text class="nm {{third.b.tbd ? 'tbd' : ''}}">{{third.b.tbd ? '待定' : third.b.name}}</text>
+        <text wx:if="{{third.b.rankTag}}" class="rtag {{third.b.win ? 'r3' : 'r4'}}">{{third.b.rankTag}}</text>
+        <text wx:if="{{third.b.tag}}" class="otag {{third.b.win ? 'w' : ''}}">{{third.b.tag}}</text>
+        <view wx:if="{{third.hasSets}}" class="gms">
+          <view wx:for="{{third.b.setCols}}" wx:key="index" wx:for-item="sc" class="gm-c num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="gm-tb">{{sc.tb}}</text></view>
+        </view>
+        <text wx:elif="{{third.b.win && !third.b.tag}}" class="tick">✓</text>
+      </view>
+    </view>
+  </view>
   <view class="hint">左右滑动或点上方轮次定位{{editable ? ' · 点击对阵录入比分' : ''}}</view>
 </view>

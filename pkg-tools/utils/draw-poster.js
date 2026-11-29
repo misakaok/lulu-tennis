@@ -70,7 +70,7 @@ function buildModel(draw, matches, opts) {
   const isRot = E.isRotation(d);
   const progress = E.progressOf(d, ms);
   const ended = !!d.endedAt;
-  const allDone = progress.total > 0 && (!!progress.champion || progress.done === progress.total);
+  const allDone = progress.total > 0 && ((!!progress.champion && !progress.thirdPending) || progress.done === progress.total);
 
   const slotsMap = Object.create(null);
   E.scheduleOf(d, ms).forEach((item) => {
@@ -102,6 +102,7 @@ function buildModel(draw, matches, opts) {
   let runnerUp = '';
   let groups = [];
   let rounds = [];
+  let third = null;
   let rotRounds = [];
 
   if (isRot) {
@@ -159,36 +160,44 @@ function buildModel(draw, matches, opts) {
     }
     if (E.hasKo(d)) {
       const v = d.mode === 'groups_ko' ? E.knockoutFor(d, ms, rawGroups) : E.bracketFor(d, ms);
-      rounds = (v.rounds || []).map((rd) => {
-        const items = (rd.matches || []).map((m, mi) => {
-          const aName = m.a.bye ? '轮空' : (m.a.name ? ent(m.a.name) : (m.a.label || '待定'));
-          const bName = m.b.bye ? '轮空' : (m.b.name ? ent(m.b.name) : (m.b.label || '待定'));
-          const tagOf = (x) => {
-            if (m.auto && x.win) return '轮空';
-            if (m.outcome === 'walkover') return x.win ? '弃权胜' : x.lose ? '弃权' : '';
-            if (m.outcome === 'retired' && x.lose) return '退赛';
-            return '';
-          };
-          return {
-            label: rd.matches.length === 1 ? rd.name : `第 ${mi + 1} 场`,
-            slot: m.key ? (slotsMap[m.key] || '') : '',
-            aName,
-            bName,
-            aMembers: !m.a.bye && !m.a.tbd && m.a.name ? mem(m.a.name) : [],
-            bMembers: !m.b.bye && !m.b.tbd && m.b.name ? mem(m.b.name) : [],
-            aMuted: !!(m.a.bye || m.a.tbd || !m.a.name),
-            bMuted: !!(m.b.bye || m.b.tbd || !m.b.name),
-            winner: m.a.win ? 'a' : m.b.win ? 'b' : '',
-            done: !!(m.a.win || m.b.win),
-            auto: !!m.auto,
-            setsA: setColsOf(m.sets, 'a'),
-            setsB: setColsOf(m.sets, 'b'),
-            tagA: tagOf(m.a),
-            tagB: tagOf(m.b),
-          };
-        });
-        return { name: rd.name, matches: items };
-      });
+      const koItem = (m, label) => {
+        const aName = m.a.bye ? '轮空' : (m.a.name ? ent(m.a.name) : (m.a.label || '待定'));
+        const bName = m.b.bye ? '轮空' : (m.b.name ? ent(m.b.name) : (m.b.label || '待定'));
+        const tagOf = (x) => {
+          if (m.auto && x.win) return '轮空';
+          if (m.outcome === 'walkover') return x.win ? '弃权胜' : x.lose ? '弃权' : '';
+          if (m.outcome === 'retired' && x.lose) return '退赛';
+          return '';
+        };
+        return {
+          label,
+          slot: m.key ? (slotsMap[m.key] || '') : '',
+          aName,
+          bName,
+          aMembers: !m.a.bye && !m.a.tbd && m.a.name ? mem(m.a.name) : [],
+          bMembers: !m.b.bye && !m.b.tbd && m.b.name ? mem(m.b.name) : [],
+          aMuted: !!(m.a.bye || m.a.tbd || !m.a.name),
+          bMuted: !!(m.b.bye || m.b.tbd || !m.b.name),
+          winner: m.a.win ? 'a' : m.b.win ? 'b' : '',
+          done: !!(m.a.win || m.b.win),
+          auto: !!m.auto,
+          setsA: setColsOf(m.sets, 'a'),
+          setsB: setColsOf(m.sets, 'b'),
+          tagA: tagOf(m.a),
+          tagB: tagOf(m.b),
+        };
+      };
+      rounds = (v.rounds || []).map((rd) => ({
+        name: rd.name,
+        matches: (rd.matches || []).map((m, mi) => koItem(m, rd.matches.length === 1 ? rd.name : `第 ${mi + 1} 场`)),
+      }));
+      if (v.third) {
+        third = koItem(v.third, v.third.name || '三四名');
+        if (third.done) {
+          third.rankA = third.winner === 'a' ? '第 3 名' : '第 4 名';
+          third.rankB = third.winner === 'b' ? '第 3 名' : '第 4 名';
+        }
+      }
       if (progress.champion && rounds.length) {
         const lastRd = rounds[rounds.length - 1];
         const fin = lastRd && lastRd.matches && lastRd.matches[0];
@@ -214,6 +223,7 @@ function buildModel(draw, matches, opts) {
     entrants: (d.entrants || []).map(ent),
     groups,
     rounds,
+    third,
     rotRounds,
   };
 }
@@ -252,6 +262,7 @@ function measureHeight(m) {
         const rows = Math.ceil(rd.matches.length / cols);
         y += 42 + rows * MATCH_H + Math.max(0, rows - 1) * MATCH_GAP + 18;
       });
+      if (m.third) y += 42 + MATCH_H + 18; // 三四名标题条 + 全宽对阵卡
     }
   }
 
@@ -361,7 +372,7 @@ function drawMatchCard(ctx, m, x, y, w, h, spotlight) {
 
   const hasAnySets = !!(m.setsA.length || m.setsB.length);
   const reserveDot = !!(m.done && hasAnySets);
-  const drawSide = (rowY, name, members, sets, tag, isWin, isLose, isMuted) => {
+  const drawSide = (rowY, name, members, sets, tag, rank, isWin, isLose, isMuted) => {
     const midY = rowY + 19;
     // 胜方左侧紫色竖条
     if (isWin) {
@@ -431,6 +442,20 @@ function drawMatchCard(ctx, m, x, y, w, h, spotlight) {
       ctx.textAlign = 'left';
     }
 
+    // 三四名打完后的名次胶囊（第 3 名 / 第 4 名）
+    if (rank) {
+      ctx.font = `bold 16px ${FONT}`;
+      const rw = ctx.measureText(rank).width + 16;
+      roundRect(ctx, rightEdge - rw, midY - 12, rw, 24, 10);
+      ctx.fillStyle = isWin ? '#E9F5BE' : '#EFEFF8';
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isWin ? '#365C00' : '#70708C';
+      ctx.fillText(rank, rightEdge - rw / 2, midY + 0.5);
+      rightEdge -= rw + 8;
+      ctx.textAlign = 'left';
+    }
+
     // 名称
     const maxNameW = Math.max(60, rightEdge - tx);
     ctx.textAlign = 'left';
@@ -439,8 +464,8 @@ function drawMatchCard(ctx, m, x, y, w, h, spotlight) {
     ctx.fillText(fitText(ctx, name, maxNameW), tx, midY + 0.5);
   };
 
-  drawSide(y + 42, m.aName, m.aMembers, m.setsA, m.tagA, m.winner === 'a', m.done && m.winner !== 'a', !!m.aMuted);
-  drawSide(y + 80, m.bName, m.bMembers, m.setsB, m.tagB, m.winner === 'b', m.done && m.winner !== 'b', !!m.bMuted);
+  drawSide(y + 42, m.aName, m.aMembers, m.setsA, m.tagA, m.rankA || '', m.winner === 'a', m.done && m.winner !== 'a', !!m.aMuted);
+  drawSide(y + 80, m.bName, m.bMembers, m.setsB, m.tagB, m.rankB || '', m.winner === 'b', m.done && m.winner !== 'b', !!m.bMuted);
 }
 
 function paint(ctx, model, genDate, imgs) {
@@ -754,6 +779,23 @@ function paintBody(ctx, model, genDate) {
       });
       y += rows * MATCH_H + Math.max(0, rows - 1) * MATCH_GAP + 18;
     });
+    if (m.third) {
+      // 三四名放在最后一轮下面，不干扰上面 rounds 和最后一轮的 isFinal 高光
+      roundRect(ctx, PAD, y + 2, 116, 30, 15);
+      ctx.fillStyle = '#E6E6F4';
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#4F4F7D';
+      ctx.font = `bold 20px ${FONT}`;
+      ctx.fillText('三四名', PAD + 58, y + 17);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#84849E';
+      ctx.font = `20px ${FONT}`;
+      ctx.fillText(m.third.done ? '已决出第 3、4 名' : '1 场', PAD + 128, y + 17);
+      y += 42;
+      drawMatchCard(ctx, m.third, PAD, y, CARD_W, MATCH_H, false);
+      y += MATCH_H + 18;
+    }
   }
 
   // ── 4. 底部简洁页脚 ──

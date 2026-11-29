@@ -724,6 +724,7 @@ Page({
         }
         const manualOpts = positions.some((s) => s.bye) ? ents.concat('轮空') : ents;
         const manualIndexes = positions.map((s) => s.bye ? ents.length : ents.indexOf(s.name));
+        if (E.hasKo(base) && E.koSize(base) >= 4 && (!base.lines || base.lines.length >= 4)) base.thirdPlace = true;
         this.setData({ preview: base, manualOpts, manualIndexes, manualLabels });
         setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 300 }), 50);
         return;
@@ -733,6 +734,7 @@ Page({
         : !this.isGroups()
         ? Object.assign(base, { lines: D.makeBracket(ents, this.seeds, this.data.size) })
         : Object.assign(base, { groups: D.makeGroups(ents, this.seeds, this.data.groupCount) });
+      if (E.hasKo(preview) && E.koSize(preview) >= 4 && (!preview.lines || preview.lines.length >= 4)) preview.thirdPlace = true;
       this.setData({ preview, manualOpts: [], manualIndexes: [] });
       wx.vibrateShort({ type: 'medium' });
       setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 300 }), 50);

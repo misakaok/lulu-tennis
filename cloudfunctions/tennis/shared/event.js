@@ -3,7 +3,8 @@
 // 活动里的每一场比分都存在 matches 集合里，并带上
 //   drawId  所属活动（draws 里的 _id）
 //   drawKey 是哪一场：淘汰赛 '轮-场'（如 '0-3'），小组赛 'g组-i-j'（如 'g0-1-2'），
-//           小组赛＋淘汰赛里的淘汰赛 'k轮-场'（如 'k1-0'）
+//           小组赛＋淘汰赛里的淘汰赛 'k轮-场'（如 'k1-0'），
+//           三四名 'p3'（单淘汰）/ 'kp3'（循环＋淘汰），四人轮换 't0'～'t2'
 //   ea / eb 录入时双方的参赛名（单打是名字，双打是 '张三 / 李四'）
 // 签表、积分榜、赛程都由这些记录实时算出来，所以任何参赛者都能录分，
 // 不需要改 draws 里的数据（draws 只有发起人能改）。
@@ -49,6 +50,8 @@ const hasKo = (d) => !!d && d.mode !== 'groups' && d.mode !== 'rotation';
 const isRotation = (d) => !!d && d.mode === 'rotation';
 // 四人轮换的场次 key：t0 / t1 / t2（rotationFor 生成）
 const isRotationKey = (key) => /^t\d$/.test(key || '');
+// 三四名的场次 key：单淘汰 'p3'，循环＋淘汰 'kp3'
+const isThirdKey = (key) => key === 'p3' || key === 'kp3';
 
 /* ---------- 四人轮换双打（2026-11-23 用户要求）：固定 4 位球员，每人单独报名，三轮换搭档 ---------- */
 // entrants 是 4 位球员 [A, B, C, D]（按生成对阵时的顺序）：第 1 轮 A＋B 对 C＋D，第 2 轮 A＋C 对 B＋D，第 3 轮 A＋D 对 B＋C。
@@ -195,6 +198,10 @@ function ruleFor(d, key) {
   const s = stageRules(d);
   if (/^g/.test(key || '')) return Object.assign({ type, stage: MODES.groups }, s.group);
   if (isRotationKey(key)) return Object.assign({ type, stage: MODES.rotation }, s.group);
+  if (isThirdKey(key)) {
+    const custom = s.rounds[4];
+    return Object.assign({ type, stage: `${MODES.bracket} · 三四名`, custom: !!custom }, custom || s.ko);
+  }
   const r = parseInt(String(key || '0').replace(/^k/, ''), 10) || 0;
   const players = Math.max(2, koSize(d) >> r);
   const custom = s.rounds[players];
@@ -366,7 +373,7 @@ function koLookup(d, idx) {
 /* ---------- 淘汰赛 ---------- */
 function bracketFor(d, matches) {
   const idx = indexFor(matches, d._id);
-  return D.bracketView(d.lines || [], d.results || {}, koLookup(d, idx));
+  return D.bracketView(d.lines || [], d.results || {}, koLookup(d, idx), '', { third: !!d.thirdPlace });
 }
 
 /* ---------- 小组赛 ---------- */
@@ -509,7 +516,7 @@ function koLines(d, groups) {
 function knockoutFor(d, matches, groups) {
   const idx = indexFor(matches, d._id);
   const { lines, complete } = koLines(d, groups || groupsFor(d, matches));
-  const v = D.bracketView(lines, {}, koLookup(d, idx), 'k');
+  const v = D.bracketView(lines, {}, koLookup(d, idx), 'k', { third: !!d.thirdPlace });
   return Object.assign(v, { complete });
 }
 
@@ -535,16 +542,21 @@ function item(d, x) {
 
 function koItems(d, view, stagePrefix) {
   const out = [];
-  view.rounds.forEach((rd) => rd.matches.forEach((m) => {
-    if (m.hasBye) return;
-    out.push(item(d, {
-      key: m.key, round: m.r + 1, stage: stagePrefix + rd.name,
-      a: m.a.name || '', b: m.b.name || '', tbdA: !m.a.name, tbdB: !m.b.name,
-      labelA: m.a.label || '', labelB: m.b.label || '', // 小组赛还没打完时显示「A 组第 1」
-      ready: m.ready, done: !!(m.a.win || m.b.win), winner: m.a.win ? 'a' : m.b.win ? 'b' : '',
-      sets: m.sets || [], recordId: m.recordId || '', outcome: m.outcome || '', resolution: m.resolution || null, virtual: !!m.virtual,
-    }));
+  const push = (m, stage) => out.push(item(d, {
+    key: m.key, round: m.r + 1, stage,
+    a: m.a.name || '', b: m.b.name || '', tbdA: !m.a.name, tbdB: !m.b.name,
+    labelA: m.a.label || '', labelB: m.b.label || '', // 小组赛还没打完时显示「A 组第 1」
+    ready: m.ready, done: !!(m.a.win || m.b.win), winner: m.a.win ? 'a' : m.b.win ? 'b' : '',
+    sets: m.sets || [], recordId: m.recordId || '', outcome: m.outcome || '', resolution: m.resolution || null, virtual: !!m.virtual,
   }));
+  view.rounds.forEach((rd, rIdx) => {
+    // 三四名排在 4 强之后、最后一轮之前
+    if (view.third && rIdx === view.rounds.length - 1) push(view.third, stagePrefix + (view.third.name || '三四名'));
+    rd.matches.forEach((m) => {
+      if (m.hasBye) return;
+      push(m, stagePrefix + rd.name);
+    });
+  });
   return out;
 }
 
@@ -607,10 +619,18 @@ function impactOf(dBefore, mBefore, dAfter, mAfter, exceptKey) {
 // 列表页用：进度和冠军
 function progressOf(d, matches) {
   const s = scheduleOf(d, matches);
-  let champion = '';
-  if (d.mode === 'groups_ko' && d.groups) champion = (knockoutFor(d, matches).champion || {}).name || '';
-  else if (d.mode !== 'groups' && d.lines) champion = (bracketFor(d, matches).champion || {}).name || '';
-  return { done: s.filter((x) => x.done).length, total: s.length, champion };
+  let champion = '', third = null;
+  if (d.mode === 'groups_ko' && d.groups) {
+    const v = knockoutFor(d, matches);
+    champion = (v.champion || {}).name || '';
+    third = v.third;
+  } else if (d.mode !== 'groups' && d.lines) {
+    const v = bracketFor(d, matches);
+    champion = (v.champion || {}).name || '';
+    third = v.third;
+  }
+  const thirdPending = !!(third && !(third.a.win || third.b.win));
+  return { done: s.filter((x) => x.done).length, total: s.length, champion, thirdPending };
 }
 
 module.exports = {
@@ -618,6 +638,6 @@ module.exports = {
   CATEGORIES, categoryOf, categoryText, capacityOf, waitingOf, signupStatus, LEVELS, levelRangeOf, levelRangeText, levelError,
   TEAM_SEP, cfgOf, formatText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,
   bracketFor, roundRobin, standings, groupsFor, scheduleOf, findFixture, progressOf,
-  isRotation, isRotationKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
+  isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
   withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor,
 };

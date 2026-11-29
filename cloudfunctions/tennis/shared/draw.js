@@ -111,10 +111,12 @@ function roundName(players) {
  * 把签表 + 已录入的胜者，展开成每一轮的对阵（轮空自动晋级）
  * results: { '轮-场': 'a' | 'b' }（旧数据）
  * lookup(key, a, b): 返回这场已录入的 { winner, sets, id }，没有就返回 null
+ * opts: { third?: boolean }，third 为真且倒数第二轮（4 强）正好 2 场且都不是轮空时，额外生成三四名
  */
-function bracketView(lines, results, lookup, prefix) {
+function bracketView(lines, results, lookup, prefix, opts) {
   prefix = prefix || ''; // 小组赛＋淘汰赛里，淘汰赛场次用 'k' 前缀，和小组赛场次区分
   results = results || {};
+  const known = (x) => !!(x && x.name);
   const rounds = [];
   let cur = lines.map((x) => Object.assign({}, x));
   let r = 0;
@@ -122,7 +124,6 @@ function bracketView(lines, results, lookup, prefix) {
     const matches = [], next = [];
     for (let i = 0; i < cur.length; i += 2) {
       const a = cur[i], b = cur[i + 1], key = `${prefix}${r}-${i / 2}`;
-      const known = (x) => x && x.name;
       let w = null, auto = false, hit = null;
       if (known(a) && b.bye) { w = 'a'; auto = true; }
       else if (known(b) && a.bye) { w = 'b'; auto = true; }
@@ -149,7 +150,30 @@ function bracketView(lines, results, lookup, prefix) {
     r++;
   }
   const champ = cur[0] && cur[0].name ? cur[0] : null;
-  return { rounds, champion: champ };
+  let third = null;
+  const semi = opts && opts.third && rounds.length >= 2 ? rounds[rounds.length - 2] : null;
+  if (semi && semi.matches.length === 2 && !semi.matches[0].hasBye && !semi.matches[1].hasBye) {
+    const loserOf = (m) => {
+      const p = m.a.win ? m.b : m.b.win ? m.a : null;
+      return p && p.name ? { name: p.name, seed: p.seed } : { tbd: true };
+    };
+    const a = loserOf(semi.matches[0]), b = loserOf(semi.matches[1]), key = `${prefix}p3`;
+    let w = null, hit = null;
+    if (known(a) && known(b)) {
+      hit = lookup ? lookup(key, a, b) : null;
+      if (hit) w = hit.winner;
+      else if (results[key] === 'a' || results[key] === 'b') w = results[key];
+    }
+    third = {
+      key, name: '三四名', r: rounds.length - 1, i: 1, auto: false, hasBye: false,
+      sets: hit ? hit.sets : [], recordId: hit ? hit.id : '',
+      outcome: hit ? hit.outcome || 'normal' : '', resolution: hit ? hit.resolution || null : null, virtual: !!(hit && hit.virtual),
+      ready: !!(known(a) && known(b)),
+      a: Object.assign({}, a, { win: w === 'a', lose: w === 'b' }),
+      b: Object.assign({}, b, { win: w === 'b', lose: w === 'a' }),
+    };
+  }
+  return { rounds, champion: champ, third };
 }
 
 module.exports = { shuffle, nextPow2, bracketOrder, maxSeeds, makeBracket, makeGroups, bracketView, roundName };

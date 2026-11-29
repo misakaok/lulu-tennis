@@ -24,6 +24,26 @@ function avatarsOf(d, ent) {
   return E.membersOf(d, ent).map((name) => ({ name, uid: uidOf[name] || '' }));
 }
 
+// 补齐单淘汰对阵卡展示数据（轮次和三四名共用）
+function decorateMatch(d, m, isMe) {
+  const hasSets = !!(m.sets && m.sets.length);
+  ['a', 'b'].forEach((k) => {
+    const x = m[k];
+    x.avs = !x.bye && !x.tbd && x.name ? avatarsOf(d, x.name) : [];
+    x.setCols = setColsOf(m.sets, k);
+    x.mine = !!x.name && isMe(x.name);
+    // 结果标签：轮空 / 弃权胜 / 弃权负 / 退赛（不生成虚假局分）
+    x.tag = '';
+    if (m.auto && x.win) x.tag = '轮空';
+    else if (m.outcome === 'walkover') x.tag = x.win ? '弃权胜' : x.lose ? '弃权负' : '';
+    else if (m.outcome === 'retired' && x.lose) x.tag = '退赛';
+  });
+  m.hasSets = hasSets;
+  m.done = !!(m.a.win || m.b.win);
+  m.lit = !!((m.a && m.a.name) || (m.b && m.b.name));
+  return m;
+}
+
 // 显示对阵表（单淘汰）或分组循环积分榜，结果由活动里录入的比分算出
 Component({
   properties: {
@@ -32,13 +52,13 @@ Component({
     editable: { type: Boolean, value: false }, // 点比赛能否进入录分
     me: { type: String, value: '' },           // 当前用户昵称，用来高亮
   },
-  data: { rounds: [], champion: null, groups: [], colH: 0, isDouble: false, activeRound: 0, scrollInto: '' },
+  data: { rounds: [], champion: null, third: null, groups: [], colH: 0, isDouble: false, activeRound: 0, scrollInto: '' },
   observers: {
     'draw, matches, me'(d, matches, me) {
       if (!d) return;
       const isMe = (ent) => !!me && E.membersOf(d, ent).indexOf(me) >= 0;
       const isDouble = E.cfgOf(d).type === 'double';
-      let groups = [], rounds = [], champion = null, colH = 0, koPending = false;
+      let groups = [], rounds = [], champion = null, third = null, colH = 0, koPending = false;
       const raw = E.hasGroups(d) ? E.groupsFor(d, matches || []) : [];
       if (E.hasGroups(d)) {
         const adv = d.mode === 'groups_ko' ? (d.advance === 1 ? 1 : 2) : 0;
@@ -89,30 +109,19 @@ Component({
         koPending = d.mode === 'groups_ko' && !v.complete;
         v.rounds.forEach((rd, rIdx) => {
           rd.id = `rd-${rIdx}`;
-          rd.matches.forEach((m) => {
-            const hasSets = !!(m.sets && m.sets.length);
-            ['a', 'b'].forEach((k) => {
-              const x = m[k];
-              x.avs = !x.bye && !x.tbd && x.name ? avatarsOf(d, x.name) : [];
-              x.setCols = setColsOf(m.sets, k);
-              x.mine = !!x.name && isMe(x.name);
-              // 结果标签：轮空 / 弃权胜 / 弃权负 / 退赛（不生成虚假局分）
-              x.tag = '';
-              if (m.auto && x.win) x.tag = '轮空';
-              else if (m.outcome === 'walkover') x.tag = x.win ? '弃权胜' : x.lose ? '弃权负' : '';
-              else if (m.outcome === 'retired' && x.lose) x.tag = '退赛';
-            });
-            m.hasSets = hasSets;
-            m.done = !!(m.a.win || m.b.win);
-            m.lit = !!((m.a && m.a.name) || (m.b && m.b.name));
-          });
+          rd.matches.forEach((m) => decorateMatch(d, m, isMe));
         });
+        if (v.third) {
+          third = decorateMatch(d, v.third, isMe);
+          third.a.rankTag = third.done ? (third.a.win ? '第 3 名' : '第 4 名') : '';
+          third.b.rankTag = third.done ? (third.b.win ? '第 3 名' : '第 4 名') : '';
+        }
         rounds = v.rounds; champion = v.champion;
         colH = (rounds.length ? rounds[0].matches.length : 0) * 168;
       }
       const activeRound = this.data.activeRound < rounds.length ? this.data.activeRound : 0;
       const next = {
-        groups, rounds, champion, colH, isDouble, activeRound,
+        groups, rounds, champion, third, colH, isDouble, activeRound,
         both: d.mode === 'groups_ko', koPending, advance: d.advance === 1 ? 1 : 2,
       };
       const sig = JSON.stringify(next);
@@ -135,6 +144,11 @@ Component({
       // 轮空没有比赛记录：点了说明一下（直接进入下一轮，本场未计入水平分）；两边都轮空的空位不提示
       if (m.hasBye) { if (m.auto) wx.showToast({ title: `轮空直接进入下一轮，${R.unratedOf('bye').title}`, icon: 'none', duration: 2500 }); return; }
       if (m.auto) return;
+      this.triggerEvent('open', { key: m.key, ready: m.ready });
+    },
+    tapThird() {
+      if (!this.data.editable || !this.data.third) return;
+      const m = this.data.third;
       this.triggerEvent('open', { key: m.key, ready: m.ready });
     },
     tapFixture(e) {

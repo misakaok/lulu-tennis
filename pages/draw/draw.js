@@ -28,7 +28,7 @@ function toView(d, matches, myId, signed) {
   } else {
     const p = E.progressOf(d, matches);
     champion = p.champion;
-    finished = ended || !!champion || (p.total > 0 && p.done === p.total);
+    finished = ended || (!!champion && !p.thirdPending) || (p.total > 0 && p.done === p.total);
     if (!champion) {
       if (ended && p.done < p.total) progress = `提前结束 · 已完赛 ${p.done}/${p.total} 场`;
       else progress = p.total && p.done === p.total ? `全部 ${p.total} 场已完赛` : `已完成 ${p.done}/${p.total} 场`;

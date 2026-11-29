@@ -183,8 +183,8 @@ Page({
     const isAdmin = require('../../utils/member').isAdminLocal();
     const isOwner = !!myId && d._openid === myId; // 活动文档已经读到了，不用再查一次
     const canManage = isOwner || isAdmin;
-    const p0 = signing ? { done: 0, total: 0, champion: '' } : E.progressOf(d, matches);
-    const naturallyDone = !signing && (!!p0.champion || (p0.total > 0 && p0.done === p0.total));
+    const p0 = signing ? { done: 0, total: 0, champion: '', thirdPending: false } : E.progressOf(d, matches);
+    const naturallyDone = !signing && ((!!p0.champion && !p0.thirdPending) || (p0.total > 0 && p0.done === p0.total));
     const canClose = canManage && !ended && !naturallyDone;
     const canReopen = canManage && ended;
     const canEditMatchups = isAdmin && !signing && !ended && !E.isRotation(d) && !matches.length &&
@@ -666,7 +666,7 @@ Page({
       wdCount: wv.count,
       schedule: this.data.onlyMine ? items.filter((x) => x.mine) : items,
       todo: ended ? 0 : items.filter((x) => x.mine && x.ready && !x.done).length,
-      progress: p.champion ? `冠军：${p.champion}` : ended ? `已提前结束 · 完赛 ${done} / ${items.length} 场` : `已完成 ${done} / ${items.length} 场`,
+      progress: p.champion ? (p.thirdPending && !ended ? `冠军：${p.champion} · 三四名待打` : `冠军：${p.champion}`) : ended ? `已提前结束 · 完赛 ${done} / ${items.length} 场` : `已完成 ${done} / ${items.length} 场`,
     });
     this.focusFixture(preview);
   },

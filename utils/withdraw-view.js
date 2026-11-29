@@ -26,6 +26,7 @@ function impactOf(x, byKey) {
     if (x.outcome === 'walkover') return `积分榜上 ${W} 记胜、${L} 记负（弃权），不算盘分和局分`;
     return `积分榜上 ${W} 记胜，已打的局计入局分（没打完的那一盘不算盘分）`;
   }
+  if (E.isThirdKey(x.key)) return x.outcome === 'walkover' ? `${L} 弃权，${W} 获得第 3 名` : `${W} 获得第 3 名`;
   const nk = nextKey(x.key), next = nk && byKey[nk];
   if (!next) return `${W} 赢下最后一轮`;
   const opp = next.a === W ? (next.tbdB ? '' : next.b) : next.b === W ? (next.tbdA ? '' : next.a) : '';
