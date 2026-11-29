@@ -85,8 +85,8 @@ async function getVerified(id) {
   try { return (await db().collection('verified').doc(id).get()).data || null; } catch (e) { return null; }
 }
 
-// 一次取齐比赛（已标好 official / pending）和球员资料：云函数 dataset，1 次调用。
-// 数据太大（tooLarge）或云函数还是旧版本（未知操作）时返回 null，调用方改用分页读取。
+// 一次取齐比赛（已标好 official / pending）和球员资料：云函数 dataset，1 次调用（战绩多了分几段并行取）。
+// 段数太多（tooLarge）或云函数还是旧版本（未知操作）时返回 null，调用方改用分页读取。
 // 带上次拿到的内容指纹（have）：内容没变时云函数只回 same，不用再下载和解析一遍。
 // 返回的是原始结果（不复制），只在本文件里用，不能修改
 const DS_COLLS = ['matches', 'players', 'verified'];
@@ -98,17 +98,39 @@ const cleared = () => Object.assign(new Error('缓存已清除'), { code: 'CACHE
 const datasetFallback = (e) => { if (e && e.code !== 'CACHE_CLEARED' && /未知操作/.test(e.message || '')) return null; throw e; };
 let generation = 0; // 清除受保护缓存后，不接受此前请求的整理结果
 let lastDs = null; // 上一次取到的数据集（只在内存里）：{ hash, matches, players }
+// 战绩多了会分段下发（chunked，2026-11-29）：先取第 0 段（带球员），有几段就并行取其余的，按顺序拼回整份；
+// 取的期间有人录分、指纹变了（changed）就整体重取，重取 DS_RETRY 次还不行就退回分页读取
+const DS_RETRY = 2;
+async function datasetOnce(call, started) {
+  const r = await call('dataset', Object.assign({ chunked: true }, lastDs ? { have: lastDs.hash } : {}));
+  if (started !== generation) throw cleared();
+  if (r.tooLarge) return { tooLarge: true };
+  if (r.same && lastDs && r.hash === lastDs.hash) return { ds: lastDs };
+  const parts = r.parts > 1 ? r.parts : 1;
+  let matches = r.matches || [];
+  if (parts > 1) {
+    const rest = await Promise.all(Array.from({ length: parts - 1 }, (_, i) => call('dataset', { chunked: true, part: i + 1, hash: r.hash })));
+    if (started !== generation) throw cleared();
+    if (rest.some((x) => x.tooLarge)) return { tooLarge: true };
+    if (rest.some((x) => x.changed || x.hash !== r.hash || x.part !== rest.indexOf(x) + 1)) return { changed: true };
+    matches = matches.concat(...rest.map((x) => x.matches || []));
+  }
+  return { ds: { hash: r.hash || '', matches, players: r.players || [] } };
+}
 function datasetRaw() {
   return memo.raw('dataset', DS_COLLS, async () => {
     const started = generation;
+    const call = require('./cloud').call;
     try {
-      const r = await require('./cloud').call('dataset', lastDs ? { have: lastDs.hash } : {});
-      if (started !== generation) throw cleared();
-      if (r.tooLarge) { lastDs = null; return null; }
-      if (r.same && lastDs && r.hash === lastDs.hash) return lastDs;
-      const ds = { hash: r.hash || '', matches: r.matches || [], players: r.players || [] };
-      lastDs = ds.hash ? ds : null;
-      return ds;
+      for (let i = 0; i <= DS_RETRY; i++) {
+        const got = await datasetOnce(call, started);
+        if (got.tooLarge) { lastDs = null; return null; }
+        if (got.changed) continue;
+        lastDs = got.ds.hash ? got.ds : null;
+        return got.ds;
+      }
+      lastDs = null;
+      return null; // 一直在变（有人连着录分）：这次改回分页读取
     } catch (e) {
       if (/未知操作/.test((e && e.message) || '')) return null;
       throw e;

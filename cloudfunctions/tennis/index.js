@@ -1840,12 +1840,17 @@ const ping = async () => ({}); // 现在的小程序不再调用；保留给旧�
 
 // 一次返回前端统计要用的全部数据（只读）：比赛记录（已在服务端判定 official / pending，不认可的 invalid 不返回）+ 球员资料。
 // 前端原来要分别 count + 分页读三个集合（约 9 次调用），现在 1 次。
-// 云函数返回的数据有大小上限：超过阈值时返回 tooLarge，前端自动改回分页读取。
-// 球员资料只返回前端要用的字段（utils/db.js 的 buildPlayers）；比赛记录原样返回（很多页面直接用）。
+// 云函数返回的数据有大小上限（DATASET_MAX_BYTES）。球员资料只返回前端要用的字段（utils/db.js 的 buildPlayers）；比赛记录原样返回（很多页面直接用）。
 // 返回内容的指纹 hash：前端带上次的指纹（have），内容没变就只回 same，不再下发整份数据。
+// 分段（2026-11-29，战绩约 1300 场会超过上限）：新版小程序带 chunked: true，超过上限时按大小切成几段，
+//   第 0 段带球员和第一批比赛，后面的段只有比赛；回 { hash, part, parts, matches[, players] }。前端拿到第 0 段后带 { part, hash } 并行取其余段，
+//   期间内容变了（指纹对不上）回 { changed: true }，前端整体重取。段数超过 DATASET_MAX_PARTS 照旧 tooLarge（前端改回分页读取）。
+//   旧版小程序不带 chunked：超过上限照旧回 tooLarge，不会只拿到半份数据。
 const DATASET_MAX_BYTES = 900 * 1024;
+const datasetMax = () => Number(process.env.DATASET_MAX_BYTES_TEST) || DATASET_MAX_BYTES; // 测试里调小上限用，线上不设
+const DATASET_MAX_PARTS = 8;
 const DATASET_PLAYER_FIELDS = ['_id', '_openid', 'name', 'photo', 'gender', 'level', 'formerNames', 'self', 'createdAt', 'shown', 'shownVer'];
-async function dataset({ have }) {
+async function dataset({ have, chunked, part, hash: want }) {
   const [matches, players, verified] = await Promise.all([allDocs('matches'), allDocs('players'), allDocs('verified').catch(() => null)]);
   const vmap = {};
   (verified || []).forEach((v) => { if (v._id !== OF.META_ID) vmap[v._id] = v; });
@@ -1865,10 +1870,34 @@ async function dataset({ have }) {
   });
   const out = { matches: tagged.map(E.publicMatch), players: slim };
   const json = JSON.stringify(out);
-  if (Buffer.byteLength(json) > DATASET_MAX_BYTES) return { tooLarge: true };
-  const hash = md5(json);
-  if (typeof have === 'string' && have === hash) return { same: true, hash };
-  return Object.assign(out, { hash });
+  const size = Buffer.byteLength(json);
+  if (!chunked) { // 旧版小程序：整包下发，超过上限就让它改回分页读取
+    if (size > datasetMax()) return { tooLarge: true };
+    const hash = md5(json);
+    if (typeof have === 'string' && have === hash) return { same: true, hash };
+    return Object.assign(out, { hash });
+  }
+  const hash = md5(json); // 指纹和整包下发时一样（同一份内容），换版本前后的 have 照样能比
+  const idx = part === undefined ? 0 : part;
+  if (!Number.isInteger(idx) || idx < 0) deny('参数不对');
+  if (idx > 0 && want !== hash) return { changed: true, hash }; // 取后面几段期间内容变了：前端整体重取
+  if (idx === 0 && typeof have === 'string' && have === hash) return { same: true, hash };
+  if (size <= datasetMax()) return idx === 0 ? Object.assign(out, { hash, part: 0, parts: 1 }) : deny('参数不对');
+  // 按序列化后的大小切段：每段（含外层字段）不超过上限，顺序和整包一样
+  const room = datasetMax() - 1024; // 留出 hash、part 等外层字段
+  const cuts = [];
+  let cur = [], used = Buffer.byteLength(JSON.stringify(out.players));
+  if (used > room) return { tooLarge: true };
+  out.matches.forEach((m) => {
+    const n = Buffer.byteLength(JSON.stringify(m)) + 1;
+    if (cur.length && used + n > room) { cuts.push(cur); cur = []; used = 0; }
+    cur.push(m);
+    used += n;
+  });
+  cuts.push(cur);
+  if (cuts.length > DATASET_MAX_PARTS) return { tooLarge: true };
+  if (idx >= cuts.length) deny('参数不对');
+  return Object.assign({ hash, part: idx, parts: cuts.length, matches: cuts[idx] }, idx === 0 ? { players: out.players } : {});
 }
 
 /* ========== 成员准入（仅限内部球友） ========== */

@@ -64,15 +64,65 @@ test('一次性读取（dataset）和分页读取的结果完全一致', async (
   assert.ok(used <= 2, `dataset 方式应该只调用 1～2 次云函数，实际 ${used} 次`);
   assert.ok(b.calls() > used * 3, `分页方式调用次数 ${b.calls()}，应该明显更多`);
 });
-test('数据太大时自动改回分页读取', async () => {
-  const env = createEnv(); env.load(); seed(env);
-  const big = 'x'.repeat(1000);
-  for (let i = 0; i < 1000; i++) env.put('matches', { _id: 'big' + i, _openid: 'alice', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 0 }], note: big, date: '2026-09-01', createdAt: 1000 + i });
-  const r = await env.call('alice', 'dataset');
-  assert.ok(r.ok && r.tooLarge);
-  const c = client(env, 'alice');
-  const ms = await c.db.fetchMatchesAll();
-  assert.ok(ms.length > 1000);
+// 战绩多了分段下发（2026-11-29）：测试里用 DATASET_MAX_BYTES_TEST 把上限调小，不用造几 MB 的数据
+const withMax = async (bytes, fn) => {
+  process.env.DATASET_MAX_BYTES_TEST = String(bytes);
+  try { return await fn(); } finally { delete process.env.DATASET_MAX_BYTES_TEST; }
+};
+const addMany = (env, n) => { for (let i = 0; i < n; i++) env.put('matches', { _id: 'many' + i, _openid: 'alice', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: i % 4 }], date: '2026-09-' + String(1 + (i % 28)).padStart(2, '0'), createdAt: 1000 + i }); };
+test('dataset 分段：超过上限时按大小切段，拼起来和整包一样；旧版小程序（不带 chunked）照旧 tooLarge', async () => {
+  const env = createEnv(); env.load(); seed(env); addMany(env, 60);
+  const whole = await env.call('alice', 'dataset');
+  assert.ok(whole.ok && whole.hash && !whole.parts, '没超上限：整包下发');
+  await withMax(8000, async () => {
+    assert.ok((await env.call('alice', 'dataset')).tooLarge, '旧版小程序不带 chunked：超过上限回 tooLarge');
+    const p0 = await env.call('alice', 'dataset', { chunked: true });
+    assert.ok(p0.ok && p0.part === 0 && p0.parts > 1 && p0.players.length, '第 0 段带球员');
+    assert.strictEqual(p0.hash, whole.hash, '指纹和整包下发时一样');
+    const rest = [];
+    for (let i = 1; i < p0.parts; i++) {
+      const r = await env.call('alice', 'dataset', { chunked: true, part: i, hash: p0.hash });
+      assert.ok(r.ok && r.part === i && !r.players, '后面的段只有比赛');
+      assert.ok(Buffer.byteLength(JSON.stringify(r)) <= 8000, '每段不超过上限');
+      rest.push(...r.matches);
+    }
+    assert.deepStrictEqual(p0.matches.concat(rest), whole.matches, '按顺序拼起来和整包一样');
+    assert.ok((await env.call('alice', 'dataset', { chunked: true, have: p0.hash })).same, '内容没变只回 same');
+    env.coll('matches').many0.sets = [{ a: 4, b: 3 }];
+    assert.ok((await env.call('alice', 'dataset', { chunked: true, part: 1, hash: p0.hash })).changed, '取后面几段期间内容变了：回 changed');
+  });
+});
+test('分段读取：结果和分页读取完全一致，只调几次云函数；取的期间有人录分就整体重取', async () => {
+  const env = createEnv(); env.load(); seed(env); addMany(env, 60);
+  await withMax(8000, async () => {
+    const b = client(env, 'alice', { oldCloud: true });
+    const paged = [await b.db.fetchMatches(), await b.db.fetchMatchesAll(), await b.db.fetchPlayersFull()];
+    const a = client(env, 'alice');
+    const parts = (await env.call('alice', 'dataset', { chunked: true })).parts;
+    const got = [await a.db.fetchMatches(), await a.db.fetchMatchesAll(), await a.db.fetchPlayersFull()];
+    assert.deepStrictEqual(got, paged);
+    assert.ok(a.calls() <= parts + 1, `分段读取应该只调用 ${parts} 次左右，实际 ${a.calls()} 次`);
+    // 取第 1 段之前有人改了比分：第一轮拼不起来，整体重取一次，拿到的是改过的
+    const c = client(env, 'alice');
+    let poked = false;
+    const call0 = global.wx.cloud.callFunction;
+    global.wx.cloud.callFunction = async (o) => {
+      if (!poked && o.data.action === 'dataset' && o.data.part === 1) { poked = true; env.coll('matches').many0.sets = [{ a: 4, b: 3 }]; }
+      return call0(o);
+    };
+    const ms = await c.db.fetchMatchesAll();
+    assert.ok(poked && ms.find((m) => m._id === 'many0').sets[0].b === 3, '重取后拿到最新的比分');
+  });
+});
+test('段数太多时自动改回分页读取', async () => {
+  const env = createEnv(); env.load(); seed(env); addMany(env, 300);
+  await withMax(3000, async () => {
+    const r = await env.call('alice', 'dataset', { chunked: true });
+    assert.ok(r.ok && r.tooLarge, '超过 8 段：tooLarge');
+    const c = client(env, 'alice');
+    const ms = await c.db.fetchMatchesAll();
+    assert.ok(ms.length > 300);
+  });
 });
 test('dataset：球员只返回前端要用的字段；带上次的指纹、内容没变时只回 same', async () => {
   const env = createEnv(); env.load(); seed(env);
