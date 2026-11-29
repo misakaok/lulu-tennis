@@ -72,7 +72,7 @@
   <!-- 筛选弹层：点了立即生效（和原来的筛选行一样），「完成」或点遮罩收起 -->
   <block wx:if="{{fltOpen}}">
     <view class="fs-mask" bindtap="closeFlt" catchtouchmove="noop"></view>
-    <view class="fs">
+    <view class="fs" catchtouchmove="noop">
       <view class="fs-h"><text class="fs-t">筛选</text></view>
       <block wx:if="{{!board}}">
         <view class="fs-k">范围</view>
