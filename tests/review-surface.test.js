@@ -165,10 +165,11 @@ T.push({ name: '所有注册页面和组件：没有多行文字框和可输入�
 T.push({ name: '所有注册页面和组件：界面文字不用赛事用语（小组赛、淘汰赛、签表、抽签、赛程、决赛、晋级等）和社交圈子用语（球友圈、社区、交友等）；「种子」只出现在种子设置相关的界面', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   const banned = /小组赛|淘汰赛|签表|分开排位|抽签|赛程|出线|决赛|晋级|赛制|参赛|赛事|球友圈|圈子|社区|社群|交友/; // 「球友圈」2026-11-19 未过审核；「比赛名称」按用户要求用在创建 / 编辑活动的名称栏
-  // 「种子」只用在种子设置相关的界面（2026-11-22 用户要求把「分开排位」改成看得懂的种子设置）：
-  // 创建 / 生成对阵页的种子区块、活动详情的种子名单、活动列表卡片的种子数，且只用下面几种固定说法
-  const SEED_PAGES = ['pkg-manage/draw-new/draw-new', 'pages/draw-view/draw-view', 'pages/draw/draw'].map((p) => path.join(root, p));
-  const seedOk = /种子(选手|队伍|优先轮空)|号种子/g;
+  // 「种子」只用在种子设置相关的界面（2026-11-22 用户要求把「分开排位」改成看得懂的种子设置；
+  // 2026-11-29 活动列表卡片精简不再显示种子数，小组积分表下方增加「种子号」图例）：
+  // 创建 / 生成对阵页的种子区块、活动详情的种子名单、小组积分表图例，且只用下面几种固定说法
+  const SEED_PAGES = ['pkg-manage/draw-new/draw-new', 'pages/draw-view/draw-view', 'components/draw-board/draw-board'].map((p) => path.join(root, p));
+  const seedOk = /种子(选手|队伍|优先轮空|号)|号种子/g;
   const seedUsed = new Set();
   const seen = new Set();
   const check = (label, text, base) => {

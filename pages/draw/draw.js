@@ -44,12 +44,15 @@ function toView(d, matches, myId, signed) {
     if (signing && !ended && role.signed) roleTags.push('已报名');
     if (!signing && role.entrant) roleTags.push(finished ? '参加过' : '参加中');
   }
-  const modeText = E.isRotation(d) ? E.MODES.rotation : d.mode === 'groups_ko' ? `${E.MODES.groups_ko} · ${d.groupCount} 组` : isG ? `${E.MODES.groups} · ${d.groupCount} 组` : `${E.MODES.bracket} · ${d.size} 签`;
+  const modeText = E.isRotation(d) ? E.MODES.rotation : d.mode === 'groups_ko' ? E.MODES.groups_ko : isG ? E.MODES.groups : E.MODES.bracket;
   const typeText = (E.categoryText(d) && E.categoryOf(d) !== 'mixed' ? E.categoryText(d) : '') + (E.categoryOf(d) === 'mixed' ? '混双' : cfg.type === 'double' ? '双打' : '单打');
-  const meta = [modeText, E.isRotation(d) ? E.categoryText(d) : typeText].filter(Boolean); // 四人轮换名字里已经有「双打」
-  if (E.levelRangeText(d)) meta.push('建议水平 ' + E.levelRangeText(d)); // 没设置（含旧活动）整项不显示
+  const first = E.isRotation(d) ? E.categoryText(d) : typeText; // 四人轮换名字里已经有「双打」
+  // 列表卡片只留核心三项：组别单双打 · 人数（报名中不显示） · 活动形式；建议水平只在报名中显示，种子数只在详情页看
+  const meta = [];
+  if (first) meta.push(first);
   if (!signing) meta.push(`${(d.entrants || []).length} ${cfg.type === 'double' && d.mode !== 'rotation' ? '队' : '人'}`);
-  if ((d.seeds || []).length) meta.push(cfg.type === 'double' ? `种子队伍 ${d.seeds.length} 支` : `种子选手 ${d.seeds.length} 位`);
+  meta.push(modeText);
+  if (signing && E.levelRangeText(d)) meta.push('建议水平 ' + E.levelRangeText(d)); // 没设置（含旧活动）整项不显示
   return {
     _id: d._id, signing, ended, mine: !!role, roleTags,
     cupTag: C.drawCupText(d), // LULU 积分活动：报名阶段就显示「LULU 积分 · 周赛」

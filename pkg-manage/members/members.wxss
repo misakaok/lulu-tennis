@@ -1,6 +1,6 @@
 .seg { margin-bottom: 20rpx; }
 .m-seg .seg-item { padding: 14rpx 2rpx; font-size: 22rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.muted { text-align: center; color: #84849E; font-size: 25rpx; padding: 30rpx 0; }
+.muted { text-align: center; color: #74748F; font-size: 25rpx; padding: 30rpx 0; }
 .card .muted { padding: 10rpx 0; } /* 卡片里的空状态 / 提示：卡片本身有内边距，不再上下各加 30rpx */
 .mrow { display: flex; align-items: center; padding: 18rpx 0; }
 .mrow + .mrow { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
@@ -17,7 +17,7 @@
 .m-ck.on { background: #6E6EA3; border-color: #6E6EA3; }
 button.m-share { flex: none; margin: 0 0 0 10rpx !important; padding: 0 20rpx !important; height: 52rpx; line-height: 52rpx; font-size: 23rpx; border-radius: 26rpx; background: #6E6EA3; color: #fff; width: auto !important; }
 button.m-share::after { border: none; }
-.foot { text-align: center; font-size: 21rpx; color: #84849E; margin-top: 20rpx; }
+.foot { text-align: center; font-size: 21rpx; color: #74748F; margin-top: 20rpx; }
 
 .m-alias { font-size: 22rpx; color: #8C8CA3; font-weight: normal; margin-left: 6rpx; }
 
@@ -56,7 +56,7 @@ button.m-share::after { border: none; }
 .ohg-l { margin-top: 4rpx; font-size: 18rpx; opacity: 0.88; }
 .ops-sub { margin-bottom: 16rpx; }
 .ops-sub-t { font-size: 20rpx; color: #6E6EA3; font-weight: 600; }
-.ops-tip { margin-top: 14rpx; font-size: 20rpx; color: #84849E; }
+.ops-tip { margin-top: 14rpx; font-size: 20rpx; color: #74748F; }
 
 .bk-row { padding: 14rpx 0; }
 .bk-row + .bk-row { border-top: 1rpx solid #F2F2F8; }
@@ -87,10 +87,10 @@ button.m-share::after { border: none; }
 .mr-m { flex: 1; min-width: 0; margin-right: 12rpx; }
 .mr-n { font-size: 26rpx; font-weight: 700; color: #2E2E4A; }
 .mr-lv { margin-left: 10rpx; padding: 1rpx 10rpx; border-radius: 8rpx; font-size: 19rpx; font-weight: 700; color: #6E6EA3; background: #F1F1F8; }
-.mr-s { margin-top: 4rpx; font-size: 20rpx; color: #84849E; }
+.mr-s { margin-top: 4rpx; font-size: 20rpx; color: #74748F; }
 .mr-r { flex: none; text-align: right; }
 .mr-v { display: block; font-size: 23rpx; font-weight: 800; color: #4F4F7D; }
-.mr-v2 { display: block; margin-top: 2rpx; font-size: 20rpx; color: #84849E; }
+.mr-v2 { display: block; margin-top: 2rpx; font-size: 20rpx; color: #74748F; }
 
 .exp-btns { display: flex; margin: 0 -6rpx 16rpx; }
 .exp-b { flex: 1; margin: 0 6rpx; height: 64rpx; line-height: 64rpx; text-align: center; border-radius: 16rpx; font-size: 22rpx; font-weight: 700; color: #5C5C76; background: #F2F2F8; border: 2rpx solid transparent; transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }

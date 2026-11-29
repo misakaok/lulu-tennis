@@ -24,7 +24,7 @@
 
   <!-- 选规则 -->
   <block wx:if="{{mode === 'setup'}}">
-    <view class="hero ani-sheen">
+    <view class="hero">
       <view class="hero-main">
         <view class="hero-k">场边记分</view>
         <view class="hero-t">A 方 <text class="hero-x">vs</text> B 方</view>
@@ -88,7 +88,7 @@
 
   <!-- 有草稿：继续还是新一场 -->
   <block wx:elif="{{mode === 'resume'}}">
-    <view class="sb ani-sheen">
+    <view class="sb">
       <view class="sb-k">{{v.done ? '上一场已完赛' : '上一场还没打完'}}{{ev ? ' · ' + evTitle : ''}} · {{v.rulesText}}</view>
       <template is="board" data="{{v, names}}" />
       <view wx:if="{{v.done}}" class="sb-res">{{v.resultText}}</view>
@@ -99,7 +99,7 @@
 
   <!-- 记分中 -->
   <block wx:else>
-    <view class="sb ani-sheen">
+    <view class="sb">
       <view class="sb-k">{{ev ? evTitle + ' · ' : ''}}{{v.rulesText}}{{v.done ? '' : ' · 第 ' + v.setNo + ' 盘'}}</view>
       <template is="board" data="{{v, names}}" />
       <view wx:if="{{v.done}}" class="sb-res"><text class="ui-tag lime">完赛</text> {{v.resultText}}</view>

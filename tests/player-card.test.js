@@ -142,7 +142,7 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
   assert.ok(/\{\{view\.profile\.name\}\}/.test(card));
   assert.ok(card.indexOf('比赛等级') < card.indexOf('自评等级'));
   const stats = card.slice(card.indexOf('pc-stats'));
-  assert.deepStrictEqual([...stats.matchAll(/<text class="l">([^<]+)<\/text>/g)].map((x) => x[1]), ['排名', '场数', '胜率']);
+  assert.deepStrictEqual([...stats.matchAll(/<text class="l cap on-dark">([^<]+)<\/text>/g)].map((x) => x[1]), ['排名', '场数', '胜率']);
   const fixed = xml.replace('<image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />', '').split('<image class="bd-img" src="/images/badges/{{item.id}}.png" mode="aspectFit" />').join('');
   assert.ok(!/<image /.test(fixed), '照片只走 pl-av；<image> 只有卡片背景和徽章图标（包里的静态配图）');
   assert.ok(!/stats4/.test(xml), '原来卡片下面单独的数据行已并进球员卡');

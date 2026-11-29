@@ -5,10 +5,8 @@
   box-shadow: 0 18rpx 40rpx rgba(133, 133, 184, 0.35);
 }
 .pcard.pcard-empty { padding-bottom: 36rpx; }
-/* 球员主页是推入页：等滑入动画（约 300ms）结束再扫高光 */
-.pcard.ani-sheen::after { animation-delay: 0.35s; }
 /* 整张卡的对角微光（左上亮、右下压一点冷紫）+ 圆角顶边 1rpx 内高光：背景图盖住了卡片自己的 inset 阴影，所以用 ::before 画；
-   ::after 留给 .ani-sheen。z-index 0 叠在 .bg-img（-1）上面、其余内容下面 */
+   z-index 0 叠在 .bg-img（-1）上面、其余内容下面 */
 .pcard::before {
   content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
   border-radius: inherit; pointer-events: none; z-index: 0;
@@ -16,13 +14,6 @@
   box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.42);
 }
 
-/* 球场线 + 网球：运动感装饰 */
-/* 斜放的球场线只作底纹：往右下退一点、压淡，不抢文字 */
-.court { position: absolute; right: -140rpx; top: -10rpx; width: 460rpx; height: 560rpx; transform: rotate(-24deg); border: 3rpx solid rgba(255,255,255,0.10); border-radius: 8rpx; }
-.c-line { position: absolute; background: rgba(255,255,255,0.08); }
-.c-line.l1 { left: 0; right: 0; top: 50%; height: 3rpx; }
-.c-line.l2 { top: 0; bottom: 0; left: 50%; width: 3rpx; }
-.c-line.l3 { left: 14%; right: 14%; top: 22%; bottom: 22%; background: none; border: 3rpx solid rgba(255,255,255,0.08); }
 .pc-top { position: relative; display: flex; align-items: flex-start; }
 .pc-photo-wrap { flex: none; padding: 6rpx; border-radius: 34rpx; background: rgba(255,255,255,0.9); }
 .pc-photo { width: 168rpx; height: 168rpx; border-radius: 28rpx; display: block; background: #ECECF6; }
@@ -55,8 +46,8 @@
 .pc-fd:last-child { margin-right: 0; }
 .pc-fd.w { color: #2E3600; background: #C9E33A; font-weight: 800; box-shadow: 0 0 0 3rpx rgba(201, 227, 58, 0.26); }
 .pc-level { position: relative; display: flex; align-items: flex-end; justify-content: space-between; margin-top: 26rpx; }
-.pc-lv-lbl { font-size: 22rpx; opacity: 0.9; letter-spacing: 2rpx; }
-.pc-lv { font-size: 108rpx; font-weight: 900; line-height: 0.96; letter-spacing: -0.03em; text-shadow: 0 6rpx 18rpx rgba(54, 52, 104, 0.26); } /* 正体记分牌数字，和卡上其他数字一致 */
+.pc-lv-lbl { display: flex; align-items: center; margin-bottom: 4rpx; }
+.pc-lv { font-size: 116rpx; font-weight: 900; line-height: 0.96; letter-spacing: -0.03em; text-shadow: 0 6rpx 18rpx rgba(54, 52, 104, 0.26); } /* 正体记分牌数字，和卡上其他数字一致 */
 .pc-lv-side { text-align: right; padding-bottom: 10rpx; }
 .pc-lv-note { font-size: 21rpx; opacity: 0.9; }
 /* 上一场涨 / 跌：小胶囊；涨分点亮网球黄绿，跌分柔和暖红 */
@@ -66,7 +57,7 @@
 .pcs + .pcs { border-left: 1rpx solid rgba(255, 255, 255, 0.16); }
 .pcs .n { height: 54rpx; line-height: 54rpx; font-size: 38rpx; font-weight: 900; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pcs .n.none { font-size: 26rpx; font-weight: 600; opacity: 0.8; }
-.pcs .l { font-size: 21rpx; opacity: 0.9; margin-top: 4rpx; }
+.pcs .l { margin-top: 4rpx; }
 .pc-cta { position: relative; margin-top: 30rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx; background: #fff; color: #6E6EA3; font-weight: 800; font-size: 30rpx; }
 .pc-last.up { background: #C9E33A; color: #2E3600; box-shadow: 0 4rpx 14rpx rgba(201, 227, 58, 0.30); }
 .pc-last.down { background: rgba(255, 218, 218, 0.22); color: #FFE8E8; border: 1rpx solid rgba(255, 210, 210, 0.35); }
@@ -75,22 +66,22 @@
 .pc-self { font-size: 22rpx; opacity: 0.95; margin-bottom: 6rpx; }
 .pc-self .b { font-size: 30rpx; font-weight: 900; margin-left: 6rpx; }
 .pc-self .b.none { font-size: 24rpx; font-weight: 600; opacity: 0.85; }
-.foot-note { text-align: center; font-size: 21rpx; color: #84849E; margin: -12rpx 0 20rpx; }
+.foot-note { text-align: center; font-size: 21rpx; color: #74748F; margin: -12rpx 0 20rpx; }
 /* 近期比赛 */
 .row-t { display: flex; justify-content: space-between; align-items: center; }
 .more { font-size: 24rpx; color: #6E6EA3; font-weight: 500; }
-.muted { color: #84849E; font-size: 24rpx; }
+.muted { color: #74748F; font-size: 24rpx; }
 /* 每行三层：日期 + 名称 → 对手（左）和胜负、比分（右）同一行居中对齐 → 亮点标签 */
 .mr { padding: 20rpx 0; }
 .mr + .mr { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
 .mr:last-child { padding-bottom: 0; } /* 卡片最后一行：下边距不叠在卡片内边距上（否则底部比顶部多出一截留白） */
-.mr-top { display: flex; align-items: center; font-size: 21rpx; line-height: 1.4; color: #84849E; }
+.mr-top { display: flex; align-items: center; font-size: 21rpx; line-height: 1.4; color: #74748F; }
 .mr-main { display: flex; align-items: center; margin-top: 12rpx; }
 .mr-date { margin-right: 12rpx; }
 .mr-ev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-ev.ev { color: #6E6EA3; font-weight: 600; }
 .mr-opp { flex: 1; min-width: 0; font-size: 27rpx; line-height: 40rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-pt { font-size: 21rpx; color: #84849E; font-weight: 400; }
+.mr-pt { font-size: 21rpx; color: #74748F; font-weight: 400; }
 .mr-r { flex: none; display: flex; align-items: center; margin-left: 16rpx; }
 .mr-res { height: 36rpx; line-height: 36rpx; min-width: 52rpx; box-sizing: border-box; text-align: center; font-size: 20rpx; font-weight: 800; border-radius: 8rpx; padding: 0 10rpx; }
 .mr-res.w { background: #e7f6ec; color: #2f8a52; }
@@ -99,7 +90,6 @@
 .mr-d { margin-left: 8rpx; font-size: 24rpx; line-height: 36rpx; color: #70708C; font-weight: 700; }
 .mr-d.up { color: #2f8a52; }
 .mr-d.down { color: #b34d4d; }
-.pc-lv-lbl { display: flex; align-items: center; margin-bottom: 4rpx; }
 .mr-res.wo { background: #fff8e6; color: #b7791f; }
 
 /* 生涯成就：标题 + 徽章进度条 → 1 行 3 格数字 → 4 列徽章 → 冠军 / 全部比赛 */
@@ -132,8 +122,8 @@
 .bd.off .bd-n { color: #A5A5BA; font-weight: 500; }
 .bd-bar { width: 72%; height: 6rpx; margin-top: 10rpx; border-radius: 3rpx; background: #E6E6F0; overflow: hidden; }
 .bd-bar-in { height: 100%; border-radius: 3rpx; background: #B9B9DA; }
-.bd-p { margin-top: 4rpx; font-size: 19rpx; line-height: 1.3; color: #84849E; }
-.bd-none { width: 100%; padding: 6rpx; font-size: 23rpx; color: #84849E; }
+.bd-p { margin-top: 4rpx; font-size: 19rpx; line-height: 1.3; color: #74748F; }
+.bd-none { width: 100%; padding: 6rpx; font-size: 23rpx; color: #74748F; }
 .cr-tip { margin-top: 10rpx; font-size: 24rpx; color: #70708C; }
 .cr-first { margin-top: 22rpx; }
 .cr-more { margin-top: 18rpx; text-align: center; }
@@ -142,13 +132,13 @@
 /* 标签列固定宽度、左对齐：单打 / 首场比赛 / 全部比赛等每行的标签和内容上下对齐 */
 .cr-k { width: 160rpx; flex: none; text-align: left; color: #70708C; }
 .cr-v { flex: 1; min-width: 0; text-align: left; color: #2E2E4A; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cr-d { flex: none; margin-left: 12rpx; font-size: 21rpx; color: #84849E; }
+.cr-d { flex: none; margin-left: 12rpx; font-size: 21rpx; color: #74748F; }
 .cr-line.cr-all .cr-v { color: #6E6EA3; }
 .cr-go { flex: none; margin-left: 12rpx; font-size: 32rpx; color: #C5C5DA; }
 
 /* 交手记录 */
 .h2h-sum { font-size: 22rpx; color: #6E6EA3; font-weight: 600; }
-.h2h-more { margin-top: 12rpx; font-size: 21rpx; color: #84849E; text-align: center; }
+.h2h-more { margin-top: 12rpx; font-size: 21rpx; color: #74748F; text-align: center; }
 
 .mr-tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; }
 .mr-tag { margin: 0 8rpx 4rpx 0; padding: 0 12rpx; font-size: 20rpx; }
@@ -183,7 +173,7 @@
 .sim-res-tier.sim-tup { background: #C9E33A; color: #2E3600; }
 .sim-res-tier.sim-tdown { background: rgba(179, 77, 77, 0.14); color: #9E3D3D; }
 .sim-res-s { margin-top: 8rpx; font-size: 23rpx; color: #4F4F7D; line-height: 1.5; }
-.sim-res-meta { margin-top: 6rpx; font-size: 20rpx; color: #84849E; }
+.sim-res-meta { margin-top: 6rpx; font-size: 20rpx; color: #74748F; }
 
 /* 球风与年度数据入口卡（前缀 rp-，不与页面样式重名） */
 .rp-card { display: flex; align-items: center; padding: 24rpx 26rpx; }

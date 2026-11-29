@@ -115,7 +115,7 @@ test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / �
   // 「这场的水平分」和亮点标签也先用本机战绩算好，云端读完不再插进一张卡片（不闪）
   assert.ok(p.data.why && !p.data.why.none, '水平分说明先显示');
   const why0 = JSON.stringify(p.data.why);
-  assert.strictEqual(p.data.sheen, true, '这次启动第一次打开：记分牌扫一次高光');
+  assert.strictEqual(p.data.sheen, undefined, '记分牌已去掉高光扫过，不再有 sheen 字段');
   st.ok({ match: rec, status: 'official', matchId: 'm1', changes: [{ who: '我', how: 'edit', from: '6-4', to: '6-3', at: 1 }] });
   await tick(); await tick();
   assert.strictEqual(p.data.ready, true); assert.strictEqual(p.data.changes.length, 1);
@@ -132,7 +132,7 @@ test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / �
   });
   q.onLoad({ id: 'm9' });
   assert.strictEqual(q.data.loading, true); assert.strictEqual(q.data.m, null);
-  assert.strictEqual(q.data.sheen, false, '再打开别的比赛不再扫高光');
+  assert.strictEqual(q.data.sheen, undefined, '记分牌已去掉高光扫过');
 });
 
 function scorePage(peek, fresh) {

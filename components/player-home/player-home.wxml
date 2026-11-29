@@ -1,7 +1,6 @@
 <!-- 球员卡（卡面不写标题）：头像 / 首字圆、昵称、比赛等级最突出；下方排名、场数、胜率。全部由正式战绩自动计算，只在小程序里展示 -->
-<view class="pcard bg-host {{sheen ? 'ani-sheen' : ''}} {{view.profile ? '' : 'pcard-empty'}}">
+<view class="pcard bg-host {{view.profile ? '' : 'pcard-empty'}}">
   <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
-  <view class="court"><view class="c-line l1"></view><view class="c-line l2"></view><view class="c-line l3"></view></view>
 
   <view class="pc-top">
     <view class="pc-photo-wrap"><pl-av wx:if="{{view.profile}}" class="pc-photo init" uid="{{view.profile.uid}}" name="{{view.profile.name}}" preview /><view wx:else class="pc-photo init" style="background:#C9C9DE"></view></view>
@@ -38,7 +37,7 @@
     <!-- 比赛等级（正式比赛算出）和自评等级（资料里填的）分开标注；没有的写「待定级」 -->
     <view class="pc-level">
       <view>
-        <view class="pc-lv-lbl">比赛等级</view>
+        <view class="pc-lv-lbl cap on-dark">比赛等级</view>
         <view class="pc-lv num {{view.level.match === '待定级' ? 'none' : ''}}">{{view.level.match}}</view>
       </view>
       <view class="pc-lv-side">
@@ -48,9 +47,9 @@
       </view>
     </view>
     <view class="pc-stats">
-      <view class="pcs"><text class="n num {{view.stats.rank === '暂无' || view.stats.rank === '未公开' ? 'none' : ''}}">{{view.stats.rank}}</text><text class="l">排名</text></view>
-      <view class="pcs"><text class="n num {{view.stats.matches === '暂无' ? 'none' : ''}}">{{view.stats.matches}}</text><text class="l">场数</text></view>
-      <view class="pcs"><text class="n num {{view.stats.rate === '暂无' ? 'none' : ''}}">{{view.stats.rate}}</text><text class="l">胜率</text></view>
+      <view class="pcs"><text class="n num {{view.stats.rank === '暂无' || view.stats.rank === '未公开' ? 'none' : ''}}">{{view.stats.rank}}</text><text class="l cap on-dark">排名</text></view>
+      <view class="pcs"><text class="n num {{view.stats.matches === '暂无' ? 'none' : ''}}">{{view.stats.matches}}</text><text class="l cap on-dark">场数</text></view>
+      <view class="pcs"><text class="n num {{view.stats.rate === '暂无' ? 'none' : ''}}">{{view.stats.rate}}</text><text class="l cap on-dark">胜率</text></view>
     </view>
   </block>
   <view wx:elif="{{isSelf}}" class="pc-cta">完善球员资料 ›</view>

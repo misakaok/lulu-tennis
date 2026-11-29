@@ -26,7 +26,7 @@
 }
 .h-bar-t { font-size: 22rpx; color: #4F4F7D; font-weight: 600; }
 .h-bar-rst { font-size: 22rpx; color: #6E6EA3; font-weight: 700; }
-.muted { text-align: center; color: #84849E; font-size: 24rpx; padding: 40rpx 0; }
+.muted { text-align: center; color: #74748F; font-size: 24rpx; padding: 40rpx 0; }
 .card.list:empty { display: none; }
 .pager {
   display: flex; align-items: center; justify-content: space-between;
@@ -41,18 +41,18 @@
 .pg-mid { flex: 1; text-align: center; padding: 0 10rpx; }
 .pg-cur { display: inline-flex; align-items: center; font-size: 26rpx; font-weight: 800; color: #2E2E4A; }
 .pg-caret { margin-left: 6rpx; font-size: 19rpx; color: #8484B6; }
-.pg-tot { margin-top: 2rpx; font-size: 20rpx; color: #84849E; }
+.pg-tot { margin-top: 2rpx; font-size: 20rpx; color: #74748F; }
 /* 每行三层：日期 + 名称 → 对手（左）和胜负、比分（右）同一行居中对齐 → 亮点标签 */
 .mr { padding: 20rpx 0; }
 .mr + .mr { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
 .mr:last-child { padding-bottom: 0; } /* 卡片最后一行：下边距不叠在卡片内边距上（否则底部比顶部多出一截留白） */
-.mr-top { display: flex; align-items: center; font-size: 21rpx; line-height: 1.4; color: #84849E; }
+.mr-top { display: flex; align-items: center; font-size: 21rpx; line-height: 1.4; color: #74748F; }
 .mr-main { display: flex; align-items: center; margin-top: 12rpx; }
 .mr-date { margin-right: 12rpx; }
 .mr-ev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-ev.ev { color: #6E6EA3; font-weight: 600; }
 .mr-opp { flex: 1; min-width: 0; font-size: 27rpx; line-height: 40rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-pt { font-size: 21rpx; color: #84849E; font-weight: 400; }
+.mr-pt { font-size: 21rpx; color: #74748F; font-weight: 400; }
 .mr-r { flex: none; display: flex; align-items: center; margin-left: 16rpx; }
 .mr-res { height: 36rpx; line-height: 36rpx; min-width: 52rpx; box-sizing: border-box; text-align: center; font-size: 20rpx; font-weight: 800; border-radius: 8rpx; padding: 0 10rpx; }
 .mr-res.w { background: #e7f6ec; color: #2f8a52; }

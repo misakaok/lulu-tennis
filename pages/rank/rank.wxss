@@ -20,20 +20,6 @@
 .medal-img { display: block; width: 64rpx; height: 64rpx; margin-bottom: 4rpx; }
 .r1 .medal-img { position: relative; z-index: 1; width: 76rpx; height: 76rpx; }
 .pod-av { position: relative; z-index: 0; display: inline-flex; align-items: center; justify-content: center; }
-/* 第 1 名头像外双波水纹细环：主波（2.5rpx 带轻光泽）先从 #C9E33A 外环边缘滑出，滞后 0.48s 跟一圈更细更淡的次波（1.5rpx），
-   中间留约 0.9s 静默停顿（总周期 3.2s）；起笔柔入不突兀，只动 transform / opacity，头像本身不动 */
-.r1 .pod-av::before, .r1 .pod-av::after {
-  content: ''; position: absolute; left: -5rpx; right: -5rpx; top: -5rpx; bottom: -5rpx;
-  box-sizing: border-box; border-radius: 50%; pointer-events: none; z-index: -1;
-}
-.r1 .pod-av::before {
-  border: 2.5rpx solid #C9E33A; box-shadow: 0 0 10rpx rgba(201, 227, 58, 0.34);
-  animation: ani-ring 3.2s cubic-bezier(0.22, 1, 0.36, 1) 1.2s infinite both;
-}
-.r1 .pod-av::after {
-  border: 1.5rpx solid rgba(201, 227, 58, 0.85);
-  animation: ani-ring-sub 3.2s cubic-bezier(0.22, 1, 0.36, 1) 1.68s infinite both;
-}
 .avatar.big { width: 100rpx; height: 100rpx; font-size: 40rpx; border: 5rpx solid #fff; box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, 0.1); }
 .r1 .avatar.big { width: 124rpx; height: 124rpx; font-size: 48rpx; box-shadow: 0 0 0 5rpx #C9E33A, 0 12rpx 28rpx rgba(110, 110, 163, 0.28); } /* 第 1 名：白内环（头像白边）+ 黄绿外环 */
 /* 名字长时换到第二行（最多两行，居中），不在第一行就截成省略号 */
@@ -45,21 +31,19 @@
   color: #fff; background: linear-gradient(180deg, #B3B3D6, #8484B6);
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.45), 0 4rpx 12rpx rgba(110, 110, 163, 0.12); /* 顶面受光 + 轻侧影：底座长在舞台卡底边上，不用重投影 */
 }
-/* 冠军台：更高、更有纵深的渐变 + 顶面亮一点的内高光；高光只给冠军台，压轴扫过 */
+/* 冠军台：更高、更有纵深的渐变 + 顶面亮一点的内高光 */
 .r1 .pod-base { height: 170rpx; background: linear-gradient(180deg, #B9B9DF, #7D7DB3); box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.58), 0 6rpx 16rpx rgba(110, 110, 163, 0.16); }
-.r1 .pod-base.ani-sheen::after { animation-delay: 1s; }
 /* 领奖台入场比全局慢约 45%（2026-11-25 用户要求，只这一块）：时长在这里覆盖，错开的延迟在 wxml 里 */
 .pod.ani-in { animation-duration: 0.9s; }
 .pod .medal-img.ani-pop { animation-duration: 0.75s; }
 .pod-base.ani-grow-y { animation-duration: 1.13s; }
-.r2 .pod-base::after, .r3 .pod-base::after { display: none; }
 /* 底座右下角的大号名次水印 */
 .pod-wm { position: absolute; right: 6rpx; bottom: -10rpx; font-size: 74rpx; font-weight: 900; color: rgba(255, 255, 255, 0.10); line-height: 1; pointer-events: none; z-index: 0; }
 .pod-rate, .pod-lbl { position: relative; z-index: 1; }
 .r2 .pod-base { height: 130rpx; }
 .r3 .pod-base { height: 100rpx; }
 .pod-rate { font-size: 40rpx; font-weight: 800; color: #fff; }
-.pod-lbl { font-size: 20rpx; opacity: 0.7; }
+.pod-lbl { margin-top: 2rpx; }
 .podium.few .pod-base { height: 120rpx; }
 
 .table { padding: 10rpx 24rpx; overflow: hidden; } /* 「我」那一行的底色铺满到卡片边上：按卡片圆角裁掉，不露出直角 */
@@ -79,15 +63,15 @@
 .rate-bar { width: 80rpx; height: 8rpx; border-radius: 4rpx; background: #EFEFF6; overflow: hidden; }
 .rate-fill { height: 100%; background: #A3A3CB; border-radius: 4rpx; }
 .rate-t { font-size: 22rpx; color: #5C5C76; margin-top: 6rpx; }
-.foot { text-align: center; color: #84849E; font-size: 22rpx; margin-top: 20rpx; }
+.foot { text-align: center; color: #74748F; font-size: 22rpx; margin-top: 20rpx; }
 .more-bar { margin-top: 16rpx; padding: 20rpx 0; border-radius: 20rpx; background: #fff; border: 1rpx solid #E5E5F3; text-align: center; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 
 .sort-row { display: flex; align-items: center; justify-content: flex-start; margin: 0 4rpx 14rpx; font-size: 24rpx; } /* 生涯 / 赛季、排序、性别三行左对齐 */
-.sort-lbl { color: #84849E; margin-right: 12rpx; }
+.sort-lbl { color: #74748F; margin-right: 12rpx; }
 .sort { padding: 6rpx 18rpx; border-radius: 20rpx; color: #6c6c86; margin-left: 0; margin-right: 8rpx; transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
 .sort.on { background: #a3a3cb; color: #fff; font-weight: 600; }
 .lv { font-weight: 800; color: #4f4f7d; font-size: 28rpx; }
-.prov { font-size: 18rpx; color: #84849E; margin-top: 2rpx; }
+.prov { font-size: 18rpx; color: #74748F; margin-top: 2rpx; }
 .tr.me { background: #f6f6fb; margin: 0 -24rpx; padding: 0 24rpx; }
 /* 「我」在最后一行：底色一直铺到卡片底边，不在下面留一条白边（2026-11-25 用户看到右下、左下角显示异常） */
 .tr.me:last-child { min-height: 102rpx; margin-bottom: -10rpx; padding-bottom: 10rpx; box-sizing: border-box; }

@@ -116,7 +116,7 @@ function toView(m, deltas, gOf, tagsOf) {
 
 Page({
   data: {
-    loading: true, sheen: Anim.sheenOk(),
+    loading: true,
     groups: [],
     stat: { total: 0, month: 0, players: 0 },
     me: null, // 我的战绩卡：没有账号或还没打过比赛时不显示，顶部改为显示全部比赛的统计

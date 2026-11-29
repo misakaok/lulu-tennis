@@ -46,10 +46,10 @@
       <view class="pod-name">{{item.name}}</view>
       <view wx:if="{{item.gender}}" class="pod-g">{{item.gender}}</view>
       <view class="pod-rec">{{item.win}}胜 {{item.lose}}负</view>
-      <view class="pod-base ani-grow-y ani-sheen" style="animation-delay:{{item.rank === 1 ? 600 : item.rank === 2 ? 360 : 140}}ms">
+      <view class="pod-base ani-grow-y" style="animation-delay:{{item.rank === 1 ? 600 : item.rank === 2 ? 360 : 140}}ms">
         <text class="pod-wm num">0{{item.rank}}</text>
         <text class="pod-rate num {{board ? 'sm' : ''}}">{{item.mainText}}</text>
-        <text class="pod-lbl">{{item.mainLbl}}</text>
+        <text class="pod-lbl cap on-dark">{{item.mainLbl}}</text>
       </view>
     </view>
   </view>

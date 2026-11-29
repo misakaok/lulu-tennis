@@ -1,4 +1,4 @@
-.state { text-align: center; color: #84849E; font-size: 26rpx; padding: 120rpx 0; }
+.state { text-align: center; color: #74748F; font-size: 26rpx; padding: 120rpx 0; }
 .state-card { text-align: center; padding: 50rpx 30rpx; }
 .state-t { font-size: 28rpx; font-weight: 700; color: #4F4F7D; margin-bottom: 28rpx; }
 .retry { width: 240rpx; margin: 0 auto; }
@@ -20,7 +20,7 @@
 .act + .act { margin-left: 20rpx; }
 .acts .btn-primary { height: 84rpx; line-height: 84rpx; font-size: 28rpx; }
 
-.none { font-size: 24rpx; color: #84849E; padding: 12rpx 0; line-height: 1.6; }
+.none { font-size: 24rpx; color: #74748F; padding: 12rpx 0; line-height: 1.6; }
 .rm { display: flex; align-items: center; padding: 16rpx 0; font-size: 25rpx; }
 .rm + .rm { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
 .rm:last-child { padding-bottom: 0; } /* 卡片最后一行：下边距不叠在卡片内边距上（否则底部比顶部多出一截留白） */
@@ -62,11 +62,11 @@
 .pl-i { display: flex; align-items: center; padding: 16rpx 0; font-size: 25rpx; }
 .pl-i + .pl-i { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
 .pl-i:last-child { padding-bottom: 0; } /* 卡片最后一行：下边距不叠在卡片内边距上 */
-.pl-i.old { color: #84849E; }
+.pl-i.old { color: #74748F; }
 .pl-d { width: 200rpx; color: #5C5C76; }
-.pl-i.old .pl-d { color: #84849E; }
+.pl-i.old .pl-d { color: #74748F; }
 .pl-m { flex: 1; font-weight: 700; }
-.pl-o { font-size: 21rpx; color: #84849E; }
+.pl-o { font-size: 21rpx; color: #74748F; }
 .pl-more { margin-top: 20rpx; }
 /* 记一次打球的弹层（同活动详情的单场安排弹层） */
 .sheet-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }

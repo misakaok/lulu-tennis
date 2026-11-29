@@ -40,7 +40,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
 
 .row-t { display: flex; align-items: baseline; justify-content: space-between; }
 .sub-t { font-size: 21rpx; color: #6E6EA3; font-weight: 600; }
-.muted { padding: 24rpx 0; text-align: center; font-size: 23rpx; color: #84849E; }
+.muted { padding: 24rpx 0; text-align: center; font-size: 23rpx; color: #74748F; }
 
 /* 1. 球线寿命窗口对比 */
 .win-grid { display: flex; margin: 0 -8rpx; }
@@ -51,7 +51,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
 .wb-rate { margin-top: 8rpx; font-size: 44rpx; font-weight: 900; color: #2E2E4A; line-height: 1.1; }
 .win-box.fresh .wb-rate { color: #4A6400; }
 .wb-sub { margin-top: 8rpx; font-size: 20rpx; color: #70708C; }
-.tip-line { margin-top: 14rpx; font-size: 20rpx; color: #84849E; line-height: 1.5; }
+.tip-line { margin-top: 14rpx; font-size: 20rpx; color: #74748F; line-height: 1.5; }
 
 /* 各球拍表现 */
 .rk-row { display: flex; align-items: center; padding: 18rpx 0; }
@@ -64,11 +64,11 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
 .rk-no { padding: 2rpx 10rpx; border-radius: 8rpx; font-size: 19rpx; font-weight: 700; color: #6E6EA3; background: #EFEFF7; margin-right: 8rpx; flex: none; }
 .rk-nm { font-size: 26rpx; font-weight: 800; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk-s { margin-top: 5rpx; font-size: 21rpx; color: #5C5C76; }
-.rk-s.dim { color: #84849E; font-size: 20rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-s.dim { color: #74748F; font-size: 20rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk-r { flex: none; text-align: right; }
 .rk-rate { display: block; font-size: 34rpx; font-weight: 900; color: #4F4F7D; line-height: 1.05; }
 .rk-rate.none { color: #C2C2D6; font-weight: 600; }
-.rk-pl { display: block; margin-top: 4rpx; font-size: 20rpx; color: #84849E; }
+.rk-pl { display: block; margin-top: 4rpx; font-size: 20rpx; color: #74748F; }
 
 /* 球线表 */
 .st-row { display: flex; align-items: center; padding: 16rpx 0; }
@@ -80,7 +80,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
 .st-r { flex: none; text-align: right; }
 .st-rate { display: block; font-size: 30rpx; font-weight: 900; color: #4F4F7D; }
 .st-rate.none { color: #C2C2D6; font-weight: 600; }
-.st-pl { display: block; font-size: 19rpx; color: #84849E; }
+.st-pl { display: block; font-size: 19rpx; color: #74748F; }
 
 /* 2. 双拍对比 */
 .cmp-pair { display: flex; align-items: center; }
@@ -102,7 +102,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
 .ct-v.hi { color: #4A6400; }
 .ct-mid { flex: 1; text-align: center; }
 .ct-k { display: block; font-size: 22rpx; font-weight: 700; color: #2E2E4A; }
-.ct-d { display: block; margin-top: 2rpx; font-size: 19rpx; color: #84849E; }
+.ct-d { display: block; margin-top: 2rpx; font-size: 19rpx; color: #74748F; }
 .cmp-tips { margin-top: 18rpx; padding: 14rpx 18rpx; border-radius: 18rpx; background: #F6F6FC; }
 .cmp-tip { font-size: 21rpx; color: #5C5C76; line-height: 1.55; }
 

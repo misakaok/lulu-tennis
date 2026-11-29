@@ -1,5 +1,5 @@
 /* 自定义组件独立样式作用域：复用与全站一致的记分牌窄体等宽数字 */
-.num { font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.num { font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 
 /* 冠军横幅：与全站头卡同款对角柔光 + 顶边 1rpx 内高光 */
 .champ {
@@ -107,7 +107,7 @@
 .link.done { border-color: #A3A3CB; }
 .cell.has-in.lit::before { border-top-color: #A3A3CB; }
 
-.hint { text-align: center; font-size: 21rpx; color: #84849E; margin-top: 12rpx; }
+.hint { text-align: center; font-size: 21rpx; color: #74748F; margin-top: 12rpx; }
 
 /* 三四名独立区块：紧接单淘汰对阵表下方，复用 .match / .pl / .gms */
 .third-sec { margin: 18rpx 6rpx 6rpx; }
@@ -116,7 +116,7 @@
   font-size: 22rpx; font-weight: 800; color: #6E6EA3; letter-spacing: 1rpx;
   background: #EFEFF8; border-radius: 14rpx; padding: 8rpx 20rpx;
 }
-.third-sub { font-size: 21rpx; color: #84849E; }
+.third-sub { font-size: 21rpx; color: #74748F; }
 .rtag { flex: none; margin-left: 8rpx; font-size: 18rpx; font-weight: 700; border-radius: 8rpx; padding: 2rpx 10rpx; }
 .rtag.r3 { color: #2E3600; background: #C9E33A; }
 .rtag.r4 { color: #70708C; background: #EFEFF8; }
@@ -132,14 +132,14 @@
 .g-count { font-size: 21rpx; font-weight: 600; color: #70708C; }
 
 .t-row { position: relative; display: flex; align-items: center; height: 70rpx; border-top: 1rpx solid #F2F2F8; font-size: 26rpx; }
-.t-row.t-head { height: 46rpx; border-top: 0; font-size: 20rpx; color: #84849E; }
+.t-row.t-head { height: 46rpx; border-top: 0; font-size: 20rpx; color: #74748F; }
 .t-row.mine { background: #F6F6FC; margin: 0 -10rpx; padding: 0 10rpx; border-radius: 12rpx; }
 .t-row.q::before {
   content: ''; position: absolute; left: -12rpx; top: 14rpx; bottom: 14rpx; width: 6rpx;
   border-radius: 3rpx; background: #A3A3CB;
 }
 .t-row.q .t-rank { color: #585890; }
-.t-rank { width: 42rpx; flex: none; color: #84849E; font-weight: 700; text-align: center; font-size: 24rpx; }
+.t-rank { width: 42rpx; flex: none; color: #74748F; font-weight: 700; text-align: center; font-size: 24rpx; }
 .t-rank.first { color: #2E3600; background: #C9E33A; border-radius: 50%; height: 36rpx; line-height: 36rpx; width: 36rpx; margin: 0 3rpx; font-size: 22rpx; font-weight: 900; }
 .t-name { flex: 1; min-width: 0; display: flex; align-items: center; margin-left: 8rpx; }
 .t-avs { flex: none; display: flex; align-items: center; margin-right: 10rpx; }
@@ -156,6 +156,12 @@
 .t-c.neg { color: #A5A5BA; }
 .g-pname { font-size: 26rpx; font-weight: 700; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .g-seed { flex: none; font-size: 18rpx; font-weight: 800; color: #6E6EA3; background: #EFEFF8; border-radius: 8rpx; padding: 1rpx 8rpx; margin-left: 8rpx; }
+/* 积分表下方图例：复用表格里的紫色竖条与种子号小徽标 */
+.g-legend { display: flex; align-items: center; flex-wrap: wrap; margin-top: 10rpx; padding-top: 10rpx; border-top: 1rpx solid #F4F4FA; font-size: 20rpx; color: #74748F; }
+.g-leg-item { display: inline-flex; align-items: center; margin-right: 24rpx; }
+.g-leg-item:last-child { margin-right: 0; }
+.g-leg-bar { width: 6rpx; height: 22rpx; border-radius: 3rpx; background: #A3A3CB; margin-right: 8rpx; flex: none; }
+.g-leg-seed { margin-left: 0; margin-right: 8rpx; }
 
 /* 组内对阵区：浅雾紫托底 + 按轮次分节 + 每场独立浮起白卡（带极淡纯 CSS 球场暗纹） */
 .g-fix { margin-top: 18rpx; background: #F2F2FA; border-radius: 24rpx; padding: 18rpx 16rpx 16rpx; }
@@ -168,7 +174,7 @@
 .rd-hd { display: flex; align-items: center; justify-content: space-between; margin: 0 4rpx 10rpx; }
 .rd-t { display: flex; align-items: center; font-size: 22rpx; font-weight: 800; color: #58588A; }
 .rd-t::before { content: ''; width: 6rpx; height: 20rpx; border-radius: 3rpx; background: #A3A3CB; margin-right: 10rpx; }
-.rd-c { font-size: 20rpx; font-weight: 700; color: #84849E; }
+.rd-c { font-size: 20rpx; font-weight: 700; color: #74748F; }
 
 .fx-card {
   position: relative; overflow: hidden; display: flex; align-items: center;

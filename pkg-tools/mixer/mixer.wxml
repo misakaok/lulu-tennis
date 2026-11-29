@@ -11,7 +11,7 @@
 
   <!-- ════ 玩法一：4～8 人双打均衡排班 ════ -->
   <block wx:if="{{modeTab === 'mix'}}">
-    <view class="hero ani-sheen">
+    <view class="hero">
       <view class="hero-k">4～8 人现场工具 · 不建正式活动</view>
       <view class="hero-t">双打均衡排班</view>
       <view class="hero-s">按当前水平自动把两队实力拉平，多轮尽量不重复搭档、轮休均衡</view>
@@ -93,7 +93,7 @@
   <block wx:else>
     <!-- 未开局：选人与玩法配置 -->
     <block wx:if="{{!ldSession}}">
-      <view class="hero ani-sheen">
+      <view class="hero">
         <view class="hero-k">4～16 人 · 1～4 片场实时动态球局</view>
         <view class="hero-t">升降级冲场</view>
         <view class="hero-s">打完一轮直接填比分：胜者升场冲 1 号擂台，负者降场，每轮自动拆搭档并统计个人总榜</view>
@@ -152,7 +152,7 @@
 
     <!-- 进行中：实时对阵录分 + 个人榜 + 历史轮次 -->
     <block wx:else>
-      <view class="hero ani-sheen">
+      <view class="hero">
         <view class="hero-top">
           <text class="hero-k">第 {{ldSession.current.round}} 轮进行中 · {{ldModeLabel}}</text>
           <view class="hero-act" hover-class="tap-on" bindtap="resetLadder">结束重开</view>

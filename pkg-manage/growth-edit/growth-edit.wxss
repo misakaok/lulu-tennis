@@ -1,9 +1,9 @@
 .st { text-align: center; padding: 60rpx 30rpx; }
 .st-t { font-size: 28rpx; color: #4F4F7D; font-weight: 700; }
-.st-load { text-align: center; color: #84849E; font-size: 26rpx; padding: 120rpx 0; }
+.st-load { text-align: center; color: #74748F; font-size: 26rpx; padding: 120rpx 0; }
 .line { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20rpx; border-bottom: 1rpx solid #EFEFF6; }
 .picker { font-size: 30rpx; font-weight: 600; color: #4F4F7D; }
-.arrow { color: #84849E; margin-left: 6rpx; }
+.arrow { color: #74748F; margin-left: 6rpx; }
 .field { margin-top: 24rpx; }
 .field .label { display: block; margin-bottom: 14rpx; }
 .points-row { display: flex; gap: 24rpx; }

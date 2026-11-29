@@ -92,14 +92,17 @@ Component({
             if (f.done) rMap[rk].done++;
             rMap[rk].items.push(item);
           });
+          const table = g.table.map((r) => Object.assign({}, r, {
+            avs: avatarsOf(d, r.name),
+            mine: isMe(r.name),
+            q: adv && r.rank && r.rank <= adv,
+            wdText: r.withdrawn === 'void' ? '退赛·成绩取消' : r.withdrawn ? '退赛' : '',
+          }));
           return {
             name: g.name, done: g.done, total: g.fixtures.length,
-            table: g.table.map((r) => Object.assign({}, r, {
-              avs: avatarsOf(d, r.name),
-              mine: isMe(r.name),
-              q: adv && r.rank && r.rank <= adv,
-              wdText: r.withdrawn === 'void' ? '退赛·成绩取消' : r.withdrawn ? '退赛' : '',
-            })),
+            hasQ: adv > 0, // 仅循环＋淘汰且有进入下一轮名额时显示对应图例
+            hasSeed: table.some((r) => !!r.seed), // 仅该组存在种子时显示种子号图例
+            table,
             roundGroups: byRound,
           };
         });

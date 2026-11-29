@@ -12,7 +12,7 @@
 
 /* 紧凑单行入口卡（我的 LULU 积分、成长档案、成员管理共用统一高度与对齐） */
 .me-ent { padding: 24rpx 30rpx; }
-.me-yr { margin-left: 12rpx; font-size: 21rpx; font-weight: 600; color: #84849E; }
+.me-yr { margin-left: 12rpx; font-size: 21rpx; font-weight: 600; color: #74748F; }
 
 /* 场边工具（前缀 me-tl-，避免与 player-home 组件类名重名；顶行复用 .hd 和左右 30rpx 留白，和上方入口卡对齐） */
 .me-tl-card { padding: 30rpx 30rpx 26rpx; }
@@ -27,7 +27,7 @@
 .me-tl-ic2 { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIuMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSI0IiB5PSIzIiB3aWR0aD0iMTYiIGhlaWdodD0iMTgiIHJ4PSIzIi8+PGxpbmUgeDE9IjgiIHkxPSI4IiB4Mj0iMTYiIHkyPSI4Ii8+PGxpbmUgeDE9IjgiIHkxPSIxMyIgeDI9IjExIiB5Mj0iMTMiLz48bGluZSB4MT0iMTMiIHkxPSIxMyIgeDI9IjE2IiB5Mj0iMTMiLz48bGluZSB4MT0iOCIgeTE9IjE3IiB4Mj0iMTYiIHkyPSIxNyIgc3Ryb2tlPSIjN0M5ODAwIi8+PC9zdmc+"); }
 .me-tl-ic3 { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIuMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSI3LjUiIGN5PSI3LjUiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjE2LjUiIGN5PSI3LjUiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjcuNSIgY3k9IjE2LjUiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjE2LjUiIGN5PSIxNi41IiByPSIyLjUiIHN0cm9rZT0iIzdDOTgwMCIvPjxwYXRoIGQ9Ik0xMC41IDcuNUgxMy41TTEwLjUgMTYuNUgxMy41TTcuNSAxMC41VjEzLjVNMTYuNSAxMC41VjEzLjUiLz48L3N2Zz4="); }
 .me-tl-n { font-size: 25rpx; font-weight: 800; color: #2E2E4A; }
-.me-tl-d { margin-top: 4rpx; font-size: 19rpx; color: #84849E; }
+.me-tl-d { margin-top: 4rpx; font-size: 19rpx; color: #74748F; }
 
 /* 成员管理 */
 .adm-only { margin-left: 12rpx; font-size: 20rpx; }

@@ -5,8 +5,8 @@
  *   主题淡紫 #A3A3CB：描边、装饰；紫色文字 #6E6EA3；深紫文字 #4F4F7D
  *   浅紫底 #EFEFF6：标签、选中、次要底色
  *   网球黄绿 #C9E33A（文字 #2E3600）：只用在「胜」「冠军」「报名中」这类正向状态
- *   文字（2026-11-24 精修：去掉「死黑」、户外更清楚）：正文 #2E2E4A（带紫调的深墨）；卡片 / 列表大标题 #323252；
- *     说明 #70708C；更淡的说明 #84849E；故意做淡的状态（未达成、已结束日期、禁用）#A5A5BA / #C5C5DA
+ *   文字（2026-11-29 精修：户外对比度更清楚）：正文 #2E2E4A（带紫调的深墨）；卡片 / 列表大标题 #323252；
+ *     说明 #70708C；更淡的说明 #74748F；故意做淡的状态（未达成、已结束日期、禁用）#A5A5BA / #C5C5DA
  *   红色：危险操作（撤销 / 作废 / 删除）和警示文字统一砖红 #b34d4d；未读数字角标 #D45B5B；其他状态不用红
  */
 page {
@@ -26,12 +26,12 @@ page {
 
 .card {
   background: #fff;
-  border-radius: 36rpx;
+  border-radius: 28rpx;
   padding: 30rpx;
   margin-bottom: 24rpx;
-  /* 空气感白卡：极细冷紫描边 + 双层阴影（近处收边、远处轻轻散开） */
-  border: 1rpx solid rgba(132, 132, 182, 0.14);
-  box-shadow: 0 4rpx 12rpx rgba(84, 84, 146, 0.06), 0 16rpx 36rpx rgba(84, 84, 146, 0.09);
+  /* 平实白卡：1rpx 冷紫细描边 + 一层很淡的阴影 */
+  border: 1rpx solid rgba(132, 132, 182, 0.16);
+  box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06);
 }
 .card-title { font-size: 32rpx; font-weight: 700; margin-bottom: 20rpx; color: #323252; }
 .card-title .sub { font-size: 22rpx; color: #70708C; font-weight: 400; margin-left: 12rpx; }
@@ -77,7 +77,7 @@ page {
 .btn-line.disabled, .btn-danger.disabled { opacity: 0.45; }
 
 /* 小标签：性别、组别、候补中、定级中…… */
-.ui-tag { display: inline-block; padding: 2rpx 14rpx; border-radius: 16rpx; font-size: 22rpx; line-height: 1.6; color: #6E6EA3; background: #EFEFF6; font-weight: 400; }
+.ui-tag { display: inline-block; padding: 2rpx 14rpx; border-radius: 16rpx; font-size: 22rpx; line-height: 1.6; color: #5E5E96; background: #EFEFF6; font-weight: 400; }
 .ui-tag.lime { color: #2E3600; background: #C9E33A; font-weight: 700; }
 .ui-tag.solid { color: #fff; background: #6E6EA3; font-weight: 600; }
 .ui-tag.warn { color: #6B5200; background: #FBF0C8; font-weight: 600; }
@@ -87,6 +87,10 @@ page {
 .stat-n { font-size: 44rpx; font-weight: 800; line-height: 1.15; }
 .stat-l { font-size: 22rpx; color: #70708C; margin-top: 4rpx; }
 
+/* 大数字下面 / 上面的小说明标签：字距拉开、克制清晰；紫色头卡上叠加 .on-dark */
+.cap { font-size: 20rpx; letter-spacing: 0.12em; font-weight: 600; color: #74748F; }
+.cap.on-dark { color: rgba(255, 255, 255, 0.74); }
+
 .empty { text-align: center; color: #70708C; padding: 100rpx 0; font-size: 28rpx; }
 /* 空状态插画：<image class="empty-art" src="/images/art-xxx.png" mode="aspectFit" />
    art-ball 通用（没有记录、读取失败）、art-net 活动、art-basket 成长档案、art-trophy 排行榜 */
@@ -95,9 +99,9 @@ page {
 /* 名字后面的性别（个人资料里填的） */
 .gd { font-size: 20rpx; font-weight: 400; color: #8E8EB8; }
 
-/* 记分牌数字：系统自带的窄体数字（iOS 用 DIN Alternate，安卓退回 Roboto Condensed / Roboto，双端观感接近），等宽、略收字距，滚动时不跳宽。
-   只靠系统字体，不打包字体文件。超大比分 / 水平分在页面里再收到 -0.03em */
-.num { font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+/* 记分牌数字：系统自带的窄体数字（iOS 用 DIN Alternate，安卓退回 Roboto Condensed / Roboto，双端观感接近），等宽、收紧字距，滚动时不跳宽。
+   只靠系统字体，不打包字体文件 */
+.num { font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 
 /* 小控件切换：底色、文字色平滑过渡（只给分段、筛选这类小块用） */
 .seg-item { transition: background-color 0.28s ease, color 0.28s ease, border-color 0.28s ease, box-shadow 0.28s ease; } /* 和滑块差不多同时到（滑块 0.42s，回弹前约 0.28s 到位） */
@@ -111,10 +115,7 @@ page {
  *   .ani-pop     奖牌、胜负标签、最近几场胜负球轻轻弹出来（0.55 → 1.1 → 1）
  *   .pulse       「报名中」标签里的呼吸光点（外圈 ::after 放大淡出，一直循环；只给报名中这一种状态用）
  *   .ani-score   记分牌大比分聚焦落位
- *   .ani-sheen   紫色头卡入场时一道高光扫过，只播一次、停在看不见（用 ::after 画，不往卡片里加子元素，
- *                不影响 .bg-host 的第一个子元素 .bg-img；宿主卡片不要再用 ::after）
- *   .ani-wait / .ani-wait-x / .ani-wait-y / .ani-wait-pop   战绩、排行切走后的等待态（和动画起点一样），回到页面换回
- *                .ani-in / .ani-grow-x / .ani-grow-y / .ani-pop 再播一次（见 utils/anim.js 的 leave / enter）；球拍页不重播
+ *   .ani-wait / .ani-wait-x / .ani-wait-y / .ani-wait-pop   等待态备用类（见 utils/anim.js 的 leave / enter）
  * 缓动统一用「快起慢刹」cubic-bezier(0.22, 1, 0.36, 1)。数字滚动在 utils/anim.js。
  */
 /* 入场时长（2026-11-25 用户觉得原来的稍快，统一放慢约 25%）：滑入 0.62s、进度条 0.94s、柱子 0.78s、弹出 0.52s、大比分 0.55s；
@@ -124,11 +125,8 @@ page {
 @keyframes ani-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes ani-pop { 0% { opacity: 0; transform: scale(0.55); } 60% { opacity: 1; transform: scale(1.1); } 100% { opacity: 1; transform: scale(1); } }
 @keyframes ani-pulse { 0% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0; transform: scale(2.2); } }
-@keyframes ani-ring { 0% { opacity: 0; transform: scale(0.99); } 12% { opacity: 0.76; transform: scale(1.02); } 68% { opacity: 0; transform: scale(1.19); } 100% { opacity: 0; transform: scale(1.19); } }
-@keyframes ani-ring-sub { 0% { opacity: 0; transform: scale(0.99); } 14% { opacity: 0.42; transform: scale(1.02); } 68% { opacity: 0; transform: scale(1.15); } 100% { opacity: 0; transform: scale(1.15); } }
 @keyframes ani-spin-cap { 0% { transform: scale(0.92) rotate(0deg); } 28% { transform: scale(1.06) rotate(420deg); } 72% { transform: scale(1.02) rotate(980deg); } 100% { transform: scale(1) rotate(1080deg); } }
 @keyframes ani-score { from { opacity: 0; transform: translateY(8rpx) scale(0.92); } to { opacity: 1; transform: translateY(0) scale(1); } }
-@keyframes ani-sheen { 0% { opacity: 0; transform: translateX(-100%); } 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateX(100%); } }
 .ani-in { animation: ani-in 0.62s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .ani-grow-x { transform-origin: left center; animation: ani-grow-x 0.94s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .ani-wait { opacity: 0; transform: translateY(20rpx) scale(0.985); }
@@ -141,12 +139,6 @@ page {
    否则卡片先往下滑一点、再弹上来，看着像上下弹两下（2026-11-25 用户快速点 tab 时看到） */
 .ani-wait, .ani-wait-x, .ani-wait-y, .ani-wait-pop { transition: none !important; }
 .ani-score { animation: ani-score 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-.ani-sheen { position: relative; overflow: hidden; }
-.ani-sheen::after {
-  content: ''; position: absolute; left: 0; top: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1; opacity: 0;
-  background: linear-gradient(112deg, rgba(255, 255, 255, 0) 26%, rgba(255, 255, 255, 0.16) 40%, rgba(255, 255, 255, 0.42) 50%, rgba(255, 255, 255, 0.16) 58%, rgba(255, 255, 255, 0) 70%);
-  animation: ani-sheen 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
-}
 /* 呼吸光点：实心小圆 + 外圈放大淡出（用 <view class="pulse">，不用 <text>，避免小程序 wx-text 下空节点或 ::after 不显示） */
 .pulse { position: relative; flex: none; display: inline-block; width: 12rpx; height: 12rpx; margin-right: 8rpx; border-radius: 50%; background: #5E7A00; }
 .pulse::after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; background: #5E7A00; animation: ani-pulse 2.2s ease-out infinite; }

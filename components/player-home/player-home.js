@@ -16,7 +16,6 @@ Component({
   },
   data: {
     loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null,
-    sheen: Anim.sheenOk(),
     report: null, // 球风与年度数据二级页入口摘要
     simOpen: false, simGames: 6, simPresets: [], simIdx: 2, simRes: null, // 别人的主页：「如果和 TA 打一场」水平分模拟
   },

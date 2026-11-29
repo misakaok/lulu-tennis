@@ -4,7 +4,7 @@
 .ms-t { font-size: 32rpx; font-weight: 800; color: #2E2E4A; }
 .ms-s { font-size: 24rpx; color: #70708C; }
 .ms-q { height: 72rpx; margin: 20rpx 0 12rpx; padding: 0 28rpx; border-radius: 36rpx; background: #F2F2F8; font-size: 27rpx; color: #2E2E4A; }
-.ms-ph { color: #84849E; }
+.ms-ph { color: #74748F; }
 .ms-list { height: 50vh; }
 .ms-chips { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }
 .ms-chip { display: flex; align-items: center; margin: 8rpx; padding: 8rpx 22rpx 8rpx 8rpx; border-radius: 34rpx; background: #F2F2F8; font-size: 26rpx; color: #3A3A52; }

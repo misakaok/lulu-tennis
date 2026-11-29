@@ -24,6 +24,11 @@
       <text class="t-c w num {{p.setDiff > 0 ? 'pos' : p.setDiff < 0 ? 'neg' : ''}}">{{p.setDiff > 0 ? '+' : ''}}{{p.setDiff}}</text>
       <text class="t-c w num {{p.gameDiff > 0 ? 'pos' : p.gameDiff < 0 ? 'neg' : ''}}">{{p.gameDiff > 0 ? '+' : ''}}{{p.gameDiff}}</text>
     </view>
+    <!-- 积分表图例：紫色竖条（仅循环＋淘汰有进入下一轮名额时）与种子号徽标（仅有种子时） -->
+    <view wx:if="{{g.hasQ || g.hasSeed}}" class="g-legend">
+      <view wx:if="{{g.hasQ}}" class="g-leg-item"><view class="g-leg-bar"></view><text>进入下一轮</text></view>
+      <view wx:if="{{g.hasSeed}}" class="g-leg-item"><text class="g-seed g-leg-seed num">1</text><text>种子号</text></view>
+    </view>
 
     <!-- 组内对阵：按轮次分节 + 独立浮起白卡 + 小头像 + 右侧记分格 -->
     <view class="g-fix">

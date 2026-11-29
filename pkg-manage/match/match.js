@@ -6,7 +6,6 @@ const OF = require('../../utils/official');
 const E = require('../../utils/event');
 const R = require('../../utils/rating');
 const H = require('../../utils/highlight');
-const Anim = require('../../utils/anim');
 const member = require('../../utils/member');
 const { outcomeOf } = require('../../utils/rules');
 
@@ -78,12 +77,10 @@ function extrasOf(all, players, m, myId) {
 }
 
 Page({
-  data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, previewSocial: false, changes: [], tags: [], why: null, whyOpen: false, sheen: false },
+  data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, previewSocial: false, changes: [], tags: [], why: null, whyOpen: false },
   onLoad(o) {
     this.id = o.id;
-    this.sheen = Anim.sheenOk() && Anim.once('match-hero'); // 记分牌的高光一次启动只扫一次：每点开一场都扫一道太闪（2026-11-25 用户要求）；安卓 / 鸿蒙不扫
     this.preview();
-    if (this.sheen) this.setData({ sheen: true });
     this.load();
   },
   // 先用本机战绩里的这一场画记分牌（2026-11-24 用户嫌打开慢），云端 matchState 读完再更正；

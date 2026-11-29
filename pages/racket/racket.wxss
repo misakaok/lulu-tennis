@@ -8,7 +8,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) n
   background: linear-gradient(180deg, #A3A3CB 0%, #C4C4E1 16%, #E2E2F2 66%, #EAEAF6 100%);
 }
 
-.state { text-align: center; color: #84849E; font-size: 26rpx; padding: 120rpx 0; }
+.state { text-align: center; color: #74748F; font-size: 26rpx; padding: 120rpx 0; }
 .state-card { text-align: center; padding: 50rpx 30rpx; }
 .state-t { font-size: 30rpx; font-weight: 800; color: #4F4F7D; }
 .state-s { font-size: 24rpx; color: #70708C; margin: 12rpx 0 28rpx; }
@@ -57,7 +57,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) n
 .sec-hd { display: flex; align-items: center; justify-content: space-between; margin: 4rpx 8rpx 16rpx; }
 .sec-t { display: flex; align-items: center; font-size: 24rpx; font-weight: 700; color: #70708C; }
 .sec-t::before { content: ''; width: 6rpx; height: 22rpx; border-radius: 3rpx; background: #A3A3CB; margin-right: 12rpx; }
-.sec-c { font-size: 22rpx; font-weight: 600; color: #84849E; }
+.sec-c { font-size: 22rpx; font-weight: 600; color: #74748F; }
 
 /* 球拍装备陈列卡：点击直接进详情，不做缩放抖动 */
 .rk { padding: 26rpx 28rpx; }
@@ -79,7 +79,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) n
 .rk-n { font-size: 42rpx; font-weight: 800; line-height: 1.05; color: #2E2E4A; }
 .rk-u { font-size: 22rpx; color: #70708C; margin: 0 26rpx 0 6rpx; }
 .rk-last { font-size: 22rpx; color: #5C5C76; margin-top: 10rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rk-last.hint { color: #84849E; }
+.rk-last.hint { color: #74748F; }
 .rk-alerts { display: flex; flex-wrap: wrap; margin-top: 18rpx; padding-top: 16rpx; border-top: 1rpx solid rgba(132, 132, 182, 0.11); }
 .rk-a { margin: 0 10rpx 6rpx 0; font-size: 20rpx; padding: 2rpx 14rpx; }
 

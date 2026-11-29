@@ -6,7 +6,7 @@
 
     <!-- 记分牌 -->
     <!-- 背景：俯拍球网竖在正中间，左右两个半场对应两方（pkg-manage/images/bg-score.jpg） -->
-    <view class="hero bg-host {{sheen ? 'ani-sheen' : ''}}">
+    <view class="hero bg-host">
       <image class="bg-img" src="/pkg-manage/images/bg-score.jpg" mode="aspectFill" />
       <view class="hero-top">
         <view class="hero-tag" bindtap="openEvent">{{m.event || '日常比赛'}}{{m.event ? ' ›' : ''}}</view>
@@ -32,7 +32,7 @@
       <!-- 每盘比分 -->
       <view wx:if="{{m.showSets}}" class="hero-sets">
         <view wx:for="{{m.sets}}" wx:key="index" wx:for-item="s" class="hset ani-in" style="animation-delay:{{320 + index * 75}}ms">
-          <view class="hset-l">第 {{index + 1}} 盘</view>
+          <view class="hset-l cap on-dark">第 {{index + 1}} 盘</view>
           <view class="hset-v num"><text class="{{s.aw ? 'on' : ''}}">{{s.a}}</text><text wx:if="{{s.tbA !== ''}}" class="tb">{{s.tbA}}</text><text class="hset-c">-</text><text class="{{s.bw ? 'on' : ''}}">{{s.b}}</text><text wx:if="{{s.tbB !== ''}}" class="tb">{{s.tbB}}</text></view>
         </view>
       </view>

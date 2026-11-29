@@ -44,9 +44,9 @@
 }
 .chip.on { background: #EFEFF9; border-color: #8484B6; }
 .cn { font-size: 24rpx; font-weight: 700; color: #2E2E4A; }
-.cl { margin-left: 8rpx; font-size: 21rpx; font-weight: 800; color: #84849E; }
+.cl { margin-left: 8rpx; font-size: 21rpx; font-weight: 800; color: #74748F; }
 .chip.on .cl { color: #6E6EA3; }
-.empty-s { font-size: 23rpx; color: #84849E; }
+.empty-s { font-size: 23rpx; color: #74748F; }
 
 .ld-pick-bar {
   margin-top: 18rpx; padding: 12rpx 18rpx; border-radius: 18rpx;
@@ -81,12 +81,12 @@
 .rd:last-child { padding-bottom: 0; }
 .rd-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
 .rd-n { font-size: 25rpx; font-weight: 800; color: #4F4F7D; }
-.rd-rest { font-size: 21rpx; color: #84849E; }
+.rd-rest { font-size: 21rpx; color: #74748F; }
 .mt { padding: 16rpx 18rpx; border-radius: 20rpx; background: #F7F7FC; }
 .mt + .mt { margin-top: 12rpx; }
 .mt-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; }
 .mt-ct { font-size: 20rpx; font-weight: 800; color: #6E6EA3; margin-right: 10rpx; }
-.mt-lv { flex: 1; min-width: 0; font-size: 20rpx; color: #84849E; }
+.mt-lv { flex: 1; min-width: 0; font-size: 20rpx; color: #74748F; }
 .mt-tag { flex: none; margin-left: 10rpx; font-size: 19rpx; padding: 2rpx 12rpx; }
 .mt-vs { display: flex; align-items: center; }
 .mt-sd { flex: 1; min-width: 0; font-size: 26rpx; font-weight: 800; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -97,13 +97,13 @@
 .sum-chips { display: flex; flex-wrap: wrap; margin: 0 -5rpx -8rpx; }
 .sum-c { margin: 0 5rpx 8rpx; padding: 6rpx 14rpx; border-radius: 14rpx; background: #F4F4FA; font-size: 21rpx; color: #5C5C76; }
 .sum-c .b { color: #4F4F7D; font-weight: 800; margin-left: 4rpx; }
-.need-tip { text-align: center; padding: 28rpx 20rpx; font-size: 24rpx; color: #84849E; }
+.need-tip { text-align: center; padding: 28rpx 20rpx; font-size: 24rpx; color: #74748F; }
 
 /* 升降级冲场 · 当前轮对阵卡 */
 .ld-sec-hd { display: flex; align-items: center; justify-content: space-between; margin: 4rpx 4rpx 16rpx; }
 .ld-sec-l { display: flex; align-items: baseline; }
 .ld-sec-t { font-size: 30rpx; font-weight: 800; color: #323252; }
-.ld-sec-sub { margin-left: 12rpx; font-size: 21rpx; color: #84849E; }
+.ld-sec-sub { margin-left: 12rpx; font-size: 21rpx; color: #74748F; }
 .ld-sec-btns { display: flex; align-items: center; }
 .ld-mb { margin-right: 10rpx; }
 
@@ -122,7 +122,7 @@
   font-size: 22rpx; font-weight: 800; color: #4F4F7D; background: #EFEFF7;
 }
 .ct-no.lime { color: #2E3600; background: #C9E33A; }
-.ct-rule { font-size: 21rpx; color: #84849E; }
+.ct-rule { font-size: 21rpx; color: #74748F; }
 
 .ct-row { display: flex; align-items: center; }
 .ct-avs { display: flex; align-items: center; flex: none; margin-right: 16rpx; }
@@ -150,7 +150,7 @@
 .mv-tag.up { color: #365C00; background: #E9F5BE; }
 .mv-tag.down { color: #70708C; background: #F0F0F7; }
 .mv-tag.rest { color: #565694; background: #E9E9FA; }
-.mv-tag.stay { color: #84849E; background: #F4F4FA; }
+.mv-tag.stay { color: #74748F; background: #F4F4FA; }
 
 .sc-in {
   flex: none; width: 100rpx; height: 74rpx; border-radius: 18rpx;
@@ -201,7 +201,7 @@
 /* 实时个人排行榜 */
 .rk-hd {
   display: flex; align-items: center; padding-bottom: 12rpx;
-  border-bottom: 1rpx solid #F0F0F7; font-size: 20rpx; color: #84849E;
+  border-bottom: 1rpx solid #F0F0F7; font-size: 20rpx; color: #74748F;
 }
 .rk-c1 { flex: 1; min-width: 0; }
 .rk-c2 { flex: none; width: 118rpx; text-align: right; }
@@ -225,11 +225,11 @@
 .rk-info { flex: 1; min-width: 0; padding-right: 8rpx; }
 .rk-name { font-size: 26rpx; font-weight: 700; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk-meta { display: flex; align-items: center; margin-top: 4rpx; }
-.rk-ct { font-size: 19rpx; color: #84849E; background: #F4F4FA; padding: 1rpx 10rpx; border-radius: 10rpx; }
+.rk-ct { font-size: 19rpx; color: #74748F; background: #F4F4FA; padding: 1rpx 10rpx; border-radius: 10rpx; }
 .rk-ct.top { color: #2E3600; background: #E9F5BE; font-weight: 700; }
 .rk-tw { margin-left: 8rpx; font-size: 19rpx; font-weight: 700; color: #6E6EA3; }
 .rk-rec { font-size: 22rpx; color: #5C5C76; }
-.rk-diff { font-size: 23rpx; font-weight: 700; color: #84849E; }
+.rk-diff { font-size: 23rpx; font-weight: 700; color: #74748F; }
 .rk-diff.pos { color: #477200; }
 .rk-diff.neg { color: #9A9AB2; }
 .rk-pf { font-size: 27rpx; font-weight: 800; color: #323252; }
@@ -241,7 +241,7 @@
 .hl-rd + .hl-rd { border-top: 1rpx solid #F0F0F7; }
 .hl-rd:last-child { padding-bottom: 0; }
 .hl-rn { font-size: 23rpx; font-weight: 800; color: #4F4F7D; margin-bottom: 10rpx; }
-.hl-rest { font-weight: 400; font-size: 20rpx; color: #84849E; }
+.hl-rest { font-weight: 400; font-size: 20rpx; color: #74748F; }
 .hl-m {
   display: flex; align-items: center; padding: 10rpx 14rpx; border-radius: 14rpx;
   background: #F7F7FC; font-size: 22rpx; color: #5C5C76;

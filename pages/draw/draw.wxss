@@ -61,7 +61,7 @@
 .d-pb-t { margin-left: 12rpx; font-size: 22rpx; font-weight: 700; color: #6E6EA3; }
 /* 已结束但没有冠军的活动（分组循环 / 四人轮换）：进度条和数字一并压淡，突出进行中的活动 */
 .draw.done .d-pb-fill { background: #C5C5D6; }
-.draw.done .d-pb-t { color: #84849E; font-weight: 600; }
+.draw.done .d-pb-t { color: #74748F; font-weight: 600; }
 .d-status { display: inline-flex; align-items: center; }
 
 /* 我的下一场：开打时间用记分牌式大数字，待定用灰色 */
@@ -72,20 +72,20 @@
 .nx-moved { margin-left: 12rpx; }
 .nx-when { display: flex; align-items: center; margin-top: 20rpx; }
 .nx-time { flex: none; font-size: 64rpx; font-weight: 800; line-height: 1; color: #6E6EA3; letter-spacing: -0.03em; }
-.nx-time.tbd { font-size: 44rpx; color: #84849E; }
+.nx-time.tbd { font-size: 44rpx; color: #74748F; }
 .nx-wd { flex: 1; min-width: 0; margin-left: 24rpx; display: flex; flex-direction: column; }
 .nx-date { font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
 .nx-court { margin-top: 4rpx; font-size: 24rpx; color: #70708C; }
 .nx-note { margin-top: 14rpx; font-size: 23rpx; color: #70708C; background: #F6F6FB; border-radius: 12rpx; padding: 8rpx 16rpx; }
 .nx-row { display: flex; align-items: center; margin-top: 18rpx; font-size: 27rpx; color: #2E2E4A; }
-.nx-k { flex: none; width: 72rpx; font-size: 23rpx; color: #84849E; }
+.nx-k { flex: none; width: 72rpx; font-size: 23rpx; color: #74748F; }
 .nx-av { width: 44rpx; height: 44rpx; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 20rpx; font-weight: 800; color: #2E2E4A; margin-right: 8rpx; }
 .nx-v { flex: 1; min-width: 0; margin-left: 4rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.nx-v.tbd { color: #84849E; font-weight: 400; }
+.nx-v.tbd { color: #74748F; font-weight: 400; }
 .nx-foot { display: flex; align-items: center; justify-content: flex-end; margin-top: 22rpx; }
 .nx-cal { margin-right: 16rpx; }
 .nx-stale { margin-bottom: 16rpx; padding: 14rpx 20rpx; border-radius: 16rpx; font-size: 23rpx; color: #6B5200; background: #FBF0C8; } /* 和 .ui-tag.warn 同色 */
-.nx-stale-s { margin-top: 8rpx; font-size: 23rpx; color: #84849E; }
+.nx-stale-s { margin-top: 8rpx; font-size: 23rpx; color: #74748F; }
 
 /* 我报名的活动（报名中、未生成对阵） */
 .sg { padding: 26rpx 28rpx 24rpx; }
@@ -96,7 +96,7 @@
 .sg-date { font-weight: 600; color: #2E2E4A; }
 .sg-sep { margin: 0 10rpx; color: #A5A5BA; }
 .sg-time { font-weight: 700; color: #6E6EA3; }
-.sg-time.tbd { font-weight: 400; color: #84849E; }
+.sg-time.tbd { font-weight: 400; color: #74748F; }
 .sg-loc { margin-top: 8rpx; font-size: 24rpx; line-height: 1.4; color: #70708C; }
 .sg-partner { margin-top: 10rpx; font-size: 24rpx; color: #70708C; }
 .sg-foot { display: flex; align-items: center; justify-content: flex-end; margin-top: 20rpx; }
@@ -138,4 +138,4 @@
 .pg-mid { flex: 1; text-align: center; padding: 0 10rpx; }
 .pg-cur { display: inline-flex; align-items: center; font-size: 26rpx; font-weight: 800; color: #2E2E4A; }
 .pg-caret { margin-left: 6rpx; font-size: 19rpx; color: #8484B6; }
-.pg-tot { margin-top: 2rpx; font-size: 20rpx; color: #84849E; }
+.pg-tot { margin-top: 2rpx; font-size: 20rpx; color: #74748F; }

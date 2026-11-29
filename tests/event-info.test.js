@@ -702,7 +702,7 @@ test('调整活动对阵：保留现有签位和双打搭档，手动交换后�
   assert.deepStrictEqual(plain(saved.data.lines), [{ bye: true }, { name: 'Ann / Ben' }, { name: 'Cat / Dan' }, { bye: true }]);
 });
 
-test('旧活动的种子名单：活动详情按「N 号种子」显示，单打叫种子选手、双打叫种子队伍；活动列表显示种子数', async () => {
+test('旧活动的种子名单：活动详情按「N 号种子」显示，单打叫种子选手、双打叫种子队伍；活动列表卡片精简不再显示种子数', async () => {
   const show = async (d) => {
     const deps = {
       '../../utils/db': { fetchDrawDetail: async () => ({ draw: d, profile: null, signups: [] }), matchesShared: async () => [], playersShared: async () => [], myOpenid: async () => 'x' },
@@ -738,10 +738,11 @@ test('旧活动的种子名单：活动详情按「N 号种子」显示，单打
     },
   });
   await list.load();
-  const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.meta.replace(/ /g, ' ')]));
-  assert.match(meta.old1, / · 种子选手 2 位$/);
-  assert.match(meta.old2, / · 种子队伍 1 支$/);
-  assert.ok(!/种子/.test(meta.old3));
+  const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.meta.replace(/\u00a0/g, ' ')]));
+  assert.strictEqual(meta.old1, '单打 · 3 人 · 单淘汰');
+  assert.strictEqual(meta.old2, '双打 · 2 队 · 分组循环');
+  assert.strictEqual(meta.old3, '单打 · 2 人 · 单淘汰');
+  assert.ok(!/种子/.test(meta.old1) && !/种子/.test(meta.old2) && !/种子/.test(meta.old3), '活动列表卡片不再显示种子数');
 });
 
 /* ---------- 成员内约球：建议水平、剩余名额、四人双打 ---------- */
@@ -877,15 +878,18 @@ test('活动详情和列表：显示建议水平和报名情况（还差 / 已�
         { _id: 'a', title: '约球', mode: 'groups', groupCount: 1, type: 'double', status: 'signup', level: { min: 2.5, max: 3 } },
         { _id: 'b', title: '只建议 3.0', mode: 'groups', groupCount: 1, type: 'single', status: 'signup', level: { min: 3, max: 3 } },
         { _id: 'c', title: '老活动', mode: 'bracket', size: 8, status: 'signup' },
+        { _id: 'd', title: '已出对阵不显示建议水平', mode: 'groups_ko', groupCount: 2, type: 'single', status: 'drawn', entrants: ['A', 'B', 'C', 'D'], level: { min: 2.5, max: 3 } },
       ],
       matchesShared: async () => [], myOpenid: async () => 'x', fetchMySignups: async () => [],
     },
   });
   await list.load();
   const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.meta.replace(/\u00a0/g, ' ')]));
-  assert.match(meta.a, / · 建议水平 2\.5–3\.0/);
-  assert.match(meta.b, / · 建议水平 3\.0/);
-  assert.ok(!/建议水平/.test(meta.c));
+  assert.strictEqual(meta.a, '双打 · 分组循环 · 建议水平 2.5–3.0');
+  assert.strictEqual(meta.b, '单打 · 分组循环 · 建议水平 3.0');
+  assert.strictEqual(meta.c, '单打 · 单淘汰');
+  assert.strictEqual(meta.d, '单打 · 4 人 · 循环＋淘汰');
+  assert.ok(!/建议水平/.test(meta.c) && !/建议水平/.test(meta.d));
 });
 
 module.exports = T;
