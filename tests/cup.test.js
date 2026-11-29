@@ -1110,7 +1110,7 @@ test('积分活动结算：没打完不能结算；非管理员不能操作；�
   assert.deepStrictEqual(f.fresh.places.runnerUp, uidsOf([halfW.find((n) => n !== 'Alice')]));
   assert.deepStrictEqual(f.fresh.places.semis.map((x) => x[0]).sort(), uidsOf([max(pairW.slice(0, 2)), max(pairW.slice(2))]).sort());
   assert.deepStrictEqual(f.fresh.places.floor.map((x) => x[0]).sort(), uidsOf(pairL.filter((n) => n !== 'Hal')).sort(), '退赛的 Hal 不带入参加保底');
-  assert.ok(f.fresh.notes.some((x) => /Hal 退赛了/.test(x)) && f.fresh.notes.some((x) => /弃权/.test(x)), '有退赛、弃权：提示核对');
+  assert.ok(f.fresh.notes.some((x) => /Hal 暂无实际打球记录/.test(x)) && f.fresh.notes.some((x) => /弃权/.test(x)), '有退赛（未打球）、弃权：提示核对');
 
   // 类别不能改
   no(await settleDraw(env, 'dw1', Object.assign({}, f.fresh, { kind: 'monthly', places: Object.assign({}, f.fresh.places, { floor: [] }) })), /类别和单打 \/ 双打不能改/);
@@ -1125,7 +1125,7 @@ test('积分活动结算：没打完不能结算；非管理员不能操作；�
   const again = ok(await settleDraw(env, 'dw1', f.fresh));
   assert.deepStrictEqual([again.id, again.same], [f.key, true]);
   assert.strictEqual(stopsOf(env, 'dw1').length, 1);
-  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 40, '只算一次：周赛女生冠军 30 + 10');
+  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 10, '只算一次：按现行规则周赛不分组冠军 10');
   // 再次进入：打开原来那一站
   const f2 = await fromDrawOf(env, 'dw1');
   assert.deepStrictEqual([f2.stop.id, f2.stop.status, f2.stop.drawId, f2.stale], [f.key, 'published', 'dw1', false]);
@@ -1166,7 +1166,7 @@ test('积分活动：改了最后一轮的比分 → 提示重新核对，发布
   ok(await settleDraw(env, 'dw2', f.fresh));
   const runner = f.fresh.places.runnerUp[0];
   let list = await listOf(env);
-  assert.deepStrictEqual([totalOf(list, 2026, 'single', 'alice'), totalOf(list, 2026, 'single', runner)], [40, 20]);
+  assert.deepStrictEqual([totalOf(list, 2026, 'single', 'alice'), totalOf(list, 2026, 'single', runner)], [10, 8]);
   // 发起人把最后一轮改成对方赢
   const fin = schOf(env, 'dw2').find((x) => x.stage === '最后一轮');
   ok(await env.call(ADMIN, 'recordEventMatch', { drawId: 'dw2', key: fin.key, sets: [fin.winner === 'a' ? { a: 1, b: 4 } : { a: 4, b: 1 }] }));
@@ -1178,7 +1178,7 @@ test('积分活动：改了最后一轮的比分 → 提示重新核对，发布
   assert.strictEqual(stopsOf(env, 'dw2').length, 1);
   assert.strictEqual(stopsOf(env, 'dw2')[0].fixes, 1);
   list = await listOf(env);
-  assert.deepStrictEqual([totalOf(list, 2026, 'single', 'alice'), totalOf(list, 2026, 'single', runner)], [20, 30 + (g[runner] === 'f' ? 10 : 0)], '更正后按新名次，不重复加分');
+  assert.deepStrictEqual([totalOf(list, 2026, 'single', 'alice'), totalOf(list, 2026, 'single', runner)], [8, 10], '更正后按新名次，不重复加分');
   assert.strictEqual((await fromDrawOf(env, 'dw2')).stale, false);
   assert.ok(list.every((x) => !('drawId' in x)), '成员的积分榜不带活动 ID');
   assert.strictEqual(ok(await asAdmin(env, 'cupList', {})).list.find((x) => x.id === f.key).drawId, 'dw2', '管理员补录页要用');
@@ -1202,7 +1202,7 @@ test('积分活动：双打两人平分进双打榜、单打榜不受影响；�
   cupDraw(env, 'dw3', { type: 'double', kind: 'monthly' });
   await playAll(env, 'dw3');
   const f = await fromDrawOf(env, 'dw3');
-  assert.deepStrictEqual([f.fresh.format, f.fresh.kind, f.fresh.places.champion, f.fresh.places.floor], ['double', 'monthly', ['alice', 'bob'], []], '月赛没有保底');
+  assert.deepStrictEqual([f.fresh.format, f.fresh.kind, f.fresh.places.champion, f.fresh.places.floor], ['double', 'monthly', ['alice', 'bob'], []], '4 支队全进四强，没有其余参加保底');
   ok(await settleDraw(env, 'dw3', f.fresh));
   ok(await save(env, 'cExternal01', stop({ date: '2026-11-20' }, { semis: [], floor: [] }))); // 外部平台：补录一站（Alice 单打冠军 40、Bob 亚军 20）
   // 普通活动打完也不会有积分
@@ -1211,12 +1211,12 @@ test('积分活动：双打两人平分进双打榜、单打榜不受影响；�
   await playAll(env, 'dw4');
   const list = await listOf(env);
   assert.strictEqual(list.length, 2);
-  assert.deepStrictEqual([totalOf(list, 2026, 'double', 'alice'), totalOf(list, 2026, 'double', 'bob')], [30, 30], '月赛双打冠军 60 两人平分');
+  assert.deepStrictEqual([totalOf(list, 2026, 'double', 'alice'), totalOf(list, 2026, 'double', 'bob')], [5, 5], '现行规则月赛双打冠军 10 两人平分');
   assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 40, '单打榜只有补录的那一站');
   assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 20, '补录那站的亚军；双打的分不进单打榜');
   f.fresh.places.runnerUp.concat(...f.fresh.places.semis).forEach((u) => assert.strictEqual(totalOf(list, 2026, 'single', u), 0, '双打的名次不进单打榜'));
   const m = C.mine(list, 'alice', 2026);
-  assert.deepStrictEqual([m.single.total, m.double.total], [40, 30]);
+  assert.deepStrictEqual([m.single.total, m.double.total], [40, 5]);
 });
 
 test('积分活动页面：创建页默认不计、开启 / 换类别不改已选的活动形式（推不出名次只提示）、不匹配不能创建；详情页只给管理员结算入口；结算页按活动预填、类别锁定、发布用云端编号', async () => {
@@ -1355,6 +1355,126 @@ test('已手动补录 LULU 积分的同日活动：cupFromDraw 识别 manual，�
   ok(await asAdmin(env, 'cupRemove', { id: 'manual1122s', reason: '录错了这一站' }));
   await view.loadCupBox(true);
   assert.strictEqual(view.data.cupBox.btn, '结算 LULU 积分');
+});
+
+test('旧周赛活动第一次结算按现行规则（不分组）算分，不改数据库里的活动设置', async () => {
+  const env = setup();
+  cupDraw(env, 'legacyV2');
+  await playAll(env, 'legacyV2');
+  const fd = await fromDrawOf(env, 'legacyV2');
+  assert.strictEqual(fd.fresh.scoreVersion, C.SCORE_VERSION);
+  assert.strictEqual(fd.fresh.pointGroup, 'open');
+  const r = ok(await settleDraw(env, 'legacyV2', fd.fresh));
+  assert.strictEqual(r.stop.scoreVersion, C.SCORE_VERSION);
+  assert.strictEqual(r.stop.pointGroup, 'open');
+  const bases = (tier) => r.stop.results.filter((x) => x.tier === tier).map((x) => x.base);
+  assert.deepStrictEqual([bases('champion'), bases('runnerUp'), bases('semi'), bases('floor')], [[10], [8], [6, 6], [2, 2, 2, 2]]);
+  assert.deepStrictEqual(env.coll('draws').legacyV2.cup, { kind: 'weekly' }, '数据库里的活动 cup 不被改动');
+  // 首次结算后再次打开 / 旧月赛草稿转发布，仍保持现行规则（不会退回旧规则）
+  const fd2 = await fromDrawOf(env, 'legacyV2');
+  assert.deepStrictEqual([fd2.fresh.scoreVersion, fd2.fresh.pointGroup], [C.SCORE_VERSION, 'open']);
+  cupDraw(env, 'legacyMonthDraft', { kind: 'monthly' });
+  await playAll(env, 'legacyMonthDraft');
+  const fm = await fromDrawOf(env, 'legacyMonthDraft');
+  assert.strictEqual(fm.fresh.places.floor.length, 4, '现行规则旧月赛首次结算有参加保底');
+  ok(await settleDraw(env, 'legacyMonthDraft', fm.fresh, { publish: false }));
+  const pub = ok(await settleDraw(env, 'legacyMonthDraft', fm.fresh, { publish: true }));
+  assert.strictEqual(pub.stop.scoreVersion, C.SCORE_VERSION);
+  assert.deepStrictEqual(pub.stop.results.filter((x) => x.tier === 'floor').map((x) => x.base), [2, 2, 2, 2]);
+});
+
+test('旧周赛活动已有旧规则的结算记录时，预填和更正仍沿用旧规则', async () => {
+  const crypto = require('crypto');
+  const drawKey = (id) => 'd' + crypto.createHash('md5').update('draw:' + id).digest('hex').slice(0, 24);
+  const env = setup();
+  cupDraw(env, 'legacyOld');
+  await playAll(env, 'legacyOld');
+  const key = drawKey('legacyOld');
+  const oldPlaces = { champion: ['alice'], runnerUp: ['hal'], semis: [['carl'], ['dora']], floor: [['eve'], ['fay']] };
+  const oldRec = { date: YESTERDAY, year: 2026, kind: 'weekly', format: 'single', places: oldPlaces };
+  env.put('cup_stops', Object.assign({ _id: key, drawId: 'legacyOld', status: 'published', fixes: 0 }, oldRec, {
+    results: C.results(oldRec, (u) => g[u] || ''),
+  }));
+  const fd = await fromDrawOf(env, 'legacyOld');
+  assert.strictEqual(fd.fresh.scoreVersion, undefined, '已有旧规则结算记录：fresh 不升级为现行版本');
+  assert.strictEqual(fd.fresh.pointGroup, undefined);
+  assert.strictEqual(fd.stop.id, key);
+  const r = ok(await settleDraw(env, 'legacyOld', fd.fresh));
+  assert.strictEqual(r.how, 'fix');
+  assert.strictEqual(r.stop.scoreVersion, 0);
+  assert.strictEqual(r.stop.results.find((x) => x.tier === 'champion').base, 30, '更正发布后仍按旧规则算（冠军基础分 30）');
+  assert.strictEqual(r.stop.results.find((x) => x.tier === 'champion').total, 40, '旧规则周赛女生夺冠 30 + 10');
+  assert.strictEqual(r.stop.results.find((x) => x.tier === 'runnerUp').base, 20);
+  assert.deepStrictEqual(env.coll('draws').legacyOld.cup, { kind: 'weekly' });
+});
+
+test('旧遭遇赛活动第一次结算仍按旧规则', async () => {
+  const env = setup();
+  cupDraw(env, 'legacyEnc', { kind: 'encounter' });
+  await playAll(env, 'legacyEnc');
+  const fd = await fromDrawOf(env, 'legacyEnc');
+  assert.strictEqual(fd.fresh.scoreVersion, undefined);
+  assert.strictEqual(fd.fresh.pointGroup, undefined);
+  const r = ok(await settleDraw(env, 'legacyEnc', fd.fresh));
+  assert.strictEqual(r.stop.scoreVersion, 0);
+  const bases = (tier) => r.stop.results.filter((x) => x.tier === tier).map((x) => x.base);
+  assert.deepStrictEqual([bases('champion'), bases('runnerUp'), bases('semi'), bases('floor')], [[40], [28], [16, 16], [6, 6, 6, 6]]);
+  assert.strictEqual(r.stop.results.find((x) => x.tier === 'champion').bonus, 0, '遭遇赛无女生夺冠奖励');
+  assert.deepStrictEqual(env.coll('draws').legacyEnc.cup, { kind: 'encounter' });
+});
+
+test('已手动补录识别：同一年不同日期且已发布、冠亚军均一致也算已补录；仅冠军一致、草稿或不同年不算；撤下后恢复提示', async () => {
+  const env = setup();
+  cupDraw(env, 'dwm2');
+  await playAll(env, 'dwm2');
+  const f0 = await fromDrawOf(env, 'dwm2');
+  const champ = f0.fresh.places.champion;
+  const runner = f0.fresh.places.runnerUp;
+  const other = ['bob', 'carl', 'dora'].find((u) => u !== champ[0] && u !== runner[0]);
+  const viaCloud = viaCall({ call: async (a, d) => { const r = await asAdmin(env, a, d); if (!r.ok) throw new Error(r.error); return r; } });
+  const dv = loadDef('pages/draw-view/draw-view.js', { '../../utils/db': {}, '../../utils/cloud': viaCloud, '../../utils/pick': {}, '../../utils/share-card': {} }, {});
+  const view = { id: 'dwm2', d: env.coll('draws').dwm2, items: schOf(env, 'dwm2'), data: { cupBox: null }, setData(o) { Object.assign(this.data, plain(o)); }, loadCupBox: dv.loadCupBox };
+
+  // 1) 同年不同日、已发布、只有冠军一样且亚军不一样：不算
+  ok(await save(env, 'manDiffRun1', { date: '2026-11-18', kind: 'weekly', format: 'single', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: champ, runnerUp: [other], semis: [], floor: [] } }));
+  assert.strictEqual((await fromDrawOf(env, 'dwm2')).manual, null);
+  await view.loadCupBox(true);
+  assert.strictEqual(view.data.cupBox.btn, '结算 LULU 积分');
+
+  // 2) 同年不同日、冠亚军都一样但是草稿：不算
+  ok(await save(env, 'manDiffDrf1', { date: '2026-11-19', kind: 'weekly', format: 'single', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: champ, runnerUp: runner, semis: [], floor: [] } }, false));
+  assert.strictEqual((await fromDrawOf(env, 'dwm2')).manual, null);
+  await view.loadCupBox(true);
+  assert.strictEqual(view.data.cupBox.btn, '结算 LULU 积分');
+
+  // 3) 不同年、已发布、冠亚军都一样：不算
+  ok(await save(env, 'manDiffYr01', { date: '2025-11-22', kind: 'weekly', format: 'single', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: champ, runnerUp: runner, semis: [], floor: [] } }));
+  assert.strictEqual((await fromDrawOf(env, 'dwm2')).manual, null);
+  await view.loadCupBox(true);
+  assert.strictEqual(view.data.cupBox.btn, '结算 LULU 积分');
+
+  // 4) 同一年另一天（2026-11-21）、已发布、冠亚军都一样：识别为已补录，活动详情不显示结算卡
+  ok(await save(env, 'manDiffDay1', { date: '2026-11-21', kind: 'weekly', format: 'single', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: champ, runnerUp: runner, semis: [], floor: [] } }));
+  const fd = await fromDrawOf(env, 'dwm2');
+  assert.ok(fd.manual && fd.manual.id === 'manDiffDay1', '同年不同日且冠亚军一致的已发布补录站应识别为 manual');
+  await view.loadCupBox(true);
+  assert.deepStrictEqual([view.data.cupBox, view.data.canEditCup], [null, false], '活动详情不显示结算卡');
+
+  // 5) 撤下该补录站后：恢复结算提示
+  ok(await asAdmin(env, 'cupRemove', { id: 'manDiffDay1', reason: '录错了这一站' }));
+  assert.strictEqual((await fromDrawOf(env, 'dwm2')).manual, null);
+  await view.loadCupBox(true);
+  assert.strictEqual(view.data.cupBox.btn, '结算 LULU 积分');
+
+  // 6) 双打搭档顺序互换（不同日期、同一年、已发布）也通过 teamKey 识别
+  cupDraw(env, 'dwm2d', { type: 'double' });
+  await playAll(env, 'dwm2d');
+  const fdD = await fromDrawOf(env, 'dwm2d');
+  const c2 = fdD.fresh.places.champion.slice().reverse();
+  const r2 = fdD.fresh.places.runnerUp.slice().reverse();
+  ok(await save(env, 'manDiffDbl1', { date: '2026-11-20', kind: 'weekly', format: 'double', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: c2, runnerUp: r2, semis: [], floor: [] } }));
+  const fdD2 = await fromDrawOf(env, 'dwm2d');
+  assert.ok(fdD2.manual && fdD2.manual.id === 'manDiffDbl1', '双打搭档顺序互换也能按 teamKey 匹配');
 });
 
 module.exports = T;

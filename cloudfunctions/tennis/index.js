@@ -2359,40 +2359,55 @@ async function updateDrawCupKind({ drawId, kind, fromKind }, uid) {
   });
   return result;
 }
+// 结算时用的活动：2026-11-23 前建的旧积分活动（cup 没有 scoreVersion）还没结算过的，第一次结算临时按现行规则（不分组），不改数据库里的活动；
+// 已有旧规则积分记录（草稿、已发布、已撤下）更正时仍按原规则，旧遭遇赛照旧。
+function settleDrawOf(d, stop) {
+  const cup = CUP.drawCupOf(d);
+  if (!cup || cup.scoreVersion || !CUP.kindsForVersion(CUP.SCORE_VERSION).some((k) => k.value === cup.kind)) return d;
+  if (stop && stop.scoreVersion !== CUP.SCORE_VERSION) return d;
+  return Object.assign({}, d, { cup: Object.assign({}, d.cup, { scoreVersion: CUP.SCORE_VERSION, pointGroup: 'open' }) });
+}
 // 积分活动：活动本身 + 从对阵推出来的名次（CUP.fromDraw）
-async function drawCupCtx(drawId, prefetched) {
+async function drawCupCtx(drawId, prefetched, stop) {
   if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
   const d = prefetched || await getDoc('draws', drawId);
   if (!d || d.deleted) deny('活动不存在，可能已被删除');
   if (!CUP.drawCupOf(d)) deny('这个活动没有设置计入 LULU 积分');
   d._id = drawId;
   const [matches, map] = await Promise.all([officialEventMatches(drawId), drawUidMap(drawId, {})]);
-  return { d, fresh: CUP.fromDraw(d, matches, map) };
+  return { d, fresh: CUP.fromDraw(settleDrawOf(d, stop), matches, map) };
 }
 // 结算 LULU 积分（管理员，只读）：返回固定编号、预填名次和提示；已经结算过就带回原来那一站，
 // 赛果改过、推出来的名次和已存的不一样时 stale = true（提示重新核对、发布更正，沿用原编号）；
-// 如果管理员此前已在「LULU 积分」手动补录过同一场（同日同形式同组别，或同日同形式已发布且冠/亚军一致），返回 manual，活动详情不再提示结算。
+// 如果尚未结算，且管理员此前已在「LULU 积分」手动补录过同一场（同一年同形式、未撤下、非活动结算的站，满足以下任一条）：
+//   1. 同日且类别、组别一致；
+//   2. 同日、已发布，且冠军或亚军与活动推出的一致；
+//   3. 已发布（不限同一天），且冠军和亚军都与活动推出的一致；
+// 则返回 manual，活动详情不再提示结算。
 async function cupFromDraw({ drawId }, uid, prefetched) {
   if (!isAdmin(uid)) deny('只有管理员可以操作');
+  if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
   const key = cupKeyOfDraw(drawId);
-  const [{ d, fresh }, old] = await Promise.all([
-    drawCupCtx(drawId, prefetched),
-    readOptionalDoc(db.collection(CUP_STOPS).doc(key)),
-  ]);
+  const old = await readOptionalDoc(db.collection(CUP_STOPS).doc(key));
+  const { d, fresh } = await drawCupCtx(drawId, prefetched, old);
   const live = old && !old.deleted ? old : null;
   let manual = null;
-  if (!old && fresh.date && fresh.format) {
-    const rows = (await db.collection(CUP_STOPS).where({ date: fresh.date, format: fresh.format }).get()).data || [];
+  const year = Number(String(fresh.date || '').slice(0, 4));
+  if (!old && year && fresh.format) {
+    const rows = await allDocs(CUP_STOPS, { year, format: fresh.format });
     const group = fresh.pointGroup || 'open';
-    const champ = fresh.done && fresh.places && fresh.places.champion && fresh.places.champion[0] ? CUP.teamKey(fresh.places.champion) : '';
-    const runner = fresh.done && fresh.places && fresh.places.runnerUp && fresh.places.runnerUp[0] ? CUP.teamKey(fresh.places.runnerUp) : '';
+    const teamOf = (ids) => (Array.isArray(ids) && ids.length && ids.every(Boolean) ? CUP.teamKey(ids) : '');
+    const champ = fresh.done ? teamOf(fresh.places && fresh.places.champion) : '';
+    const runner = fresh.done ? teamOf(fresh.places && fresh.places.runnerUp) : '';
     manual = rows.find((x) => {
       if (!x || x.deleted || x._id === key || x.drawId) return false;
-      if (x.kind === fresh.kind && (x.pointGroup || 'open') === group) return true;
+      const sameDay = x.date === fresh.date;
+      if (sameDay && x.kind === fresh.kind && (x.pointGroup || 'open') === group) return true;
       if (x.status !== 'published') return false;
-      const xc = x.places && x.places.champion && x.places.champion[0] ? CUP.teamKey(x.places.champion) : '';
-      const xr = x.places && x.places.runnerUp && x.places.runnerUp[0] ? CUP.teamKey(x.places.runnerUp) : '';
-      return (champ && xc === champ) || (runner && xr === runner);
+      const xc = teamOf(x.places && x.places.champion);
+      const xr = teamOf(x.places && x.places.runnerUp);
+      if (sameDay && ((champ && xc === champ) || (runner && xr === runner))) return true;
+      return !!(champ && runner && xc === champ && xr === runner);
     }) || null;
   }
   return {
@@ -2416,14 +2431,14 @@ async function writeLinkedCup(linked, key, old, data) {
   await db.runTransaction(async (tx) => {
     const d = await readOptionalDoc(tx.collection('draws').doc(linked.drawId));
     if (!d || d.deleted) deny('活动不存在，可能已被删除');
-    const cup = CUP.drawCupOf(d);
-    if (!cup || cup.kind !== linked.kind || cup.pointGroup !== linked.pointGroup || cup.scoreVersion !== linked.scoreVersion) {
-      deny('活动的积分设置刚刚有变动，请重新打开结算页');
-    }
     const stops = tx.collection(CUP_STOPS);
     const ref = stops.doc(key);
     const saved = await readOptionalDoc(ref);
     if (saved && saved.deleted) deny('这个活动的积分已经撤下，不能再结算；需要的话请补录一站');
+    const cup = CUP.drawCupOf(settleDrawOf(d, saved));
+    if (!cup || cup.kind !== linked.kind || cup.pointGroup !== linked.pointGroup || cup.scoreVersion !== linked.scoreVersion) {
+      deny('活动的积分设置刚刚有变动，请重新打开结算页');
+    }
     if (cupChanged(saved, old)) deny('这个活动的积分刚刚已由另一位管理员更新，请返回后重新打开');
     if (saved) await ref.update({ data: Object.assign({}, data, { places: _.set(data.places), results: _.set(data.results) }) });
     else await stops.add({ data: Object.assign({ _id: key }, data, { createdBy: data.updatedBy, createdAt: db.serverDate(), fixes: 0 }) });
@@ -2472,20 +2487,21 @@ function cupKeep(old) {
 // drawId：从积分活动结算（编号由活动 ID 算出，不认前端传的 key）：活动要全部场次结束，类别、单双打必须和活动一致
 async function cupSave({ key, stop, publish, drawId }, uid) {
   if (!isAdmin(uid)) deny('只有管理员可以操作');
-  let linked = null;
+  let linked = null, old = null;
   if (drawId !== undefined && drawId !== null && drawId !== '') {
-    const { fresh } = await drawCupCtx(drawId);
+    if (typeof drawId !== 'string') deny('缺少活动');
     key = cupKeyOfDraw(drawId);
+    old = await getDoc(CUP_STOPS, key);
+    const { fresh } = await drawCupCtx(drawId, null, old);
     // 第一次结算要全部完赛；已经发布的站，活动后来有场次被撤销 / 重新打开也照样能更正（不然只能撤下）
     if (!fresh.done) {
-      const pub = await getDoc(CUP_STOPS, key);
-      if (pub && pub.deleted) deny('这个活动的积分已经撤下，不能再结算；需要的话请补录一站');
-      if (!pub || pub.status !== 'published') deny('这个活动还有场次没打完，全部结束后才能结算积分');
+      if (old && old.deleted) deny('这个活动的积分已经撤下，不能再结算；需要的话请补录一站');
+      if (!old || old.status !== 'published') deny('这个活动还有场次没打完，全部结束后才能结算积分');
     }
     linked = { drawId, kind: fresh.kind, format: fresh.format, pointGroup: fresh.pointGroup, scoreVersion: fresh.scoreVersion, playedKeys: fresh.playedKeys };
   } else if (typeof key === 'string' && DRAW_CUP_KEY.test(key)) deny('这一站是从活动结算的，请在活动详情里打开');
   if (typeof key !== 'string' || !CUP_KEY.test(key)) deny('缺少这一站的编号，请返回后重新打开补录页');
-  const old = await getDoc(CUP_STOPS, key);
+  if (!linked) old = await getDoc(CUP_STOPS, key);
   if (old && old.deleted) deny(linked ? '这个活动的积分已经撤下，不能再结算；需要的话请补录一站' : '这一站已经撤下，要重新录请补录一站');
   if (old && old.drawId && !linked) deny('这一站是从活动结算的，请在活动详情里打开');
   const input = plainObj(stop) ? stop : {};
