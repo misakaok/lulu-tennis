@@ -16,12 +16,15 @@ const { colorOf, initialOf } = require('../../utils/rules');
 
 const NO_PARTNER = '暂时没有搭档（由发起人配对）';
 
-function modeText(d) {
+// 头卡说明行：对阵生成后不再写「每组前 N 名进入下一轮」（下面积分榜标题里有），日期也不写（时间地点卡里有）——2026-11-29 用户看到这一行太长、日期被拆成两行
+function modeText(d, signing) {
   if (d.mode === 'rotation') return `${E.MODES.rotation} · 三轮换搭档`;
   if (d.mode === 'groups') return `${E.MODES.groups} · ${d.groupCount} 组`;
-  if (d.mode === 'groups_ko') return `${E.MODES.groups_ko} · ${d.groupCount} 组 · 每组前 ${d.advance === 1 ? 1 : 2} 名进入下一轮`;
+  if (d.mode === 'groups_ko') return `${E.MODES.groups_ko} · ${d.groupCount} 组` + (signing ? ` · 每组前 ${d.advance === 1 ? 1 : 2} 名进入下一轮` : '');
   return `${E.MODES.bracket} · ${d.size} 签`;
 }
+// 每一项内部用不换行空格：只在「 · 」之间换行，「8 人」「2 组」不会拆开（和活动列表卡片一样）
+const keepTogether = (text) => text.split(' · ').map((x) => x.replace(/ /g, '\u00a0')).join(' · ');
 
 function cupStateOf(d, items, r) {
   const list = items || [];
@@ -175,7 +178,7 @@ Page({
     const cfg = E.cfgOf(d);
     const n = (d.entrants || []).length;
     const unit = cfg.type === 'double' && !E.isRotation(d) ? '队' : '人';
-    const meta = modeText(d) + (E.categoryText(d) ? ' · ' + E.categoryText(d) : '') + (ended ? ' · 已结束' : signing ? ' · 报名中' : ` · ${n} ${unit}`);
+    const meta = keepTogether(modeText(d, signing) + (E.categoryText(d) ? ' · ' + E.categoryText(d) : '') + (ended ? ' · 已结束' : signing ? ' · 报名中' : ` · ${n} ${unit}`));
     // 种子名单（旧活动也一样）：单打「种子选手」、双打「种子队伍」，按顺序显示「1 号种子 张三」
     const seedRows = (Array.isArray(d.seeds) ? d.seeds : []).filter((s) => typeof s === 'string' && s).map((name, i) => ({ no: i + 1, name }));
     const seedLabel = cfg.type === 'double' ? '种子队伍' : '种子选手';

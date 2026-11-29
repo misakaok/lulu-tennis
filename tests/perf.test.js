@@ -145,6 +145,11 @@ test('共享的统计结果只读：球员主页、报名名单、排行榜都�
   rank.setSource(matches, players, 'alice');
   assert.strictEqual(rank.ratings, st.ratings, '排行榜和球员主页共用同一次水平分计算');
   ['level', 'win', 'active', 'streak', 'gain'].forEach((sort) => { rank.data.sort = sort; rank.render(); });
+  // 「筛选」按钮上的文字（2026-11-29）：趣味榜单不分赛季不写范围；性别不限时不写
+  const flt = (sort, season, gender) => { Object.assign(rank.data, { sort, season, gender }); rank.render(); return rank.data.fltText; };
+  assert.strictEqual(flt('level', 'all', 'all'), '生涯 · 按水平');
+  assert.strictEqual(flt('win', '2026', '女'), '2026 赛季 · 按胜场 · 女');
+  assert.strictEqual(flt('streak', '2026', 'all'), '连胜');
   assert.strictEqual(JSON.stringify(st), snap, '缓存的结果没被改动');
   assert.strictEqual(JSON.stringify(PV.playerView(profiles, players, matches, 'alice')), v1);
 });

@@ -223,7 +223,7 @@ test('活动首页卡片：进行中的活动有进度条（已完成场数 / �
   assert.ok(/class="card draw [^"]*"[^>]*bindtap="open"/.test(xml) && !/class="card (?:draw|nx)[^"]*"[^>]*hover-class="tap-on"/.test(xml), '活动卡片不要按下缩放反馈');
 });
 
-test('排行榜领奖台包在「舞台卡」里（2026-11-25）：透视网球场底纹、底座长在卡片底边；筛选三行左对齐', () => {
+test('排行榜领奖台包在「舞台卡」里（2026-11-25）：透视网球场底纹、底座长在卡片底边；筛选收进弹层', () => {
   const fs = require('fs'), path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const xml = read('pages/rank/rank.wxml'), css = read('pages/rank/rank.wxss');
@@ -245,7 +245,10 @@ test('排行榜领奖台包在「舞台卡」里（2026-11-25）：透视网球�
   // 2026-11-29 克制改版：第 1 名头像水纹光环（ani-ring / ani-ring-sub）已去掉，保留领奖台、奖牌和透视球场线
   assert.ok(!/\.r1 \.pod-av::(before|after)/.test(css), 'rank.wxss 已去掉第 1 名头像水纹光环');
   assert.ok(!/ani-ring/.test(css) && !/ani-ring/.test(read('app.wxss')), 'rank.wxss 和 app.wxss 不再有 ani-ring / ani-ring-sub');
-  assert.ok(/\.sort-row \{[^}]*justify-content: flex-start;/.test(css) && (css.match(/\.top-seg \{/g) || []).length === 1);
+  // 2026-11-29：生涯 / 赛季、排序、性别收进「筛选」弹层，领奖台前只剩两行分段 + 一个筛选按钮；底座名次水印（pod-wm）已去掉
+  const rkw = read('pages/rank/rank.wxml');
+  assert.ok(!/sort-row|season-row|pod-wm/.test(rkw + css) && (css.match(/\.top-seg \{/g) || []).length === 1);
+  assert.ok(/bindtap="openFlt"[^>]*>[\s\S]*?\{\{fltText\}\}/.test(rkw) && /wx:if="\{\{fltOpen\}\}"/.test(rkw), '筛选按钮写着当前选择，点开是底部弹层');
 });
 
 test('战绩页背景与记分牌（2026-11-25）：顶部淡紫柔幕、我的战绩卡对角柔光且内容盖在上面、比赛卡纯 CSS 球场暗纹；不加图片、不加入场动画', () => {
@@ -260,16 +263,9 @@ test('战绩页背景与记分牌（2026-11-25）：顶部淡紫柔幕、我的�
   assert.ok(/<view wx:if="\{\{me\}\}" class="mine bg-host"[^>]*>\s*<image class="bg-img"/.test(xml));
   assert.ok(/bottom: 0;[^}]*z-index: 0;/.test(rule('.mine::before')) && !/\.mine::after/.test(css));
   assert.ok(/\n\.mine-h, \.mine-stats, \.mine-form \{ position: relative; z-index: 1; \}/.test(css));
-  // 比赛卡：俯视横向网球场底纹（SVG 矢量线，无圆圈、无图片），在最底层；双方和比分在上面；卡片不加入场动画
-  assert.ok(/<view class="mc-body">\s*(<!--[^>]*-->\s*)?<view class="mc-court"><\/view>/.test(xml));
-  assert.ok(!/mc-mid|mc-arc/.test(xml + css), '去掉旧的圆圈中线，改用俯视网球场线');
-  const mcM = css.match(/\.mc-court \{[^}]*url\("data:image\/svg\+xml;base64,([A-Za-z0-9+\/=]+)"\)/);
-  assert.ok(mcM, '比赛卡球场线写在样式里');
-  const mcSvg = Buffer.from(mcM[1], 'base64').toString('utf8');
-  assert.ok(/^<svg /.test(mcSvg) && !/<image|<text|<circle|href=/.test(mcSvg), '只有矢量线条、无圆圈和图片');
-  assert.strictEqual((mcSvg.match(/<line /g) || []).length, 6, '上下单打边线 + 左右发球线 + 发球中线 + 竖向球网虚线');
-  assert.ok(/stroke-dasharray="4 4"/.test(mcSvg), '正中是球网虚线');
-  assert.ok(/pointer-events: none; z-index: 0;/.test(rule('.mc-court')) && /\n\.mc-body \.sd, \.mc-body \.sc \{ position: relative; z-index: 1; \}/.test(css));
+  // 比赛卡、组内对阵卡：背后的淡球场线已去掉（2026-11-29 用户看真机像没对齐的表格边框）；卡片不加入场动画
+  assert.ok(!/mc-court|mc-mid|mc-arc/.test(xml + css), '战绩卡不再有球场暗纹');
+  assert.ok(!/\.fx-card::after/.test(fs.readFileSync(path.join(__dirname, '..', 'components', 'draw-board', 'draw-board.wxss'), 'utf8')), '组内对阵卡不再有球场暗纹');
   assert.ok(!/\.mc\.win-[ab]::before/.test(css) && /\.mc\.win-a \.mc-body::before, \.mc\.win-b \.mc-body::before \{[^}]*#C6C6E4, #9E9EC8/.test(css) && /rgba\(163, 163, 203, 0\.09\)/.test(rule('.mc.win-a')), '胜方一侧用内缩浅淡紫圆头短竖条 + 冷雾紫微光，不放荧光黄绿通长竖条');
   assert.ok(/class="mc win-\{\{item\.winner\}\}" data-id/.test(xml) && !/class="mc [^"]*ani-/.test(xml) && !/class="mc [^"]*"[^>]*hover-class="tap-on"/.test(xml));
   const cards = xml.slice(xml.indexOf('<view class="date">'));

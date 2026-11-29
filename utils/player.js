@@ -122,12 +122,12 @@ function partnersView(matches, key, name) {
 function careerView(matches, uid, name, history, pre) {
   const c = CA.career(matches, uid, name, history, pre);
   const cur = SE.current();
-  // 精简为 1 行 3 格（去掉常年为 0 的「最后一轮 / 当前连胜」）；有冠军时首格高亮「冠军」，未夺冠时显示「参加活动」
+  // 生涯成就下面一行小字的 3 项（去掉常年为 0 的「最后一轮 / 当前连胜」）；有冠军时首项高亮「冠军」，未夺冠时显示「参加活动」
   const cells = [
     c.titles.length ? { n: String(c.titles.length), l: '冠军' } : { n: String(c.events), l: '参加活动' },
     { n: String(c.bestStreak), l: '最长连胜' },
     { n: c.peak === null ? NONE : R.fmt(c.peak), l: '最高等级' },
-  ].map((x, i) => Object.assign(x, { cls: [i ? 'bl' : '', i === 0 && c.titles.length ? 'hot' : ''].join(' ').trim() }));
+  ].map((x, i) => Object.assign(x, { cls: i === 0 && c.titles.length ? 'hot' : '' }));
   return {
     has: c.played > 0 || c.finals > 0,
     // 原始数字（成长档案的正式战绩摘要用；和 computeRank 同一口径）

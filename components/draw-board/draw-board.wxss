@@ -185,11 +185,6 @@
 }
 .fx-card + .fx-card { margin-top: 12rpx; }
 .fx-card.pend { border-color: rgba(132, 132, 182, 0.24); }
-/* 极淡球场边线与球网暗纹（纯 CSS SVG 矢量线，零图片，只贴右下微弱点缀不压文字） */
-.fx-card::after {
-  content: ''; position: absolute; right: 86rpx; top: 0; bottom: 0; width: 150rpx; pointer-events: none; z-index: 0;
-  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxNTAgMTAwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNBM0EzQ0IiIHN0cm9rZS1vcGFjaXR5PSIwLjE0IiBzdHJva2Utd2lkdGg9IjEuMiI+PGxpbmUgeDE9IjAiIHkxPSIxOCIgeDI9IjE1MCIgeTI9IjE4Ii8+PGxpbmUgeDE9IjAiIHkxPSI4MiIgeDI9IjE1MCIgeTI9IjgyIi8+PGxpbmUgeDE9Ijc1IiB5MT0iMCIgeDI9Ijc1IiB5Mj0iMTAwIiBzdHJva2UtZGFzaGFycmF5PSI0IDQiLz48bGluZSB4MT0iMzAiIHkxPSI1MCIgeDI9IjEyMCIgeTI9IjUwIi8+PGxpbmUgeDE9IjMwIiB5MT0iMTgiIHgyPSIzMCIgeTI9IjgyIi8+PGxpbmUgeDE9IjEyMCIgeTE9IjE4IiB4Mj0iMTIwIiB5Mj0iODIiLz48L2c+PC9zdmc+") center / 100% 100% no-repeat;
-}
 
 .fx-lines { position: relative; z-index: 1; flex: 1; min-width: 0; }
 .fx-line { position: relative; display: flex; align-items: center; height: 52rpx; padding-left: 14rpx; }

@@ -139,8 +139,9 @@
     </view>
     <view class="cr-prog"><view class="cr-prog-in ani-grow-x" style="width:{{view.career.pct}}%"></view></view>
 
-    <view class="cr-nums">
-      <view wx:for="{{view.career.cells}}" wx:key="l" class="cn {{item.cls}}"><text class="n num {{item.n === '暂无' ? 'none' : ''}}">{{item.n}}</text><text class="l">{{item.l}}</text></view>
+    <!-- 一行小字（2026-11-29：原来的三格和上面球员卡的三格长得一样，像重复了一遍）；有冠军时「冠军 N」是黄绿小胶囊 -->
+    <view class="cr-line">
+      <block wx:for="{{view.career.cells}}" wx:key="l"><text wx:if="{{index}}" class="cr-dot">·</text><text class="cr-l">{{item.l}}</text><text class="cr-n num {{item.cls}} {{item.n === '暂无' ? 'none' : ''}}">{{item.n}}</text></block>
     </view>
 
     <view class="cr-sec"><text>徽章</text><text class="more" bindtap="toggleBadges">{{allBadges ? '只看已达成' : '全部 ' + view.career.total + ' 个'}} ›</text></view>

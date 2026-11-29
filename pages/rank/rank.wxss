@@ -37,8 +37,6 @@
 .pod.ani-in { animation-duration: 0.9s; }
 .pod .medal-img.ani-pop { animation-duration: 0.75s; }
 .pod-base.ani-grow-y { animation-duration: 1.13s; }
-/* 底座右下角的大号名次水印 */
-.pod-wm { position: absolute; right: 6rpx; bottom: -10rpx; font-size: 74rpx; font-weight: 900; color: rgba(255, 255, 255, 0.10); line-height: 1; pointer-events: none; z-index: 0; }
 .pod-rate, .pod-lbl { position: relative; z-index: 1; }
 .r2 .pod-base { height: 130rpx; }
 .r3 .pod-base { height: 100rpx; }
@@ -66,10 +64,6 @@
 .foot { text-align: center; color: #74748F; font-size: 22rpx; margin-top: 20rpx; }
 .more-bar { margin-top: 16rpx; padding: 20rpx 0; border-radius: 20rpx; background: #fff; border: 1rpx solid #E5E5F3; text-align: center; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 
-.sort-row { display: flex; align-items: center; justify-content: flex-start; margin: 0 4rpx 14rpx; font-size: 24rpx; } /* 生涯 / 赛季、排序、性别三行左对齐 */
-.sort-lbl { color: #74748F; margin-right: 12rpx; }
-.sort { padding: 6rpx 18rpx; border-radius: 20rpx; color: #6c6c86; margin-left: 0; margin-right: 8rpx; transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
-.sort.on { background: #a3a3cb; color: #fff; font-weight: 600; }
 .lv { font-weight: 800; color: #4f4f7d; font-size: 28rpx; }
 .prov { font-size: 18rpx; color: #74748F; margin-top: 2rpx; }
 .tr.me { background: #f6f6fb; margin: 0 -24rpx; padding: 0 24rpx; }
@@ -77,19 +71,12 @@
 .tr.me:last-child { min-height: 102rpx; margin-bottom: -10rpx; padding-bottom: 10rpx; box-sizing: border-box; }
 .me-tag { display: inline-block; vertical-align: middle; line-height: 1.5; font-weight: 400; font-size: 18rpx; background: #a3a3cb; color: #fff; border-radius: 8rpx; padding: 0 8rpx; }
 
-/* 赛季筛选 */
-.season-row { white-space: nowrap; margin-bottom: 14rpx; }
-.season { display: inline-block; font-size: 24rpx; color: #6C6C86; background: #E9E9F4; border-radius: 24rpx; padding: 8rpx 24rpx; margin-right: 14rpx; transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
-.season.on { color: #fff; font-weight: 600; background: linear-gradient(90deg, #8484B6, #A3A3CB); }
 
 /* 性别（个人资料里填了才显示） */
 .g-tag { display: inline-block; vertical-align: middle; line-height: 1.5; font-weight: 400; font-size: 18rpx; color: #6E6EA3; background: #F1F1F8; border-radius: 8rpx; padding: 0 8rpx; }
 .pod-g { font-size: 20rpx; color: #6E6EA3; margin-top: 2rpx; }
 
-/* 排序 / 榜单一行可以横向滑动 */
-.sort-scroll { flex: 1; width: 0; white-space: nowrap; }
 .pod-rate.sm { font-size: 32rpx; }
-.sort-scroll .sort { display: inline-block; }
 
 /* 本人没开启公开展示的提示条 */
 .hide-note { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24rpx; padding: 20rpx 24rpx; border-radius: 20rpx; background: #fff; border: 1rpx solid #A3A3CB; font-size: 24rpx; color: #6E6EA3; }
@@ -98,3 +85,19 @@
 
 /* 水平排行 / LULU 积分 */
 .view-seg { margin-bottom: 18rpx; }
+
+/* 筛选按钮（生涯 / 赛季、排序、性别收在弹层里，2026-11-29） */
+.flt-row { display: flex; margin: 0 0 18rpx; }
+.flt-btn { display: flex; align-items: center; height: 60rpx; padding: 0 22rpx; border-radius: 30rpx; background: #E9E9F4; font-size: 24rpx; }
+.flt-k { color: #74748F; margin-right: 12rpx; }
+.flt-v { color: #3A3A5E; font-weight: 600; }
+.flt-ar { margin-left: 10rpx; color: #A5A5BA; }
+/* 筛选弹层：和 components/member-sheet 同一套底部弹层样式 */
+.fs-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }
+.fs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 32rpx calc(24rpx + env(safe-area-inset-bottom)); }
+.fs-t { font-size: 32rpx; font-weight: 800; color: #2E2E4A; }
+.fs-k { margin: 28rpx 0 12rpx; font-size: 24rpx; color: #74748F; }
+.fs-chips { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }
+.fs-chip { margin: 8rpx; padding: 12rpx 28rpx; border-radius: 34rpx; background: #F2F2F8; font-size: 26rpx; color: #3A3A52; transition: background-color 0.2s ease, color 0.2s ease; }
+.fs-chip.on { background: #6E6EA3; color: #fff; font-weight: 600; }
+.fs-done { margin-top: 36rpx; }

@@ -17,6 +17,7 @@ Page({
     top: [], ranked: [], more: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
     view: 'level', cupTick: 0, // 水平排行 / LULU 积分；cupTick 加一让积分组件重新读取
+    fltOpen: false, fltText: '生涯 · 按水平', // 生涯 / 赛季、排序、性别收在「筛选」弹层里，按钮上写当前的选择
   },
 
   onLoad() {
@@ -82,6 +83,15 @@ Page({
   setSort(e) { this.pick('sort', e); },
   setGender(e) { this.pick('gender', e); },
   setSeason(e) { this.pick('season', e); },
+  openFlt() { this.setData({ fltOpen: true }); },
+  closeFlt() { this.setData({ fltOpen: false }); },
+  noop() {},
+  // 「筛选」按钮上的文字：趣味榜单（本月活跃 / 连胜 / 本月进步）不分赛季，不写范围；性别不限时不写
+  fltTextOf(board) {
+    const d = this.data, label = (list, v) => (list.find((x) => x.value === v) || {}).label || '';
+    const season = d.season === SE.ALL ? '生涯' : d.season + ' 赛季';
+    return [board ? '' : season, label(d.sorts, d.sort), d.gender === 'all' ? '' : d.gender].filter(Boolean).join(' · ');
+  },
 
   render() {
     // 性别读个人资料：有账号按用户 ID 找，没有账号的按名字；没填（不公开）就不显示
@@ -133,6 +143,7 @@ Page({
     const emptyText = sort === 'active' ? '这个月还没有比赛' : sort === 'streak' ? '现在没有人在连胜' : sort === 'gain' ? '这个月还没有人涨分' : this.data.season === 'all' ? '还没有比赛数据' : '这个赛季还没有比赛';
     this.setData({
       top, ranked: list.slice(0, limit), more: list.length > limit, totalCount: list.length, myKey: this.myId || '', none: !list.length, board, meHidden,
+      fltText: this.fltTextOf(board),
       colLbl: sort === 'active' ? '本月' : sort === 'streak' ? '连胜' : sort === 'gain' ? '涨幅' : '水平',
       emptyText: this.data.gender !== 'all' && !list.length ? '没有符合条件的球员' : emptyText,
     });
