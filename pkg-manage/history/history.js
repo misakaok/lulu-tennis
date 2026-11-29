@@ -1,4 +1,5 @@
 // 某位球员的全部正式战绩（和主页「近期比赛」同一份数据）：支持活动/日常、单双打、胜负、日期筛选与每页 5 场翻页
+const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const haptic = require('../../utils/haptic');
@@ -129,6 +130,6 @@ Page({
   openMatch(e) { // 先发出比赛状态请求（比赛详情第一次读取接过去）
     const id = e.currentTarget.dataset.id;
     db.prefetchMatchState(id);
-    wx.navigateTo({ url: '/pkg-manage/match/match?id=' + id });
+    nav.go('/pkg-manage/match/match?id=' + id);
   },
 });

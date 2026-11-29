@@ -84,7 +84,7 @@ Page({
     if (!this.data.bill) { wx.showToast({ title: '先填写费用和人数', icon: 'none' }); return; }
     wx.setClipboardData({
       data: this.data.bill,
-      success: () => { haptic.medium(); wx.showToast({ title: '已复制账单，可粘贴发群', icon: 'success' }); },
+      success: () => { haptic.medium(); wx.showToast({ title: '已复制账单', icon: 'success' }); },
       fail: (e) => PV.copyFail(e),
     });
   },

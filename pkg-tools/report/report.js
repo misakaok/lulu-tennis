@@ -1,5 +1,6 @@
 // 球风与年度数据二级页：集中展示年度战报卡（可本地生成海报图存相册）、五维球风雷达、年度打球黄绿热力图、关键分统计、对手与拍档、双打搭档表。
 //   所有数据均由正式比赛比分实时计算，不接微信转发或社交分享接口。
+const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const K = require('../../utils/racket');
@@ -126,7 +127,7 @@ Page({
     if (!u) return;
     const me = this.myId || (db.cachedOpenid ? db.cachedOpenid() : '');
     if (me && u === me) wx.switchTab({ url: '/pages/me/me' });
-    else wx.navigateTo({ url: '/pages/player/player?uid=' + encodeURIComponent(u) });
+    else nav.go('/pages/player/player?uid=' + encodeURIComponent(u));
   },
 
   /* ---------- 纯本机 Canvas 生成年度战报长图并保存到相册 ---------- */

@@ -242,7 +242,7 @@ Page({
       filePath: this.posterPath,
       success: () => {
         haptic.medium();
-        wx.showToast({ title: '已保存到相册，可发到群里', icon: 'success' });
+        wx.showToast({ title: '已保存到相册', icon: 'success' });
       },
       fail: (err) => {
         if (PRV.isDenied(err)) { PRV.stopped(); return; }

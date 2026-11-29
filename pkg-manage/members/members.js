@@ -153,7 +153,7 @@ Page({
     const k = this.data.opsExpKind;
     const text = this.pickOpsExport(this.data.opsReport, k);
     if (!text) { wx.showToast({ title: '暂无可复制数据', icon: 'none' }); return; }
-    const label = k === 'members' ? '成员出勤 CSV' : k === 'cup' ? 'LULU 积分 CSV' : '年度汇总报表';
+    const label = k === 'members' ? '出勤表' : k === 'cup' ? '积分表' : '年度汇总'; // 带对勾的提示最多显示 7 个字
     wx.setClipboardData({ data: text, fail: copyFail, success: () => { haptic.medium(); wx.showToast({ title: `已复制${label}`, icon: 'success' }); } });
   },
 

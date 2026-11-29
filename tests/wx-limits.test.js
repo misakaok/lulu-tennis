@@ -1,0 +1,80 @@
+// 微信接口的长度限制（真机才看得出来）：带图标的提示最多显示 7 个字、弹窗按钮最多 4 个字；
+// 会来回循环的链接用 utils/nav.js，页面栈快满（10 层）时改成替换当前页，不会点了没反应
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const T = [];
+const test = (name, fn) => T.push({ name, fn });
+const root = path.resolve(__dirname, '..');
+const jsFiles = () => {
+  const out = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) { if (!/^(node_modules|tests|docs|scripts|cloudfunctions|\.)/.test(e.name)) walk(p); }
+    else if (e.name.endsWith('.js')) out.push(p);
+  });
+  walk(root);
+  return out;
+};
+// 汉字算 1 个字，字母数字算半个
+const width = (s) => Array.from(s).reduce((n, c) => n + (c.charCodeAt(0) > 127 ? 1 : 0.5), 0);
+
+test('带图标的 showToast 标题不超过 7 个字，showModal 按钮不超过 4 个字', () => {
+  const bad = [];
+  jsFiles().forEach((f) => {
+    const t = fs.readFileSync(f, 'utf8');
+    const rel = path.relative(root, f);
+    for (const m of t.matchAll(/showToast\(\{([^}]*)\}/g)) {
+      const icon = /icon\s*:\s*'(\w+)'/.exec(m[1]);
+      const title = /title\s*:\s*(['"`])([^'"`]*)\1/.exec(m[1]);
+      if (title && !(icon && icon[1] === 'none') && width(title[2].replace(/\$\{[^}]*\}/g, '')) > 7) bad.push(rel + ' 提示「' + title[2] + '」');
+    }
+    for (const m of t.matchAll(/(confirmText|cancelText)\s*:\s*(['"`])([^'"`]*)\2/g)) {
+      if (width(m[3]) > 4) bad.push(rel + ' 按钮「' + m[3] + '」');
+    }
+  });
+  assert.deepStrictEqual(bad, []);
+  // 成员管理复制提示是「已复制」+ 名称拼出来的，名称最多 4 个字
+  const mem = fs.readFileSync(path.join(root, 'pkg-manage/members/members.js'), 'utf8');
+  const label = /const label = (.*);/.exec(mem)[1];
+  (label.match(/'([^']*)'/g) || []).forEach((q) => assert.ok(width('已复制' + q.slice(1, -1)) <= 7, '复制提示太长：' + q));
+});
+
+test('nav.go：页面栈没满用 navigateTo（失败退回 redirectTo），快满时直接 redirectTo', () => {
+  const calls = [];
+  global.wx = {
+    navigateTo: (o) => { calls.push(['navigateTo', o.url]); if (o.fail && o.url === '/fail') o.fail(); },
+    redirectTo: (o) => calls.push(['redirectTo', o.url]),
+  };
+  const nav = require('../utils/nav');
+  let n = 3;
+  global.getCurrentPages = () => Array.from({ length: n }, () => ({}));
+  nav.go('/a');
+  n = nav.MAX_PAGES - 1;
+  nav.go('/b');
+  n = 2;
+  nav.go('/fail');
+  assert.deepStrictEqual(calls, [['navigateTo', '/a'], ['redirectTo', '/b'], ['navigateTo', '/fail'], ['redirectTo', '/fail']]);
+  delete global.getCurrentPages;
+  delete global.wx;
+});
+
+test('会循环的链接（比赛详情、球员主页、活动详情、全部比赛、战报页）都经 nav.go 打开', () => {
+  const want = {
+    'pages/draw-view/draw-view.js': ['/pages/player/player'],
+    'components/player-home/player-home.js': ['/pkg-manage/match/match', '/pkg-manage/history/history'],
+    'pkg-manage/match/match.js': ['/pages/draw-view/draw-view', '/pages/player/player'],
+    'pkg-manage/history/history.js': ['/pkg-manage/match/match'],
+    'pkg-tools/report/report.js': ['/pages/player/player'],
+  };
+  Object.keys(want).forEach((f) => {
+    const t = fs.readFileSync(path.join(root, f), 'utf8');
+    want[f].forEach((u) => {
+      assert.ok(t.includes("nav.go('" + u), f + ' 打开 ' + u + ' 要用 nav.go');
+      assert.ok(!t.includes("wx.navigateTo({ url: '" + u), f + ' 不应再直接 navigateTo ' + u);
+    });
+  });
+});
+
+module.exports = T;

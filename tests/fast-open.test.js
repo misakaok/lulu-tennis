@@ -622,7 +622,8 @@ test('点比赛卡片预读 matchState：比赛详情第一次读取接过去（
   [['pages/index/index.js', '  openMatch(e)'], ['pkg-manage/history/history.js', '  openMatch(e)'], ['components/player-home/player-home.js', '    openMatch(e)']].forEach(([f, head]) => {
     const src = read(f);
     const body = src.slice(src.indexOf(head), src.indexOf('},', src.indexOf(head)));
-    assert.ok(/db\.prefetchMatchState\(id\);\s*wx\.navigateTo\(\{ url: '\/pkg-manage\/match\/match\?id=' \+ id \}\)/.test(body), f);
+    // 会循环的入口（球员主页、全部比赛）经 nav.go 打开（页面栈快满时替换当前页），战绩页是 tab 页照旧 navigateTo
+    assert.ok(/db\.prefetchMatchState\(id\);\s*(wx\.navigateTo\(\{ url: |nav\.go\()'\/pkg-manage\/match\/match\?id=' \+ id/.test(body), f);
   });
 });
 

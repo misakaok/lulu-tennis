@@ -1,6 +1,7 @@
 // 球员主页（顶部是球员卡）：底部「我的」（自己）和报名名单 / 排行榜点进来的别人主页共用这一个组件和同一套数据。
 //   uid：要看的球员的用户 ID。是不是本人由当前登录账号判断，只有本人看得到「编辑资料」。
 //   统计数据都按正式战绩自动计算，页面上不能改。
+const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const RT = require('../../utils/rating');
@@ -128,8 +129,8 @@ Component({
     openMatch(e) { // 先发出比赛状态请求（比赛详情第一次读取接过去）
       const id = e.currentTarget.dataset.id;
       db.prefetchMatchState(id);
-      wx.navigateTo({ url: '/pkg-manage/match/match?id=' + id });
+      nav.go('/pkg-manage/match/match?id=' + id);
     },
-    allHistory() { wx.navigateTo({ url: '/pkg-manage/history/history?uid=' + encodeURIComponent(this.data.uid) }); },
+    allHistory() { nav.go('/pkg-manage/history/history?uid=' + encodeURIComponent(this.data.uid)); },
   },
 });

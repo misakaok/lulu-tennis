@@ -243,7 +243,7 @@ Page({
       const playDate = this.data.date || today();
       this.resetSets();
       if (this.openRkPrompt(r.sets, playDate, draftBefore, nextUrl)) return;
-      wx.showToast({ title: '已记录，计入战绩', icon: 'success' });
+      wx.showToast({ title: '已计入战绩', icon: 'success' });
       // 去比赛详情：录错了可以在那里直接改
       setTimeout(() => wx.redirectTo({ url: nextUrl }), 700);
     } catch (e) {

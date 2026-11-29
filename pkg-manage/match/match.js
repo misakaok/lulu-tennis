@@ -1,4 +1,5 @@
 // 比赛详情（战绩列表 / 我的待办点进来）：比分 + 赛果确认
+const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const cloud = require('../../utils/cloud');
 const ID = require('../../utils/ident');
@@ -157,14 +158,14 @@ Page({
     }
   },
   toggleWhy() { this.setData({ whyOpen: !this.data.whyOpen }); },
-  openEvent() { if (this.data.m.drawId) wx.navigateTo({ url: '/pages/draw-view/draw-view?id=' + this.data.m.drawId }); },
+  openEvent() { if (this.data.m.drawId) nav.go('/pages/draw-view/draw-view?id=' + this.data.m.drawId); },
   // 点头像或名字 → 球员主页（点自己直接跳「我的」，旧记录没绑定账号轻提示）
   openPlayer(e) {
     const uid = e.currentTarget.dataset.uid || '';
     if (!uid) { wx.showToast({ title: '这位球员没有绑定账号', icon: 'none' }); return; }
     const me = this.myId || (db.cachedOpenid && db.cachedOpenid()) || '';
     if (me && uid === me) { wx.switchTab({ url: '/pages/me/me' }); return; }
-    wx.navigateTo({ url: '/pages/player/player?uid=' + encodeURIComponent(uid) });
+    nav.go('/pages/player/player?uid=' + encodeURIComponent(uid));
   },
   onRevoked() { setTimeout(() => wx.navigateBack(), 600); },
 });

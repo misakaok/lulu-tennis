@@ -283,7 +283,7 @@ test('比赛详情页：点双方头像或名字进入球员主页（点自己�
   const file = path.resolve(__dirname, '../pkg-manage/match/match.js');
   let def;
   vm.runInNewContext(read('pkg-manage/match/match.js'), {
-    require: (id) => (id === '../../utils/db' ? { cachedOpenid: () => 'u1' } : id === '../../utils/cloud' || id === '../../utils/member' ? {} : createRequire(file)(id)),
+    require: (id) => (id === '../../utils/db' ? { cachedOpenid: () => 'u1' } : id === '../../utils/cloud' || id === '../../utils/member' ? {} : id === '../../utils/nav' ? { go: (u) => nav.push(u) } : createRequire(file)(id)),
     wx: { navigateTo: (o) => nav.push(o.url), switchTab: (o) => tab.push(o.url), showToast: (o) => toast.push(o.title) },
     Page: (d) => { def = d; }, console, setTimeout: () => 0,
   });

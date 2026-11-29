@@ -215,7 +215,7 @@ Page({
     if (!text) return;
     wx.setClipboardData({
       data: text,
-      success: () => { haptic.medium(); wx.showToast({ title: '已复制排班表，可粘贴发群', icon: 'success' }); },
+      success: () => { haptic.medium(); wx.showToast({ title: '已复制排班表', icon: 'success' }); },
       fail: (e) => PV.copyFail(e),
     });
   },

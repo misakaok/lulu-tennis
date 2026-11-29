@@ -1,4 +1,5 @@
 // 活动详情：报名 → 签表 / 积分榜 → 赛程 → 点比赛录分
+const nav = require('../../utils/nav');
 const E = require('../../utils/event');
 const db = require('../../utils/db');
 const ID = require('../../utils/ident');
@@ -415,7 +416,7 @@ Page({
     const uid = e.currentTarget.dataset.uid;
     if (!uid) { wx.showToast({ title: '这位球员没有绑定账号', icon: 'none' }); return; }
     if (uid === this.data.myId) { wx.switchTab({ url: '/pages/me/me' }); return; }
-    wx.navigateTo({ url: '/pages/player/player?uid=' + encodeURIComponent(uid) });
+    nav.go('/pages/player/player?uid=' + encodeURIComponent(uid));
   },
   goEdit() { if (!this.data.canEdit) return; wx.navigateTo({ url: '/pkg-manage/event-edit/event-edit?id=' + this.id }); },
   goEditSettings() {
