@@ -3,9 +3,8 @@
 //   this.setData(Object.assign({ me }, Anim.roll(this, { 'me.played': me.played, 'me.rate': me.rate })));
 // 每个页面 / 组件实例只滚一次；滚动中又有新的渲染时（再次调用 roll，比如先用本机缓存画、云端读完又画一次）
 // 接着滚到新的值，不跳到终点再停（2026-11-25 用户嫌数字闪一下）。
-// 战绩、排行 tab 切走再回来重播一次（页面实例不会重建）：onHide 调 leave，onShow 调 enter；
-// 页面上的入场动画类写成 {{play ? 'ani-in' : 'ani-wait'}}（进度条 ani-grow-x / ani-wait-x），data 里 play 默认 true。
-// 球拍页不重播（2026-11-25 用户觉得动画太多，只要战绩、排行还原）。
+// 现在没有页面在切 tab 回来时重播（2026-11-29 用户要求战绩、排行也不重播，球拍页原本就不重播）：
+// 入场动画和数字滚动只在页面第一次出现时播一次；leave / enter 留着备用（covered / LEAVE_MS 战绩页还在用）。
 const MS = 750;   // 总时长
 const STEP = 28;  // 每帧间隔（逻辑层没有 requestAnimationFrame）；28ms 兼顾 iOS 顺滑和中低端安卓 setData 的通信开销
 

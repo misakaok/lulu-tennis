@@ -58,7 +58,7 @@ test('once：一次启动只返回一次 true', () => {
   assert.strictEqual(Anim.once('t-y'), true);
 });
 
-test('leave / enter：战绩、排行切换 tab 回来时重播（动画类、数字从 0 再滚到原值）；只是被子页面盖住时不重播', async () => {
+test('leave / enter：切换 tab 回来时重播（动画类、数字从 0 再滚到原值）；只是被子页面盖住时不重播', async () => {
   const p = page({ play: true, me: { played: 12, rate: 58 } });
   Anim.roll(p, { 'me.played': 12, 'me.rate': 58 });
   await wait(Anim.MS + 150);
@@ -102,37 +102,32 @@ test('leave / enter：战绩、排行切换 tab 回来时重播（动画类、�
   delete global.getCurrentPages;
 });
 
-test('页面接入：战绩、排行的入场动画类都随 play 切换，并在 onHide / onShow 里调用 leave / enter；球拍页不重播', () => {
+test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 play / ani-wait，不调 leave / enter），入场动画类固定', () => {
   const fs = require('fs');
   const path = require('path');
-  ['index', 'rank'].forEach((n) => {
+  ['index', 'rank', 'racket'].forEach((n) => {
     const base = path.join(__dirname, '..', 'pages', n, n);
     const wxml = fs.readFileSync(base + '.wxml', 'utf8'), js = fs.readFileSync(base + '.js', 'utf8');
-    // 入场动画类（含弹出、柱子升起、高光）都只能写成 play ? 'ani-xx' : …，切 tab 回来才能重播
-    // 高光例外：战绩页「我的战绩」卡的高光只在第一次出现时扫一次（安卓 / 鸿蒙不扫，sheen ? 'ani-sheen' : ''），切 tab 回来不再扫
-    const ANI = /'ani-(in|grow-[xy]|pop|score|sheen)'\s*:\s*''|class="[^"]*\bani-(in|grow-[xy]|pop|score)\b[^{"]*"/;
-    assert.ok(!ANI.test(wxml.replace(/sheen \? 'ani-sheen' : ''/g, '').replace(/play \? 'ani-(in|grow-[xy]|pop|score|sheen)'/g, '')), n + ' 有不随 play 切换的动画类');
-    (wxml.match(/play \? 'ani-[a-z-]+' : '[a-z-]*'/g) || []).forEach((x) => {
-      const [, on, off] = x.match(/'(ani-[a-z-]+)' : '([a-z-]*)'/);
-      const want = { 'ani-in': 'ani-wait', 'ani-grow-x': 'ani-wait-x', 'ani-grow-y': 'ani-wait-y', 'ani-pop': 'ani-wait-pop', 'ani-sheen': '' }[on];
-      assert.strictEqual(off, want, n + ' ' + x);
-    });
-    assert.ok(/onHide\(\)\s*\{\s*Anim\.leave\(this\)/.test(js) && /Anim\.enter\(this\)/.test(js), n + ' 没有接入 leave / enter');
+    // 2026-11-29 用户觉得切 tab 内容先透明再滑入像闪一下，战绩、排行也不再重播（球拍页原本就不重播）
+    assert.ok(!/\bplay\b|ani-wait/.test(wxml), n + ' wxml 不应再有 play 或 ani-wait');
+    assert.ok(!/\bplay\s*:/.test(js), n + ' js data 不应再有 play');
+    assert.ok(!/Anim\.(leave|enter)/.test(js), n + ' js 不应调用 Anim.leave / Anim.enter');
   });
   const idx = fs.readFileSync(path.join(__dirname, '..', 'pages', 'index', 'index.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{me\}\}" class="mine bg-host \{\{sheen \? 'ani-sheen' : ''\}\}"/.test(idx), '「我的战绩」卡高光只扫一次、不随 play 重播，安卓不扫');
+  assert.ok(/wx:if="\{\{me\}\}" class="mine bg-host \{\{sheen \? 'ani-sheen' : ''\}\}"/.test(idx), '「我的战绩」卡高光只扫一次、安卓不扫');
+  assert.ok(/class="mf \{\{item\.w \? 'w' : ''\}\} ani-pop"/.test(idx), '战绩页最近几场胜负球使用固定 ani-pop');
   // 比赛卡片列表不做入场动画也不做按下缩放回弹（2026-11-25 用户要求取消）
   assert.ok(/class="mc win-\{\{item\.winner\}\}" data-id/.test(idx) && !/class="mc [^"]*"[^>]*hover-class="tap-on"/.test(idx), '战绩页比赛卡片不要入场动画和按下缩放');
-  // 排行榜表格（名次行、胜率条）也不做动画（2026-11-25 用户要求取消），领奖台照旧
+  // 排行榜领奖台入场动画类固定（只在首次出现时播一次）；表格（名次行、胜率条）不做动画（2026-11-25 用户要求取消）
   const rkw = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxml'), 'utf8');
+  assert.ok(/class="pod r\{\{item\.rank\}\} ani-in"/.test(rkw) && /class="medal-img ani-pop"/.test(rkw) && /class="pod-base ani-grow-y ani-sheen"/.test(rkw), '排行榜领奖台使用固定入场动画类');
   assert.ok(/class="tr \{\{item\.key === myKey \? 'me' : ''\}\}" hover-class/.test(rkw), '排行榜表格行不要入场动画');
   assert.ok(/class="rate-fill" style/.test(rkw), '胜率条不要生长动画');
   assert.ok(!/\.rate-fill \{[^}]*transition/.test(fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8')), '胜率条不要宽度过渡');
-  // 球拍页切 tab 回来不重播（2026-11-25 用户觉得动画太多，只还原战绩、排行）
-  const rk = path.join(__dirname, '..', 'pages', 'racket', 'racket');
-  assert.ok(!/\bplay\b|ani-wait/.test(fs.readFileSync(rk + '.wxml', 'utf8')));
-  assert.ok(!/Anim\.(leave|enter)/.test(fs.readFileSync(rk + '.js', 'utf8')));
-  // 等待态一下子到位，不走卡片的按下回弹过渡（不然切 tab 回来卡片先下滑再弹上来）
+  // 战绩页 onHide 保留 Anim.covered / Anim.LEAVE_MS（不漏消息判定是否切走 tab，和动画无关）
+  const idxJs = fs.readFileSync(path.join(__dirname, '..', 'pages', 'index', 'index.js'), 'utf8');
+  assert.ok(/Anim\.covered\(this\)/.test(idxJs) && /Anim\.LEAVE_MS/.test(idxJs), '战绩页保留不漏消息的 covered / LEAVE_MS');
+  // 等待态类保留在全局样式里备用（一下子到位，不走按下回弹过渡）
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'app.wxss'), 'utf8'), /\.ani-wait, \.ani-wait-x, \.ani-wait-y, \.ani-wait-pop \{ transition: none !important; \}/);
 });
 
@@ -180,9 +175,9 @@ test('全局动效类：高光用 ::after、只播一次停在看不见；排行
   });
   const rank = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxml'), 'utf8');
   const D = "\\{\\{item\\.rank === 1 \\? 600 : item\\.rank === 2 \\? 360 : 140\\}\\}ms";
-  assert.match(rank, new RegExp('class="pod r\\{\\{item\\.rank\\}\\} [^"]*" style="animation-delay:' + D + '"'));
-  assert.match(rank, new RegExp(`class="pod-base \\{\\{play \\? 'ani-grow-y' : 'ani-wait-y'\\}\\} \\{\\{play \\? 'ani-sheen' : ''\\}\\}" style="animation-delay:` + D + '"'));
-  assert.match(rank, /class="medal-img \{\{play \? 'ani-pop' : 'ani-wait-pop'\}\}" style="animation-delay:\{\{item\.rank === 1 \? 1040 : item\.rank === 2 \? 800 : 580\}\}ms"/);
+  assert.match(rank, new RegExp('class="pod r\\{\\{item\\.rank\\}\\} ani-in" style="animation-delay:' + D + '"'));
+  assert.match(rank, new RegExp('class="pod-base ani-grow-y ani-sheen" style="animation-delay:' + D + '"'));
+  assert.match(rank, /class="medal-img ani-pop" style="animation-delay:\{\{item\.rank === 1 \? 1040 : item\.rank === 2 \? 800 : 580\}\}ms"/);
   // 高光只给冠军台
   const rcss = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8');
   assert.ok(/\.r2 \.pod-base::after, \.r3 \.pod-base::after \{ display: none; \}/.test(rcss));

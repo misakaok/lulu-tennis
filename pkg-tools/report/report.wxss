@@ -221,8 +221,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
   position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.85);
   display: flex; align-items: center; justify-content: center; font-size: 24rpx; color: #6E6EA3; font-weight: 700;
 }
-.ps-tip { margin-top: 14rpx; font-size: 20rpx; color: #84849E; text-align: center; }
-.ps-acts { width: 100%; display: flex; margin-top: 18rpx; }
+.ps-acts { width: 100%; display: flex; margin-top: 28rpx; }
 .ps-btn { flex: 1; margin-right: 16rpx; height: 78rpx; line-height: 78rpx; border-radius: 39rpx; font-size: 26rpx; }
 .btn-line.ps-btn { line-height: 72rpx; }
 .ps-btn:last-child { margin-right: 0; }

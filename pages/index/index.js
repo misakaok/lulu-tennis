@@ -116,7 +116,7 @@ function toView(m, deltas, gOf, tagsOf) {
 
 Page({
   data: {
-    loading: true, play: true, sheen: Anim.sheenOk(), // play：入场动画（切换 tab 回来时重播，见 utils/anim.js）
+    loading: true, sheen: Anim.sheenOk(),
     groups: [],
     stat: { total: 0, month: 0, players: 0 },
     me: null, // 我的战绩卡：没有账号或还没打过比赛时不显示，顶部改为显示全部比赛的统计
@@ -150,17 +150,15 @@ Page({
     if (this.unreadDrop || (this.unreadUid && A.uid() !== this.unreadUid)) { this.unread = {}; this.unreadDrop = false; } // 切过 tab / 换了账号
     A.applyBadges(true);
     A.viewMatches(true);
-    Anim.enter(this); // 切换 tab 回来：重播入场动画和数字滚动（从详情返回不重播）
     const nowYmd = ymd(new Date());
     if (nowYmd !== this.data.today) this.setData({ today: nowYmd });
     if (JSON.stringify(this.unread || {}) !== (this.unreadShown || '{}')) this.render(); // 看过的标签马上去掉，不等云端
     this.load();
   },
   onHide() {
-    Anim.leave(this);
     this.visible = false;
     A.viewMatches(false);
-    // 和 Anim.leave 一样等一会儿再看：还没被子页面盖住、也不是退到后台，才是切到了别的 tab
+    // 等一会儿再看：还没被子页面盖住、也不是退到后台，才是切到了别的 tab
     clearTimeout(this.unreadTimer);
     this.unreadTimer = setTimeout(() => { this.unreadTimer = null; if (!Anim.covered(this) && !A.isAppHidden()) this.unreadDrop = true; }, Anim.LEAVE_MS);
   },

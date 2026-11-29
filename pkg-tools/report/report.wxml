@@ -177,7 +177,6 @@
       <canvas type="2d" id="poster-cv" class="ps-cv"></canvas>
       <view wx:if="{{posterBusy}}" class="ps-busy">正在生成战报图…</view>
     </view>
-    <view class="ps-tip">纯本机绘制，不上传云端 · 点击海报可全屏预览</view>
     <view class="ps-acts">
       <view class="btn-line ps-btn" hover-class="tap-on" bindtap="closePoster">关闭</view>
       <view class="btn-primary ps-btn {{posterReady ? '' : 'disabled'}}" hover-class="tap-on" bindtap="savePoster">保存到相册</view>

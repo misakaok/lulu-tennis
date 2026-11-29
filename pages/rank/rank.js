@@ -5,7 +5,6 @@ const { computeRank } = require('../../utils/rules');
 const ID = require('../../utils/ident');
 const SE = require('../../utils/season');
 const haptic = require('../../utils/haptic');
-const Anim = require('../../utils/anim');
 
 const PAGE = 10; // 榜单默认显示 10 名，上拉触底每次再加载 10 名
 
@@ -15,7 +14,7 @@ Page({
     sorts: [{ label: '按水平', value: 'level' }, { label: '按胜场', value: 'win' }, { label: '本月活跃', value: 'active' }, { label: '连胜', value: 'streak' }, { label: '本月进步', value: 'gain' }],
     genders: [{ label: '不限', value: 'all' }, { label: '男', value: '男' }, { label: '女', value: '女' }],
     types: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }],
-    top: [], ranked: [], more: false, totalCount: 0, loading: true, myKey: '', play: true, // play：入场动画（切换 tab 回来时重播）
+    top: [], ranked: [], more: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
     view: 'level', cupTick: 0, // 水平排行 / LULU 积分；cupTick 加一让积分组件重新读取
   },
@@ -28,11 +27,9 @@ Page({
   },
   onShow() {
     require('../../utils/alerts').applyBadges(true); // 从非 tab 页回来时补设角标（在非 tab 页设会失败）
-    Anim.enter(this); // 切换 tab 回来：重播领奖台、榜单的入场动画（从球员主页返回不重播）
     if (this.data.view === 'cup') this.setData({ cupTick: this.data.cupTick + 1 }); // 从补录页回来：积分马上更新
     this.load();
   },
-  onHide() { Anim.leave(this); },
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     // LULU 积分：只刷新积分，等积分组件读完（onCupLoaded）才停下拉
     if (this.data.view === 'cup') { this.cupPulling = true; this.setData({ cupTick: this.data.cupTick + 1 }); return; }
