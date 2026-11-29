@@ -78,13 +78,6 @@ Page({
     this.setData({ pickDate: d, pickShort: shortDate(d) });
     this.apply();
   },
-  clearDate() {
-    if (!this.data.pickDate) return;
-    haptic.light();
-    this.page = 1;
-    this.setData({ pickDate: '', pickShort: '' });
-    this.apply();
-  },
   resetFilters() {
     haptic.light();
     this.page = 1;

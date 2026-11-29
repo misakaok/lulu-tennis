@@ -22,10 +22,10 @@
 .h-dp.on { background: #8484B6; color: #fff; }
 .h-bar {
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 16rpx; padding: 12rpx 20rpx; border-radius: 18rpx; background: #EFEFF8;
+  margin-bottom: 16rpx; padding: 10rpx 12rpx 10rpx 20rpx; border-radius: 18rpx; background: #EFEFF8;
 }
 .h-bar-t { font-size: 22rpx; color: #4F4F7D; font-weight: 600; }
-.h-bar-rst { font-size: 22rpx; color: #6E6EA3; font-weight: 700; }
+.h-bar-rst { flex: none; margin-left: 16rpx; } /* 小号次要按钮（不用纯文字链接），不被左边文字挤小 */
 .muted { text-align: center; color: #74748F; font-size: 24rpx; padding: 40rpx 0; }
 .card.list:empty { display: none; }
 .pager {

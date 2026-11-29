@@ -52,56 +52,6 @@ test('roll：没有数据（0、暂无）时不滚，等有数据再滚；滚动
   assert.deepStrictEqual(Anim.roll(p, { 's.n': 41 }), {}, '滚完以后不再滚');
 });
 
-test('once：一次启动只返回一次 true', () => {
-  assert.strictEqual(Anim.once('t-x'), true);
-  assert.strictEqual(Anim.once('t-x'), false);
-  assert.strictEqual(Anim.once('t-y'), true);
-});
-
-test('leave / enter：切换 tab 回来时重播（动画类、数字从 0 再滚到原值）；只是被子页面盖住时不重播', async () => {
-  const p = page({ play: true, me: { played: 12, rate: 58 } });
-  Anim.roll(p, { 'me.played': 12, 'me.rate': 58 });
-  await wait(Anim.MS + 150);
-  global.getCurrentPages = () => [p, {}]; // 点进详情页
-  Anim.leave(p);
-  assert.strictEqual(p.data.play, true);
-  assert.deepStrictEqual(Anim.enter(p), {});
-  // 点进详情页：onHide 时新页面还没进页面栈，稍后才进 → 也不重播（2026-11-25 用户说返回战绩页闪一下）
-  global.getCurrentPages = () => [p];
-  Anim.leave(p);
-  global.getCurrentPages = () => [p, {}];
-  await wait(Anim.LEAVE_MS + 50);
-  assert.strictEqual(p.data.play, true);
-  Anim.enter(p);
-  // 退到后台马上又回来（还没到 LEAVE_MS）：保持原样
-  global.getCurrentPages = () => [p];
-  Anim.leave(p);
-  Anim.enter(p);
-  await wait(Anim.LEAVE_MS + 50);
-  assert.strictEqual(p.data.play, true);
-  global.getCurrentPages = () => [{}]; // 切到别的 tab
-  Anim.leave(p);
-  await wait(Anim.LEAVE_MS + 50);
-  assert.strictEqual(p.data.play, false);
-  assert.deepStrictEqual(p.data.me, { played: '0', rate: '0' });
-  // 切走期间数据变了：仍停在 0，回来时滚到新值
-  assert.deepStrictEqual(Anim.roll(p, { 'me.played': 13, 'me.rate': 60 }), { 'me.played': '0', 'me.rate': '0' });
-  p.data.me = { played: '0', rate: '0' };
-  const plays = [];
-  const set0 = p.setData;
-  p.setData = function (o, cb) { if (o.play !== undefined) plays.push(o.play); return set0.call(this, o, cb); };
-  assert.deepStrictEqual(Anim.enter(p), {}, '重播自己 setData，返回空');
-  // 先确认「入场前」画出来（play: false + 数字 0），下一帧才加上动画类（不挤在同一帧，免得上下弹两下）
-  assert.deepStrictEqual(plays, [false]);
-  await wait(40);
-  assert.deepStrictEqual(plays, [false, true]);
-  await wait(Anim.MS + 150);
-  assert.deepStrictEqual(p.data.me, { played: 13, rate: 60 });
-  Anim.enter(p);
-  assert.deepStrictEqual(plays, [false, true], '只重播一次');
-  delete global.getCurrentPages;
-});
-
 test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 play / ani-wait，不调 leave / enter），入场动画类固定', () => {
   const fs = require('fs');
   const path = require('path');
@@ -127,8 +77,9 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   // 战绩页 onHide 保留 Anim.covered / Anim.LEAVE_MS（不漏消息判定是否切走 tab，和动画无关）
   const idxJs = fs.readFileSync(path.join(__dirname, '..', 'pages', 'index', 'index.js'), 'utf8');
   assert.ok(/Anim\.covered\(this\)/.test(idxJs) && /Anim\.LEAVE_MS/.test(idxJs), '战绩页保留不漏消息的 covered / LEAVE_MS');
-  // 等待态类保留在全局样式里备用（一下子到位，不走按下回弹过渡）
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'app.wxss'), 'utf8'), /\.ani-wait, \.ani-wait-x, \.ani-wait-y, \.ani-wait-pop \{ transition: none !important; \}/);
+  // 切 tab 重播那套已删除（2026-11-29 收尾）：Anim 不再有 leave / enter / once，全局样式不再有等待态 .ani-wait*
+  ['leave', 'enter', 'once'].forEach((k) => assert.strictEqual(Anim[k], undefined, 'Anim.' + k + ' 已删除'));
+  assert.ok(!/ani-wait/.test(fs.readFileSync(path.join(__dirname, '..', 'app.wxss'), 'utf8')), 'app.wxss 不再有 .ani-wait*');
 });
 
 test('缓动：4 次方减速（快起慢刹），两端是 0 和 1、全程单调不回头；滚动约 28ms 一帧', async () => {
@@ -331,7 +282,6 @@ test('减装饰（2026-11-29）：全项目不再出现 ani-sheen / ani-ring；s
   const root = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   assert.strictEqual(Anim.sheenOk, undefined, 'utils/anim.js 已删除 sheenOk');
-  assert.strictEqual(typeof Anim.once, 'function', 'Anim.once 保留备用');
   // 递归扫描全部 wxml / wxss，不再出现 ani-sheen、ani-ring
   const walk = (dir, out) => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
     const f = path.join(dir, e.name);

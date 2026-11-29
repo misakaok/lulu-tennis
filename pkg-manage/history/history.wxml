@@ -29,7 +29,7 @@
 
   <view wx:if="{{hasFilter}}" class="h-bar">
     <text class="h-bar-t">共 {{totalCount}} 场{{fltWin || fltLose ? ' · ' + fltWin + '胜 ' + fltLose + '负' : ''}}{{pickDate ? ' · ' + pickDate : ''}}</text>
-    <text class="h-bar-rst" bindtap="resetFilters">重置筛选</text>
+    <view class="btn-line mini h-bar-rst" hover-class="tap-on" bindtap="resetFilters">重置筛选</view>
   </view>
 
   <view wx:if="{{!shown.length && !loading}}" class="muted">{{hasFilter ? '没有符合条件的比赛记录' : '没有比赛记录'}}</view>
