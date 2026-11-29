@@ -2352,4 +2352,121 @@ test('listMembers 三个集合一起查后返回不变：待审核 / 成员 / �
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
 
+/* ---------- 2026-11-29 日常比赛改分并发控制（editMatchScore / adminFixScore 事务化） ---------- */
+test('日常比赛改分并发：参加者改分与管理员更正同时发，恰好一个成功、比分与锁定一致、被拒方不留档', async () => {
+  const OF = require('../utils/official');
+  const old = process.env.ADMIN_OPENIDS;
+  process.env.ADMIN_OPENIDS = 'admin';
+  try {
+    // 两个提交顺序都测一遍，确保无论谁先进入事务都能拦住后写的一方
+    for (const adminFirst of [false, true]) {
+      const env = setup();
+      env.put('members', { _id: 'admin', status: 'active' });
+      const id = ok(await daily(env, 'alice', 'bob'))._id; // 初始 4:2，alice 胜
+      const editCall = () => env.call('bob', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] });
+      const adminCallReq = () => env.call('admin', 'adminFixScore', { matchId: id, sets: [{ a: 2, b: 4 }] });
+      const [first, second] = await Promise.all(adminFirst ? [adminCallReq(), editCall()] : [editCall(), adminCallReq()]);
+      const editRes = adminFirst ? second : first;
+      const adminRes = adminFirst ? first : second;
+      assert.strictEqual([editRes, adminRes].filter((r) => r.ok).length, 1, JSON.stringify({ adminFirst, editRes, adminRes }));
+      const m = env.coll('matches')[id];
+      const edits = Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
+      const admins = Object.values(env.coll('requests')).filter((x) => x.type === 'adminScore');
+      if (adminRes.ok) {
+        no(editRes, /比分刚被别人改过/);
+        assert.deepStrictEqual([m.winner, m.sets[0].a, m.sets[0].b], ['b', 2, 4]);
+        const v = env.coll('verified')[id];
+        assert.ok(v && v.snap === OF.snapOf(m) && v.adminSig, '管理员更正后 verified 快照和 adminSig 与最终比分一致');
+        const st = ok(await env.call('bob', 'matchState', { matchId: id }));
+        assert.deepStrictEqual([st.confirmed, st.canEdit, st.sides.b], [true, false, '管理员更正']);
+        assert.strictEqual(admins.length, 1);
+        assert.strictEqual(edits.length, 0);
+      } else {
+        no(adminRes, /比分刚被别人改过/);
+        assert.deepStrictEqual([m.winner, m.sets[0].a, m.sets[0].b], ['b', 1, 4]);
+        assert.ok(!(env.coll('verified')[id] && env.coll('verified')[id].adminSig));
+        assert.strictEqual(edits.length, 1);
+        assert.deepStrictEqual([edits[0].by, edits[0].from.sets[0].a, edits[0].from.sets[0].b, edits[0].to.sets[0].a, edits[0].to.sets[0].b], ['bob', 4, 2, 1, 4]);
+        assert.strictEqual(admins.length, 0);
+      }
+    }
+    // 事务进入前被管理员锁定的场景（比分相同但 verified 已写入 adminSig）：editMatchScore 事务内拒绝并提示锁定
+    const envLock = setup();
+    envLock.put('members', { _id: 'admin', status: 'active' });
+    const idLock = ok(await daily(envLock, 'alice', 'bob'))._id;
+    // 先算一遍该比分的 adminSig：给同比分临时更正一场拿 sig，或直接按同算法写入 verified
+    const crypto = require('crypto');
+    const ml = envLock.coll('matches')[idLock];
+    const sig = crypto.createHash('md5').update(JSON.stringify({ a: ml.a || [], b: ml.b || [], aIds: ml.aIds || [], bIds: ml.bIds || [], winner: ml.winner, sets: ml.sets || [] })).digest('hex');
+    let matchReads = 0;
+    envLock.beforeDocGet = (c, i) => {
+      if (c === 'matches' && i === idLock && ++matchReads === 2) {
+        envLock.put('verified', { _id: idLock, snap: OF.snapOf(ml), adminSig: sig });
+      }
+    };
+    no(await envLock.call('bob', 'editMatchScore', { matchId: idLock, sets: [{ a: 1, b: 4 }] }), /锁定/);
+    assert.deepStrictEqual([envLock.coll('matches')[idLock].winner, envLock.coll('matches')[idLock].sets[0].a, envLock.coll('matches')[idLock].sets[0].b], ['a', 4, 2]);
+    assert.strictEqual(Object.values(envLock.coll('requests')).filter((x) => x.type === 'edit').length, 0);
+  } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
+});
+
+test('日常比赛改分并发：两个参加者同时改同一场，恰好一个成功、留档 from 为原始比分、另一方被拒', async () => {
+  const env = setup();
+  const id = ok(await daily(env, 'alice', 'bob'))._id; // 初始 4:2，alice 胜
+  const [ra, rb] = await Promise.all([
+    env.call('alice', 'editMatchScore', { matchId: id, sets: [{ a: 4, b: 0 }] }),
+    env.call('bob', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] }),
+  ]);
+  assert.strictEqual([ra, rb].filter((r) => r.ok).length, 1, JSON.stringify({ ra, rb }));
+  const m = env.coll('matches')[id];
+  const edits = Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
+  assert.strictEqual(edits.length, 1);
+  assert.deepStrictEqual([edits[0].from.winner, edits[0].from.sets[0].a, edits[0].from.sets[0].b], ['a', 4, 2]);
+  if (ra.ok) {
+    no(rb, /比分刚被别人改过/);
+    assert.deepStrictEqual([m.winner, m.sets[0].a, m.sets[0].b], ['a', 4, 0]);
+    assert.deepStrictEqual([edits[0].by, edits[0].to.sets[0].a, edits[0].to.sets[0].b], ['alice', 4, 0]);
+  } else {
+    no(ra, /比分刚被别人改过/);
+    assert.deepStrictEqual([m.winner, m.sets[0].a, m.sets[0].b], ['b', 1, 4]);
+    assert.deepStrictEqual([edits[0].by, edits[0].to.sets[0].a, edits[0].to.sets[0].b], ['bob', 1, 4]);
+  }
+});
+
+test('日常比赛改分并发：写入前被撤销或先撤销再改都拒绝、不留档，管理员改分失败时释放改分申请', async () => {
+  const old = process.env.ADMIN_OPENIDS;
+  process.env.ADMIN_OPENIDS = 'admin';
+  try {
+    const mk = () => {
+      const env = setup();
+      env.put('members', { _id: 'admin', status: 'active' });
+      env.put('matches', { _id: 'm1', _openid: 'alice', type: 'single', date: '2026-11-01', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }], setGames: 4, bestOf: 1, noAd: true });
+      return env;
+    };
+    // 事务重读前记录被撤销：editMatchScore 返回「这场比赛已被撤销」，不留档
+    let envRef;
+    const rEdit = await vanishAtLast(mk, 'matches', 'm1', (env) => { envRef = env; return env.call('bob', 'editMatchScore', { matchId: 'm1', sets: [{ a: 1, b: 4 }] }); });
+    no(rEdit, /这场比赛已被撤销/);
+    assert.strictEqual(Object.values(envRef.coll('requests')).filter((x) => x.type === 'edit').length, 0);
+
+    // 事务重读前记录被撤销：adminFixScore 返回「这场比赛已被撤销」、不留档，且待处理改分申请释放回 pending
+    const mkWithReq = () => {
+      const env = mk();
+      env.put('requests', { _id: 'sc_m1', type: 'score', matchId: 'm1', status: 'pending', requesterId: 'bob', requesterSide: 'b', from: { sets: [{ a: 4, b: 2 }], winner: 'a' }, to: { sets: [{ a: 1, b: 4 }], winner: 'b', setsWon: { a: 0, b: 1 } } });
+      return env;
+    };
+    const rAdmin = await vanishAtLast(mkWithReq, 'matches', 'm1', (env) => { envRef = env; return env.call('admin', 'adminFixScore', { matchId: 'm1', sets: [{ a: 2, b: 4 }] }); });
+    no(rAdmin, /这场比赛已被撤销/);
+    assert.strictEqual(Object.values(envRef.coll('requests')).filter((x) => x.type === 'adminScore').length, 0);
+    assert.strictEqual(envRef.coll('requests').sc_m1.status, 'pending');
+
+    // 先撤销再改分：同样被拒、不留档
+    const envSeq = mk();
+    ok(await envSeq.call('alice', 'revokeMatch', { matchId: 'm1' }));
+    no(await envSeq.call('bob', 'editMatchScore', { matchId: 'm1', sets: [{ a: 1, b: 4 }] }), /不存在|撤销/);
+    no(await envSeq.call('admin', 'adminFixScore', { matchId: 'm1', sets: [{ a: 2, b: 4 }] }), /不存在|撤销/);
+    assert.strictEqual(Object.values(envSeq.coll('requests')).filter((x) => x.type === 'edit' || x.type === 'adminScore').length, 0);
+  } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
+});
+
 module.exports = T;

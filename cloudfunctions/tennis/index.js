@@ -1470,7 +1470,8 @@ async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, co
 
 /* ---------- 比分纠错 ---------- */
 // 日常比赛：录入后直接生效；录入人和参赛者都可以直接改（改完立即生效）。
-// 已经锁定的比分（以前双方确认过的、管理员更正过的）不能直接改，只能申请修改或找管理员
+// 已经锁定的比分（以前双方确认过的、管理员更正过的）不能直接改，只能申请修改或找管理员。
+// 读到之后、写入之前别人改过 / 锁定 / 撤销了就拒绝，避免同时改分时后写的盖掉先写的（2026-11-29）。
 async function editMatchScore({ matchId, sets }, uid) {
   const { m, fin, ids } = await loadMatch(matchId, uid, {});
   if (fin) deny(fin);
@@ -1479,9 +1480,19 @@ async function editMatchScore({ matchId, sets }, uid) {
   if ((await confirmState(m, ids)).confirmed) deny('比分已经锁定（双方确认过或管理员更正过），请「申请修改比分」');
   const res = checkedScore(sets, await ruleOfMatch(m));
   if (OF.canon(res.sets) === OF.canon(m.sets || []) && res.winner === m.winner) return { ok: true }; // 没有变化：不写、不留档
-  await db.collection('matches').doc(m._id).update({ data: { sets: res.sets, winner: res.winner, setsWon: res.won, editedAt: db.serverDate(), lastChange: { how: 'edit', by: uid, at: Date.now() } } });
-  // 改分留档：谁改的、改前改后的比分（直接改立即生效，出现争议时可以查）
-  await logAction({ type: 'edit', matchId: m._id, by: uid, from: { sets: m.sets || [], winner: m.winner }, to: { sets: res.sets, winner: res.winner } });
+  const baseSig = sigOf(m);
+  await db.runTransaction(async (tx) => {
+    const ref = tx.collection('matches').doc(m._id);
+    const cur = await readOptionalDoc(ref);
+    if (!cur) deny('这场比赛已被撤销');
+    const curSig = sigOf(cur);
+    if (curSig !== baseSig) deny('比分刚被别人改过，请刷新后再改');
+    const v = await readOptionalDoc(tx.collection('verified').doc(m._id));
+    if (v && v.adminSig && v.adminSig === curSig) deny('比分已经锁定（双方确认过或管理员更正过），请「申请修改比分」');
+    await ref.update({ data: { sets: res.sets, winner: res.winner, setsWon: res.won, editedAt: db.serverDate(), lastChange: { how: 'edit', by: uid, at: Date.now() } } });
+    // 改分留档：谁改的、改前改后的比分（直接改立即生效，出现争议时可以查）
+    await logAction({ type: 'edit', matchId: m._id, by: uid, from: { sets: m.sets || [], winner: m.winner }, to: { sets: res.sets, winner: res.winner } }, tx);
+  });
   return { ok: true };
 }
 
@@ -1489,6 +1500,7 @@ async function editMatchScore({ matchId, sets }, uid) {
 // 更正后的比分算双方确认（锁定），这场待处理的改分申请随之失效。
 // 活动比赛：会改变后续已录分的场次时先返回 { needConfirm, impact }，带 confirmImpact 再提交，受影响的比分作废并留档。
 // 只改正常比分；弃权 / 退赛的处理、签表、退赛申请仍然只有发起人能做。
+// 日常比赛：读到之后、写入之前别人改过 / 锁定 / 撤销了就拒绝，避免同时改分时后写的盖掉先写的（2026-11-29）。
 async function adminFixScore({ matchId, sets, reason, confirmImpact }, uid) {
   if (!isAdmin(uid)) deny('只有管理员可以操作');
   const { m, fin } = await loadMatch(matchId, uid, {});
@@ -1518,9 +1530,16 @@ async function adminFixScore({ matchId, sets, reason, confirmImpact }, uid) {
       const nm = await getDoc('matches', newId);
       await db.collection('matches').doc(newId).update({ data: { rulingSig: sigOf(nm), ruledBy: uid } });
     } else {
-      await db.collection('matches').doc(m._id).update({ data: { sets: res.sets, winner: res.winner, setsWon: res.won, editedAt: db.serverDate(), lastChange } });
-      const nm = await getDoc('matches', m._id);
-      await db.collection('verified').doc(nm._id).set({ data: { snap: OF.snapOf(nm), adminSig: sigOf(nm), at: db.serverDate() } });
+      const baseSig = sigOf(m);
+      await db.runTransaction(async (tx) => {
+        const ref = tx.collection('matches').doc(m._id);
+        const cur = await readOptionalDoc(ref);
+        if (!cur) deny('这场比赛已被撤销');
+        if (sigOf(cur) !== baseSig) deny('比分刚被别人改过，请刷新后再更正');
+        await ref.update({ data: { sets: res.sets, winner: res.winner, setsWon: res.won, editedAt: db.serverDate(), lastChange } });
+        const nm = Object.assign({}, cur, { sets: res.sets, winner: res.winner, setsWon: res.won, lastChange });
+        await tx.collection('verified').doc(m._id).set({ data: { snap: OF.snapOf(nm), adminSig: sigOf(nm), at: db.serverDate() } });
+      });
     }
     if (open) await finish(reqId, { status: 'stale', handledBy: uid, handleNote: '管理员已更正比分' });
   } catch (e) { if (open && (await getDoc('requests', reqId) || {}).status === 'processing') await release(reqId); throw e; }
