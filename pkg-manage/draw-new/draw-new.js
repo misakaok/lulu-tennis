@@ -7,6 +7,7 @@ const ID = require('../../utils/ident');
 const PL = require('../utils/places');
 const TPL = require('../utils/templates');
 const C = require('../../utils/cup');
+const SP = require('../../utils/sign-picks');
 const cloud = require('../../utils/cloud');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -797,9 +798,23 @@ Page({
     }
   },
 
-  // 开放报名时先加入的球友（2026-11-24 用户要求）：已经确定参加的先选好，活动创建后逐条代报名
+  // 开放报名时先加入的球友（2026-11-24 用户要求；2026-11-30 改成多选）：已经确定参加的先选好，活动创建后逐条代报名
   //   （云端 adminAddSignup，按本人报名同一套规则校验组别、性别、重名、搭档，留档）；按选的顺序报名，名额满了的进候补。
   //   双打可以带搭档；改成单打 / 四人轮换时，选好的搭档拆成各自单独报名
+  prePair() { return this.data.type === 'double' && !this.isRot(); },
+  showPreSheet() {
+    const pair = this.prePair();
+    this.prePlayer = null;
+    this.setData({
+      preSheet: {
+        title: '先加入的球友',
+        sub: SP.subOf(this.preDraft, pair, '选择已经确定参加的'),
+        multi: true,
+        list: SP.listOf(this.prePool, this.preDraft, pair),
+        extra: '',
+      },
+    });
+  },
   async openPre() {
     if (this.data.saving || this.preBusy) return;
     if (!this.prePool) {
@@ -816,30 +831,48 @@ Page({
         done();
       } catch (e) { done(); wx.showToast({ title: e.message || '读取成员失败', icon: 'none' }); return; }
     }
-    this.prePlayer = null;
-    const list = this.preFree();
-    if (!list.length) { wx.showToast({ title: '没有可添加的球友', icon: 'none' }); return; }
-    this.setData({ preSheet: { title: '先加入的球友', sub: '选择已经确定参加的', list, extra: '' } });
-  },
-  preFree(except) {
-    const used = new Set(this.data.pre.flatMap((x) => x.ids));
-    return this.prePool.filter((m) => !used.has(m.uid) && m.uid !== except);
+    if (!this.prePool.length) { wx.showToast({ title: '没有可添加的球友', icon: 'none' }); return; }
+    this.preDraft = this.data.pre.slice(); // 在草稿里改，点「确定」才写回 pre
+    this.showPreSheet();
   },
   prePick(e) {
     const p = (this.prePool || []).find((m) => m.uid === e.detail.uid);
     if (!p) return;
-    if (this.prePlayer) { this.addPre(this.prePlayer, p); return; }
-    if (this.data.type !== 'double' || this.isRot()) { this.addPre(p, null); return; }
-    this.prePlayer = p; // 双打：接着选搭档
-    this.setData({ preSheet: { title: `选择 ${p.name} 的搭档`, sub: '也可以不带搭档', list: this.preFree(p.uid), extra: '不带搭档' } });
+    if (this.prePlayer) { // 搭档界面：选好搭档组成一队，回到主界面继续选
+      if (p.uid === this.prePlayer.uid || SP.without(this.preDraft, p.uid) !== this.preDraft) return;
+      this.preDraft = this.preDraft.concat([SP.row(this.prePlayer, p)]);
+      this.showPreSheet();
+      return;
+    }
+    const next = SP.without(this.preDraft, p.uid);
+    if (next !== this.preDraft) { this.preDraft = next; this.showPreSheet(); return; } // 点已选的人：取消 / 撤掉整条
+    if (!this.prePair()) { this.preDraft = this.preDraft.concat([SP.row(p, null)]); this.showPreSheet(); return; }
+    this.prePlayer = p; // 双打：切到搭档界面
+    this.setData({
+      preSheet: {
+        title: `选择 ${p.name} 的搭档`,
+        sub: '也可以不带搭档',
+        multi: false,
+        list: SP.free(this.prePool, this.preDraft, p.uid),
+        extra: '不带搭档',
+      },
+    });
   },
-  preSolo() { if (this.prePlayer) this.addPre(this.prePlayer, null); },
-  closePre() { this.prePlayer = null; this.setData({ preSheet: null }); },
-  addPre(a, b) {
-    const who = b ? [a, b] : [a];
-    const row = { key: a.uid, ids: who.map((m) => m.uid), who: who.map((m) => m.name), playerId: a.uid, partnerId: b ? b.uid : '', text: who.map((m) => m.name).join(' / '), names: who.map((m) => m.name).join('、') };
+  preSolo() {
+    if (!this.prePlayer) return;
+    this.preDraft = this.preDraft.concat([SP.row(this.prePlayer, null)]);
+    this.showPreSheet();
+  },
+  confirmPre() {
     this.prePlayer = null;
-    this.setData({ pre: this.data.pre.concat([row]), preSheet: null });
+    const pre = (this.preDraft || []).slice();
+    this.preDraft = null;
+    this.setData({ pre, preSheet: null });
+  },
+  closePre() {
+    if (this.prePlayer) { this.showPreSheet(); return; } // 搭档界面取消：退回主界面，已选保留
+    this.preDraft = null;
+    this.setData({ preSheet: null });
   },
   removePre(e) { const pre = this.data.pre.slice(); pre.splice(Number(e.currentTarget.dataset.i), 1); this.setData({ pre }); },
   // 活动建好后逐条代报名，返回没加进去的「名字：原因」

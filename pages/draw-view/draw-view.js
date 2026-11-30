@@ -11,6 +11,7 @@ const WV = require('../../utils/withdraw-view'); // 「退赛／弃权」筛选�
 const Card = require('../../utils/share-card'); // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 const COVER_DELAY_MS = 800; // 进页面后等一会儿再画封面；这期间分享会等它画完（微信最多等 3 秒）
 const S = require('../../utils/stats');
+const SP = require('../../utils/sign-picks');
 const haptic = require('../../utils/haptic');
 const { colorOf, initialOf } = require('../../utils/rules');
 
@@ -487,8 +488,22 @@ Page({
     this.makeCover();
   },
 
-  // 管理员代报名（补录外部活动）：在选人弹层里选正式成员，双打接着选搭档（可以不带），确认后由云端 adminAddSignup
-  //   按本人报名同一套规则校验（组别、性别、重名、搭档），并留档。已在名单里的（含被带的搭档）不出现
+  // 管理员代报名（补录外部活动）：多选正式成员（双打选完一队回到选人界面接着选，可以不带搭档），确定后按顺序逐条调
+  //   云端 adminAddSignup 按本人报名同一套规则校验（组别、性别、重名、搭档），并留档。已在名单里的（含被带的搭档）不出现
+  adminPair() { return this.data.isDouble && !this.data.isRot; },
+  showAdminSheet() {
+    const pair = this.adminPair();
+    this.adminPlayer = null;
+    this.setData({
+      adminSheet: {
+        title: '添加报名',
+        sub: SP.subOf(this.adminDraft, pair, '选择要报名的球友'),
+        multi: true,
+        list: SP.listOf(this.adminPool, this.adminDraft, pair),
+        extra: '',
+      },
+    });
+  },
   async openAdminSignup() {
     if (!this.data.canEdit || !this.data.signing || this.data.adminBusy) return;
     if (!this.data.ready && this.loadP) { try { await this.loadP; } catch (e) {} }
@@ -501,37 +516,91 @@ Page({
         .map((m) => ({ uid: m.uid, name: m.nickname, g: S.GENDER[m.gender] || '' }))
         .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
       if (!this.adminPool.length) { wx.showToast({ title: '没有可添加的球友', icon: 'none' }); return; }
-      this.adminPlayer = null;
-      this.setData({ adminSheet: { title: '添加报名', sub: '选择要报名的球友', list: this.adminPool, extra: '' } });
+      this.adminDraft = []; // 每次打开都是空选择
+      this.showAdminSheet();
     } catch (e) { wx.showToast({ title: e.message || '读取成员失败', icon: 'none' }); }
     finally { this.setData({ adminBusy: false }); }
   },
   adminPick(e) {
     const p = (this.adminPool || []).find((m) => m.uid === e.detail.uid);
     if (!p) return;
-    if (this.adminPlayer) { this.confirmAdminSignup(this.adminPlayer, p); return; }
-    if (!this.data.isDouble || this.data.isRot) { this.confirmAdminSignup(p, null); return; }
-    this.adminPlayer = p; // 双打：接着选搭档
-    this.setData({ adminSheet: { title: `选择 ${p.name} 的搭档`, sub: '也可以不带搭档', list: this.adminPool.filter((m) => m.uid !== p.uid), extra: '不带搭档' } });
-  },
-  adminSolo() { if (this.adminPlayer) this.confirmAdminSignup(this.adminPlayer, null); },
-  closeAdminSheet() { this.adminPlayer = null; this.setData({ adminSheet: null }); },
-  confirmAdminSignup(player, partner) {
-    this.closeAdminSheet();
-    wx.showModal({
-      title: '添加报名？', content: `把 ${partner ? player.name + ' / ' + partner.name : player.name} 加进报名名单（会留档）`, confirmText: '添加',
-      success: (r) => { if (r.confirm) this.saveAdminSignup(player, partner); },
+    if (this.adminPlayer) { // 搭档界面：选好搭档组成一队，回到主界面继续选
+      if (p.uid === this.adminPlayer.uid || SP.without(this.adminDraft, p.uid) !== this.adminDraft) return;
+      this.adminDraft = this.adminDraft.concat([SP.row(this.adminPlayer, p)]);
+      this.showAdminSheet();
+      return;
+    }
+    const next = SP.without(this.adminDraft, p.uid);
+    if (next !== this.adminDraft) { this.adminDraft = next; this.showAdminSheet(); return; } // 点已选的人：取消 / 撤掉整队
+    if (!this.adminPair()) { this.adminDraft = this.adminDraft.concat([SP.row(p, null)]); this.showAdminSheet(); return; }
+    this.adminPlayer = p; // 双打：切到搭档界面
+    this.setData({
+      adminSheet: {
+        title: `选择 ${p.name} 的搭档`,
+        sub: '也可以不带搭档',
+        multi: false,
+        list: SP.free(this.adminPool, this.adminDraft, p.uid),
+        extra: '不带搭档',
+      },
     });
   },
-  async saveAdminSignup(player, partner) {
-    if (this.data.adminBusy) return;
+  adminSolo() {
+    if (!this.adminPlayer) return;
+    this.adminDraft = this.adminDraft.concat([SP.row(this.adminPlayer, null)]);
+    this.showAdminSheet();
+  },
+  closeAdminSheet() {
+    if (this.adminPlayer) { this.showAdminSheet(); return; } // 搭档界面取消：退回主界面，已选保留
+    this.adminDraft = [];
+    this.setData({ adminSheet: null });
+  },
+  confirmAdminSignup() {
+    const rows = (this.adminDraft || []).slice();
+    if (!rows.length) { wx.showToast({ title: '还没有选球友', icon: 'none' }); return; }
+    this.adminPlayer = null;
+    this.adminDraft = [];
+    this.setData({ adminSheet: null });
+    wx.showModal({
+      title: '添加报名？',
+      content: `把 ${rows.map((x) => x.text).join('、')} 加进报名名单（按选的顺序，名额满了的进候补，会留档）`,
+      confirmText: '添加',
+      success: (r) => { if (r.confirm) this.saveAdminSignup(rows); },
+    });
+  },
+  async saveAdminSignup(rows) {
+    if (this.data.adminBusy || !rows || !rows.length) return;
     this.setData({ adminBusy: true });
+    const fails = [];
+    let already = 0, waiting = 0, loading = false;
     try {
-      const r = await cloud.call('adminAddSignup', { drawId: this.id, playerId: player.uid, partnerId: partner ? partner.uid : '' });
-      await this.loadSignups(this.d, this.allMatches);
-      wx.showToast({ title: r.already ? '这位球友已报名' : r.waiting ? '已添加到候补' : '已添加', icon: 'none' });
-    } catch (e) { wx.showModal({ title: '添加失败', content: e.message || '请稍后再试', showCancel: false }); }
-    finally { this.setData({ adminBusy: false }); }
+      for (let i = 0; i < rows.length; i++) {
+        const x = rows[i];
+        wx.showLoading({ title: `正在添加 ${i + 1}/${rows.length}`, mask: true });
+        loading = true;
+        try {
+          const r = await cloud.call('adminAddSignup', { drawId: this.id, playerId: x.playerId, partnerId: x.partnerId });
+          if (r && r.already) already++;
+          else if (r && r.waiting) waiting++;
+        } catch (e) {
+          fails.push(`${x.text}：${e.message || '添加失败'}`);
+        }
+      }
+      if (loading) { wx.hideLoading(); loading = false; } // 在提示之前关掉，免得把 toast 一起关掉
+      try { await this.loadSignups(this.d, this.allMatches); } catch (e) {}
+      if (fails.length) {
+        const ok = rows.length - fails.length;
+        wx.showModal({ title: `有 ${fails.length} 条没加进报名名单`, content: fails.join('\n') + (ok ? '\n其余已添加' : ''), showCancel: false });
+      } else {
+        const added = rows.length - already;
+        let msg = added ? `已添加 ${added} 条` : '选的球友已在名单里';
+        if (added && waiting) msg += `，其中 ${waiting} 条进候补`;
+        if (added && already) msg += `，${already} 条原本就在名单里`;
+        wx.showToast({ title: msg, icon: 'none' });
+      }
+    } finally {
+      if (loading) wx.hideLoading();
+      this.setData({ adminBusy: false });
+    }
   },
 
   // 双打：先在弹出的列表里选搭档

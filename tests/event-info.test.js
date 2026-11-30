@@ -282,7 +282,34 @@ test('创建和编辑：名称手动输入，改日期、单双打、组别、�
   assert.strictEqual(e.data.title, '女子双打友谊赛');
 });
 
-test('开放报名时先加入的球友：创建后按顺序逐条代报名（adminAddSignup），双打带搭档；改成单打拆成单人；没加进去的列出原因、活动照常创建', async () => {
+test('选人弹层多选纯逻辑（utils/sign-picks）：行格式、单人序号、双打队号、整条撤销、可选搭档和副标题', () => {
+  const SP = require('../utils/sign-picks');
+  const pool = [{ uid: 'a', name: 'Ann', g: '女' }, { uid: 'b', name: 'Bob', g: '男' }, { uid: 'c', name: 'Cat', g: '女' }];
+  const r1 = SP.row(pool[0], pool[1]);
+  const r2 = SP.row(pool[2], null);
+  assert.deepStrictEqual(r1, { key: 'a', ids: ['a', 'b'], who: ['Ann', 'Bob'], playerId: 'a', partnerId: 'b', text: 'Ann / Bob', names: 'Ann、Bob' });
+  assert.deepStrictEqual(r2, { key: 'c', ids: ['c'], who: ['Cat'], playerId: 'c', partnerId: '', text: 'Cat', names: 'Cat' });
+  // 配对模式：带搭档和不带搭档都算一队
+  assert.deepStrictEqual(SP.listOf(pool, [r1, r2], true).map((x) => [x.uid, x.on, x.tag]), [
+    ['a', true, '第 1 队'], ['b', true, '第 1 队'], ['c', true, '第 2 队'],
+  ]);
+  // 单人模式：按条目顺序编号；有双打遗留的两人条目时两人共用同一顺序号
+  assert.deepStrictEqual(SP.listOf(pool, [r1, r2], false).map((x) => [x.uid, x.on, x.tag]), [
+    ['a', true, '1'], ['b', true, '1'], ['c', true, '2'],
+  ]);
+  // without：去掉含 uid 的整条；不含则返回原数组引用
+  const rows = [r1, r2];
+  assert.strictEqual(SP.without(rows, 'x'), rows);
+  assert.deepStrictEqual(SP.without(rows, 'b').map((x) => x.key), ['c']);
+  // free：排除已在队里的和当前第一位
+  assert.deepStrictEqual(SP.free(pool, [r2], 'a').map((x) => x.uid), ['b']);
+  // subOf
+  assert.strictEqual(SP.subOf([], false, '提示'), '提示');
+  assert.strictEqual(SP.subOf([r1, r2], false, '提示'), '已选 2 人');
+  assert.strictEqual(SP.subOf([r1, r2], true, '提示'), '已选 2 队');
+});
+
+test('开放报名时先加入的球友：多选草稿确定才写入、取消丢弃；创建后按顺序逐条代报名，双打带搭档；改成单打拆成单人；没加进去的列出原因、活动照常创建', async () => {
   const calls = [], modals = [], toasts = [];
   let redirected = '';
   const members = [{ uid: 'c', nickname: 'Cat', gender: 'f' }, { uid: 'a', nickname: 'Ann', gender: 'f' }, { uid: 'b', nickname: 'Bob', gender: 'm' }, { uid: 'z', nickname: '' }];
@@ -299,28 +326,62 @@ test('开放报名时先加入的球友：创建后按顺序逐条代报名（ad
   p.setData({ canPublish: true, title: '周日约球', entry: 'signup', type: 'double', mode: 'bracket' });
   p.onInfo({ detail: { date: '2026-11-30' } });
   await p.openPre();
+  assert.strictEqual(p.data.preSheet.multi, true);
   assert.deepStrictEqual(p.data.preSheet.list.map((m) => m.name), ['Ann', 'Bob', 'Cat'], '没设置资料的不出现，按名字排');
+  // 双打连选两队（中间在搭档界面点取消只退回主界面）
   p.prePick({ detail: { uid: 'a' } });
+  assert.strictEqual(p.data.preSheet.multi, false);
   assert.deepStrictEqual(p.data.preSheet.list.map((m) => m.uid), ['b', 'c'], '搭档不能选自己');
+  p.closePre();
+  assert.strictEqual(p.data.preSheet.multi, true, '搭档界面取消只退回主界面');
+  p.prePick({ detail: { uid: 'a' } });
   p.prePick({ detail: { uid: 'b' } });
-  await p.openPre();
-  assert.deepStrictEqual(p.data.preSheet.list.map((m) => m.uid), ['c'], '已选的不再出现');
-  p.prePick({ detail: { uid: 'c' } }); p.preSolo();
+  assert.strictEqual(p.data.preSheet.sub, '已选 1 队', '选完一队回到主界面、弹层不关');
+  p.prePick({ detail: { uid: 'c' } });
+  assert.deepStrictEqual(p.data.preSheet.list.map((m) => m.uid), [], '已在队里的不出现在搭档列表');
+  p.preSolo();
+  assert.strictEqual(p.data.preSheet.sub, '已选 2 队');
+  assert.deepStrictEqual(p.data.pre, [], '未点确定前不写入 pre');
+  p.confirmPre();
+  assert.strictEqual(p.data.preSheet, null);
   assert.deepStrictEqual(p.data.pre.map((x) => x.text), ['Ann / Bob', 'Cat']);
+  // 再次打开：已选的显示 on 和队号，可以点已选的人取消；点取消丢掉草稿
+  await p.openPre();
+  assert.deepStrictEqual(p.data.preSheet.list.map((m) => [m.uid, m.on, m.tag]), [
+    ['a', true, '第 1 队'], ['b', true, '第 1 队'], ['c', true, '第 2 队'],
+  ]);
+  p.prePick({ detail: { uid: 'a' } }); // 撤掉整队 Ann / Bob
+  assert.strictEqual(p.data.preSheet.sub, '已选 1 队');
+  p.closePre(); // 取消丢掉草稿
+  assert.deepStrictEqual(p.data.pre.map((x) => x.text), ['Ann / Bob', 'Cat'], '取消后原名单不变');
   await p.publishSignup();
   assert.deepStrictEqual(calls.filter((c) => c[0] === 'adminAddSignup').map((c) => c[1]), [
     { drawId: 'n1', playerId: 'a', partnerId: 'b' }, { drawId: 'n1', playerId: 'c', partnerId: '' },
   ]);
   assert.match(modals.pop(), /有 1 条没加进报名名单[\s\S]*Cat：这是男子组活动/);
   assert.match(redirected, /draw-view\?id=n1/, '活动照常创建、打开详情');
-  // 改成单打：搭档拆成各自单独报名；删掉一条
+  // 改成单打：弹层里双打遗留的两人条目点其中一人撤掉整条；拆成各自单独报名；删掉一条
   calls.length = 0; redirected = '';
   p.setData({ type: 'single' });
+  await p.openPre();
+  assert.deepStrictEqual(p.data.preSheet.list.map((m) => [m.uid, m.on, m.tag]), [
+    ['a', true, '1'], ['b', true, '1'], ['c', true, '2'],
+  ]);
+  p.prePick({ detail: { uid: 'b' } }); // 点 Bob 撤掉 Ann / Bob 整条
+  assert.deepStrictEqual(p.data.preSheet.list.map((m) => [m.uid, m.on, m.tag]), [
+    ['a', false, ''], ['b', false, ''], ['c', true, '1'],
+  ]);
+  p.closePre(); // 丢掉草稿
   p.removePre({ currentTarget: { dataset: { i: 1 } } });
   await p.publishSignup();
   assert.deepStrictEqual(calls.filter((c) => c[0] === 'adminAddSignup').map((c) => [c[1].playerId, c[1].partnerId]), [['a', ''], ['b', '']]);
   assert.match(toasts.pop(), /先加入 1 条报名/);
   assert.ok(redirected);
+  // 弹层里清空并确定（允许 0 条）
+  await p.openPre();
+  p.prePick({ detail: { uid: 'a' } });
+  p.confirmPre();
+  assert.deepStrictEqual(p.data.pre, []);
 });
 
 test('名称为空时创建和编辑都不提交', async () => {
@@ -642,36 +703,133 @@ test('成员管理：顶部数出没填性别的球友（含还没设置资料�
   assert.strictEqual(v.data.activeList.length, 5);
 });
 
-test('管理员代报名：选人弹层里只列还没报名的正式成员；双打接着选搭档（可以不带），确认后才调用 adminAddSignup', async () => {
-  const calls = [], modals = [];
-  const wx = { showToast() {}, showModal: (o) => { modals.push(o.content); o.success({ confirm: true }); } };
-  const members = [{ uid: 'carl', nickname: 'Carl', gender: 'm' }, { uid: 'ann', nickname: 'Ann', gender: 'f' }, { uid: 'bob', nickname: 'Bob', gender: 'm' }, { uid: 'x', nickname: '' }];
-  const cloud = viaCall({ call: async (action, data) => { calls.push([action, data]); return action === 'listMembers' ? { active: members } : { ok: true }; } });
+test('管理员代报名：选人弹层多选（单打多人、双打连选多队、搭档界面取消退回、点已选撤整队），确定后逐条调用 adminAddSignup 并只刷新一次名单', async () => {
+  const calls = [], modals = [], toasts = [];
+  let loadingCount = 0, nextRes = () => ({ ok: true });
+  const wx = {
+    showToast: (t) => toasts.push(t.title),
+    showLoading() { loadingCount++; },
+    hideLoading() { loadingCount = Math.max(0, loadingCount - 1); },
+    showModal: (o) => { modals.push({ title: o.title, content: o.content }); if (o.success) o.success({ confirm: true }); },
+  };
+  const members = [
+    { uid: 'dan', nickname: 'Dan', gender: 'm' },
+    { uid: 'carl', nickname: 'Carl', gender: 'm' },
+    { uid: 'ann', nickname: 'Ann', gender: 'f' },
+    { uid: 'bob', nickname: 'Bob', gender: 'm' },
+    { uid: 'x', nickname: '' },
+  ];
+  const cloud = viaCall({
+    call: async (action, data) => {
+      calls.push([action, plain(data || {})]);
+      if (action === 'listMembers') return { active: members };
+      return nextRes(data);
+    },
+  });
   const v = load('pages/draw-view/draw-view.js', wx, 'Page', { '../../utils/cloud': cloud });
   let reloaded = 0;
   Object.assign(v, { id: 'd1', signupRows: [{ _openid: 'bob', partnerId: '' }], loadSignups: async () => { reloaded++; } });
-  v.setData({ canEdit: true, signing: true, isDouble: true, isRot: false });
+  v.setData({ canEdit: true, signing: true, isDouble: false, isRot: false });
+
+  // 1) 单打多选两人 → 确定 → 确认框含两人 → 按顺序两次 adminAddSignup、只刷新一次名单
   await v.openAdminSignup();
-  assert.deepStrictEqual(v.data.adminSheet.list.map((m) => [m.name, m.g]), [['Ann', '女'], ['Carl', '男']], '已报名的、没设置资料的不出现，按名字排');
-  v.adminPick({ detail: { uid: 'ann' } });
-  assert.deepStrictEqual([v.data.adminSheet.title, v.data.adminSheet.extra], ['选择 Ann 的搭档', '不带搭档']);
-  assert.deepStrictEqual(v.data.adminSheet.list.map((m) => m.uid), ['carl'], '搭档不能选自己');
+  assert.strictEqual(v.data.adminSheet.multi, true);
+  assert.deepStrictEqual(v.data.adminSheet.list.map((m) => [m.name, m.g]), [['Ann', '女'], ['Carl', '男'], ['Dan', '男']], '已报名的、没设置资料的不出现，按名字排');
+  // 没选人点确定：轻提示、弹层不关、不调用
+  v.confirmAdminSignup();
+  assert.strictEqual(toasts.pop(), '还没有选球友');
+  assert.ok(v.data.adminSheet, '没选人弹层不关');
+  assert.ok(!calls.some((c) => c[0] === 'adminAddSignup'));
   v.adminPick({ detail: { uid: 'carl' } });
+  v.adminPick({ detail: { uid: 'ann' } });
+  assert.strictEqual(v.data.adminSheet.sub, '已选 2 人');
+  assert.deepStrictEqual(v.data.adminSheet.list.map((m) => [m.uid, m.on, m.tag]), [
+    ['ann', true, '2'], ['carl', true, '1'], ['dan', false, ''],
+  ]);
+  nextRes = (d) => (d.playerId === 'ann' ? { ok: true, waiting: true } : { ok: true });
+  v.confirmAdminSignup();
+  await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));
   assert.strictEqual(v.data.adminSheet, null);
-  assert.match(modals[0], /Ann \/ Carl/);
-  assert.deepStrictEqual(plain(calls.pop()), ['adminAddSignup', { drawId: 'd1', playerId: 'ann', partnerId: 'carl' }]);
-  assert.strictEqual(reloaded, 1, '添加后刷新名单');
-  // 不带搭档；单打选了人直接确认
-  await v.openAdminSignup(); v.adminPick({ detail: { uid: 'carl' } }); v.adminSolo();
+  assert.match(modals.pop().content, /Carl、Ann/);
+  assert.deepStrictEqual(calls.filter((c) => c[0] === 'adminAddSignup').map((c) => c[1]), [
+    { drawId: 'd1', playerId: 'carl', partnerId: '' },
+    { drawId: 'd1', playerId: 'ann', partnerId: '' },
+  ]);
+  assert.strictEqual(reloaded, 1, '只刷新一次名单');
+  assert.strictEqual(toasts.pop(), '已添加 2 条，其中 1 条进候补');
+  assert.strictEqual(v.data.adminBusy, false);
+
+  // 2) 双打连选两队（一队带搭档、一队不带搭档），中间搭档界面 close 退回主界面、已选保留；点已选的人撤掉整队
+  calls.length = 0; reloaded = 0; nextRes = () => ({ ok: true });
+  v.setData({ isDouble: true, isRot: false });
+  await v.openAdminSignup();
+  v.adminPick({ detail: { uid: 'ann' } });
+  assert.deepStrictEqual([v.data.adminSheet.title, v.data.adminSheet.extra, v.data.adminSheet.multi], ['选择 Ann 的搭档', '不带搭档', false]);
+  assert.deepStrictEqual(v.data.adminSheet.list.map((m) => m.uid), ['carl', 'dan'], '搭档不能选自己');
+  v.adminPick({ detail: { uid: 'carl' } });
+  assert.strictEqual(v.data.adminSheet.sub, '已选 1 队');
+  // 选 Dan 进搭档界面，点取消只退回主界面、第一队保留
+  v.adminPick({ detail: { uid: 'dan' } });
+  assert.strictEqual(v.data.adminSheet.multi, false);
+  v.closeAdminSheet();
+  assert.strictEqual(v.data.adminSheet.multi, true, '搭档界面取消退回主界面');
+  assert.strictEqual(v.data.adminSheet.sub, '已选 1 队', '已选保留');
+  // 再选 Dan 点「不带搭档」→ 第二队
+  v.adminPick({ detail: { uid: 'dan' } });
+  v.adminSolo();
+  assert.strictEqual(v.data.adminSheet.sub, '已选 2 队');
+  assert.deepStrictEqual(v.data.adminSheet.list.map((m) => [m.uid, m.on, m.tag]), [
+    ['ann', true, '第 1 队'], ['carl', true, '第 1 队'], ['dan', true, '第 2 队'],
+  ]);
+  // 点已选的 Carl 撤掉第一队（Ann / Carl 一起取消），Dan 变成第 1 队
+  v.adminPick({ detail: { uid: 'carl' } });
+  assert.strictEqual(v.data.adminSheet.sub, '已选 1 队');
+  assert.deepStrictEqual(v.data.adminSheet.list.map((m) => [m.uid, m.on, m.tag]), [
+    ['ann', false, ''], ['carl', false, ''], ['dan', true, '第 1 队'],
+  ]);
+  // 重新把 Ann / Carl 加上，确认提交两队
+  v.adminPick({ detail: { uid: 'ann' } });
+  v.adminPick({ detail: { uid: 'carl' } });
+  v.confirmAdminSignup();
   await new Promise((r) => setImmediate(r));
-  assert.deepStrictEqual(plain(calls.pop()), ['adminAddSignup', { drawId: 'd1', playerId: 'carl', partnerId: '' }]);
+  await new Promise((r) => setImmediate(r));
+  assert.match(modals.pop().content, /Dan、Ann \/ Carl/);
+  assert.deepStrictEqual(calls.filter((c) => c[0] === 'adminAddSignup').map((c) => c[1]), [
+    { drawId: 'd1', playerId: 'dan', partnerId: '' },
+    { drawId: 'd1', playerId: 'ann', partnerId: 'carl' },
+  ]);
+  assert.strictEqual(reloaded, 1);
+
+  // 3) 其中一条抛错：弹窗列出「名字：原因」和「其余已添加」，其余照常添加
+  calls.length = 0; reloaded = 0; modals.length = 0;
+  nextRes = (d) => { if (d.playerId === 'ann') throw new Error('只有男球员可以报名'); return { ok: true }; };
   v.setData({ isDouble: false });
-  await v.openAdminSignup(); v.adminPick({ detail: { uid: 'ann' } });
+  await v.openAdminSignup();
+  v.adminPick({ detail: { uid: 'ann' } });
+  v.adminPick({ detail: { uid: 'carl' } });
+  v.confirmAdminSignup();
   await new Promise((r) => setImmediate(r));
-  assert.deepStrictEqual(plain(calls.pop()), ['adminAddSignup', { drawId: 'd1', playerId: 'ann', partnerId: '' }]);
-  // 关掉弹层不调用；不是管理员打不开
-  await v.openAdminSignup(); v.closeAdminSheet();
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(reloaded, 1);
+  const errModal = modals.pop();
+  assert.strictEqual(errModal.title, '有 1 条没加进报名名单');
+  assert.match(errModal.content, /Ann：只有男球员可以报名\n其余已添加/);
+  assert.strictEqual(calls.filter((c) => c[0] === 'adminAddSignup').length, 2, '一条失败后继续添加下一条');
+
+  // 4) 全是 already 的轻提示
+  calls.length = 0; nextRes = () => ({ ok: true, already: true });
+  await v.openAdminSignup();
+  v.adminPick({ detail: { uid: 'carl' } });
+  v.confirmAdminSignup();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(toasts.pop(), '选的球友已在名单里');
+
+  // 5) 关掉弹层不调用；不是管理员打不开
+  calls.length = 0;
+  await v.openAdminSignup(); v.adminPick({ detail: { uid: 'ann' } }); v.closeAdminSheet();
+  assert.strictEqual(v.data.adminSheet, null);
   assert.ok(!calls.some((c) => c[0] === 'adminAddSignup'), '关掉弹层不添加');
   v.setData({ canEdit: false }); calls.length = 0;
   await v.openAdminSignup();

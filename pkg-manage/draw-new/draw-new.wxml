@@ -308,7 +308,7 @@
       </view>
       </view>
     </view>
-    <member-sheet wx:if="{{preSheet}}" title="{{preSheet.title}}" sub="{{preSheet.sub}}" list="{{preSheet.list}}" extra="{{preSheet.extra}}" bind:pick="prePick" bind:extra="preSolo" bind:close="closePre" />
+    <member-sheet wx:if="{{preSheet}}" title="{{preSheet.title}}" sub="{{preSheet.sub}}" multi="{{preSheet.multi}}" list="{{preSheet.list}}" extra="{{preSheet.extra}}" bind:pick="prePick" bind:extra="preSolo" bind:confirm="confirmPre" bind:close="closePre" />
     <view class="btn-primary {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="publishSignup">{{saving ? '创建中…' : '开始报名'}}</view>
   </block>
 </view>

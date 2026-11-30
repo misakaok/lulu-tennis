@@ -96,8 +96,8 @@
         </view>
         <block wx:if="{{!ended}}"><view wx:if="{{canEdit && (ready || btnReady)}}" class="su-add"><view class="btn-line mini {{adminBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="openAdminSignup">{{adminBusy ? '读取成员…' : '＋ 添加报名'}}</view></view></block>
       </view>
-      <!-- 管理员代报名：选人弹层（双打接着选搭档，可以不带） -->
-      <member-sheet wx:if="{{adminSheet}}" title="{{adminSheet.title}}" sub="{{adminSheet.sub}}" list="{{adminSheet.list}}" extra="{{adminSheet.extra}}" bind:pick="adminPick" bind:extra="adminSolo" bind:close="closeAdminSheet" />
+      <!-- 管理员代报名：选人弹层（多选；双打选完一队回到选人界面接着选） -->
+      <member-sheet wx:if="{{adminSheet}}" title="{{adminSheet.title}}" sub="{{adminSheet.sub}}" multi="{{adminSheet.multi}}" list="{{adminSheet.list}}" extra="{{adminSheet.extra}}" bind:pick="adminPick" bind:extra="adminSolo" bind:confirm="confirmAdminSignup" bind:close="closeAdminSheet" />
 
       <view wx:if="{{(ready || btnReady) && joined}}" class="joined">
         <view class="joined-ic">✓</view>
