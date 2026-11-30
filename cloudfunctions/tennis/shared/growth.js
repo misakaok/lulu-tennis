@@ -40,6 +40,7 @@ function clean(input, today) {
   if (today && x.date > today) return { ok: false, msg: '比赛日期不能晚于今天' };
   if (!TYPES[x.type]) return { ok: false, msg: '请选择单打或双打' };
   if (!KINDS[x.kind]) return { ok: false, msg: '请选择练习赛或正式比赛' };
+  if (x.setGames === 8 || x.mtb === true) return { ok: false, msg: '规则不对' };
   const cfg = R.normCfg(x);
   const points11 = x.points11 === true;
   if (points11 && x.kind !== 'practice') return { ok: false, msg: '抢11分只用于练习赛' };

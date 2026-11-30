@@ -9,7 +9,7 @@ const E = require('../../utils/event');
 const ID = require('../../utils/ident');
 
 Page({
-  data: { loading: true, error: '', mode: 'request', aLabel: '', bLabel: '', current: '', ruleText: '', setGames: 4, noAd: true, bestOf: 1, init: [], reason: '', reasons: E.REASONS.score, check: { ok: false, msg: '' }, submitting: false },
+  data: { loading: true, error: '', mode: 'request', aLabel: '', bLabel: '', current: '', ruleText: '', setGames: 4, noAd: true, bestOf: 1, mtb: false, init: [], reason: '', reasons: E.REASONS.score, check: { ok: false, msg: '' }, submitting: false },
 
   onLoad(o) {
     this.id = o.matchId;
@@ -53,16 +53,18 @@ Page({
   },
   // 画表单；内容签名（比分 + 规则 + 双方名字）和已经画出来的一样就不重画
   show(m, draw) {
-    let rule = { setGames: m.setGames === 6 ? 6 : 4, noAd: m.noAd !== false, bestOf: m.bestOf === 3 ? 3 : 1 };
+    const bestOf = m.bestOf === 3 ? 3 : 1;
+    const setGames = m.setGames === 6 ? 6 : m.setGames === 8 ? 8 : 4;
+    let rule = { setGames, noAd: m.noAd !== false, bestOf, mtb: m.mtb === true && bestOf === 3 && setGames !== 8 };
     if (draw) { const d = Object.assign({}, draw, { _id: m.drawId }); rule = E.ruleFor(d, m.drawKey); }
     this.m = m;
-    const view = { aLabel: m.a.join(' / '), bLabel: m.b.join(' / '), current: E.scoreText(m.sets), rule: [rule.setGames, rule.noAd, rule.bestOf], sets: m.sets || [] };
+    const view = { aLabel: m.a.join(' / '), bLabel: m.b.join(' / '), current: E.scoreText(m.sets), rule: [rule.setGames, rule.noAd, rule.bestOf, !!rule.mtb], sets: m.sets || [] };
     const sig = JSON.stringify(view);
     if (sig === this.shownSig) { if (this.data.loading || this.data.error) this.setData({ loading: false, error: '' }); return; }
     this.shownSig = sig;
     this.setData({
       loading: false, error: '', aLabel: view.aLabel, bLabel: view.bLabel, current: view.current,
-      ruleText: E.ruleText(rule), setGames: rule.setGames, noAd: rule.noAd, bestOf: rule.bestOf, init: m.sets || [],
+      ruleText: E.ruleText(rule), setGames: rule.setGames, noAd: rule.noAd, bestOf: rule.bestOf, mtb: !!rule.mtb, init: m.sets || [],
     });
   },
   onSets(e) {

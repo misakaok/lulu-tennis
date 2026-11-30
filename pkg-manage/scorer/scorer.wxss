@@ -2,6 +2,11 @@
 .muted { color: #70708C; text-align: center; padding-top: 120rpx; }
 .field + .field { margin-top: 24rpx; }
 .field .label { display: block; margin-bottom: 14rpx; }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14rpx; }
+.label-row .label { margin-bottom: 0; }
+.label-note { font-size: 21rpx; color: #74748F; }
+.seg.tri .seg-item { font-size: 22rpx; padding: 14rpx 6rpx; line-height: 1.35; display: flex; align-items: center; justify-content: center; }
+.seg-item.dis { color: #B4B4C8; opacity: 0.55; }
 .rules-tip { margin-top: 20rpx; font-size: 22rpx; color: #6E6EA3; background: #F1F1F8; border-radius: 12rpx; padding: 12rpx 18rpx; line-height: 1.6; }
 .note { margin-top: 20rpx; text-align: center; font-size: 22rpx; color: #74748F; }
 .gap { margin-top: 20rpx; }

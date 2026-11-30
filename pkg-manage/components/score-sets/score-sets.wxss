@@ -17,6 +17,10 @@
 .st-num.w { color: #4F4F7D; }
 
 .tb-box { margin-top: 14rpx; background: #fff8e6; border-radius: 18rpx; padding: 14rpx 0 16rpx; }
+.mtb-box { margin-top: 0; }
+.mtb-head { display: flex; align-items: center; justify-content: space-between; padding-right: 12rpx; }
+.mtb-head .tb-title { flex: 1; }
+.mtb-box .set-name { padding-left: 20rpx; box-sizing: border-box; }
 .tb-title { font-size: 24rpx; color: #a86a00; font-weight: 600; padding: 0 20rpx 10rpx; }
 .tb-hint { font-size: 20rpx; color: #b89a5a; font-weight: 400; margin-left: 14rpx; }
 .tb-row { display: flex; align-items: center; }

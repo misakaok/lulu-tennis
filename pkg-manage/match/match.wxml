@@ -32,8 +32,9 @@
       <!-- 每盘比分 -->
       <view wx:if="{{m.showSets}}" class="hero-sets">
         <view wx:for="{{m.sets}}" wx:key="index" wx:for-item="s" class="hset ani-in" style="animation-delay:{{320 + index * 75}}ms">
-          <view class="hset-l cap on-dark">第 {{index + 1}} 盘</view>
-          <view class="hset-v num"><text class="{{s.aw ? 'on' : ''}}">{{s.a}}</text><text wx:if="{{s.tbA !== ''}}" class="tb">{{s.tbA}}</text><text class="hset-c">-</text><text class="{{s.bw ? 'on' : ''}}">{{s.b}}</text><text wx:if="{{s.tbB !== ''}}" class="tb">{{s.tbB}}</text></view>
+          <view class="hset-l cap on-dark">{{s.mtb ? '决胜盘抢十' : '第 ' + (index + 1) + ' 盘'}}</view>
+          <view wx:if="{{s.mtb}}" class="hset-v num"><text class="{{s.aw ? 'on' : ''}}">{{s.tbA}}</text><text class="hset-c">-</text><text class="{{s.bw ? 'on' : ''}}">{{s.tbB}}</text></view>
+          <view wx:else class="hset-v num"><text class="{{s.aw ? 'on' : ''}}">{{s.a}}</text><text wx:if="{{s.tbA !== ''}}" class="tb">{{s.tbA}}</text><text class="hset-c">-</text><text class="{{s.bw ? 'on' : ''}}">{{s.b}}</text><text wx:if="{{s.tbB !== ''}}" class="tb">{{s.tbB}}</text></view>
         </view>
       </view>
     </view>

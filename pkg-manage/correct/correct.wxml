@@ -9,7 +9,7 @@
     </view>
     <view class="card">
       <view class="card-title">{{mode === 'edit' ? '修改后的比分' : '正确的比分'}}</view>
-      <score-sets set-games="{{setGames}}" no-ad="{{noAd}}" best-of="{{bestOf}}" a-label="{{aLabel}}" b-label="{{bLabel}}" init="{{init}}" bind:change="onSets" />
+      <score-sets set-games="{{setGames}}" no-ad="{{noAd}}" best-of="{{bestOf}}" mtb="{{mtb}}" a-label="{{aLabel}}" b-label="{{bLabel}}" init="{{init}}" bind:change="onSets" />
       <view class="result {{check.ok ? 'ok' : ''}}">{{check.msg}}</view>
     </view>
     <view wx:if="{{mode === 'request'}}" class="card">

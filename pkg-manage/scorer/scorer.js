@@ -24,7 +24,7 @@ Page({
   data: {
     mode: 'setup', // setup 选规则 / resume 有草稿：继续还是新一场 / live 记分中
     authError: '', hasDraft: false,
-    cfg: { setGames: 4, noAd: true, bestOf: 1 },
+    cfg: { setGames: 4, noAd: true, deuce: 'gold', bestOf: 1, mtb: false },
     setupServe: '', // 选规则时提前选好的先发球方（'' | 'a' | 'b'）
     v: null, // S.view 的结果
     ev: false, names: { a: 'A 方', b: 'B 方' }, evTitle: '', // 活动场次：双方名字（没有就是 A 方 / B 方）
@@ -72,7 +72,12 @@ Page({
   setOpt(e) {
     const { k, v } = e.currentTarget.dataset;
     const cfg = Object.assign({}, this.data.cfg);
-    cfg[k] = k === 'noAd' ? v === '1' : Number(v);
+    if (k === 'bestOf' && Number(v) === 3 && cfg.setGames === 8) return;
+    if (k === 'noAd' || k === 'mtb') cfg[k] = v === '1';
+    else if (k === 'deuce') cfg.deuce = v === 'ad' ? 'ad' : 'gold';
+    else cfg[k] = Number(v);
+    if (k === 'setGames' && cfg.setGames === 8) { cfg.bestOf = 1; cfg.mtb = false; }
+    if (k === 'bestOf' && cfg.bestOf === 1) cfg.mtb = false;
     this.setData({ cfg: S.cfgOf(cfg) });
   },
 
@@ -104,7 +109,7 @@ Page({
     this.keepOn(true);
   },
   goSetup() {
-    if (this.state) this.setData({ cfg: Object.assign({}, this.state.cfg), setupServe: this.state.serve || '' });
+    if (this.state) this.setData({ cfg: S.cfgOf(this.state.cfg), setupServe: this.state.serve || '' });
     this.setData({ mode: 'setup', hasDraft: !!S.loadDraft(), names: { a: 'A 方', b: 'B 方' } });
     this.keepOn(false);
   },

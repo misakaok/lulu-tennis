@@ -2469,4 +2469,75 @@ test('日常比赛改分并发：写入前被撤销或先撤销再改都拒绝�
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
 
+/* ---------- 2026-11-30 日常比赛 8 局一盘与决胜盘抢十；活动规则与成长档案不开放 ---------- */
+test('日常比赛支持 8 局一盘与决胜盘抢十：非法组合拒绝，editMatchScore 按原规则校验；活动与成长档案不开放', async () => {
+  const env = setup();
+  const addDaily = (extra) => env.call('alice', 'data', {
+    op: 'add', coll: 'matches',
+    data: Object.assign({ date: '2026-11-30', type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'] }, extra),
+  });
+
+  // 1. 决胜盘抢十成功并存下 mtb: true
+  const mtbId = ok(await addDaily({
+    bestOf: 3, setGames: 4, noAd: false, mtb: true,
+    sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 1, b: 0, tbA: 12, tbB: 10, mtb: true }],
+  }))._id;
+  const mMtb = env.coll('matches')[mtbId];
+  assert.strictEqual(mMtb.mtb, true);
+  assert.deepStrictEqual(mMtb.sets[2], { a: 1, b: 0, tbA: 12, tbB: 10, mtb: true });
+  assert.strictEqual(mMtb.winner, 'a');
+
+  // 2. 8 局一盘成功（且不写 mtb 字段）
+  const g8Id = ok(await addDaily({
+    bestOf: 1, setGames: 8, noAd: true,
+    sets: [{ a: 9, b: 8, tbA: 7, tbB: 5 }],
+  }))._id;
+  const m8 = env.coll('matches')[g8Id];
+  assert.strictEqual(m8.setGames, 8);
+  assert.strictEqual('mtb' in m8, false);
+  assert.deepStrictEqual(m8.sets, [{ a: 9, b: 8, tbA: 7, tbB: 5 }]);
+
+  // 3. 非法规则组合拒绝
+  no(await addDaily({ bestOf: 3, setGames: 8, noAd: true, sets: [{ a: 8, b: 6 }, { a: 8, b: 4 }] }), /规则不对/);
+  no(await addDaily({ bestOf: 1, setGames: 4, noAd: true, mtb: true, sets: [{ a: 4, b: 2 }] }), /规则不对/);
+  no(await addDaily({ bestOf: 1, setGames: 8, noAd: true, mtb: true, sets: [{ a: 8, b: 6 }] }), /规则不对/);
+  no(await addDaily({ bestOf: 3, setGames: 8, noAd: true, mtb: true, sets: [{ a: 8, b: 6 }, { a: 6, b: 8 }, { a: 1, b: 0, tbA: 10, tbB: 8 }] }), /规则不对/);
+
+  // 4. editMatchScore 改抢十比赛按抢十校验；改 8 局比赛按 8 局校验
+  no(await env.call('bob', 'editMatchScore', { matchId: mtbId, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 4, b: 2 }] }), /抢十/);
+  no(await env.call('bob', 'editMatchScore', { matchId: mtbId, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 0, b: 1, tbA: 9, tbB: 10 }] }), /领先 2 分/);
+  ok(await env.call('bob', 'editMatchScore', { matchId: mtbId, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 0, b: 1, tbA: 8, tbB: 10 }] }));
+  assert.strictEqual(env.coll('matches')[mtbId].winner, 'b');
+  assert.deepStrictEqual(env.coll('matches')[mtbId].sets[2], { a: 0, b: 1, tbA: 8, tbB: 10, mtb: true });
+  no(await env.call('alice', 'editMatchScore', { matchId: g8Id, sets: [{ a: 8, b: 7 }] }), /有效比分/);
+  ok(await env.call('alice', 'editMatchScore', { matchId: g8Id, sets: [{ a: 9, b: 7 }] }));
+  assert.deepStrictEqual(env.coll('matches')[g8Id].sets, [{ a: 9, b: 7 }]);
+
+  // 5. 活动规则不放开 8 局和抢十（createDraw 与 updateDrawSettings 都清理回 4/6、无 mtb）
+  const E = require('../utils/event');
+  const dId = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '规则测试活动', mode: 'bracket', size: 4,
+      setGames: 8, bestOf: 3, noAd: true, mtb: true,
+      rules: { ko: { setGames: 8, bestOf: 3, noAd: true, mtb: true }, rounds: { '2': { setGames: 8, bestOf: 3, mtb: true } } },
+    },
+  })).id;
+  const dr = env.coll('draws')[dId];
+  assert.strictEqual(dr.setGames, 4);
+  assert.strictEqual(dr.mtb, undefined);
+  assert.strictEqual(dr.rules.ko.setGames, 4);
+  assert.strictEqual(dr.rules.ko.mtb, undefined);
+  assert.strictEqual(dr.rules.rounds['2'].setGames, 4);
+  assert.strictEqual(dr.rules.rounds['2'].mtb, undefined);
+  assert.strictEqual(E.ruleFor(Object.assign({ _id: dId }, dr), '1-0').setGames, 4);
+  assert.strictEqual(E.ruleFor(Object.assign({ _id: dId }, dr), '1-0').mtb, undefined);
+
+  // 6. 成长档案收到 setGames: 8 或 mtb: true 直接拒绝「规则不对」
+  const G = require('../utils/growth');
+  assert.strictEqual(G.clean({ date: '2026-11-30', type: 'single', kind: 'formal', setGames: 8, noAd: true, bestOf: 1, sets: [{ a: 8, b: 6 }], tags: [] }, '2026-11-30').msg, '规则不对');
+  assert.strictEqual(G.clean({ date: '2026-11-30', type: 'single', kind: 'formal', setGames: 4, noAd: true, bestOf: 3, mtb: true, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 1, b: 0, tbA: 10, tbB: 8 }], tags: [] }, '2026-11-30').msg, '规则不对');
+  no(await env.call('alice', 'growthSave', { record: { date: '2026-11-30', type: 'single', kind: 'formal', setGames: 8, noAd: true, bestOf: 1, sets: [{ a: 8, b: 6 }], tags: [] } }), /规则不对/);
+  no(await env.call('alice', 'growthSave', { record: { date: '2026-11-30', type: 'single', kind: 'formal', setGames: 4, noAd: true, bestOf: 3, mtb: true, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 1, b: 0, tbA: 10, tbB: 8 }], tags: [] } }), /规则不对/);
+});
+
 module.exports = T;

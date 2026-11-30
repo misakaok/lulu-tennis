@@ -76,13 +76,15 @@ function buildDaySummary(shown, dates, pickDate, myId, shownCount) {
 function scoreOf(m) {
   const sets = m.sets || [];
   const oc = m.outcome || (m.walkover ? 'walkover' : 'normal');
-  const setText = sets.map((s) => `${s.a}-${s.b}` + (s.tbA !== undefined && s.tbB !== undefined ? `(${Math.min(s.tbA, s.tbB)})` : '')).join('  ');
+  const setText = sets.map((s) => (s.mtb === true && s.tbA !== undefined && s.tbB !== undefined
+    ? `[${s.tbA}-${s.tbB}]`
+    : `${s.a}-${s.b}` + (s.tbA !== undefined && s.tbB !== undefined ? `(${Math.min(s.tbA, s.tbB)})` : ''))).join('  ');
   let big = ['-', '-'];
   if (sets.length === 1) big = [sets[0].a, sets[0].b];
   else if (sets.length) big = [sets.filter((s) => s.a > s.b).length, sets.filter((s) => s.b > s.a).length];
   return {
     bigA: big[0], bigB: big[1],
-    setText: oc === 'walkover' ? '弃权' : (sets.length > 1 || /\(/.test(setText) ? setText : '') + (oc === 'retired' ? ' 中途退赛' : ''),
+    setText: oc === 'walkover' ? '弃权' : (sets.length > 1 || /\(|\[/.test(setText) ? setText : '') + (oc === 'retired' ? ' 中途退赛' : ''),
   };
 }
 
@@ -102,7 +104,8 @@ function toView(m, deltas, gOf, tagsOf) {
     eventText: m.drawId && m.drawTitle ? `${m.drawTitle}${m.stage ? ' · ' + m.stage : ''}` : '',
     typeText: m.type === 'double' ? '双打' : '单打',
     formatText: (m.bestOf === 1 ? '一盘' : '三盘两胜') + ` · ${m.setGames || 4}局制`
-      + (m.noAd === false ? ' · 占先' : ' · 金球'),
+      + (m.noAd === false ? ' · 占先' : ' · 金球')
+      + (m.mtb === true && m.bestOf === 3 ? ' · 决胜盘抢十' : ''),
     winner: m.winner,
     a: side('a'),
     b: side('b'),

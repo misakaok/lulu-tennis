@@ -6,7 +6,7 @@ const fromRecord = (s) => ({
   tbA: s.tbA === undefined ? '' : String(s.tbA), tbB: s.tbB === undefined ? '' : String(s.tbB),
 });
 
-// 局分录入：每盘 +/−，3:3（6 局制 6:6）时多出两个抢七小分格子
+// 局分录入：每盘 +/−，3:3（6 局制 6:6、8 局制 8:8）时多出两个抢七小分格子；mtb && bestOf === 3 时第三盘只填抢十小分
 // 每次修改都会触发 change 事件，detail 是 rules.checkMatch 的结果
 Component({
   options: { addGlobalClass: true },
@@ -14,11 +14,12 @@ Component({
     setGames: { type: Number, value: 4 },
     noAd: { type: Boolean, value: true },
     bestOf: { type: Number, value: 3 },
+    mtb: { type: Boolean, value: false },
     aLabel: { type: String, value: 'A 方' },
     bLabel: { type: String, value: 'B 方' },
     init: { type: Array, value: [] }, // 修改已有比分时传入原来的局分
   },
-  data: { setsView: [], canAddSet: false, tbLabel: '', tbHint: '' },
+  data: { setsView: [], canAddSet: false, addSetText: '', tbLabel: '', tbHint: '', mtbHint: '' },
 
   lifetimes: {
     attached() {
@@ -28,10 +29,14 @@ Component({
   },
 
   observers: {
-    'setGames, noAd'() {
+    'setGames, noAd, mtb'() {
       if (!this.sets) return;
       const cfg = this.cfg(), max = R.maxGames(cfg);
-      this.sets.forEach((s) => {
+      this.sets.forEach((s, i) => {
+        if (cfg.mtb && this.data.bestOf === 3 && i === 2) {
+          s.a = 0; s.b = 0;
+          return;
+        }
         s.a = Math.min(s.a, max); s.b = Math.min(s.b, max);
         if (!R.needTiebreak(s.a, s.b, cfg)) { s.tbA = ''; s.tbB = ''; }
       });
@@ -48,7 +53,7 @@ Component({
   },
 
   methods: {
-    cfg() { return { setGames: this.data.setGames, noAd: this.data.noAd }; },
+    cfg() { return { setGames: this.data.setGames, noAd: this.data.noAd, mtb: !!this.data.mtb }; },
 
     reset() { this.sets = [emptySet()]; this.refresh(); },
 
@@ -58,13 +63,20 @@ Component({
       const res = R.checkMatch(this.sets, this.data.bestOf, cfg);
       const T = R.tbAt(cfg);
       this.setData({
-        setsView: this.sets.map((s) => {
-          const c = R.cleanSet(s, cfg); // 3:3 填了小分后，赢家显示高亮
-          return { a: s.a, b: s.b, tbA: s.tbA, tbB: s.tbB, needTb: R.needTiebreak(s.a, s.b, cfg), aw: c.a > c.b, bw: c.b > c.a };
+        setsView: this.sets.map((s, i) => {
+          const isMtb = !!(cfg.mtb && this.data.bestOf === 3 && i === 2);
+          const c = R.cleanSet(s, cfg, isMtb); // 3:3 填了小分后，赢家显示高亮
+          return {
+            a: s.a, b: s.b, tbA: s.tbA, tbB: s.tbB, isMtb,
+            needTb: !isMtb && R.needTiebreak(s.a, s.b, cfg),
+            aw: c.a > c.b, bw: c.b > c.a,
+          };
         }),
         canAddSet: this.data.bestOf === 3 && this.sets.length < 3 && !!res.undecided,
+        addSetText: this.data.bestOf === 3 && this.sets.length === 2 && cfg.mtb ? '＋ 添加决胜盘抢十' : `＋ 添加第 ${this.sets.length + 1} 盘`,
         tbLabel: `${T}:${T} 抢七小分`,
         tbHint: cfg.noAd ? `先到 ${R.TB_TO} 分，净胜 1 分即赢` : `先到 ${R.TB_TO} 分且领先 2 分`,
+        mtbHint: cfg.noAd ? `先到 ${R.MTB_TO} 分即赢` : `先到 ${R.MTB_TO} 分且领先 2 分`,
       });
       this.triggerEvent('change', res);
     },

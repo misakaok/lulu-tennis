@@ -1,46 +1,71 @@
 // 比赛规则（每场比赛可选）：
 //   setGames: 4 → 每盘先到 4 局并领先 2 局，3:3 抢七
 //   setGames: 6 → 每盘先到 6 局并领先 2 局（或 7:5），6:6 抢七
-//   noAd: true  → 金球制：抢七先到 7 分、净胜 1 分即赢（7:6 结束）
-//   noAd: false → 占先制：抢七先到 7 分且领先 2 分（可以 8:6、9:7…）
+//   setGames: 8 → 每盘先到 8 局并领先 2 局（或 9:7），8:8 抢七（只配一盘，仅日常比赛 / 场边记分）
+//   noAd: true  → 金球制：抢七先到 7 分、净胜 1 分即赢（7:6 结束）；抢十先到 10 分即赢（10:9 结束）
+//   noAd: false → 占先制：抢七先到 7 分且领先 2 分（可以 8:6、9:7…）；抢十先到 10 分且领先 2 分
+//   mtb: true   → 决胜盘抢十（只在三盘两胜且非 8 局时有效）：第三盘存成 { a: 1, b: 0, tbA, tbB, mtb: true }
 const TB_TO = 7;
+const MTB_TO = 10;
 
 const tbAt = (cfg) => (cfg.setGames === 4 ? 3 : cfg.setGames);
 const maxGames = (cfg) => (tbAt(cfg) === cfg.setGames ? cfg.setGames + 1 : cfg.setGames);
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const isMtbSet = (s) => !!(s && s.mtb === true);
+const tbInt = (v) => (typeof v === 'number'
+  ? (Number.isInteger(v) && v >= 0 ? v : NaN)
+  : (typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN));
 
 function normCfg(cfg) {
-  return { setGames: (cfg && cfg.setGames) === 6 ? 6 : 4, noAd: cfg && cfg.noAd !== undefined ? !!cfg.noAd : true };
+  const sg = cfg && cfg.setGames;
+  return {
+    setGames: sg === 6 ? 6 : sg === 8 ? 8 : 4,
+    noAd: cfg && cfg.noAd !== undefined ? !!cfg.noAd : true,
+    mtb: !!(cfg && cfg.mtb === true),
+  };
 }
 
 function rulesText(cfg) {
   const T = tbAt(cfg);
-  return `每盘 ${cfg.setGames} 局 · ${T}:${T} 抢七 · ${cfg.noAd ? '金球' : '占先'}`;
+  return `每盘 ${cfg.setGames} 局 · ${T}:${T} 抢七 · ${cfg.noAd ? '金球' : '占先'}` + (cfg.mtb ? ' · 决胜盘抢十' : '');
 }
 
-// 这一盘是否要填抢七小分：局分 3:3（6局制 6:6），或者已经填成 4:3 / 7:6
+// 这一盘是否要填抢七小分：局分 3:3（6 局制 6:6、8 局制 8:8），或者已经填成 4:3 / 7:6 / 9:8
 function needTiebreak(a, b, cfg) {
   const T = tbAt(cfg);
   const hi = Math.max(a, b), lo = Math.min(a, b);
   return (a === T && b === T) || (hi === T + 1 && lo === T);
 }
 
-// 抢七小分是否有效（tw 是赢家的分，tl 是输家的分）
-function checkTb(tw, tl, cfg) {
-  if (tw <= tl) return '抢七小分不能打平';
-  if (tw < TB_TO) return `抢七要先到 ${TB_TO} 分`;
+// 抢七 / 抢十小分是否有效（tw 是赢家的分，tl 是输家的分，to 默认 TB_TO 7）
+function checkTb(tw, tl, cfg, to) {
+  const goal = to || TB_TO;
+  const label = goal === MTB_TO ? '抢十' : '抢七';
+  if (tw <= tl) return `${label}小分不能打平`;
+  if (tw < goal) return `${label}要先到 ${goal} 分`;
   if (cfg.noAd) {
-    if (tw !== TB_TO) return `金球制抢七到 ${TB_TO} 分就结束（最多 ${TB_TO}:${TB_TO - 1}）`;
+    if (tw !== goal) return `金球制${label}到 ${goal} 分就结束（最多 ${goal}:${goal - 1}）`;
   } else {
-    if (tw - tl < 2) return `占先制抢七需要领先 2 分`;
-    if (tw > TB_TO && tw - tl !== 2) return `抢七超过 ${TB_TO} 分时，比分应只差 2 分`;
+    if (tw - tl < 2) return `占先制${label}需要领先 2 分`;
+    if (tw > goal && tw - tl !== 2) return `${label}超过 ${goal} 分时，比分应只差 2 分`;
   }
   return '';
 }
 
-// 检查一盘比分 { a, b, tbA?, tbB? }（应先经过 cleanSet）
-function checkSet(s, cfg) {
+// 检查一盘比分 { a, b, tbA?, tbB?, mtb? }（应先经过 cleanSet）
+function checkSet(s, cfg, forceMtb) {
   const { a, b } = s;
+  const mtb = forceMtb === true || (forceMtb !== false && isMtbSet(s));
+  if (mtb) {
+    if (a > 1 || b > 1 || (a === 1 && b === 1)) return { ok: false, msg: '决胜盘为抢十，请填写抢十小分' };
+    if (!isInt(s.tbA) || !isInt(s.tbB)) return { ok: false, msg: '请填写抢十小分' };
+    const w = s.tbA > s.tbB ? 'a' : 'b';
+    const tw = w === 'a' ? s.tbA : s.tbB, tl = w === 'a' ? s.tbB : s.tbA;
+    if (a !== b && ((a > b ? 'a' : 'b') !== w)) return { ok: false, msg: '抢十小分应由赢下这一盘的一方领先' };
+    const err = checkTb(tw, tl, cfg, MTB_TO);
+    if (err) return { ok: false, msg: err };
+    return { ok: true, winner: w, tb: true, mtb: true };
+  }
   const N = cfg.setGames, T = tbAt(cfg);
   const hi = Math.max(a, b), lo = Math.min(a, b);
 
@@ -55,16 +80,29 @@ function checkSet(s, cfg) {
   }
   const w = a > b ? 'a' : 'b';
   if (hi === N && hi - lo >= 2) return { ok: true, winner: w, tb: false };
-  if (T === N && hi === N + 1 && lo === N - 1) return { ok: true, winner: w, tb: false }; // 6局制的 7:5
+  if (T === N && hi === N + 1 && lo === N - 1) return { ok: true, winner: w, tb: false }; // 6 局制的 7:5、8 局制的 9:7
   if (hi === lo) return { ok: false, msg: `${a}:${b} 还没打完` };
   return { ok: false, msg: `${a}:${b} 不是有效比分（每盘先到 ${N} 局并领先 2 局，${T}:${T} 抢七）` };
 }
 
-// 整理一盘：去掉无关字段；3:3 时按小分把赢家记成 4:3（6局制 7:6）
-function cleanSet(s, cfg) {
+// 整理一盘：去掉无关字段；3:3 时按小分把赢家记成 4:3（6 局制 7:6、8 局制 9:8）；抢十盘按小分推出 1:0 / 0:1 并带 mtb: true
+function cleanSet(s, cfg, forceMtb) {
+  const mtb = forceMtb === true || (forceMtb !== false && isMtbSet(s));
+  if (mtb) {
+    const out = { a: 0, b: 0, mtb: true };
+    const ta = tbInt(s.tbA), tb = tbInt(s.tbB);
+    if (!isNaN(ta)) out.tbA = ta;
+    if (!isNaN(tb)) out.tbB = tb;
+    if ((s.a || 0) > 1 || (s.b || 0) > 1 || (s.a === 1 && s.b === 1)) {
+      out.a = s.a; out.b = s.b;
+    } else if (isInt(out.tbA) && isInt(out.tbB) && out.tbA !== out.tbB) {
+      if (out.tbA > out.tbB) { out.a = 1; out.b = 0; } else { out.a = 0; out.b = 1; }
+    }
+    return out;
+  }
   const out = { a: s.a, b: s.b };
   if (!needTiebreak(s.a, s.b, cfg)) return out;
-  const ta = parseInt(s.tbA, 10), tb = parseInt(s.tbB, 10);
+  const ta = tbInt(s.tbA), tb = tbInt(s.tbB);
   if (!isNaN(ta)) out.tbA = ta;
   if (!isNaN(tb)) out.tbB = tb;
   const T = tbAt(cfg);
@@ -76,7 +114,8 @@ function cleanSet(s, cfg) {
 
 // 检查整场比赛。sets 是原始输入，bestOf: 1 或 3
 function checkMatch(rawSets, bestOf, cfg) {
-  const sets = rawSets.map((s) => cleanSet(s, cfg));
+  const isMtbAt = (i) => !!(cfg && cfg.mtb === true && bestOf === 3 && i === 2);
+  const sets = rawSets.map((s, i) => cleanSet(s, cfg, isMtbAt(i)));
   const need = Math.floor(bestOf / 2) + 1;
   const won = { a: 0, b: 0 };
   if (!sets.length) return { ok: false, msg: '请至少填写一盘' };
@@ -84,7 +123,7 @@ function checkMatch(rawSets, bestOf, cfg) {
     if (won.a === need || won.b === need) {
       return { ok: false, msg: `比赛在第 ${i} 盘已经结束，请删除多余的盘` };
     }
-    const r = checkSet(sets[i], cfg);
+    const r = checkSet(sets[i], cfg, isMtbAt(i));
     if (!r.ok) return { ok: false, msg: (sets.length > 1 ? `第 ${i + 1} 盘：` : '') + r.msg };
     won[r.winner]++;
   }
@@ -146,6 +185,6 @@ function initialOf(name) {
 }
 
 module.exports = {
-  outcomeOf, isNormal, TB_TO, tbAt, maxGames, normCfg, rulesText,
+  outcomeOf, isNormal, TB_TO, MTB_TO, tbAt, maxGames, isMtbSet, normCfg, rulesText,
   needTiebreak, checkTb, checkSet, cleanSet, checkMatch, computeRank, colorOf, initialOf,
 };

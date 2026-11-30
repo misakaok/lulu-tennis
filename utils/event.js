@@ -12,14 +12,17 @@ const D = require('./draw');
 
 const TEAM_SEP = ' / ';
 
-// 活动设置（旧签表没有这些字段时用默认值）
+// 活动 / 比赛设置（用于展示；旧签表没有这些字段时用默认值。活动规则校验仍用 normRule，不放开 8 局和抢十）
 function cfgOf(d) {
   d = d || {};
+  const bestOf = d.bestOf === 3 ? 3 : 1;
+  const setGames = d.setGames === 6 ? 6 : d.setGames === 8 ? 8 : 4;
   return {
     type: d.type === 'double' || d.mode === 'rotation' ? 'double' : 'single', // 四人轮换一定是双打
-    setGames: d.setGames === 6 ? 6 : 4,
+    setGames,
     noAd: d.noAd !== false,
-    bestOf: d.bestOf === 3 ? 3 : 1,
+    bestOf,
+    mtb: d.mtb === true && bestOf === 3 && setGames !== 8,
   };
 }
 
@@ -30,7 +33,7 @@ function formatText(cfg) {
     cfg.bestOf === 3 ? '三盘两胜' : '一盘定胜负',
     `${cfg.setGames} 局制 · ${T}:${T} 抢七`,
     cfg.noAd ? '金球' : '占先',
-  ].join(' · ');
+  ].concat(cfg.mtb ? ['决胜盘抢十'] : []).join(' · ');
 }
 
 /* ---------- 赛制：活动形式 + 分阶段 / 分轮次规则 ---------- */
@@ -165,7 +168,7 @@ function normRule(r, fb) {
 }
 function ruleText(r) {
   const T = r.setGames === 4 ? 3 : r.setGames;
-  return `${r.setGames} 局制 · ${T}:${T} 抢七 · ${r.noAd ? '金球' : '占先'} · ${r.bestOf === 3 ? '三盘两胜' : '一盘'}`;
+  return `${r.setGames} 局制 · ${T}:${T} 抢七 · ${r.noAd ? '金球' : '占先'} · ${r.bestOf === 3 ? '三盘两胜' : '一盘'}` + (r.mtb ? ' · 决胜盘抢十' : '');
 }
 const sameRule = (x, y) => x.setGames === y.setGames && x.noAd === y.noAd && x.bestOf === y.bestOf;
 
@@ -328,12 +331,15 @@ function flipSets(sets) {
     const o = { a: s.b, b: s.a };
     if (s.tbB !== undefined) o.tbA = s.tbB;
     if (s.tbA !== undefined) o.tbB = s.tbA;
+    if (s.mtb === true) o.mtb = true;
     return o;
   });
 }
 
 function scoreText(sets) {
-  return (sets || []).map((s) => `${s.a}:${s.b}` + (s.tbA !== undefined && s.tbB !== undefined ? `(${s.tbA}:${s.tbB})` : '')).join('  ');
+  return (sets || []).map((s) => (s.mtb === true && s.tbA !== undefined && s.tbB !== undefined
+    ? `[${s.tbA}:${s.tbB}]`
+    : `${s.a}:${s.b}` + (s.tbA !== undefined && s.tbB !== undefined ? `(${s.tbA}:${s.tbB})` : ''))).join('  ');
 }
 
 // 记录 m 是不是 ea vs eb 这场；返回按 ea 在前方向的结果

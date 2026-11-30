@@ -178,7 +178,7 @@ test('草稿：只存规则和得分顺序（没有姓名、身份），重开�
   assert.ok(S.saveDraft(s));
   const raw = global.wx.getStorageSync(S.DRAFT_KEY);
   assert.deepStrictEqual(Object.keys(raw).sort(), ['cfg', 'createdAt', 'id', 'points', 'updatedAt', 'v']);
-  assert.deepStrictEqual(Object.keys(raw.cfg).sort(), ['bestOf', 'noAd', 'setGames']);
+  assert.deepStrictEqual(Object.keys(raw.cfg).sort(), ['bestOf', 'deuce', 'mtb', 'noAd', 'setGames']);
   const d = S.loadDraft();
   assert.deepStrictEqual(d, plain(s));
   assert.deepStrictEqual(S.view(d), S.view(s)); // 恢复后记分牌一样，也能继续撤销
@@ -239,7 +239,7 @@ test('记分页：选规则开始，逐分记分自动存本机；重开显示�
     const p = load('pkg-manage/scorer/scorer.js', wx, deps);
     p.onLoad(); await p.onShow();
     assert.strictEqual(p.data.mode, 'setup');
-    assert.deepStrictEqual(p.data.cfg, { setGames: 6, noAd: false, bestOf: 3 }); // 默认用上次的规则
+    assert.deepStrictEqual(p.data.cfg, { setGames: 6, noAd: false, deuce: 'ad', bestOf: 3, mtb: false }); // 默认用上次的规则
     p.setOpt(tap({ k: 'setGames', v: '4' })); p.setOpt(tap({ k: 'noAd', v: '1' })); p.setOpt(tap({ k: 'bestOf', v: '1' }));
     p.startNew();
     assert.strictEqual(modals.length, 0, '没有草稿时直接开始');
@@ -464,7 +464,7 @@ test('活动录分页：还没录分时有「场边记分」，用这一场的�
     p.openScorer();
     assert.deepStrictEqual(navs, ['/pkg-manage/scorer/scorer?go=1']);
     const d = S.loadDraft();
-    assert.deepStrictEqual(plain([d.ev, d.cfg, d.points]), [{ drawId: 'd1', key: 'g0-1' }, { setGames: 4, noAd: true, bestOf: 1 }, '']);
+    assert.deepStrictEqual(plain([d.ev, d.cfg, d.points]), [{ drawId: 'd1', key: 'g0-1' }, { setGames: 4, noAd: true, deuce: 'gold', bestOf: 1, mtb: false }, '']);
     assert.deepStrictEqual(S.labelsOf(d.ev), { a: 'Alice', b: 'Bob', title: '分组循环 · 第 1 轮' });
     // 记了几分回来：按钮变成「继续」，再点不重开
     S.saveDraft(Object.assign({}, d, { points: 'ab' }));

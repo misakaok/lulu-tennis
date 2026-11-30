@@ -1339,7 +1339,9 @@ function checkedScore(sets, rule) {
 // 一场比赛适用的规则：活动按阶段 / 轮次；日常比赛就是录入时选的
 async function ruleOfMatch(m) {
   if (m.drawId && m.drawKey) { const d = await getDoc('draws', m.drawId); if (d) { d._id = m.drawId; return E.ruleFor(d, m.drawKey); } }
-  return { setGames: m.setGames === 6 ? 6 : 4, noAd: m.noAd !== false, bestOf: m.bestOf === 3 ? 3 : 1 };
+  const bestOf = m.bestOf === 3 ? 3 : 1;
+  const setGames = m.setGames === 6 ? 6 : m.setGames === 8 ? 8 : 4;
+  return { setGames, noAd: m.noAd !== false, bestOf, mtb: m.mtb === true && bestOf === 3 && setGames !== 8 };
 }
 
 /* ---------- 活动录分 ---------- */
@@ -2227,11 +2229,19 @@ function cleanDailyMatch(data, uid) {
   const all = A.ids.concat(B.ids);
   if (new Set(all).size !== all.length) deny('同一位球员不能重复出现');
   if (data.bestOf !== undefined && data.bestOf !== 1 && data.bestOf !== 3) deny('规则不对');
-  if (data.setGames !== undefined && data.setGames !== 4 && data.setGames !== 6) deny('规则不对');
+  if (data.setGames !== undefined && data.setGames !== 4 && data.setGames !== 6 && data.setGames !== 8) deny('规则不对');
   if (data.noAd !== undefined && typeof data.noAd !== 'boolean') deny('规则不对');
-  const rule = { bestOf: data.bestOf === 3 ? 3 : 1, setGames: data.setGames === 6 ? 6 : 4, noAd: data.noAd !== false }; // 和 ruleOfMatch 的默认值一致
+  if (data.mtb !== undefined && typeof data.mtb !== 'boolean') deny('规则不对');
+  const bestOf = data.bestOf === 3 ? 3 : 1;
+  const setGames = data.setGames === 6 ? 6 : data.setGames === 8 ? 8 : 4;
+  const mtb = data.mtb === true;
+  if (setGames === 8 && bestOf === 3) deny('规则不对');
+  if (mtb && (bestOf !== 3 || setGames === 8)) deny('规则不对');
+  const rule = { bestOf, setGames, noAd: data.noAd !== false, mtb }; // 和 ruleOfMatch 的默认值一致
   const res = checkedScore(data.sets, rule);
-  return { date, type, bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd, a: A.names, b: B.names, aIds: A.ids, bIds: B.ids, sets: res.sets, winner: res.winner, setsWon: res.won };
+  const doc = { date, type, bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd, a: A.names, b: B.names, aIds: A.ids, bIds: B.ids, sets: res.sets, winner: res.winner, setsWon: res.won };
+  if (mtb) doc.mtb = true;
+  return doc;
 }
 
 /* ---------- 成长档案：私人比赛记录（只有本人可见） ----------

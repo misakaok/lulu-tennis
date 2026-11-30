@@ -16,7 +16,7 @@ const dayOf = (d) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d || ''); return
 
 Page({
   data: {
-    canRecordDaily: false, authError: '', date: '', today: '', type: 'single', bestOf: 3, setGames: 4, noAd: true,
+    canRecordDaily: false, authError: '', date: '', today: '', type: 'single', bestOf: 3, setGames: 4, noAd: true, mtb: false,
     slotsA: [], slotsB: [], chips: [], me: '', noProfile: false,
     aLabel: 'A 方', bLabel: 'B 方',
     check: { ok: false, msg: '' }, submitting: false, rulesText: '', dayText: '',
@@ -39,9 +39,11 @@ Page({
     const me0 = cachedProfile && cachedProfile();
     const myName0 = this.myId && me0 && me0.name && ID.uidByName(full0)[me0.name] === this.myId ? me0.name : '';
     this.res = { ok: false, msg: '请至少填写一盘' };
-    const init = { date: t, dayText: dayOf(t), today: t, setGames: cfg.setGames, noAd: cfg.noAd, bestOf: last.bestOf === 1 ? 1 : 3 };
+    const bestOf = cfg.setGames === 8 ? 1 : (last.bestOf === 1 ? 1 : 3);
+    const mtb = bestOf === 3 && cfg.setGames !== 8 && cfg.mtb === true;
+    const init = { date: t, dayText: dayOf(t), today: t, setGames: cfg.setGames, noAd: cfg.noAd, bestOf, mtb };
     const sc = this.scorerPrefill(options || {});
-    if (sc) Object.assign(init, { setGames: sc.setGames, noAd: sc.noAd, bestOf: sc.bestOf, initSets: sc.sets, fromScorer: true }); // 不改「上次用的规则」
+    if (sc) Object.assign(init, { setGames: sc.setGames, noAd: sc.noAd, bestOf: sc.bestOf, mtb: !!sc.mtb, initSets: sc.sets, fromScorer: true }); // 不改「上次用的规则」
     if (myName0) {
       this.slots.a[0] = myName0;
       this.active = this.order(init.type).find((k) => !this.slots[k[0]][+k[1]]) || null;
@@ -67,7 +69,7 @@ Page({
     const back = SC.takeDailyPending();
     if (back) {
       const sc = this.scorerPrefill({ scorer: back.id, side: back.side });
-      if (sc) { this.setData({ setGames: sc.setGames, noAd: sc.noAd, bestOf: sc.bestOf, initSets: sc.sets, fromScorer: true }); this.refresh(); }
+      if (sc) { this.setData({ setGames: sc.setGames, noAd: sc.noAd, bestOf: sc.bestOf, mtb: !!sc.mtb, initSets: sc.sets, fromScorer: true }); this.refresh(); }
     }
     this.refreshScorer();
     this.warmRackets();
@@ -122,7 +124,7 @@ Page({
   // 局分组件每次修改都会把校验结果传过来
   onSets(e) { this.res = e.detail; this.refresh(); },
 
-  cfg() { return { setGames: this.data.setGames, noAd: this.data.noAd }; },
+  cfg() { return { setGames: this.data.setGames, noAd: this.data.noAd, mtb: this.data.bestOf === 3 && this.data.setGames !== 8 && !!this.data.mtb }; },
   order(type) { return (type || this.data.type) === 'double' ? ['a0', 'a1', 'b0', 'b1'] : ['a0', 'b0']; },
 
   /* ---------- 计算界面数据 ---------- */
@@ -166,7 +168,7 @@ Page({
   },
 
   saveCfg() {
-    try { wx.setStorageSync(CFG_KEY, { setGames: this.data.setGames, noAd: this.data.noAd, bestOf: this.data.bestOf }); } catch (e) {}
+    try { wx.setStorageSync(CFG_KEY, { setGames: this.data.setGames, noAd: this.data.noAd, bestOf: this.data.bestOf, mtb: !!this.data.mtb }); } catch (e) {}
   },
 
   goEvents() { wx.switchTab({ url: '/pages/draw/draw' }); },
@@ -184,19 +186,31 @@ Page({
   },
 
   setBestOf(e) {
-    this.setData({ bestOf: Number(e.currentTarget.dataset.v) }); // 局分组件会自己去掉多余的盘
+    const bestOf = Number(e.currentTarget.dataset.v);
+    if (bestOf === 3 && this.data.setGames === 8) return;
+    const patch = { bestOf };
+    if (bestOf === 1) patch.mtb = false;
+    this.setData(patch); // 局分组件会自己去掉多余的盘
     this.saveCfg(); this.refresh();
   },
 
   setGames(e) {
     const setGames = Number(e.currentTarget.dataset.v);
     if (setGames === this.data.setGames) return;
-    this.setData({ setGames });
+    const patch = { setGames };
+    if (setGames === 8) { patch.bestOf = 1; patch.mtb = false; }
+    this.setData(patch);
     this.saveCfg(); this.refresh();
   },
 
   setNoAd(e) {
     this.setData({ noAd: e.currentTarget.dataset.v === '1' });
+    this.saveCfg(); this.refresh();
+  },
+
+  setMtb(e) {
+    if (this.data.bestOf !== 3 || this.data.setGames === 8) return;
+    this.setData({ mtb: e.currentTarget.dataset.v === '1' });
     this.saveCfg(); this.refresh();
   },
 
@@ -230,12 +244,14 @@ Page({
     if (aIds[0] !== this.myId || aIds.concat(bIds).some((x) => !x)) { wx.showToast({ title: '双方都要是已注册球员', icon: 'none' }); return; }
     this.setData({ submitting: true });
     try {
-      const res = await addMatch({
+      const payload = {
         date: this.data.date, type: this.data.type, bestOf: this.data.bestOf,
         setGames: this.data.setGames, noAd: this.data.noAd,
         a: r.a, b: r.b, aIds, bIds,
         sets: r.sets, winner: r.winner, setsWon: r.won,
-      });
+      };
+      if (this.data.bestOf === 3 && this.data.mtb) payload.mtb = true;
+      const res = await addMatch(payload);
       haptic.medium();
       const draftBefore = this.scorerId ? SC.loadDraft() : null;
       if (this.scorerId) { SC.clearDraft(this.scorerId); this.scorerId = ''; } // 正式提交成功才清掉对应的场边记分草稿

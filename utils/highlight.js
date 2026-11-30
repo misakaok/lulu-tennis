@@ -9,6 +9,8 @@ const STOP_MIN = 3;      // 终结连胜：对手赛前至少 3 连胜
 
 const other = (side) => (side === 'a' ? 'b' : 'a');
 const hasTb = (s) => s.tbA !== undefined && s.tbB !== undefined;
+const hasNormalTb = (s) => hasTb(s) && s.mtb !== true;
+const hasMtb = (s) => hasTb(s) && s.mtb === true;
 
 // side 这一方赢下的抢七盘数
 const tbWins = (m, side) => (m.sets || []).filter((s) => hasTb(s) && s[side] > s[other(side)]).length;
@@ -44,7 +46,10 @@ function matchTags(matches, ratings) {
     if (comebackBy(m, w)) tags.push({ k: 'comeback', t: '逆转', cls: '' });
     const ended = Math.max.apply(null, [0].concat(keys(l).map((k) => streak[k] || 0)));
     if (ended >= STOP_MIN) tags.push({ k: 'stop', t: `终结 ${ended} 连胜`, cls: '' });
-    if ((m.sets || []).some(hasTb)) tags.push({ k: 'tb', t: '抢七', cls: '' });
+    if ((m.sets || []).some(hasTb)) {
+      const onlyMtb = (m.sets || []).some(hasMtb) && !(m.sets || []).some(hasNormalTb);
+      tags.push({ k: 'tb', t: onlyMtb ? '抢十' : '抢七', cls: '' });
+    }
     if (bagelBy(m, w)) tags.push({ k: 'bagel', t: '送蛋', cls: '' });
     keys(w).forEach((k) => { streak[k] = (streak[k] || 0) + 1; });
     keys(l).forEach((k) => { streak[k] = 0; });

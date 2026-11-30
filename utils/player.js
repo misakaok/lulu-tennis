@@ -34,6 +34,7 @@ function matchRow(m, key, name, deltaOf, tagsOf) {
     partner: (m[side] || []).filter((n, i) => (myKeys ? myKeys[i] !== key : n !== name)).join(' / '),
     score: (m.sets || []).map((s) => {
       const x = s[side], y = s[o], tx = side === 'a' ? s.tbA : s.tbB, ty = side === 'a' ? s.tbB : s.tbA;
+      if (s.mtb === true && tx !== undefined && ty !== undefined) return `[${tx}-${ty}]`;
       return `${x}-${y}` + (tx !== undefined && ty !== undefined ? `(${tx}-${ty})` : '');
     }).join(' '),
     win: m.winner === side,
