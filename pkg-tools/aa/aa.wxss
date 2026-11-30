@@ -4,8 +4,7 @@
   box-shadow: 0 16rpx 36rpx rgba(110, 110, 163, 0.28), inset 0 1rpx 0 rgba(255, 255, 255, 0.4);
 }
 .hero-top { display: flex; align-items: center; justify-content: space-between; font-size: 22rpx; opacity: 0.9; }
-.hero-k { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 400rpx; }
-.hero-s { font-size: 20rpx; opacity: 0.82; }
+.hero-k { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .hero-main { display: flex; align-items: center; margin-top: 24rpx; }
 .hm-col { flex: 1; text-align: center; }
 .hm-bl { border-left: 1rpx solid rgba(255, 255, 255, 0.2); }
@@ -50,4 +49,3 @@
   padding: 20rpx 22rpx; border-radius: 18rpx; background: #F7F7FC;
   font-size: 24rpx; line-height: 1.7; color: #3A3A58; white-space: pre-wrap;
 }
-.foot-tip { margin-top: 20rpx; text-align: center; font-size: 21rpx; color: #74748F; }

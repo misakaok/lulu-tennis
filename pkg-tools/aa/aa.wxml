@@ -3,7 +3,6 @@
   <view class="hero">
     <view class="hero-top">
       <text class="hero-k">{{title ? title : '网球费用均摊'}}{{date ? ' · ' + date : ''}}</text>
-      <text class="hero-s">纯本地计算 · 不涉及收款</text>
     </view>
     <view class="hero-main">
       <view class="hm-col">
@@ -85,5 +84,4 @@
   </view>
 
   <view class="btn-primary {{bill ? '' : 'disabled'}}" hover-class="tap-on" bindtap="copyBill">复制账单发到群里</view>
-  <view class="foot-tip">纯本地计算工具，不涉及收款或支付，数据不上传</view>
 </view>
