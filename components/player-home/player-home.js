@@ -85,7 +85,7 @@ Component({
       this.setData(Object.assign({
         h2h: me && v.profile ? PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf) : null,
         view: shown, report, isSelf: !!this.myId && this.myId === uid,
-        recent: v.rows.slice(0, RECENT), form, total: v.rows.length,
+        recent: v.rows.slice(0, RECENT), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
       }, simPatch, Anim.roll(this, nums)));
     },
 

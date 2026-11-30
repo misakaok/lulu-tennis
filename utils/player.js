@@ -88,7 +88,7 @@ function h2hView(matches, myKey, myName, key, name, tagsOf) {
   const rows = list.slice()
     .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || String(y._id).localeCompare(String(x._id)))
     .slice(0, H2H_ROWS).map((m) => matchRow(m, myKey, myName, {}, tagsOf));
-  return { played: normal.length, win, lose: normal.length - win, total: list.length, rows };
+  return { played: normal.length, win, lose: normal.length - win, total: list.length, rows, cols: rowCols(rows, '我胜') };
 }
 
 // 双打搭档统计：和每位搭档一起打的正常完赛场数、胜负、胜率（按搭档的统计身份累计）。
@@ -517,4 +517,18 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
   };
 }
 
-module.exports = { playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, NONE };
+// 比赛列表右边三列对齐（2026-11-30 用户要求）：胜负标签统一用这一屏最宽的那个的宽度（「弃权胜」「对手退赛」比「胜」宽），
+//   比分列宽按这一屏最长的比分估（26rpx 粗体：数字和横线约 15rpx、括号约 9rpx、空格约 7rpx），短比分靠左写，箭头留固定宽度。
+function rowCols(rows, winText) {
+  let tag = 52, sc = 0;
+  (rows || []).forEach((r) => {
+    const t = r.outcomeTag || winText || '胜';
+    tag = Math.max(tag, t.length * 20 + 20);
+    let w = 0;
+    for (const ch of String(r.score || '')) w += /[()\[\]]/.test(ch) ? 9 : ch === ' ' ? 7 : 15;
+    sc = Math.max(sc, w);
+  });
+  return { tag, sc: sc ? sc + 4 : 0 };
+}
+
+module.exports = { rowCols, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, NONE };

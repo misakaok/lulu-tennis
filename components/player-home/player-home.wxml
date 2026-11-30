@@ -68,9 +68,9 @@
       <view class="mr-main">
         <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
         <view class="mr-r">
-          <text wx:if="{{item.outcomeTag}}" class="mr-res wo">{{item.outcomeTag}}</text>
-          <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}">{{item.win ? '我胜' : '我负'}}</text>
-          <text class="mr-sc">{{item.score}}</text>
+          <text wx:if="{{item.outcomeTag}}" class="mr-res wo" style="width:{{h2h.cols.tag}}rpx">{{item.outcomeTag}}</text>
+          <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}" style="width:{{h2h.cols.tag}}rpx">{{item.win ? '我胜' : '我负'}}</text>
+          <text class="mr-sc" style="min-width:{{h2h.cols.sc}}rpx">{{item.score}}</text>
         </view>
       </view>
       <view wx:if="{{item.tags.length}}" class="mr-tags"><text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text></view>
@@ -122,9 +122,9 @@
       <view class="mr-main">
         <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
         <view class="mr-r">
-          <text wx:if="{{item.outcomeTag}}" class="mr-res wo">{{item.outcomeTag}}</text>
-          <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}">{{item.win ? '胜' : '负'}}</text>
-          <text class="mr-sc">{{item.score}}</text><text wx:if="{{item.delta}}" class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
+          <text wx:if="{{item.outcomeTag}}" class="mr-res wo" style="width:{{cols.tag}}rpx">{{item.outcomeTag}}</text>
+          <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}" style="width:{{cols.tag}}rpx">{{item.win ? '胜' : '负'}}</text>
+          <text class="mr-sc" style="min-width:{{cols.sc}}rpx">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
         </view>
       </view>
       <view wx:if="{{item.tags.length}}" class="mr-tags"><text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text></view>

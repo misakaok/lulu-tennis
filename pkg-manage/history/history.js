@@ -107,7 +107,7 @@ Page({
     for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
     const hasFilter = filter !== 'all' || typeFilter !== 'all' || resFilter !== 'all' || !!pickDate;
     this.setData({
-      shown: list.slice(start, start + PAGE),
+      shown: list.slice(start, start + PAGE), cols: PV.rowCols(list.slice(start, start + PAGE)),
       page, totalPages, totalCount, pageOpts, hasFilter, fltWin, fltLose,
     });
   },
