@@ -343,8 +343,9 @@ test('显示：E.scoreText、player.matchRow、highlight、战绩卡、比赛详
 
   const mMtb = { _id: 'm1', date: '2026-11-30', type: 'single', bestOf: 3, setGames: 6, noAd: false, mtb: true, a: ['Alice'], b: ['Bob'], aKeys: ['ua'], bKeys: ['ub'], winner: 'a', sets };
   const m8 = { _id: 'm2', date: '2026-11-30', type: 'single', bestOf: 1, setGames: 8, noAd: true, a: ['Alice'], b: ['Bob'], aKeys: ['ua'], bKeys: ['ub'], winner: 'a', sets: [{ a: 9, b: 7 }] };
-  assert.strictEqual(E.formatText(E.cfgOf(mMtb)), '单打 · 三盘两胜 · 6 局制 · 6:6 抢七 · 占先 · 决胜盘抢十');
-  assert.strictEqual(E.formatText(E.cfgOf(m8)), '单打 · 一盘定胜负 · 8 局制 · 8:8 抢七 · 金球');
+  assert.strictEqual(E.formatText(E.cfgOf({ type: 'single', bestOf: 1, setGames: 4, noAd: true })), '一盘 · 4 局制 · 金球');
+  assert.strictEqual(E.formatText(E.cfgOf(mMtb)), '三盘两胜 · 6 局制 · 占先 · 决胜盘抢十');
+  assert.strictEqual(E.formatText(E.cfgOf(m8)), '一盘 · 8 局制 · 金球');
   assert.strictEqual(E.ruleText(E.cfgOf(mMtb)), '6 局制 · 6:6 抢七 · 占先 · 三盘两胜 · 决胜盘抢十');
   assert.strictEqual(E.ruleText(E.cfgOf(m8)), '8 局制 · 8:8 抢七 · 金球 · 一盘');
   // 活动 normRule 不受影响，绝不放开 8 局和抢十

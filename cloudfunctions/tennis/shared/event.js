@@ -27,11 +27,9 @@ function cfgOf(d) {
 }
 
 function formatText(cfg) {
-  const T = cfg.setGames === 4 ? 3 : cfg.setGames;
   return [
-    cfg.type === 'double' ? '双打' : '单打',
-    cfg.bestOf === 3 ? '三盘两胜' : '一盘定胜负',
-    `${cfg.setGames} 局制 · ${T}:${T} 抢七`,
+    cfg.bestOf === 3 ? '三盘两胜' : '一盘',
+    `${cfg.setGames} 局制`,
     cfg.noAd ? '金球' : '占先',
   ].concat(cfg.mtb ? ['决胜盘抢十'] : []).join(' · ');
 }
