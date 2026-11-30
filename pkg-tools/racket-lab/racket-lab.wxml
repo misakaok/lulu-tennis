@@ -44,9 +44,8 @@
 
     <!-- 各球拍实战胜率对比 -->
     <view class="card">
-      <view class="card-title row-t">
+      <view class="card-title">
         <text>各球拍实战表现</text>
-        <text class="sub-t">点击查看球拍详情</text>
       </view>
       <view wx:if="{{!cross.racketRows.length && ready}}" class="muted">还没有球拍，添加球拍并记录打球时长后自动生成对比</view>
       <view wx:for="{{cross.racketRows}}" wx:key="id" class="rk-row {{item.retired ? 'off' : ''}}" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openRacket">
@@ -60,6 +59,7 @@
           <text class="rk-rate num {{item.played ? '' : 'none'}}">{{item.rateText}}</text>
           <text class="rk-pl">{{item.played}} 场</text>
         </view>
+        <text class="rk-go">›</text>
       </view>
     </view>
 

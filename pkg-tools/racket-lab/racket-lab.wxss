@@ -39,7 +39,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
 .hero-note { margin-top: 14rpx; font-size: 21rpx; line-height: 1.5; color: rgba(255, 255, 255, 0.92); }
 
 .row-t { display: flex; align-items: baseline; justify-content: space-between; }
-.sub-t { font-size: 21rpx; color: #6E6EA3; font-weight: 600; }
+.sub-t { font-size: 21rpx; color: #74748F; font-weight: 500; }
 .muted { padding: 24rpx 0; text-align: center; font-size: 23rpx; color: #74748F; }
 
 /* 1. 球线寿命窗口对比 */
@@ -69,6 +69,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
 .rk-rate { display: block; font-size: 34rpx; font-weight: 900; color: #4F4F7D; line-height: 1.05; }
 .rk-rate.none { color: #C2C2D6; font-weight: 600; }
 .rk-pl { display: block; margin-top: 4rpx; font-size: 20rpx; color: #74748F; }
+.rk-go { flex: none; margin-left: 14rpx; font-size: 34rpx; line-height: 1; color: #C2C2D6; }
 
 /* 球线表 */
 .st-row { display: flex; align-items: center; padding: 16rpx 0; }
