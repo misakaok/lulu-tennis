@@ -88,6 +88,25 @@ test('报名中改规则：保留报名和搭档，扩大名额后候补递补�
   assert.strictEqual(env.coll('draws').d1.mode, 'groups_ko');
 });
 
+test('活动列表带报名行（signBrief）：只给报名中、没提前结束的活动，人数 / 名额 / 候补和详情同一套，前 4 位按报名先后、搭档跟在后面', async () => {
+  const env = setup();
+  env.coll('draws').d1.size = 1;
+  ok(await env.call('alice', 'signUp', { drawId: 'd1' }));
+  ok(await env.call('bob', 'signUp', { drawId: 'd1' }));
+  ok(await env.call('alice', 'signUp', { drawId: 'd2', partnerId: 'bob' }));
+  ok(await env.call('carl', 'signUp', { drawId: 'd2', partnerId: 'eve' }));
+  ok(await env.call('owner', 'signUp', { drawId: 'd2' }));
+  env.put('draws', { _id: 'd3', _openid: 'owner', title: 'E', status: 'drawn', type: 'single', mode: 'bracket', size: 8 });
+  env.put('draws', { _id: 'd4', _openid: 'owner', title: 'F', status: 'signup', type: 'single', mode: 'bracket', size: 8, endedAt: 1 });
+  const by = Object.fromEntries(ok(await env.call('eve', 'data', { op: 'get', coll: 'draws' })).data.map((d) => [d._id, d.signBrief]));
+  assert.deepStrictEqual(by.d1, { used: 1, cap: 1, waiting: 1, people: [{ u: 'alice', n: 'Alice' }, { u: 'bob', n: 'Bob' }] });
+  assert.deepStrictEqual([by.d2.used, by.d2.cap, by.d2.waiting], [5, 8, 0]);
+  assert.deepStrictEqual(by.d2.people.map((x) => x.u), ['alice', 'bob', 'carl', 'eve'], '最多 4 位，搭档跟在报名人后面');
+  assert.strictEqual(by.d3, undefined, '已出对阵的不带');
+  assert.strictEqual(by.d4, undefined, '提前结束的不带');
+  assert.ok(!Object.keys(by.d2).some((k) => /signups|list|_id/.test(k)), '不下发报名记录本身');
+});
+
 test('管理员取消别人的报名：只在报名中，整条删（连同搭档）、递增名单版本、候补递补、留档', async () => {
   const env = setup();
   const drawId = 'd2';

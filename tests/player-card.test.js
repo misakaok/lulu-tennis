@@ -251,6 +251,22 @@ test('按水平只看水平高低（2026-11-25 用户选的）：定级中的也
   assert.strictEqual(S.display(st2, '大芋头', pf2.yu, 'yu').rank, '第 1 名');
 });
 
+
+test('性别角标：有头像的地方性别显示在头像右下角（男蓝 ♂、女粉 ♀），名字旁边不再另写「男 / 女」', () => {
+  const files = ['pages/draw-view/draw-view.wxml', 'components/member-sheet/member-sheet.wxml', 'pages/rank/rank.wxml', 'components/cup-board/cup-board.wxml',
+    'pages/index/index.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml'];
+  for (const f of files) {
+    const s = read(f);
+    assert.ok(/<pl-av [^>]*gender="\{\{/.test(s), `${f}：头像要带 gender`);
+    assert.ok(!/class="gd/.test(s) && !/\b(su-g|g-tag|ms-g)\b/.test(s), `${f}：名字旁边不再写性别`);
+  }
+  const js = read('components/pl-av/pl-av.js'), wxml = read('components/pl-av/pl-av.wxml'), css = read('components/pl-av/pl-av.wxss');
+  assert.ok(/'男' \? 'm'/.test(js) && /'女' \? 'f'/.test(js), '认 m / f / 男 / 女');
+  assert.strictEqual((wxml.match(/class="pa-g pa-\{\{g\}\}"/g) || []).length, 2, '两种头像写法都有角标');
+  assert.ok(!/overflow:hidden/.test(wxml) && /border-radius: inherit/.test(css), '头像不裁切角标，照片按圆角裁');
+  assert.ok(/\.pa-m \{ background-color: #6FA3E8/.test(css) && /\.pa-f \{ background-color: #EE8DB3/.test(css));
+});
+
 module.exports = T;
 
 test('「我的」生涯成就空卡：本机有比赛缓存时马上显示（cached），不等云端；没有缓存（第一次打开）才等云端读完', async () => {

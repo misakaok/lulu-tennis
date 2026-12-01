@@ -28,8 +28,8 @@
     <view wx:for="{{rows}}" wx:key="key" class="cup-r {{item.mine ? 'me' : ''}}">
       <view class="cup-main" hover-class="tap-row-on" data-key="{{item.key}}" bindtap="toggleRow">
         <text class="cup-rank num {{item.rank <= 3 ? 'top' : ''}}">{{item.rank}}</text>
-        <view class="cup-avs"><pl-av wx:for="{{item.people}}" wx:key="key" wx:for-item="p" class="cup-av" uid="{{p.uid}}" name="{{p.name}}" /></view>
-        <view class="cup-nm"><block wx:for="{{item.people}}" wx:key="key" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}<text wx:if="{{p.gender}}" class="gd"> {{p.gender}}</text></block></view>
+        <view class="cup-avs"><pl-av wx:for="{{item.people}}" wx:key="key" wx:for-item="p" class="cup-av" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" /></view>
+        <view class="cup-nm"><block wx:for="{{item.people}}" wx:key="key" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}</block></view>
         <view class="cup-pt"><text class="cup-pt-v num">{{item.total}}</text><text class="cup-pt-l">{{item.pointGroup || item.stops + ' 站'}}</text></view>
       </view>
       <view wx:if="{{open === item.key}}" class="cup-src">

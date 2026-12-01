@@ -1273,7 +1273,7 @@ test('积分活动页面：创建页默认不计、开启 / 换类别不改已�
   assert.strictEqual(view.data.cupBox.btn, '结算 LULU 积分');
   const dvw = read('pages/draw-view/draw-view.wxml');
   assert.ok(/wx:if="{{cupTag}}"/.test(dvw) && /bindtap="openCupSettle"/.test(dvw));
-  assert.ok(/item\.cupTag/.test(read('pages/draw/draw.wxml')), '活动列表显示积分标签');
+  assert.ok(/item\.tags/.test(read('pages/draw/draw.wxml')) && /tags\.push\(cupTag \|\| modeText\)/.test(read('pages/draw/draw.js')), '活动列表标签里显示积分（积分活动代替活动形式）');
 
   // 结算页：按活动预填，类别锁定，发布后编号是云端给的；再次打开是原来那一站
   const mkEdit = () => {

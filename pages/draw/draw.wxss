@@ -26,7 +26,8 @@
 .seg.tabs { margin-bottom: 20rpx; }
 
 /* 活动卡片：左边日期块（记分牌式大数字），右边名称、形式、我的关系和进度 */
-.draw { display: flex; align-items: stretch; padding: 24rpx; }
+.draw { display: flex; flex-direction: column; padding: 24rpx; }
+.d-main { display: flex; align-items: stretch; }
 /* 日期块像一页台历：顶上色带写月份（报名中黄绿 / 进行中淡紫渐变 / 已结束灰），下面大字日、小字星期 */
 .d-date {
   flex: none; width: 112rpx; border-radius: 20rpx; background: #F3F3F8; overflow: hidden;
@@ -48,13 +49,29 @@
 .d-title { flex: 1; min-width: 0; font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #323252; word-break: normal; overflow-wrap: break-word; }
 .d-status { flex: none; margin: 4rpx 0 0 16rpx; }
 .d-alert { flex: none; margin: 4rpx 0 0 16rpx; } /* 有新变化（utils/alerts.js）：已递补、对阵已出… 放在状态左边 */
-.d-meta { margin-top: 10rpx; font-size: 26rpx; line-height: 1.4; color: #70708C; word-break: keep-all; } /* 配合不换行空格：只在「 · 」之间换行 */
+.d-tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; } /* 组别单双打 / 人数 / 积分或活动形式（2026-12-01 改版，原来是一行灰字） */
+.d-tags .ui-tag { margin: 0 10rpx 6rpx 0; }
+.d-where { margin-top: 4rpx; font-size: 26rpx; line-height: 1.4; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 报名行（报名中）：细分隔线下面，叠放的前 4 位头像 + 「11/12 人」，右边「✓ 已报名 / 候补中」或「候补 N 人」 */
+.d-sign { display: flex; align-items: center; margin-top: 22rpx; padding-top: 20rpx; border-top: 1rpx solid #EFEFF6; }
+.d-avs { display: flex; flex: none; }
+.d-av { width: 56rpx; height: 56rpx; border-radius: 50%; border: 4rpx solid #fff; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 24rpx; font-weight: 700; color: #2E2E4A; flex: none; }
+.d-av + .d-av { margin-left: -16rpx; }
+.d-av-ph { background: #F6F6FB; border: 3rpx dashed #C5C5DA; }
+.d-cnt { flex: 1; min-width: 0; margin-left: 20rpx; display: flex; align-items: baseline; }
+.d-cnt-n { font-size: 40rpx; font-weight: 800; color: #6E6EA3; }
+.d-cnt-c { font-size: 30rpx; color: #74748F; }
+.d-cnt-u { font-size: 26rpx; color: #74748F; }
+.d-mine { flex: none; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
+.d-wait { flex: none; }
+/* 已结束（含提前结束）：不画分隔线、头像紧跟在上面，人数灰色小一档（2026-12-02 用户要求，列表里大部分是已结束的，让报名中、进行中的突出） */
+.d-sign.done { margin-top: 16rpx; padding-top: 0; border-top: 0; }
+.d-sign.done .d-cnt-n { font-size: 32rpx; font-weight: 700; color: #74748F; }
+.d-sign.done .d-cnt-u { font-size: 24rpx; }
 /* 我的关系、冠军、进度都靠左接着排（不再把冠军推到右下角，卡片中间不空一块） */
 .d-foot { display: flex; align-items: center; flex-wrap: wrap; margin-top: 16rpx; }
 .d-roles { display: flex; flex-wrap: wrap; }
 .d-role { font-size: 22rpx; line-height: 1.6; padding: 0 12rpx; border-radius: 12rpx; margin-right: 10rpx; color: #5E5E96; background: #EFEFF6; }
-.d-champ { flex: none; font-size: 24rpx; font-weight: 600; color: #2E3600; background: #C9E33A; border-radius: 12rpx; padding: 0 14rpx; line-height: 1.6; }
-.d-prog { flex: none; font-size: 24rpx; color: #70708C; }
 /* 进行中：细进度槽 + 淡紫到黄绿的填充 + 等宽数字 */
 .d-pb { flex: none; display: flex; align-items: center; }
 .d-pb-track { width: 128rpx; height: 6rpx; border-radius: 3rpx; background: #E6E6F0; overflow: hidden; }
@@ -117,9 +134,8 @@
 .tl-sub { margin-top: 6rpx; font-size: 26rpx; opacity: 0.95; }
 .tl-desc { margin-top: 24rpx; font-size: 26rpx; line-height: 1.7; opacity: 0.95; }
 
-/* LULU 积分活动与置顶标签（名称下面一行）：置顶是普通浅底标签，不描边（描边看着像按钮） */
-.d-cup { margin-top: 10rpx; line-height: 1; }
-.d-pin { margin-right: 10rpx; font-weight: 600; }
+/* 置顶标签（标签行最前面）：普通浅底标签，不描边（描边看着像按钮） */
+.d-pin { font-weight: 600; }
 
 /* 删除后的撤回提示条 */
 .undo-bar { display: flex; align-items: center; padding: 20rpx 24rpx; }

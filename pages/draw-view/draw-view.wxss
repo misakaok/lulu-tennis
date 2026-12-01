@@ -111,9 +111,8 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .su-top { display: flex; align-items: center; }
 .su-nm { font-size: 30rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 性别和全站名字旁边一样写淡色小字（.gd 同色），不套框 */
-.su-g { flex: none; margin-left: 8rpx; font-size: 22rpx; color: #8E8EB8; }
 /* 一行灰色说明，数字不加粗（原来每个数字都加粗，读起来累） */
-.su-stats { margin-top: 4rpx; font-size: 24rpx; color: #74748F; }
+.su-stats { margin-top: 4rpx; font-size: 24rpx; color: #74748F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 只占一行，排不下省略、不折行 */
 .su-stats > text { margin-right: 18rpx; }
 .su-stats .v { color: #5C5C76; }
 .none { color: #C5C5DA !important; font-weight: 400 !important; }

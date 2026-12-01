@@ -79,13 +79,12 @@
         <view wx:for="{{signups}}" wx:key="_id" class="su-team">
           <view wx:for="{{item.members}}" wx:key="name" wx:for-item="p" class="su-row" hover-class="tap-row-on" data-uid="{{p.uid}}" bindtap="openPlayer">
             <text class="su-no">{{index === 0 ? item.no : ''}}</text>
-            <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" />
+            <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
             <view class="su-main">
-              <view class="su-top"><text class="su-nm">{{p.name}}</text><text wx:if="{{p.gender !== '暂无'}}" class="su-g">{{p.gender}}</text></view>
+              <view class="su-top"><text class="su-nm">{{p.name}}</text></view>
               <view class="su-stats">
                 <text>排名 <text class="v {{p.rank === '暂无' || p.rank === '未公开' ? 'none' : ''}}">{{p.rank}}</text></text>
-                <text>场数 <text class="v {{p.played === '暂无' ? 'none' : ''}}">{{p.played}}</text></text>
-                <text>胜率 <text class="v {{p.rate === '暂无' ? 'none' : ''}}">{{p.rate}}</text></text>
+                <text>战绩 <text class="v {{p.record === '暂无' ? 'none' : ''}}">{{p.record}}</text></text>
               </view>
             </view>
             <view class="su-lv2 {{p.level === '暂无' ? 'none' : ''}}"><view class="su-lv-n num">{{p.lvNum}}</view><view wx:if="{{p.lvNote}}" class="su-lv-t">{{p.lvNote}}</view></view>
@@ -184,10 +183,10 @@
           <view class="sch-row {{item.winner === 'a' ? 'w' : item.done ? 'l' : ''}}">
             <view class="sch-avs">
               <block wx:for="{{item.aP}}" wx:key="name" wx:for-item="p">
-                <pl-av class="sch-av init" uid="{{p.uid}}" name="{{p.name}}" />
+                <pl-av class="sch-av init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
               </block>
             </view>
-            <text wx:if="{{item.aG}}" class="sch-name"><block wx:for="{{item.aP}}" wx:key="name" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}<text wx:if="{{p.gender}}" class="gd"> {{p.gender}}</text></block></text>
+            <text wx:if="{{item.aG}}" class="sch-name"><block wx:for="{{item.aP}}" wx:key="name" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}</block></text>
             <text wx:else class="sch-name">{{item.aText}}</text>
             <view wx:if="{{item.hasSets}}" class="sch-gms">
               <view wx:for="{{item.aSets}}" wx:key="index" wx:for-item="sc" class="sch-gm num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="sch-tb">{{sc.tb}}</text></view>
@@ -198,10 +197,10 @@
           <view class="sch-row {{item.winner === 'b' ? 'w' : item.done ? 'l' : ''}}">
             <view class="sch-avs">
               <block wx:for="{{item.bP}}" wx:key="name" wx:for-item="p">
-                <pl-av class="sch-av init" uid="{{p.uid}}" name="{{p.name}}" />
+                <pl-av class="sch-av init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
               </block>
             </view>
-            <text wx:if="{{item.bG}}" class="sch-name"><block wx:for="{{item.bP}}" wx:key="name" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}<text wx:if="{{p.gender}}" class="gd"> {{p.gender}}</text></block></text>
+            <text wx:if="{{item.bG}}" class="sch-name"><block wx:for="{{item.bP}}" wx:key="name" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}</block></text>
             <text wx:else class="sch-name">{{item.bText}}</text>
             <view wx:if="{{item.hasSets}}" class="sch-gms">
               <view wx:for="{{item.bSets}}" wx:key="index" wx:for-item="sc" class="sch-gm num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="sch-tb">{{sc.tb}}</text></view>

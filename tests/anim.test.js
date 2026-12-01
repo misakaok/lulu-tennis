@@ -218,7 +218,7 @@ test('活动首页卡片：进行中的活动有进度条（已完成场数 / �
   const s = p.list.find((x) => x._id === 'b2');
   assert.deepStrictEqual([s.progressShort, s.st], ['', 'sign']);
   const xml = fs.readFileSync(path.join(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8');
-  assert.ok(/<view wx:elif="\{\{item\.progressShort\}\}" class="d-pb">[\s\S]*?style="width:\{\{item\.progressPct\}\}%"[\s\S]*?<text class="d-pb-t num">\{\{item\.progressShort\}\}<\/text>/.test(xml));
+  assert.ok(/<view wx:if="\{\{item\.progressShort\}\}" class="d-pb">[\s\S]*?style="width:\{\{item\.progressPct\}\}%"[\s\S]*?<text class="d-pb-t num">\{\{item\.progressShort\}\}<\/text>/.test(xml));
   // 活动首页的活动卡片和「我的下一场」卡片点击直接进详情，不做按下缩放回弹（2026-11-25 用户觉得点进去前抖一下）
   assert.ok(/class="card draw [^"]*"[^>]*bindtap="open"/.test(xml) && !/class="card (?:draw|nx)[^"]*"[^>]*hover-class="tap-on"/.test(xml), '活动卡片不要按下缩放反馈');
 });
@@ -369,12 +369,14 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   ];
   dp.matches = []; dp.signups = []; dp.myId = '';
   dp.render();
-  const byId = Object.fromEntries(dp.list.map((x) => [x._id, x.meta.replace(/\u00a0/g, ' ')]));
-  assert.strictEqual(byId.d1, '单打 · 8 人 · 循环＋淘汰');
-  assert.strictEqual(byId.d2, '混双 · 4 队 · 分组循环');
-  assert.strictEqual(byId.d3, '4 人 · 四人轮换双打');
-  assert.strictEqual(byId.d4, '单打 · 循环＋淘汰 · 建议水平 3.0–3.5');
-  assert.strictEqual(byId.d5, '四人轮换双打 · 建议水平 2.5–3.0');
+  const byId = Object.fromEntries(dp.list.map((x) => [x._id, x.tags.join(' · ')]));
+  // 2026-12-01 改版：人数挪到底部头像行（双打按人数算），标签里不再写
+  assert.strictEqual(byId.d1, '单打 · 循环＋淘汰');
+  assert.strictEqual(byId.d2, '混双 · 分组循环');
+  assert.strictEqual(byId.d3, '四人轮换双打');
+  assert.deepStrictEqual(['d1', 'd2', 'd3'].map((k) => dp.list.find((x) => x._id === k).sign.used), [8, 8, 4]);
+  assert.strictEqual(byId.d4, '单打 · 循环＋淘汰', '2026-12-01 改版：建议水平只在详情页看');
+  assert.strictEqual(byId.d5, '四人轮换双打');
   // 2. cup-edit 紧凑单行名次排版
   const ceXml = read('pkg-manage/cup-edit/cup-edit.wxml');
   const ceCss = read('pkg-manage/cup-edit/cup-edit.wxss');

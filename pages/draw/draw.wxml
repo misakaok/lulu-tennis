@@ -109,7 +109,8 @@
   </view>
 
   <view wx:for="{{shown}}" wx:key="_id" class="card draw {{item.st}} {{index < 8 ? 'ani-in' : ''}}" style="animation-delay:{{index < 8 ? index * 62 : 0}}ms" data-id="{{item._id}}" bindtap="open">
-    <!-- 左：日期块；右：名称 + 状态 / 形式一行 / 我的关系和进度 -->
+    <!-- 上：左日期块、右名称 + 状态 / 标签 / 时间地点 / 我的关系和进度；下：报名中的报名行（叠放头像 + 人数） -->
+    <view class="d-main">
     <view class="d-date {{item.st}} {{item.day.m ? '' : 'tbd'}}">
       <text class="d-band">{{item.day.m || '日期'}}</text>
       <text class="d-day num">{{item.day.d}}</text>
@@ -121,21 +122,29 @@
         <view wx:if="{{item.alert}}" class="ui-tag {{item.alert.cls}} d-alert">{{item.alert.text}}</view>
         <view class="ui-tag {{item.status.cls}} d-status"><view wx:if="{{item.st === 'sign'}}" class="pulse"></view>{{item.status.text}}</view>
       </view>
-      <view wx:if="{{item.pinnedAt || item.cupTag}}" class="d-cup">
-        <text wx:if="{{item.pinnedAt}}" class="ui-tag d-pin">置顶</text><text wx:if="{{item.cupTag}}" class="ui-tag">{{item.cupTag}}</text>
+      <view class="d-tags">
+        <text wx:if="{{item.pinnedAt}}" class="ui-tag d-pin">置顶</text><text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="t" class="ui-tag">{{t}}</text>
       </view>
-      <view class="d-meta">{{item.meta}}</view>
-      <view wx:if="{{item.roleTags.length || item.champion || item.progress}}" class="d-foot">
+      <view wx:if="{{item.where}}" class="d-where">{{item.where}}</view>
+      <view wx:if="{{item.roleTags.length || item.progressShort}}" class="d-foot">
         <view class="d-roles">
           <text wx:for="{{item.roleTags}}" wx:key="*this" wx:for-item="t" class="d-role">{{t}}</text>
         </view>
-        <text wx:if="{{item.champion}}" class="d-champ">冠军 {{item.champion}}</text>
-        <view wx:elif="{{item.progressShort}}" class="d-pb">
+        <view wx:if="{{item.progressShort}}" class="d-pb">
           <view class="d-pb-track"><view class="d-pb-fill {{index < 8 ? 'ani-grow-x' : ''}}" style="width:{{item.progressPct}}%"></view></view>
           <text class="d-pb-t num">{{item.progressShort}}</text>
         </view>
-        <text wx:elif="{{item.progress}}" class="d-prog">{{item.progress}}</text>
       </view>
+    </view>
+    </view>
+    <view wx:if="{{item.sign}}" class="d-sign {{item.st}}">
+      <view class="d-avs">
+        <block wx:if="{{item.sign.empty}}"><view class="d-av d-av-ph"></view><view class="d-av d-av-ph"></view></block>
+        <block wx:else><pl-av wx:for="{{item.sign.avs}}" wx:key="k" wx:for-item="p" class="d-av" uid="{{p.uid}}" name="{{p.name}}" /></block> <!-- wx:else 不能和 wx:for 写在同一个元素上 -->
+      </view>
+      <view class="d-cnt"><text class="d-cnt-n num">{{item.sign.used}}</text><text class="d-cnt-c num">{{item.sign.cap}}</text><text class="d-cnt-u">{{item.sign.unit}}</text></view>
+      <text wx:if="{{item.sign.mine}}" class="d-mine">{{item.sign.mine}}</text>
+      <text wx:elif="{{item.sign.wait}}" class="ui-tag warn d-wait">{{item.sign.wait}}</text>
     </view>
   </view>
   <!-- 翻页条（超过 1 页时显示；点击中间页码可直达任意页） -->

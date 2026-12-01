@@ -285,6 +285,14 @@ T.push({ name: '复制到剪贴板的入口都登记过：带球友名字的（�
   assert.strictEqual((mixer.match(/this\.outNameOf\(/g) || []).length, 3, '三处复制都换名字');
 } });
 
+T.push({ name: 'WXML 编译：wx:else / wx:elif 不能和 wx:for 写在同一个元素上（2026-12-02 活动首页报名行编译报错）', fn: () => {
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxml') ? [path.join(d, e.name)] : []));
+  PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d))).forEach((f) => {
+    const tags = fs.readFileSync(f, 'utf8').match(/<[a-z][^>]*>/g) || [];
+    tags.forEach((t) => assert.ok(!(/\swx:(else|elif)\b/.test(t) && /\swx:for=/.test(t)), `${path.relative(root, f)}：${t.slice(0, 80)}`));
+  });
+} });
+
 module.exports = T;
 
 T.push({ name: '所有页面和组件的 WXML 标签成对闭合（模板写错时开发者工具会直接报错）', fn() {

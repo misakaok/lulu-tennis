@@ -281,7 +281,7 @@ test('冠军已出但三四名没打：progressOf.thirdPending 为 true，活动
   pg.render();
   assert.strictEqual(pg.data.shown[0].status.text, '进行中', '冠军已出、三四名未打时仍为进行中');
   assert.strictEqual(pg.data.shown[0].st, 'play');
-  assert.ok(pg.data.shown[0].roleTags.includes('参加中'));
+  assert.strictEqual(pg.data.shown[0].sign.mine, '参加中'); // 2026-12-01 改版：「参加中」在底部头像行右边
 
   // 活动详情：三四名未打时 canClose 为 true、按钮为「生成对阵图」
   let dvDef;
@@ -305,7 +305,8 @@ test('冠军已出但三四名没打：progressOf.thirdPending 为 true，活动
   pg.render();
   assert.strictEqual(pg.data.shown[0].status.text, '已结束');
   assert.strictEqual(pg.data.shown[0].st, 'done');
-  assert.ok(pg.data.shown[0].roleTags.includes('参加过'));
+  assert.strictEqual(pg.data.shown[0].sign.mine, '参加过');
+  assert.ok(!('champion' in pg.data.shown[0]), '卡片不显示冠军（2026-12-01 用户要求）');
 
   await dv.show(d, msDone, { name: '管理员' }, ADMIN, null, null, { btnReady: true });
   assert.strictEqual(dv.data.canClose, false);

@@ -78,7 +78,6 @@
 
 
 /* 性别（个人资料里填了才显示）：和全站名字旁边一样写淡色小字（.gd 同色），不套框 */
-.g-tag { display: inline; font-weight: 400; font-size: 22rpx; color: #8E8EB8; }
 
 .pod-rate.sm { font-size: 32rpx; }
 

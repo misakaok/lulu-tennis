@@ -2225,6 +2225,27 @@ function publicPlayer(d) {
   if (!isShown(d)) delete out.photo; // 没同意公开展示：照片不下发（和 dataset 一致）
   return out;
 }
+// 活动首页卡片的报名行（2026-12-01 用户要求，照别的小程序：叠放头像 + 「11/12 人」）：报名中、没提前结束的活动
+//   附上 signBrief = { used, cap, waiting, people: [{ u, n }] }，people 是按报名先后（搭档跟在报名人后面）的前 BRIEF_AVS 位，
+//   只用来画头像（照片照旧经 photoUrls 按公开展示授权发放）；不下发报名记录本身。名额 / 候补和活动详情同一套 E.signupStatus
+const BRIEF_AVS = 4;
+async function attachSignBrief(rows) {
+  const open = rows.filter((d) => d && d.status === 'signup' && !d.endedAt);
+  if (!open.length) return;
+  const all = await byIds('signups', open.map((d) => d._id), 'drawId');
+  const by = {};
+  all.forEach((s) => { (by[s.drawId] = by[s.drawId] || []).push(s); });
+  open.forEach((d) => {
+    const list = (by[d._id] || []).slice().sort((x, y) => tsOf(x) - tsOf(y) || String(x._id).localeCompare(String(y._id)));
+    const st = E.signupStatus(d, list);
+    const people = [];
+    list.forEach((s) => {
+      if (people.length < BRIEF_AVS && s.name) people.push({ u: s._openid || '', n: s.name });
+      if (people.length < BRIEF_AVS && s.partner) people.push({ u: s.partnerId || '', n: s.partner });
+    });
+    d.signBrief = { used: st.used, cap: st.cap, waiting: st.waiting, people };
+  });
+}
 async function dataGateway({ op, coll, where, orders, skip, limit, id, data }, uid) {
   if (!GW_READ[coll]) deny('没有权限查看这些内容');
   const col = db.collection(coll);
@@ -2239,6 +2260,7 @@ async function dataGateway({ op, coll, where, orders, skip, limit, id, data }, u
     (Array.isArray(orders) ? orders : []).slice(0, 3).forEach((o) => { if (Array.isArray(o) && typeof o[0] === 'string') q = q.orderBy(o[0], o[1] === 'desc' ? 'desc' : 'asc'); });
     if (int(skip) > 0) q = q.skip(int(skip));
     const rows = (await q.limit(Math.min(100, Math.max(1, int(limit) || 20))).get()).data.map(visible);
+    if (coll === 'draws') await attachSignBrief(rows);
     if (coll === 'players') { // 和 dataset 一样带 left
       const ids = rows.filter((p) => p.self && p._openid).map((p) => p._openid);
       const active = ids.length ? await activeSet(ids) : {};

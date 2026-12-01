@@ -49,6 +49,8 @@ test('改名：带 ID 的旧记录跟着账号走，统计和主页都算到本�
   assert.strictEqual(st.map.alice.win, 1);
   assert.strictEqual(S.display(st, 'Alicia', null, 'alice').played, '1 场');
   assert.strictEqual(S.display(st, 'Alicia', null).played, '1 场', '只有名字时按唯一昵称找到账号');
+  assert.match(S.display(st, 'Alicia', null, 'alice').record, /^\d+ 胜 \d+ 负$/, '报名名单写「N 胜 M 负」');
+  assert.strictEqual(S.display(st, '没打过的人', null).record, '暂无');
 });
 test('旧记录（没有 ID）：名字唯一对应账号的照常计入；同名的不算到任何账号', () => {
   const players = [{ name: 'Bob', uid: 'bob', self: true }, { name: 'Sam', uid: '', ambiguous: true, self: true }];

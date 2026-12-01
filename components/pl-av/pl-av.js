@@ -2,6 +2,9 @@
 //   用法：<pl-av class="avatar sm" uid="{{p.uid}}" name="{{p.name}}" />（class 直接用页面里原来首字圆的样式）
 //   有用户 ID 按 ID 找照片，只有名字时按名字找（同名的不算）；preview 为 true 时点击查看大图
 //   本人有照片在检测时，本人看到的是这张新照片（utils/photo.js 的 ownSrc），别人看到的仍是已通过的
+//   gender（'m' / 'f' / '男' / '女'，其他不显示）：右下角性别角标，男蓝 ♂、女粉 ♀（2026-12-01 用户要求）；
+//     只在原来名字旁边写性别、旁边有头像的地方传（报名名单、对阵、战绩卡、比赛详情、排行表格、积分榜、选人弹层、球员卡），
+//     那些地方不再另写「男 / 女」；积分榜没授权的人本来就不带性别，照旧不传
 //   平时显示 320 缩略图（本机有就用本机文件，见 utils/photo-cache.js），点开大图才取原图
 const P = require('../../utils/photo');
 const R = require('../../utils/rules');
@@ -13,13 +16,18 @@ Component({
     uid: { type: String, value: '', observer: 'refresh' },
     name: { type: String, value: '', observer: 'refresh' },
     preview: { type: Boolean, value: false },
+    gender: { type: String, value: '', observer: 'setG' },
   },
-  data: { url: '', initial: '', color: '#C9C9DE' },
+  data: { url: '', initial: '', color: '#C9C9DE', g: '' },
   lifetimes: {
-    attached() { P.subs.add(this); this.refresh(); },
+    attached() { P.subs.add(this); this.setG(this.data.gender); this.refresh(); },
     detached() { P.subs.delete(this); },
   },
   methods: {
+    setG(v) {
+      const g = v === 'm' || v === '男' ? 'm' : v === 'f' || v === '女' ? 'f' : '';
+      if (g !== this.data.g) this.setData({ g });
+    },
     refresh() {
       const { uid, name } = this.data;
       const own = P.ownSrc(uid, name);

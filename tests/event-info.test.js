@@ -949,10 +949,10 @@ test('旧活动的种子名单：活动详情按「N 号种子」显示，单打
     },
   });
   await list.load();
-  const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.meta.replace(/\u00a0/g, ' ')]));
-  assert.strictEqual(meta.old1, '单打 · 3 人 · 单淘汰');
-  assert.strictEqual(meta.old2, '双打 · 2 队 · 分组循环');
-  assert.strictEqual(meta.old3, '单打 · 2 人 · 单淘汰');
+  const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.tags.join(' · ')]));
+  assert.strictEqual(meta.old1, '单打 · 单淘汰');
+  assert.strictEqual(meta.old2, '双打 · 分组循环');
+  assert.strictEqual(meta.old3, '单打 · 单淘汰');
   assert.ok(!/种子/.test(meta.old1) && !/种子/.test(meta.old2) && !/种子/.test(meta.old3), '活动列表卡片不再显示种子数');
 });
 
@@ -1095,12 +1095,48 @@ test('活动详情和列表：显示建议水平和报名情况（还差 / 已�
     },
   });
   await list.load();
-  const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.meta.replace(/\u00a0/g, ' ')]));
-  assert.strictEqual(meta.a, '双打 · 分组循环 · 建议水平 2.5–3.0');
-  assert.strictEqual(meta.b, '单打 · 分组循环 · 建议水平 3.0');
+  const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.tags.join(' · ')]));
+  // 2026-12-01 卡片改版：建议水平只在活动详情里看，列表卡片不再写
+  assert.strictEqual(meta.a, '双打 · 分组循环');
+  assert.strictEqual(meta.b, '单打 · 分组循环');
   assert.strictEqual(meta.c, '单打 · 单淘汰');
-  assert.strictEqual(meta.d, '单打 · 4 人 · 循环＋淘汰');
-  assert.ok(!/建议水平/.test(meta.c) && !/建议水平/.test(meta.d));
+  assert.strictEqual(meta.d, '单打 · 循环＋淘汰');
+  assert.ok(!Object.values(meta).some((t) => /建议/.test(t)));
+});
+
+test('活动首页报名行（2026-12-01 改版）：叠放前 4 位头像 + 「已报名/名额」，右边只放一样（我已报名 / 候补中 / 候补 N 人）；旧版云函数没有 signBrief 照旧显示「已报名」小标签', async () => {
+  const brief = (used, cap, waiting, n) => ({ used, cap, waiting, people: ['a', 'b', 'c', 'd', 'e'].slice(0, n).map((u) => ({ u, n: u.toUpperCase() })) });
+  const list = load('pages/draw/draw.js', { showToast() {} }, 'Page', {
+    '../../utils/member': { statusCached: async () => ({ status: 'active', isAdmin: false }) },
+    '../../utils/db': {
+      drawsShared: async () => [
+        { _id: 'm', title: '我报了', mode: 'bracket', size: 8, status: 'signup', startTime: '09:00', place: { name: '麓湖网球中心' }, signBrief: brief(6, 8, 0, 5) },
+        { _id: 'w', title: '我在候补', mode: 'bracket', size: 2, status: 'signup', signBrief: brief(2, 2, 1, 3) },
+        { _id: 'f', title: '满了', mode: 'bracket', size: 2, status: 'signup', signBrief: brief(2, 2, 2, 4) },
+        { _id: 'e', title: '没人', mode: 'groups', groupCount: 1, status: 'signup', signBrief: brief(0, 0, 0, 0) },
+        { _id: 'o', title: '旧云函数', mode: 'bracket', size: 8, status: 'signup' },
+        { _id: 'x', title: '提前结束', mode: 'bracket', size: 8, status: 'signup', endedAt: 1, signBrief: brief(1, 8, 0, 1) },
+      ],
+      matchesShared: async () => [], myOpenid: async () => 'me',
+      fetchMySignups: async () => [{ drawId: 'm' }, { drawId: 'w', waiting: true }, { drawId: 'o' }],
+    },
+  });
+  await list.load();
+  const by = Object.fromEntries(list.list.map((x) => [x._id, x])); // 全部活动（页面一页只显示 5 个）
+  assert.deepStrictEqual(by.m.sign.avs.map((a) => a.uid), ['a', 'b', 'c', 'd'], '最多 4 个头像');
+  assert.deepStrictEqual([by.m.sign.used, by.m.sign.cap, by.m.sign.mine, by.m.sign.wait], [6, '/8', '✓ 已报名', '']);
+  assert.strictEqual(JSON.stringify(by.m.roleTags), '[]', '有报名行就不再另起一行「已报名」');
+  assert.strictEqual(by.m.where, '09:00 · 麓湖网球中心');
+  assert.deepStrictEqual([by.w.sign.mine, by.w.sign.wait], ['候补中', '']);
+  assert.deepStrictEqual([by.f.sign.mine, by.f.sign.wait], ['', '候补 2 人']);
+  assert.deepStrictEqual([by.e.sign.empty, by.e.sign.cap, by.e.where], [true, '', ''], '不限人数只写人数，没有时间地点不显示那一行');
+  assert.strictEqual(by.o.sign, null);
+  assert.strictEqual(JSON.stringify(by.o.roleTags), '["已报名"]');
+  assert.strictEqual(by.x.sign, null, '提前结束的不画报名行');
+  const xml = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8');
+  assert.ok(/<pl-av [^>]*class="d-av"/.test(xml) && /class="d-sign \{\{item\.st\}\}"/.test(xml) && !/item\.meta/.test(xml) && !/item\.progress\}/.test(xml));
+  assert.strictEqual(by.m.sign.unit, '\u00a0人', '数字和「人」之间用不换行空格（普通空格会被吞掉）');
+  assert.strictEqual(by.x.status.text, '提前结束', '提前结束写在右上角状态里，不再另起一行');;
 });
 
 module.exports = T;

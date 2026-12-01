@@ -13,7 +13,6 @@
 .ms-chip.off { opacity: 0.45; }
 .ms-av { margin-right: 10rpx; }
 .ms-n { max-width: 260rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ms-g { margin-left: 12rpx; } /* 名字和性别分开一点（开头的空格在 flex 里会被吞掉） */
 .ms-tag { margin-left: 10rpx; font-size: 22rpx; color: #6E6EA3; }
 .ms-none { padding: 40rpx 0; text-align: center; font-size: 22rpx; color: #70708C; }
 .ms-acts { display: flex; margin-top: 20rpx; }

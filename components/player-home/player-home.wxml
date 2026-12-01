@@ -3,7 +3,7 @@
   <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
 
   <view class="pc-top">
-    <view class="pc-photo-wrap"><pl-av wx:if="{{view.profile}}" class="pc-photo init" uid="{{view.profile.uid}}" name="{{view.profile.name}}" preview /><view wx:else class="pc-photo init" style="background:#C9C9DE"></view></view>
+    <view class="pc-photo-wrap"><pl-av wx:if="{{view.profile}}" class="pc-photo init" uid="{{view.profile.uid}}" name="{{view.profile.name}}" gender="{{view.profile.gender}}" preview /><view wx:else class="pc-photo init" style="background:#C9C9DE"></view></view>
     <view class="pc-main">
       <!-- 昵称和右侧胶囊同一行：本人显示「编辑资料」，他人主页补球风主标签 / 球风数据入口，长昵称自动省略 -->
       <view class="pc-head">
@@ -15,7 +15,7 @@
       </view>
       <block wx:if="{{view.profile}}">
         <view class="pc-tags">
-          <text class="pc-tag">{{view.profile.gender}}</text>
+          <text wx:if="{{view.profile.gender === '性别未填'}}" class="pc-tag">性别未填</text>
           <text wx:if="{{view.level.tier}}" class="pc-tag">{{view.level.tier}}</text>
           <text wx:if="{{view.level.provisional}}" class="pc-tag hl">定级中 {{view.level.played}}/{{view.level.need}}</text>
         </view>

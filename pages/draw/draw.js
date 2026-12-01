@@ -22,17 +22,14 @@ function toView(d, matches, myId, signed) {
   const signing = d.status === 'signup';
   const ended = !!d.endedAt;
   const cfg = E.cfgOf(d);
-  let champion = '', progress = '', finished = ended, progressPct = 0, progressShort = '';
-  if (signing) {
-    if (ended) progress = d.endReason ? `提前结束 · ${d.endReason}` : '已提前结束';
-  } else {
+  // 2026-12-02 用户要求精简：不再写「提前结束 · 已完赛 10/15 场」「全部 N 场已完赛」这一行，提前结束写在右上角状态里，
+  //   进行中只留细进度条；冠军也不显示（只用来判断是否已结束）
+  let champion = '', finished = ended, early = signing && ended, progressPct = 0, progressShort = '';
+  if (!signing) {
     const p = E.progressOf(d, matches);
     champion = p.champion;
     finished = ended || (!!champion && !p.thirdPending) || (p.total > 0 && p.done === p.total);
-    if (!champion) {
-      if (ended && p.done < p.total) progress = `提前结束 · 已完赛 ${p.done}/${p.total} 场`;
-      else progress = p.total && p.done === p.total ? `全部 ${p.total} 场已完赛` : `已完成 ${p.done}/${p.total} 场`;
-    }
+    early = ended && !champion && p.done < p.total;
     // 卡片底部的细进度条：已完成场数 / 总场数（没有场次、已出冠军、已提前结束的不画）
     if (!champion && !ended && p.total > 0) { progressPct = Math.round((p.done / p.total) * 100); progressShort = p.done + '/' + p.total + ' 场'; }
   }
@@ -47,23 +44,50 @@ function toView(d, matches, myId, signed) {
   const modeText = E.isRotation(d) ? E.MODES.rotation : d.mode === 'groups_ko' ? E.MODES.groups_ko : isG ? E.MODES.groups : E.MODES.bracket;
   const typeText = (E.categoryText(d) && E.categoryOf(d) !== 'mixed' ? E.categoryText(d) : '') + (E.categoryOf(d) === 'mixed' ? '混双' : cfg.type === 'double' ? '双打' : '单打');
   const first = E.isRotation(d) ? E.categoryText(d) : typeText; // 四人轮换名字里已经有「双打」
-  // 列表卡片只留核心三项：组别单双打 · 人数（报名中不显示） · 活动形式；建议水平只在报名中显示，种子数只在详情页看
-  const meta = [];
-  if (first) meta.push(first);
-  if (!signing) meta.push(`${(d.entrants || []).length} ${cfg.type === 'double' && d.mode !== 'rotation' ? '队' : '人'}`);
-  meta.push(modeText);
-  if (signing && E.levelRangeText(d)) meta.push('建议水平 ' + E.levelRangeText(d)); // 没设置（含旧活动）整项不显示
+  // 卡片标签（2026-12-01 改版，用户看过设计图后定的「简化版」）：组别单双打 · 积分活动写「LULU 积分 · 周赛」、
+  //   普通活动写活动形式（积分活动的形式在详情页看）；建议水平、种子数只在详情页看
+  const cupTag = C.drawCupText(d);
+  const tags = [];
+  if (first) tags.push(first);
+  tags.push(cupTag || modeText);
+  // 时间地点一行：活动开始时间 · 地图选点的地点名称（都没有就不显示）
+  const where = [d.startTime || '', (d.place && d.place.name) || ''].filter(Boolean).join(' · ');
+  // 人数在底部的头像行里写，标签里不再重复。
+  // 报名行（报名中、没提前结束、云端带了 signBrief 的）：叠放头像 + 「11/12 人」，右边只放一样：我已报名 / 候补中，否则有候补写「候补 N 人」。
+  //   旧版云函数没有 signBrief 时照旧显示底部的「已报名」小标签
+  const b = signing && !ended && d.signBrief && typeof d.signBrief.used === 'number' ? d.signBrief : null;
+  let sign = null;
+  if (b) {
+    const my = signed[d._id];
+    sign = {
+      avs: (b.people || []).slice(0, 4).map((x, i) => ({ k: i, uid: x.u || '', name: x.n || '' })),
+      empty: !b.used, used: b.used, cap: b.cap > 0 ? '/' + b.cap : '', unit: '\u00a0人', // 不换行空格：普通空格会被吞掉，数字和「人」挤在一起
+      mine: my ? (my === 'wait' ? '候补中' : '✓ 已报名') : '',
+      wait: !my && b.waiting > 0 ? `候补 ${b.waiting} 人` : '',
+    };
+    roleTags.length = 0; // 报名中卡片底部只留报名行，「我发起」「已报名」不再另起一行
+  } else if (!signing) {
+    // 已出对阵（进行中 / 已结束）：同样一行叠放头像 + 人数（2026-12-01 用户要求：不显示冠军，显示参加的人），
+    //   人来自活动自己的对阵名单（双打按队员拆开，按对阵名单顺序），右边写「参加中 / 参加过」
+    const uidOf = d.uidOf || {}, seen = {}, people = [];
+    const split = (ent) => (d.teams && d.teams[ent]) || (cfg.type === 'double' ? String(ent).split(' / ') : [ent]); // 没有 teams 的旧双打按队名拆
+    (d.entrants || []).forEach((ent) => split(ent).forEach((n) => { if (n && !seen[n]) { seen[n] = 1; people.push(n); } }));
+    sign = {
+      avs: people.slice(0, 4).map((n, i) => ({ k: i, uid: uidOf[n] || '', name: n })),
+      empty: !people.length, used: people.length, cap: '', unit: '\u00a0人',
+      mine: role && role.entrant ? (finished ? '参加过' : '参加中') : '', wait: '',
+    };
+    roleTags.length = 0;
+  }
   return {
-    _id: d._id, signing, ended, mine: !!role, roleTags,
-    cupTag: C.drawCupText(d), // LULU 积分活动：报名阶段就显示「LULU 积分 · 周赛」
+    _id: d._id, signing, ended, mine: !!role, roleTags, tags, where, sign,
     pinnedAt: Number(d.pinnedAt) || 0, // 置顶（管理员设置）：排在最前面，越晚置顶越靠前
     title: d.title,
-    meta: meta.map((x) => x.replace(/ /g, '\u00a0')).join(' · '), // 每一项内部用不换行空格：只在项与项之间换行，「2 个」不会拆开
     date: d.date || '',
     day: dayOf(d.date),
-    status: ended ? { text: '已结束', cls: '' } : signing ? { text: '报名中', cls: 'lime' } : finished ? { text: '已结束', cls: '' } : { text: '进行中', cls: 'solid' },
+    status: early ? { text: '提前结束', cls: '' } : ended ? { text: '已结束', cls: '' } : signing ? { text: '报名中', cls: 'lime' } : finished ? { text: '已结束', cls: '' } : { text: '进行中', cls: 'solid' },
     st: ended ? 'done' : signing ? 'sign' : finished ? 'done' : 'play', // 日期块色带：报名中黄绿 / 进行中淡紫 / 已结束灰
-    champion, progress, progressPct, progressShort, isG,
+    progressPct, progressShort, isG, // 冠军不再显示在卡片上（2026-12-01 用户要求），只用来判断是否已结束
   };
 }
 
@@ -143,7 +167,7 @@ Page({
     this.load().then(() => wx.stopPullDownRefresh()); },
   render() {
     const signed = {};
-    (this.signups || []).forEach((s) => { signed[s.drawId] = 1; });
+    (this.signups || []).forEach((s) => { signed[s.drawId] = s.waiting ? 'wait' : 1; }); // waiting 来自云端 mySignups（旧版云函数没有就按已报名）
     // 先按活动把比赛分好组，每个活动只看自己的比赛（不用每个活动都扫一遍全部战绩）
     const byDraw = {};
     (this.matches || []).forEach((m) => { if (m.drawId) (byDraw[m.drawId] = byDraw[m.drawId] || []).push(m); });

@@ -54,7 +54,8 @@ function display(stats, name, profile, uid) {
   return {
     gender: (profile && GENDER[profile.gender]) || NONE,
     played: s && s.played ? `${s.played} 场` : NONE,
-    rate: s && s.played ? `${s.rate}%` : NONE,
+    // 报名名单显示「4 胜 1 负」（2026-12-01 用户要求，原来的「场数 N 场 胜率 X%」在窄屏上会折到第二行）
+    record: s && s.played ? `${s.win} 胜 ${s.played - s.win} 负` : NONE,
     rank: rankText(s, (n) => `第 ${n} 名`),
     level: s && s.played ? R.fmt(s.level) + (s.provisional ? ' 定级中' : '') : self !== null ? `${R.fmt(self)} 自评` : NONE,
   };

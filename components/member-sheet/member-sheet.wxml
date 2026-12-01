@@ -5,8 +5,8 @@
   <scroll-view scroll-y class="ms-list">
     <view class="ms-chips">
       <view wx:for="{{shown}}" wx:key="uid" class="ms-chip {{item.on ? 'on' : ''}} {{item.off ? 'off' : ''}}" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="tap">
-        <pl-av class="avatar sm ms-av" uid="{{item.av || item.uid}}" name="{{item.name}}" />
-        <text class="ms-n">{{item.name}}</text><text wx:if="{{item.g}}" class="gd ms-g">{{item.g}}</text>
+        <pl-av class="avatar sm ms-av" uid="{{item.av || item.uid}}" name="{{item.name}}" gender="{{item.g}}" />
+        <text class="ms-n">{{item.name}}</text>
         <text wx:if="{{item.tag}}" class="ms-tag">{{item.tag}}</text>
       </view>
     </view>
