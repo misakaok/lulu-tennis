@@ -73,7 +73,7 @@
       </view>
       <view class="nx-foot">
         <view wx:if="{{next.cal}}" class="btn-line mini nx-cal" hover-class="tap-on" data-from="next" catchtap="addCalendar">加到手机日历</view>
-        <text class="btn-line mini">查看场次 ›</text>
+        <text class="nx-go">查看场次 ›</text>
       </view>
     </view>
     <block wx:if="{{signed.length}}">
@@ -84,14 +84,14 @@
         </view>
         <view class="sg-when">
           <text class="sg-date">{{item.dateText}}</text>
-          <text class="sg-sep">·</text>
-          <text class="sg-time {{item.time ? 'num' : 'tbd'}}">{{item.time || '时间待定'}}</text>
+          <text class="sg-sep">{{'  ·  '}}</text>
+          <text class="sg-time {{item.time ? '' : 'tbd'}}">{{item.time || '时间待定'}}</text>
         </view>
         <view wx:if="{{item.place || item.court}}" class="sg-loc">{{item.place}}{{item.place && item.court ? ' · ' : ''}}{{item.court}}</view>
         <view wx:if="{{item.double && item.partner}}" class="sg-partner">和 {{item.partner}} 搭档</view>
         <view class="sg-foot">
           <view wx:if="{{item.cal}}" class="btn-line mini sg-cal" hover-class="tap-on" data-from="signed" data-i="{{index}}" catchtap="addCalendar">加到手机日历</view>
-          <text class="btn-line mini">查看活动 ›</text>
+          <text class="nx-go">查看活动 ›</text>
         </view>
       </view>
     </block>

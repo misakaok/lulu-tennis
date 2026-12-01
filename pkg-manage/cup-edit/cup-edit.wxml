@@ -30,7 +30,7 @@
       <!-- 紧凑单行排版：左边名次与分值，右边选人框与清除；双打一队两人右侧叠两行避免拥挤 -->
       <view class="ce-slots">
         <view wx:for="{{slots}}" wx:key="id" class="ce-slot">
-          <view class="ce-slot-h"><text class="ce-tier">{{item.label}}</text><text class="ce-dot">·</text><text class="ce-pts num">{{item.pts}} 分</text></view>
+          <view class="ce-slot-h"><text class="ce-tier">{{item.label}}</text><text class="ce-dot">·</text><text class="ce-pts">{{item.pts}} 分</text></view>
           <view class="ce-right">
             <view class="ce-cells {{size === 2 ? 'dbl' : ''}}">
               <view wx:for="{{item.cells}}" wx:key="j" wx:for-item="c" class="ce-cell">

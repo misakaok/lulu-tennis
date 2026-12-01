@@ -4,7 +4,7 @@
   <view wx:for="{{groups}}" wx:key="name" wx:for-item="g" class="group">
     <view class="g-head">
       <text class="g-name">{{g.name}}</text>
-      <text class="g-count num">已赛 {{g.done}} / {{g.total}} 场</text>
+      <text class="g-count">已赛 {{g.done}} / {{g.total}} 场</text>
     </view>
     <view class="t-row t-head">
       <text class="t-rank">#</text><text class="t-name">球员</text>

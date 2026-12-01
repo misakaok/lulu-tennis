@@ -65,7 +65,7 @@
     <view class="card-title row-t"><text>我和 TA 的交手</text><text wx:if="{{h2h.played}}" class="h2h-sum">{{h2h.played}} 场 · 我 {{h2h.win}} 胜 {{h2h.lose}} 负</text></view>
     <view wx:if="{{!h2h.total}}" class="muted">还没有交手过</view>
     <view wx:for="{{h2h.rows}}" wx:key="id" class="mr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
-      <view class="mr-top"><text class="mr-date">{{item.md}}</text><text class="mr-ev {{item.isEvent ? 'ev' : ''}}">{{item.event}}</text></view>
+      <view class="mr-top"><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.md}}</text><text class="mr-ev {{item.isEvent ? 'ev' : ''}}">{{item.event}}</text></view>
       <view class="mr-main">
         <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
         <view class="mr-r">
@@ -119,7 +119,7 @@
     <view class="card-title row-t"><text>近期比赛</text><text wx:if="{{total}}" class="more" bindtap="allHistory">全部 {{total}} 场 ›</text></view>
     <view wx:if="{{!recent.length}}" class="muted">还没有正式比赛记录</view>
     <view wx:for="{{recent}}" wx:key="id" class="mr ani-in" style="animation-delay:{{index * 50}}ms" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
-      <view class="mr-top"><text class="mr-date">{{item.md}}</text><text class="mr-ev {{item.isEvent ? 'ev' : ''}}">{{item.event}}</text></view>
+      <view class="mr-top"><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.md}}</text><text class="mr-ev {{item.isEvent ? 'ev' : ''}}">{{item.event}}</text></view>
       <view class="mr-main">
         <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
         <view class="mr-r">

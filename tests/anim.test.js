@@ -266,7 +266,8 @@ test('战绩页背景与记分牌（2026-11-25）：顶部淡紫柔幕、我的�
   // 比赛卡、组内对阵卡：背后的淡球场线已去掉（2026-11-29 用户看真机像没对齐的表格边框）；卡片不加入场动画
   assert.ok(!/mc-court|mc-mid|mc-arc/.test(xml + css), '战绩卡不再有球场暗纹');
   assert.ok(!/\.fx-card::after/.test(fs.readFileSync(path.join(__dirname, '..', 'components', 'draw-board', 'draw-board.wxss'), 'utf8')), '组内对阵卡不再有球场暗纹');
-  assert.ok(!/\.mc\.win-[ab]::before/.test(css) && /\.mc\.win-a \.mc-body::before, \.mc\.win-b \.mc-body::before \{[^}]*#C6C6E4, #9E9EC8/.test(css) && /rgba\(163, 163, 203, 0\.09\)/.test(rule('.mc.win-a')), '胜方一侧用内缩浅淡紫圆头短竖条 + 冷雾紫微光，不放荧光黄绿通长竖条');
+  // 2026-12-01 用户要求去掉胜方竖条（右边胜时像滚动条）和侧边微光：胜方只靠加粗、深色比分和黄绿小圆点
+  assert.ok(!/\.mc\.win-[ab]/.test(css), '战绩卡不再有胜方竖条和侧边微光');
   assert.ok(/class="mc win-\{\{item\.winner\}\}" data-id/.test(xml) && !/class="mc [^"]*ani-/.test(xml) && !/class="mc [^"]*"[^>]*hover-class="tap-on"/.test(xml));
   const cards = xml.slice(xml.indexOf('<view class="date">'));
   assert.ok(!/<image /.test(cards.slice(0, cards.indexOf('class="fabs"'))), '比赛卡里不放图片');
@@ -323,7 +324,7 @@ test('全局质感与对比度（2026-11-29）：.card 28rpx 单层淡阴影、.
   assert.strictEqual(mcRule.match(/box-shadow:\s*([^;]+);/)[1].trim(), '0 2rpx 8rpx rgba(84, 84, 146, 0.06)', '.mc 阴影和白卡一致');
   // .cap 全局小说明标签 + .cap.on-dark
   const capRule = css.match(/\n\.cap \{([^}]*)\}/)[1];
-  assert.ok(/font-size:\s*20rpx;/.test(capRule) && /letter-spacing:\s*0\.12em;/.test(capRule) && /font-weight:\s*600;/.test(capRule) && /color:\s*#74748F;/.test(capRule));
+  assert.ok(/font-size:\s*22rpx;/.test(capRule) && /letter-spacing:\s*0\.08em;/.test(capRule) && /font-weight:\s*600;/.test(capRule) && /color:\s*#74748F;/.test(capRule));
   assert.ok(/\.cap\.on-dark \{[^}]*color:\s*rgba\(255, 255, 255, 0\.74\);/.test(css));
   // 四处数据块说明文字均已应用 .cap
   assert.ok(/class="pc-lv-lbl cap on-dark"/.test(read('components/player-home/player-home.wxml')));
@@ -403,7 +404,7 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   const dbCss = read('components/draw-board/draw-board.wxss');
   assert.ok(/wx:if="\{\{g\.hasQ \|\| g\.hasSeed\}\}" class="g-legend"/.test(dbXml));
   assert.ok(/class="g-leg-bar"><\/view><text>进入下一轮<\/text>/.test(dbXml) && /class="g-seed g-leg-seed num">1<\/text><text>种子号<\/text>/.test(dbXml));
-  assert.ok(/\.g-legend \{[^}]*font-size:\s*20rpx;[^}]*color:\s*#74748F;/.test(dbCss));
+  assert.ok(/\.g-legend \{[^}]*font-size:\s*22rpx;[^}]*color:\s*#74748F;/.test(dbCss));
 });
 
 module.exports = T;

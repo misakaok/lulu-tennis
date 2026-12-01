@@ -72,7 +72,7 @@
             <view class="wk-top"><text class="wk-tag">{{item.tag}}</text><text class="wk-dr">建议补强 · {{item.drill}}</text></view>
             <view class="wk-bar"><view class="wk-fill" style="width:{{item.pct}}%"></view></view>
           </view>
-          <text class="wk-cnt num">{{item.count}} 次</text>
+          <text class="wk-cnt">{{item.count}} 次</text>
         </view>
       </view>
 
@@ -81,7 +81,7 @@
         <view wx:for="{{tr.recent}}" wx:key="id" class="tr-item" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="removeTrain">
           <text class="tri-d num">{{item.md}}</text>
           <view class="tri-m">
-            <view class="tri-t"><text class="tri-n">{{item.drillLabel}}</text><text class="tri-min num">{{item.minutes}} 分钟</text></view>
+            <view class="tri-t"><text class="tri-n">{{item.drillLabel}}</text><text class="tri-min">{{item.minutes}} 分钟</text></view>
             <view wx:if="{{item.weakTags.length}}" class="tri-tags"><text wx:for="{{item.weakTags}}" wx:key="*this" wx:for-item="wt" class="tri-tag">{{wt}}</text></view>
           </view>
           <text class="tri-st">{{item.stars}}</text>
@@ -164,7 +164,7 @@
       <view class="sh-sec">
         <view class="sh-l">训练时长（分钟）</view>
         <view class="sh-pills">
-          <view wx:for="{{durOpts}}" wx:key="*this" class="sh-pill num {{trForm.minutes === item ? 'on' : ''}}" hover-class="tap-on" data-k="minutes" data-v="{{item}}" bindtap="setTrField">{{item}} 分钟</view>
+          <view wx:for="{{durOpts}}" wx:key="*this" class="sh-pill {{trForm.minutes === item ? 'on' : ''}}" hover-class="tap-on" data-k="minutes" data-v="{{item}}" bindtap="setTrField">{{item}} 分钟</view>
         </view>
       </view>
       <view class="sh-sec">
@@ -190,19 +190,19 @@
       <view class="sh-sec">
         <view class="sh-l">年度正式比赛场次</view>
         <view class="sh-pills">
-          <view wx:for="{{goalMatchOpts}}" wx:key="*this" class="sh-pill num {{goalForm.matches === item ? 'on' : ''}}" hover-class="tap-on" data-k="matches" data-v="{{item}}" bindtap="setGoalField">{{item ? item + ' 场' : '暂不设'}}</view>
+          <view wx:for="{{goalMatchOpts}}" wx:key="*this" class="sh-pill {{goalForm.matches === item ? 'on' : ''}}" hover-class="tap-on" data-k="matches" data-v="{{item}}" bindtap="setGoalField">{{item ? item + ' 场' : '暂不设'}}</view>
         </view>
       </view>
       <view class="sh-sec">
         <view class="sh-l">年度训练时长</view>
         <view class="sh-pills">
-          <view wx:for="{{goalHourOpts}}" wx:key="*this" class="sh-pill num {{goalForm.hours === item ? 'on' : ''}}" hover-class="tap-on" data-k="hours" data-v="{{item}}" bindtap="setGoalField">{{item ? item + ' 小时' : '暂不设'}}</view>
+          <view wx:for="{{goalHourOpts}}" wx:key="*this" class="sh-pill {{goalForm.hours === item ? 'on' : ''}}" hover-class="tap-on" data-k="hours" data-v="{{item}}" bindtap="setGoalField">{{item ? item + ' 小时' : '暂不设'}}</view>
         </view>
       </view>
       <view class="sh-sec">
         <view class="sh-l">目标比赛等级</view>
         <view class="sh-pills">
-          <view wx:for="{{goalLevelOpts}}" wx:key="v" class="sh-pill num {{goalForm.level === item.v ? 'on' : ''}}" hover-class="tap-on" data-k="level" data-v="{{item.v}}" bindtap="setGoalField">{{item.t}}</view>
+          <view wx:for="{{goalLevelOpts}}" wx:key="v" class="sh-pill {{goalForm.level === item.v ? 'on' : ''}}" hover-class="tap-on" data-k="level" data-v="{{item.v}}" bindtap="setGoalField">{{item.t}}</view>
         </view>
       </view>
       <view class="btn-primary sh-ok" hover-class="tap-on" bindtap="saveGoal">保存目标</view>

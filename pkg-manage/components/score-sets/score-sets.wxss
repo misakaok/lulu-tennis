@@ -5,14 +5,14 @@
 .del-col { width: 48rpx; flex: none; text-align: right; }
 .del { color: #C5C5DA; font-size: 28rpx; padding: 10rpx; }
 .set { padding: 14rpx 0; }
-.set + .set { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
+.set + .set { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
 .set:last-child { padding-bottom: 0; } /* 卡片最后一行：下边距不叠在卡片内边距上（否则底部比顶部多出一截留白） */
 .stepper { flex: 1; display: flex; align-items: center; justify-content: center; }
 .st-btn {
   width: 64rpx; height: 64rpx; line-height: 60rpx; text-align: center; border-radius: 50%;
-  background: #F2F2F8; color: #3A3A52; font-size: 38rpx;
+  background: #EFEFF6; color: #2E2E4A; font-size: 38rpx;
 }
-.st-btn:active { background: #E3E3EF; }
+.st-btn:active { background: #E9E9F4; }
 .st-num { width: 70rpx; text-align: center; font-size: 46rpx; font-weight: 800; color: #BDBDCE; }
 .st-num.w { color: #4F4F7D; }
 
@@ -22,11 +22,11 @@
 .mtb-head .tb-title { flex: 1; }
 .mtb-box .set-name { padding-left: 20rpx; box-sizing: border-box; }
 .tb-title { font-size: 24rpx; color: #a86a00; font-weight: 600; padding: 0 20rpx 10rpx; }
-.tb-hint { font-size: 20rpx; color: #b89a5a; font-weight: 400; margin-left: 14rpx; }
+.tb-hint { font-size: 22rpx; color: #b89a5a; font-weight: 400; margin-left: 14rpx; }
 .tb-row { display: flex; align-items: center; }
 .tb-cell { flex: 1; display: flex; justify-content: center; }
 .tb-in {
   width: 140rpx; height: 72rpx; background: #fff; border: 2rpx solid #f1d58a; border-radius: 14rpx;
-  text-align: center; font-size: 34rpx; font-weight: 800; color: #7a4d00;
+  text-align: center; font-size: 34rpx; font-weight: 700; color: #7a4d00;
 }
 .add-set { margin-top: 16rpx; height: 76rpx; line-height: 76rpx; text-align: center; border: 2rpx dashed #D9D9EC; border-radius: 20rpx; color: #6E6EA3; font-size: 26rpx; }

@@ -1,7 +1,7 @@
-.hs { display: flex; margin-bottom: 22rpx; padding: 28rpx 0 24rpx; border-radius: 32rpx; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6); box-shadow: 0 12rpx 28rpx rgba(133, 133, 184, 0.3); }
+.hs { display: flex; margin-bottom: 22rpx; padding: 28rpx 0 24rpx; border-radius: 32rpx; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
 .hs-c { flex: 1; display: flex; flex-direction: column; align-items: center; }
 .hs-c + .hs-c { border-left: 1rpx solid rgba(255, 255, 255, 0.3); }
-.hs-n { font-size: 44rpx; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hs-n { font-size: 44rpx; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hs-n.win { color: #E3F28A; } /* 胜：网球黄绿的浅色，深底上看得清 */
 .hs-l { margin-top: 8rpx; font-size: 22rpx; opacity: 0.85; }
 .seg { margin-bottom: 14rpx; }
@@ -9,7 +9,7 @@
 .h-chips { display: flex; flex-wrap: wrap; align-items: center; }
 .h-chip {
   height: 52rpx; line-height: 52rpx; padding: 0 20rpx; margin-right: 10rpx; border-radius: 26rpx;
-  background: #E9E9F4; color: #5C5C84; font-size: 23rpx; font-weight: 600;
+  background: #E9E9F4; color: #5C5C76; font-size: 24rpx; font-weight: 600;
 }
 .h-chip.on { background: #8484B6; color: #fff; }
 .h-chip.on.w { background: #2f8a52; color: #fff; }
@@ -17,12 +17,12 @@
 .h-dp-wrap { flex: none; }
 .h-dp {
   height: 52rpx; line-height: 52rpx; padding: 0 20rpx; border-radius: 26rpx;
-  background: #E9E9F4; color: #5C5C84; font-size: 23rpx; font-weight: 600;
+  background: #E9E9F4; color: #5C5C76; font-size: 24rpx; font-weight: 600;
 }
 .h-dp.on { background: #8484B6; color: #fff; }
 .h-bar {
   display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 16rpx; padding: 10rpx 12rpx 10rpx 20rpx; border-radius: 18rpx; background: #EFEFF8;
+  margin-bottom: 16rpx; padding: 10rpx 12rpx 10rpx 20rpx; border-radius: 18rpx; background: #EFEFF6;
 }
 .h-bar-t { font-size: 22rpx; color: #4F4F7D; font-weight: 600; }
 .h-bar-rst { flex: none; margin-left: 16rpx; } /* 小号次要按钮（不用纯文字链接），不被左边文字挤小 */
@@ -35,32 +35,33 @@
 }
 .pg-btn {
   flex: none; height: 64rpx; line-height: 64rpx; padding: 0 26rpx; border-radius: 22rpx;
-  background: #EFEFF8; color: #58588A; font-size: 25rpx; font-weight: 700;
+  background: #EFEFF6; color: #5E5E96; font-size: 26rpx; font-weight: 700;
 }
 .pg-btn.off { opacity: 0.36; }
 .pg-mid { flex: 1; text-align: center; padding: 0 10rpx; }
-.pg-cur { display: inline-flex; align-items: center; font-size: 26rpx; font-weight: 800; color: #2E2E4A; }
-.pg-caret { margin-left: 6rpx; font-size: 19rpx; color: #8484B6; }
-.pg-tot { margin-top: 2rpx; font-size: 20rpx; color: #74748F; }
+.pg-cur { display: inline-flex; align-items: center; font-size: 26rpx; font-weight: 700; color: #2E2E4A; }
+.pg-caret { margin-left: 6rpx; font-size: 22rpx; color: #8484B6; }
+.pg-tot { margin-top: 2rpx; font-size: 22rpx; color: #74748F; }
 /* 每行三层：日期 + 名称 → 对手（左）和胜负、比分（右）同一行居中对齐 → 亮点标签 */
 .mr { padding: 20rpx 0; }
-.mr + .mr { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
+.mr + .mr { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */
+.mr:first-child { padding-top: 4rpx; } /* 列表第一行：上面已有卡片内边距，不再叠一层（原来顶部空得比底部多） */
 .mr:last-child { padding-bottom: 0; } /* 卡片最后一行：下边距不叠在卡片内边距上（否则底部比顶部多出一截留白） */
-.mr-top { display: flex; align-items: center; font-size: 21rpx; line-height: 1.4; color: #74748F; }
+.mr-top { display: flex; align-items: center; font-size: 22rpx; line-height: 1.4; color: #74748F; }
 .mr-main { display: flex; align-items: center; margin-top: 12rpx; }
 .mr-date { margin-right: 12rpx; }
 .mr-ev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-ev.ev { color: #6E6EA3; font-weight: 600; }
-.mr-opp { flex: 1; min-width: 0; font-size: 27rpx; line-height: 40rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-pt { font-size: 21rpx; color: #74748F; font-weight: 400; }
+.mr-opp { flex: 1; min-width: 0; font-size: 28rpx; line-height: 40rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-pt { font-size: 22rpx; color: #74748F; font-weight: 400; }
 .mr-r { flex: none; display: flex; align-items: center; margin-left: 16rpx; }
-.mr-res { height: 36rpx; line-height: 36rpx; min-width: 52rpx; box-sizing: border-box; text-align: center; font-size: 20rpx; font-weight: 800; border-radius: 8rpx; padding: 0 10rpx; white-space: nowrap; }
+.mr-res { height: 40rpx; line-height: 40rpx; min-width: 56rpx; box-sizing: border-box; text-align: center; font-size: 22rpx; font-weight: 600; border-radius: 10rpx; padding: 0 10rpx; white-space: nowrap; }
 .mr-res.w { background: #e7f6ec; color: #2f8a52; }
 .mr-res.l { background: #f6eeee; color: #b34d4d; }
-.mr-sc { margin-left: 12rpx; font-size: 26rpx; line-height: 36rpx; color: #4F4F7D; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mr-d { width: 28rpx; margin-left: 6rpx; text-align: center; font-size: 24rpx; line-height: 36rpx; color: #70708C; font-weight: 700; }
+.mr-sc { margin-left: 12rpx; font-size: 26rpx; line-height: 40rpx; color: #4F4F7D; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mr-d { width: 28rpx; margin-left: 6rpx; text-align: center; font-size: 24rpx; line-height: 40rpx; color: #70708C; font-weight: 600; }
 .mr-d.up { color: #2f8a52; }
 .mr-d.down { color: #b34d4d; }
 .mr-res.wo { background: #fff8e6; color: #b7791f; }
 .mr-tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; }
-.mr-tag { margin: 0 8rpx 4rpx 0; padding: 0 12rpx; font-size: 20rpx; }
+.mr-tag { margin: 0 8rpx 4rpx 0; padding: 0 12rpx; font-size: 22rpx; }

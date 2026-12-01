@@ -35,8 +35,7 @@
       <image class="medal-img ani-pop" style="animation-delay:{{item.rank === 1 ? 1040 : item.rank === 2 ? 800 : 580}}ms" src="/images/medal-{{item.rank}}.png" mode="aspectFit" />
       <view class="pod-av"><pl-av class="avatar big" uid="{{item.uid}}" name="{{item.name}}" /></view>
       <view class="pod-name">{{item.name}}</view>
-      <view wx:if="{{item.gender}}" class="pod-g">{{item.gender}}</view>
-      <view class="pod-rec">{{item.win}}胜 {{item.lose}}负</view>
+      <view class="pod-rec">{{item.win}} 胜 {{item.lose}} 负</view>
       <view class="pod-base ani-grow-y" style="animation-delay:{{item.rank === 1 ? 600 : item.rank === 2 ? 360 : 140}}ms">
         <text class="pod-rate num {{board ? 'sm' : ''}}">{{item.mainText}}</text>
         <text class="pod-lbl cap on-dark">{{item.mainLbl}}</text>
@@ -61,7 +60,7 @@
       </view>
       <view class="c-n"><text class="lv num">{{item.colText}}</text><text wx:if="{{item.provisional && !board}}" class="prov">定级中</text></view>
       <text class="c-n b num">{{item.win}}-{{item.lose}}</text>
-      <view class="c-n"><view class="rate-bar"><view class="rate-fill" style="width:{{item.rate}}%"></view></view><text class="rate-t num">{{item.rate}}%</text></view>
+      <view class="c-n"><text class="rate-t num">{{item.rate}}%</text><view class="rate-bar"><view class="rate-fill" style="width:{{item.rate}}%"></view></view></view>
     </view>
   </view>
 

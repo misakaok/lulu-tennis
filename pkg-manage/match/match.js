@@ -42,9 +42,12 @@ function boardOf(m, players) {
   let big = ['-', '-'], bigLbl = oc === 'walkover' ? '弃权' : '';
   if (sets.length === 1) { big = [sets[0].a, sets[0].b]; bigLbl = oc === 'retired' ? '中途退赛' : '局分'; }
   else if (sets.length) { big = [sets.filter((s) => s.aw).length, sets.filter((s) => s.bw).length]; bigLbl = oc === 'retired' ? '中途退赛' : '盘分'; }
+  const event = m.drawTitle ? `${m.drawTitle}${m.stage ? ' · ' + m.stage : ''}` : '';
+  // 活动名称里已经写了同一天（默认名称「11月25日 内部赛」）时，下面一行不再重复写日期
+  const ymd = /^\d{4}-(\d{2})-(\d{2})$/.exec(m.date || '');
   return {
     _id: m._id, date: m.date, winner: m.winner, drawId: m.drawId || '',
-    event: m.drawTitle ? `${m.drawTitle}${m.stage ? ' · ' + m.stage : ''}` : '',
+    event, dupDate: !!(ymd && event.indexOf(`${+ymd[1]}月${+ymd[2]}日`) >= 0),
     format: E.formatText(E.cfgOf(m)),
     a: side('a'), b: side('b'),
     sets, typeText: m.type === 'double' ? '双打' : '单打',

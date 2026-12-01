@@ -120,7 +120,7 @@
     </view>
     <view class="rk-lbl">本次打球时长（分钟）</view>
     <view class="rk-mins">
-      <view wx:for="{{['30','45','60','90','120']}}" wx:key="*this" class="rk-chip num {{rkMin === item ? 'on' : ''}}" data-m="{{item}}" bindtap="rkMinQuick">{{item}}分</view>
+      <view wx:for="{{['30','45','60','90','120']}}" wx:key="*this" class="rk-chip {{rkMin === item ? 'on' : ''}}" data-m="{{item}}" bindtap="rkMinQuick">{{item}}分</view>
     </view>
     <input class="rk-ipt num" type="number" maxlength="3" value="{{rkMin}}" placeholder="输入 1~600 分钟" bindinput="rkMinInput" />
     <view class="rk-acts">

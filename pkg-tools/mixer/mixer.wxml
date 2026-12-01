@@ -31,7 +31,7 @@
       </view>
       <view wx:if="{{all.length}}" class="chips">
         <view wx:for="{{all}}" wx:key="id" class="chip {{item.on ? 'on' : ''}}" hover-class="tap-on" data-id="{{item.id}}" bindtap="togglePlayer">
-          <text class="cn">{{item.name}}</text><text class="cl num">{{item.lvText}}</text>
+          <text class="cn">{{item.name}}</text><text class="cl">{{item.lvText}}</text>
         </view>
       </view>
       <view wx:else class="empty-s">点上面「4 人 / 6 人 / 8 人」可以直接按编号排班</view>
@@ -69,7 +69,7 @@
           <view wx:for="{{item.matches}}" wx:key="court" wx:for-item="m" class="mt">
             <view class="mt-top">
               <text wx:if="{{res.courts > 1}}" class="mt-ct">{{m.court}} 号场</text>
-              <text class="mt-lv num">均值 {{m.aLv}} vs {{m.bLv}} · 预期 {{m.shareA}}%:{{m.shareB}}%</text>
+              <text class="mt-lv">均值 {{m.aLv}} vs {{m.bLv}} · 预期 {{m.shareA}}%:{{m.shareB}}%</text>
               <text class="ui-tag {{m.tagCls}} mt-tag">{{m.tag}}</text>
             </view>
             <view class="mt-vs">
@@ -81,7 +81,7 @@
         </view>
         <view class="sum-hd">上场次数核对</view>
         <view class="sum-chips">
-          <view wx:for="{{res.summary}}" wx:key="id" class="sum-c">{{item.name}} <text class="num b">{{item.played}}轮</text></view>
+          <view wx:for="{{res.summary}}" wx:key="id" class="sum-c">{{item.name}} <text class="b">{{item.played}}轮</text></view>
         </view>
       </view>
       <view class="btn-primary" hover-class="tap-on" bindtap="copyPlan">复制排班表发到群里</view>
@@ -113,7 +113,7 @@
         </view>
         <view wx:if="{{all.length}}" class="chips">
           <view wx:for="{{all}}" wx:key="id" class="chip {{item.ldOn ? 'on' : ''}}" hover-class="tap-on" data-id="{{item.id}}" bindtap="toggleLdPlayer">
-            <text class="cn">{{item.name}}</text><text class="cl num">{{item.lvText}}</text>
+            <text class="cn">{{item.name}}</text><text class="cl">{{item.lvText}}</text>
           </view>
         </view>
         <view wx:else class="empty-s">点上面「8 人 / 12 人 / 16 人」可直接按编号开局</view>

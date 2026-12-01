@@ -439,9 +439,13 @@ Page({
     const person = (snapName, uid) => {
       const cur = uid && byUid[uid];
       const name = cur ? cur.name : snapName;
+      const shown = S.display(stats, name, cur || profOf[name], uid);
+      // 等级数字和「定级中 / 自评」分两层显示（数字大、说明小），不再整串加粗
+      const sp = shown.level.indexOf(' ');
       return Object.assign({
         name, uid: uid || '', initial: initialOf(name), color: colorOf(name),
-      }, S.display(stats, name, cur || profOf[name], uid));
+        lvNum: sp < 0 ? shown.level : shown.level.slice(0, sp), lvNote: sp < 0 ? '' : shown.level.slice(sp + 1),
+      }, shown);
     };
     const st = E.signupStatus(d, list);
     const capP = st.cap, wait = st.wait;

@@ -25,10 +25,14 @@ function matchRow(m, key, name, deltaOf, tagsOf) {
   const side = sideOf(m, key, name), o = side === 'a' ? 'b' : 'a';
   const myKeys = m[side + 'Keys'];
   const h = deltaOf[m._id];
+  const event = m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '日常比赛';
+  // 活动名称里已经写了同一天（默认名称「11月25日 内部赛」）时，行首不再重复写一遍日期
+  const ymd = /^\d{4}-(\d{2})-(\d{2})$/.exec(m.date || '');
+  const dupDate = !!(ymd && m.drawId && event.indexOf(`${+ymd[1]}月${+ymd[2]}日`) >= 0);
   return {
-    id: m._id, date: m.date || '', md: (m.date || '').slice(5),
+    id: m._id, date: m.date || '', md: (m.date || '').slice(5), dupDate,
     type: m.type === 'double' ? 'double' : 'single',
-    event: m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '日常比赛',
+    event,
     isEvent: !!m.drawId,
     opp: (m[o] || []).join(' / '),
     partner: (m[side] || []).filter((n, i) => (myKeys ? myKeys[i] !== key : n !== name)).join(' / '),
@@ -520,10 +524,10 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
 // 比赛列表右边三列对齐（2026-11-30 用户要求）：胜负标签统一用这一屏最宽的那个的宽度（「弃权胜」「对手退赛」比「胜」宽），
 //   比分列宽按这一屏最长的比分估（26rpx 粗体：数字和横线约 15rpx、括号约 9rpx、空格约 7rpx），短比分靠左写，箭头留固定宽度。
 function rowCols(rows, winText) {
-  let tag = 52, sc = 0;
+  let tag = 56, sc = 0; // 标签 22rpx 字：每字 22 + 左右内边距 20，最少 56
   (rows || []).forEach((r) => {
     const t = r.outcomeTag || winText || '胜';
-    tag = Math.max(tag, t.length * 20 + 20);
+    tag = Math.max(tag, t.length * 22 + 20);
     let w = 0;
     for (const ch of String(r.score || '')) w += /[()\[\]]/.test(ch) ? 9 : ch === ' ' ? 7 : 15;
     sc = Math.max(sc, w);

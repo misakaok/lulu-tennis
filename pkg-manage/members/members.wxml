@@ -88,7 +88,7 @@
           <view wx:for="{{opsReport.bySlot}}" wx:key="id" class="bk-row">
             <view class="bk-top">
               <text class="bk-l">{{item.label}}</text>
-              <text class="bk-r num">{{item.rate}}% · 成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text>
+              <text class="bk-r">{{item.rate}}% · 成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text>
             </view>
             <view class="bk-bar"><view class="bk-fill" style="width:{{item.rate}}%"></view></view>
           </view>
@@ -103,7 +103,7 @@
           <view wx:for="{{opsReport.byLevel}}" wx:key="id" class="bk-row">
             <view class="bk-top">
               <text class="bk-l">{{item.label}}</text>
-              <text class="bk-r num">{{item.rate}}% · 成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text>
+              <text class="bk-r">{{item.rate}}% · 成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text>
             </view>
             <view class="bk-bar"><view class="bk-fill lv" style="width:{{item.rate}}%"></view></view>
           </view>
@@ -134,8 +134,8 @@
               <view class="mr-s">最近出勤：{{item.lastDate || '暂无正式比赛'}} · {{item.tierText}}</view>
             </view>
             <view class="mr-r">
-              <text class="mr-v num">30天 {{item.m30}} 场</text>
-              <text class="mr-v2 num">90天 {{item.m90}} 场</text>
+              <text class="mr-v">30天 {{item.m30}} 场</text>
+              <text class="mr-v2">90天 {{item.m90}} 场</text>
             </view>
           </view>
         </view>

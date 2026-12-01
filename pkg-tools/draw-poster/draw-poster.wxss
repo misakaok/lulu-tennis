@@ -1,20 +1,20 @@
 .dp-page { padding: 24rpx 32rpx 64rpx; }
 
 .dp-err { text-align: center; padding: 64rpx 36rpx; }
-.dp-err-t { font-size: 27rpx; color: #5C5C76; line-height: 1.5; }
+.dp-err-t { font-size: 28rpx; color: #5C5C76; line-height: 1.5; }
 
 .dp-seg { margin-bottom: 18rpx; }
 
 .dp-bar { display: flex; margin-bottom: 18rpx; }
 .dp-btn { flex: 1; height: 80rpx; line-height: 80rpx; font-size: 28rpx; }
-.btn-line.dp-btn { line-height: 74rpx; margin-right: 18rpx; }
+.btn-line.dp-btn { margin-right: 18rpx; }
 
 .dp-hint { display: flex; align-items: baseline; justify-content: space-between; margin: 0 4rpx 14rpx; }
-.dp-h-t { flex: 1; min-width: 0; font-size: 24rpx; font-weight: 700; color: #4F4F7D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-h-t { flex: 1; min-width: 0; font-size: 24rpx; font-weight: 600; color: #4F4F7D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .dp-stage {
   position: relative; width: 686rpx; border-radius: 28rpx; overflow: hidden;
-  background: #ECECF6;
+  background: #E9E9F4;
   box-shadow: 0 8rpx 22rpx rgba(84, 84, 146, 0.12), 0 22rpx 46rpx rgba(84, 84, 146, 0.14);
 }
 /* 两块画布叠在一起：front 在上面显示，back 在下面画下一版（看不见）；卡片高度跟着 front，多出来的被卡片裁掉 */

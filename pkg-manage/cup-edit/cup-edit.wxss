@@ -4,7 +4,7 @@
 .ce-pick.ph { color: #74748F; }
 .ce-note { margin-top: 14rpx; font-size: 22rpx; color: #70708C; line-height: 1.6; }
 .ce-slot { display: flex; align-items: center; min-height: 88rpx; padding: 14rpx 0; box-sizing: border-box; }
-.ce-slot + .ce-slot { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间（见 tests/review-surface.test.js） */
+.ce-slot + .ce-slot { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间（见 tests/review-surface.test.js） */
 .ce-slot:last-child { padding-bottom: 0; } /* 最后一行不再多出下边距 */
 .ce-slot-h { flex: none; display: flex; align-items: baseline; margin-right: 16rpx; white-space: nowrap; }
 .ce-tier { font-size: 26rpx; font-weight: 700; color: #6E6EA3; }
@@ -19,17 +19,17 @@
 .ce-x { flex: none; width: 44rpx; height: 60rpx; line-height: 60rpx; text-align: center; margin-left: 4rpx; font-size: 22rpx; color: #74748F; }
 .ce-rm { flex: none; margin-left: 10rpx; }
 .ce-add { margin-top: 14rpx; }
-.ce-err { font-size: 25rpx; color: #b7791f; line-height: 1.6; }
+.ce-err { font-size: 26rpx; color: #b7791f; line-height: 1.6; }
 .ce-pv { display: flex; align-items: center; padding: 12rpx 0; font-size: 24rpx; color: #2E2E4A; }
-.ce-pv + .ce-pv { border-top: 1rpx solid #F2F2F8; } /* 分隔线只画在两行之间 */
+.ce-pv + .ce-pv { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间 */
 .ce-pv:last-child { padding-bottom: 0; }
 .ce-pv-h { color: #70708C; font-size: 22rpx; }
 .ce-pv-t { width: 120rpx; flex: none; color: #6E6EA3; font-weight: 700; }
 .ce-pv-h .ce-pv-t { color: #70708C; font-weight: 400; }
 .ce-pv-n { flex: 1; min-width: 0; }
-.ce-bn { font-size: 21rpx; color: #6E6EA3; }
+.ce-bn { font-size: 22rpx; color: #6E6EA3; }
 .ce-pv-v { min-width: 80rpx; padding-left: 8rpx; flex: none; text-align: right; white-space: nowrap; }
-.ce-pv-v.b { font-weight: 800; }
+.ce-pv-v.b { font-weight: 700; }
 .ce-acts { display: flex; margin: 24rpx 0 40rpx; }
 .ce-a { flex: 1; }
 .ce-a + .ce-a { margin-left: 20rpx; }

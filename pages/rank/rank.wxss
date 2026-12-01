@@ -1,4 +1,7 @@
-.top-seg { margin-bottom: 16rpx; }
+/* 第二行分段（全部 / 单打 / 双打）比上面的「水平排行 / LULU 积分」小一号，顶部不再像叠了三层同样重的控件 */
+.top-seg { margin-bottom: 16rpx; border-radius: 22rpx; }
+.top-seg .seg-item { padding: 10rpx 0; font-size: 24rpx; }
+.top-seg .seg-thumb { border-radius: 16rpx; }
 
 /* 领奖台「舞台卡」（2026-11-25）：白 → 极淡雾紫渐变 + 顶部极淡冷紫聚光（不放黄绿底光，免得第 1 名延迟入场前空白处露一团绿）；
    底部不留内边距，三个底座直接长在卡片底边上，不再飘在灰底上 */
@@ -21,10 +24,11 @@
 .r1 .medal-img { position: relative; z-index: 1; width: 76rpx; height: 76rpx; }
 .pod-av { position: relative; z-index: 0; display: inline-flex; align-items: center; justify-content: center; }
 .avatar.big { width: 100rpx; height: 100rpx; font-size: 40rpx; border: 5rpx solid #fff; box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, 0.1); }
-.r1 .avatar.big { width: 124rpx; height: 124rpx; font-size: 48rpx; box-shadow: 0 0 0 5rpx #C9E33A, 0 12rpx 28rpx rgba(110, 110, 163, 0.28); } /* 第 1 名：白内环（头像白边）+ 黄绿外环 */
+.r1 .avatar.big { width: 124rpx; height: 124rpx; font-size: 48rpx; box-shadow: 0 0 0 5rpx #C9E33A, 0 6rpx 18rpx rgba(110, 110, 163, 0.2); } /* 第 1 名：白内环（头像白边）+ 黄绿外环 */
 /* 名字长时换到第二行（最多两行，居中），不在第一行就截成省略号 */
-.pod-name { font-size: 28rpx; font-weight: 700; margin-top: 12rpx; max-width: 200rpx; text-align: center; line-height: 1.35; word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.pod-rec { font-size: 22rpx; color: #70708C; margin: 4rpx 0 12rpx; }
+.pod-name { font-size: 28rpx; font-weight: 600; margin-top: 12rpx; max-width: 200rpx; text-align: center; line-height: 1.35; word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* 只写战绩（「3 胜 1 负」）；领奖台不显示性别（下面的榜单有，2026-12-01 用户看真机嫌字太多）；和底座之间多留一点，不挤在一起 */
+.pod-rec { font-size: 24rpx; color: #70708C; margin: 6rpx 0 22rpx; }
 .pod-base {
   position: relative; overflow: hidden;
   width: 100%; border-radius: 20rpx 20rpx 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -45,41 +49,41 @@
 .podium.few .pod-base { height: 120rpx; }
 
 .table { padding: 10rpx 24rpx; overflow: hidden; } /* 「我」那一行的底色铺满到卡片边上：按卡片圆角裁掉，不露出直角 */
-.tr { display: flex; align-items: center; min-height: 92rpx; border-top: 1rpx solid #F2F2F8; font-size: 26rpx; }
+.tr { display: flex; align-items: center; min-height: 92rpx; border-top: 1rpx solid #EFEFF6; font-size: 28rpx; }
 .th { min-height: 64rpx; border-top: 0; color: #70708C; font-size: 22rpx; }
-.c-rank { width: 50rpx; color: #70708C; font-weight: 700; }
+.c-rank { width: 50rpx; color: #70708C; font-weight: 600; }
 .c-rank.gold { color: #d79b00; }
 .c-name { flex: 1; display: flex; align-items: center; overflow: hidden; }
 .c-name .avatar { margin-right: 14rpx; }
 /* 名字长时换到第二行（最多两行），性别、「我」标签跟在名字后面一起折行 */
 /* 名字 + 性别 / 「我」标签：不用 -webkit-line-clamp。标签是 inline-block，iOS 上和行数截断一起用会算错行高，
    标签换到第二行时后面多出一个「…」（2026-11-25 用户看到）。昵称最多 10 个字，最多折成两行，不用截断 */
-.nm { flex: 1; min-width: 0; margin: 10rpx 0; font-weight: 600; line-height: 1.4; word-break: break-all; } /* 上下留一点：名字折成多行把这一行撑高时不贴分隔线 */
+.nm { flex: 1; min-width: 0; margin: 10rpx 0; font-weight: 500; line-height: 1.4; word-break: break-all; } /* 上下留一点：名字折成多行把这一行撑高时不贴分隔线 */
 .c-n { width: 120rpx; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .th .c-n { display: block; }
-.b { font-weight: 700; }
-.rate-bar { width: 80rpx; height: 8rpx; border-radius: 4rpx; background: #EFEFF6; overflow: hidden; }
-.rate-fill { height: 100%; background: #A3A3CB; border-radius: 4rpx; }
-.rate-t { font-size: 22rpx; color: #5C5C76; margin-top: 6rpx; }
+.b { font-weight: 600; }
+/* 胜率：数字在上（和左边几列的数字在同一条线上）、细条在下 */
+.rate-bar { width: 80rpx; height: 6rpx; margin-top: 6rpx; border-radius: 3rpx; background: #E9E9F4; overflow: hidden; }
+.rate-fill { height: 100%; background: #A3A3CB; border-radius: 3rpx; }
+.rate-t { font-size: 28rpx; color: #2E2E4A; }
 .foot { text-align: center; color: #74748F; font-size: 22rpx; margin-top: 20rpx; }
-.more-bar { margin-top: 16rpx; padding: 20rpx 0; border-radius: 20rpx; background: #fff; border: 1rpx solid #E5E5F3; text-align: center; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
+.more-bar { margin-top: 16rpx; padding: 20rpx 0; border-radius: 20rpx; background: rgba(132, 132, 200, 0.16); text-align: center; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 
-.lv { font-weight: 800; color: #4f4f7d; font-size: 28rpx; }
-.prov { font-size: 18rpx; color: #74748F; margin-top: 2rpx; }
-.tr.me { background: #f6f6fb; margin: 0 -24rpx; padding: 0 24rpx; }
+.lv { font-weight: 700; color: #4F4F7D; font-size: 30rpx; }
+.prov { font-size: 22rpx; color: #74748F; margin-top: 2rpx; }
+.tr.me { background: #F6F6FB; margin: 0 -24rpx; padding: 0 24rpx; }
 /* 「我」在最后一行：底色一直铺到卡片底边，不在下面留一条白边（2026-11-25 用户看到右下、左下角显示异常） */
 .tr.me:last-child { min-height: 102rpx; margin-bottom: -10rpx; padding-bottom: 10rpx; box-sizing: border-box; }
-.me-tag { display: inline-block; vertical-align: middle; line-height: 1.5; font-weight: 400; font-size: 18rpx; background: #a3a3cb; color: #fff; border-radius: 8rpx; padding: 0 8rpx; }
+.me-tag { display: inline-block; vertical-align: middle; line-height: 1.45; font-weight: 600; font-size: 22rpx; background: #A3A3CB; color: #fff; border-radius: 10rpx; padding: 0 10rpx; }
 
 
-/* 性别（个人资料里填了才显示） */
-.g-tag { display: inline-block; vertical-align: middle; line-height: 1.5; font-weight: 400; font-size: 18rpx; color: #6E6EA3; background: #F1F1F8; border-radius: 8rpx; padding: 0 8rpx; }
-.pod-g { font-size: 20rpx; color: #6E6EA3; margin-top: 2rpx; }
+/* 性别（个人资料里填了才显示）：和全站名字旁边一样写淡色小字（.gd 同色），不套框 */
+.g-tag { display: inline; font-weight: 400; font-size: 22rpx; color: #8E8EB8; }
 
 .pod-rate.sm { font-size: 32rpx; }
 
 /* 本人没开启公开展示的提示条 */
-.hide-note { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24rpx; padding: 20rpx 24rpx; border-radius: 20rpx; background: #fff; border: 1rpx solid #A3A3CB; font-size: 24rpx; color: #6E6EA3; }
+.hide-note { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24rpx; padding: 20rpx 24rpx; border-radius: 20rpx; background: #EFEFF6; font-size: 26rpx; color: #5E5E96; }
 .hn-t { flex: 1; margin-right: 16rpx; }
 .hn-b { flex: none; padding: 6rpx 22rpx; border-radius: 999rpx; background: #A3A3CB; color: #fff; font-weight: 600; }
 
@@ -90,14 +94,14 @@
 .flt-row { display: flex; margin: 0 0 18rpx; }
 .flt-btn { display: flex; align-items: center; height: 60rpx; padding: 0 22rpx; border-radius: 30rpx; background: #E9E9F4; font-size: 24rpx; }
 .flt-k { color: #74748F; margin-right: 12rpx; }
-.flt-v { color: #3A3A5E; font-weight: 600; }
+.flt-v { color: #2E2E4A; font-weight: 600; }
 .flt-ar { margin-left: 10rpx; color: #A5A5BA; }
 /* 筛选弹层：和 components/member-sheet 同一套底部弹层样式；面板也拦住滑动，背后的榜单不跟着滚 */
 .fs-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }
 .fs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 32rpx 40rpx; } /* tab 页底部有标签栏挡着安全区，不再加 safe-area 留白 */
-.fs-t { font-size: 32rpx; font-weight: 800; color: #2E2E4A; }
+.fs-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
 .fs-k { margin: 28rpx 0 12rpx; font-size: 24rpx; color: #74748F; }
 .fs-chips { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }
-.fs-chip { margin: 8rpx; padding: 12rpx 28rpx; border-radius: 34rpx; background: #F2F2F8; font-size: 26rpx; color: #3A3A52; transition: background-color 0.2s ease, color 0.2s ease; }
+.fs-chip { margin: 8rpx; padding: 12rpx 28rpx; border-radius: 34rpx; background: #EFEFF6; font-size: 26rpx; color: #2E2E4A; transition: background-color 0.2s ease, color 0.2s ease; }
 .fs-chip.on { background: #6E6EA3; color: #fff; font-weight: 600; }
 .fs-done { margin-top: 36rpx; }

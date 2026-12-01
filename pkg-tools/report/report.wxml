@@ -127,12 +127,12 @@
         <view wx:if="{{view.clutch.single.played}}" class="cl-row">
           <text class="cl-k">单打</text>
           <view class="cl-bar"><view class="cl-fill" style="width:{{view.clutch.single.rate}}%"></view></view>
-          <text class="cl-v num">{{view.clutch.single.rate}}% · {{view.clutch.single.win}} 胜 {{view.clutch.single.lose}} 负</text>
+          <text class="cl-v">{{view.clutch.single.rate}}% · {{view.clutch.single.win}} 胜 {{view.clutch.single.lose}} 负</text>
         </view>
         <view wx:if="{{view.clutch.double.played}}" class="cl-row">
           <text class="cl-k">双打</text>
           <view class="cl-bar"><view class="cl-fill cl-dbl" style="width:{{view.clutch.double.rate}}%"></view></view>
-          <text class="cl-v num">{{view.clutch.double.rate}}% · {{view.clutch.double.win}} 胜 {{view.clutch.double.lose}} 负</text>
+          <text class="cl-v">{{view.clutch.double.rate}}% · {{view.clutch.double.win}} 胜 {{view.clutch.double.lose}} 负</text>
         </view>
       </view>
       <view wx:if="{{!hasClutchMetrics}}" class="cl-none-bar">

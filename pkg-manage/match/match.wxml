@@ -10,7 +10,7 @@
       <image class="bg-img" src="/pkg-manage/images/bg-score.jpg" mode="aspectFill" />
       <view class="hero-top">
         <view class="hero-tag" bindtap="openEvent">{{m.event || '日常比赛'}}{{m.event ? ' ›' : ''}}</view>
-        <view class="hero-meta">{{m.date}} · {{m.typeText}} · {{m.format}}</view>
+        <view class="hero-meta">{{m.dupDate ? '' : m.date + ' · '}}{{m.typeText}} · {{m.format}}</view>
         <view wx:if="{{tags.length}}" class="hero-tags"><text wx:for="{{tags}}" wx:key="k" class="hero-hl {{item.k}}">{{item.t}}</text></view>
       </view>
       <view class="hero-main">
