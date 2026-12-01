@@ -75,14 +75,11 @@ Page({
       r: { no: r.no, brand: r.brand, model: r.model, title: K.racketTitle(r), name: K.racketName(r), status: K.STATUS[r.status], retired: r.status === 'retired', bought: r.bought, tags: r.tags || [] },
       s: { stringCount: s.stringCount, maintCount: s.maintCount, last: s.lastString, cost: s.cost ? money(s.cost) : '', reminders, hasRemind: Object.keys(r.remind || {}).length > 0 },
       p: playView(r, s),
+      shown: this.filtered(this.data.filter), // 和上面一起设：分开设时中间一帧 shown 还是空的，有记录的球拍会先闪一下「还没有记录」
     });
-    this.apply();
   },
-  setFilter(e) { this.setData({ filter: e.currentTarget.dataset.v }); this.apply(); },
-  apply() {
-    const f = this.data.filter;
-    this.setData({ shown: (this.rows || []).filter((x) => f === 'all' || x.kind === f) });
-  },
+  filtered(f) { return (this.rows || []).filter((x) => f === 'all' || x.kind === f); },
+  setFilter(e) { const f = e.currentTarget.dataset.v; this.setData({ filter: f, shown: this.filtered(f) }); },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },
 
   addString() { wx.navigateTo({ url: `/pkg-tools/racket-log/racket-log?racket=${encodeURIComponent(this.data.id)}&kind=string` }); },

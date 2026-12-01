@@ -647,7 +647,7 @@ Page({
       wx.showToast(res && res.waiting ? { title: '名额已满，已排进候补', icon: 'none' } : { title: '报名成功', icon: 'success' });
       const toastAt = Date.now();
       await this.loadSignups(this.d, this.allMatches);
-      // 还没有照片的：等提示消失后问一次要不要加照片（每 30 天最多一次、一共 3 次；不在启动时弹）
+      // 还没有照片的：等提示消失后问一次要不要加照片（每 7 天最多一次、一共 6 次，见 utils/photo-nudge.js；不在启动时弹）
       if (Nudge.due(me)) {
         setTimeout(() => {
           if (this.gone) return;

@@ -267,7 +267,7 @@ Page({
       } else if (wasNew && this.data.shown && !this.data.hasPhoto) {
         // 第一次建资料、开了公开展示、没选照片：轻轻问一次要不要加照片（2026-12-01 用户要求；不强制，「以后再说」照常往下走）。
         // 只在第一次建资料时问，不存本机记录；没开公开展示的不问（传了别人也看不到）
-        Nudge.mark(savedP && savedP._openid); // 和报名成功后的提醒共用次数：刚问过，30 天内报名不再问
+        Nudge.mark(savedP && savedP._openid); // 和报名成功后的提醒共用次数：刚问过，7 天内报名不再问
         askPhoto = await new Promise((done) => wx.showModal({ title: '资料已保存', content: '加一张照片，球友在报名名单、对阵表里更容易认出你。以后也可以在这里添加。', confirmText: '添加照片', cancelText: '以后再说', success: (x) => done(!!(x && x.confirm)), fail: () => done(false) }));
       } else wx.showToast({ title: '已保存', icon: 'success' });
       // 选了「添加照片」：留在资料页选照片（选好直接上传，之后照常点「保存修改」/ 返回），不跳走

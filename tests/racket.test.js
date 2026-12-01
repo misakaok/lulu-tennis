@@ -498,6 +498,27 @@ test('球拍详情：本机记着的球拍列表里有这支拍就直接画出�
   assert.deepStrictEqual([r.data.loading, r.data.error], [false, '网络异常']);
 });
 
+test('球拍详情：时间线和球拍信息同一次画出来，有记录的球拍不会先闪一下「还没有穿线和维护记录」；切换筛选同一次更新', async () => {
+  const k = rackKit({ store: { my_openid: 'alice' } });
+  const L1 = { id: 'l1', racketId: 'r1', kind: 'maint', date: '2026-11-01', item: 'overgrip', cost: 15 };
+  k.store[k.API.KEY] = { uid: 'alice', rackets: [R1, R2], logs: [L1] };
+  k.state.reply = { rackets: [R1, R2], logs: [L1] };
+  const p = k.page('pkg-tools/racket-view/racket-view.js');
+  const frames = [];
+  const set = p.setData.bind(p);
+  p.setData = (patch, cb) => { set(patch, cb); frames.push({ r: !!p.data.r, loading: p.data.loading, shown: p.data.shown.length }); };
+  p.onLoad({ id: 'r1' });
+  p.onShow();
+  await tickR();
+  const bad = frames.filter((x) => x.r && !x.loading && x.shown === 0);
+  assert.deepStrictEqual(bad, [], '画出球拍的每一帧时间线都已经有记录');
+  const n = frames.length;
+  p.setFilter({ currentTarget: { dataset: { v: 'string' } } });
+  assert.deepStrictEqual([frames.length - n, p.data.filter, p.data.shown.length], [1, 'string', 0], '切到「穿线」一次更新');
+  p.setFilter({ currentTarget: { dataset: { v: 'maint' } } });
+  assert.strictEqual(p.data.shown.length, 1);
+});
+
 test('球拍页顶部卡片：一支球拍都没有时不显示底部那行（和下面「还没有球拍」重复）；有球拍才显示上次穿线 / 到期提醒', () => {
   const fs = require('fs'), path = require('path');
   const xml = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxml'), 'utf8');
