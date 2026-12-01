@@ -76,6 +76,16 @@ function ownSrc(uid, name) {
   if (!mine) return '';
   return (uid ? uid === mine.uid : !!name && name === mine.name) ? mine.src : '';
 }
+// 本人有没有照片：已公开的（按最新照片名单）、检测中的新照片（内存里，或本机记着、重启后还没查到结果的）都算。
+// 只用来决定「我的」页要不要提示添加照片（不确定时当作有，宁可少提示）
+function hasOwnPhoto(uid) {
+  if (!uid) return true;
+  seed();
+  if (byUid[uid] || (mine && mine.uid === uid)) return true;
+  let flag = null;
+  try { flag = wx.getStorageSync(MINE_KEY) || null; } catch (e) {}
+  return !!(flag && flag.uid === uid && Date.now() - (flag.at || 0) <= MINE_DAYS * 86400000);
+}
 // 启动后第一次显示头像时：本机记着有照片在检测，就查一次 myPhoto（本人专用链接，30 分钟）
 async function syncMine(force) {
   if (synced && !force) return;
@@ -274,4 +284,4 @@ async function upload(filePath, uid) {
   return Object.assign({}, r, { fileID: r.pending || fileID });
 }
 
-module.exports = { SIZE, clear, setPlayers, fileOf, peek, resolve, full, invalidate, subs, pick, toSquare, upload, setMine, ownSrc, syncMine, applyMine };
+module.exports = { SIZE, clear, setPlayers, fileOf, hasOwnPhoto, peek, resolve, full, invalidate, subs, pick, toSquare, upload, setMine, ownSrc, syncMine, applyMine };

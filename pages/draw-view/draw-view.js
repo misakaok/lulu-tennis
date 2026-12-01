@@ -13,6 +13,7 @@ const COVER_DELAY_MS = 800; // 进页面后等一会儿再画封面；这期间�
 const S = require('../../utils/stats');
 const SP = require('../../utils/sign-picks');
 const haptic = require('../../utils/haptic');
+const Nudge = require('../../utils/photo-nudge'); // 报名成功后提醒加照片（只提醒、有次数限制）
 const { colorOf, initialOf } = require('../../utils/rules');
 
 const NO_PARTNER = '暂时没有搭档（由发起人配对）';
@@ -640,7 +641,15 @@ Page({
       const res = await db.signUp(this.id, partner);
       haptic.medium();
       wx.showToast(res && res.waiting ? { title: '名额已满，已排进候补', icon: 'none' } : { title: '报名成功', icon: 'success' });
+      const toastAt = Date.now();
       await this.loadSignups(this.d, this.allMatches);
+      // 还没有照片的：等提示消失后问一次要不要加照片（每 30 天最多一次、一共 3 次；不在启动时弹）
+      if (Nudge.due(me)) {
+        setTimeout(() => {
+          if (this.gone) return;
+          Nudge.ask(me).then((go) => { if (go && !this.gone) wx.navigateTo({ url: '/pkg-manage/profile/profile?from=photo' }); });
+        }, Math.max(0, 1600 - (Date.now() - toastAt)));
+      }
     } catch (e) {
       console.error(e);
       wx.showModal({ title: '报名失败', content: e.message || '请稍后再试', showCancel: false });

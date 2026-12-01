@@ -67,6 +67,8 @@
 .pc-self .b { font-size: 30rpx; font-weight: 900; margin-left: 6rpx; }
 .pc-self .b.none { font-size: 24rpx; font-weight: 600; opacity: 0.85; }
 .foot-note { text-align: center; font-size: 21rpx; color: #74748F; margin: -12rpx 0 20rpx; }
+/* 本人还没有照片：卡片下方一行淡紫小字，点了去资料页 */
+.photo-ask { text-align: center; font-size: 23rpx; font-weight: 500; color: #6E6EA3; margin: -12rpx auto 20rpx; padding: 6rpx 24rpx; width: fit-content; border-radius: 24rpx; }
 /* 近期比赛 */
 .row-t { display: flex; justify-content: space-between; align-items: center; }
 .more { font-size: 24rpx; color: #6E6EA3; font-weight: 500; }

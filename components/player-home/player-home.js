@@ -6,6 +6,7 @@ const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const RT = require('../../utils/rating');
 const Anim = require('../../utils/anim');
+const P = require('../../utils/photo');
 
 const RECENT = 5;
 
@@ -18,6 +19,7 @@ Component({
   data: {
     loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null,
     report: null, // 球风与年度数据二级页入口摘要
+    askPhoto: false, // 本人还没有照片：卡片下方提示添加
     simOpen: false, simGames: 6, simPresets: [], simIdx: 2, simRes: null, // 别人的主页：「如果和 TA 打一场」水平分模拟
   },
   lifetimes: { attached() { if (this.data.uid) this.load(); }, detached() { Anim.stop(this); } },
@@ -50,7 +52,11 @@ Component({
     render(profiles, players, matches, uid) {
       // 数据和上次一样（切换 tab、从子页面返回）就不重算、不重新渲染：比较引用，不把全部数据序列化一遍
       const src = this.srcRef, myId = this.myId || '';
-      if (src && src.pf === profiles && src.p === players && src.m === matches && src.uid === uid && src.me === myId) return;
+      if (src && src.pf === profiles && src.p === players && src.m === matches && src.uid === uid && src.me === myId) {
+        const ask = this.photoAsk(profiles, uid, this.view); // 刚从资料页传完照片回来：数据没变也要收起提示
+        if (ask !== this.data.askPhoto) this.setData({ askPhoto: ask });
+        return;
+      }
       this.srcRef = { pf: profiles, p: players, m: matches, uid, me: myId };
       const v = PV.playerView(profiles, players, matches, uid);
       const tagsOf = v.tagsOf; delete v.tagsOf; // 全部比赛的亮点标签：只用来算交手记录，不放进 setData
@@ -82,11 +88,20 @@ Component({
         };
       }
       const form = (v.rows || []).filter((r) => r.outcome === 'normal').slice(0, RECENT).map((r, i) => ({ i, w: r.win }));
+      const isSelf = !!this.myId && this.myId === uid;
+      const askPhoto = this.photoAsk(profiles, uid, v);
       this.setData(Object.assign({
         h2h: me && v.profile ? PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf) : null,
-        view: shown, report, isSelf: !!this.myId && this.myId === uid,
+        view: shown, report, isSelf, askPhoto,
         recent: v.rows.slice(0, RECENT), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
       }, simPatch, Anim.roll(this, nums)));
+    },
+
+    // 本人开了公开展示、还没有照片（检测中的也算有）：卡片下方一行淡色提示，点了去资料页加照片（2026-12-01 用户要求，不弹窗、不挡操作）。
+    // 没开公开展示的不提示：传了别人也看不到
+    photoAsk(profiles, uid, v) {
+      if (!this.myId || this.myId !== uid || !v || !v.profile || !v.profile.shown) return false;
+      return !(profiles && profiles[uid] && profiles[uid].photo) && !P.hasOwnPhoto(uid);
     },
 
     buildSim(setGames, idx) {

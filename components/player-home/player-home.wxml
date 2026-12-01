@@ -57,6 +57,7 @@
 
 <block wx:if="{{view.profile}}">
   <view wx:if="{{view.ambiguous}}" class="foot-note">这个昵称和其他账号重复，统计暂不可用</view>
+  <view wx:if="{{askPhoto}}" class="photo-ask" hover-class="tap-on" bindtap="edit">添加照片，让球友认出你 ›</view>
   <view wx:if="{{isSelf && !view.profile.shown}}" class="foot-note">没有开启公开展示：排行榜里不显示你，排名显示「未公开」，可以在「编辑资料」里开启</view>
 
   <!-- 我和 TA 的交手记录（只在别人的主页显示） -->

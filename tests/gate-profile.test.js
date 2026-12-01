@@ -40,7 +40,7 @@ function wxStub(store, nav, modal) {
       if (modal.cancel && modal.cancel.includes(o.title)) { (o.complete || o.success || (() => {}))({ confirm: false, cancel: true }); return; }
       (o.complete || o.success || (() => {}))({ confirm: true });
     },
-    showLoading() {}, hideLoading() {},
+    showLoading() {}, hideLoading() {}, showActionSheet() {},
     getAccountInfoSync: () => ({ miniProgram: { envVersion: 'release' } }),
   };
 }
@@ -254,6 +254,101 @@ test('资料页：未勾选公开展示时卡片和勾选框有淡紫描边提�
   const css = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.wxss'), 'utf8');
   assert.ok(xml.indexOf(`<view class="card consent {{shown ? '' : 'cs-off'}}">`) >= 0);
   assert.ok(/\.consent\.cs-off \{[^}]*border/.test(css) && /\.cs-off \.cbox \{[^}]*border-color/.test(css));
+});
+
+test('资料页：第一次建资料、开了公开展示、没选照片，保存后轻轻问一次要不要加照片；不开展示、已有资料、带了照片都不问', async () => {
+  const run = async (consent, addNow, existing) => {
+    const saved = [], nav = [], modal = { titles: [], consent, cancel: addNow ? [] : ['资料已保存'] };
+    const p = profile({}, nav, saved, modal, existing);
+    let sheet = 0;
+    p.photoMenu = () => { sheet++; };
+    p.onLoad({});
+    await tick();
+    p.pickGender({ currentTarget: { dataset: { v: 'f' } } });
+    await p.save();
+    await tick(650);
+    return { saved, nav, titles: modal.titles, sheet };
+  };
+  const later = await run(true, false);
+  assert.ok(later.titles.includes('资料已保存'), '开了展示、没照片：问一次');
+  assert.deepStrictEqual([later.saved.length, later.sheet, later.nav], [1, 0, ['tab:/pages/me/me']], '「以后再说」：照常保存、照常返回');
+  const now = await run(true, true);
+  assert.deepStrictEqual([now.saved.length, now.sheet, now.nav], [1, 1, []], '「添加照片」：资料照常保存，留在资料页打开选照片');
+  const off = await run(false, true);
+  assert.ok(!off.titles.includes('资料已保存'), '没开公开展示：不问（传了别人也看不到）');
+  assert.deepStrictEqual(off.nav, ['tab:/pages/me/me']);
+  const old = await run(true, true, { name: '小林', gender: 'f', shown: true, shownVer: 2 });
+  assert.ok(!old.titles.includes('资料已保存'), '老成员改资料：不问');
+  const src = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.js'), 'utf8');
+  assert.ok(/confirmText: '添加照片', cancelText: '以后再说'/.test(src));
+});
+
+test('「我的」球员卡：本人开了公开展示、没有照片（检测中的也算有）才显示「添加照片」提示；看别人、没开展示都不显示', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.js'), 'utf8');
+  const xml = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
+  assert.ok(/wx:if="\{\{askPhoto\}\}"[^>]*bindtap="edit">添加照片，让球友认出你 ›</.test(xml));
+  let has = false;
+  const P = { hasOwnPhoto: () => has };
+  let def;
+  vm.runInNewContext(src, {
+    require: (id) => (id === '../../utils/photo' ? P : {}), Component: (d) => { def = d; }, console,
+  });
+  const ask = (myId, uid, profiles, v) => def.methods.photoAsk.call({ myId }, profiles, uid, v);
+  const me = { profile: { shown: true } };
+  assert.strictEqual(ask('a', 'a', { a: {} }, me), true, '本人、开了展示、没照片');
+  assert.strictEqual(ask('a', 'a', { a: { photo: 'cloud://x' } }, me), false, '已有照片');
+  has = true;
+  assert.strictEqual(ask('a', 'a', { a: {} }, me), false, '有照片在检测');
+  has = false;
+  assert.strictEqual(ask('a', 'b', { b: {} }, me), false, '别人的主页');
+  assert.strictEqual(ask('a', 'a', { a: {} }, { profile: { shown: false } }), false, '没开公开展示');
+  assert.strictEqual(ask('', 'a', { a: {} }, me), false, '还不知道是不是本人');
+});
+
+test('报名成功后提醒加照片：只问开了展示、没有照片的本人；每 7 天最多一次、一共 6 次；传过照片再也不问；资料页的询问也算一次；不在启动时弹', async () => {
+  const filename = path.resolve(__dirname, '../utils/photo-nudge.js');
+  const store = {}, titles = [];
+  let own = false;
+  const w = {
+    getStorageSync: (k) => store[k] || '', setStorageSync: (k, v) => { store[k] = plain(v); },
+    showModal(o) { titles.push(o.title); assert.deepStrictEqual([o.confirmText, o.cancelText], ['添加照片', '以后再说']); o.success({ confirm: true }); },
+  };
+  const mod = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+    module: mod, exports: mod.exports, wx: w,
+    require: (id) => (id === './photo' ? { hasOwnPhoto: () => own } : createRequire(filename)(id)),
+  });
+  const N = mod.exports, DAY = 86400000, T0 = 1e12;
+  const me = { _openid: 'a', shown: true };
+  assert.strictEqual(N.due({ _openid: 'a', shown: false }, T0), false, '没开公开展示：不问');
+  assert.strictEqual(await N.ask(me, T0), true, '第一次：问，选「添加照片」');
+  assert.strictEqual(await N.ask(me, T0 + 6 * DAY), false, '7 天内不再问');
+  for (let i = 1; i < 6; i++) assert.strictEqual(await N.ask(me, T0 + i * 7 * DAY), true, `第 ${i + 1} 次`);
+  assert.strictEqual(await N.ask(me, T0 + 400 * DAY), false, '一共最多 6 次');
+  assert.strictEqual(titles.length, 6);
+
+  // 传过照片：再也不问（之后删了照片也不问）
+  assert.strictEqual(N.due({ _openid: 'b', shown: true }, T0), true, '换账号：重新计数');
+  assert.strictEqual(N.due({ _openid: 'b', shown: true, photo: 'cloud://x' }, T0), false, '看到有照片');
+  assert.strictEqual(N.due({ _openid: 'b', shown: true }, T0 + 100 * DAY), false, '删了照片也不再问');
+  assert.strictEqual(N.due({ _openid: 'c', shown: true }, T0), true);
+  own = true; assert.strictEqual(N.due({ _openid: 'c', shown: true }, T0), false, '照片在检测'); own = false;
+  assert.strictEqual(N.due({ _openid: 'c', shown: true }, T0 + 100 * DAY), false, '检测中也算传过');
+  N.done('d');
+  assert.strictEqual(N.due({ _openid: 'd', shown: true }, T0), false, '资料页上传成功：再也不问');
+
+  N.mark('e', T0);
+  assert.strictEqual(N.due({ _openid: 'e', shown: true }, T0 + DAY), false, '资料页刚问过：7 天内报名不再问');
+  assert.strictEqual(N.due({ _openid: 'e', shown: true }, T0 + 7 * DAY), true);
+  // 退出成员身份时随 clearProtected 清掉（不在 KEEP 里）
+  assert.ok(!/photo_nudge/.test(fs.readFileSync(path.join(__dirname, '../utils/member.js'), 'utf8')));
+  // 接在报名成功之后、点了跳资料页并打开选照片；启动（app.js）不弹
+  const dv = fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.js'), 'utf8');
+  assert.ok(/await this\.loadSignups[^\n]*\n[\s\S]{0,200}Nudge\.due\(me\)[\s\S]{0,300}profile\?from=photo/.test(dv));
+  assert.ok(!/photo-nudge/.test(fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8')));
+  const pf = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.js'), 'utf8');
+  assert.ok(/onReady\(\) \{ if \(this\.fromPhoto\) this\.photoMenu\(\); \}/.test(pf));
+  assert.ok(/Nudge\.mark\(/.test(pf) && /Nudge\.done\(uid\)/.test(pf));
 });
 
 module.exports = T;

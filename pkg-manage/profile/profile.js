@@ -7,6 +7,7 @@ const cloud = require('../../utils/cloud');
 const R = require('../../utils/rating');
 const RU = require('../../utils/rules');
 const P = require('../../utils/photo');
+const Nudge = require('../../utils/photo-nudge');
 const C = require('../../utils/consent');
 
 const STATE_TEXT = {
@@ -19,7 +20,8 @@ Page({
   data: {
     name: '', gender: '', level: R.DEFAULT_LEVEL, levels: R.SELF_LEVELS, isNew: true, saving: false, tip: '', fromGate: false,
     photoShow: '', photoNew: false,
-    photoBase: '', photoReady: false, // 进页面先显示的本人头像（本机缩略图），原图（photoShow）加载完再淡入盖上，不闪 hasPhoto: false, stateText: '', initial: '', color: '#C9C9DE',
+    photoBase: '', photoReady: false, // 进页面先显示的本人头像（本机缩略图），原图（photoShow）加载完再淡入盖上，不闪
+    hasPhoto: false, stateText: '', initial: '', color: '#C9C9DE',
     shown: false, // 公开展示授权（utils/consent.js）：不默认勾选
     shownOld: false, // 只同意过旧版说明（2026-11-26 更新）
     photoState: '', // 最近一次检测：checking / reject / error（状态小标签的颜色）
@@ -28,6 +30,7 @@ Page({
   onLoad(options) {
     this.fromSignup = options && options.from === 'signup';
     this.fromGate = options && options.from === 'gate'; // 用邀请码刚加入：先设置资料，完成或「稍后再设置」后进小程序
+    this.fromPhoto = options && options.from === 'photo'; // 报名成功后的「加一张照片？」点了「添加照片」
     const p = db.cachedProfile();
     if (p) this.fill(p);
     if (this.fromSignup) this.setData({ tip: '报名前请先设置昵称，大家在报名名单里会看到' });
@@ -36,6 +39,8 @@ Page({
     this.quickPhoto();
     this.loadPhoto();
   },
+  // 从「加一张照片？」提醒点进来：页面出现后直接打开「从相册选 / 拍照」
+  onReady() { if (this.fromPhoto) this.photoMenu(); },
 
   // 先用手里现成的本人头像（检测中的新照片 / 本机缩略图 / 已取过的链接）垫底，不等联网
   async quickPhoto() {
@@ -171,6 +176,7 @@ Page({
     const uid = await db.myOpenid();
     const r = await P.upload(square, uid);
     P.setMine({ uid, name: (this.data.name || '').trim(), fileID: r.fileID, src: square }); // 本人马上在所有页面看到新照片
+    Nudge.done(uid); // 传过照片：报名成功后的「加一张照片？」再也不弹（之后删了照片也不弹）
     this.photoTemp = '';
     this.photo = Object.assign({}, this.photo, { pendingUrl: square, state: 'checking' });
     this.show(square, { photoNew: false, hasPhoto: true, stateText: STATE_TEXT.checking, photoState: 'checking' });
@@ -236,7 +242,7 @@ Page({
     if (this.data.gender !== 'm' && this.data.gender !== 'f') { wx.showToast({ title: '请选择性别', icon: 'none' }); return; }
     if (this.data.saving) return;
     this.setData({ saving: true }); // 先上锁：连点「完成」不会弹两个询问框
-    let step = '资料';
+    let step = '资料', askPhoto = false;
     try {
       // 第一次建资料、完全没碰过公开展示勾选项：温和问一次（2026-11-25 用户要求，免得漏勾后在排行榜、LULU 积分里看不到自己）。
       // 仍然不默认勾选、不强制：选「暂不开启」或关掉弹窗照常保存（shown: false）；自己点过勾选（哪怕又取消）、老成员改资料都不问
@@ -248,17 +254,24 @@ Page({
       wx.showLoading({ title: '保存中', mask: true });
       // 先保存资料（第一次设置时要先有资料才能传照片），再上传照片提交检测
       const sendShown = this.data.isNew || !!this.shownPending;
-      await db.saveMyProfile({ name, avatar: this.avatar, level: this.data.level, gender: this.data.gender, shown: sendShown ? !!this.data.shown : undefined }); // 第一次设置资料（或进页还没读完时就点了勾选）：带上勾选结果（不勾就是不同意，不强制）；已有资料的授权在勾选时已经单独保存，这里不带，免得旧缓存覆盖
+      const savedP = await db.saveMyProfile({ name, avatar: this.avatar, level: this.data.level, gender: this.data.gender, shown: sendShown ? !!this.data.shown : undefined }); // 第一次设置资料（或进页还没读完时就点了勾选）：带上勾选结果（不勾就是不同意，不强制）；已有资料的授权在勾选时已经单独保存，这里不带，免得旧缓存覆盖
       // 资料已经建好：之后（例如照片没传上去再点保存重试、单独换照片）都按「已有资料」处理，不再当第一次设置
       this.shownPending = false;
-      if (this.data.isNew) this.setData({ isNew: false });
+      const wasNew = this.data.isNew;
+      if (wasNew) this.setData({ isNew: false });
       const withPhoto = !!this.photoTemp;
       if (withPhoto) { step = '照片'; wx.showLoading({ title: '上传照片', mask: true }); await this.uploadPhoto(); }
       wx.hideLoading();
       if (withPhoto) {
         await new Promise((done) => wx.showModal({ title: '已保存', content: '你现在就能看到新照片；照片检测通过后，其他球友也能看到（一般几分钟内）。', showCancel: false, complete: done }));
+      } else if (wasNew && this.data.shown && !this.data.hasPhoto) {
+        // 第一次建资料、开了公开展示、没选照片：轻轻问一次要不要加照片（2026-12-01 用户要求；不强制，「以后再说」照常往下走）。
+        // 只在第一次建资料时问，不存本机记录；没开公开展示的不问（传了别人也看不到）
+        Nudge.mark(savedP && savedP._openid); // 和报名成功后的提醒共用次数：刚问过，30 天内报名不再问
+        askPhoto = await new Promise((done) => wx.showModal({ title: '资料已保存', content: '加一张照片，球友在报名名单、对阵表里更容易认出你。以后也可以在这里添加。', confirmText: '添加照片', cancelText: '以后再说', success: (x) => done(!!(x && x.confirm)), fail: () => done(false) }));
       } else wx.showToast({ title: '已保存', icon: 'success' });
-      setTimeout(() => {
+      // 选了「添加照片」：留在资料页选照片（选好直接上传，之后照常点「保存修改」/ 返回），不跳走
+      if (!askPhoto) setTimeout(() => {
         if (this.fromGate) this.goOn();
         else if (getCurrentPages().length > 1) wx.navigateBack();
         else wx.switchTab({ url: '/pages/me/me' });
@@ -271,5 +284,6 @@ Page({
     } finally {
       this.setData({ saving: false });
     }
+    if (askPhoto) this.photoMenu();
   },
 });
