@@ -27,11 +27,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
     linear-gradient(138deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 44%, rgba(56, 54, 108, 0.16) 100%);
   box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.46), inset 0 0 0 1rpx rgba(255, 255, 255, 0.18);
 }
-/* 右上极淡斜向球场暗纹（SVG 矢量线，无图片文件） */
-.hero-court {
-  position: absolute; right: -44rpx; top: -36rpx; width: 360rpx; height: 320rpx; pointer-events: none; z-index: 0;
-  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMDAgMjYwIj48ZyB0cmFuc2Zvcm09InJvdGF0ZSgtMjIgMTcwIDEyMCkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLW9wYWNpdHk9IjAuMDkiIHN0cm9rZS13aWR0aD0iMiI+PHJlY3QgeD0iNDAiIHk9IjIwIiB3aWR0aD0iMjIwIiBoZWlnaHQ9IjIyMCIgcng9IjYiLz48bGluZSB4MT0iNDAiIHkxPSIxMzAiIHgyPSIyNjAiIHkyPSIxMzAiIHN0cm9rZS1kYXNoYXJyYXk9IjUgNSIvPjxyZWN0IHg9IjcyIiB5PSI2OCIgd2lkdGg9IjE1NiIgaGVpZ2h0PSIxMjQiLz48bGluZSB4MT0iMTUwIiB5MT0iNjgiIHgyPSIxNTAiIHkyPSIxOTIiLz48L2c+PC9zdmc+") right top / 100% 100% no-repeat;
-}
 .hero-in { position: relative; z-index: 1; }
 
 .hero-top { display: flex; align-items: center; }
@@ -139,7 +134,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
 .hm-dm { height: 24rpx; }
 .hm-dl { height: 18rpx; line-height: 18rpx; margin-top: 4rpx; font-size: 17rpx; color: #9A9AB2; }
 .hm-scroll { flex: 1; min-width: 0; white-space: nowrap; }
-.hm-grid { display: inline-flex; padding-right: 10rpx; }
+.hm-grid { display: inline-flex; vertical-align: top; padding-right: 10rpx; } /* 顶对齐：按基线排时格子整体下沉，左边「一 三 五 日」对不上行 */
 .hm-col { display: flex; flex-direction: column; width: 18rpx; margin-right: 4rpx; }
 .hm-m { height: 24rpx; line-height: 24rpx; font-size: 17rpx; color: #74748F; overflow: visible; white-space: nowrap; }
 .hm-c { width: 18rpx; height: 18rpx; margin-top: 4rpx; border-radius: 4rpx; background: #EFEFF6; }

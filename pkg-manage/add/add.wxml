@@ -43,8 +43,8 @@
     <view class="field">
       <text class="label">抢七规则</text>
       <view class="seg">
-        <view class="seg-item {{noAd ? 'on' : ''}}" data-v="1" bindtap="setNoAd">金球（净胜 1 分）</view>
-        <view class="seg-item {{noAd ? '' : 'on'}}" data-v="0" bindtap="setNoAd">占先（净胜 2 分）</view>
+        <view class="seg-item {{noAd ? 'on' : ''}}" data-v="1" bindtap="setNoAd">先到 7 分即赢</view>
+        <view class="seg-item {{noAd ? '' : 'on'}}" data-v="0" bindtap="setNoAd">要领先 2 分</view>
       </view>
     </view>
     <view class="field">

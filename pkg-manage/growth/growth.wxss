@@ -19,6 +19,7 @@
 .hw-gap { margin-left: 24rpx; }
 .hero-rate { margin-top: 10rpx; }
 .hr-n { display: inline-block; font-size: 32rpx; font-weight: 700; color: #2E3600; background: #C9E33A; border-radius: 14rpx; padding: 0 12rpx; margin-left: 12rpx; }
+.hr-n.none { color: #fff; background: rgba(255, 255, 255, 0.2); } /* 还没有比赛：不用黄绿（黄绿只给正向状态） */
 .hero-row { display: flex; margin-top: 26rpx; padding-top: 20rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.3); }
 .hc { flex: 1; text-align: center; }
 .hc-n { font-size: 36rpx; font-weight: 700; }
@@ -79,7 +80,7 @@
 /* 成长档案 2.0：个人赛季目标 + 训练打卡 + 高频短板 Top3 */
 .row-hd { display: flex; align-items: center; justify-content: space-between; }
 .row-hd .btn-line.mini { flex: none; margin-left: 16rpx; }
-.goal-empty { padding: 14rpx 18rpx; border-radius: 16rpx; background: #F6F6FB; font-size: 22rpx; color: #6E6EA3; line-height: 1.5; }
+.goal-empty { padding: 16rpx 20rpx; border-radius: 20rpx; background: #F6F6FB; font-size: 24rpx; color: #6E6EA3; line-height: 1.5; }
 .gl-row { padding: 14rpx 0; }
 .gl-row + .gl-row { border-top: 1rpx solid #EFEFF6; }
 .gl-row:last-child { padding-bottom: 0; }
@@ -105,7 +106,7 @@
 .wk-ms { flex: 1; white-space: nowrap; text-align: right; }
 .wk-m { display: inline-block; margin-left: 8rpx; padding: 6rpx 16rpx; border-radius: 18rpx; font-size: 22rpx; color: #6C6C86; background: #EFEFF6; transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease; }
 .wk-m.on { background: #8484B6; color: #fff; font-weight: 700; }
-.wk-none { font-size: 22rpx; color: #74748F; line-height: 1.5; padding: 6rpx 0; }
+.wk-none { font-size: 24rpx; color: #74748F; line-height: 1.5; padding: 6rpx 0; }
 .wk-row { display: flex; align-items: center; padding: 10rpx 0; }
 .wk-rk { width: 36rpx; height: 36rpx; line-height: 36rpx; text-align: center; border-radius: 50%; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 600; margin-right: 14rpx; flex: none; }
 .wk-mid { flex: 1; min-width: 0; margin-right: 14rpx; }
@@ -139,5 +140,5 @@
 .sh-l { font-size: 24rpx; font-weight: 600; color: #5C5C76; margin-bottom: 10rpx; }
 .sh-pills { display: flex; flex-wrap: wrap; margin: 0 -6rpx -10rpx; }
 .sh-pill { margin: 0 6rpx 10rpx; padding: 12rpx 22rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #5C5C76; background: #F6F6FB; border: 2rpx solid transparent; transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
-.sh-pill.on { background: #EFEFF6; border-color: #A3A3CB; color: #4F4F7D; font-weight: 700; }
+.sh-pill.on { background: #8484B6; color: #fff; } /* 单选：选中实心淡紫（和双打排班一致），不描边 */
 .sh-ok { margin-top: 28rpx; }

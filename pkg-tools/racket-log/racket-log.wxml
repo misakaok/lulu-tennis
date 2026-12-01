@@ -10,7 +10,7 @@
         <view class="picker">{{date}} <text class="arrow">›</text></view>
       </picker>
     </view>
-    <view class="line">
+    <view class="line last">
       <text class="label">费用</text>
       <view class="cost-r"><input class="cost" type="digit" maxlength="7" placeholder="可不填" placeholder-class="cost-ph" value="{{cost}}" bindinput="onCost" /><text class="arrow">元</text></view>
     </view>

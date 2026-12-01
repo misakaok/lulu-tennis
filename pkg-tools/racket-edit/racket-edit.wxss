@@ -2,6 +2,7 @@
 .st-t { font-size: 28rpx; color: #4F4F7D; font-weight: 700; }
 .st-load { text-align: center; color: #74748F; font-size: 26rpx; padding: 120rpx 0; }
 .line { display: flex; justify-content: space-between; align-items: center; min-height: 88rpx; border-bottom: 1rpx solid #EFEFF6; }
+.line.last { border-bottom: 0; } /* 卡片最后一行不画底线 */
 .picker { font-size: 28rpx; font-weight: 600; color: #4F4F7D; }
 .picker.ph { color: #74748F; font-weight: 400; }
 .arrow { color: #74748F; margin-left: 6rpx; }

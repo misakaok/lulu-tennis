@@ -105,7 +105,7 @@
 .cr-cnt .t { font-size: 28rpx; font-weight: 600; margin-left: 6rpx; }
 .cr-prog { height: 10rpx; margin-top: 16rpx; border-radius: 5rpx; background: #EFEFF6; overflow: hidden; }
 .cr-prog-in { height: 100%; border-radius: 5rpx; background: #A3A3CB; }
-.cr-line { display: flex; align-items: baseline; flex-wrap: wrap; margin-top: 18rpx; font-size: 24rpx; color: #70708C; }
+.cr-sum { display: flex; align-items: baseline; flex-wrap: wrap; margin-top: 18rpx; font-size: 24rpx; color: #70708C; } /* 生涯成就一行小字；不要和下面列表行 .cr-line 共用类名（共用时多出分隔线和 80rpx 高度） */
 .cr-dot { margin: 0 12rpx; color: #A5A5BA; }
 .cr-n { margin-left: 8rpx; font-size: 28rpx; font-weight: 700; color: #4F4F7D; }
 .cr-n.none { font-size: 24rpx; font-weight: 500; color: #A5A5BA; }

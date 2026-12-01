@@ -141,7 +141,7 @@
     <view class="cr-prog"><view class="cr-prog-in ani-grow-x" style="width:{{view.career.pct}}%"></view></view>
 
     <!-- 一行小字（2026-11-29：原来的三格和上面球员卡的三格长得一样，像重复了一遍）；有冠军时「冠军 N」是黄绿小胶囊 -->
-    <view class="cr-line">
+    <view class="cr-sum">
       <block wx:for="{{view.career.cells}}" wx:key="l"><text wx:if="{{index}}" class="cr-dot">·</text><text class="cr-l">{{item.l}}</text><text class="cr-n num {{item.cls}} {{item.n === '暂无' ? 'none' : ''}}">{{item.n}}</text></block>
     </view>
 

@@ -8,7 +8,6 @@
   <block wx:else>
     <!-- 顶部淡紫球风主卡：融合球员摘要、五维球风雷达、球风标签与年度核心 4 项毛玻璃数据条 -->
     <view class="hero">
-      <view class="hero-court"></view>
       <view class="hero-in">
         <view class="hero-top">
           <pl-av class="h-av" uid="{{view.profile.uid}}" name="{{view.profile.name}}" />

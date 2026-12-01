@@ -12,8 +12,8 @@
 .hm-val { margin-top: 6rpx; font-size: 64rpx; font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; }
 .hm-y { font-size: 34rpx; font-weight: 700; margin-right: 4rpx; opacity: 0.9; }
 .hero-foot {
-  margin-top: 22rpx; padding: 12rpx 18rpx; border-radius: 20rpx; text-align: center; font-size: 22rpx;
-  background: rgba(56, 54, 108, 0.16); border: 1rpx solid rgba(255, 255, 255, 0.22);
+  margin-top: 22rpx; padding-top: 18rpx; text-align: center; font-size: 24rpx; opacity: 0.9;
+  border-top: 1rpx solid rgba(255, 255, 255, 0.24); /* 紫色头卡里不套半透明框，用细分隔线分段 */
 }
 
 .row { display: flex; align-items: center; justify-content: space-between; }
@@ -30,7 +30,7 @@
 .can-k { display: block; font-size: 22rpx; color: #74748F; margin-bottom: 10rpx; }
 .can-list { display: flex; margin: 0 -5rpx; }
 .can { flex: 1; margin: 0 5rpx; height: 54rpx; line-height: 54rpx; text-align: center; border-radius: 14rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #F6F6FB; }
-.can.on { background: #C9E33A; color: #2E3600; font-weight: 700; }
+.can.on { background: #8484B6; color: #fff; font-weight: 600; } /* 单选：实心淡紫（黄绿只给胜、冠军这类正向状态） */
 
 .p-row { display: flex; align-items: center; justify-content: space-between; padding: 16rpx 0; }
 .p-row + .p-row { border-top: 1rpx solid #F0F0F7; }

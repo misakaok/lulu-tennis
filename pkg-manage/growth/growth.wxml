@@ -17,7 +17,7 @@
         <view class="hero-big"><text class="hb-n">{{s.played}}</text><text class="hb-u">场</text></view>
         <view class="hero-wl">
           <view class="hw"><text class="hw-n">{{s.win}}</text><text class="hw-u">胜</text><text class="hw-n hw-gap">{{s.lose}}</text><text class="hw-u">负</text></view>
-          <view class="hero-rate">胜率<text class="hr-n">{{s.played ? s.rate + '%' : '—'}}</text></view>
+          <view class="hero-rate">胜率<text class="hr-n {{s.played ? '' : 'none'}}">{{s.played ? s.rate + '%' : '—'}}</text></view>
         </view>
       </view>
       <view class="hero-row">
@@ -33,7 +33,7 @@
         <text>{{goalView.year}} 个人赛季目标</text>
         <view class="btn-line mini" hover-class="tap-on" bindtap="openGoalSheet">{{goalView.has ? '调整目标' : '设定目标'}}</view>
       </view>
-      <view wx:if="{{!goalView.has}}" class="goal-empty" hover-class="tap-on" bindtap="openGoalSheet">设定年度正式比赛场次、训练时长或目标比赛等级，自动跟踪进度 ›</view>
+      <view wx:if="{{!goalView.has}}" class="goal-empty" hover-class="tap-on" bindtap="openGoalSheet">设定比赛场次、训练时长或目标等级，自动跟踪进度 ›</view>
       <view wx:for="{{goalView.items}}" wx:key="k" class="gl-row">
         <view class="gl-top">
           <text class="gl-l">{{item.label}}</text>
@@ -65,7 +65,7 @@
           </scroll-view>
           <text wx:else class="wk-yl">{{weak.ymLabel}}</text>
         </view>
-        <view wx:if="{{!weak.top3.length}}" class="wk-none">{{weak.ymLabel}}暂无短板标签，训练打卡或记私人比赛时顺手勾选即可汇总</view>
+        <view wx:if="{{!weak.top3.length}}" class="wk-none">本月还没有短板标签，训练打卡或记私人比赛时勾选就会汇总</view>
         <view wx:for="{{weak.top3}}" wx:key="tag" class="wk-row">
           <text class="wk-rk num">{{index + 1}}</text>
           <view class="wk-mid">

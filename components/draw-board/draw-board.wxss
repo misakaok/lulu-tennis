@@ -150,7 +150,8 @@
 .t-av.sm { width: 32rpx; height: 32rpx; font-size: 15rpx; }
 .t-av.ov { margin-left: -10rpx; border: 2rpx solid #fff; }
 .t-c { width: 52rpx; flex: none; text-align: center; color: #5C5C76; font-size: 26rpx; }
-.t-c.w { width: 82rpx; }
+.t-c.w { width: 90rpx; }
+.t-head .t-c { font-size: 22rpx; color: #74748F; } /* 表头小一号：原来跟数字一样 26rpx，「净胜盘」「净胜局」挤在一起 */
 .t-c.b { font-weight: 700; color: #2E2E4A; }
 .t-c.pos { color: #4F4F7D; font-weight: 600; }
 .t-c.neg { color: #A5A5BA; }

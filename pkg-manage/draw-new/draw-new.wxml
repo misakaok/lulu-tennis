@@ -19,7 +19,7 @@
         <text class="dup-t">常用活动模板</text>
         <text class="tpl-cnt num">{{tplSaved.length}}/{{tplMax}}</text>
       </view>
-      <text class="tpl-ar">{{tplOpen ? '收起' : '展开 ›'}}</text>
+      <text class="btn-line mini tpl-ar">{{tplOpen ? '收起' : '展开'}}</text>
     </view>
     <view class="tpl-bar">
       <view class="dup-s">{{lastCopy ? '上次：' + lastCopy.title + ' · ' + lastCopy.meta : '保存常用形式、规则与场地，下次一键套用'}}</view>

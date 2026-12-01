@@ -57,7 +57,7 @@
 .pl-fill { height: 100%; border-radius: 7rpx; background: #A3A3CB; }
 .pl-fill.soon { background: #E0B34A; }
 .pl-fill.over { background: #b34d4d; }
-.pl-s { font-size: 22rpx; color: #70708C; margin-top: 10rpx; line-height: 1.5; }
+.pl-s { font-size: 24rpx; color: #70708C; margin-top: 10rpx; line-height: 1.5; }
 .pl-list { margin-top: 10rpx; }
 .pl-i { display: flex; align-items: center; padding: 16rpx 0; font-size: 26rpx; }
 .pl-i + .pl-i { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */

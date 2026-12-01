@@ -39,7 +39,7 @@
       <view class="line rm"><text class="label">{{item.label}}</text><view class="picker {{item.on ? '' : 'ph'}}">{{item.text}} <text class="arrow">›</text></view></view>
     </picker>
     <picker mode="selector" range="{{hourNames}}" value="{{hi}}" bindchange="onHours">
-      <view class="line rm"><text class="label">穿线（按打球时长）</text><view class="picker {{hi > 0 ? '' : 'ph'}}">{{hourNames[hi]}} <text class="arrow">›</text></view></view>
+      <view class="line rm last"><text class="label">穿线（按打球时长）</text><view class="picker {{hi > 0 ? '' : 'ph'}}">{{hourNames[hi]}} <text class="arrow">›</text></view></view>
     </picker>
   </view>
 

@@ -45,11 +45,11 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
 /* 1. 球线寿命窗口对比 */
 .win-grid { display: flex; margin: 0 -8rpx; }
 .win-box { flex: 1; margin: 0 8rpx; padding: 20rpx 18rpx; border-radius: 22rpx; text-align: center; background: #F6F6FB; }
-.win-box.fresh { background: linear-gradient(160deg, #F6FCE1 0%, #F6F6FB 100%); border: 1rpx solid rgba(164, 190, 24, 0.26); }
+.win-box.fresh { background: #EFEFF6; } /* 新鲜期深一档浅底，不描边、不铺黄绿 */
 .win-box.worn { border: 1rpx solid #EAEAF4; }
 .wb-tag { font-size: 22rpx; font-weight: 600; color: #5C5C76; }
 .wb-rate { margin-top: 8rpx; font-size: 44rpx; font-weight: 800; color: #2E2E4A; line-height: 1.1; }
-.win-box.fresh .wb-rate { color: #4A6400; }
+.win-box.fresh .wb-rate { color: #4F4F7D; }
 .wb-sub { margin-top: 8rpx; font-size: 22rpx; color: #70708C; }
 .tip-line { margin-top: 14rpx; font-size: 22rpx; color: #74748F; line-height: 1.5; }
 
@@ -137,4 +137,4 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 480rpx) n
   color: #5C5C76; background: #F6F6FB; border: 2rpx solid transparent;
   transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
-.pill.on { background: #EFEFF6; border-color: #A3A3CB; color: #4F4F7D; font-weight: 700; }
+.pill.on { background: #8484B6; color: #fff; font-weight: 600; } /* 单选：选中实心淡紫，不描边 */
