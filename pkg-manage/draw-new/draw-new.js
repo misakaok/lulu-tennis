@@ -115,8 +115,12 @@ Page({
   setPlayers(full) {
     this.fullPlayers = full || []; // levelOf 用：不在排序比较里反复读本机存储
     this.nameUid = Object.assign(this.nameUid || {}, ID.uidByName(full));
-    const names = full.map((p) => p.name);
-    this.players.forEach((n) => { if (names.indexOf(n) < 0) names.push(n); });
+    // 已不是正式成员的不列出（本机旧缓存先画过的也去掉）；报名名单里的、已经选上的照常保留
+    const gone = {};
+    full.forEach((p) => { if (p.left) gone[p.name] = 1; });
+    const keep = (n) => !gone[n] || (this.signUid && this.signUid[n] !== undefined) || this.selected.indexOf(n) >= 0;
+    const names = full.filter((p) => !p.left).map((p) => p.name);
+    this.players.forEach((n) => { if (names.indexOf(n) < 0 && keep(n)) names.push(n); });
     this.players = names;
   },
 

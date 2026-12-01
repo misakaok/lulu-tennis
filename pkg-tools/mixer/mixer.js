@@ -116,7 +116,7 @@ Page({
     const ldPickedMap = {};
     if (!this.demoMode) (this.data.picked || []).forEach((p) => { pickedMap[p.id] = 1; });
     if (!this.ldDemoMode) (this.data.ldPicked || []).forEach((p) => { ldPickedMap[p.id] = 1; });
-    const list = (players || []).filter((p) => p && p.name && p.uid).map((p) => {
+    const list = (players || []).filter((p) => p && p.name && p.uid && !p.left).map((p) => {
       const lv = R.levelOf(ratings, p.name, players, p.uid);
       return {
         id: p.uid,

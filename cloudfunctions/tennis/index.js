@@ -1024,6 +1024,14 @@ async function cleanStructure(drawId, settings, p, uid, priorUids = {}) {
     if (used[u]) deny(`同一个账号不能同时是「${used[u]}」和「${n}」`);
     used[u] = n; out.uidOf[n] = u;
   });
+  // 只靠「当前资料」认出来的（不是报名记录、也不是这个活动原来就有的）必须是正式成员：选人建活动、生成对阵时另外点选的人
+  const picked = Object.keys(out.uidOf).filter((n) => priorUids[n] !== out.uidOf[n] &&
+    !su.some((s) => (s.name === n && s._openid === out.uidOf[n]) || (s.partner === n && s.partnerId === out.uidOf[n])));
+  if (picked.length) {
+    const active = await activeSet(picked.map((n) => out.uidOf[n]));
+    const gone = picked.find((n) => !active[out.uidOf[n]]);
+    if (gone) deny(`「${gone}」已不是正式成员，请从名单里去掉`);
+  }
   // 前端手动添加球员不是唯一入口；绕过前端直接发名单也必须先检测。
   const batches = [''];
   people.forEach((name) => {
@@ -1872,7 +1880,8 @@ const datasetMax = () => Number(process.env.DATASET_MAX_BYTES_TEST) || DATASET_M
 const DATASET_MAX_PARTS = 8;
 const DATASET_PLAYER_FIELDS = ['_id', '_openid', 'name', 'photo', 'gender', 'level', 'formerNames', 'self', 'createdAt', 'shown', 'shownVer'];
 async function dataset({ have, chunked, part, hash: want }) {
-  const [matches, players, verified] = await Promise.all([allDocs('matches'), allDocs('players'), allDocs('verified').catch(() => null)]);
+  const [matches, players, verified, members] = await Promise.all([allDocs('matches'), allDocs('players'), allDocs('verified').catch(() => null), allDocs('members')]);
+  const active = await activeSet(players.map((p) => p._openid).filter(Boolean), members);
   const vmap = {};
   (verified || []).forEach((v) => { if (v._id !== OF.META_ID) vmap[v._id] = v; });
   const tagged = [];
@@ -1887,7 +1896,7 @@ async function dataset({ have, chunked, part, hash: want }) {
     const o = {};
     DATASET_PLAYER_FIELDS.forEach((k) => { if (p[k] !== undefined) o[k] = p[k]; });
     if (!isShown(p)) delete o.photo; // 没同意公开展示：照片不下发（本人也一样，本人看自己的照片走 myPhoto）
-    return o;
+    return markLeft(o, active);
   });
   const out = { matches: tagged.map(E.publicMatch), players: slim };
   const json = JSON.stringify(out);
@@ -1937,6 +1946,19 @@ async function memberOf(uid) {
 }
 
 const PUBLIC = { memberStatus: 1, applyMember: 1, acceptInvite: 1 }; // 不是成员也能调用的
+// 这些账号里哪些现在是正式成员（管理员算）：{ 用户 ID: true }。members 不传就按 ID 查
+async function activeSet(ids, members) {
+  const out = {};
+  (members || await byIds('members', ids)).forEach((m) => { if (m.status === 'active') out[m._id] = true; });
+  (ids || []).forEach((id) => { if (isAdmin(id)) out[id] = true; });
+  return out;
+}
+// 本人资料带上 left（2026-12-01）：已不是正式成员（被移除 / 申请没通过 / 没加入）的，选人的地方（记一场、
+// 双打排班、选搭档、选人建活动）不再列出；历史战绩、名字照常显示
+function markLeft(p, active) {
+  if (p && p.self && p._openid && !active[p._openid]) p.left = true;
+  return p;
+}
 // 管理员替成员补填 / 更正性别（有些老成员没在编辑资料里选，各页面就不显示）：只改性别这一项，留档。
 // 成员要先设置过资料；本人之后仍然可以在编辑资料里自己改
 // 管理员替成员补选性别（只改性别、留档 adminGender）。
@@ -2185,7 +2207,13 @@ async function dataGateway({ op, coll, where, orders, skip, limit, id, data }, u
     if (op === 'count') return { total: (await q.count()).total };
     (Array.isArray(orders) ? orders : []).slice(0, 3).forEach((o) => { if (Array.isArray(o) && typeof o[0] === 'string') q = q.orderBy(o[0], o[1] === 'desc' ? 'desc' : 'asc'); });
     if (int(skip) > 0) q = q.skip(int(skip));
-    return { data: (await q.limit(Math.min(100, Math.max(1, int(limit) || 20))).get()).data.map(visible) };
+    const rows = (await q.limit(Math.min(100, Math.max(1, int(limit) || 20))).get()).data.map(visible);
+    if (coll === 'players') { // 和 dataset 一样带 left
+      const ids = rows.filter((p) => p.self && p._openid).map((p) => p._openid);
+      const active = ids.length ? await activeSet(ids) : {};
+      rows.forEach((p) => markLeft(p, active));
+    }
+    return { data: rows };
   }
   if (op === 'doc') {
     const d = typeof id === 'string' ? await getDoc(coll, id) : null;
@@ -2200,6 +2228,8 @@ async function dataGateway({ op, coll, where, orders, skip, limit, id, data }, u
   const allIds = clean.aIds.concat(clean.bIds);
   const registered = new Set((await byIds('players', allIds, '_openid')).filter((p) => p.self && p.name).map((p) => p._openid));
   if (allIds.some((x) => !registered.has(x))) deny('双方都要是已注册球员');
+  const active = await activeSet(allIds);
+  if (allIds.some((x) => !active[x])) deny('有球员已不是正式成员，不能记录');
   await requireSafeText(clean.a.concat(clean.b).join('\n'), uid, '参加的球员');
   const r = await col.add({ data: Object.assign(clean, { _openid: uid, createdAt: db.serverDate() }) });
   return { _id: r._id };

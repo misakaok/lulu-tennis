@@ -102,7 +102,7 @@ Page({
     this.uidOf = ID.uidByName(full);
     this.genderOf = {};
     full.forEach((p) => { if (p.uid) this.genderOf[p.name] = S.GENDER[p.gender] || ''; });
-    this.players = full.filter((p) => p.uid && this.uidOf[p.name] === p.uid && p.uid !== this.myId).map((p) => p.name);
+    this.players = full.filter((p) => p.uid && !p.left && this.uidOf[p.name] === p.uid && p.uid !== this.myId).map((p) => p.name);
   },
 
   async loadPlayers() {

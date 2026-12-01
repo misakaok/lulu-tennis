@@ -100,7 +100,7 @@ Page({
           const mySu = db.cachedMySignups ? db.cachedMySignups() : null;
           if (Array.isArray(mySu)) {
             const joined = mySu.some((s) => s && s.drawId === this.id);
-            this.partnerPool = players.filter((p) => p.uid && p.uid !== myId);
+            this.partnerPool = players.filter((p) => p.uid && !p.left && p.uid !== myId);
             extra = {
               joined,
               full: false,
@@ -458,7 +458,7 @@ Page({
     const takenId = {};
     let people = 0;
     list.forEach((s) => { people += s.partner ? 2 : 1; if (s._openid) takenId[s._openid] = 1; if (s.partnerId) takenId[s.partnerId] = 1; });
-    this.partnerPool = players.filter((p) => p.uid && p.uid !== myId && !takenId[p.uid]);
+    this.partnerPool = players.filter((p) => p.uid && !p.left && p.uid !== myId && !takenId[p.uid]);
     const partnerOpts = [NO_PARTNER].concat(this.partnerPool.map((p) => p.name));
     this.shareCounts = { people, cap: capP, wait: waitPeople };
     return {

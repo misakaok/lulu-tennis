@@ -160,6 +160,42 @@ test('日常比赛：普通成员可以记录自己参加的比赛（不用管�
   assert.strictEqual(env.coll('requests')[req.requestId].status, 'accepted');
 });
 
+test('被移除的成员：球员资料带 left（选人的地方不列出），记一场、选人建活动都拒绝；历史名字照常', async () => {
+  const env = setup();
+  const D = require('../utils/draw');
+  const daily = (b, bIds) => ({ op: 'add', coll: 'matches', data: { type: 'single', date: '2026-11-01', a: ['Alice'], b: [b], aIds: ['alice'], bIds: [bIds], sets: [{ a: 4, b: 2 }] } });
+  ok(await env.call('alice', 'data', daily('Bob', 'bob')));
+  const old = process.env.ADMIN_OPENIDS;
+  process.env.ADMIN_OPENIDS = 'admin';
+  try {
+    ok(await env.call('admin', 'removeMember', { uid: 'bob', reason: '长期不参加活动' }));
+    const ds = ok(await env.call('alice', 'dataset', {}));
+    assert.strictEqual(ds.players.find((p) => p.name === 'Bob').left, true);
+    assert.ok(!ds.players.find((p) => p.name === 'Carl').left);
+    assert.ok(ds.matches.some((m) => m.b[0] === 'Bob')); // 历史比赛照常
+    // 分页读取（网关）和 dataset 一样带 left
+    const page = ok(await env.call('alice', 'data', { op: 'get', coll: 'players', limit: 100 })).data;
+    assert.strictEqual(page.find((p) => p.name === 'Bob').left, true);
+    assert.ok(!page.find((p) => p.name === 'Carl').left);
+    // 记一场：不能再记和 TA 的比赛
+    no(await env.call('alice', 'data', daily('Bob', 'bob')), /不是正式成员/);
+    ok(await env.call('alice', 'data', daily('Carl', 'carl')));
+    // 选人建活动：带上 TA 拒绝，去掉就行
+    const make = (ents) => env.call('admin', 'createDraw', { draw: { title: '选人', mode: 'bracket', size: 4, entrants: ents, lines: D.makeBracket(ents, [], 4), uidOf: Object.fromEntries(ents.map((n) => [n, n.toLowerCase()])) } });
+    no(await make(['Alice', 'Bob', 'Carl', 'Eve']), /「Bob」已不是正式成员/);
+    ok(await make(['Alice', 'Carl', 'Eve', 'Owner']));
+    // 同一个微信重新申请、审核通过：标记自动消失，原来的资料和战绩接上，又能选、能记
+    ok(await env.call('bob', 'applyMember', { name: 'Bob' }));
+    assert.strictEqual(ok(await env.call('alice', 'dataset', {})).players.find((p) => p.name === 'Bob').left, true); // 待审核还不算
+    ok(await env.call('admin', 'reviewMember', { uid: 'bob', approve: true }));
+    const back = ok(await env.call('alice', 'dataset', {}));
+    assert.ok(!back.players.find((p) => p.name === 'Bob').left);
+    assert.strictEqual(back.players.filter((p) => p.name === 'Bob').length, 1);
+    ok(await env.call('alice', 'data', daily('Bob', 'bob')));
+    ok(await make(['Alice', 'Bob', 'Carl', 'Eve']));
+  } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
+});
+
 test('报名：网关不能直接写 signups', async () => {
   const env = setup();
   no(await env.call('eve', 'data', { op: 'add', coll: 'signups', data: { drawId: 'd1', name: 'Alice' } }));
