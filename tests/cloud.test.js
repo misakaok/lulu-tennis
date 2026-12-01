@@ -88,6 +88,27 @@ test('报名中改规则：保留报名和搭档，扩大名额后候补递补�
   assert.strictEqual(env.coll('draws').d1.mode, 'groups_ko');
 });
 
+test('管理员取消别人的报名：只在报名中，整条删（连同搭档）、递增名单版本、候补递补、留档', async () => {
+  const env = setup();
+  const drawId = 'd2';
+  env.coll('draws').d2.size = 2;
+  ok(await adminCall(env, 'admin', 'adminAddSignup', { drawId, playerId: 'alice', partnerId: 'bob' }));
+  ok(await adminCall(env, 'admin', 'adminAddSignup', { drawId, playerId: 'carl', partnerId: 'eve' }));
+  const [ab, ce] = Object.values(env.coll('signups')).map((s) => s._id);
+  no(await env.call('eve', 'adminRemoveSignup', { drawId, signupIds: [ab] }), /管理员/);
+  no(await adminCall(env, 'admin', 'adminRemoveSignup', { drawId, signupIds: [] }), /选择/);
+  const v = env.coll('draws').d2.rosterVersion || 0;
+  assert.strictEqual(ok(await adminCall(env, 'admin', 'adminRemoveSignup', { drawId, signupIds: [ab, 'nope'] })).removed, 1);
+  assert.deepStrictEqual(Object.values(env.coll('signups')).map((s) => s._id), [ce]);
+  assert.strictEqual(env.coll('draws').d2.rosterVersion, v + 1);
+  const log = Object.values(env.coll('requests')).find((r) => r.type === 'adminRemoveSignup');
+  assert.deepStrictEqual([log.by, log.byAdmin, log.removed.map((x) => [x.playerId, x.partnerId])], ['admin', true, [['alice', 'bob']]]);
+  assert.strictEqual(ok(await adminCall(env, 'admin', 'adminRemoveSignup', { drawId, signupIds: [ab] })).removed, 0, '已删掉的跳过');
+  ok(await adminCall(env, 'admin', 'adminAddSignup', { drawId, playerId: 'alice', partnerId: 'bob' })); // 删掉后可以重新报名
+  env.coll('draws').d2.status = 'drawn';
+  no(await adminCall(env, 'admin', 'adminRemoveSignup', { drawId, signupIds: [ce] }), /对阵表已经生成/);
+});
+
 test('管理员补录外部双打：代报名、调整对阵、为实际球员录分并计入水平分', async () => {
   const env = setup();
   env.coll('draws').d2.size = 2;

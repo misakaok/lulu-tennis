@@ -836,6 +836,59 @@ test('管理员代报名：选人弹层多选（单打多人、双打连选多�
   assert.deepStrictEqual(calls, []);
 });
 
+test('管理员移除报名：按报名记录多选（双打一队一项、候补标出），确认后一次调用 adminRemoveSignup 并刷新名单；不是管理员、没读完不打开', async () => {
+  const calls = [], modals = [], toasts = [];
+  let confirmIt = true;
+  const wx = {
+    showToast: (t) => toasts.push(t.title), showLoading() {}, hideLoading() {},
+    showModal: (o) => { modals.push({ title: o.title, content: o.content }); if (o.success) o.success({ confirm: confirmIt }); },
+  };
+  const cloud = viaCall({ call: async (action, data) => { calls.push([action, plain(data || {})]); return { removed: (data.signupIds || []).length }; } });
+  const v = load('pages/draw-view/draw-view.js', wx, 'Page', { '../../utils/cloud': cloud });
+  let reloaded = 0;
+  Object.assign(v, { id: 'd1', loadSignups: async () => { reloaded++; } });
+  const team = (id, ps, waiting) => ({ _id: id, waiting, members: ps.map(([uid, name, gender]) => ({ uid, name, gender })) });
+  v.setData({ canEdit: true, signing: true, ready: true, isDouble: true, isRot: false, signups: [
+    team('s1', [['ann', 'Ann', '女'], ['bob', 'Bob', '男']], false),
+    team('s2', [['carl', 'Carl', '男']], false),
+    team('s3', [['dan', 'Dan', '男'], ['eve', 'Eve', '女']], true),
+  ] });
+  await v.openAdminRemove();
+  assert.deepStrictEqual(v.data.rmSheet.list.map((m) => [m.uid, m.av, m.name, m.g, m.tag]), [
+    ['s1', 'ann', 'Ann / Bob', '', ''], ['s2', 'carl', 'Carl', '男', ''], ['s3', 'dan', 'Dan / Eve', '', '候补'],
+  ]);
+  v.confirmAdminRemove();
+  assert.strictEqual(toasts.pop(), '还没有选球友');
+  assert.ok(v.data.rmSheet, '没选人弹层不关');
+  v.rmPick({ detail: { uid: 's3' } });
+  v.rmPick({ detail: { uid: 's1' } });
+  v.rmPick({ detail: { uid: 's2' } });
+  v.rmPick({ detail: { uid: 's2' } }); // 再点一次取消
+  assert.strictEqual(v.data.rmSheet.sub, '已选 2 队');
+  assert.deepStrictEqual(v.data.rmSheet.list.map((m) => [m.on, m.tag]), [[true, '2'], [false, ''], [true, '1']]);
+  v.confirmAdminRemove();
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(v.data.rmSheet, null);
+  assert.match(modals.pop().content, /Dan \/ Eve、Ann \/ Bob.*连同搭档/);
+  assert.deepStrictEqual(calls, [['adminRemoveSignup', { drawId: 'd1', signupIds: ['s3', 's1'] }]]);
+  assert.strictEqual(reloaded, 1);
+  assert.strictEqual(toasts.pop(), '已移除 2 条');
+  assert.strictEqual(v.data.adminBusy, false);
+  // 确认框点取消：不调用
+  calls.length = 0; confirmIt = false;
+  await v.openAdminRemove(); v.rmPick({ detail: { uid: 's2' } }); v.confirmAdminRemove();
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual(calls, []);
+  // 关掉弹层清空已选；不是管理员、报名已截止都打不开
+  v.closeRmSheet();
+  assert.strictEqual(v.data.rmSheet, null);
+  v.setData({ canEdit: false }); await v.openAdminRemove();
+  assert.strictEqual(v.data.rmSheet, null);
+  v.setData({ canEdit: true, signing: false }); await v.openAdminRemove();
+  assert.strictEqual(v.data.rmSheet, null);
+});
+
 test('调整活动对阵：保留现有签位和双打搭档，手动交换后保存实际位置和对阵版本', async () => {
   const draw = {
     _id: 'd1', status: 'drawn', mode: 'bracket', type: 'double', size: 4, drawVersion: 3, rosterVersion: 2,

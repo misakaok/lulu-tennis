@@ -50,7 +50,7 @@ Page({
     cupTag: '', cupBox: null, canEditCup: false, cupKindBusy: false, isRot: false, rotRounds: [],
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图',
     isDouble: false, signups: [], signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, busy: false,
-    partnerOpts: [], info: null, adminSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
+    partnerOpts: [], info: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     matches: [], tab: 'board', schedule: [], onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
     courts: E.COURTS.map((c) => c || '沿用活动场地'),
@@ -602,6 +602,74 @@ Page({
         if (added && already) msg += `，${already} 条原本就在名单里`;
         wx.showToast({ title: msg, icon: 'none' });
       }
+    } finally {
+      if (loading) wx.hideLoading();
+      this.setData({ adminBusy: false });
+    }
+  },
+
+  // 管理员移除报名（2026-12-01 用户要求，和代报名配套）：按报名记录多选（双打一队一项，连同搭档），确定后一次调
+  //   云端 adminRemoveSignup（只在报名中、留档），候补按报名先后自动递补
+  rmList() {
+    const on = this.rmDraft || [];
+    return (this.data.signups || []).map((s) => {
+      const n = on.indexOf(s._id) + 1;
+      return {
+        uid: s._id, av: (s.members[0] || {}).uid || '',
+        name: s.members.map((p) => p.name).join(' / '),
+        g: s.members.length === 1 && s.members[0].gender !== '暂无' ? s.members[0].gender : '',
+        on: !!n, tag: n ? String(n) : (s.waiting ? '候补' : ''),
+      };
+    });
+  },
+  showRmSheet() {
+    const n = (this.rmDraft || []).length;
+    const pair = this.adminPair();
+    this.setData({ rmSheet: { sub: n ? `已选 ${n} ${pair ? '队' : '人'}` : (pair ? '选择要移除的队伍，连同搭档一起移除' : '选择要移除的球友'), list: this.rmList() } });
+  },
+  async openAdminRemove() {
+    if (!this.data.canEdit || !this.data.signing || this.data.adminBusy) return;
+    if (!this.data.ready && this.loadP) { try { await this.loadP; } catch (e) {} }
+    if (!this.data.canEdit || !this.data.signing || !this.data.ready) return;
+    if (!(this.data.signups || []).length) { wx.showToast({ title: '名单里没有人', icon: 'none' }); return; }
+    this.rmDraft = [];
+    this.showRmSheet();
+  },
+  rmPick(e) {
+    const id = e.detail.uid;
+    if (!(this.data.signups || []).some((s) => s._id === id)) return;
+    const on = this.rmDraft || [];
+    this.rmDraft = on.indexOf(id) >= 0 ? on.filter((x) => x !== id) : on.concat([id]);
+    this.showRmSheet();
+  },
+  closeRmSheet() { this.rmDraft = []; this.setData({ rmSheet: null }); },
+  confirmAdminRemove() {
+    const ids = (this.rmDraft || []).slice();
+    if (!ids.length) { wx.showToast({ title: '还没有选球友', icon: 'none' }); return; }
+    const names = ids.map((id) => (this.data.signups || []).find((s) => s._id === id)).filter(Boolean)
+      .map((s) => s.members.map((p) => p.name).join(' / '));
+    this.closeRmSheet();
+    wx.showModal({
+      title: '移除报名？',
+      content: `把 ${names.join('、')} 移出报名名单（${this.adminPair() ? '连同搭档，' : ''}候补会按顺序递补，会留档）`,
+      confirmText: '移除', confirmColor: '#b34d4d',
+      success: (r) => { if (r.confirm) this.saveAdminRemove(ids); },
+    });
+  },
+  async saveAdminRemove(ids) {
+    if (this.data.adminBusy || !ids || !ids.length) return;
+    this.setData({ adminBusy: true });
+    let loading = true;
+    wx.showLoading({ title: '正在移除', mask: true });
+    try {
+      const r = await cloud.call('adminRemoveSignup', { drawId: this.id, signupIds: ids });
+      try { await this.loadSignups(this.d, this.allMatches); } catch (e) {}
+      wx.hideLoading(); loading = false; // 在提示之前关掉，免得把 toast 一起关掉
+      const n = (r && r.removed) || 0;
+      wx.showToast({ title: n ? `已移除 ${n} 条` : '已经不在名单里', icon: 'none' });
+    } catch (e) {
+      if (loading) { wx.hideLoading(); loading = false; }
+      wx.showModal({ title: '移除失败', content: e.message || '请稍后再试', showCancel: false });
     } finally {
       if (loading) wx.hideLoading();
       this.setData({ adminBusy: false });

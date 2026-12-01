@@ -507,6 +507,37 @@ async function adminAddSignup({ drawId, playerId, partnerId }, uid) {
   return signUp({ drawId, partnerId }, playerId, uid);
 }
 
+// 管理员取消别人的报名（2026-12-01 用户要求，和代报名配套）：只在报名中、没提前结束时；按报名记录整条删（双打连同搭档），
+//   一次可以取消多条，在同一个事务里删、递增名单版本，候补照旧按 E.waitingOf 自动递补。不用填原因，留档 type: 'adminRemoveSignup'。
+//   已经删掉的（别人刚取消了）跳过，不算失败。
+async function adminRemoveSignup({ drawId, signupIds }, uid) {
+  if (!isAdmin(uid)) deny('只有管理员可以取消别人的报名');
+  const ids = Array.isArray(signupIds) ? [...new Set(signupIds.filter((x) => typeof x === 'string' && x))] : [];
+  if (!ids.length || ids.length > 200) deny('请选择要取消的报名');
+  const draw = await loadDraw(drawId);
+  if (draw.status && draw.status !== 'signup') deny('对阵表已经生成，不能直接取消报名；请按退赛处理');
+  if (draw.endedAt) deny('这个活动已提前结束，不能再修改报名');
+  const removed = await db.runTransaction(async (tx) => {
+    const ref = tx.collection('draws').doc(drawId);
+    const current = await readOptionalDoc(ref);
+    if (!current || current.deleted || (current.status && current.status !== 'signup')) deny('对阵表已经生成，不能直接取消报名；请按退赛处理');
+    if (current.endedAt) deny('这个活动已提前结束，不能再修改报名');
+    const out = [];
+    for (const id of ids) {
+      const s = await readOptionalDoc(tx.collection('signups').doc(id));
+      if (!s || s.drawId !== drawId) continue;
+      await tx.collection('signups').doc(id).remove();
+      out.push({ playerId: s._openid || '', partnerId: s.partnerId || '', name: s.name || '', partner: s.partner || '' });
+    }
+    if (out.length) {
+      await ref.update({ data: { rosterVersion: (current.rosterVersion || 0) + 1 } });
+      await logAction({ type: 'adminRemoveSignup', drawId, by: uid, byAdmin: true, removed: out }, tx);
+    }
+    return out;
+  });
+  return { removed: removed.length };
+}
+
 // 报名阶段可以直接取消（连同搭档）；签表生成后要走退赛申请
 async function cancelSignup({ drawId }, uid) {
   const draw = await loadDraw(drawId);
@@ -1997,7 +2028,7 @@ async function createMemberProfile(target, gender, uid) {
   return { ok: true, created: true };
 }
 
-const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, importMembers: 1, createInvite: 1, revokeInvite: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, pinDraw: 1 };
+const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, importMembers: 1, createInvite: 1, revokeInvite: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, pinDraw: 1 };
 
 async function memberStatus(_d, uid) {
   const m = await memberOf(uid);
@@ -2680,7 +2711,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, reviewMember, removeMember, clearMemberHistory, importMembers, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, reviewMember, removeMember, clearMemberHistory, importMembers, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；
