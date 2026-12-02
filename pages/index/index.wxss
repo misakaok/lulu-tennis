@@ -1,17 +1,17 @@
 /* 顶部淡紫柔幕（2026-11-25）：页面底色从冷雾紫过渡到全局冷雾灰 #F0F0F7，导航栏下面一道大弧形淡紫幕布托住「我的战绩」卡上半截，
    不再一刀切进平灰。.page 建立局部层叠，幕布 z-index -1 只垫在页面内容下面（页面外的「记一场」按钮不受影响） */
-page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) no-repeat; background-size: 100% 460rpx; }
+page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) no-repeat; background-size: 100% 460rpx; }
 .page { position: relative; z-index: 0; }
 .page::before {
   content: ''; position: absolute; left: 0; right: 0; top: 0; height: 228rpx; pointer-events: none; z-index: -1;
   border-radius: 0 0 50% 50% / 0 0 44rpx 44rpx;
-  background: linear-gradient(180deg, #A3A3CB 0%, #C4C4E1 16%, #E2E2F2 66%, #EAEAF6 100%);
+  background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 16%, #DCDCEA 66%, #E9E9F4 100%);
 }
 /* 底部留白：有「记一场」按钮时刚好让开按钮（距底 22rpx + 高 82rpx + 间隔 16rpx），没有按钮时用普通页面的 60rpx */
 .page.with-fab { padding-bottom: 120rpx; }
 
 /* 我的战绩卡 */
-.mine { padding: 34rpx 32rpx 64rpx; border-radius: 40rpx; color: #fff; background: #9190BD; box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); margin-bottom: 30rpx; transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease; } /* 底部多留一点，给图里的球网 */
+.mine { padding: 34rpx 32rpx 64rpx; border-radius: 40rpx; color: #fff; background: #9A9AC6; box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); margin-bottom: 30rpx; transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease; } /* 底部多留一点，给图里的球网 */
 /* 整卡对角微光 + 顶边内高光（和「我的」球员卡同款；背景图盖住了卡片自己的 inset 阴影，所以用 ::before 画）。
    z-index 0：叠在 .bg-img（-1）上面；头像、文字、毛玻璃三格 z-index 1，盖在这层柔光上面 */
 .mine::before {
@@ -50,7 +50,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) n
 .seg.chips .seg-item { padding: 0; height: 46rpx; line-height: 46rpx; border-radius: 23rpx; font-size: 24rpx; }
 /* 搜索框：和左边的筛选按钮同高、同底色，文字居中，不再是一大块白色 */
 .search { flex: 1; min-width: 0; height: 54rpx; padding: 0 18rpx; border-radius: 27rpx; background: #E9E9F4; font-size: 24rpx; color: #2E2E4A; text-align: center; }
-.search-ph { color: #74748F; }
+.search-ph { color: #70708C; }
 /* 日期选择胶囊（和筛选、搜索同高） */
 .dp-wrap { flex: none; margin-left: 10rpx; }
 .dp-btn {
@@ -96,7 +96,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) n
 }
 .day-flt { font-size: 22rpx; color: #8484B6; }
 .day-none { display: flex; align-items: center; justify-content: space-between; margin-top: 12rpx; }
-.day-none-t { font-size: 24rpx; color: #74748F; }
+.day-none-t { font-size: 24rpx; color: #70708C; }
 .day-near { font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 
 .date { display: flex; align-items: center; margin: 34rpx 8rpx 14rpx; font-size: 26rpx; font-weight: 600; color: #70708C; }
@@ -109,7 +109,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) n
 .mc-meta { display: flex; align-items: center; font-size: 24rpx; color: #70708C; padding-bottom: 14rpx; border-bottom: 1rpx solid rgba(132, 132, 182, 0.11); }
 .mc-type { flex: none; margin-right: 12rpx; padding: 2rpx 12rpx; border-radius: 12rpx; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 600; }
 .mc-ev { flex: 1; min-width: 0; color: #6E6EA3; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mc-ev.daily { color: #74748F; font-weight: 400; }
+.mc-ev.daily { color: #70708C; font-weight: 400; }
 .mc-pend { flex: none; margin-left: 10rpx; }
 .mc-tag { flex: none; margin-left: 8rpx; padding: 0 12rpx; font-size: 22rpx; }
 .mc-body { position: relative; display: flex; align-items: flex-start; margin-top: 16rpx; }
@@ -132,9 +132,9 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) n
 .dl.up { color: #2f8a52; background: #e9f6ee; }
 .dl.down { color: #b34d4d; background: #F7E9E9; }
 .sc { flex: none; min-width: 120rpx; padding: 0 8rpx; margin-top: 8rpx; text-align: center; }
-.sc-big { font-size: 60rpx; font-weight: 800; line-height: 1.1; color: #262646; letter-spacing: -0.03em; }
-.sc-big .dim { color: #B4B4CA; font-weight: 600; }
-.sc-c { margin: 0 8rpx; color: #B9B9CE; }
+.sc-big { font-size: 60rpx; font-weight: 800; line-height: 1.1; color: #2E2E4A; letter-spacing: -0.03em; }
+.sc-big .dim { color: #B5B5CA; font-weight: 600; }
+.sc-c { margin: 0 8rpx; color: #C5C5DA; }
 .sc-sets { display: inline-block; margin-top: 8rpx; padding: 3rpx 14rpx; border-radius: 12rpx; background: #EFEFF6; font-size: 22rpx; color: #6E6EA3; white-space: nowrap; }
 
 .pager {
@@ -150,7 +150,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 460rpx) n
 .pg-mid { flex: 1; text-align: center; padding: 0 10rpx; }
 .pg-cur { display: inline-flex; align-items: center; font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
 .pg-caret { margin-left: 6rpx; font-size: 22rpx; color: #8484B6; }
-.pg-tot { margin-top: 2rpx; font-size: 22rpx; color: #74748F; }
+.pg-tot { margin-top: 2rpx; font-size: 22rpx; color: #70708C; }
 
 /* 场边记分 + 记一场：浮在右下角 */
 .fabs { position: fixed; right: 28rpx; bottom: 22rpx; z-index: 10; display: flex; align-items: center; }

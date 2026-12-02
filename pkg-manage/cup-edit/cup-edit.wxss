@@ -1,7 +1,7 @@
 .ce-row { display: flex; align-items: center; justify-content: space-between; padding: 8rpx 0 16rpx; }
 .ce-lbl { margin: 14rpx 0 10rpx; font-size: 24rpx; color: #5C5C76; }
 .ce-pick { min-width: 160rpx; text-align: center; padding: 14rpx 20rpx; border-radius: 16rpx; background: #F6F6FB; font-size: 26rpx; color: #2E2E4A; }
-.ce-pick.ph { color: #74748F; }
+.ce-pick.ph { color: #70708C; }
 .ce-note { margin-top: 14rpx; font-size: 22rpx; color: #70708C; line-height: 1.6; }
 .ce-slot { display: flex; align-items: center; min-height: 88rpx; padding: 14rpx 0; box-sizing: border-box; }
 .ce-slot + .ce-slot { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间（见 tests/review-surface.test.js） */
@@ -9,14 +9,14 @@
 .ce-slot-h { flex: none; display: flex; align-items: baseline; margin-right: 16rpx; white-space: nowrap; }
 .ce-tier { font-size: 26rpx; font-weight: 700; color: #6E6EA3; }
 .ce-dot { margin: 0 8rpx; font-size: 22rpx; color: #A5A5BA; }
-.ce-pts { font-size: 22rpx; color: #74748F; }
+.ce-pts { font-size: 22rpx; color: #70708C; }
 .ce-right { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; }
 .ce-cells { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; }
 .ce-cells.dbl { flex-direction: column; align-items: flex-end; }
 .ce-cell { display: flex; align-items: center; justify-content: flex-end; max-width: 100%; }
 .ce-cells.dbl .ce-cell + .ce-cell { margin-top: 10rpx; }
 .ce-slot-pick { min-width: 164rpx; max-width: 280rpx; height: 60rpx; line-height: 60rpx; padding: 0 22rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
-.ce-x { flex: none; width: 44rpx; height: 60rpx; line-height: 60rpx; text-align: center; margin-left: 4rpx; font-size: 22rpx; color: #74748F; }
+.ce-x { flex: none; width: 44rpx; height: 60rpx; line-height: 60rpx; text-align: center; margin-left: 4rpx; font-size: 22rpx; color: #70708C; }
 .ce-rm { flex: none; margin-left: 10rpx; }
 .ce-add { margin-top: 14rpx; }
 .ce-err { font-size: 26rpx; color: #b7791f; line-height: 1.6; }

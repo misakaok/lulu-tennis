@@ -1,6 +1,6 @@
 .hero {
   border-radius: 36rpx; padding: 30rpx 26rpx 26rpx; margin-bottom: 24rpx; color: #fff;
-  background: linear-gradient(148deg, #A6A6CE 0%, #8484B6 100%);
+  background: linear-gradient(148deg, #A3A3CB 0%, #8484B6 100%);
   box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.4);
 }
 .hero-top { display: flex; align-items: center; justify-content: space-between; }
@@ -49,7 +49,7 @@
 .sp-row:last-child { padding-bottom: 0; }
 .sp-m { flex: 1; min-width: 0; margin-right: 12rpx; }
 .sp-t { font-size: 26rpx; font-weight: 700; color: #2E2E4A; }
-.sp-s { margin-top: 4rpx; font-size: 22rpx; color: #74748F; line-height: 1.4; }
+.sp-s { margin-top: 4rpx; font-size: 22rpx; color: #70708C; line-height: 1.4; }
 .sp-ctrl { flex: none; display: flex; align-items: center; }
 .sp-b { width: 54rpx; height: 54rpx; line-height: 54rpx; text-align: center; border-radius: 14rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; }
 .sp-b.hi { margin-left: 8rpx; background: rgba(132, 132, 200, 0.24); color: #4F4F7D; } /* ＋2 比 ±1 深一档淡紫（黄绿只给正向状态） */

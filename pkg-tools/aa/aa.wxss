@@ -1,6 +1,6 @@
 .hero {
   position: relative; overflow: hidden; border-radius: 36rpx; padding: 30rpx 28rpx 26rpx; margin-bottom: 24rpx; color: #fff;
-  background: linear-gradient(148deg, #A6A6CE 0%, #8484B6 100%);
+  background: linear-gradient(148deg, #A3A3CB 0%, #8484B6 100%);
   box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.4);
 }
 .hero-top { display: flex; align-items: center; justify-content: space-between; font-size: 22rpx; opacity: 0.9; }
@@ -20,14 +20,14 @@
 .f-row { display: flex; align-items: center; justify-content: space-between; padding: 18rpx 0; }
 .f-row + .f-row { border-top: 1rpx solid #F0F0F7; }
 .f-row:last-child { padding-bottom: 0; }
-.f-l { font-size: 28rpx; font-weight: 600; color: #323252; }
+.f-l { font-size: 28rpx; font-weight: 600; color: #2E2E4A; }
 .f-in-w { display: flex; align-items: center; background: #F6F6FB; border-radius: 16rpx; padding: 0 18rpx; height: 68rpx; width: 220rpx; box-sizing: border-box; }
-.f-y { font-size: 26rpx; font-weight: 700; color: #74748F; margin-right: 6rpx; }
+.f-y { font-size: 26rpx; font-weight: 700; color: #70708C; margin-right: 6rpx; }
 .f-in { flex: 1; min-width: 0; text-align: right; font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
-.f-ph { color: #B8B8CE; font-weight: 400; font-size: 24rpx; }
+.f-ph { color: #C5C5DA; font-weight: 400; font-size: 24rpx; }
 
 .can-row { margin: 4rpx 0 14rpx; }
-.can-k { display: block; font-size: 22rpx; color: #74748F; margin-bottom: 10rpx; }
+.can-k { display: block; font-size: 22rpx; color: #70708C; margin-bottom: 10rpx; }
 .can-list { display: flex; margin: 0 -5rpx; }
 .can { flex: 1; margin: 0 5rpx; height: 54rpx; line-height: 54rpx; text-align: center; border-radius: 14rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #F6F6FB; }
 .can.on { background: #8484B6; color: #fff; font-weight: 600; } /* 单选：实心淡紫（黄绿只给胜、冠军这类正向状态） */
@@ -35,8 +35,8 @@
 .p-row { display: flex; align-items: center; justify-content: space-between; padding: 16rpx 0; }
 .p-row + .p-row { border-top: 1rpx solid #F0F0F7; }
 .p-row:last-child { padding-bottom: 0; }
-.p-t { font-size: 28rpx; font-weight: 700; color: #323252; }
-.p-s { margin-top: 4rpx; font-size: 22rpx; color: #74748F; }
+.p-t { font-size: 28rpx; font-weight: 700; color: #2E2E4A; }
+.p-s { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
 .stepper { display: flex; align-items: center; }
 .st-b { width: 60rpx; height: 60rpx; line-height: 58rpx; text-align: center; border-radius: 16rpx; font-size: 32rpx; font-weight: 700; color: #6E6EA3; background: #EFEFF6; }
 .st-in { width: 76rpx; height: 60rpx; text-align: center; font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
@@ -47,5 +47,5 @@
 
 .bill-box {
   padding: 20rpx 22rpx; border-radius: 18rpx; background: #F6F6FB;
-  font-size: 24rpx; line-height: 1.7; color: #3A3A58; white-space: pre-wrap;
+  font-size: 24rpx; line-height: 1.7; color: #2E2E4A; white-space: pre-wrap;
 }

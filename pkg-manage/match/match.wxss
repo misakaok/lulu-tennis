@@ -1,9 +1,9 @@
-.muted { color: #74748F; font-size: 26rpx; text-align: center; padding: 40rpx 0; }
+.muted { color: #70708C; font-size: 26rpx; text-align: center; padding: 40rpx 0; }
 .st-tip { margin-bottom: 18rpx; padding: 16rpx 22rpx; border-radius: 16rpx; background: #fff8e6; color: #9a6a00; font-size: 24rpx; line-height: 1.6; }
 .st-tip.bad { background: #f6eeee; color: #b34d4d; }
 
 /* 记分牌 */
-.hero { margin-bottom: 24rpx; padding: 30rpx 28rpx 32rpx; border-radius: 32rpx; color: #fff; background: #9594C1; box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
+.hero { margin-bottom: 24rpx; padding: 30rpx 28rpx 32rpx; border-radius: 32rpx; color: #fff; background: #9A9AC6; box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
 /* 云端读完才出来的比分状态、修改记录：淡入，不是一下子冒出来（只动 opacity） */
 @keyframes late-in { from { opacity: 0; } to { opacity: 1; } }
 .late { animation: late-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
@@ -45,22 +45,22 @@
 /* 比分修改记录（时间线） */
 .chg { position: relative; display: flex; padding-bottom: 26rpx; }
 .chg:last-child { padding-bottom: 0; }
-.chg::before { content: ''; position: absolute; left: 9rpx; top: 26rpx; bottom: -6rpx; width: 2rpx; background: #E6E6F2; }
+.chg::before { content: ''; position: absolute; left: 9rpx; top: 26rpx; bottom: -6rpx; width: 2rpx; background: #E9E9F4; }
 .chg:last-child::before { display: none; }
 .chg-dot { flex: none; width: 20rpx; height: 20rpx; margin: 8rpx 20rpx 0 0; border-radius: 50%; background: #fff; border: 5rpx solid #A3A3CB; box-sizing: border-box; }
 .chg-b { flex: 1; min-width: 0; }
 .chg-t { display: flex; justify-content: space-between; align-items: center; font-size: 26rpx; color: #4F4F7D; font-weight: 600; }
 .chg-w { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chg-d { flex: none; margin-left: 12rpx; font-size: 22rpx; color: #74748F; font-weight: 400; }
+.chg-d { flex: none; margin-left: 12rpx; font-size: 22rpx; color: #70708C; font-weight: 400; }
 .chg-s { display: inline-block; margin-top: 10rpx; padding: 8rpx 18rpx; border-radius: 12rpx; background: #F6F6FB; font-size: 24rpx; color: #70708C; }
 .chg-from { text-decoration: line-through; }
-.chg-ar { margin: 0 12rpx; color: #BDBDCE; }
+.chg-ar { margin: 0 12rpx; color: #C5C5DA; }
 .chg-s .b { color: #2E2E4A; font-weight: 600; }
 
 /* 这场的水平分（只给本人看） */
 .why-none { font-size: 26rpx; color: #5C5C76; line-height: 1.6; margin-top: 10rpx; }
 .why-head { display: flex; align-items: center; }
-.why-ar { font-size: 40rpx; font-weight: 800; color: #74748F; margin-right: 12rpx; }
+.why-ar { font-size: 40rpx; font-weight: 800; color: #70708C; margin-right: 12rpx; }
 .why-ar.up { color: #6E6EA3; }
 .why-ar.down { color: #b34d4d; }
 .why-t { font-size: 30rpx; font-weight: 700; color: #2E2E4A; }

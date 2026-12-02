@@ -114,9 +114,45 @@
     <!-- 已抽签：签表 / 积分榜 + 赛程 -->
     <block wx:else>
       <view class="seg tabs has-thumb">
-        <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{tab === 'schedule' ? 100 : 0}}%)"></view></view>
+        <view class="seg-track"><view class="seg-thumb" style="width:{{plan.count ? '33.3333%' : '50%'}};transform:translateX({{tab === 'courts' ? 200 : tab === 'schedule' ? 100 : 0}}%)"></view></view>
         <view class="seg-item tab {{tab === 'board' ? 'on' : ''}}" data-v="board" bindtap="setTab">{{isRot ? '三轮对阵' : draw.mode === 'groups' ? '积分榜' : draw.mode === 'groups_ko' ? '积分榜 · 对阵表' : '对阵表'}}</view>
         <view class="seg-item tab {{tab === 'schedule' ? 'on' : ''}}" data-v="schedule" bindtap="setTab">场次<text wx:if="{{todo}}" class="dot">{{todo}}</text></view>
+        <view wx:if="{{plan.count}}" class="seg-item tab {{tab === 'courts' ? 'on' : ''}}" data-v="courts" bindtap="setTab">场地</view>
+      </view>
+
+      <!-- 场地：按场地 × 开打时间看某一天的场次（有一场单独排过时间或场地才显示；开打时间只认单场安排，没有的在「时间待定」一行；场地没单独排的沿用活动场地）；只看不改 -->
+      <view wx:if="{{tab === 'courts' && plan.count}}" class="cp">
+        <view wx:if="{{plan.days.length}}" class="cp-days">
+          <view wx:for="{{plan.days}}" wx:key="date" class="cp-day {{item.on ? 'on' : ''}}" data-d="{{item.date}}" bindtap="setCourtDay">{{item.text}}</view>
+        </view>
+        <view class="cp-bar">
+          <text class="muted">{{plan.courts.length}} 片场地 · 点场次录入或查看比分</text>
+          <view class="cp-legend"><text class="cp-key mine"></text><text>有我</text><text class="cp-key done"></text><text>已完赛</text></view>
+        </view>
+        <view class="card cp-card">
+          <scroll-view scroll-x="{{plan.courts.length > 3}}" class="cp-scroll" enhanced="{{true}}" show-scrollbar="{{false}}">
+            <view class="cp-grid {{plan.courts.length > 3 ? 'wide' : ''}}">
+              <view class="cp-row cp-head">
+                <view class="cp-time"></view>
+                <view wx:for="{{plan.courts}}" wx:key="*this" class="cp-col cp-court">{{item}}</view>
+              </view>
+              <view wx:for="{{plan.rows}}" wx:key="time" wx:for-item="r" class="cp-row">
+                <view wx:if="{{r.tbd}}" class="cp-time tbd">时间待定</view>
+                <view wx:else class="cp-time num">{{r.time}}</view>
+                <view wx:for="{{r.cells}}" wx:key="court" wx:for-item="c" class="cp-col">
+                  <view wx:for="{{c.list}}" wx:key="key" wx:for-item="b" class="cp-b {{b.st}}" hover-class="tap-row-on" data-key="{{b.key}}" bindtap="tapItem">
+                    <view class="cp-stage">{{b.stage}}</view>
+                    <view class="cp-n">{{b.a}}</view>
+                    <view class="cp-n">{{b.b}}</view>
+                    <view wx:if="{{b.score}}" class="cp-score">{{b.score}}</view>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </scroll-view>
+        </view>
+        <view wx:if="{{plan.missing}}" class="muted center">还有 {{plan.missing}} 场没安排场地，在「场次」里看</view>
+        <view wx:else class="muted center">没单独排场地的沿用活动场地；安排在「场次」里由发起人修改</view>
       </view>
 
       <!-- 四人轮换：每轮的搭档、对手和状态（不排总名次）；还没录分的轮次可以直接场边记分 -->
@@ -143,7 +179,7 @@
         <draw-board draw="{{draw}}" matches="{{matches}}" me="{{myName}}" editable="{{true}}" bind:open="onOpen" />
       </block>
 
-      <view wx:else>
+      <view wx:elif="{{tab === 'schedule'}}">
         <view class="seg sch-seg has-thumb">
           <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{schFilter === 'wd' ? 100 : 0}}%)"></view></view>
           <view class="seg-item {{schFilter === 'all' ? 'on' : ''}}" data-v="all" bindtap="setSchFilter">全部场次</view>

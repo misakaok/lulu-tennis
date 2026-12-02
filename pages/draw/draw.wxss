@@ -1,7 +1,7 @@
 /* 顶部球场图：图片铺满（aspectFill，竖向居中裁），文字和按钮放在左边约 56% 的纯色场地上，不压到白线和网球 */
 .hero {
   min-height: 300rpx;
-  background: #9796C4; /* 图片还没显示出来时的底色，和左边场地颜色接近 */
+  background: #9A9AC6; /* 图片还没显示出来时的底色，和左边场地颜色接近 */
   color: #fff; padding: 40rpx 36rpx 44rpx; border-radius: 0 0 40rpx 40rpx;
   /* 文字上下居中：普通球友没有「创建球友活动」按钮，内容矮，不居中会全挤在上面、下面空一截 */
   display: flex; flex-direction: column; justify-content: center;
@@ -36,7 +36,7 @@
 }
 .d-band { width: 100%; text-align: center; font-size: 22rpx; font-weight: 600; line-height: 1.6; padding: 4rpx 0; color: #fff; background: linear-gradient(155deg, #A3A3CB, #8484B6); }
 .d-date.sign .d-band { background: #C9E33A; color: #2E3600; }
-.d-date.done .d-band { background: #C5C5D6; }
+.d-date.done .d-band { background: #C5C5DA; }
 .d-day { flex: 1; display: flex; align-items: center; margin-top: 8rpx; font-size: 52rpx; font-weight: 800; line-height: 1.05; color: #6E6EA3; letter-spacing: -0.03em; }
 .d-date.done .d-day { color: #A5A5BA; }
 /* 已结束的活动标题也降一档：报名中、进行中的在列表里更醒目 */
@@ -46,7 +46,7 @@
 .d-body { flex: 1; min-width: 0; margin-left: 24rpx; display: flex; flex-direction: column; } /* 从顶部排：名称和状态标签每张卡都和日期块顶端对齐，不随行数上下浮动 */
 .d-top { display: flex; align-items: flex-start; }
 /* 名称完整显示：第一行放不下就接着在第二行显示（最多 20 个字），英文单词（如 lulu）尽量不从中间断开 */
-.d-title { flex: 1; min-width: 0; font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #323252; word-break: normal; overflow-wrap: break-word; }
+.d-title { flex: 1; min-width: 0; font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #2E2E4A; word-break: normal; overflow-wrap: break-word; }
 .d-status { flex: none; margin: 4rpx 0 0 16rpx; }
 .d-alert { flex: none; margin: 4rpx 0 0 16rpx; } /* 有新变化（utils/alerts.js）：已递补、对阵已出… 放在状态左边 */
 .d-tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; } /* 组别单双打 / 人数 / 积分或活动形式（2026-12-01 改版，原来是一行灰字） */
@@ -60,13 +60,13 @@
 .d-av-ph { background: #F6F6FB; border: 3rpx dashed #C5C5DA; }
 .d-cnt { flex: 1; min-width: 0; margin-left: 20rpx; display: flex; align-items: baseline; }
 .d-cnt-n { font-size: 40rpx; font-weight: 800; color: #6E6EA3; }
-.d-cnt-c { font-size: 30rpx; color: #74748F; }
-.d-cnt-u { font-size: 26rpx; color: #74748F; }
+.d-cnt-c { font-size: 30rpx; color: #70708C; }
+.d-cnt-u { font-size: 26rpx; color: #70708C; }
 .d-mine { flex: none; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 .d-wait { flex: none; }
 /* 已结束（含提前结束）：不画分隔线、头像紧跟在上面，人数灰色小一档（2026-12-02 用户要求，列表里大部分是已结束的，让报名中、进行中的突出） */
 .d-sign.done { margin-top: 16rpx; padding-top: 0; border-top: 0; }
-.d-sign.done .d-cnt-n { font-size: 32rpx; font-weight: 700; color: #74748F; }
+.d-sign.done .d-cnt-n { font-size: 32rpx; font-weight: 700; color: #70708C; }
 .d-sign.done .d-cnt-u { font-size: 24rpx; }
 /* 我的关系、冠军、进度都靠左接着排（不再把冠军推到右下角，卡片中间不空一块） */
 .d-foot { display: flex; align-items: center; flex-wrap: wrap; margin-top: 16rpx; }
@@ -74,42 +74,42 @@
 .d-role { font-size: 22rpx; line-height: 1.6; padding: 0 12rpx; border-radius: 12rpx; margin-right: 10rpx; color: #5E5E96; background: #EFEFF6; }
 /* 进行中：细进度槽 + 淡紫到黄绿的填充 + 等宽数字 */
 .d-pb { flex: none; display: flex; align-items: center; }
-.d-pb-track { width: 128rpx; height: 6rpx; border-radius: 3rpx; background: #E6E6F0; overflow: hidden; }
+.d-pb-track { width: 128rpx; height: 6rpx; border-radius: 3rpx; background: #E9E9F4; overflow: hidden; }
 .d-pb-fill { height: 100%; border-radius: 3rpx; background: linear-gradient(90deg, #A3A3CB, #C9E33A); }
 .d-pb-t { margin-left: 12rpx; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 /* 已结束但没有冠军的活动（分组循环 / 四人轮换）：进度条和数字一并压淡，突出进行中的活动 */
-.draw.done .d-pb-fill { background: #C5C5D6; }
-.draw.done .d-pb-t { color: #74748F; font-weight: 600; }
+.draw.done .d-pb-fill { background: #C5C5DA; }
+.draw.done .d-pb-t { color: #70708C; font-weight: 600; }
 .d-status { display: inline-flex; align-items: center; }
 
 /* 我的下一场：开打时间用记分牌式大数字，待定用灰色 */
 .nx { padding: 28rpx 28rpx 24rpx; }
 .nx-head { display: flex; align-items: baseline; flex-wrap: wrap; }
-.nx-title { font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #323252; word-break: break-all; margin-right: 16rpx; }
+.nx-title { font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #2E2E4A; word-break: break-all; margin-right: 16rpx; }
 .nx-stage { font-size: 26rpx; color: #6E6EA3; }
 .nx-moved { margin-left: 12rpx; }
 .nx-when { display: flex; align-items: center; margin-top: 20rpx; }
 .nx-time { flex: none; font-size: 64rpx; font-weight: 800; line-height: 1; color: #6E6EA3; letter-spacing: -0.03em; }
-.nx-time.tbd { font-size: 44rpx; color: #74748F; }
+.nx-time.tbd { font-size: 44rpx; color: #70708C; }
 .nx-wd { flex: 1; min-width: 0; margin-left: 24rpx; display: flex; flex-direction: column; }
 .nx-date { font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
 .nx-court { margin-top: 4rpx; font-size: 26rpx; color: #70708C; }
 .nx-note { margin-top: 14rpx; font-size: 24rpx; color: #70708C; background: #F6F6FB; border-radius: 12rpx; padding: 8rpx 16rpx; }
 .nx-row { display: flex; align-items: center; margin-top: 18rpx; font-size: 28rpx; color: #2E2E4A; }
-.nx-k { flex: none; width: 72rpx; font-size: 24rpx; color: #74748F; }
+.nx-k { flex: none; width: 72rpx; font-size: 24rpx; color: #70708C; }
 .nx-av { width: 44rpx; height: 44rpx; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22rpx; font-weight: 700; color: #2E2E4A; margin-right: 8rpx; }
 .nx-v { flex: 1; min-width: 0; margin-left: 4rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
-.nx-v.tbd { color: #74748F; font-weight: 400; }
+.nx-v.tbd { color: #70708C; font-weight: 400; }
 .nx-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 22rpx; }
 /* 整张卡点了就进详情，右下只写一行淡色「查看 ›」提示，不再做成按钮 */
-.nx-go { margin-left: auto; font-size: 24rpx; color: #74748F; }
+.nx-go { margin-left: auto; font-size: 24rpx; color: #70708C; }
 .nx-stale { margin-bottom: 16rpx; padding: 14rpx 20rpx; border-radius: 20rpx; font-size: 24rpx; color: #6B5200; background: #FBF0C8; } /* 和 .ui-tag.warn 同色 */
-.nx-stale-s { margin-top: 8rpx; font-size: 24rpx; color: #74748F; }
+.nx-stale-s { margin-top: 8rpx; font-size: 24rpx; color: #70708C; }
 
 /* 我报名的活动（报名中、未生成对阵） */
 .sg { padding: 26rpx 28rpx 24rpx; }
 .sg-top { display: flex; align-items: flex-start; justify-content: space-between; }
-.sg-title { flex: 1; min-width: 0; font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #323252; word-break: normal; overflow-wrap: break-word; }
+.sg-title { flex: 1; min-width: 0; font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #2E2E4A; word-break: normal; overflow-wrap: break-word; }
 .sg-tag { flex: none; margin: 4rpx 0 0 16rpx; }
 /* 日期 · 时间是一行普通文字（不用 flex 按基线拼：真机上两种字体基线不一致，时间显得偏小偏低、圆点上下飘），时间也不用记分牌数字字体 */
 .sg-when { margin-top: 14rpx; font-size: 28rpx; line-height: 1.4; }
@@ -117,13 +117,13 @@
 .sg-sep { color: #A5A5BA; white-space: pre; }
 /* 时间和日期同一种字、同一个颜色（原来时间单独用记分牌数字 + 紫色，和日期不搭） */
 .sg-time { color: #2E2E4A; }
-.sg-time.tbd { color: #74748F; }
+.sg-time.tbd { color: #70708C; }
 .sg-loc { margin-top: 8rpx; font-size: 26rpx; line-height: 1.4; color: #70708C; }
 .sg-partner { margin-top: 10rpx; font-size: 26rpx; color: #70708C; }
 .sg-foot { display: flex; align-items: center; margin-top: 20rpx; }
 
 /* 朋友圈单页模式的介绍卡（和准入页同一张背景、同一只小狗和影子） */
-.tl-card { margin-top: 20rpx; padding: 60rpx 40rpx 48rpx; border-radius: 32rpx; color: #fff; text-align: center; background: #9493C0; box-shadow: 0 6rpx 16rpx rgba(133, 133, 184, 0.22); }
+.tl-card { margin-top: 20rpx; padding: 60rpx 40rpx 48rpx; border-radius: 32rpx; color: #fff; text-align: center; background: #9A9AC6; box-shadow: 0 6rpx 16rpx rgba(133, 133, 184, 0.22); }
 .tl-dog { position: relative; width: 161rpx; height: 200rpx; margin: 0 auto; }
 .tl-dog-img { display: block; width: 161rpx; height: 200rpx; }
 .tl-dog::before {
@@ -157,4 +157,4 @@
 .pg-mid { flex: 1; text-align: center; padding: 0 10rpx; }
 .pg-cur { display: inline-flex; align-items: center; font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
 .pg-caret { margin-left: 6rpx; font-size: 22rpx; color: #8484B6; }
-.pg-tot { margin-top: 2rpx; font-size: 22rpx; color: #74748F; }
+.pg-tot { margin-top: 2rpx; font-size: 22rpx; color: #70708C; }

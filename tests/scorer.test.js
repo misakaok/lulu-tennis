@@ -740,6 +740,34 @@ test('可选技术统计（ACE / 双误 / 制胜分 / 非受迫失误）与破�
   assert.strictEqual(s.tags, 'AWU.');
 }));
 
+test('完赛统计：双方对比条按较大值算长度、双误和非受迫失误少的占优；本场亮点和战绩亮点同一套判断', () => withWx({}, () => {
+  let s = S.start(cfg(4, false, 1), 1000, null, 'a');
+  s = S.addPoint(s, 'a'); s = S.tagLast(s, 'A');
+  s = S.addPoint(s, 'b'); s = S.tagLast(s, 'W');
+  s = S.addPoint(s, 'b'); s = S.tagLast(s, 'U');
+  s = S.addPoint(s, 'b');
+  s = S.addPoint(s, 'b'); s = S.tagLast(s, 'D');
+  const rows = {};
+  S.view(s).stats.rows.forEach((r) => { rows[r.k] = r; });
+  assert.deepStrictEqual([rows.pts.wa, rows.pts.wb, rows.pts.better], [25, 100, 'b']);
+  assert.deepStrictEqual([rows.df.wa, rows.df.wb, rows.df.better], [100, 0, 'b'], '双误少的 B 占优');
+  assert.deepStrictEqual([rows.ue.better, rows.ace.better], ['b', 'a']);
+  assert.deepStrictEqual([rows.win.wa, rows.win.wb], [0, 100]);
+  assert.deepStrictEqual([rows.bp.a, rows.bp.wa, rows.bp.better], ['—', 0, ''], 'A 没有破发点：没有条、不比较');
+  assert.deepStrictEqual(S.view(s).highlights, [], '没打完没有亮点');
+
+  const ks = (res, st) => S.highlightsOf(res, st).map((h) => h.t);
+  const comeback = { winner: 'a', sets: [{ a: 3, b: 6 }, { a: 6, b: 0 }, { a: 7, b: 6, tbA: 7, tbB: 5 }] };
+  assert.deepStrictEqual(ks(comeback, { maxStreak: { a: 6, b: 2 } }), ['逆转 · 先丢一盘', '抢七', '送蛋', '决胜盘 7-6(5)', '最长连得 6 分']);
+  const H = require('../utils/highlight');
+  const m = Object.assign({ _id: 'm1', type: 'single', a: ['甲'], b: ['乙'], date: '2026-12-01' }, comeback);
+  const tags = H.matchTags([m], null).m1.map((t) => t.k);
+  assert.deepStrictEqual(tags, ['comeback', 'tb', 'bagel'], '逆转 / 抢七 / 送蛋和战绩亮点一致');
+  assert.deepStrictEqual(ks({ winner: 'b', sets: [{ a: 4, b: 6 }, { a: 6, b: 4 }, { a: 1, b: 0, tbA: 8, tbB: 10, mtb: true }] }, { maxStreak: { a: 4, b: 4 } }),
+    ['抢十', '决胜盘 [8-10]'], '决胜盘抢十；连得不到 5 分不写');
+  assert.deepStrictEqual(ks({ winner: 'a', sets: [{ a: 6, b: 3 }] }, { maxStreak: { a: 3, b: 1 } }), []);
+}));
+
 test('热身 / 换边倒计时（15 秒提醒 + 到点震动 + 暂停/关闭）与大字常亮计分板模式', async () => {
   const store = {};
   const buzz = [];

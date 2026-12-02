@@ -1,26 +1,26 @@
 .ef-row { display: flex; align-items: center; min-height: 88rpx; border-bottom: 1rpx solid #EFEFF6; }
-.ef-row .label { width: 150rpx; flex: none; font-size: 26rpx; color: #6C6C86; }
+.ef-row .label { width: 150rpx; flex: none; font-size: 26rpx; color: #70708C; }
 .ef-pick { font-size: 28rpx; font-weight: 600; color: #4F4F7D; }
-.ef-pick.ph { color: #B7B7CC; font-weight: 400; }
-.ef-arrow { color: #B7B7CC; margin-left: 6rpx; }
+.ef-pick.ph { color: #B5B5CA; font-weight: 400; }
+.ef-arrow { color: #B5B5CA; margin-left: 6rpx; }
 /* 地点名称：最多两行，再长省略；箭头和「清除」固定在右边不被挤压（min-width: 0 才能让长文字在 flex 里收缩） */
 .ef-loc { flex: 1; min-width: 0; display: flex; align-items: center; padding: 16rpx 0; }
 .ef-loc-t { flex: 0 1 auto; min-width: 0; font-size: 28rpx; line-height: 1.4; color: #4F4F7D; word-break: break-all; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.ef-loc-t.ph { color: #B7B7CC; }
+.ef-loc-t.ph { color: #B5B5CA; }
 .ef-loc .ef-arrow { flex: none; }
 .ef-clear { flex: none; height: 56rpx; line-height: 50rpx; margin: 0 0 0 16rpx; padding: 0 16rpx; font-size: 24rpx; }
 /* 最近使用的地点：地图定位下面，点一行直接填回（已选的那一行淡紫底） */
 .ef-recent { padding: 8rpx 0 16rpx 150rpx; border-bottom: 1rpx solid #EFEFF6; }
-.ef-recent-h { font-size: 22rpx; color: #9A9AB0; margin: 4rpx 0 8rpx; }
+.ef-recent-h { font-size: 22rpx; color: #A5A5BA; margin: 4rpx 0 8rpx; }
 .ef-rc { display: flex; align-items: center; padding: 14rpx 18rpx; margin-bottom: 10rpx; border-radius: 16rpx; background: #F6F6FB; border: 2rpx solid transparent; }
-.ef-rc.on { background: #EFEFF6; border-color: #C9C9E4; }
+.ef-rc.on { background: #EFEFF6; border-color: #C5C5DA; }
 .ef-rc-b { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ef-rc-n { font-size: 26rpx; font-weight: 600; color: #4F4F7D; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ef-rc-s { font-size: 22rpx; color: #9A9AB0; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ef-rc-s { font-size: 22rpx; color: #A5A5BA; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ef-rc-c { flex: none; margin-left: 16rpx; }
 .ef-rc:last-child { margin-bottom: 0; }
 /* 建议水平：最低 – 最高 两个下拉 */
 .ef-lv { flex: 1; min-width: 0; display: flex; align-items: center; }
-.ef-dash { margin: 0 20rpx; color: #B7B7CC; }
-.ef-hint { padding: 12rpx 0 4rpx 150rpx; font-size: 22rpx; color: #9A9AB0; }
+.ef-dash { margin: 0 20rpx; color: #B5B5CA; }
+.ef-hint { padding: 12rpx 0 4rpx 150rpx; font-size: 22rpx; color: #A5A5BA; }
 .ef-loc-hint { padding-bottom: 12rpx; line-height: 1.5; color: #6E6EA3; }

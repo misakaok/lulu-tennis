@@ -31,8 +31,8 @@
 .lv + .lv { margin-top: 6rpx; }
 .lv.on { background: #EFEFF6; color: #4f4f7d; font-weight: 600; }
 .radio { width: 34rpx; height: 34rpx; border-radius: 50%; border: 3rpx solid #c5c5da; margin-right: 18rpx; display: flex; align-items: center; justify-content: center; flex: none; }
-.lv.on .radio { border-color: #8585b8; }
-.dot { width: 18rpx; height: 18rpx; border-radius: 50%; background: #8585b8; }
+.lv.on .radio { border-color: #8484B6; }
+.dot { width: 18rpx; height: 18rpx; border-radius: 50%; background: #8484B6; }
 .gseg { flex: 1; display: flex; background: #EFEFF6; border-radius: 18rpx; padding: 6rpx; }
 .g-item { flex: 1; text-align: center; padding: 12rpx 0; border-radius: 14rpx; font-size: 26rpx; color: #5C5C76; }
 .g-item.on { background: #fff; color: #4F4F7D; font-weight: 700; box-shadow: 0 2rpx 8rpx rgba(0,0,0,.06); }

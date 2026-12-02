@@ -324,7 +324,7 @@ test('全局质感与对比度（2026-11-29）：.card 28rpx 单层淡阴影、.
   assert.strictEqual(mcRule.match(/box-shadow:\s*([^;]+);/)[1].trim(), '0 2rpx 8rpx rgba(84, 84, 146, 0.06)', '.mc 阴影和白卡一致');
   // .cap 全局小说明标签 + .cap.on-dark
   const capRule = css.match(/\n\.cap \{([^}]*)\}/)[1];
-  assert.ok(/font-size:\s*22rpx;/.test(capRule) && /letter-spacing:\s*0\.08em;/.test(capRule) && /font-weight:\s*600;/.test(capRule) && /color:\s*#74748F;/.test(capRule));
+  assert.ok(/font-size:\s*22rpx;/.test(capRule) && /letter-spacing:\s*0\.08em;/.test(capRule) && /font-weight:\s*600;/.test(capRule) && /color:\s*#70708C;/.test(capRule));
   assert.ok(/\.cap\.on-dark \{[^}]*color:\s*rgba\(255, 255, 255, 0\.74\);/.test(css));
   // 四处数据块说明文字均已应用 .cap
   assert.ok(/class="pc-lv-lbl cap on-dark"/.test(read('components/player-home/player-home.wxml')));
@@ -406,7 +406,7 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   const dbCss = read('components/draw-board/draw-board.wxss');
   assert.ok(/wx:if="\{\{g\.hasQ \|\| g\.hasSeed\}\}" class="g-legend"/.test(dbXml));
   assert.ok(/class="g-leg-bar"><\/view><text>进入下一轮<\/text>/.test(dbXml) && /class="g-seed g-leg-seed num">1<\/text><text>种子号<\/text>/.test(dbXml));
-  assert.ok(/\.g-legend \{[^}]*font-size:\s*22rpx;[^}]*color:\s*#74748F;/.test(dbCss));
+  assert.ok(/\.g-legend \{[^}]*font-size:\s*22rpx;[^}]*color:\s*#70708C;/.test(dbCss));
 });
 
 module.exports = T;

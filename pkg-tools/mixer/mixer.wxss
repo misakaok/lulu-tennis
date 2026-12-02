@@ -12,7 +12,7 @@
 
 .hero {
   border-radius: 36rpx; padding: 30rpx 30rpx 28rpx; margin-bottom: 24rpx; color: #fff;
-  background: linear-gradient(148deg, #A6A6CE 0%, #8484B6 100%);
+  background: linear-gradient(148deg, #A3A3CB 0%, #8484B6 100%);
   box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.42);
 }
 .hero-top { display: flex; align-items: center; justify-content: space-between; }
@@ -44,9 +44,9 @@
 }
 .chip.on { background: #EFEFF6; border-color: #8484B6; }
 .cn { font-size: 24rpx; font-weight: 600; color: #2E2E4A; }
-.cl { margin-left: 8rpx; font-size: 22rpx; font-weight: 600; color: #74748F; }
+.cl { margin-left: 8rpx; font-size: 22rpx; font-weight: 600; color: #70708C; }
 .chip.on .cl { color: #6E6EA3; }
-.empty-s { font-size: 24rpx; color: #74748F; }
+.empty-s { font-size: 24rpx; color: #70708C; }
 
 .ld-pick-bar {
   margin-top: 18rpx; padding: 12rpx 18rpx; border-radius: 18rpx;
@@ -80,12 +80,12 @@
 .rd:last-child { padding-bottom: 0; }
 .rd-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
 .rd-n { font-size: 26rpx; font-weight: 600; color: #4F4F7D; }
-.rd-rest { font-size: 22rpx; color: #74748F; }
+.rd-rest { font-size: 22rpx; color: #70708C; }
 .mt { padding: 16rpx 18rpx; border-radius: 20rpx; background: #F6F6FB; }
 .mt + .mt { margin-top: 12rpx; }
 .mt-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; }
 .mt-ct { font-size: 22rpx; font-weight: 600; color: #6E6EA3; margin-right: 10rpx; }
-.mt-lv { flex: 1; min-width: 0; font-size: 24rpx; color: #74748F; }
+.mt-lv { flex: 1; min-width: 0; font-size: 24rpx; color: #70708C; }
 .mt-tag { flex: none; margin-left: 10rpx; font-size: 22rpx; padding: 2rpx 12rpx; }
 .mt-vs { display: flex; align-items: center; }
 .mt-sd { flex: 1; min-width: 0; font-size: 28rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -96,13 +96,13 @@
 .sum-chips { display: flex; flex-wrap: wrap; margin: 0 -5rpx -8rpx; }
 .sum-c { margin: 0 5rpx 8rpx; padding: 6rpx 14rpx; border-radius: 14rpx; background: #F6F6FB; font-size: 22rpx; color: #5C5C76; }
 .sum-c .b { color: #4F4F7D; font-weight: 600; margin-left: 4rpx; }
-.need-tip { text-align: center; padding: 28rpx 20rpx; font-size: 24rpx; color: #74748F; }
+.need-tip { text-align: center; padding: 28rpx 20rpx; font-size: 24rpx; color: #70708C; }
 
 /* 升降级冲场 · 当前轮对阵卡 */
 .ld-sec-hd { display: flex; align-items: center; justify-content: space-between; margin: 4rpx 4rpx 16rpx; }
 .ld-sec-l { display: flex; align-items: baseline; }
-.ld-sec-t { font-size: 30rpx; font-weight: 700; color: #323252; }
-.ld-sec-sub { margin-left: 12rpx; font-size: 22rpx; color: #74748F; }
+.ld-sec-t { font-size: 30rpx; font-weight: 700; color: #2E2E4A; }
+.ld-sec-sub { margin-left: 12rpx; font-size: 22rpx; color: #70708C; }
 .ld-sec-btns { display: flex; align-items: center; }
 .ld-mb { margin-right: 10rpx; }
 
@@ -121,7 +121,7 @@
   font-size: 22rpx; font-weight: 600; color: #4F4F7D; background: #EFEFF6;
 }
 .ct-no.lime { color: #2E3600; background: #C9E33A; }
-.ct-rule { font-size: 22rpx; color: #74748F; }
+.ct-rule { font-size: 22rpx; color: #70708C; }
 
 .ct-row { display: flex; align-items: center; }
 .ct-avs { display: flex; align-items: center; flex: none; margin-right: 16rpx; }
@@ -148,17 +148,17 @@
 .mv-tag.king { color: #2E3600; background: #DDF06B; }
 .mv-tag.up { color: #365C00; background: #E9F5BE; }
 .mv-tag.down { color: #70708C; background: #F0F0F7; }
-.mv-tag.rest { color: #565694; background: #E9E9FA; }
-.mv-tag.stay { color: #74748F; background: #F6F6FB; }
+.mv-tag.rest { color: #5E5E96; background: #E9E9F4; }
+.mv-tag.stay { color: #70708C; background: #F6F6FB; }
 
 .sc-in {
   flex: none; width: 100rpx; height: 74rpx; border-radius: 18rpx;
-  background: #F3F3FA; border: 2rpx solid #DFDFEE;
+  background: #F3F3FA; border: 2rpx solid #DCDCEA;
   text-align: center; font-size: 38rpx; font-weight: 700; color: #2E2E4A;
   box-sizing: border-box;
 }
-.sc-in.filled { background: #EFEFF6; border-color: #8484B6; color: #323252; }
-.sc-ph { color: #B8B8CE; font-weight: 600; }
+.sc-in.filled { background: #EFEFF6; border-color: #8484B6; color: #2E2E4A; }
+.sc-ph { color: #C5C5DA; font-weight: 600; }
 
 .ct-div {
   position: relative; height: 24rpx; margin: 10rpx 0;
@@ -169,7 +169,7 @@
 }
 .ct-vs {
   position: relative; z-index: 1; padding: 0 12rpx 0 0; background: #fff;
-  font-size: 22rpx; font-weight: 600; font-style: italic; color: #A6A6CE;
+  font-size: 22rpx; font-weight: 600; font-style: italic; color: #A3A3CB;
 }
 
 .tb-bar {
@@ -200,7 +200,7 @@
 /* 实时个人排行榜 */
 .rk-hd {
   display: flex; align-items: center; padding-bottom: 12rpx;
-  border-bottom: 1rpx solid #F0F0F7; font-size: 22rpx; color: #74748F;
+  border-bottom: 1rpx solid #F0F0F7; font-size: 22rpx; color: #70708C;
 }
 .rk-c1 { flex: 1; min-width: 0; }
 .rk-c2 { flex: none; width: 118rpx; text-align: right; }
@@ -224,14 +224,14 @@
 .rk-info { flex: 1; min-width: 0; padding-right: 8rpx; }
 .rk-name { font-size: 26rpx; font-weight: 700; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk-meta { display: flex; align-items: center; margin-top: 4rpx; }
-.rk-ct { font-size: 22rpx; color: #74748F; background: #F6F6FB; padding: 1rpx 10rpx; border-radius: 10rpx; }
+.rk-ct { font-size: 22rpx; color: #70708C; background: #F6F6FB; padding: 1rpx 10rpx; border-radius: 10rpx; }
 .rk-ct.top { color: #2E3600; background: #E9F5BE; font-weight: 700; }
 .rk-tw { margin-left: 8rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; }
 .rk-rec { font-size: 22rpx; color: #5C5C76; }
-.rk-diff { font-size: 24rpx; font-weight: 600; color: #74748F; }
+.rk-diff { font-size: 24rpx; font-weight: 600; color: #70708C; }
 .rk-diff.pos { color: #477200; }
-.rk-diff.neg { color: #9A9AB2; }
-.rk-pf { font-size: 28rpx; font-weight: 700; color: #323252; }
+.rk-diff.neg { color: #A5A5BA; }
+.rk-pf { font-size: 28rpx; font-weight: 700; color: #2E2E4A; }
 
 /* 历史轮次折叠卡 */
 .hist-hd { margin-bottom: 0; }
@@ -240,7 +240,7 @@
 .hl-rd + .hl-rd { border-top: 1rpx solid #F0F0F7; }
 .hl-rd:last-child { padding-bottom: 0; }
 .hl-rn { font-size: 24rpx; font-weight: 600; color: #4F4F7D; margin-bottom: 10rpx; }
-.hl-rest { font-weight: 400; font-size: 22rpx; color: #74748F; }
+.hl-rest { font-weight: 400; font-size: 22rpx; color: #70708C; }
 .hl-m {
   display: flex; align-items: center; padding: 10rpx 14rpx; border-radius: 14rpx;
   background: #F6F6FB; font-size: 22rpx; color: #5C5C76;

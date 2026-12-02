@@ -9,7 +9,7 @@
   position: relative; overflow: hidden; padding: 34rpx 20rpx 0; margin-bottom: 24rpx;
   background:
     radial-gradient(ellipse 46% 36% at 50% 29%, rgba(163, 163, 203, 0.16) 0%, rgba(163, 163, 203, 0.06) 44%, rgba(163, 163, 203, 0) 74%),
-    linear-gradient(180deg, #FFFFFF 0%, #F9F9FE 56%, #EFEFF9 100%);
+    linear-gradient(180deg, #FFFFFF 0%, #F9F9FE 56%, #EFEFF6 100%);
 }
 /* 透视网球场（2026-11-25 精修）：站在近端底线后看过去的真实比例球场（10.97m × 23.77m），
    双打 / 单打边线往下展开，远端底线 y=18、远端发球线 y=57.8、球网虚线 y=130（抬到第 2、3 名奖牌上方，横向渐变在中间避让第 1 名头像）；
@@ -36,7 +36,7 @@
   box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.45), 0 4rpx 12rpx rgba(110, 110, 163, 0.12); /* 顶面受光 + 轻侧影：底座长在舞台卡底边上，不用重投影 */
 }
 /* 冠军台：更高、更有纵深的渐变 + 顶面亮一点的内高光 */
-.r1 .pod-base { height: 170rpx; background: linear-gradient(180deg, #B9B9DF, #7D7DB3); box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.58), 0 6rpx 16rpx rgba(110, 110, 163, 0.16); }
+.r1 .pod-base { height: 170rpx; background: linear-gradient(180deg, #B9B9DF, #8484B6); box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.58), 0 6rpx 16rpx rgba(110, 110, 163, 0.16); }
 /* 领奖台入场比全局慢约 45%（2026-11-25 用户要求，只这一块）：时长在这里覆盖，错开的延迟在 wxml 里 */
 .pod.ani-in { animation-duration: 0.9s; }
 .pod .medal-img.ani-pop { animation-duration: 0.75s; }
@@ -66,11 +66,11 @@
 .rate-bar { width: 80rpx; height: 6rpx; margin-top: 6rpx; border-radius: 3rpx; background: #E9E9F4; overflow: hidden; }
 .rate-fill { height: 100%; background: #A3A3CB; border-radius: 3rpx; }
 .rate-t { font-size: 28rpx; color: #2E2E4A; }
-.foot { text-align: center; color: #74748F; font-size: 22rpx; margin-top: 20rpx; }
+.foot { text-align: center; color: #70708C; font-size: 22rpx; margin-top: 20rpx; }
 .more-bar { margin-top: 16rpx; padding: 20rpx 0; border-radius: 20rpx; background: rgba(132, 132, 200, 0.16); text-align: center; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 
 .lv { font-weight: 700; color: #4F4F7D; font-size: 30rpx; }
-.prov { font-size: 22rpx; color: #74748F; margin-top: 2rpx; }
+.prov { font-size: 22rpx; color: #70708C; margin-top: 2rpx; }
 .tr.me { background: #F6F6FB; margin: 0 -24rpx; padding: 0 24rpx; }
 /* 「我」在最后一行：底色一直铺到卡片底边，不在下面留一条白边（2026-11-25 用户看到右下、左下角显示异常） */
 .tr.me:last-child { min-height: 102rpx; margin-bottom: -10rpx; padding-bottom: 10rpx; box-sizing: border-box; }
@@ -92,14 +92,14 @@
 /* 筛选按钮（生涯 / 赛季、排序、性别收在弹层里，2026-11-29） */
 .flt-row { display: flex; margin: 0 0 18rpx; }
 .flt-btn { display: flex; align-items: center; height: 60rpx; padding: 0 22rpx; border-radius: 30rpx; background: #E9E9F4; font-size: 24rpx; }
-.flt-k { color: #74748F; margin-right: 12rpx; }
+.flt-k { color: #70708C; margin-right: 12rpx; }
 .flt-v { color: #2E2E4A; font-weight: 600; }
 .flt-ar { margin-left: 10rpx; color: #A5A5BA; }
 /* 筛选弹层：和 components/member-sheet 同一套底部弹层样式；面板也拦住滑动，背后的榜单不跟着滚 */
 .fs-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }
 .fs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 32rpx 40rpx; } /* tab 页底部有标签栏挡着安全区，不再加 safe-area 留白 */
 .fs-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
-.fs-k { margin: 28rpx 0 12rpx; font-size: 24rpx; color: #74748F; }
+.fs-k { margin: 28rpx 0 12rpx; font-size: 24rpx; color: #70708C; }
 .fs-chips { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }
 .fs-chip { margin: 8rpx; padding: 12rpx 28rpx; border-radius: 34rpx; background: #EFEFF6; font-size: 26rpx; color: #2E2E4A; transition: background-color 0.2s ease, color 0.2s ease; }
 .fs-chip.on { background: #6E6EA3; color: #fff; font-weight: 600; }

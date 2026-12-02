@@ -7,6 +7,7 @@ const cloud = require('../../utils/cloud');
 const pick = require('../../utils/pick');
 const C = require('../../utils/cup');
 const SC = require('../../utils/slot-conflict');
+const CP = require('../../utils/court-plan'); // 「场地」：按场地 × 开打时间看某一天的场次（只是换一种排法，不存数据）
 const WV = require('../../utils/withdraw-view'); // 「退赛／弃权」筛选：只整理现有的赛程和退赛名单
 const Card = require('../../utils/share-card'); // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 const COVER_DELAY_MS = 800; // 进页面后等一会儿再画封面；这期间分享会等它画完（微信最多等 3 秒）
@@ -51,7 +52,7 @@ Page({
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图',
     isDouble: false, signups: [], signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, busy: false,
     partnerOpts: [], info: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
-    matches: [], tab: 'board', schedule: [], onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
+    matches: [], tab: 'board', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
     courts: E.COURTS.map((c) => c || '沿用活动场地'),
   },
@@ -814,8 +815,12 @@ Page({
         };
       });
     }
+    // 场地：没有一场同时有开打时间和场地时不显示这个标签（停在这个标签上就退回场次）
+    const plan = CP.courtPlan(d, items, this.data.courtDay, require('../../utils/next-match').todayOf());
+    const tab = this.data.tab === 'courts' && !plan.count ? 'schedule' : this.data.tab;
     this.setData({
       rotRounds,
+      plan, courtDay: plan.day, tab,
       wdView: { entrants: only ? wv.entrants.filter((x) => x.mine) : wv.entrants, rows: only ? wv.rows.filter((x) => x.mine) : wv.rows },
       wdCount: wv.count,
       schedule: this.data.onlyMine ? items.filter((x) => x.mine) : items,
@@ -886,6 +891,14 @@ Page({
     const v = e.currentTarget.dataset.v;
     if (v !== this.data.tab) haptic.light();
     this.setData({ tab: v });
+  },
+  // 场地：活动跨几天时切换日期
+  setCourtDay(e) {
+    const day = e.currentTarget.dataset.d;
+    if (day === this.data.courtDay) return;
+    haptic.light();
+    this.setData({ courtDay: day });
+    this.renderSchedule();
   },
   toggleMine() { haptic.light(); this.setData({ onlyMine: !this.data.onlyMine }); this.renderSchedule(); },
   setSchFilter(e) {

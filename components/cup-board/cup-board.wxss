@@ -35,7 +35,7 @@
 .cup-st:last-child { padding-bottom: 0; } /* 卡片最后一行不再多出下边距 */
 .cup-st-d { font-size: 26rpx; font-weight: 700; color: #2E2E4A; margin-right: 14rpx; }
 .cup-st-k { flex: 1; font-size: 24rpx; color: #5C5C76; }
-.cup-go { margin-left: 12rpx; font-size: 24rpx; color: #74748F; }
+.cup-go { margin-left: 12rpx; font-size: 24rpx; color: #70708C; }
 .cup-st-b { margin-top: 12rpx; padding: 6rpx 20rpx 18rpx; border-radius: 16rpx; background: #F6F6FB; }
 .cup-l { display: flex; align-items: center; padding: 12rpx 0; font-size: 24rpx; }
 .cup-l + .cup-l { border-top: 1rpx solid #E9E9F4; } /* 分隔线只画在两行之间 */
@@ -44,4 +44,4 @@
 .cup-l-n { flex: 1; min-width: 0; color: #2E2E4A; }
 .cup-l-p { flex: none; color: #5C5C76; margin-left: 12rpx; }
 .cup-fix { display: flex; justify-content: flex-end; padding: 8rpx 0 14rpx; }
-.cup-foot { margin: 20rpx 0 8rpx; text-align: center; font-size: 22rpx; color: #74748F; line-height: 1.6; }
+.cup-foot { margin: 20rpx 0 8rpx; text-align: center; font-size: 22rpx; color: #70708C; line-height: 1.6; }

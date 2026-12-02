@@ -11,6 +11,7 @@
 // 活动场次（从 pages/score 打开）：草稿多带一个 ev = { drawId, key }（只是活动和场次的编号，不是个人资料），规则用这一场的规则，
 //   完赛后回到这一场的录分页预填局分，仍由本人核对后提交（recordEventMatch），这里不写正式战绩。
 const R = require('../../utils/rules');
+const H = require('../../utils/highlight');
 
 const DRAFT_KEY = 'scorer_draft';
 const VERSION = 1;
@@ -239,6 +240,36 @@ function tagLast(state, code, now) {
 
 // 本场技术统计（纯本地计算）：总得分、最长连续得分、发球得分率与破发点兑现（设了先发球方自动算）、
 // 可选标签（ACE / 双误 / 制胜分 / 非受迫失误，双误和非受迫失误归到丢分方）、局势走势条（最多 24 采样点）
+// 双方对比条：两边各一根条，从中间往两边长，按两方里较大的那个数算长度（0～100）；
+//   better 是这一项占优的一方（双误、非受迫失误少的占优），一样或没有数据时为空。na / nb 为 null 表示这一方没有数据（不画条）
+function row(k, l, a, b, na, nb, lowGood) {
+  const ok = (x) => typeof x === 'number' && isFinite(x);
+  const max = Math.max(ok(na) ? na : 0, ok(nb) ? nb : 0);
+  const w = (x) => (ok(x) && max > 0 ? Math.round((x / max) * 100) : 0);
+  let better = '';
+  if (ok(na) && ok(nb) && na !== nb) better = (lowGood ? na < nb : na > nb) ? 'a' : 'b';
+  return { k, l, a, b, wa: w(na), wb: w(nb), better };
+}
+
+// 本场亮点：逆转、抢七 / 抢十、送蛋的判断和战绩亮点标签同一套（utils/highlight.js），再加记分器才有的「最长连得 N 分」（至少 5 分）
+const STREAK_MIN = 5;
+function highlightsOf(res, stats) {
+  if (!res || (res.winner !== 'a' && res.winner !== 'b')) return [];
+  const m = { sets: res.sets, winner: res.winner };
+  const w = res.winner;
+  const out = [];
+  if (H.comebackBy(m, w)) out.push({ k: 'comeback', t: '逆转 · 先丢一盘', cls: 'lime' });
+  const tb = (res.sets || []).filter((s) => s.tbA !== undefined && s.tbB !== undefined);
+  if (tb.length) out.push({ k: 'tb', t: tb.some((s) => s.mtb !== true) ? '抢七' : '抢十', cls: '' });
+  if (H.bagelBy(m, w)) out.push({ k: 'bagel', t: '送蛋', cls: '' });
+  const n = res.sets.length;
+  if (n === 3) out.push({ k: 'decider', t: `决胜盘 ${setText(res.sets[2])}`, cls: '' });
+  const ms = stats && stats.maxStreak;
+  const top = ms ? Math.max(ms.a, ms.b) : 0;
+  if (top >= STREAK_MIN) out.push({ k: 'streak', t: `最长连得 ${top} 分`, cls: '' });
+  return out;
+}
+
 function statsOf(rawCfg, points, firstServe, rawTags) {
   const cfg = cfgOf(rawCfg);
   const T = R.tbAt(cfg);
@@ -328,19 +359,20 @@ function statsOf(rawCfg, points, firstServe, rawTags) {
   }));
   const pct = (w, t) => (t ? Math.round((w / t) * 100) + '%' : '—');
   const bpText = (w, t) => (t ? `${w}/${t}` : '—');
+  const ratio = (w, t) => (t ? w / t : null);
   const rows = [
-    { k: 'pts', l: '总得分', a: String(pts.a), b: String(pts.b) },
-    { k: 'stk', l: '最长连续得分', a: String(maxStreak.a), b: String(maxStreak.b) },
+    row('pts', '总得分', String(pts.a), String(pts.b), pts.a, pts.b),
+    row('stk', '最长连续得分', String(maxStreak.a), String(maxStreak.b), maxStreak.a, maxStreak.b),
   ];
   if (hasServe && (srvTot.a || srvTot.b)) {
-    rows.push({ k: 'srv', l: '发球得分率', a: pct(srvWon.a, srvTot.a), b: pct(srvWon.b, srvTot.b) });
-    rows.push({ k: 'bp', l: '破发点兑现', a: bpText(bpWon.a, bpTot.a), b: bpText(bpWon.b, bpTot.b) });
+    rows.push(row('srv', '发球得分率', pct(srvWon.a, srvTot.a), pct(srvWon.b, srvTot.b), ratio(srvWon.a, srvTot.a), ratio(srvWon.b, srvTot.b)));
+    rows.push(row('bp', '破发点兑现', bpText(bpWon.a, bpTot.a), bpText(bpWon.b, bpTot.b), ratio(bpWon.a, bpTot.a), ratio(bpWon.b, bpTot.b)));
   }
   if (tagged > 0) {
-    rows.push({ k: 'ace', l: 'ACE', a: String(ace.a), b: String(ace.b) });
-    rows.push({ k: 'df', l: '双误', a: String(df.a), b: String(df.b) });
-    rows.push({ k: 'win', l: '制胜分', a: String(win.a), b: String(win.b) });
-    rows.push({ k: 'ue', l: '非受迫失误', a: String(ue.a), b: String(ue.b) });
+    rows.push(row('ace', 'ACE', String(ace.a), String(ace.b), ace.a, ace.b));
+    rows.push(row('df', '双误', String(df.a), String(df.b), df.a, df.b, true));
+    rows.push(row('win', '制胜分', String(win.a), String(win.b), win.a, win.b));
+    rows.push(row('ue', '非受迫失误', String(ue.a), String(ue.b), ue.a, ue.b, true));
   }
   return {
     total: pts.a + pts.b, hasServe, tagged,
@@ -399,6 +431,7 @@ function view(state) {
     setsText: (res ? res.sets : st.sets).map(setText).join('  '),
     elapsedMin,
     lastSide, lastTag, stats,
+    highlights: highlightsOf(res, stats),
     count: n, canUndo: n > 0,
   };
 }
@@ -473,6 +506,6 @@ function setLabels(ev, l) {
 function labelsOf(ev) { const e = evOf(ev); return (e && labels[evKey(e)]) || null; }
 
 module.exports = {
-  DRAFT_KEY, TAG_CODES, cfgOf, replay, callOf, serveOf, changeoverOf, statsOf, resultOf, flipSets, handoff, start, setServe, addPoint, undo, tagLast, view, setText,
+  DRAFT_KEY, TAG_CODES, cfgOf, replay, callOf, serveOf, changeoverOf, statsOf, highlightsOf, resultOf, flipSets, handoff, start, setServe, addPoint, undo, tagLast, view, setText,
   restore, loadDraft, saveDraft, clearDraft, evOf, sameEv, sameCfg, setPending, takePending, setDailyPending, takeDailyPending, setLabels, labelsOf,
 };

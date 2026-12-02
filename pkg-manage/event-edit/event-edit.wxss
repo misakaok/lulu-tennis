@@ -1,4 +1,4 @@
 .ee-row { display: flex; align-items: center; min-height: 88rpx; border-bottom: 1rpx solid #EFEFF6; }
-.ee-row .label { width: 150rpx; flex: none; font-size: 26rpx; color: #6C6C86; }
+.ee-row .label { width: 150rpx; flex: none; font-size: 26rpx; color: #70708C; }
 .ee-in { flex: 1; height: 88rpx; font-size: 30rpx; font-weight: 600; }
-.muted { color: #74748F; font-size: 26rpx; text-align: center; padding: 40rpx 0; }
+.muted { color: #70708C; font-size: 26rpx; text-align: center; padding: 40rpx 0; }

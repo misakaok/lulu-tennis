@@ -13,7 +13,7 @@
   background: #EFEFF6; color: #2E2E4A; font-size: 38rpx;
 }
 .st-btn:active { background: #E9E9F4; }
-.st-num { width: 70rpx; text-align: center; font-size: 46rpx; font-weight: 800; color: #BDBDCE; }
+.st-num { width: 70rpx; text-align: center; font-size: 46rpx; font-weight: 800; color: #C5C5DA; }
 .st-num.w { color: #4F4F7D; }
 
 .tb-box { margin-top: 14rpx; background: #fff8e6; border-radius: 18rpx; padding: 14rpx 0 16rpx; }
@@ -29,4 +29,4 @@
   width: 140rpx; height: 72rpx; background: #fff; border: 2rpx solid #f1d58a; border-radius: 14rpx;
   text-align: center; font-size: 34rpx; font-weight: 700; color: #7a4d00;
 }
-.add-set { margin-top: 16rpx; height: 76rpx; line-height: 76rpx; text-align: center; border: 2rpx dashed #D9D9EC; border-radius: 20rpx; color: #6E6EA3; font-size: 26rpx; }
+.add-set { margin-top: 16rpx; height: 76rpx; line-height: 76rpx; text-align: center; border: 2rpx dashed #DCDCEA; border-radius: 20rpx; color: #6E6EA3; font-size: 26rpx; }

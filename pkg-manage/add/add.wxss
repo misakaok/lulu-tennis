@@ -1,13 +1,13 @@
 .line { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20rpx; border-bottom: 1rpx solid #EFEFF6; }
 .picker { font-size: 30rpx; font-weight: 600; color: #4F4F7D; }
-.arrow { color: #74748F; margin-left: 6rpx; }
+.arrow { color: #70708C; margin-left: 6rpx; }
 .field { margin-top: 24rpx; }
 .field .label { display: block; margin-bottom: 14rpx; }
 .label-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14rpx; }
 .label-row .label { margin-bottom: 0; }
-.label-note { font-size: 22rpx; color: #74748F; }
+.label-note { font-size: 22rpx; color: #70708C; }
 .seg.tri .seg-item { font-size: 22rpx; padding: 14rpx 6rpx; line-height: 1.35; display: flex; align-items: center; justify-content: center; }
-.seg-item.dis { color: #B4B4C8; opacity: 0.55; }
+.seg-item.dis { color: #B5B5CA; opacity: 0.55; }
 
 /* 球员 */
 .vs-box { display: flex; align-items: center; }
@@ -15,21 +15,21 @@
 .vs { width: 76rpx; text-align: center; font-weight: 700; font-style: italic; color: #6E6EA3; font-size: 32rpx; }
 .slot {
   display: flex; align-items: center; justify-content: center;
-  height: 84rpx; border-radius: 20rpx; border: 2rpx dashed #D8D8E7; color: #74748F; font-size: 26rpx;
+  height: 84rpx; border-radius: 20rpx; border: 2rpx dashed #DCDCEA; color: #70708C; font-size: 26rpx;
   margin-bottom: 14rpx; padding: 0 14rpx;
 }
 .slot:last-child { margin-bottom: 0; }
 .slot .avatar { margin-right: 12rpx; }
 .slot-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slot.filled { border-style: solid; color: #2E2E4A; font-weight: 600; font-size: 28rpx; }
-.slot.a.filled { background: #F6F6FB; border-color: #D9D9EC; }
-.slot.b.filled { background: #EFEFF6; border-color: #CFCFE6; } /* 原来是浅蓝，不在淡紫配色里 */
+.slot.a.filled { background: #F6F6FB; border-color: #DCDCEA; }
+.slot.b.filled { background: #EFEFF6; border-color: #C5C5DA; } /* 原来是浅蓝，不在淡紫配色里 */
 .slot.active { border: 2rpx solid #8484B6; box-shadow: 0 0 0 6rpx rgba(133, 133, 184, 0.1); color: #6E6EA3; } /* 正在选的位置：细描边 + 淡光圈（原来 3rpx 深紫边太重） */
 
 .chips { display: flex; flex-wrap: wrap; margin: 26rpx -8rpx 0; }
 .chip { padding: 12rpx 26rpx; margin: 8rpx; border-radius: 30rpx; background: #EFEFF6; font-size: 26rpx; color: #2E2E4A; }
-.chip.used { background: #7A7AAE; color: #fff; }
-.chips-empty { color: #74748F; font-size: 24rpx; padding: 8rpx; }
+.chip.used { background: #8484B6; color: #fff; }
+.chips-empty { color: #70708C; font-size: 24rpx; padding: 8rpx; }
 
 .rules-tip { margin-top: 20rpx; font-size: 22rpx; color: #6E6EA3; background: #EFEFF6; border-radius: 12rpx; padding: 12rpx 18rpx; }
 
@@ -62,7 +62,7 @@
 .rk-sheet { width: 100%; background: #fff; border-radius: 36rpx 36rpx 0 0; padding: 32rpx 32rpx calc(36rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
 .rk-hd { display: flex; align-items: center; justify-content: space-between; }
 .rk-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
-.rk-x { width: 52rpx; height: 52rpx; line-height: 52rpx; text-align: center; font-size: 28rpx; color: #74748F; }
+.rk-x { width: 52rpx; height: 52rpx; line-height: 52rpx; text-align: center; font-size: 28rpx; color: #70708C; }
 .rk-s { margin-top: 6rpx; font-size: 22rpx; color: #70708C; }
 .rk-lbl { margin: 22rpx 0 12rpx; font-size: 24rpx; font-weight: 600; color: #5C5C76; }
 .rk-list { display: flex; flex-wrap: wrap; margin: 0 -6rpx; }

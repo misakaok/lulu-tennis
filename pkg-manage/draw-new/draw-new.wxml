@@ -186,7 +186,7 @@
           <view class="round-h">
             <text class="round-n">{{item.name}}</text>
             <text class="round-t">{{item.custom ? '单独设置' : '同上：' + item.text}}</text>
-            <switch class="round-sw" checked="{{item.custom}}" disabled="{{fromSignup}}" color="#5C5C94" data-p="{{item.players}}" bindchange="toggleRound" />
+            <switch class="round-sw" checked="{{item.custom}}" disabled="{{fromSignup}}" color="#5E5E96" data-p="{{item.players}}" bindchange="toggleRound" />
           </view>
           <rule-picker wx:if="{{item.custom}}" value="{{item.rule}}" disabled="{{fromSignup}}" data-stage="{{item.players}}" bind:change="onRule" />
         </view>

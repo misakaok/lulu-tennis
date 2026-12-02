@@ -4,11 +4,11 @@
 .field .label { display: block; margin-bottom: 14rpx; }
 .label-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14rpx; }
 .label-row .label { margin-bottom: 0; }
-.label-note { font-size: 22rpx; color: #74748F; }
+.label-note { font-size: 22rpx; color: #70708C; }
 .seg.tri .seg-item { font-size: 22rpx; padding: 14rpx 6rpx; line-height: 1.35; display: flex; align-items: center; justify-content: center; }
-.seg-item.dis { color: #B4B4C8; opacity: 0.55; }
+.seg-item.dis { color: #B5B5CA; opacity: 0.55; }
 .rules-tip { margin-top: 20rpx; font-size: 22rpx; color: #6E6EA3; background: #EFEFF6; border-radius: 12rpx; padding: 12rpx 18rpx; line-height: 1.6; }
-.note { margin-top: 20rpx; text-align: center; font-size: 22rpx; color: #74748F; }
+.note { margin-top: 20rpx; text-align: center; font-size: 22rpx; color: #70708C; }
 .gap { margin-top: 20rpx; }
 
 .hero { display: flex; align-items: center; margin-bottom: 20rpx; padding: 28rpx 0 28rpx 32rpx; border-radius: 36rpx; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.35); overflow: hidden; }
@@ -16,7 +16,6 @@
 .hero-k { font-size: 22rpx; opacity: 0.85; }
 .hero-t { margin-top: 8rpx; font-size: 36rpx; font-weight: 700; }
 .hero-x { margin: 0 10rpx; font-size: 24rpx; font-weight: 600; opacity: 0.8; }
-.hero-s { margin-top: 8rpx; font-size: 24rpx; opacity: 0.92; }
 .hero-art { flex: none; width: 150rpx; height: 150rpx; margin: -12rpx 18rpx -12rpx 12rpx; }
 
 .draft { display: flex; align-items: center; justify-content: space-between; }
@@ -70,7 +69,7 @@
 .tmr-dot.done { background: #6A9000; }
 .tmr-time { font-size: 46rpx; font-weight: 800; line-height: 1; color: #4F4F7D; letter-spacing: -0.02em; }
 .tmr-card.done .tmr-time { color: #466600; }
-.tmr-prog { margin-top: 14rpx; height: 8rpx; border-radius: 4rpx; background: #EAEAF4; overflow: hidden; }
+.tmr-prog { margin-top: 14rpx; height: 8rpx; border-radius: 4rpx; background: #E9E9F4; overflow: hidden; }
 .tmr-fill { height: 100%; border-radius: 4rpx; background: linear-gradient(90deg, #8484B6, #C9E33A); }
 .tmr-acts { display: flex; justify-content: flex-end; margin-top: 12rpx; }
 .tmr-act { margin-left: 14rpx; padding: 6rpx 18rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; }
@@ -81,17 +80,17 @@
 }
 .srv-top { display: flex; align-items: center; justify-content: space-between; }
 .srv-info { flex: 1; min-width: 0; display: flex; align-items: center; font-size: 24rpx; font-weight: 600; color: #4F4F7D; }
-.srv-muted { font-weight: 400; color: #74748F; }
-.srv-dot { flex: none; width: 14rpx; height: 14rpx; border-radius: 50%; margin-right: 10rpx; background: #D8D8EA; }
+.srv-muted { font-weight: 400; color: #70708C; }
+.srv-dot { flex: none; width: 14rpx; height: 14rpx; border-radius: 50%; margin-right: 10rpx; background: #DCDCEA; }
 .srv-dot.on { background: #C9E33A; box-shadow: 0 0 8rpx rgba(180, 212, 34, 0.65); }
 .srv-btn {
   flex: none; margin-left: 10rpx; padding: 6rpx 18rpx; border-radius: 20rpx; font-size: 22rpx; font-weight: 600;
-  color: #fff; background: linear-gradient(135deg, #9898C6, #7C7CAF);
+  color: #fff; background: linear-gradient(135deg, #9A9AC6, #8484B6);
 }
 .srv-tools { display: flex; flex-wrap: wrap; margin: 14rpx -5rpx -6rpx; }
 .srv-chip {
   flex: 1; min-width: 112rpx; margin: 0 5rpx 6rpx; height: 54rpx; line-height: 54rpx; text-align: center;
-  border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #5C5C78; background: #EFEFF6;
+  border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #5C5C76; background: #EFEFF6;
 }
 .srv-chip.on { background: #C9E33A; color: #2E3600; }
 
@@ -108,26 +107,33 @@
 .st-card { padding: 26rpx 28rpx; }
 .st-hd { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16rpx; }
 .st-t { font-size: 28rpx; font-weight: 700; color: #2E2E4A; }
-.st-sub { font-size: 22rpx; color: #74748F; }
 .st-sides { display: flex; align-items: center; justify-content: space-between; font-size: 22rpx; font-weight: 600; margin-bottom: 10rpx; }
 .st-sa { color: #6E6EA3; max-width: 210rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.st-sm { font-size: 22rpx; font-weight: 500; color: #74748F; }
+.st-sm { font-size: 22rpx; font-weight: 500; color: #70708C; }
 .st-sb { color: #5A7A00; max-width: 210rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .mom { position: relative; height: 112rpx; border-radius: 18rpx; background: #F6F6FB; padding: 12rpx 14rpx; box-sizing: border-box; margin-bottom: 16rpx; }
-.mom-mid { position: absolute; left: 14rpx; right: 14rpx; top: 50%; height: 2rpx; background: #E0E0EE; }
+.mom-mid { position: absolute; left: 14rpx; right: 14rpx; top: 50%; height: 2rpx; background: #DCDCEA; }
 .mom-cols { position: relative; z-index: 1; display: flex; height: 100%; }
 .mom-col { flex: 1; display: flex; flex-direction: column; padding: 0 2rpx; }
 .mom-up, .mom-dn { flex: 1; display: flex; justify-content: center; }
 .mom-up { align-items: flex-end; }
 .mom-dn { align-items: flex-start; }
 .mom-bar { width: 72%; max-width: 14rpx; }
-.mom-bar.a { border-radius: 4rpx 4rpx 0 0; background: #8E8EC0; }
+.mom-bar.a { border-radius: 4rpx 4rpx 0 0; background: #8484B6; }
 .mom-bar.b { border-radius: 0 0 4rpx 4rpx; background: #B8D42A; }
-.st-row { display: flex; align-items: center; justify-content: space-between; padding: 14rpx 0; }
+/* 双方对比条：两边各一根，从中间往两边长；占优的一方数字和条子用深色 */
+.st-row { padding: 16rpx 0; }
 .st-row + .st-row { border-top: 1rpx solid #F0F0F7; }
 .st-row:last-child { padding-bottom: 0; }
-.st-v { width: 150rpx; font-size: 28rpx; font-weight: 700; color: #4F4F7D; }
+.st-line { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; }
+.st-v { width: 150rpx; font-size: 30rpx; font-weight: 700; color: #70708C; }
+.st-v.hi { color: #2E2E4A; }
 .st-v.r { text-align: right; }
+.st-bars { display: flex; gap: 8rpx; }
+.st-track { flex: 1; height: 10rpx; border-radius: 6rpx; background: #EFEFF6; overflow: hidden; display: flex; }
+.st-track.a { justify-content: flex-end; }
+.st-fill { height: 100%; border-radius: 6rpx; background: #C5C5DA; }
+.st-fill.hi { background: #8484B6; }
 .st-l { flex: 1; text-align: center; font-size: 24rpx; color: #70708C; }
 
 /* 常亮大字计分板全屏模式 */
@@ -151,8 +157,8 @@
   display: flex; align-items: center; justify-content: space-between;
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
 }
-.big-half.a { background: linear-gradient(148deg, #9E9EC8, #7878AC); }
-.big-half.b { background: #313152; border: 2rpx solid rgba(255, 255, 255, 0.14); }
+.big-half.a { background: linear-gradient(148deg, #9A9AC6, #6E6EA3); }
+.big-half.b { background: #2E2E4A; border: 2rpx solid rgba(255, 255, 255, 0.14); }
 .big-half.dis { opacity: 0.6; }
 .big-info { flex: 1; min-width: 0; margin-right: 20rpx; }
 .big-name-row { display: flex; align-items: center; }
@@ -174,7 +180,7 @@
 
 /* 两个大得分按钮 */
 .pts { display: flex; margin: 0 -10rpx 24rpx; }
-.pt { flex: 1; margin: 0 10rpx; height: 300rpx; border-radius: 36rpx; background: #fff; border: 3rpx solid #D9D9EC; box-shadow: 0 4rpx 16rpx rgba(80, 80, 140, 0.06); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.pt { flex: 1; margin: 0 10rpx; height: 300rpx; border-radius: 36rpx; background: #fff; border: 3rpx solid #DCDCEA; box-shadow: 0 4rpx 16rpx rgba(80, 80, 140, 0.06); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pt.b { background: #F6F6FB; }
 /* 两个大得分键：按下缩小、松手回弹都有过渡 */
 .pt { transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, box-shadow 0.16s ease; }
@@ -185,7 +191,9 @@
 .fin { text-align: center; }
 .fin-t { font-size: 34rpx; font-weight: 700; color: #4F4F7D; }
 .fin-s { margin: 8rpx 0 24rpx; font-size: 26rpx; color: #70708C; }
-.fin-n { margin-top: 18rpx; font-size: 22rpx; line-height: 1.6; color: #74748F; text-align: left; }
+/* 本场亮点：和战绩亮点标签同一套判断（utils/highlight.js） */
+.fin-hl { display: flex; flex-wrap: wrap; gap: 12rpx; margin: -8rpx 0 24rpx; }
+.fin-n { margin-top: 18rpx; font-size: 22rpx; line-height: 1.6; color: #70708C; text-align: left; }
 .fin-rk {
   display: flex; align-items: center; justify-content: space-between; margin-top: 20rpx; padding: 18rpx 20rpx;
   border-radius: 20rpx; background: #F6F6FB; text-align: left;
@@ -216,7 +224,7 @@
 .toss-cap {
   width: 176rpx; height: 176rpx; border-radius: 44rpx; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(148deg, #B2B2D8 0%, #8484B6 55%, #656599 100%);
+  background: linear-gradient(148deg, #B2B2D8 0%, #8484B6 55%, #6E6EA3 100%);
   border: 6rpx solid rgba(255, 255, 255, 0.88);
   box-shadow: inset 0 6rpx 12rpx rgba(255, 255, 255, 0.38), inset 0 -8rpx 16rpx rgba(46, 44, 92, 0.34), 0 6rpx 18rpx rgba(110, 110, 163, 0.2);
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -232,7 +240,7 @@
 .toss-res { text-align: center; font-size: 26rpx; color: #70708C; min-height: 36rpx; }
 .toss-res.hi { color: #4F4F7D; font-weight: 700; }
 .toss-go { margin-top: 24rpx; }
-.toss-pick-t { margin: 26rpx 0 14rpx; text-align: center; font-size: 22rpx; color: #74748F; }
+.toss-pick-t { margin: 26rpx 0 14rpx; text-align: center; font-size: 22rpx; color: #70708C; }
 .toss-picks { display: flex; margin: 0 -8rpx; }
 .toss-p { flex: 1; margin: 0 8rpx; height: 78rpx; line-height: 72rpx; font-size: 26rpx; }
 
@@ -252,7 +260,7 @@
 .rk-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14rpx; padding: 18rpx 0 12rpx; border-top: 1rpx solid #EFEFF6; }
 .rk-in-r { display: flex; align-items: center; }
 .rk-in { width: 150rpx; height: 64rpx; text-align: center; background: #F6F6FB; border-radius: 14rpx; font-size: 30rpx; font-weight: 700; color: #2E2E4A; }
-.rk-ph { color: #B4B4C8; font-weight: 400; font-size: 24rpx; }
+.rk-ph { color: #B5B5CA; font-weight: 400; font-size: 24rpx; }
 .rk-u { margin-left: 10rpx; font-size: 24rpx; color: #70708C; }
 .rk-qk { display: flex; margin: 4rpx -6rpx 24rpx; }
 .rk-qi { flex: 1; margin: 0 6rpx; height: 60rpx; line-height: 60rpx; text-align: center; border-radius: 16rpx; font-size: 24rpx; font-weight: 600; color: #6E6EA3; background: #F6F6FB; }

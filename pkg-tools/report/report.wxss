@@ -1,10 +1,10 @@
 /* 顶部淡紫柔幕（与战绩页 / 球拍页同款衔接语言）：导航栏下弧形柔紫托住球风主卡，不再硬切冷灰 */
-page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) no-repeat; background-size: 100% 520rpx; }
+page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) no-repeat; background-size: 100% 520rpx; }
 .page { position: relative; z-index: 0; }
 .page::before {
   content: ''; position: absolute; left: 0; right: 0; top: 0; height: 280rpx; pointer-events: none; z-index: -1;
   border-radius: 0 0 50% 50% / 0 0 46rpx 46rpx;
-  background: linear-gradient(180deg, #A3A3CB 0%, #C2C2DF 20%, #E1E1F2 70%, #ECECF7 100%);
+  background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 20%, #DCDCEA 70%, #E9E9F4 100%);
 }
 
 .empty-wait { height: 240rpx; }
@@ -16,7 +16,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
 .hero {
   position: relative; overflow: hidden;
   border-radius: 38rpx; padding: 30rpx 28rpx 26rpx; margin-bottom: 22rpx; color: #fff;
-  background: linear-gradient(154deg, #A8A8D0 0%, #8989BA 58%, #7C7CB0 100%);
+  background: linear-gradient(154deg, #A3A3CB 0%, #8484B6 58%, #8484B6 100%);
   box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2);
 }
 .hero::before {
@@ -108,21 +108,21 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
 
 /* 等级走势 */
 .tr-plot { position: relative; height: 184rpx; margin-top: 38rpx; } /* 上面留出当前等级小标签的位置 */
-.tr-grid { position: absolute; left: 60rpx; right: 0; height: 0; border-top: 1rpx dashed #E0E0EC; }
+.tr-grid { position: absolute; left: 60rpx; right: 0; height: 0; border-top: 1rpx dashed #DCDCEA; }
 .tr-grid.base { border-top: 2rpx solid #E9E9F4; }
-.tr-tick { position: absolute; left: -60rpx; top: -16rpx; line-height: 32rpx; font-size: 22rpx; color: #74748F; }
+.tr-tick { position: absolute; left: -60rpx; top: -16rpx; line-height: 32rpx; font-size: 22rpx; color: #70708C; }
 .tr-bars { position: absolute; left: 60rpx; right: 0; top: 0; bottom: 0; display: flex; }
 .tr-col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
-.tr-bar { width: 62%; max-width: 22rpx; min-height: 6rpx; border-radius: 6rpx 6rpx 0 0; background: #D6D6E6; }
+.tr-bar { width: 62%; max-width: 22rpx; min-height: 6rpx; border-radius: 6rpx 6rpx 0 0; background: #DCDCEA; }
 .tr-bars.few .tr-bar { width: 44%; max-width: 40rpx; border-radius: 8rpx 8rpx 0 0; }
 .tr-bar.up { background: #9A9AC6; }
 .tr-bar.down { background: #DDA9A9; }
 /* 当前等级小标签：外层铺满这一列再居中（不用 translateX，免得和 .ani-pop 的 transform 打架） */
 .tr-now { position: absolute; left: -40rpx; right: -40rpx; margin-bottom: 8rpx; display: flex; justify-content: center; }
 .tr-now-v { padding: 0 12rpx; line-height: 32rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; white-space: nowrap; }
-.tr-x { display: flex; justify-content: space-between; margin: 10rpx 0 0 60rpx; font-size: 22rpx; color: #74748F; }
+.tr-x { display: flex; justify-content: space-between; margin: 10rpx 0 0 60rpx; font-size: 22rpx; color: #70708C; }
 .tr-x.one { justify-content: center; }
-.tr-legend { display: flex; align-items: center; margin-top: 12rpx; font-size: 22rpx; color: #74748F; }
+.tr-legend { display: flex; align-items: center; margin-top: 12rpx; font-size: 22rpx; color: #70708C; }
 .tr-dot { flex: none; width: 16rpx; height: 16rpx; border-radius: 4rpx; margin-right: 6rpx; }
 .tr-dot.up { background: #9A9AC6; }
 .tr-dot.down { background: #DDA9A9; margin-left: 18rpx; }
@@ -132,11 +132,11 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
 .hm-wrap { display: flex; align-items: flex-start; margin-top: 4rpx; }
 .hm-days { flex: none; width: 28rpx; margin-right: 6rpx; }
 .hm-dm { height: 24rpx; }
-.hm-dl { height: 18rpx; line-height: 18rpx; margin-top: 4rpx; font-size: 17rpx; color: #9A9AB2; }
+.hm-dl { height: 18rpx; line-height: 18rpx; margin-top: 4rpx; font-size: 17rpx; color: #A5A5BA; }
 .hm-scroll { flex: 1; min-width: 0; white-space: nowrap; }
 .hm-grid { display: inline-flex; vertical-align: top; padding-right: 10rpx; } /* 顶对齐：按基线排时格子整体下沉，左边「一 三 五 日」对不上行 */
 .hm-col { display: flex; flex-direction: column; width: 18rpx; margin-right: 4rpx; }
-.hm-m { height: 24rpx; line-height: 24rpx; font-size: 17rpx; color: #74748F; overflow: visible; white-space: nowrap; }
+.hm-m { height: 24rpx; line-height: 24rpx; font-size: 17rpx; color: #70708C; overflow: visible; white-space: nowrap; }
 .hm-c { width: 18rpx; height: 18rpx; margin-top: 4rpx; border-radius: 4rpx; background: #EFEFF6; }
 .hm-c.hm-lv-1 { background: transparent; }
 .hm-c.hm-fut { background: #F6F6FB; opacity: 0.55; }
@@ -148,38 +148,38 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
 .hm-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12rpx; }
 .hm-info { flex: 1; min-width: 0; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 12rpx; }
 .hm-leg { flex: none; display: flex; align-items: center; }
-.hm-lt { font-size: 18rpx; color: #9A9AB2; margin: 0 4rpx; }
+.hm-lt { font-size: 18rpx; color: #A5A5BA; margin: 0 4rpx; }
 .hm-lc { width: 14rpx; height: 14rpx; border-radius: 3rpx; margin: 0 2rpx; }
 
 /* 关键分统计（有数据时三栏，全暂无时折叠成单行轻提示并突出单双打胜率条） */
 .cl-grid { display: flex; border-radius: 20rpx; background: #F6F6FB; padding: 16rpx 0; }
 .cl-c { flex: 1; text-align: center; padding: 0 6rpx; }
-.cl-bl { border-left: 1rpx solid #EAEAF3; }
+.cl-bl { border-left: 1rpx solid #E9E9F4; }
 .cl-n { font-size: 36rpx; font-weight: 700; line-height: 1.1; color: #4F4F7D; }
-.cl-n.cl-none { font-size: 24rpx; font-weight: 600; color: #C2C2D6; }
+.cl-n.cl-none { font-size: 24rpx; font-weight: 600; color: #C5C5DA; }
 .cl-l { margin-top: 4rpx; font-size: 22rpx; font-weight: 600; color: #5C5C76; }
-.cl-s { margin-top: 2rpx; font-size: 22rpx; color: #74748F; }
+.cl-s { margin-top: 2rpx; font-size: 22rpx; color: #70708C; }
 .cl-cmp { margin-top: 16rpx; }
 .cl-cmp.cl-cmp-top { margin-top: 0; }
 .cl-row { display: flex; align-items: center; }
 .cl-row + .cl-row { margin-top: 10rpx; }
 .cl-k { width: 58rpx; flex: none; font-size: 22rpx; font-weight: 600; color: #5C5C76; }
 .cl-bar { flex: 1; height: 12rpx; border-radius: 6rpx; background: #EFEFF6; overflow: hidden; margin: 0 14rpx; }
-.cl-fill { height: 100%; border-radius: 6rpx; background: linear-gradient(90deg, #8484B6, #A8A8D2); }
+.cl-fill { height: 100%; border-radius: 6rpx; background: linear-gradient(90deg, #8484B6, #A3A3CB); }
 .cl-fill.cl-dbl { background: linear-gradient(90deg, #A3C61F, #C9E33A); }
 .cl-v { flex: none; min-width: 184rpx; text-align: right; font-size: 22rpx; font-weight: 600; color: #4F4F7D; white-space: nowrap; }
 .cl-none-bar {
   margin-top: 14rpx; padding: 10rpx 16rpx; border-radius: 14rpx; background: #F6F6FB;
   text-align: center;
 }
-.cl-none-t { font-size: 22rpx; color: #74748F; }
+.cl-none-t { font-size: 22rpx; color: #70708C; }
 
 /* 对手与拍档 + 双打搭档（合并紧凑排布） */
 .rl-row { display: flex; background: #F6F6FB; border-radius: 20rpx; padding: 16rpx 0; }
 .rl { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 0 8rpx; }
 .rl-l { font-size: 22rpx; color: #70708C; }
 .rl-av { width: 68rpx; height: 68rpx; margin: 10rpx 0 8rpx; border-radius: 50%; color: #fff; font-size: 30rpx; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-.rl-av.none { background: #E9E9F4; color: #B7B7CC; }
+.rl-av.none { background: #E9E9F4; color: #B5B5CA; }
 .rl-n { max-width: 100%; font-size: 24rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rl-n.none { color: #C5C5DA; font-weight: 500; }
 .rl-r { margin-top: 2rpx; font-size: 22rpx; color: #70708C; }
@@ -188,12 +188,12 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
 .pt-hd { margin-bottom: 10rpx; }
 .ss-row { display: flex; align-items: center; height: 62rpx; font-size: 24rpx; color: #2E2E4A; }
 .ss-row + .ss-row { border-top: 1rpx solid #EFEFF6; }
-.ss-row.ss-head { height: 42rpx; font-size: 22rpx; color: #74748F; }
+.ss-row.ss-head { height: 42rpx; font-size: 22rpx; color: #70708C; }
 .ss-s { flex: 1.6; display: flex; align-items: center; }
 .ss-c { flex: 1; text-align: center; }
 .ss-c.b { font-weight: 700; }
 .pt-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pt-more { margin-top: 10rpx; font-size: 22rpx; color: #74748F; text-align: center; }
+.pt-more { margin-top: 10rpx; font-size: 22rpx; color: #70708C; text-align: center; }
 
 /* 年度战报海报预览弹层 */
 .ps-mask {
@@ -206,7 +206,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #ECECF7 0%, #F0F0F7 520rpx) n
 }
 .ps-hd { width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
 .ps-t { font-size: 30rpx; font-weight: 700; color: #2E2E4A; }
-.ps-x { width: 48rpx; height: 48rpx; line-height: 48rpx; text-align: center; font-size: 28rpx; color: #74748F; }
+.ps-x { width: 48rpx; height: 48rpx; line-height: 48rpx; text-align: center; font-size: 28rpx; color: #70708C; }
 .ps-stage {
   position: relative; width: 480rpx; height: 781rpx; border-radius: 22rpx; overflow: hidden;
   background: #EFEFF6; box-shadow: 0 10rpx 28rpx rgba(70, 70, 120, 0.18);

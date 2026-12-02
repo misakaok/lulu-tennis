@@ -4,12 +4,12 @@
 .ms-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
 .ms-s { font-size: 24rpx; color: #70708C; }
 .ms-q { height: 72rpx; margin: 20rpx 0 12rpx; padding: 0 28rpx; border-radius: 36rpx; background: #EFEFF6; font-size: 28rpx; color: #2E2E4A; }
-.ms-ph { color: #74748F; }
+.ms-ph { color: #70708C; }
 .ms-list { height: 50vh; }
 .ms-chips { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }
 .ms-chip { display: flex; align-items: center; margin: 8rpx; padding: 8rpx 22rpx 8rpx 8rpx; border-radius: 34rpx; background: #EFEFF6; font-size: 26rpx; color: #2E2E4A; }
 .ms-chip.on { background: #6E6EA3; color: #fff; }
-.ms-chip.on .gd, .ms-chip.on .ms-tag { color: #E6E6F5; }
+.ms-chip.on .gd, .ms-chip.on .ms-tag { color: #E9E9F4; }
 .ms-chip.off { opacity: 0.45; }
 .ms-av { margin-right: 10rpx; }
 .ms-n { max-width: 260rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

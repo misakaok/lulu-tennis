@@ -28,7 +28,6 @@
       <view class="hero-main">
         <view class="hero-k">场边记分</view>
         <view class="hero-t">A 方 <text class="hero-x">vs</text> B 方</view>
-        <view class="hero-s">逐分记分，只保存在这台手机上</view>
       </view>
       <image class="hero-art" src="/images/art-ball.png" mode="aspectFit" />
     </view>
@@ -186,6 +185,9 @@
     <view wx:if="{{v.done}}" class="card fin">
       <view class="fin-t">{{v.resultText}}</view>
       <view class="fin-s">{{v.setsText}}</view>
+      <view wx:if="{{v.highlights.length}}" class="fin-hl">
+        <text wx:for="{{v.highlights}}" wx:key="k" class="ui-tag {{item.cls}}">{{item.t}}</text>
+      </view>
       <view class="btn-primary" hover-class="tap-on" bindtap="handoff">{{ev ? '带入这一场录分' : '带入日常录分'}}</view>
       <view wx:if="{{rkLogged}}" class="fin-rk-done">✓ 已记入 {{rkLogged.title}} 打球时长 · {{rkLogged.text}}</view>
       <view wx:else class="fin-rk">
@@ -203,7 +205,6 @@
     <view wx:if="{{v.stats && (v.done || statOn)}}" class="card st-card">
       <view class="st-hd">
         <text class="st-t">本场技术统计</text>
-        <text class="st-sub">共 {{v.stats.total}} 分 · 只存本机</text>
       </view>
       <view class="st-sides">
         <text class="st-sa">{{names.a}}</text>
@@ -221,9 +222,15 @@
       </view>
       <view class="st-rows">
         <view wx:for="{{v.stats.rows}}" wx:key="k" class="st-row">
-          <text class="st-v num">{{item.a}}</text>
-          <text class="st-l">{{item.l}}</text>
-          <text class="st-v r num">{{item.b}}</text>
+          <view class="st-line">
+            <text class="st-v num {{item.better === 'a' ? 'hi' : ''}}">{{item.a}}</text>
+            <text class="st-l">{{item.l}}</text>
+            <text class="st-v r num {{item.better === 'b' ? 'hi' : ''}}">{{item.b}}</text>
+          </view>
+          <view class="st-bars">
+            <view class="st-track a"><view class="st-fill {{item.better === 'a' ? 'hi' : ''}}" style="width:{{item.wa}}%"></view></view>
+            <view class="st-track"><view class="st-fill {{item.better === 'b' ? 'hi' : ''}}" style="width:{{item.wb}}%"></view></view>
+          </view>
         </view>
       </view>
     </view>
@@ -232,7 +239,6 @@
       <view class="btn-line op {{v.canUndo ? '' : 'disabled'}}" hover-class="tap-on" bindtap="undo">撤销上一分</view>
       <view class="btn-line op" hover-class="tap-on" bindtap="goSetup">新一场</view>
     </view>
-    <view class="note">已记 {{v.count}} 分 · 自动保存在本机，离开后回来可以继续</view>
   </block>
 
   <!-- 常亮大字计分板模式：手机放长椅 / 球包上远距离可读，直接点上下半区记分 -->
