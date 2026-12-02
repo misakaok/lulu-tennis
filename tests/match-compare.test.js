@@ -41,6 +41,21 @@ test('双方数据：显示一样（2.53 和 2.47 都是 2.5）两根条一样�
   if (lv.a === lv.b) assert.deepStrictEqual([lv.wa, lv.wb, lv.better], [100, 100, '']);
 });
 
+test('双方数据：这一场是弃权 / 中途退赛时不算交手，以前正常打过 1 次写「交手 1 次」、不写「第一次交手」；从没正常打过不写交手', () => {
+  const ms = [
+    m('old', '2026-10-01', ['u1'], ['u2'], 'a', [{ a: 6, b: 3 }]),
+    m('wo', '2026-11-01', ['u1'], ['u2'], 'b', [], { outcome: 'walkover' }),
+    m('rt', '2026-11-02', ['u1'], ['u2'], 'a', [{ a: 3, b: 1 }], { outcome: 'retired' }),
+  ];
+  [1, 2].forEach((i) => {
+    const h = MC.compareOf(ms, players, null, ms[i]).h2h;
+    assert.deepStrictEqual([h.text, h.first], ['两人交手 1 次 · u1 1 胜 0 负', false], ms[i].outcome);
+  });
+  // 只有一场弃权：两人没真正打过，不写交手
+  const only = [m('wo2', '2026-11-03', ['u3'], ['u4'], 'a', [], { outcome: 'walkover' })];
+  assert.strictEqual(MC.compareOf(only, players, null, only[0]).h2h, null);
+});
+
 test('比赛详情用 compareOf；排行页没有「比分」分段（和战绩页重复，2026-12-02 用户同意去掉）；实时比分整个去掉了', () => {
   assert.ok(/MC\.compareOf\(/.test(read('pkg-manage/match/match.js')));
   assert.ok(/<view wx:if="\{\{cmp\}\}" class="card cd">/.test(read('pkg-manage/match/match.wxml')));

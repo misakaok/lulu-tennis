@@ -53,7 +53,7 @@ function normalOf(matches) {
 /**
  * 双方数据：
  *   rows：比赛等级、胜率、场数、近 5 场胜场（每个人的生涯数据，双打取两人平均；占优的一方 better）
- *   h2h：单打两人的交手记录（这一场也算在里面）；first 为真表示只交手过这一次
+ *   h2h：单打两人的交手记录（只算正常完赛，这一场正常完赛时也算在里面）；first 为真表示这一场就是两人唯一的一次
  * m 要带 aKeys / bKeys（正式战绩里的那一条）；normal 可以传排好序的正常完赛列表（不传就自己算）
  */
 function compareOf(matches, players, profiles, m, normal) {
@@ -76,7 +76,9 @@ function compareOf(matches, players, profiles, m, normal) {
   let h2h = null;
   if (ka.length === 1 && kb.length === 1) {
     const h = h2hView(matches, ka[0], m.a[0], kb[0], m.b[0]);
-    if (h && h.played) h2h = { played: h.played, win: h.win, lose: h.lose, first: h.played === 1, text: h.played > 1 ? `两人交手 ${h.played} 次 · ${m.a[0]} ${h.win} 胜 ${h.lose} 负` : '两人第一次交手' };
+    // 交手次数只算正常完赛的；这一场是弃权 / 中途退赛时不在里面，以前正常打过 1 次也不是「第一次交手」
+    const first = isNormal(m) && h && h.played === 1;
+    if (h && h.played) h2h = { played: h.played, win: h.win, lose: h.lose, first, text: first ? '两人第一次交手' : `两人交手 ${h.played} 次 · ${m.a[0]} ${h.win} 胜 ${h.lose} 负` };
   }
   return { st, rows, h2h };
 }
