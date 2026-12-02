@@ -234,7 +234,7 @@ const cachedOpenid = () => cacheGet('my_openid', '');
 /* ---------- 比赛 ---------- */
 // 活动里同一场改过比分时，旧记录不再计入战绩和水平分
 // 名字按用户 ID 换成当前昵称（改昵称后历史记录跟着本人走），见 utils/ident.js
-// 正式战绩的比分快照（verified 集合：所有人可读，只有云函数能写）
+// 正式战绩的比分快照（verified 集合：仅管理端可读写，经网关读取，只有云函数能写）
 async function fetchVerified() {
   const list = await fetchAll('verified', []);
   const map = {};
@@ -330,9 +330,9 @@ async function loadMatches() {
   const [raw, players, verified] = await Promise.all([
     fetchAll('matches', ORD_MATCHES),
     playersBuilt().catch(() => cachedPlayersFull()),
-    fetchVerified().catch((e) => { console.error('读取 verified 集合失败，请确认已创建（所有用户可读）', e); return null; }),
+    fetchVerified().catch((e) => { console.error('读取 verified 集合失败，请确认已创建', e); return null; }),
   ]);
-  // verified 集合还没建：先按旧规则全部计入，避免历史战绩突然消失（README 有配置说明）
+  // verified 集合还没建：先按旧规则全部计入，避免历史战绩突然消失（集合配置见 docs/项目进度.md）
   const tagged = raw.map((m) => Object.assign({}, m, { status: verified ? OF.statusOf(m, verified) : 'official' }));
   return { hash: '', tagged, players };
 }
