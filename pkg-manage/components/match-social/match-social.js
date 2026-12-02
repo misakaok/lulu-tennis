@@ -13,7 +13,7 @@ Component({
   },
   // 多字段监听器在同批属性更新后执行，不依赖 Promise 微任务的调度时机。
   observers: { 'matchId, preset'() { this.load(true); } },
-  data: { st: null, loading: false, busy: false, err: '' },
+  data: { st: null, loading: false, busy: false, err: '', show: true },
   // 从改分页 / 活动录分页回来刷新。比赛详情先画的预览（st.preview，普通日常比赛第一帧就挂上）不刷新：
   // 那时页面自己正在读 matchState、读完传 preset 进来，紧接着的第一次 onShow 不能再发一次
   pageLifetimes: { show() { if (this.loaded && !this.isPreview()) this.load(); } },
@@ -33,7 +33,13 @@ Component({
         const st = pre ? Object.assign({}, pre) : await cloud.call('matchState', { matchId: id });
         if (seq !== this.loadSeq || this.data.matchId !== id) return;
         const sides = st.sides || {};
-        this.setData({
+        // 只给和这场有关的人看（2026-12-02 用户要求）：参加者、录入人、活动发起人、管理员、改分申请的相关人；
+        // 旁观的成员不显示这张卡（谁认可了、锁没锁跟他们无关），比赛详情改成「双方数据」里一行状态。没结束 / 出错的照常显示原因
+        const rq = st.request || {};
+        const show = !st.finished || !!(st.mySide || st.isOwner || st.canEdit || st.canAdminFix || st.canAdminRevoke || st.canConfirm || st.canRequestChange
+          || this.data.revocable || rq.mine || rq.canRespond || rq.canRule || rq.canCancel);
+        if (this.triggerEvent) this.triggerEvent('state', { show, locked: !!st.confirmed });
+        this.setData({ show,
           st: Object.assign(st, {
             sideA: sides.a ? (sides.a === '录入' ? '录入方' : sides.a + ' 已确认') : '待确认',
             sideB: sides.b ? (sides.b === '录入' ? '录入方' : sides.b + ' 已确认') : '待确认',

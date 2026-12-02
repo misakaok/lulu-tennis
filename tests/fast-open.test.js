@@ -62,6 +62,42 @@ test('活动详情：先用活动列表的本机缓存画出标题、规则、�
     .forEach((c) => assert.ok(xml.indexOf(`wx:if="{{${c}}}"`) >= 0, c));
 });
 
+test('活动详情头卡「· 报名中」：报满了不写，第一帧就定好，不先写出来又去掉（2026-12-02 用户嫌闪一下）', async () => {
+  const open = (draw, signups, detailSignups) => {
+    const detail = later();
+    const db = {
+      peekDrawDetail: () => null, cachedDrawSignups: () => signups, playersShared: async () => [], profilesOf: () => ({}),
+      cachedDraws: () => [draw], cachedMatches: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', cachedPlayersFull: () => [],
+      fetchDrawDetail: () => detail.p, matchesShared: async () => [], myOpenid: async () => 'me', fetchPlayersFull: async () => [],
+    };
+    const v = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {} }, { '../../utils/db': db, '../../utils/member': { isAdminLocal: () => false } });
+    v.makeCover = () => {};
+    const seen = [];
+    const set = v.setData;
+    v.setData = function (p) { set.call(this, p); if (this.data.draw) seen.push(this.data.metaHide ? '' : this.data.metaSign); };
+    v.onLoad({ id: 'd1' });
+    const loading = v.load();
+    detail.ok({ draw, profile: null, signups: detailSignups });
+    return loading.then(() => seen);
+  };
+  const two = [{ _id: 's1', name: 'A', createdAt: 1 }, { _id: 's2', name: 'B', createdAt: 2 }];
+  const capped = Object.assign(signupDraw(), { limit: 2 });
+  // 只有活动列表带的 signBrief：满了第一帧就不写，读完照样不写
+  let seen = await open(Object.assign({}, capped, { signBrief: { used: 2, cap: 2, waiting: 0, people: [] } }), null, two);
+  assert.deepStrictEqual([...new Set(seen)], [''], '满了：从头到尾都不写报名中');
+  seen = await open(Object.assign({}, capped, { signBrief: { used: 1, cap: 2, waiting: 0, people: [] } }), null, two.slice(0, 1));
+  assert.deepStrictEqual([...new Set(seen)], [' · 报名中'], '没满：第一帧就写报名中');
+  // 本机有上次的名单：按名单定
+  seen = await open(capped, two, two);
+  assert.deepStrictEqual([...new Set(seen)], ['']);
+  // 什么都没有（旧云函数没 signBrief、没打开过）：先不写，读完没满再出现，不会先出来又消失
+  seen = await open(capped, null, two.slice(0, 1));
+  assert.strictEqual(seen[0], '', '还不知道满没满时先不写');
+  assert.strictEqual(seen[seen.length - 1], ' · 报名中');
+  seen = await open(capped, null, two);
+  assert.deepStrictEqual([...new Set(seen)], ['']);
+});
+
 test('活动详情：本机缓存没有这个活动照常等云端；只画过缓存、云端读不到时不留着缓存的内容', async () => {
   const base = { peekDrawDetail: () => null, cachedDrawSignups: () => null, playersShared: async () => [], profilesOf: () => ({}), cachedMatches: () => [], cachedProfile: () => null, cachedOpenid: () => '', cachedPlayersFull: () => [], matchesShared: async () => [], myOpenid: async () => '' };
   const none = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {} }, { '../../utils/db': Object.assign({ cachedDraws: () => [] }, base), '../../utils/member': { isAdminLocal: () => false } });
@@ -501,7 +537,7 @@ test('比赛详情：普通日常比赛第一帧就按本机身份画出「比�
   assert.strictEqual(a.p.data.ready, false);
   assert.strictEqual(a.p.data.previewSocial, true);
   assert.deepStrictEqual([pre.preview, pre.matchId, pre.daily, pre.finished, pre.confirmed, pre.mySide], [true, 'm1', true, true, false, 'a']);
-  assert.deepStrictEqual([pre.canEdit, pre.canAdminFix, pre.canAdminRevoke, pre.canRequestChange, pre.reason], [true, true, true, false, '']);
+  assert.deepStrictEqual([pre.canEdit, pre.canAdminFix, pre.canAdminRevoke, pre.canRequestChange, !pre.reason], [true, true, true, false, true]);
   assert.strictEqual(a.p.data.revocable, true, '参加者可以撤销');
   assert.deepStrictEqual(a.calls, ['fetchMatchState:m1'], '接过点卡片时预读的 matchState，不另发');
   // 云端：其实已经不是管理员了
@@ -512,11 +548,11 @@ test('比赛详情：普通日常比赛第一帧就按本机身份画出「比�
   assert.deepStrictEqual([a.p.data.preset.canAdminFix, !!a.p.data.preset.canAdminRevoke], [false, false]);
   assert.strictEqual(a.p.data.previewSocial, true, '卡片已经在了，不再淡入一次');
   assert.deepStrictEqual(a.used, ['playersShared'], '球员用共享版（不复制）');
-  // 不是参加者、也不是录入人：没有修改、撤销，写明原因
+  // 不是参加者、也不是录入人：没有修改、撤销；不再写「你不是参加者」（2026-12-02：旁观的人整张卡不显示，见 match-social）
   const b = matchPage(dailyRec({ aIds: ['x'], aKeys: ['x'] }), { me: 'me' });
   b.p.onLoad({ id: 'm1' });
   assert.deepStrictEqual([b.p.data.preset.mySide, b.p.data.preset.canEdit, b.p.data.preset.canAdminFix, b.p.data.revocable], ['', false, false, false]);
-  assert.match(b.p.data.preset.reason, /不是这场比赛的参加者/);
+  assert.ok(!b.p.data.preset.reason);
   // 录入人（不在场上）也能改、能撤销
   const c = matchPage(dailyRec({ aIds: ['x'], aKeys: ['x'], _openid: 'me' }));
   c.p.onLoad({ id: 'm1' });

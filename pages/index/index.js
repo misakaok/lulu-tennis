@@ -165,7 +165,6 @@ Page({
     clearTimeout(this.unreadTimer);
     this.unreadTimer = setTimeout(() => { this.unreadTimer = null; if (!Anim.covered(this) && !A.isAppHidden()) this.unreadDrop = true; }, Anim.LEAVE_MS);
   },
-  onUnload() { A.viewMatches(false); },
   dropUnread(id) {
     if (!this.unread || !this.unread[id]) return;
     const rest = Object.assign({}, this.unread);
@@ -336,7 +335,7 @@ Page({
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => { this.page = 1; this.setData({ who: this.who }); this.render(); }, SEARCH_MS);
   },
-  onUnload() { clearTimeout(this.searchTimer); Anim.stop(this); },
+  onUnload() { clearTimeout(this.searchTimer); Anim.stop(this); A.viewMatches(false); }, // 只能有一个 onUnload（原来有两个，后面的把前面的盖掉了）
   goAdd() { if (!this.data.canRecordDaily) return; wx.navigateTo({ url: '/pkg-manage/add/add' }); }, // 记录日常比赛（次要入口；活动比赛在签表里录）
   // 点击比赛：详情页里可以确认赛果；活动比赛可以从详情页进入活动
   openMatch(e) { // 先发出比赛状态请求，利用页面切换动画的时间（比赛详情第一次读取接过去）

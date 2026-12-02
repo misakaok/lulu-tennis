@@ -1,4 +1,4 @@
-<view class="card ms">
+<view wx:if="{{show || err}}" class="card ms">
   <view class="card-title">比分状态</view>
   <view wx:if="{{loading && !st}}" class="ms-muted"></view>
   <view wx:elif="{{err}}" class="ms-muted">{{err}}</view>
@@ -24,7 +24,6 @@
     </block>
     <view wx:else class="ms-muted">{{st.reason}}</view>
 
-    <view wx:if="{{st.finished && !st.mySide && st.reason}}" class="ms-muted">{{st.reason}}</view>
   </block>
   <!-- 比分纠错 -->
   <block wx:if="{{st && st.finished}}">

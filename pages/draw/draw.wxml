@@ -120,7 +120,7 @@
       <view class="d-top">
         <view class="d-title">{{item.title}}</view>
         <view wx:if="{{item.alert}}" class="ui-tag {{item.alert.cls}} d-alert">{{item.alert.text}}</view>
-        <view class="ui-tag {{item.status.cls}} d-status"><view wx:if="{{item.st === 'sign'}}" class="pulse"></view>{{item.status.text}}</view>
+        <view class="ui-tag {{item.status.cls}} d-status"><view wx:if="{{item.st === 'sign' && !(item.sign && item.sign.full)}}" class="pulse"></view>{{item.status.text}}</view>
       </view>
       <view class="d-tags">
         <text wx:if="{{item.pinnedAt}}" class="ui-tag d-pin">置顶</text><text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="t" class="ui-tag">{{t}}</text>

@@ -32,6 +32,26 @@ test('match-social：切换比赛后，不使用错配 preset，旧请求不能�
   assert.strictEqual(c.data.st.matchId, 'new');
   assert.strictEqual(c.data.st.confirmed, true);
 });
+test('比分状态只给和这场有关的人看：旁观的成员不显示卡片，页面「双方数据」写一行状态（2026-12-02）', () => {
+  const { c } = component(async () => ({}));
+  const seen = [];
+  c.triggerEvent = (n, d) => seen.push([n, d.show, d.locked]);
+  const show = (st, revocable) => { c.data.revocable = !!revocable; c.update({ matchId: 'm' + seen.length, preset: Object.assign({ matchId: 'm' + seen.length, finished: true }, st) }); return c.data.show; };
+  assert.strictEqual(show({ mySide: '', confirmed: true }), false, '旁观');
+  assert.deepStrictEqual(seen[0], ['state', false, true]);
+  assert.strictEqual(show({ mySide: 'a' }), true, '参加者');
+  assert.strictEqual(show({ canAdminFix: true, canAdminRevoke: true }), true, '管理员');
+  assert.strictEqual(show({ isOwner: true }), true, '活动发起人');
+  assert.strictEqual(show({}, true), true, '录入人（不在场上）');
+  assert.strictEqual(show({ request: { canRule: true } }), true, '要裁定改分申请的人');
+  assert.strictEqual(show({ finished: false, reason: '已撤销' }), true, '没结束的照常写原因');
+  const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/components/match-social/match-social.wxml'), 'utf8');
+  assert.ok(/<view wx:if="\{\{show \|\| err\}\}" class="card ms">/.test(xml));
+  assert.ok(!/不是这场比赛的参加者/.test(fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.js'), 'utf8')), '不再写「你不是参加者（按账号判断）」');
+  const page = fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.wxml'), 'utf8');
+  assert.ok(/bind:state="onSocial"/.test(page) && /<view wx:if="\{\{social && !social.show\}\}" class="cd-st">/.test(page));
+  assert.ok(page.indexOf('class="card cd"') < page.indexOf('<match-social'), '双方数据在比分状态上面');
+});
 test('撤销按钮：发起人、录入人、其他人；确认前后和弃权退赛', () => {
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/components/match-social/match-social.wxml'), 'utf8');
   const expr = xml.match(/wx:if="{{([^"\n]+)}}" class="ms-revoke"/)[1];

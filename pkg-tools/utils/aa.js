@@ -14,11 +14,8 @@ const moneyText = (n) => {
   const r = round2(n);
   return Number.isInteger(r) ? String(r) : r.toFixed(2).replace(/0$/, '');
 };
-const applyRound = (x, mode) => {
-  if (mode === 'yuan') return Math.round(x);
-  if (mode === 'cent') return round2(x);
-  return Math.round(x * 10) / 10; // 默认精确到角（0.1 元）
-};
+// 每人金额：总费用 ÷ 份数，保留到角、后面的直接舍去（9.52 → 9.5、4.76 → 4.7），不写「多收 / 少收」（2026-12-02 用户要求）
+const toJiao = (x) => Math.floor(x * 10 + 1e-6) / 10; // 1e-6：防 0.3 * 10 = 2.9999… 这种浮点误差
 
 /**
  * 计算场地费 + 球费 + 其他费用的 AA 均摊：全勤按 1 份，半场 / 早退按 0.5 份。
@@ -30,31 +27,25 @@ function calc(input) {
   const extra = cleanMoney(x.extra);
   const full = cleanInt(x.full, 64);
   const half = cleanInt(x.half, 64);
-  const mode = x.mode === 'yuan' || x.mode === 'cent' ? x.mode : 'jiao';
   const total = round2(court + balls + extra);
   const shares = round2(full + half * 0.5);
   const people = full + half;
   if (total <= 0 || shares <= 0) {
     return {
-      court, balls, extra, full, half, mode, total, shares, people,
-      perFull: 0, perHalf: 0, collect: 0, diff: 0,
-      totalText: moneyText(total), perFullText: '0', perHalfText: '0', collectText: '0', diffText: '', ready: false,
+      court, balls, extra, full, half, total, shares, people,
+      perFull: 0, perHalf: 0,
+      totalText: moneyText(total), perFullText: '0', perHalfText: '0', ready: false,
     };
   }
   const raw = total / shares;
-  const perFull = full > 0 ? applyRound(raw, mode) : 0;
-  const perHalf = half > 0 ? applyRound(raw * 0.5, mode) : 0;
-  const collect = round2(perFull * full + perHalf * half);
-  const diff = round2(collect - total);
-  const diffText = diff === 0 ? '' : diff > 0 ? `按当前取整多收 ¥${moneyText(diff)}` : `按当前取整少收 ¥${moneyText(-diff)}`;
+  const perFull = full > 0 ? toJiao(raw) : 0;
+  const perHalf = half > 0 ? toJiao(raw * 0.5) : 0;
   return {
-    court, balls, extra, full, half, mode, total, shares, people,
-    perFull, perHalf, collect, diff,
+    court, balls, extra, full, half, total, shares, people,
+    perFull, perHalf,
     totalText: moneyText(total),
     perFullText: moneyText(perFull),
     perHalfText: moneyText(perHalf),
-    collectText: moneyText(collect),
-    diffText,
     ready: true,
   };
 }
@@ -80,8 +71,6 @@ function formatBill(input, meta) {
   ];
   if (r.full > 0) lines.push(`· 全勤每人：¥${r.perFullText}`);
   if (r.half > 0) lines.push(`· 半场每人：¥${r.perHalfText}`);
-  if (r.diffText) lines.push(`说明：实收合计 ¥${r.collectText}（${r.diffText}）`);
-  lines.push('（由 LULU 网球本地计算，仅供参考）');
   return lines.join('\n');
 }
 

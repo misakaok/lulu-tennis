@@ -10,7 +10,7 @@
     <view class="head card bg-host">
       <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
       <view class="h-title">{{draw.title}}</view>
-      <view class="h-meta">{{meta}}</view>
+      <view class="h-meta">{{meta}}{{metaHide ? '' : metaSign}}</view>
       <!-- 积分标签 + 右边管理员的「置顶」（半透明白；已置顶是实心白「已置顶」，再点确认后取消） -->
       <view wx:if="{{cupTag || canEdit}}" class="h-cup">
         <block wx:if="{{cupTag}}">
@@ -160,12 +160,12 @@
         <view wx:for="{{rotRounds}}" wx:key="key" class="card rot-r {{item.me ? 'mine' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapItem">
           <view class="rot-h"><text class="rot-n">第 {{item.round}} 轮</text><text class="ui-tag {{item.win ? 'lime' : item.done ? '' : item.me ? 'solid' : ''}}">{{item.st}}</text></view>
           <view class="rot-side {{item.winner === 'a' ? 'w' : ''}}">
-            <pl-av wx:for="{{item.aP}}" wx:key="name" wx:for-item="p" class="rot-av" uid="{{p.uid}}" name="{{p.name}}" />
+            <pl-av wx:for="{{item.aP}}" wx:key="name" wx:for-item="p" class="rot-av" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
             <text class="rot-nm">{{item.aP[0].name}} / {{item.aP[1].name}}</text><text wx:if="{{item.winner === 'a'}}" class="rot-win">胜</text>
           </view>
           <view class="rot-vs">对</view>
           <view class="rot-side {{item.winner === 'b' ? 'w' : ''}}">
-            <pl-av wx:for="{{item.bP}}" wx:key="name" wx:for-item="p" class="rot-av" uid="{{p.uid}}" name="{{p.name}}" />
+            <pl-av wx:for="{{item.bP}}" wx:key="name" wx:for-item="p" class="rot-av" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
             <text class="rot-nm">{{item.bP[0].name}} / {{item.bP[1].name}}</text><text wx:if="{{item.winner === 'b'}}" class="rot-win">胜</text>
           </view>
           <view wx:if="{{item.score}}" class="rot-score">{{item.score}}</view>

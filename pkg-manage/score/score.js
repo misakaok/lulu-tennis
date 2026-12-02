@@ -9,6 +9,7 @@ const db = require('../../utils/db');
 const cloud = require('../../utils/cloud');
 const pick = require('../../utils/pick');
 const ID = require('../../utils/ident');
+const S = require('../../utils/stats');
 const haptic = require('../../utils/haptic');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -86,10 +87,11 @@ Page({
     if (!f) throw new Error('找不到这场比赛，对阵表可能已经重新生成');
     if (!f.ready) throw new Error(f.void ? '这场比赛因退赛已取消（成绩不计）' : '对手还没确定，等上一轮打完再来录分');
 
-    const person = (n) => ({ name: n, initial: R.initialOf(n), color: R.colorOf(n) });
-
     // 参赛者按用户 ID 判断（报名记录 / 签表快照），不看昵称；旧签表里没绑定 ID 的只能由发起人录
     const uidOf = ID.drawUids(d, signups);
+    // 顶部双方头像：带用户 ID（有照片显示照片）和性别角标（2026-12-02 补，原来只按名字画首字圆）
+    const gOf = S.genderFinder(players || []);
+    const person = (n) => ({ name: n, uid: uidOf[n] || '', gender: gOf(n, uidOf[n]), initial: R.initialOf(n), color: R.colorOf(n) });
     this.ids = { a: ID.idsFor(f.aMembers, uidOf), b: ID.idsFor(f.bMembers, uidOf) };
     const inMatch = !!myId && this.ids.a.concat(this.ids.b).indexOf(myId) >= 0;
     const endedUnplayed = !!d.endedAt && !f.done;

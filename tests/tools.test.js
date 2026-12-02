@@ -16,21 +16,22 @@ const test = (name, fn) => T.push({ name, fn });
 const root = path.resolve(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('AA 算账（utils/aa.js）：全勤 1 份 + 半场 0.5 份均摊、三种取整模式与群账单文案', () => {
+test('AA 算账（utils/aa.js）：全勤 1 份 + 半场 0.5 份均摊、每人保留到角（后面舍去）与群账单文案', () => {
   // 场地 200 + 用球 80 = 280，全勤 4 人 + 半场 2 人 = 5 份 → 全勤 56、半场 28
-  const r = AA.calc({ court: 200, balls: 80, extra: 0, full: 4, half: 2, mode: 'jiao' });
-  assert.deepStrictEqual([r.ready, r.total, r.shares, r.perFull, r.perHalf, r.diff], [true, 280, 5, 56, 28, 0]);
+  const r = AA.calc({ court: 200, balls: 80, extra: 0, full: 4, half: 2 });
+  assert.deepStrictEqual([r.ready, r.total, r.shares, r.perFull, r.perHalf], [true, 280, 5, 56, 28]);
   const bill = AA.formatBill({ court: 200, balls: 80, full: 4, half: 2 }, { title: '周六约球', date: '2026-11-28' });
   assert.match(bill, /周六约球/);
   assert.match(bill, /全勤每人：¥56/);
   assert.match(bill, /半场每人：¥28/);
-  assert.match(bill, /LULU 网球/);
-  // 取整到元与精确到分
-  const y = AA.calc({ court: 100, full: 3, half: 0, mode: 'yuan' });
-  assert.deepStrictEqual([y.perFull, y.collect, y.diff], [33, 99, -1]);
-  assert.match(y.diffText, /少收 ¥1/);
-  const c = AA.calc({ court: 100, full: 3, half: 0, mode: 'cent' });
-  assert.strictEqual(c.perFull, 33.33);
+  assert.ok(!/仅供参考|本地计算/.test(bill), '账单不再带「由 LULU 网球本地计算，仅供参考」（2026-12-02 用户要求）');
+  // 每人保留到角、后面舍去，不写多收 / 少收（2026-12-02 用户要求）
+  const y = AA.calc({ court: 50, balls: 50, full: 10, half: 1 });
+  assert.deepStrictEqual([y.perFullText, y.perHalfText], ['9.5', '4.7'], '100 元 10.5 份：9.52 → 9.5、4.76 → 4.7');
+  assert.deepStrictEqual([AA.calc({ court: 60, full: 11, mode: 'yuan' }).perFullText, AA.calc({ court: 3, full: 10 }).perFullText], ['5.4', '0.3'], '旧的取整参数不再起作用');
+  const yb = AA.formatBill({ court: 50, balls: 50, full: 10, half: 1 }, {});
+  assert.ok(/全勤每人：¥9\.5\n/.test(yb) && /半场每人：¥4\.7$/.test(yb) && !/取整|多收|少收|说明/.test(yb), yb);
+  assert.ok(!/取整|setMode|diffText/.test(['wxml', 'js'].map((x) => require('fs').readFileSync(require('path').join(__dirname, '..', 'pkg-tools/aa/aa.' + x), 'utf8')).join('')), '页面不再有取整');
   // 费用或人数为 0：未就绪
   assert.strictEqual(AA.calc({ court: 0, full: 4 }).ready, false);
   assert.strictEqual(AA.calc({ court: 200, full: 0, half: 0 }).ready, false);

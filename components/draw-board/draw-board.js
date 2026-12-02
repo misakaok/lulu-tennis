@@ -1,6 +1,8 @@
 const E = require('../../utils/event');
 const R = require('../../utils/rating');
 const haptic = require('../../utils/haptic');
+const S = require('../../utils/stats');
+const db = require('../../utils/db');
 
 // 把每盘局分拆成逐盘等宽列（含抢七上标、是否赢下该盘），用于 TNNS Live 风格对齐排版
 function setColsOf(sets, side) {
@@ -18,11 +20,14 @@ function setColsOf(sets, side) {
 }
 
 // 参赛者（单打 1 人 / 双打 2 人）的头像列表：交给全局 <pl-av> 渲染真实头像或彩色首字圆
+// 性别：头像右下角角标（和场次列表一样，读本机球员资料按账号找；2026-12-02 用户发现积分榜、对阵表漏了）
+let gOf = () => '';
 function avatarsOf(d, ent) {
   if (!ent) return [];
   const uidOf = (d && d.uidOf) || {};
-  return E.membersOf(d, ent).map((name) => ({ name, uid: uidOf[name] || '' }));
+  return E.membersOf(d, ent).map((name) => ({ name, uid: uidOf[name] || '', gender: gOf(name, uidOf[name]) }));
 }
+function refreshGender() { gOf = S.genderFinder(db.cachedPlayersFull()); }
 
 // 补齐单淘汰对阵卡展示数据（轮次和三四名共用）
 function decorateMatch(d, m, isMe) {
@@ -56,6 +61,7 @@ Component({
   observers: {
     'draw, matches, me'(d, matches, me) {
       if (!d) return;
+      refreshGender();
       const isMe = (ent) => !!me && E.membersOf(d, ent).indexOf(me) >= 0;
       const isDouble = E.cfgOf(d).type === 'double';
       let groups = [], rounds = [], champion = null, third = null, colH = 0, koPending = false;
@@ -63,35 +69,6 @@ Component({
       if (E.hasGroups(d)) {
         const adv = d.mode === 'groups_ko' ? (d.advance === 1 ? 1 : 2) : 0;
         groups = raw.map((g) => {
-          // 组内对阵按轮次分节（第 1 轮 / 第 2 轮…），每场独立白卡
-          const byRound = [], rMap = Object.create(null);
-          g.fixtures.forEach((f) => {
-            const hasSets = !!(f.sets && f.sets.length);
-            const aTag = f.outcome === 'walkover' ? (f.winner === 'a' ? '弃权胜' : '弃权')
-              : f.outcome === 'retired' && f.winner === 'b' ? '退赛'
-              : f.outcome === 'void' ? '取消' : '';
-            const bTag = f.outcome === 'walkover' ? (f.winner === 'b' ? '弃权胜' : '弃权')
-              : f.outcome === 'retired' && f.winner === 'a' ? '退赛' : '';
-            const item = Object.assign({}, f, {
-              aAvs: avatarsOf(d, f.a),
-              bAvs: avatarsOf(d, f.b),
-              aSets: setColsOf(f.sets, 'a'),
-              bSets: setColsOf(f.sets, 'b'),
-              hasSets,
-              aTag,
-              bTag,
-              mineA: isMe(f.a),
-              mineB: isMe(f.b),
-            });
-            const rk = String(f.round || 1);
-            if (!rMap[rk]) {
-              rMap[rk] = { round: f.round || 1, label: `第 ${f.round || 1} 轮`, done: 0, total: 0, items: [] };
-              byRound.push(rMap[rk]);
-            }
-            rMap[rk].total++;
-            if (f.done) rMap[rk].done++;
-            rMap[rk].items.push(item);
-          });
           const table = g.table.map((r) => Object.assign({}, r, {
             avs: avatarsOf(d, r.name),
             mine: isMe(r.name),
@@ -103,7 +80,6 @@ Component({
             hasQ: adv > 0, // 仅循环＋淘汰且有进入下一轮名额时显示对应图例
             hasSeed: table.some((r) => !!r.seed), // 仅该组存在种子时显示种子号图例
             table,
-            roundGroups: byRound,
           };
         });
       }
@@ -153,10 +129,6 @@ Component({
       if (!this.data.editable || !this.data.third) return;
       const m = this.data.third;
       this.triggerEvent('open', { key: m.key, ready: m.ready });
-    },
-    tapFixture(e) {
-      if (!this.data.editable) return;
-      this.triggerEvent('open', { key: e.currentTarget.dataset.key, ready: true });
     },
   },
 });

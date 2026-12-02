@@ -19,7 +19,7 @@
       </view>
     </view>
     <view class="hero-foot">
-      <text wx:if="{{r && r.ready}}">总计 ¥{{r.totalText}} · 共 {{r.people}} 人（{{r.shares}} 份）{{r.diffText ? ' · ' + r.diffText : ''}}</text>
+      <text wx:if="{{r && r.ready}}">总计 ¥{{r.totalText}} · 共 {{r.people}} 人（{{r.shares}} 份）</text>
       <text wx:else>填好场地费或用球费，自动算出每人应付</text>
     </view>
   </view>
@@ -50,9 +50,9 @@
     </view>
   </view>
 
-  <!-- 人数与取整 -->
+  <!-- 参与人数 -->
   <view class="card">
-    <view class="card-title">参与人数与取整</view>
+    <view class="card-title">参与人数</view>
     <view class="p-row">
       <view class="p-m"><view class="p-t">全勤人数</view><view class="p-s">每人按 1 份算</view></view>
       <view class="stepper">
@@ -67,12 +67,6 @@
         <view class="st-b" hover-class="tap-on" data-k="half" data-d="-1" bindtap="stepPeople">−</view>
         <input class="st-in num" type="number" maxlength="2" value="{{half}}" data-k="half" bindinput="onPeople" />
         <view class="st-b" hover-class="tap-on" data-k="half" data-d="1" bindtap="stepPeople">＋</view>
-      </view>
-    </view>
-    <view class="m-row">
-      <text class="m-l">金额取整</text>
-      <view class="seg m-seg">
-        <view wx:for="{{modes}}" wx:key="v" class="seg-item {{mode === item.v ? 'on' : ''}}" data-v="{{item.v}}" bindtap="setMode">{{item.t}}</view>
       </view>
     </view>
   </view>

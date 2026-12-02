@@ -5,11 +5,6 @@ const haptic = require('../../utils/haptic');
 
 const BALL_CANS = [0, 1, 2, 3, 4];
 const BALL_UNIT = 40; // 每桶参考单价（可随时直接改金额）
-const MODES = [
-  { v: 'jiao', t: '精确到角' },
-  { v: 'yuan', t: '取整到元' },
-  { v: 'cent', t: '精确到分' },
-];
 
 const cleanDigit = (v) => {
   const s = String(v || '').replace(/[^\d.]/g, '');
@@ -22,7 +17,7 @@ Page({
     title: '', date: '',
     court: '', balls: '', extra: '',
     full: 4, half: 0,
-    mode: 'jiao', modes: MODES, cans: BALL_CANS, ballUnit: BALL_UNIT,
+    cans: BALL_CANS, ballUnit: BALL_UNIT,
     r: null, bill: '',
   },
 
@@ -37,7 +32,7 @@ Page({
 
   recalc() {
     const d = this.data;
-    const input = { court: d.court, balls: d.balls, extra: d.extra, full: d.full, half: d.half, mode: d.mode };
+    const input = { court: d.court, balls: d.balls, extra: d.extra, full: d.full, half: d.half };
     const r = AA.calc(input);
     const bill = AA.formatBill(input, { title: d.title, date: d.date });
     this.setData({ r, bill });
@@ -69,11 +64,6 @@ Page({
     const n = Math.min(64, Number(String(e.detail.value || '').replace(/\D/g, '')) || 0);
     this.setData({ [k]: n });
     this.recalc();
-  },
-  setMode(e) {
-    this.setData({ mode: e.currentTarget.dataset.v });
-    this.recalc();
-    haptic.light();
   },
   resetAll() {
     this.setData({ court: '', balls: '', extra: '', half: 0 });

@@ -9,6 +9,7 @@ const R = require('../../utils/rating');
 const H = require('../../utils/highlight');
 const member = require('../../utils/member');
 const { outcomeOf } = require('../../utils/rules');
+const MC = require('../../utils/match-compare'); // 双方数据
 
 // 「这场为什么涨分 / 掉分」：只给本人看自己参加的正式比赛（按统计身份认人，不看昵称）。
 //   数据来自这一场实际参与计算的值（R.computeRatings 的 explain，和排行榜同一套正式战绩、同一个起始水平），不按今天的等级倒推。
@@ -70,9 +71,24 @@ function previewSocial(m, myId, admin) {
       drawId: '', drawKey: '', outcome: 'normal', sides: {}, mySide,
       canConfirm: false, unbound: false, request: null,
       canEdit: isRecorder || !!mySide, canRequestChange: false, canAdminFix: admin, canAdminRevoke: admin,
-      reason: mySide ? '' : '你不是这场比赛的参加者（按账号判断，不看昵称）',
     },
     revocable: isRecorder || !!mySide,
+  };
+}
+
+// 双方数据（2026-12-02 用户要求：旁观的人不看「比分状态」，换成对谁都有用的这张卡）：
+//   比赛等级、胜率、场数、近 5 场胜场的对比条 + 单打交手记录，全部是现在的生涯数据（utils/match-compare.js，不存数据）。
+//   只认正式战绩里的这一条（带统计身份 aKeys / bKeys）；不在正式战绩里的不显示
+function cmpView(all, players, m) {
+  const rec = (all || []).find((x) => x._id === m._id);
+  if (!rec || !(rec.a || []).length || !(rec.b || []).length) return null;
+  const c = MC.compareOf(all, players, db.profilesOf ? db.profilesOf(players || []) : {}, rec);
+  const oc = outcomeOf(rec);
+  return {
+    aName: rec.a.join(' / '), bName: rec.b.join(' / '), double: rec.a.length > 1 || rec.b.length > 1,
+    rows: c.rows, h2h: c.h2h ? c.h2h.text : '',
+    // 一行状态（只在「比分状态」卡不显示时出现）：锁定与否由 match-social 告诉页面
+    unrated: oc === 'walkover' ? '弃权 · 不计入水平分、场数和胜率' : oc === 'retired' ? '中途退赛 · 不计入水平分、场数和胜率' : '',
   };
 }
 
@@ -80,11 +96,13 @@ function previewSocial(m, myId, admin) {
 function extrasOf(all, players, m, myId) {
   // 共享数组（db.matchesShared / playersShared）时和战绩页、排行榜共用同一次水平分和亮点计算（按引用缓存，结果只读）
   const ratings = R.ratingsOf ? R.ratingsOf(all, players) : R.computeRatings(all || [], R.startLevelsFrom(players || []));
-  return { tags: (H.tagsOf || H.matchTags)(all || [], ratings)[m._id] || [], why: whyView(all, ratings, m, myId) };
+  let cmp = null;
+  try { cmp = cmpView(all, players, m); } catch (e) { console.warn('[比赛详情] 双方数据算不出来', e); }
+  return { tags: (H.tagsOf || H.matchTags)(all || [], ratings)[m._id] || [], why: whyView(all, ratings, m, myId), cmp };
 }
 
 Page({
-  data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, previewSocial: false, changes: [], tags: [], why: null, whyOpen: false },
+  data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, previewSocial: false, changes: [], tags: [], why: null, whyOpen: false, cmp: null, social: null },
   onLoad(o) {
     this.id = o.id;
     this.preview();
@@ -150,9 +168,9 @@ Page({
         return { i, when: d ? `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}` : '', text: `${c.who}${HOW[c.how] || '修改了比分'}`, from: c.from, to: c.to };
       });
       // 亮点标签（爆冷、逆转、终结连胜…）：和战绩列表同一套算法；水平分只算一次，「为什么涨分 / 掉分」也用这一份
-      const { tags, why } = extrasOf(all, players, m, myId);
+      const { tags, why, cmp } = extrasOf(all, players, m, myId);
       this.setData({
-        loading: false, ready: true, changes, tags, why,
+        loading: false, ready: true, changes, tags, why, cmp,
         revocable,
         status, preset, // 先画过预览的 previewSocial 保持不变：卡片已经在了，不再淡入一次（云端没给状态时组件自己读，读完再替换）
         m: boardOf(m, players),
@@ -174,4 +192,11 @@ Page({
     nav.go('/pages/player/player?uid=' + encodeURIComponent(uid));
   },
   onRevoked() { setTimeout(() => wx.navigateBack(), 600); },
+  // match-social 读到状态后告诉页面：卡片显不显示（旁观的人不显示）、比分锁没锁，「双方数据」里那一行状态跟着它
+  onSocial(e) {
+    const d = e.detail || {};
+    const social = { show: !!d.show, locked: !!d.locked };
+    const cur = this.data.social;
+    if (!cur || cur.show !== social.show || cur.locked !== social.locked) this.setData({ social });
+  },
 });

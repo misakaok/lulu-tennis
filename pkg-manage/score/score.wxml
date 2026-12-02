@@ -17,7 +17,7 @@
         <view class="team {{done && winner === 'a' ? 'win' : ''}}">
           <view class="avs">
             <block wx:for="{{sideA}}" wx:key="name">
-              <pl-av class="av init" name="{{item.name}}" />
+              <pl-av class="av init" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" />
             </block>
           </view>
           <view class="t-name">{{aLabel}}</view>
@@ -27,7 +27,7 @@
         <view class="team {{done && winner === 'b' ? 'win' : ''}}">
           <view class="avs">
             <block wx:for="{{sideB}}" wx:key="name">
-              <pl-av class="av init" name="{{item.name}}" />
+              <pl-av class="av init" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" />
             </block>
           </view>
           <view class="t-name">{{bLabel}}</view>

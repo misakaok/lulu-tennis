@@ -67,10 +67,28 @@
       </block>
     </view>
 
+    <!-- 双方数据（2026-12-02）：放在「比分状态」上面（用户要求：先看比赛本身，再看确认、改分这些操作）；对谁都有用；旁观的人（不是参加者、不是管理员）看不到「比分状态」，在这里写一行这场算不算数 -->
+    <view wx:if="{{cmp}}" class="card cd">
+      <view class="card-title">双方数据<text wx:if="{{cmp.double}}" class="sub">双打按两人平均</text></view>
+      <view wx:if="{{social && !social.show}}" class="cd-st">
+        <text class="cd-ic">{{cmp.unrated ? '—' : '✓'}}</text><text>{{cmp.unrated || (social.locked ? '比分已锁定 · 已计入战绩' : '已计入战绩')}}</text>
+      </view>
+      <view wx:if="{{cmp.h2h}}" class="cd-h2h">{{cmp.h2h}}</view>
+      <view class="cd-who"><text class="cd-wa">{{cmp.aName}}</text><text class="cd-wb">{{cmp.bName}}</text></view>
+      <view wx:for="{{cmp.rows}}" wx:key="k" class="cd-row">
+        <view class="cd-top"><text class="cd-v num {{item.better === 'a' ? 'hi' : ''}}">{{item.a}}</text><text class="cd-l">{{item.l}}</text><text class="cd-v r num {{item.better === 'b' ? 'hi' : ''}}">{{item.b}}</text></view>
+        <view class="cd-bars">
+          <view class="cd-track a"><view class="cd-fill {{item.better === 'a' ? 'hi' : ''}}" style="width:{{item.wa}}%"></view></view>
+          <view class="cd-track"><view class="cd-fill {{item.better === 'b' ? 'hi' : ''}}" style="width:{{item.wb}}%"></view></view>
+        </view>
+      </view>
+      <view class="cd-foot">生涯数据，截至今天</view>
+    </view>
+
     <!-- 普通日常比赛：第一帧就用本机身份画好「比分状态」（previewSocial，不淡入），云端 matchState 回来原样替换；
          其他比赛（活动、弃权 / 退赛、管理员更正过的）等云端读完再出来、淡入，免得组件自己再调一次 matchState；
          读的期间不放占位文字（2026-11-25 用户要求） -->
-    <view wx:if="{{ready || preset}}" class="{{previewSocial ? '' : 'late'}}"><match-social match-id="{{m._id}}" preset="{{preset}}" revocable="{{revocable}}" bind:revoked="onRevoked" /></view>
+    <view wx:if="{{ready || preset}}" class="{{previewSocial ? '' : 'late'}}"><match-social match-id="{{m._id}}" preset="{{preset}}" revocable="{{revocable}}" bind:revoked="onRevoked" bind:state="onSocial" /></view>
 
     <view wx:if="{{changes.length}}" class="card late">
       <view class="card-title">比分修改记录<text class="sub">{{changes.length}} 次</text></view>

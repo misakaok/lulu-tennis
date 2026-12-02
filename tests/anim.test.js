@@ -135,7 +135,7 @@ test('全局动效类：只动 transform / opacity、已去掉高光扫过；排
     assert.ok(new RegExp('\\.' + k + ' \\{[^}]*animation: ' + k + ' ' + d.replace('.', '\\.')).test(css), k + ' 应为 ' + d));
   // 呼吸光点：外圈放大淡出，只动 transform / opacity（上面的 keyframes 检查也覆盖）
   assert.match(css, /@keyframes ani-pulse \{ 0% \{ opacity: 0\.7; transform: scale\(1\); \} 100% \{ opacity: 0; transform: scale\(2\.2\); \} \}/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'pages', 'draw', 'draw.wxml'), 'utf8'), /<view wx:if="\{\{item\.st === 'sign'\}\}" class="pulse"><\/view>\{\{item\.status\.text\}\}/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'pages', 'draw', 'draw.wxml'), 'utf8'), /<view wx:if="\{\{item\.st === 'sign' && !\(item\.sign && item\.sign\.full\)\}\}" class="pulse"><\/view>\{\{item\.status\.text\}\}/);
   // .bg-host 卡片的第一个子元素仍是 .bg-img（高光不插子元素）
   ['pages/index/index.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml'].forEach((f) => {
     const x = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -263,9 +263,11 @@ test('战绩页背景与记分牌（2026-11-25）：顶部淡紫柔幕、我的�
   assert.ok(/<view wx:if="\{\{me\}\}" class="mine bg-host"[^>]*>\s*<image class="bg-img"/.test(xml));
   assert.ok(/bottom: 0;[^}]*z-index: 0;/.test(rule('.mine::before')) && !/\.mine::after/.test(css));
   assert.ok(/\n\.mine-h, \.mine-stats, \.mine-form \{ position: relative; z-index: 1; \}/.test(css));
-  // 比赛卡、组内对阵卡：背后的淡球场线已去掉（2026-11-29 用户看真机像没对齐的表格边框）；卡片不加入场动画
+  // 比赛卡：背后的淡球场线已去掉（2026-11-29 用户看真机像没对齐的表格边框）；卡片不加入场动画
   assert.ok(!/mc-court|mc-mid|mc-arc/.test(xml + css), '战绩卡不再有球场暗纹');
-  assert.ok(!/\.fx-card::after/.test(fs.readFileSync(path.join(__dirname, '..', 'components', 'draw-board', 'draw-board.wxss'), 'utf8')), '组内对阵卡不再有球场暗纹');
+  // 积分榜下的「组内对阵」整块去掉了（2026-12-02 用户觉得和「场次」重复）：积分榜只放积分表，每一场在「场次」里看、录分
+  const board = ['wxml', 'wxss', 'js'].map((x) => fs.readFileSync(path.join(__dirname, '..', 'components', 'draw-board', 'draw-board.' + x), 'utf8')).join('\n');
+  assert.ok(!/fx-card|g-fix|roundGroups|tapFixture/.test(board), '积分榜不再放组内对阵');
   // 2026-12-01 用户要求去掉胜方竖条（右边胜时像滚动条）和侧边微光：胜方只靠加粗、深色比分和黄绿小圆点
   assert.ok(!/\.mc\.win-[ab]/.test(css), '战绩卡不再有胜方竖条和侧边微光');
   assert.ok(/class="mc win-\{\{item\.winner\}\}" data-id/.test(xml) && !/class="mc [^"]*ani-/.test(xml) && !/class="mc [^"]*"[^>]*hover-class="tap-on"/.test(xml));

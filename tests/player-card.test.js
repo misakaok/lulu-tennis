@@ -254,12 +254,15 @@ test('按水平只看水平高低（2026-11-25 用户选的）：定级中的也
 
 test('性别角标：有头像的地方性别显示在头像右下角（男蓝 ♂、女粉 ♀），名字旁边不再另写「男 / 女」', () => {
   const files = ['pages/draw-view/draw-view.wxml', 'components/member-sheet/member-sheet.wxml', 'pages/rank/rank.wxml', 'components/cup-board/cup-board.wxml',
-    'pages/index/index.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml'];
+    'pages/index/index.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml', 'components/draw-board/draw-board.wxml', 'pkg-manage/score/score.wxml'];
   for (const f of files) {
     const s = read(f);
-    assert.ok(/<pl-av [^>]*gender="\{\{/.test(s), `${f}：头像要带 gender`);
+    assert.ok(/<pl-av [^\n]*gender="\{\{/.test(s), `${f}：头像要带 gender`); // 属性里可能有「length > 1」，按整行找
     assert.ok(!/class="gd/.test(s) && !/\b(su-g|g-tag|ms-g)\b/.test(s), `${f}：名字旁边不再写性别`);
   }
+  // 积分榜 / 对阵表（draw-board）：每个头像都带（2026-12-02 用户发现漏了）
+  const board = read('components/draw-board/draw-board.wxml');
+  assert.strictEqual((board.match(/<pl-av /g) || []).length, (board.match(/<pl-av [^\n]*gender="\{\{av\.gender\}\}"/g) || []).length);
   const js = read('components/pl-av/pl-av.js'), wxml = read('components/pl-av/pl-av.wxml'), css = read('components/pl-av/pl-av.wxss');
   assert.ok(/'男' \? 'm'/.test(js) && /'女' \? 'f'/.test(js), '认 m / f / 男 / 女');
   assert.strictEqual((wxml.match(/class="pa-g pa-\{\{g\}\}"/g) || []).length, 2, '两种头像写法都有角标');

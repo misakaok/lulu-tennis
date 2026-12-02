@@ -1067,13 +1067,17 @@ test('活动详情和列表：显示建议水平和报名情况（还差 / 已�
   let v = await show(dbl, su([{ name: 'A', partner: 'B' }, { name: 'C' }]));
   assert.strictEqual(v.levelText, '2.5–3.0');
   assert.strictEqual(v.signText, '已报名 3/4 人 · 还差 1 人'); assert.strictEqual(v.full, false);
+  assert.strictEqual(v.metaSign, ' · 报名中'); assert.strictEqual(v.seatsFull, false); assert.strictEqual(v.metaHide, false);
+  assert.ok(/<view class="h-meta">\{\{meta\}\}\{\{metaHide \? '' : metaSign\}\}<\/view>/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/draw-view/draw-view.wxml'), 'utf8')));
   assert.match(v.signNote, /带搭档报名会进候补/);
   v = await show(dbl, su([{ name: 'A', partner: 'B' }, { name: 'C' }, { name: 'D' }, { name: 'E' }, { name: 'F' }]));
   assert.strictEqual(v.signText, '已满 · 候补 2 人'); assert.strictEqual(v.full, true);
+  assert.strictEqual(v.seatsFull, true, '名额占满：头卡说明行不再写「报名中」（2026-12-02 用户要求）');
   assert.deepStrictEqual(v.signups.map((x) => x.waiting), [false, false, false, true, true]);
   // 剩 1 个名额、最前面的候补是两人一组：不写「还差」，报名按钮是排队候补
   v = await show(dbl, su([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D', partner: 'E' }]));
   assert.strictEqual(v.signText, '已报名 3/4 人 · 候补 2 人'); assert.strictEqual(v.full, true);
+  assert.strictEqual(v.seatsFull, false, '还剩 1 个名额（候补是两人一组）：照旧写报名中，和活动首页一致');
   assert.match(v.signNote, /新报名也排在候补后面/);
   // 不设上限、没设建议水平（旧活动）
   v = await show({ _id: 'x2', title: '老活动', status: 'signup', mode: 'groups', groupCount: 2, type: 'single' }, su([{ name: 'A' }, { name: 'B' }]));
@@ -1104,7 +1108,7 @@ test('活动详情和列表：显示建议水平和报名情况（还差 / 已�
   assert.ok(!Object.values(meta).some((t) => /建议/.test(t)));
 });
 
-test('活动首页报名行（2026-12-01 改版）：叠放前 4 位头像 + 「已报名/名额」，右边只放一样（我已报名 / 候补中 / 候补 N 人）；旧版云函数没有 signBrief 照旧显示「已报名」小标签', async () => {
+test('活动首页报名行（2026-12-01 改版）：叠放前 4 位头像 + 「已报名/名额」，满了右上角写「已满」，右边只放一样（我已报名 / 候补中 / 候补 N 人）；旧版云函数没有 signBrief 照旧显示「已报名」小标签', async () => {
   const brief = (used, cap, waiting, n) => ({ used, cap, waiting, people: ['a', 'b', 'c', 'd', 'e'].slice(0, n).map((u) => ({ u, n: u.toUpperCase() })) });
   const list = load('pages/draw/draw.js', { showToast() {} }, 'Page', {
     '../../utils/member': { statusCached: async () => ({ status: 'active', isAdmin: false }) },
@@ -1113,6 +1117,7 @@ test('活动首页报名行（2026-12-01 改版）：叠放前 4 位头像 + 「
         { _id: 'm', title: '我报了', mode: 'bracket', size: 8, status: 'signup', startTime: '09:00', place: { name: '麓湖网球中心' }, signBrief: brief(6, 8, 0, 5) },
         { _id: 'w', title: '我在候补', mode: 'bracket', size: 2, status: 'signup', signBrief: brief(2, 2, 1, 3) },
         { _id: 'f', title: '满了', mode: 'bracket', size: 2, status: 'signup', signBrief: brief(2, 2, 2, 4) },
+        { _id: 'g', title: '刚好满', mode: 'bracket', size: 4, status: 'signup', signBrief: brief(4, 4, 0, 4) },
         { _id: 'e', title: '没人', mode: 'groups', groupCount: 1, status: 'signup', signBrief: brief(0, 0, 0, 0) },
         { _id: 'o', title: '旧云函数', mode: 'bracket', size: 8, status: 'signup' },
         { _id: 'x', title: '提前结束', mode: 'bracket', size: 8, status: 'signup', endedAt: 1, signBrief: brief(1, 8, 0, 1) },
@@ -1128,7 +1133,10 @@ test('活动首页报名行（2026-12-01 改版）：叠放前 4 位头像 + 「
   assert.strictEqual(JSON.stringify(by.m.roleTags), '[]', '有报名行就不再另起一行「已报名」');
   assert.strictEqual(by.m.where, '09:00 · 麓湖网球中心');
   assert.deepStrictEqual([by.w.sign.mine, by.w.sign.wait], ['候补中', '']);
-  assert.deepStrictEqual([by.f.sign.mine, by.f.sign.wait], ['', '候补 2 人']);
+  assert.deepStrictEqual([by.f.sign.mine, by.f.sign.wait, by.f.status.text], ['', '候补 2 人', '已满'], '满了有候补：右上角已满，右边写候补人数');
+  assert.deepStrictEqual([by.g.sign.used, by.g.sign.cap, by.g.status.text, by.g.status.cls], [4, '/4', '已满', ''], '刚好报满：右上角写「已满」、不是黄绿的报名中，人数照旧（2026-12-02 用户要求）');
+  assert.deepStrictEqual([by.m.status.text, by.e.status.text], ['报名中', '报名中'], '没满 / 不限人数照旧报名中');
+  assert.ok(!/d-full/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8')), '人数那里不再写已满（右上角写了）');
   assert.deepStrictEqual([by.e.sign.empty, by.e.sign.cap, by.e.where], [true, '', ''], '不限人数只写人数，没有时间地点不显示那一行');
   assert.strictEqual(by.o.sign, null);
   assert.strictEqual(JSON.stringify(by.o.roleTags), '["已报名"]');

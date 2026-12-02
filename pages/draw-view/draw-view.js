@@ -47,10 +47,10 @@ function cupStateOf(d, items, r) {
 
 Page({
   data: {
-    draw: null, meta: '', levelText: '', formatText: '', seedLabel: '', seedRows: [], error: '', myName: '', myId: '',
+    draw: null, meta: '', metaSign: '', levelText: '', formatText: '', seedLabel: '', seedRows: [], error: '', myName: '', myId: '',
     cupTag: '', cupBox: null, canEditCup: false, cupKindBusy: false, isRot: false, rotRounds: [],
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图',
-    isDouble: false, signups: [], signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, busy: false,
+    isDouble: false, signups: [], signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, seatsFull: false, metaHide: true, busy: false,
     partnerOpts: [], info: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     matches: [], tab: 'board', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
@@ -181,7 +181,9 @@ Page({
     const cfg = E.cfgOf(d);
     const n = (d.entrants || []).length;
     const unit = cfg.type === 'double' && !E.isRotation(d) ? '队' : '人';
-    const meta = keepTogether(modeText(d, signing) + (E.categoryText(d) ? ' · ' + E.categoryText(d) : '') + (ended ? ' · 已结束' : signing ? ' · 报名中' : ` · ${n} ${unit}`));
+    const meta = keepTogether(modeText(d, signing) + (E.categoryText(d) ? ' · ' + E.categoryText(d) : '') + (ended ? ' · 已结束' : signing ? '' : ` · ${n} ${unit}`));
+    // 「报名中」单独放：名额满了不写（下面一行已经写「已满」，2026-12-02 用户要求），和活动首页卡片右上角改成「已满」一致
+    const metaSign = signing && !ended ? ' · 报名中' : '';
     // 种子名单（旧活动也一样）：单打「种子选手」、双打「种子队伍」，按顺序显示「1 号种子 张三」
     const seedRows = (Array.isArray(d.seeds) ? d.seeds : []).filter((s) => typeof s === 'string' && s).map((name, i) => ({ no: i + 1, name }));
     const seedLabel = cfg.type === 'double' ? '种子队伍' : '种子选手';
@@ -201,12 +203,18 @@ Page({
     const cupOn = isAdmin && !!C.drawCupOf(d);
     const posterBtnText = naturallyDone ? '生成战果图' : '生成对阵图';
     const top = {
-      draw: d, meta, levelText: E.levelRangeText(d), cupTag: C.drawCupText(d), seedLabel, seedRows, error: '', signing, ended, endReason, myName: (me && me.name) || '', myId,
+      draw: d, meta, metaSign, levelText: E.levelRangeText(d), cupTag: C.drawCupText(d), seedLabel, seedRows, error: '', signing, ended, endReason, myName: (me && me.name) || '', myId,
       formatText: cfg.type === 'double' ? '双打' : '单打', rulesSum: E.rulesSummary(d), isDouble: cfg.type === 'double', isRot: E.isRotation(d), matches,
       isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, posterBtnText, info: this.infoOf(d),
     };
     if (signing) { top.canEditCup = cupOn; top.cupBox = null; this.cupSeq = (this.cupSeq || 0) + 1; } // 报名中：取消还在路上的结算查询
     else if (!cupOn) top.canEditCup = false;
+    // 头卡「· 报名中」满了不写（metaHide）：名单还不知道时先看活动列表带的 signBrief（和首页卡片同一个口径），
+    //   连它都没有就先不写、名单读完再出现（不先写出来又去掉，2026-12-02 用户嫌闪一下）
+    if (signing && !fresh && !(previewExtra && 'metaHide' in previewExtra)) {
+      const b = d.signBrief;
+      top.metaHide = b && typeof b.used === 'number' ? b.cap > 0 && b.used >= b.cap : true;
+    }
     if (!fresh) { // 预览：同一次 setData 合并已缓存的报名名单和按钮状态，首帧直接到位
       if (previewExtra) Object.assign(top, previewExtra);
       this.setData(top);
@@ -466,6 +474,8 @@ Page({
       signups, partnerOpts,
       joined: !!mine || (!!myId && !!takenId[myId]),
       full: st.full,
+      seatsFull: capP > 0 && people - waitPeople >= capP, // 名额真的占满了（和活动首页卡片的「已满」同一个口径；只剩 1 位、候补是两人一组的不算）
+      metaHide: capP > 0 && people - waitPeople >= capP,
       signText: st.text, signNote: st.note,
       myWaiting: !!mine && !!wait[mine._id] || signups.some((x) => x.waiting && x.members.some((p) => p.uid && p.uid === myId)),
       signCount: (capP ? `${people - waitPeople} / ${capP} 人` : `${people} 人`) + (waitPeople ? ` · 候补 ${waitPeople} 人` : ''),

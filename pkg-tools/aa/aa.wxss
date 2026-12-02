@@ -41,9 +41,6 @@
 .st-b { width: 60rpx; height: 60rpx; line-height: 58rpx; text-align: center; border-radius: 16rpx; font-size: 32rpx; font-weight: 700; color: #6E6EA3; background: #EFEFF6; }
 .st-in { width: 76rpx; height: 60rpx; text-align: center; font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
 
-.m-row { margin-top: 16rpx; padding-top: 18rpx; border-top: 1rpx solid #F0F0F7; }
-.m-l { display: block; font-size: 24rpx; color: #70708C; margin-bottom: 12rpx; }
-.m-seg { margin-top: 0; }
 
 .bill-box {
   padding: 20rpx 22rpx; border-radius: 18rpx; background: #F6F6FB;

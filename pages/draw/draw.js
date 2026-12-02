@@ -53,7 +53,7 @@ function toView(d, matches, myId, signed) {
   // 时间地点一行：活动开始时间 · 地图选点的地点名称（都没有就不显示）
   const where = [d.startTime || '', (d.place && d.place.name) || ''].filter(Boolean).join(' · ');
   // 人数在底部的头像行里写，标签里不再重复。
-  // 报名行（报名中、没提前结束、云端带了 signBrief 的）：叠放头像 + 「11/12 人」，右边只放一样：我已报名 / 候补中，否则有候补写「候补 N 人」。
+  // 报名行（报名中、没提前结束、云端带了 signBrief 的）：叠放头像 + 「11/12 人」，右边只放一样：我已报名 / 候补中，否则有候补写「候补 N 人」；满了右上角状态写「已满」。
   //   旧版云函数没有 signBrief 时照旧显示底部的「已报名」小标签
   const b = signing && !ended && d.signBrief && typeof d.signBrief.used === 'number' ? d.signBrief : null;
   let sign = null;
@@ -64,6 +64,7 @@ function toView(d, matches, myId, signed) {
       empty: !b.used, used: b.used, cap: b.cap > 0 ? '/' + b.cap : '', unit: '\u00a0人', // 不换行空格：普通空格会被吞掉，数字和「人」挤在一起
       mine: my ? (my === 'wait' ? '候补中' : '✓ 已报名') : '',
       wait: !my && b.waiting > 0 ? `候补 ${b.waiting} 人` : '',
+      full: b.cap > 0 && b.used >= b.cap, // 名额满了：右上角状态写「已满」（2026-12-02 用户要求），人数照旧「12/12 人」
     };
     roleTags.length = 0; // 报名中卡片底部只留报名行，「我发起」「已报名」不再另起一行
   } else if (!signing) {
@@ -85,7 +86,7 @@ function toView(d, matches, myId, signed) {
     title: d.title,
     date: d.date || '',
     day: dayOf(d.date),
-    status: early ? { text: '提前结束', cls: '' } : ended ? { text: '已结束', cls: '' } : signing ? { text: '报名中', cls: 'lime' } : finished ? { text: '已结束', cls: '' } : { text: '进行中', cls: 'solid' },
+    status: early ? { text: '提前结束', cls: '' } : ended ? { text: '已结束', cls: '' } : signing ? (sign && sign.full ? { text: '已满', cls: '' } : { text: '报名中', cls: 'lime' }) : finished ? { text: '已结束', cls: '' } : { text: '进行中', cls: 'solid' },
     st: ended ? 'done' : signing ? 'sign' : finished ? 'done' : 'play', // 日期块色带：报名中黄绿 / 进行中淡紫 / 已结束灰
     progressPct, progressShort, isG, // 冠军不再显示在卡片上（2026-12-01 用户要求），只用来判断是否已结束
   };
