@@ -391,7 +391,7 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   vm.runInNewContext(fs.readFileSync(dbFile, 'utf8'), { require: Module.createRequire(dbFile), Component: (d) => { dbDef = d; }, console });
   const runBoard = (draw) => {
     const inst = Object.assign({ data: JSON.parse(JSON.stringify(dbDef.data)), setData(o) { Object.assign(this.data, o); } }, dbDef.methods);
-    dbDef.observers['draw, matches, me'].call(inst, draw, [], '');
+    dbDef.observers['draw, matches, me, genders'].call(inst, draw, [], '');
     return inst.data.groups;
   };
   const comboGroups = runBoard({

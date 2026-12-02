@@ -475,7 +475,7 @@ test('对阵表组件与长图导出：显示三四名、第 3/4 名标签、授
     { _id: 'm2', drawId: 'bd1', drawKey: '0-1', ea: '林晨', eb: '大维', winner: 'a', sets: [{ a: 4, b: 2 }], outcome: 'normal' },
     { _id: 'm3', drawId: 'bd1', drawKey: '1-0', ea: '小雨', eb: '林晨', winner: 'a', sets: [{ a: 4, b: 1 }], outcome: 'normal' },
   ];
-  const obs = compDef.observers['draw, matches, me'];
+  const obs = compDef.observers['draw, matches, me, genders'];
   obs.call(comp, d4, mSemi, '阿哲');
   assert.ok(comp.data.third && comp.data.third.key === 'p3' && comp.data.third.ready && !comp.data.third.done);
   assert.deepStrictEqual([comp.data.third.a.name, comp.data.third.b.name, comp.data.third.a.mine], ['阿哲', '大维', true]);

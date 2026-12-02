@@ -379,3 +379,54 @@ test('比赛列表右边三列对齐：胜负标签同宽、比分列按最长�
     assert.ok(!/wx:if="\{\{item\.delta\}\}" class="mr-d/.test(s), `${f}：涨跌箭头没有也要占位`);
   }
 });
+
+test('活动详情的性别角标（场次列表、积分榜 / 对阵表）：按这次读到的球员算，本机球员缓存读不到时照样有（超过 24 小时没校验成员资格、第一次打开）', async () => {
+  const cloudPlayers = [
+    { name: '小明', uid: 'me', self: true, gender: 'm' }, { name: '阿杰', uid: 'jie', self: true, gender: 'm' },
+    { name: '小周', uid: 'zhou', self: true, gender: 'f' }, { name: '小林', uid: 'lin', self: true, gender: 'f' },
+  ];
+  const draw = {
+    _id: 'd2', title: '周六单打', mode: 'bracket', size: 4, status: 'drawn', date: '2026-11-29', _openid: 'boss',
+    entrants: ['小明', '阿杰', '小周', '小林'], lines: [{ name: '小明' }, { name: '阿杰' }, { name: '小周' }, { name: '小林' }],
+    uidOf: { 小明: 'me', 阿杰: 'jie', 小周: 'zhou', 小林: 'lin' },
+  };
+  let stored = []; // 本机球员缓存（超过 24 小时没校验成员资格时 cachedPlayersFull 读出来是空的）
+  const fakeDb = {
+    peekDrawDetail: () => null, cachedDrawSignups: () => null, cachedDraws: () => [], cachedMatches: () => [], cachedProfile: () => ({ name: '小明' }),
+    cachedOpenid: () => 'me', cachedPlayersFull: () => stored, playersShared: async () => cloudPlayers, fetchPlayersFull: async () => cloudPlayers, profilesOf: () => ({}),
+    fetchDrawDetail: async () => ({ draw: JSON.parse(JSON.stringify(draw)), profile: { name: '小明' }, signups: [] }), matchesShared: async () => [], myOpenid: async () => 'me',
+  };
+  const run = (file, hook) => {
+    const filename = path.resolve(__dirname, '..', file);
+    vm.runInNewContext(read(file), Object.assign({
+      require: (id) => (id === '../../utils/db' ? fakeDb : id === '../../utils/member' ? { isAdminLocal: () => false } : createRequire(filename)(id)),
+      wx: { setNavigationBarTitle() {} }, console, Date, setTimeout, clearTimeout,
+    }, hook));
+  };
+  let page;
+  run('pages/draw-view/draw-view.js', { Page: (d) => { page = d; } });
+  const v = Object.assign({}, page, { data: JSON.parse(JSON.stringify(page.data)), setData(p) { Object.assign(this.data, p); } });
+  v.makeCover = () => {};
+  v.onLoad({ id: 'd2' });
+  await v.load();
+  const want = { 小明: '男', 阿杰: '男', 小周: '女', 小林: '女' };
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(v.data.genders)), want, '页面按云端读到的球员算');
+  const inSchedule = {};
+  v.data.schedule.forEach((x) => x.aP.concat(x.bP).forEach((p) => { inSchedule[p.name] = p.gender; }));
+  assert.deepStrictEqual(inSchedule, want, '场次列表');
+  assert.ok(/<draw-board [^>]*genders="\{\{genders\}\}"/.test(read('pages/draw-view/draw-view.wxml')), '积分榜 / 对阵表拿同一份');
+
+  let comp;
+  run('components/draw-board/draw-board.js', { Component: (c) => { comp = c; } });
+  const board = Object.assign({ data: JSON.parse(JSON.stringify(comp.data)), setData(p) { Object.assign(this.data, p); } }, comp.methods);
+  const avs = () => { const o = {}; board.data.rounds.forEach((r) => r.matches.forEach((m) => ['a', 'b'].forEach((k) => m[k].avs.forEach((p) => { o[p.name] = p.gender; })))); return o; };
+  const obs = comp.observers['draw, matches, me, genders'];
+  obs.call(board, draw, [], '小明', v.data.genders);
+  assert.deepStrictEqual(avs(), want, '对阵表用页面传进来的，不读本机存储');
+  // 没传 genders：按本机球员资料找（读不到就没有角标，这就是 1.5.3 的问题；读得到照常）
+  obs.call(board, draw, [], '小明', null);
+  assert.deepStrictEqual(avs(), { 小明: '', 阿杰: '', 小周: '', 小林: '' }, '没传、本机读不到：没有角标');
+  stored = cloudPlayers;
+  obs.call(board, draw, [], '小明', null);
+  assert.deepStrictEqual(avs(), want, '没传、本机读得到：照常');
+});

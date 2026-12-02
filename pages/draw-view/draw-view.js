@@ -29,6 +29,15 @@ function modeText(d, signing) {
 // 每一项内部用不换行空格：只在「 · 」之间换行，「8 人」「2 组」不会拆开（和活动列表卡片一样）
 const keepTogether = (text) => text.split(' · ').map((x) => x.replace(/ /g, '\u00a0')).join(' · ');
 
+// 性别角标（场次列表、积分榜 / 对阵表共用）：{ 名字: '男' / '女' }，只算这个活动里的人（传给 draw-board 不用带整份球员）
+function gendersOf(d, uidOf, gOf) {
+  const seen = {}, out = {};
+  const add = (n) => { if (!n || seen[n]) return; seen[n] = 1; const g = gOf(n, uidOf[n]); if (g) out[n] = g; };
+  Object.keys(uidOf || {}).forEach(add);
+  (d.entrants || []).forEach((ent) => E.membersOf(d, ent).forEach(add));
+  return out;
+}
+
 function cupStateOf(d, items, r) {
   const list = items || [];
   const ended = !!(d && d.endedAt);
@@ -50,7 +59,7 @@ Page({
     draw: null, meta: '', metaSign: '', levelText: '', formatText: '', seedLabel: '', seedRows: [], error: '', myName: '', myId: '',
     cupTag: '', cupBox: null, canEditCup: false, cupKindBusy: false, isRot: false, rotRounds: [],
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图',
-    isDouble: false, signups: [], signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, seatsFull: false, metaHide: true, busy: false,
+    isDouble: false, signups: [], signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     matches: [], tab: 'board', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
@@ -207,6 +216,11 @@ Page({
       formatText: cfg.type === 'double' ? '双打' : '单打', rulesSum: E.rulesSummary(d), isDouble: cfg.type === 'double', isRot: E.isRotation(d), matches,
       isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, posterBtnText, info: this.infoOf(d),
     };
+    // 性别角标：按这次读到的球员算，不在画的时候读本机存储（超过 24 小时没校验成员资格、或第一次打开时本机缓存读不到，角标会缺）；
+    //   本机缓存画的预览没有球员，沿用这页上次读到的
+    const gPlayers = (fresh && fresh.players && fresh.players.players) || this.gPlayers || db.cachedPlayersFull();
+    this.gPlayers = gPlayers;
+    top.genders = gendersOf(d, this.uidOf, S.genderFinder(gPlayers));
     if (signing) { top.canEditCup = cupOn; top.cupBox = null; this.cupSeq = (this.cupSeq || 0) + 1; } // 报名中：取消还在路上的结算查询
     else if (!cupOn) top.canEditCup = false;
     // 头卡「· 报名中」满了不写（metaHide）：名单还不知道时先看活动列表带的 signBrief（和首页卡片同一个口径），
@@ -474,8 +488,7 @@ Page({
       signups, partnerOpts,
       joined: !!mine || (!!myId && !!takenId[myId]),
       full: st.full,
-      seatsFull: capP > 0 && people - waitPeople >= capP, // 名额真的占满了（和活动首页卡片的「已满」同一个口径；只剩 1 位、候补是两人一组的不算）
-      metaHide: capP > 0 && people - waitPeople >= capP,
+      metaHide: capP > 0 && people - waitPeople >= capP, // 名额真的占满了就不写「· 报名中」（和活动首页卡片的「已满」同一个口径；只剩 1 位、候补是两人一组的不算）
       signText: st.text, signNote: st.note,
       myWaiting: !!mine && !!wait[mine._id] || signups.some((x) => x.waiting && x.members.some((p) => p.uid && p.uid === myId)),
       signCount: (capP ? `${people - waitPeople} / ${capP} 人` : `${people} 人`) + (waitPeople ? ` · 候补 ${waitPeople} 人` : ''),
@@ -778,8 +791,9 @@ Page({
   renderSchedule(preview) {
     const d = this.d, me = this.data.myName;
     const list = E.scheduleOf(d, this.data.matches);
-    // 名字后面带性别（读个人资料，按账号找）；双打的队名和成员名对不上时只显示队名
-    const gOf = S.genderFinder(db.cachedPlayersFull());
+    // 头像带性别角标（show 按这次读到的球员算好的 genders，和积分榜 / 对阵表同一份）；双打的队名和成员名对不上时只显示队名
+    const gm = this.data.genders;
+    const gOf = gm ? (n) => gm[n] || '' : S.genderFinder(db.cachedPlayersFull());
     const uidOf = this.uidOf || {};
     const side = (members) => members.map((n) => ({ name: n, uid: uidOf[n] || '', initial: initialOf(n), color: colorOf(n), gender: gOf(n, uidOf[n]) }));
     const setCols = (sets, s) => {

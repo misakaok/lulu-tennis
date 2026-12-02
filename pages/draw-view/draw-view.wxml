@@ -176,7 +176,7 @@
       </view>
       <block wx:elif="{{tab === 'board'}}">
         <view wx:if="{{(ready || btnReady) && canEditMatchups}}" class="btn-line matchup-edit" hover-class="tap-on" bindtap="editDrawMatchups">手动调整对阵</view>
-        <draw-board draw="{{draw}}" matches="{{matches}}" me="{{myName}}" editable="{{true}}" bind:open="onOpen" />
+        <draw-board draw="{{draw}}" matches="{{matches}}" genders="{{genders}}" me="{{myName}}" editable="{{true}}" bind:open="onOpen" />
       </block>
 
       <view wx:elif="{{tab === 'schedule'}}">

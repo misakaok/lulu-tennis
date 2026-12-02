@@ -20,14 +20,15 @@ function setColsOf(sets, side) {
 }
 
 // 参赛者（单打 1 人 / 双打 2 人）的头像列表：交给全局 <pl-av> 渲染真实头像或彩色首字圆
-// 性别：头像右下角角标（和场次列表一样，读本机球员资料按账号找；2026-12-02 用户发现积分榜、对阵表漏了）
+// 性别：头像右下角角标（和场次列表同一份）。页面按这次读到的球员算好 { 名字: '男' / '女' } 传进来（genders）；
+// 不读本机存储：超过 24 小时没校验成员资格、或第一次打开时，本机缓存读不到，角标会缺。没传时才按本机球员资料找
 let gOf = () => '';
 function avatarsOf(d, ent) {
   if (!ent) return [];
   const uidOf = (d && d.uidOf) || {};
   return E.membersOf(d, ent).map((name) => ({ name, uid: uidOf[name] || '', gender: gOf(name, uidOf[name]) }));
 }
-function refreshGender() { gOf = S.genderFinder(db.cachedPlayersFull()); }
+function refreshGender(map) { gOf = map ? (name) => map[name] || '' : S.genderFinder(db.cachedPlayersFull()); }
 
 // 补齐单淘汰对阵卡展示数据（轮次和三四名共用）
 function decorateMatch(d, m, isMe) {
@@ -56,12 +57,13 @@ Component({
     matches: { type: Array, value: [] },      // 这个活动已录入的比分
     editable: { type: Boolean, value: false }, // 点比赛能否进入录分
     me: { type: String, value: '' },           // 当前用户昵称，用来高亮
+    genders: { type: Object, value: null },    // { 名字: '男' / '女' }：页面按这次读到的球员算好传进来（只含这个活动里的人）
   },
   data: { rounds: [], champion: null, third: null, groups: [], colH: 0, isDouble: false, activeRound: 0, scrollInto: '' },
   observers: {
-    'draw, matches, me'(d, matches, me) {
+    'draw, matches, me, genders'(d, matches, me, genders) {
       if (!d) return;
-      refreshGender();
+      refreshGender(genders);
       const isMe = (ent) => !!me && E.membersOf(d, ent).indexOf(me) >= 0;
       const isDouble = E.cfgOf(d).type === 'double';
       let groups = [], rounds = [], champion = null, third = null, colH = 0, koPending = false;

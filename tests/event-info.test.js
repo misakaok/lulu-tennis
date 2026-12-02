@@ -1067,17 +1067,17 @@ test('活动详情和列表：显示建议水平和报名情况（还差 / 已�
   let v = await show(dbl, su([{ name: 'A', partner: 'B' }, { name: 'C' }]));
   assert.strictEqual(v.levelText, '2.5–3.0');
   assert.strictEqual(v.signText, '已报名 3/4 人 · 还差 1 人'); assert.strictEqual(v.full, false);
-  assert.strictEqual(v.metaSign, ' · 报名中'); assert.strictEqual(v.seatsFull, false); assert.strictEqual(v.metaHide, false);
+  assert.strictEqual(v.metaSign, ' · 报名中'); assert.strictEqual(v.metaHide, false);
   assert.ok(/<view class="h-meta">\{\{meta\}\}\{\{metaHide \? '' : metaSign\}\}<\/view>/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/draw-view/draw-view.wxml'), 'utf8')));
   assert.match(v.signNote, /带搭档报名会进候补/);
   v = await show(dbl, su([{ name: 'A', partner: 'B' }, { name: 'C' }, { name: 'D' }, { name: 'E' }, { name: 'F' }]));
   assert.strictEqual(v.signText, '已满 · 候补 2 人'); assert.strictEqual(v.full, true);
-  assert.strictEqual(v.seatsFull, true, '名额占满：头卡说明行不再写「报名中」（2026-12-02 用户要求）');
+  assert.strictEqual(v.metaHide, true, '名额占满：头卡说明行不再写「报名中」（2026-12-02 用户要求）');
   assert.deepStrictEqual(v.signups.map((x) => x.waiting), [false, false, false, true, true]);
   // 剩 1 个名额、最前面的候补是两人一组：不写「还差」，报名按钮是排队候补
   v = await show(dbl, su([{ name: 'A' }, { name: 'B' }, { name: 'C' }, { name: 'D', partner: 'E' }]));
   assert.strictEqual(v.signText, '已报名 3/4 人 · 候补 2 人'); assert.strictEqual(v.full, true);
-  assert.strictEqual(v.seatsFull, false, '还剩 1 个名额（候补是两人一组）：照旧写报名中，和活动首页一致');
+  assert.strictEqual(v.metaHide, false, '还剩 1 个名额（候补是两人一组）：照旧写报名中，和活动首页一致');
   assert.match(v.signNote, /新报名也排在候补后面/);
   // 不设上限、没设建议水平（旧活动）
   v = await show({ _id: 'x2', title: '老活动', status: 'signup', mode: 'groups', groupCount: 2, type: 'single' }, su([{ name: 'A' }, { name: 'B' }]));

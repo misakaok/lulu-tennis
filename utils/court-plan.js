@@ -28,7 +28,7 @@ function pickDay(days, placed, today) {
 }
 
 /**
- * d：活动；items：场次；day：要看的日期（不在这几天里就自动选）；today：'YYYY-MM-DD'（北京时间）
+ * d：活动；items：场次；day：要看的日期（不在这几天里就自动选）；today：'YYYY-MM-DD'（手机本地日期，和小程序别处的「今天」一样）
  * 返回 { count, missing, days: [{ date, text, on }], day, courts, rows: [{ time, tbd, cells: [{ court, list }] }] }；
  * count = 能排进来的场次数（0 表示这个活动没有可以按场地看的安排）；time 为空的那一行是「时间待定」（tbd）
  */
