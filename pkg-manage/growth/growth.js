@@ -1,5 +1,7 @@
-// 成长档案（只有本人可见）：私人比赛记录的统计、最近 6 个月走势和记录列表；另列一块正式战绩的摘要。
-//   私人记录和正式战绩分开统计，不相加：正式战绩的数字和排行榜、球员主页同一个口径（utils/player.js）。
+// 成长档案（只有本人可见）：私人比赛记录的统计、最近 6 个月走势和记录列表；
+//   上面一排三个入口格子：球场地图（pkg-manage/court-map）、训练打卡（pkg-manage/training）、赛季目标（本页弹层）。
+//   2026-12-03 用户嫌功能铺得太多：训练打卡和短板搬到自己的页面，赛季目标收进弹层，去掉正式战绩摘要卡（战绩页、「我的」里都有）。
+//   正式战绩仍在后台算（officialOf），只给赛季目标的场次和等级用；私人记录和正式战绩分开统计，不相加。
 //   私人记录只经云函数按本人 OPENID 读写（utils/archive.js），这里没有任何查看别人档案的入口。
 const A = require('../../utils/archive');
 const G = require('../../utils/growth');
@@ -8,6 +10,7 @@ const PV = require('../../utils/player');
 const R = require('../../utils/rating');
 const haptic = require('../../utils/haptic');
 const TR = require('../utils/training');
+const CT = require('../utils/courts');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -31,6 +34,10 @@ function groupByMonth(list) {
   out.forEach((g) => { g.sum = `${g.rows.length} 场 · ${g.win} 胜 ${g.rows.length - g.win} 负`; });
   return out;
 }
+// 球场地图入口格子：几个球场（地图和列表在 pkg-manage/court-map）
+const courtCardOf = (courts, t) => ({ courts: CT.summary(courts, t).courts });
+// 赛季目标入口格子：设了目标写「达成几项 / 共几项」，没设写「未设定」
+const goalTileOf = (gv) => (gv && gv.has ? { n: `${gv.items.filter((x) => x.done).length}/${gv.items.length}`, l: '项已达成' } : { n: '', l: '未设定' });
 const diffText = (a, b) => (a === b ? '和上月持平' : a > b ? `比上月多 ${a - b} 场` : `比上月少 ${b - a} 场`);
 
 // 正式战绩摘要（只读，和球员主页一致）
@@ -53,11 +60,9 @@ function officialOf(myId, t, players, matches) {
 Page({
   data: {
     loading: true, error: '', has: false, hasLocal: false, s: null, groups: [], official: null, monthDiff: '', clearing: false,
-    // 成长档案 2.0：训练打卡 + 按月高频短板 Top3 + 个人赛季目标
-    tr: null, weak: null, weakYm: '', goalView: null,
-    drillOpts: TR.DRILLS, durOpts: TR.DURATIONS, rateOpts: TR.RATINGS, weakTagOpts: TR.WEAK_TAGS,
-    trSheet: false, trForm: { drill: 'serve', minutes: 60, score: 4, weakTags: [] }, trWeakMap: {},
-    goalSheet: false, goalForm: { matches: 50, hours: 20, level: 3.5 },
+    // 入口格子：球场地图、训练打卡（本月次数）、赛季目标；赛季目标的进度和设定都在弹层里
+    tr: null, goalView: null, goalTile: null, court: null,
+    goalPanel: false, goalSheet: false, goalForm: { matches: 50, hours: 20, level: 3.5 },
     goalMatchOpts: TR.GOAL_MATCH_OPTS, goalHourOpts: TR.GOAL_HOUR_OPTS,
     // 等级档位按 0.5 档写一位小数（3.0、4.0），不能在 wxml 里直接显示数字（会写成 3、4）
     goalLevelOpts: TR.GOAL_LEVEL_OPTS.map((v) => ({ v, t: v ? R.fmt(v) : '暂不设' })),
@@ -83,6 +88,13 @@ Page({
         if (official) this.setData({ official }, () => this.refreshLab(t));
       }
     } catch (e) { console.warn('[成长档案] 本机战绩算不出摘要，等云端', e); }
+    try {
+      const marks = A.peekCourts ? A.peekCourts() : null;
+      const myId = (db.cachedOpenid && db.cachedOpenid()) || '';
+      if (marks && myId && !this.data.court && db.cachedDraws && db.cachedMatches) {
+        this.setData({ court: courtCardOf(CT.courtsOf(db.cachedDraws(), db.cachedMatches(), myId, marks), t) });
+      }
+    } catch (e) { console.warn('[成长档案] 本机数据算不出球场地图，等云端', e); }
   },
   onShow() { this.early(); this.load(); },
   onPullDownRefresh() {
@@ -107,8 +119,6 @@ Page({
     const uid = this.myId || (db.cachedOpenid && db.cachedOpenid()) || '';
     const logs = TR.loadLogs(uid);
     const tr = TR.trainingSummary(logs, day);
-    const ym = this.data.weakYm || day.slice(0, 7);
-    const weak = TR.weaknessTop3(this.growthList || [], logs, ym);
     const year = day.slice(0, 4);
     const goals = TR.loadGoals(uid, year);
     const off = this.data.official;
@@ -119,7 +129,7 @@ Page({
       yearTrainingMin: tr.yearMin,
       currentLevel: off ? off.curLevel : null,
     });
-    this.setData({ tr, weak, weakYm: weak.ym, goalView, hasLocal: TR.hasAny(uid) });
+    this.setData({ tr, goalView, goalTile: goalTileOf(goalView), hasLocal: TR.hasAny(uid) });
   },
 
   async load() {
@@ -133,6 +143,14 @@ Page({
         this.setData({ official: officialOf(myId, t, players, matches) }, () => this.refreshLab(t));
       })
       .catch((e) => console.warn('正式战绩读取失败', e.message));
+    // 球场地图入口卡：同样只是附带的，失败不影响私人记录
+    const courts = Promise.resolve().then(() => Promise.all([db.myOpenid(), db.drawsShared(), db.matchesShared(), A.courts()]))
+      .then(([myId, draws, matches, marks]) => {
+        if (seq !== this.loadSeq) return;
+        const court = courtCardOf(CT.courtsOf(draws, matches, myId, marks), t);
+        if (JSON.stringify(court) !== JSON.stringify(this.data.court)) this.setData({ court });
+      })
+      .catch((e) => console.warn('球场地图读取失败', e.message));
     try {
       const list = await A.list();
       if (seq !== this.loadSeq) return;
@@ -143,78 +161,25 @@ Page({
       if (this.drawn) wx.showToast({ title: e.message || '网络异常，显示的是上次的记录', icon: 'none' });
       else this.setData({ loading: false, error: e.message || '读取失败' });
     }
-    await official;
+    await Promise.all([official, courts]);
   },
 
+  goCourts() { wx.navigateTo({ url: '/pkg-manage/court-map/court-map' }); },
   add() { wx.navigateTo({ url: '/pkg-manage/growth-edit/growth-edit' }); },
   open(e) { wx.navigateTo({ url: '/pkg-manage/growth-edit/growth-edit?id=' + encodeURIComponent(e.currentTarget.dataset.id) }); },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },
-  goHistory() {
-    db.myOpenid().then((uid) => wx.navigateTo({ url: '/pkg-manage/history/history?uid=' + encodeURIComponent(uid) })).catch(() => {});
-  },
+  goTraining() { wx.navigateTo({ url: '/pkg-manage/training/training' }); },
 
-  // 训练打卡与短板复盘交互
-  pickWeakMonth(e) {
-    const ym = e.currentTarget.dataset.ym;
-    if (!ym || ym === this.data.weakYm) return;
-    haptic.light();
-    this.setData({ weakYm: ym }, () => this.refreshLab(today()));
+  // 个人赛季目标交互（纯数字档位点选）：点格子先看进度，没设过直接设定
+  openGoals() {
+    if (this.data.goalView && this.data.goalView.has) this.setData({ goalPanel: true });
+    else this.openGoalSheet();
   },
-  openTrainSheet() {
-    haptic.light();
-    this.setData({ trSheet: true, trForm: { drill: 'serve', minutes: 60, score: 4, weakTags: [] }, trWeakMap: {} });
-  },
-  closeTrainSheet() { this.setData({ trSheet: false }); },
-  setTrField(e) {
-    const { k, v } = e.currentTarget.dataset;
-    if (k !== 'drill' && k !== 'minutes' && k !== 'score') return;
-    haptic.light();
-    this.setData({ [`trForm.${k}`]: k === 'drill' ? v : Number(v) });
-  },
-  toggleWeakTag(e) {
-    const tag = e.currentTarget.dataset.t;
-    const cur = (this.data.trForm.weakTags || []).slice();
-    const idx = cur.indexOf(tag);
-    if (idx >= 0) cur.splice(idx, 1);
-    else {
-      if (cur.length >= 3) { wx.showToast({ title: '每次最多选 3 个复盘标签', icon: 'none' }); return; }
-      cur.push(tag);
-    }
-    const map = {};
-    cur.forEach((t) => { map[t] = true; });
-    haptic.light();
-    this.setData({ 'trForm.weakTags': cur, trWeakMap: map });
-  },
-  saveTrain() {
-    const uid = this.myId || (db.cachedOpenid && db.cachedOpenid()) || '';
-    const t = today();
-    const r = TR.addLog(uid, Object.assign({ date: t }, this.data.trForm), t);
-    if (!r.ok) { wx.showToast({ title: r.msg || '保存失败', icon: 'none' }); return; }
-    haptic.medium();
-    this.setData({ trSheet: false, weakYm: t.slice(0, 7) }, () => this.refreshLab(t));
-    wx.showToast({ title: '训练打卡已记录', icon: 'success' });
-  },
-  removeTrain(e) {
-    const id = e.currentTarget.dataset.id;
-    const uid = this.myId || (db.cachedOpenid && db.cachedOpenid()) || '';
-    if (!id || !uid) return;
-    wx.showModal({
-      title: '删除这条训练打卡？',
-      content: '删除后本月训练时长和短板统计会自动更新。',
-      confirmText: '删除', confirmColor: '#b34d4d',
-      success: (r) => {
-        if (!r.confirm) return;
-        TR.removeLog(uid, id);
-        this.refreshLab(today());
-      },
-    });
-  },
-
-  // 个人赛季目标交互（纯数字档位点选）
+  closeGoalPanel() { this.setData({ goalPanel: false }); },
   openGoalSheet() {
     const cur = (this.data.goalView && this.data.goalView.goals) || { matches: 0, hours: 0, level: 0 };
     haptic.light();
-    this.setData({ goalSheet: true, goalForm: { matches: cur.matches, hours: cur.hours, level: cur.level } });
+    this.setData({ goalPanel: false, goalSheet: true, goalForm: { matches: cur.matches, hours: cur.hours, level: cur.level } });
   },
   // 弹层内容拦住点击、什么都不做：catchtap 写空字符串拦不住，点里面的选项会冒泡到遮罩把弹层关掉
   noop() {},
@@ -239,7 +204,7 @@ Page({
     if (this.data.clearing) return;
     wx.showModal({
       title: '清除全部私人记录？',
-      content: '会永久删除你在成长档案里记录的全部比赛、训练打卡和赛季目标，无法恢复。正式战绩、排行和等级不受影响。',
+      content: '会永久删除你在成长档案里记录的全部比赛、训练打卡、赛季目标和自己点亮的球场，无法恢复。正式战绩、排行和等级不受影响。',
       confirmText: '清除', confirmColor: '#b34d4d',
       success: (r) => {
         if (!r.confirm) return;

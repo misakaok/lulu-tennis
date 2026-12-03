@@ -1,0 +1,51 @@
+/* 球场地图（只有本人可见）：颜色只从 app.wxss 的色板取 */
+.state-card { text-align: center; padding: 50rpx 30rpx; }
+.state-t { font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
+.state-s { font-size: 24rpx; color: #70708C; margin: 12rpx 0 28rpx; }
+.retry { width: 240rpx; margin: 0 auto; }
+
+.map-card { border-radius: 28rpx; overflow: hidden; margin-bottom: 24rpx; border: 1rpx solid rgba(132, 132, 182, 0.16); }
+.map { width: 100%; height: 560rpx; display: block; }
+
+.sum-main { display: flex; }
+.sm-c { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.sm-bl { border-left: 1rpx solid #E9E9F4; }
+.sm-n { font-size: 48rpx; font-weight: 800; color: #4F4F7D; line-height: 1.2; }
+.sm-l { font-size: 24rpx; color: #70708C; margin-top: 4rpx; }
+.add { margin-top: 30rpx; }
+
+.empty-card { text-align: center; padding: 50rpx 30rpx; }
+.ec-t { font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
+
+.ct { display: flex; align-items: center; padding: 22rpx 0; }
+.ct + .ct { border-top: 1rpx solid #F0F0F7; }
+.ct:last-child { padding-bottom: 0; }
+.ct.on .ct-n { color: #6E6EA3; }
+.ct-ic { width: 48rpx; height: 48rpx; flex-shrink: 0; margin-right: 18rpx; }
+.ct-m { flex: 1; min-width: 0; }
+.ct-n { font-size: 30rpx; font-weight: 600; color: #2E2E4A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-s { font-size: 24rpx; color: #70708C; margin-top: 4rpx; }
+.ct-tags { flex-shrink: 0; margin-left: 12rpx; }
+.ct-tags .ui-tag + .ui-tag { margin-left: 8rpx; }
+
+.sh-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 60; background: rgba(24, 24, 46, 0.52); display: flex; align-items: flex-end; }
+.sh-box { width: 100%; max-height: 82vh; overflow-y: auto; background: #fff; border-radius: 36rpx 36rpx 0 0; padding: 28rpx 30rpx calc(36rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.sh-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
+.sh-t { font-size: 30rpx; font-weight: 700; color: #2E2E4A; }
+.sh-x { width: 56rpx; height: 56rpx; line-height: 56rpx; text-align: center; font-size: 28rpx; color: #70708C; }
+.sh-addr { font-size: 24rpx; color: #70708C; line-height: 1.5; }
+.sh-cnt { font-size: 26rpx; color: #5C5C76; margin: 16rpx 0 8rpx; }
+.sh-ok { margin-top: 28rpx; }
+
+.vs { display: flex; align-items: center; padding: 20rpx 0; }
+.vs + .vs { border-top: 1rpx solid #F0F0F7; }
+.vs:last-child { padding-bottom: 0; }
+.vs-d { font-size: 28rpx; color: #4F4F7D; width: 180rpx; flex-shrink: 0; }
+.vs-w { flex: 1; min-width: 0; font-size: 26rpx; color: #5C5C76; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ad-n { font-size: 30rpx; font-weight: 600; color: #2E2E4A; margin-top: 8rpx; }
+.ad-near { font-size: 24rpx; color: #5E5E96; background: #EFEFF6; border-radius: 20rpx; padding: 14rpx 20rpx; margin-top: 18rpx; }
+.ad-map { width: 100%; height: 300rpx; border-radius: 20rpx; margin-top: 20rpx; display: block; }
+.ad-row { display: flex; justify-content: space-between; align-items: center; background: #F6F6FB; border-radius: 20rpx; padding: 24rpx; margin-top: 24rpx; }
+.ad-l { font-size: 28rpx; color: #2E2E4A; }
+.ad-v { font-size: 28rpx; color: #6E6EA3; }

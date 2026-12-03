@@ -126,4 +126,26 @@ function summary(records, today) {
   });
 }
 
-module.exports = { TYPES, KINDS, NOTE_TAGS, MAX_TAGS, MAX_RECORDS, clean, checkPoints11, summary, scoreText, lastMonths, validDate };
+/* ---------- 球场地图：手动点亮（打卡）一个球场 ----------
+ * 只有本人可见（集合 court_visits，经云函数按 OPENID 读写）。一条 = 某天去过某个球场：
+ *   日期 + 地图选点的坐标 + 地点名称和地址（来自 wx.chooseLocation，不手写；云端检测通过才保存，没通过只存坐标）。
+ * 参加过的活动由小程序按活动地点自动点亮（pkg-manage/utils/courts.js），不存在这里。 */
+const MAX_COURT_VISITS = 1000; // 每人最多打卡次数（防滥用）
+const NEAR_M = 100; // 相距不到 100 米算同一个球场
+// 两点距离（米）
+function distM(a, b) {
+  const rad = Math.PI / 180, dLat = (b.latitude - a.latitude) * rad, dLng = (b.longitude - a.longitude) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function cleanCourt(input, today) {
+  const E = require('./event');
+  const v = input || {};
+  if (!validDate(v.date) || v.date < MIN_DATE || v.date > today) return { ok: false, msg: '日期不对' };
+  const location = E.locationOf(v.location);
+  if (!location) return { ok: false, msg: '请在地图上选择球场' };
+  return { ok: true, rec: { date: v.date, location, place: E.placeOf(v.place) } };
+}
+
+module.exports = { TYPES, KINDS, NOTE_TAGS, MAX_TAGS, MAX_RECORDS, clean, checkPoints11, summary, scoreText, lastMonths, validDate,
+  MAX_COURT_VISITS, NEAR_M, distM, cleanCourt };

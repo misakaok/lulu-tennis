@@ -1,0 +1,73 @@
+<view class="page">
+  <view wx:if="{{error && !has}}" class="card state-card">
+    <view class="state-t">读取失败</view>
+    <view class="state-s">{{error}}</view>
+    <view class="btn-line retry" hover-class="tap-on" bindtap="retry">重试</view>
+  </view>
+
+  <block wx:elif="{{sum}}">
+    <!-- 地图：去过的球场是点亮的网球 -->
+    <view wx:if="{{has}}" class="map-card">
+      <map id="cm" class="map" latitude="{{center.latitude}}" longitude="{{center.longitude}}" scale="{{scale}}" markers="{{markers}}" bindmarkertap="tapMarker" show-compass="{{false}}" enable-poi="{{true}}"></map>
+    </view>
+
+    <view class="card sum">
+      <view class="sum-main">
+        <view class="sm-c"><text class="sm-n num">{{sum.courts}}</text><text class="sm-l">点亮的球场</text></view>
+        <view class="sm-c sm-bl"><text class="sm-n num">{{sum.visits}}</text><text class="sm-l">去过的次数</text></view>
+        <view class="sm-c sm-bl"><text class="sm-n num">{{sum.newThisYear}}</text><text class="sm-l">今年新点亮</text></view>
+      </view>
+      <view class="btn-primary add {{ready ? '' : 'disabled'}}" hover-class="tap-on" bindtap="pick">＋ 点亮一个球场</view>
+    </view>
+
+    <view wx:if="{{!has}}" class="card empty-card">
+      <image class="empty-art" src="/images/art-net.png" mode="aspectFit" />
+      <view class="ec-t">还没有点亮的球场</view>
+    </view>
+
+    <view wx:else class="card list">
+      <view class="card-title">去过的球场</view>
+      <view wx:for="{{rows}}" wx:key="key" class="ct {{focus === item.key ? 'on' : ''}}" hover-class="tap-row-on" data-key="{{item.key}}" bindtap="tapRow">
+        <image class="ct-ic" src="/pkg-manage/images/court-lit.png" mode="aspectFit" />
+        <view class="ct-m">
+          <view class="ct-n">{{item.name}}</view>
+          <view class="ct-s">{{item.sub}}</view>
+        </view>
+        <view class="ct-tags">
+          <text wx:if="{{item.fromDraw}}" class="ui-tag">活动</text>
+          <text wx:if="{{item.fromMark}}" class="ui-tag">打卡</text>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 点开一个球场：每次去的记录；自己点亮的可以删除 -->
+  <view wx:if="{{sheet}}" class="sh-mask" catchtap="closeSheet">
+    <view class="sh-box" catchtap="noop">
+      <view class="sh-hd"><text class="sh-t">{{sheet.name}}</text><text class="sh-x" hover-class="tap-on" bindtap="closeSheet">✕</text></view>
+      <view wx:if="{{sheet.address}}" class="sh-addr">{{sheet.address}}</view>
+      <view class="sh-cnt">去过 {{sheet.count}} 次</view>
+      <view wx:for="{{sheet.visits}}" wx:key="id" class="vs">
+        <text class="vs-d num">{{item.date}}</text>
+        <text class="vs-w">{{item.what}}</text>
+        <view wx:if="{{item.src === 'mark'}}" class="btn-danger mini" hover-class="tap-on" data-id="{{item.id}}" bindtap="removeVisit">删除</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 点亮前确认：地点来自地图选点，只选日期 -->
+  <view wx:if="{{add}}" class="sh-mask" catchtap="closeAdd">
+    <view class="sh-box" catchtap="noop">
+      <view class="sh-hd"><text class="sh-t">点亮这个球场</text><text class="sh-x" hover-class="tap-on" bindtap="closeAdd">✕</text></view>
+      <view class="ad-n">{{add.name}}</view>
+      <view wx:if="{{add.address}}" class="sh-addr">{{add.address}}</view>
+      <view wx:if="{{add.unnamed}}" class="ad-near">地图上没有选中具体地点，请看下面的位置对不对；不对就关掉重新选</view>
+      <map class="ad-map" latitude="{{add.loc.latitude}}" longitude="{{add.loc.longitude}}" scale="16" markers="{{add.markers}}" enable-zoom="{{false}}" enable-scroll="{{false}}" show-compass="{{false}}"></map>
+      <view wx:if="{{add.near}}" class="ad-near">这里已经点亮过（{{add.near}}），会记成又来了一次</view>
+      <picker mode="date" value="{{add.date}}" start="2000-01-01" end="{{today}}" bindchange="onAddDate">
+        <view class="ad-row"><text class="ad-l">哪天去的</text><text class="ad-v">{{add.date}} ›</text></view>
+      </picker>
+      <view class="btn-primary sh-ok {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="saveAdd">点亮</view>
+    </view>
+  </view>
+</view>

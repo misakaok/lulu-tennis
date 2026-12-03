@@ -272,7 +272,9 @@ test('新页面与入口合规：禁分享、零俱乐部字样、成员管理�
   assert.ok(/wx\.hideShareMenu\(/.test(js) && !/onShareAppMessage|onShareTimeline/.test(js));
   assert.ok(!/俱乐部/.test(xml + js));
   assert.ok(/openLab/.test(read('pages/racket/racket.wxml')));
-  assert.ok(/openTrainSheet/.test(read('pkg-manage/growth/growth.wxml')) && /openGoalSheet/.test(read('pkg-manage/growth/growth.wxml')));
+  // 2026-12-03 起训练打卡和短板在自己的页面（成长档案只留入口格子），赛季目标仍在成长档案的弹层里
+  assert.ok(/openTrainSheet/.test(read('pkg-manage/training/training.wxml')) && /goTraining/.test(read('pkg-manage/growth/growth.wxml')) && /openGoalSheet/.test(read('pkg-manage/growth/growth.wxml')));
+  assert.ok(app.subpackages.find((s) => s.root === 'pkg-manage').pages.includes('training/training'));
   assert.ok(/saveCurrentAsTemplate/.test(read('pkg-manage/draw-new/draw-new.wxml')));
   const memXml = read('pkg-manage/members/members.wxml');
   const memJs = read('pkg-manage/members/members.js');

@@ -77,8 +77,9 @@
 
 ## 私人数据和本机工具
 
-- **成长档案**（`pkg-manage/growth`）和**我的球拍**（`pages/racket` + `pkg-tools/racket-*`，入口是第 4 个 tab，「我的」里不放）只有本人可见：集合 `growth_matches`、`rackets`、`racket_logs` 仅管理端、不进网关白名单，只经各自的云函数操作按 `OPENID` 读写，`owner` 只由云端写，别人的记录按「不存在」拒绝。不做查看他人、分享、排行、对比、交易的入口。全部固定选项、不加文字输入（成长档案备注 `G.NOTE_TAGS`，球拍品牌、型号、球线等 `K.*`，只有费用是数字）。
+- **成长档案**（`pkg-manage/growth`）和**我的球拍**（`pages/racket` + `pkg-tools/racket-*`，入口是第 4 个 tab，「我的」里不放）只有本人可见：集合 `growth_matches`、`court_visits`、`rackets`、`racket_logs` 仅管理端、不进网关白名单，只经各自的云函数操作按 `OPENID` 读写，`owner` 只由云端写，别人的记录按「不存在」拒绝。不做查看他人、分享、排行、对比、交易的入口。全部固定选项、不加文字输入（成长档案备注 `G.NOTE_TAGS`，球拍品牌、型号、球线等 `K.*`，只有费用是数字）。
   - 成长档案和正式战绩分开统计、不相加，不进排行和等级分；私人比赛记录不存本机。练习赛可以用「抢11分」（先到 11 分直接赢）。
+  - **球场地图**（`pkg-manage/court-map`，入口在成长档案）：参加过的活动按活动地点自动点亮（正式战绩里本人参加、不是弃权的活动比赛，`pkg-manage/utils/courts.js` 只在前端算、不存库）；在外面打球用 `wx.chooseLocation` 自己点亮（集合 `court_visits`，只经 `courtList` / `courtSave` / `courtRemove`，地点名称过 `checkedPlace`，没通过只存坐标），相距不到 100 米算同一个球场。不用定位接口（`getLocation`）、不画自绘的省市地图，不能分享、存图；「清除全部私人记录」一起删（`tests/growth.test.js`）。
   - 球拍不上传照片、不用品牌产品图，按品牌配色画通用球拍（`<rk-art>`；新品牌、型号要在 `utils/racket-art.js` 的 `ART` 补配色；`racketPhoto` 已删除）。提醒只在小程序里（球拍 tab 数字）；按天和按打球时长（`kind: 'play'`，「这次球线」只按穿线日期划分）的提醒合成一条；旧版小程序不带 `hours` 时保留原值（`tests/racket.test.js`）。
 - **场边记分**（`pkg-manage/scorer`）**只存在本机**：一份草稿 `scorer_draft`（规则 + 每一分谁赢，不含姓名、用户 ID），不读写正式战绩、不分享；局、盘、抢七何时结束全部交给 `utils/rules.js`。完赛后只是预填，本人核对后走原来的录分提交（日常比赛带回记一场，活动场次带回 `pkg-manage/score` 的那一场、仍走 `recordEventMatch`），提交成功才清草稿（`tests/scorer.test.js`）。8 局一盘、决胜盘抢十（`mtb`）日常录分也认；活动规则和成长档案暂不开放。
 - **本机工具**：AA 算账（`pkg-tools/aa`，每人保留到角，不接支付）、双打排班和升降级冲场（`pkg-tools/mixer`）、装备实验室和配重计算（`pkg-tools/racket-lab` / `racket-tune`）、训练打卡和赛季目标、管理员活动模板（`pkg-manage/utils/templates.js`）和运营统计（`pkg-manage/utils/ops.js`）。「复刻上次活动」和内置模板绝不自动勾选积分（手动存的模板会带上，用户说先不动）。

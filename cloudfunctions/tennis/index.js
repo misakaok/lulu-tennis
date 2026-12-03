@@ -2366,11 +2366,40 @@ async function growthRemove({ id }, uid) {
   await db.collection(GROWTH).doc(id).remove();
   return { removed: 1 };
 }
-// 清除本人的全部私人记录（不可恢复；正式战绩不受影响）
+// 清除本人的全部私人记录（不可恢复；正式战绩不受影响）：比赛记录和球场地图的打卡一起删
 async function growthClear({ confirm }, uid) {
   if (confirm !== true) deny('请确认要清除全部记录');
   const r = await db.collection(GROWTH).where({ owner: uid }).remove();
-  return { removed: (r && r.stats && r.stats.removed) || 0 };
+  const c = await db.collection(COURTS_COL).where({ owner: uid }).remove();
+  return { removed: (r && r.stats && r.stats.removed) || 0, courts: (c && c.stats && c.stats.removed) || 0 };
+}
+
+/* ---------- 成长档案 · 球场地图：手动点亮的球场（只有本人可见） ----------
+ * 集合 court_visits（仅管理端可读写，不在网关白名单里）。owner = 本人用户 ID，只由云端写入；别人的记录按「不存在」处理。
+ * 坐标来自地图选点；地点名称和地址经 checkedPlace 检测，明确 pass 才保存，没通过只存坐标（返回 placeDropped）。
+ * 参加过的活动由小程序按活动地点自动点亮，不写这里。没有查看别人、分享、排行的接口。 */
+const COURTS_COL = 'court_visits';
+const courtView = (d) => ({ id: d._id, date: d.date, location: E.locationOf(d.location), place: d.place ? E.placeOf(d.place) : null, createdAt: tsOf(d) });
+async function courtList(_d, uid) {
+  return { list: (await allDocs(COURTS_COL, { owner: uid })).map(courtView).filter((v) => v.location) };
+}
+async function courtSave({ visit }, uid) {
+  const c = G.cleanCourt(visit, today());
+  if (!c.ok) deny(c.msg);
+  const mine = await allDocs(COURTS_COL, { owner: uid });
+  if (mine.length >= G.MAX_COURT_VISITS) deny(`最多保存 ${G.MAX_COURT_VISITS} 次打卡，请先删除一些旧的`);
+  const loc = c.rec.location;
+  if (mine.some((d) => d.date === c.rec.date && E.locationOf(d.location) && G.distM(E.locationOf(d.location), loc) <= G.NEAR_M)) deny('这一天已经在这里点亮过了');
+  const pl = await checkedPlace(c.rec.place, loc, uid);
+  const data = { owner: uid, date: c.rec.date, location: loc, createdAt: db.serverDate() };
+  if (pl.place) data.place = pl.place;
+  const r = await db.collection(COURTS_COL).add({ data });
+  return pl.placeDropped ? { id: r._id, placeDropped: true } : { id: r._id };
+}
+async function courtRemove({ id }, uid) {
+  await ownDoc(COURTS_COL, id, uid, '打卡记录');
+  await db.collection(COURTS_COL).doc(id).remove();
+  return { removed: 1 };
 }
 
 /* ---------- 我的球拍：球拍档案 + 穿线 / 维护 / 使用记录（只有本人可见） ----------
@@ -2733,7 +2762,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, reviewMember, removeMember, clearMemberHistory, importMembers, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, reviewMember, removeMember, clearMemberHistory, importMembers, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

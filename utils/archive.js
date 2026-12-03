@@ -11,5 +11,10 @@ const peek = () => { const r = cloud.peek ? cloud.peek('growthList') : undefined
 const save = (id, record) => cloud.call('growthSave', { id: id || '', record }).then((r) => r.id);
 const remove = (id) => cloud.call('growthRemove', { id });
 const clear = () => cloud.call('growthClear', { confirm: true }).then((r) => r.removed || 0);
+// 球场地图：手动点亮的球场（打卡）。同样只经云函数、只在内存缓存 60 秒
+const courts = () => cloud.cached('courtList').then((r) => r.list || [], friendly);
+const peekCourts = () => { const r = cloud.peek ? cloud.peek('courtList') : undefined; return r ? r.list || [] : null; };
+const saveCourt = (visit) => cloud.call('courtSave', { visit }).catch(friendly);
+const removeCourt = (id) => cloud.call('courtRemove', { id });
 
-module.exports = { list, peek, save, remove, clear };
+module.exports = { list, peek, save, remove, clear, courts, peekCourts, saveCourt, removeCourt };

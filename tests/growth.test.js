@@ -121,7 +121,7 @@ test('抢11分练习赛（先到 11 分直接赢）：校验完赛比分、保�
 
 test('页面：成长档案和编辑页不能分享、没有文字输入，只经 utils/archive.js 读写', () => {
   const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..');
-  for (const p of ['pkg-manage/growth/growth', 'pkg-manage/growth-edit/growth-edit']) {
+  for (const p of ['pkg-manage/growth/growth', 'pkg-manage/growth-edit/growth-edit', 'pkg-manage/court-map/court-map', 'pkg-manage/training/training']) {
     const js = fs.readFileSync(path.join(root, p + '.js'), 'utf8');
     const xml = fs.readFileSync(path.join(root, p + '.wxml'), 'utf8');
     const cfg = JSON.parse(fs.readFileSync(path.join(root, p + '.json'), 'utf8'));
@@ -133,6 +133,192 @@ test('页面：成长档案和编辑页不能分享、没有文字输入，只�
   }
   const cloud = fs.readFileSync(path.join(root, 'utils/cloud.js'), 'utf8');
   assert.ok(/growthList: 1/.test(cloud), 'growthList 是只读操作');
+  assert.ok(/courtList: 1/.test(cloud), 'courtList 是只读操作');
+  // 球场地图只用地图选点，不用定位接口；app.json 只声明了 chooseLocation
+  const cm = fs.readFileSync(path.join(root, 'pkg-manage/court-map/court-map.js'), 'utf8');
+  assert.ok(/wx\.chooseLocation\(/.test(cm) && !/getLocation|getFuzzyLocation|startLocationUpdate|\.moveToLocation\(/.test(cm.replace(/\/\/.*$/gm, '')));
+  assert.ok(!/show-location/.test(fs.readFileSync(path.join(root, 'pkg-manage/court-map/court-map.wxml'), 'utf8')), '地图不显示「我的位置」');
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')).requiredPrivateInfos, ['chooseLocation']);
 });
+
+/* ---------- 球场地图 ---------- */
+const LOC = { latitude: 31.2, longitude: 121.5 };
+const PLACE = { name: '某某网球中心', address: '某区某路 1 号' };
+const visit = (o) => Object.assign({ date: '2026-11-01', location: LOC, place: PLACE }, o || {});
+
+test('球场地图 · 云函数：打卡只属于本人；地点名称检测通过才保存；同一天同一个球场不重复；清除全部私人记录一起删', async () => {
+  const env = setup();
+  const a = ok(await env.call('alice', 'courtSave', { visit: Object.assign(visit(), { owner: 'bob', note: '自由文字' }) }));
+  assert.strictEqual(a.placeDropped, undefined);
+  const doc = env.coll('court_visits')[a.id];
+  assert.strictEqual(doc.owner, 'alice', '不认客户端传来的 owner');
+  assert.deepStrictEqual(Object.keys(doc).filter((k) => k !== '_id').sort(), ['createdAt', 'date', 'location', 'owner', 'place']);
+  assert.ok(env.textChecks.some((x) => x.content === '某某网球中心 某区某路 1 号' && x.openid === 'alice'));
+  // 同一天、相距不到 100 米：拒绝；换一天照常
+  no(await env.call('alice', 'courtSave', { visit: visit({ location: { latitude: 31.2003, longitude: 121.5 } }) }), /已经在这里点亮过/);
+  ok(await env.call('alice', 'courtSave', { visit: visit({ date: '2026-11-02' }) }));
+  // 名称没通过检测（违规 / 接口出错）：只存坐标
+  for (const bad of [{ errCode: 0, result: { suggest: 'risky' } }, { errCode: -1 }]) {
+    env.checkText = () => bad;
+    const r = ok(await env.call('alice', 'courtSave', { visit: visit({ date: '2026-11-0' + (bad.errCode ? 4 : 3) }) }));
+    assert.strictEqual(r.placeDropped, true);
+    assert.strictEqual(env.coll('court_visits')[r.id].place, undefined);
+  }
+  env.checkText = null;
+  // 校验：日期、坐标
+  no(await env.call('alice', 'courtSave', { visit: visit({ date: '2999-01-01' }) }), /日期/);
+  no(await env.call('alice', 'courtSave', { visit: visit({ location: { latitude: 100, longitude: 0 } }) }), /选择球场/);
+  no(await env.call('alice', 'courtSave', { visit: visit({ location: null }) }), /选择球场/);
+  // 读取：只有本人的；别人删不了
+  const mine = ok(await env.call('alice', 'courtList')).list;
+  assert.strictEqual(mine.length, 4);
+  assert.deepStrictEqual(Object.keys(mine.find((x) => x.id === a.id)).sort(), ['createdAt', 'date', 'id', 'location', 'place']);
+  assert.deepStrictEqual(ok(await env.call('bob', 'courtList')).list, []);
+  no(await env.call('bob', 'courtRemove', { id: a.id }), /不存在/);
+  ok(await env.call('bob', 'courtSave', { visit: visit() }));
+  ok(await env.call('alice', 'courtRemove', { id: a.id }));
+  assert.strictEqual(ok(await env.call('alice', 'courtList')).list.length, 3);
+  // 不是正式成员不能用
+  no(await env.call('stranger', 'courtSave', { visit: visit() }), /请先验证/);
+  no(await env.call('stranger', 'courtList'), /请先验证/);
+  // 清除全部私人记录：打卡一起删，别人的不受影响
+  const c = ok(await env.call('alice', 'growthClear', { confirm: true }));
+  assert.strictEqual(c.courts, 3);
+  assert.strictEqual(ok(await env.call('alice', 'courtList')).list.length, 0);
+  assert.strictEqual(ok(await env.call('bob', 'courtList')).list.length, 1);
+});
+
+test('球场地图 · 合并：参加过的活动按地点自动点亮（弃权、没选地点、别人的不算）；相距不到 100 米算同一个球场', () => {
+  const CT = require('../pkg-manage/utils/courts');
+  const draws = [
+    { _id: 'd1', title: '11月1日 内部赛', location: LOC, place: PLACE },
+    { _id: 'd2', title: '没选地点' },
+    { _id: 'd3', title: '弃权的', location: { latitude: 30, longitude: 120 } },
+    { _id: 'd4', title: '别人的', location: { latitude: 29, longitude: 119 } },
+  ];
+  const m = (o) => Object.assign({ aKeys: ['me'], bKeys: ['x'], outcome: 'normal' }, o);
+  const matches = [
+    m({ drawId: 'd1', date: '2026-11-08' }), m({ drawId: 'd1', date: '2026-11-01', aKeys: ['y'], bKeys: ['me', 'z'] }),
+    m({ drawId: 'd2', date: '2026-11-01' }), m({ drawId: 'd3', date: '2026-11-01', outcome: 'walkover' }),
+    m({ drawId: 'd4', date: '2026-11-01', aKeys: ['x'], bKeys: ['y'] }), m({ date: '2026-11-01' }), // 日常比赛没有地点
+  ];
+  const dv = CT.drawVisits(draws, matches, 'me');
+  assert.deepStrictEqual(dv.map((v) => [v.id, v.date, v.name, v.title]), [['d1', '2026-11-01', '某某网球中心', '11月1日 内部赛']]);
+  assert.deepStrictEqual(CT.drawVisits(draws, matches, ''), []);
+  // 手动打卡：50 米内并进同一个球场，名称取最近一次有名称的；远处的是新球场
+  const marks = [
+    { id: 'k1', date: '2026-11-20', location: { latitude: 31.2004, longitude: 121.5 }, place: null },
+    { id: 'k2', date: '2026-10-01', location: { latitude: 30.5, longitude: 120.5 }, place: { name: '另一个球场', address: '' } },
+    { id: 'bad', date: '2026-13-01', location: LOC },
+  ];
+  const courts = CT.courtsOf(draws, matches, 'me', marks);
+  assert.deepStrictEqual(courts.map((c) => [c.name, c.first, c.last, c.count, c.fromDraw, c.fromMark]), [
+    ['某某网球中心', '2026-11-01', '2026-11-20', 2, true, true],
+    ['另一个球场', '2026-10-01', '2026-10-01', 1, false, true],
+  ]);
+  assert.deepStrictEqual(courts[0].visits.map((v) => v.id), ['k1', 'd1'], '最近的在前');
+  assert.deepStrictEqual(CT.summary(courts, '2026-12-03'), { courts: 2, visits: 3, newThisYear: 2, latest: courts[0] });
+  assert.strictEqual(CT.nearCourt(courts, { latitude: 30.5005, longitude: 120.5 }).name, '另一个球场');
+  assert.strictEqual(CT.nearCourt(courts, { latitude: 10, longitude: 10 }), null);
+  assert.strictEqual(CT.build(CT.markVisits([{ id: 'n', date: '2026-11-01', location: LOC }]))[0].name, CT.NAMELESS);
+  // 不修改传进来的共享数据
+  assert.deepStrictEqual(draws[0].location, LOC); assert.strictEqual(marks[0].place, null);
+});
+
+test('球场地图 · 页面：先用内存里的打卡和本机战绩画，云端一样不重画；点标记打开这个球场；点亮走地图选点、名称没过检测时说明只存了位置', async () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), { createRequire } = require('module');
+  const file = path.resolve(__dirname, '../pkg-manage/court-map/court-map.js');
+  const modals = [], toasts = [], saved = [], chosen = [];
+  let def, picked = null;
+  const wx = {
+    hideShareMenu() {}, showModal: (o) => modals.push(o), showToast: (o) => toasts.push(o.title), showLoading() {}, hideLoading() {},
+    createMapContext: () => ({ includePoints() {} }), // 不能用 moveToLocation（要定位权限）
+    chooseLocation: (o) => { chosen.push(o.latitude); o.success(picked); }, vibrateShort() {},
+  };
+  const marks = [{ id: 'k1', date: '2026-11-20', location: LOC, place: PLACE }];
+  const A = {
+    peekCourts: () => marks, courts: async () => marks,
+    saveCourt: async (v) => { saved.push(v); return { id: 'k2', placeDropped: true }; }, removeCourt: async () => ({}),
+  };
+  const db = { cachedOpenid: () => 'me', cachedDraws: () => [], cachedMatches: () => [], myOpenid: async () => 'me', drawsShared: async () => [], matchesShared: async () => [] };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    require: (id) => ({ '../../utils/archive': A, '../../utils/db': db }[id] || createRequire(file)(id)), wx, Page: (d) => { def = d; }, console, setTimeout,
+  });
+  let sets = 0;
+  const pg = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { sets++; Object.keys(o).forEach((k) => { if (k.indexOf('.') > 0) { const [a, b] = k.split('.'); this.data[a][b] = o[k]; } else this.data[k] = o[k]; }); if (cb) cb(); } });
+  pg.onLoad();
+  assert.deepStrictEqual([pg.data.has, pg.data.ready, pg.data.sum.courts, pg.data.rows[0].name], [true, false, 1, '某某网球中心'], '第一帧就画');
+  const n = sets;
+  await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+  assert.strictEqual(pg.data.ready, true);
+  assert.strictEqual(sets, n + 1, '云端一样：只把 ready 打开，不重画');
+  pg.tapMarker({ detail: { markerId: 0 } });
+  assert.deepStrictEqual([pg.data.focus, pg.data.sheet.name, pg.data.markers[0].width, pg.data.scale], ['c0', '某某网球中心', 40, 16]);
+  assert.ok(Math.abs(pg.data.center.latitude - LOC.latitude) < 1e-6, '地图移到这个球场');
+  assert.deepStrictEqual(pg.data.sheet.visits.map((v) => [v.src, v.what]), [['mark', '自己点亮']]);
+  // 点亮：同一个球场附近 → 提示又来了一次；名称没过检测 → 说明只存了位置
+  picked = { latitude: 31.2002, longitude: 121.5, name: '某某网球中心', address: '某区某路 1 号' };
+  pg.pick();
+  assert.strictEqual(pg.data.add.near, '某某网球中心');
+  assert.deepStrictEqual([pg.data.add.unnamed, pg.data.add.loc, pg.data.add.markers.length], [false, { latitude: 31.2002, longitude: 121.5 }, 1], '确认弹层画出选中的位置');
+  assert.deepStrictEqual(chosen, [undefined], '选点地图不打开在已点亮的球场（没选中新地点会记成旧位置）');
+  pg.onAddDate({ detail: { value: '2026-11-25' } });
+  pg.saveAdd();
+  await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+  assert.deepStrictEqual(saved, [{ date: '2026-11-25', location: { latitude: 31.2002, longitude: 121.5 }, place: PLACE }]);
+  assert.ok(modals.some((m) => /只保存了位置/.test(m.content)));
+  assert.strictEqual(pg.data.add, null);
+});
+
+test('成长档案改版（12-03）：三个入口格子；赛季目标设过先看进度、没设直接设定；训练打卡在自己的页面；不再显示正式战绩卡', async () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), { createRequire } = require('module');
+  const root = path.resolve(__dirname, '..');
+  const store = {};
+  const wx = {
+    hideShareMenu() {}, showToast() {}, showModal() {}, navigateTo: (o) => (wx.nav = o.url), vibrateShort() {},
+    getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; }, removeStorageSync: (k) => { delete store[k]; },
+  };
+  const oldWx = global.wx; global.wx = wx; // pkg-manage/utils/training.js 用全局 wx 存本机的训练打卡和目标
+  try { await growthTiles(wx, store, root, fs, path, vm, createRequire); } finally { global.wx = oldWx; }
+});
+async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
+  const loadPage = (f, deps) => {
+    let def;
+    const file = path.join(root, f);
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (deps[id] || createRequire(file)(id)), wx, Page: (d) => { def = d; }, console, setTimeout });
+    return Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { Object.keys(o).forEach((k) => { if (k.indexOf('.') > 0) { const [a, b] = k.split('.'); this.data[a][b] = o[k]; } else this.data[k] = o[k]; }); if (cb) cb(); } });
+  };
+  const A = { peek: () => [], list: async () => [rec({ id: 'g1', result: 'win', tags: ['失误多'] })], peekCourts: () => null, courts: async () => [{ id: 'k1', date: '2026-11-01', location: LOC, place: PLACE }] };
+  const db = { cachedOpenid: () => 'me', myOpenid: async () => 'me', playersShared: async () => [], matchesShared: async () => [], drawsShared: async () => [], profilesOf: () => ({}) };
+  const g = loadPage('pkg-manage/growth/growth.js', { '../../utils/archive': A, '../../utils/db': db });
+  g.onLoad(); g.onShow();
+  await g.load();
+  assert.deepStrictEqual([g.data.court.courts, g.data.tr.monthCount, g.data.goalTile.l], [1, 0, '未设定']);
+  g.openGoals();
+  assert.deepStrictEqual([g.data.goalPanel, g.data.goalSheet], [false, true], '没设目标：直接设定');
+  g.setGoalField({ currentTarget: { dataset: { k: 'matches', v: String(require('../pkg-manage/utils/training').GOAL_MATCH_OPTS.filter(Boolean)[0]) } } });
+  g.saveGoal();
+  assert.deepStrictEqual([g.data.goalView.has, g.data.goalTile.n, g.data.goalTile.l], [true, '0/1', '项已达成']);
+  g.openGoals();
+  assert.deepStrictEqual([g.data.goalPanel, g.data.goalSheet], [true, false], '设过目标：先看进度');
+  g.openGoalSheet();
+  assert.deepStrictEqual([g.data.goalPanel, g.data.goalSheet], [false, true], '进度里点「调整目标」');
+  g.goTraining();
+  assert.strictEqual(wx.nav, '/pkg-manage/training/training');
+  const xml = fs.readFileSync(path.join(root, 'pkg-manage/growth/growth.wxml'), 'utf8');
+  assert.ok(!/正式战绩|trSheet|weak\./.test(xml), '成长档案不再铺开正式战绩、训练打卡、短板');
+  // 训练打卡页：打卡后统计更新；短板合并私人比赛记录的标签
+  const t = loadPage('pkg-manage/training/training.js', { '../../utils/archive': A, '../../utils/db': db });
+  t.onLoad();
+  await new Promise((r) => setTimeout(r, 0));
+  t.openTrainSheet();
+  t.toggleWeakTag({ currentTarget: { dataset: { t: '失误多' } } });
+  t.saveTrain();
+  assert.deepStrictEqual([t.data.trSheet, t.data.tr.monthCount, t.data.tr.recent.length], [false, 1, 1]);
+  assert.strictEqual(t.data.weak.top3[0].tag, '失误多');
+  // 回到成长档案：格子跟着更新
+  g.onShow(); await g.load();
+  assert.strictEqual(g.data.tr.monthCount, 1);
+}
 
 module.exports = T;

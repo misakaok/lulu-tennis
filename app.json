@@ -37,6 +37,8 @@
         "members/members",
         "growth/growth",
         "growth-edit/growth-edit",
+        "court-map/court-map",
+        "training/training",
         "history/history",
         "correct/correct",
         "match/match",

@@ -1,0 +1,75 @@
+<view class="page">
+  <view wx:if="{{tr}}" class="card">
+    <view class="tr-sum">
+      <view class="ts-c"><text class="ts-n num">{{tr.monthCount}}</text><text class="ts-l">本月打卡</text></view>
+      <view class="ts-c ts-bl"><text class="ts-n num">{{tr.monthHours}}h</text><text class="ts-l">本月训练</text></view>
+      <view class="ts-c ts-bl"><text class="ts-n num">{{tr.totalHours}}h</text><text class="ts-l">累计训练</text></view>
+    </view>
+    <view class="btn-primary add" hover-class="tap-on" bindtap="openTrainSheet">＋ 训练打卡</view>
+  </view>
+
+  <!-- 按月高频短板 Top3（训练打卡 + 私人比赛记录的标签） -->
+  <view wx:if="{{weak}}" class="card">
+    <view class="wk-hd">
+      <text class="card-title wk-t">高频短板 Top3</text>
+      <scroll-view wx:if="{{weak.months.length > 1}}" scroll-x class="wk-ms" enhanced show-scrollbar="{{false}}">
+        <text wx:for="{{weak.months}}" wx:key="ym" class="wk-m {{weak.ym === item.ym ? 'on' : ''}}" hover-class="tap-on" data-ym="{{item.ym}}" bindtap="pickWeakMonth">{{item.label}}</text>
+      </scroll-view>
+      <text wx:else class="wk-yl">{{weak.ymLabel}}</text>
+    </view>
+    <view wx:if="{{!weak.top3.length}}" class="wk-none">这个月还没有短板标签，训练打卡或记私人比赛时勾选就会汇总</view>
+    <view wx:for="{{weak.top3}}" wx:key="tag" class="wk-row">
+      <text class="wk-rk num">{{index + 1}}</text>
+      <view class="wk-mid">
+        <view class="wk-top"><text class="wk-tag">{{item.tag}}</text><text class="wk-dr">建议补强 · {{item.drill}}</text></view>
+        <view class="wk-bar"><view class="wk-fill" style="width:{{item.pct}}%"></view></view>
+      </view>
+      <text class="wk-cnt">{{item.count}} 次</text>
+    </view>
+  </view>
+
+  <!-- 最近训练打卡：点一条可以删除 -->
+  <view wx:if="{{tr.recent.length}}" class="card">
+    <view class="card-title">最近打卡</view>
+    <view wx:for="{{tr.recent}}" wx:key="id" class="tr-item" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="removeTrain">
+      <text class="tri-d num">{{item.md}}</text>
+      <view class="tri-m">
+        <view class="tri-t"><text class="tri-n">{{item.drillLabel}}</text><text class="tri-min">{{item.minutes}} 分钟</text></view>
+        <view wx:if="{{item.weakTags.length}}" class="tri-tags"><text wx:for="{{item.weakTags}}" wx:key="*this" wx:for-item="wt" class="tri-tag">{{wt}}</text></view>
+      </view>
+      <text class="tri-st">{{item.stars}}</text>
+    </view>
+  </view>
+
+  <!-- 训练打卡底部弹层（全固定点选，没有文字输入） -->
+  <view wx:if="{{trSheet}}" class="sh-mask" catchtap="closeTrainSheet">
+    <view class="sh-box" catchtap="noop">
+      <view class="sh-hd"><text class="sh-t">记录一次训练</text><text class="sh-x" hover-class="tap-on" bindtap="closeTrainSheet">✕</text></view>
+      <view class="sh-sec">
+        <view class="sh-l">训练项目</view>
+        <view class="sh-pills">
+          <view wx:for="{{drillOpts}}" wx:key="id" class="sh-pill {{trForm.drill === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="drill" data-v="{{item.id}}" bindtap="setTrField">{{item.label}}</view>
+        </view>
+      </view>
+      <view class="sh-sec">
+        <view class="sh-l">训练时长（分钟）</view>
+        <view class="sh-pills">
+          <view wx:for="{{durOpts}}" wx:key="*this" class="sh-pill {{trForm.minutes === item ? 'on' : ''}}" hover-class="tap-on" data-k="minutes" data-v="{{item}}" bindtap="setTrField">{{item}} 分钟</view>
+        </view>
+      </view>
+      <view class="sh-sec">
+        <view class="sh-l">完成度自评</view>
+        <view class="sh-pills">
+          <view wx:for="{{rateOpts}}" wx:key="*this" class="sh-pill {{trForm.score === item ? 'on' : ''}}" hover-class="tap-on" data-k="score" data-v="{{item}}" bindtap="setTrField">{{item}} ★</view>
+        </view>
+      </view>
+      <view class="sh-sec">
+        <view class="sh-l">复盘短板（可选，最多 3 项）</view>
+        <view class="sh-pills">
+          <view wx:for="{{weakTagOpts}}" wx:key="tag" class="sh-pill {{trWeakMap[item.tag] ? 'on' : ''}}" hover-class="tap-on" data-t="{{item.tag}}" bindtap="toggleWeakTag">{{item.tag}}</view>
+        </view>
+      </view>
+      <view class="btn-primary sh-ok" hover-class="tap-on" bindtap="saveTrain">保存打卡</view>
+    </view>
+  </view>
+</view>
