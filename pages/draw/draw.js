@@ -17,16 +17,20 @@ function roleOf(d, myId, signed) {
   return { owner, signed: !!signed[d._id], entrant: !!entrant };
 }
 
-function toView(d, matches, myId, signed) {
+function toView(d, matches, myId, signed, now) {
   const isG = d.mode === 'groups';
   const signing = d.status === 'signup';
   const ended = !!d.endedAt;
   const cfg = E.cfgOf(d);
   // 2026-12-02 用户要求精简：不再写「提前结束 · 已完赛 10/15 场」「全部 N 场已完赛」这一行，提前结束写在右上角状态里，
   //   进行中只留细进度条；冠军也不显示（只用来判断是否已结束）
-  let champion = '', finished = ended, early = signing && ended, progressPct = 0, progressShort = '';
+  let champion = '', finished = ended, early = signing && ended, progressPct = 0, progressShort = '', upcoming = false, flipAt = '';
   if (!signing) {
     const p = E.progressOf(d, matches);
+    // 对阵出了但还没到开始时间、一场都没录：写「未开始」，不写「进行中」（2026-12-03 用户要求：到活动开始时间才算进行中；
+    //   没填开始时间的按当天零点；提前录了一场就算进行中）
+    flipAt = !ended && p.done === 0 && now ? startKey(d) : '';
+    if (flipAt && flipAt > now) upcoming = true; else flipAt = '';
     champion = p.champion;
     finished = ended || (!!champion && !p.thirdPending) || (p.total > 0 && p.done === p.total);
     early = ended && !champion && p.done < p.total;
@@ -86,10 +90,24 @@ function toView(d, matches, myId, signed) {
     title: d.title,
     date: d.date || '',
     day: dayOf(d.date),
-    status: early ? { text: '提前结束', cls: '' } : ended ? { text: '已结束', cls: '' } : signing ? (sign && sign.full ? { text: '已满', cls: '' } : { text: '报名中', cls: 'lime' }) : finished ? { text: '已结束', cls: '' } : { text: '进行中', cls: 'solid' },
+    status: early ? { text: '提前结束', cls: '' } : ended ? { text: '已结束', cls: '' } : signing ? (sign && sign.full ? { text: '已满', cls: '' } : { text: '报名中', cls: 'lime' }) : finished ? { text: '已结束', cls: '' } : upcoming ? { text: '未开始', cls: '' } : { text: '进行中', cls: 'solid' },
     st: ended ? 'done' : signing ? 'sign' : finished ? 'done' : 'play', // 日期块色带：报名中黄绿 / 进行中淡紫 / 已结束灰
+    flipAt, // 未开始的活动几点变成进行中（render 记下最早的一个，到点后切回首页时重画）
     progressPct, progressShort, isG, // 冠军不再显示在卡片上（2026-12-01 用户要求），只用来判断是否已结束
   };
+}
+
+// 活动开始时刻统一成「YYYY-MM-DD HH:MM」方便和现在比较：没填开始时间按当天 00:00；没有日期返回空串（当作已经开始）
+const p2 = (n) => String(n).padStart(2, '0');
+function startKey(d) {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(d.date || '');
+  if (!m) return '';
+  const t = /^(\d{1,2}):(\d{2})/.exec(d.startTime || '');
+  return `${m[1]}-${p2(m[2])}-${p2(m[3])} ${t ? p2(t[1]) + ':' + t[2] : '00:00'}`;
+}
+function nowKey(now) {
+  now = now || new Date();
+  return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
 }
 
 // 左边日期块：大字日，小字月和星期；没有日期显示「待定」
@@ -172,10 +190,13 @@ Page({
     // 先按活动把比赛分好组，每个活动只看自己的比赛（不用每个活动都扫一遍全部战绩）
     const byDraw = {};
     (this.matches || []).forEach((m) => { if (m.drawId) (byDraw[m.drawId] = byDraw[m.drawId] || []).push(m); });
-    const list = (this.draws || []).map((d) => Object.assign(toView(d, byDraw[d._id] || [], this.myId, signed), { alert: A.drawTagOf(d._id) })); // 有新变化：已递补、对阵已出…（utils/alerts.js）
+    const now = nowKey();
+    const list = (this.draws || []).map((d) => Object.assign(toView(d, byDraw[d._id] || [], this.myId, signed, now), { alert: A.drawTagOf(d._id) })); // 有新变化：已递补、对阵已出…（utils/alerts.js）
     // 置顶的排最前（越晚置顶越靠前），其余保持原来的顺序（按创建时间，新的在前）
     if (list.some((x) => x.pinnedAt)) list.sort((a, b) => b.pinnedAt - a.pinnedAt);
     this.list = list;
+    // 最早一个「未开始」到点的时刻：切回首页时过了这个点就重画（页面一直开着不会自己跳）
+    this.flipAt = list.reduce((a, x) => (x.flipAt && (!a || x.flipAt < a) ? x.flipAt : a), '');
     // 我的下一场：录分、改时间场地之后活动 / 战绩会重新读到新数组，这里跟着重算
     this.today = NX.todayOf();
     this.alertVer = A.version();
@@ -236,7 +257,7 @@ Page({
       // 数据和上次一样（切换 tab、从子页面返回、缓存命中）就不重算、不重新渲染：活动、比赛比较引用，我的报名（很少）比较内容
       const sig = JSON.stringify([myId, signups]);
       // 隔天再打开也要重算「我的下一场」（昨天的场次不再显示）；看过某个活动后标签变了也要重画
-      if (list !== this.draws || matches !== this.matches || sig !== this.sig || NX.todayOf() !== this.today || A.version() !== this.alertVer) {
+      if (list !== this.draws || matches !== this.matches || sig !== this.sig || NX.todayOf() !== this.today || (this.flipAt && nowKey() >= this.flipAt) || A.version() !== this.alertVer) {
         this.sig = sig;
         this.draws = list; this.matches = matches; this.myId = myId; this.signups = signups;
         this.render();

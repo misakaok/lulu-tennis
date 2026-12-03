@@ -849,7 +849,7 @@ Page({
       wdCount: wv.count,
       schedule: this.data.onlyMine ? items.filter((x) => x.mine) : items,
       todo: ended ? 0 : items.filter((x) => x.mine && x.ready && !x.done).length,
-      progress: p.champion ? (p.thirdPending && !ended ? `冠军：${p.champion} · 三四名待打` : `冠军：${p.champion}`) : ended ? `已提前结束 · 完赛 ${done} / ${items.length} 场` : `已完成 ${done} / ${items.length} 场`,
+      progress: p.champion ? (p.thirdPending && !ended ? `冠军：${p.champion} · 第 3、4 名待打` : `冠军：${p.champion}`) : ended ? `已提前结束 · 完赛 ${done} / ${items.length} 场` : `已完成 ${done} / ${items.length} 场`,
     });
     this.focusFixture(preview);
   },

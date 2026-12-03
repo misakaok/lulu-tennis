@@ -9,10 +9,14 @@
     <!-- 背景：纯场地纹理，和球员卡同一张（images/bg-card.jpg）。原来的 bg-event.jpg 右上角有一道直角线，真机上像穿过「置顶」的裂痕，2026-11-29 换掉 -->
     <view class="head card bg-host">
       <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
-      <view class="h-title">{{draw.title}}</view>
+      <!-- 管理员的「置顶」（半透明白；已置顶是实心白「已置顶」，再点确认后取消）：有积分标签时放在标签右边，
+           没有时放在标题行右边（2026-12-03：原来单独占一行、左边空着） -->
+      <view class="h-top">
+        <view class="h-title">{{draw.title}}</view>
+        <view wx:if="{{canEdit && !cupTag}}" class="h-pin h-pin-top {{draw.pinnedAt ? 'on' : ''}} {{pinBusy ? 'busy' : ''}}" hover-class="tap-on" bindtap="togglePin">{{draw.pinnedAt ? '已置顶' : '置顶'}}</view>
+      </view>
       <view class="h-meta">{{meta}}{{metaHide ? '' : metaSign}}</view>
-      <!-- 积分标签 + 右边管理员的「置顶」（半透明白；已置顶是实心白「已置顶」，再点确认后取消） -->
-      <view wx:if="{{cupTag || canEdit}}" class="h-cup">
+      <view wx:if="{{cupTag}}" class="h-cup">
         <block wx:if="{{cupTag}}">
           <view wx:if="{{canEditCup}}" class="ui-tag solid h-cup-action" hover-class="tap-on" bindtap="editCupKind">
             <text>{{cupTag}}</text><text class="h-cup-edit">›</text>
@@ -310,7 +314,7 @@
         </picker>
         <view wx:else class="act-cell"><view class="btn-primary act-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="join">{{full ? '排队候补' : '我要报名'}}</view></view>
       </block></block>
-      <view wx:if="{{!signing}}" class="act-cell"><view class="btn-primary act-btn" hover-class="tap-on" bindtap="openPoster">{{posterBtnText}}</view></view>
+      <!-- 对阵图 / 战果图只留「时间地点」卡片右上角的入口（2026-12-03 用户要求去掉底部重复的「生成对阵图」） -->
       <view class="act-cell"><button class="share act-btn" open-type="share">{{signing && !ended ? '发给球友报名' : '发给球友'}}</button></view>
     </view>
     <view wx:if="{{(ready || btnReady) && canManage}}" class="act-row">

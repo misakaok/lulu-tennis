@@ -55,7 +55,7 @@
   </view>
 
   <view class="card">
-    <view class="card-title">备注<text class="sub">可选，最多 {{maxTags}} 个，只有自己能看到</text></view>
+    <view class="card-title">备注<text class="sub">可选，最多 {{maxTags}} 个</text></view>
     <view class="tags">
       <view wx:for="{{tagOpts}}" wx:key="t" class="tag {{item.on ? 'on' : ''}}" hover-class="tap-on" data-t="{{item.t}}" bindtap="toggleTag">{{item.t}}</view>
     </view>

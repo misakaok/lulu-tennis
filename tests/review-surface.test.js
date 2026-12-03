@@ -337,3 +337,15 @@ T.push({ name: '界面上的名称统一写「LULU 网球」（中间有空格�
   if (fs.readFileSync(path.join(root, 'app.json'), 'utf8').indexOf('LULU网球') >= 0) bad.push('app.json');
   assert.deepStrictEqual(bad, []);
 } });
+
+T.push({ name: '界面不写「只有你自己能看到」这类提示（2026-12-03 用户要求删掉；公开展示说明和照片状态里讲后果的不算）', fn() {
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxml') ? [path.join(d, e.name)] : []));
+  const files = PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d)));
+  const allow = ['pkg-manage/profile/profile.wxml'];
+  for (const f of files) {
+    const rel = path.relative(root, f);
+    if (allow.indexOf(rel) >= 0) continue;
+    const src = fs.readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    assert.ok(!/只有(你)?自己(能)?看[得]?到|只有你能看到|仅(你|自己|本人)可见/.test(src), `${rel} 还有「只有自己能看到」之类的提示`);
+  }
+} });

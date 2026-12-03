@@ -199,7 +199,7 @@ test('比赛详情页：只给本人看自己参加的正式比赛；弃权、�
   assert.strictEqual((await open('legacy', 'op')).data.why.dir !== undefined, true, '对方有账号照常显示');
   // 页面上等级只经 R.fmt，涨跌只有箭头；展开按钮用 .btn-line mini
   const xml = fs.readFileSync(path.resolve(__dirname, '../pkg-manage/match/match.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{why\}\}"[\s\S]*只有你自己能看到/.test(xml));
+  assert.ok(/wx:if="\{\{why\}\}"[\s\S]*这场的水平分/.test(xml));
   assert.ok(/class="btn-line mini"[^>]*bindtap="toggleWhy"/.test(xml));
   const js = fs.readFileSync(path.resolve(__dirname, '../pkg-manage/match/match.js'), 'utf8') + fs.readFileSync(path.resolve(__dirname, '../utils/rating.js'), 'utf8');
   assert.ok(!/delta\.toFixed|level\.toFixed|after\.toFixed|before\.toFixed/.test(js));

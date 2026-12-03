@@ -88,7 +88,7 @@ test('D.bracketView：8 人带 opts.third 时 rounds 不变，4 强打完生成 
   assert.strictEqual(vThird.champion, vPlain.champion);
   assert.ok(vThird.third);
   assert.strictEqual(vThird.third.key, 'p3');
-  assert.strictEqual(vThird.third.name, '三四名');
+  assert.strictEqual(vThird.third.name, '第 3、4 名');
   assert.strictEqual(vThird.third.hasBye, false);
   assert.strictEqual(vThird.third.auto, false);
   assert.strictEqual(vThird.third.ready, true);
@@ -131,7 +131,7 @@ test('E.scheduleOf：8 签单淘汰共 8 场、三四名在 4 强后最后一轮
   const sch = E.scheduleOf(dNew, []);
   assert.strictEqual(sch.length, 8);
   assert.deepStrictEqual(sch.map((x) => x.key), ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1', 'p3', '2-0']);
-  assert.strictEqual(sch[6].stage, '三四名');
+  assert.strictEqual(sch[6].stage, '第 3、4 名');
   assert.strictEqual(sch[7].stage, '最后一轮');
 
   // 没有 thirdPlace 的旧活动场次数不变
@@ -149,7 +149,7 @@ test('E.scheduleOf：8 签单淘汰共 8 场、三四名在 4 强后最后一轮
   assert.deepStrictEqual(koKeys, [
     ['k0-0', '单淘汰 · 4 强'],
     ['k0-1', '单淘汰 · 4 强'],
-    ['kp3', '单淘汰 · 三四名'],
+    ['kp3', '单淘汰 · 第 3、4 名'],
     ['k1-0', '单淘汰 · 最后一轮'],
   ]);
 
@@ -161,7 +161,7 @@ test('E.scheduleOf：8 签单淘汰共 8 场、三四名在 4 强后最后一轮
 test('E.ruleFor：p3 / kp3 沿用 4 强规则（含单独设置 rules.rounds[4]），stage 为「单淘汰 · 三四名」', () => {
   const base = { mode: 'bracket', size: 8, type: 'single', rules: { group: { setGames: 4, noAd: true, bestOf: 1 }, ko: { setGames: 4, noAd: true, bestOf: 1 }, rounds: { 2: { setGames: 6, noAd: false, bestOf: 3 } } } };
   const r1 = E.ruleFor(base, 'p3');
-  assert.deepStrictEqual([r1.setGames, r1.noAd, r1.bestOf, r1.custom, r1.stage], [4, true, 1, false, '单淘汰 · 三四名']);
+  assert.deepStrictEqual([r1.setGames, r1.noAd, r1.bestOf, r1.custom, r1.stage], [4, true, 1, false, '单淘汰 · 第 3、4 名']);
 
   // 单独设置 4 强规则：p3 / kp3 跟着走
   const custom4 = Object.assign({}, base, {
@@ -174,7 +174,7 @@ test('E.ruleFor：p3 / kp3 沿用 4 强规则（含单独设置 rules.rounds[4]�
   });
   const r2 = E.ruleFor(custom4, 'kp3');
   const rSemi = E.ruleFor(custom4, 'k0-0');
-  assert.deepStrictEqual([r2.setGames, r2.noAd, r2.bestOf, r2.custom, r2.stage], [rSemi.setGames, rSemi.noAd, rSemi.bestOf, true, '单淘汰 · 三四名']);
+  assert.deepStrictEqual([r2.setGames, r2.noAd, r2.bestOf, r2.custom, r2.stage], [rSemi.setGames, rSemi.noAd, rSemi.bestOf, true, '单淘汰 · 第 3、4 名']);
   assert.deepStrictEqual([r2.setGames, r2.noAd, r2.bestOf], [6, false, 1]);
 });
 
@@ -195,11 +195,11 @@ test('云端完整流程（8 签单淘汰）：generateDraw 写 thirdPlace、全
   }
   const p3 = schOf(env, id).find((x) => x.key === 'p3');
   assert.ok(p3 && p3.ready && !p3.done);
-  assert.deepStrictEqual([p3.a, p3.b, p3.stage, p3.slot.court], ['Carl', 'Gus', '三四名', '2 号场']);
+  assert.deepStrictEqual([p3.a, p3.b, p3.stage, p3.slot.court], ['Carl', 'Gus', '第 3、4 名', '2 号场']);
 
   // 「我的下一场」：4 强落败的 Carl 在三四名没打前，下一场指向 p3
   const nx = NX.nextMatch([drawDoc(env, id)], drawMatches(env, id), 'carl', [], DAY);
-  assert.ok(nx && nx.key === 'p3' && nx.stage === '三四名' && nx.opponent === 'Gus' && nx.court === '2 号场');
+  assert.ok(nx && nx.key === 'p3' && nx.stage === '第 3、4 名' && nx.opponent === 'Gus' && nx.court === '2 号场');
 
   // 打完最后一轮（2-0 Alice 胜 Eve）和三四名（p3 Carl 胜 Gus，由参赛者 Carl 自己录分）
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '2-0', date: DAY, sets: [{ a: 4, b: 2 }] }));
@@ -221,7 +221,7 @@ test('云端完整流程（8 签单淘汰）：generateDraw 写 thirdPlace、全
   const ms = ID.normalizeMatches(drawMatches(env, id), players);
   const p3Rec = ms.find((m) => m.drawKey === 'p3');
   assert.ok(p3Rec);
-  assert.strictEqual(p3Rec.stage, '三四名');
+  assert.strictEqual(p3Rec.stage, '第 3、4 名');
   assert.strictEqual(CR.isFinal(p3Rec), false, '三四名不是最后一轮');
   assert.strictEqual(CR.isFinal({ drawId: id, stage: '单淘汰 · 三四名' }), false, '循环＋淘汰的三四名也不是最后一轮');
   assert.strictEqual(CR.isFinal(ms.find((m) => m.drawKey === '2-0')), true);
@@ -296,7 +296,7 @@ test('冠军已出但三四名没打：progressOf.thirdPending 为 true，活动
   await dv.show(d, ms, { name: '管理员' }, ADMIN, null, null, { btnReady: true });
   assert.strictEqual(dv.data.canClose, true, '三四名未打完前还可以提前结束');
   assert.strictEqual(dv.data.posterBtnText, '生成对阵图');
-  assert.match(dv.data.progress, /三四名待打/);
+  assert.match(dv.data.progress, /第 3、4 名待打/);
 
   // 打完三四名后：活动列表和详情都变为已结束
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'p3', date: DAY, sets: [{ a: 4, b: 1 }] }));
@@ -313,6 +313,43 @@ test('冠军已出但三四名没打：progressOf.thirdPending 为 true，活动
   assert.strictEqual(dv.data.posterBtnText, '生成战果图');
   assert.strictEqual(dv.data.progress, '冠军：Alice');
 });
+test('活动首页卡片：对阵已出、还没到开始时间、一场没录的写「未开始」；到点或录过一场写「进行中」；没填开始时间按当天零点（2026-12-03 用户要求）', async () => {
+  const env = setup();
+  const id = await createAndGenerateBracket(env);
+  let pageDef;
+  loadScript('pages/draw/draw.js', {
+    '../../utils/db': { cachedOpenid: () => 'carl', cachedMySignups: () => [], cachedDraws: () => [], cachedMatches: () => [], withoutRemoved: (x) => x, recentRemoved: () => null },
+    '../../utils/alerts': { drawTagOf: () => null, version: () => 1, nextMoved: () => false, applyBadges() {} },
+    '../../utils/member': { knownActive: () => false, isAdminLocal: () => false },
+  }, null, { Page: (def) => { pageDef = def; } });
+  const pg = Object.assign({}, pageDef, { data: plain(pageDef.data), setData(o) { Object.assign(this.data, o); } });
+  const statusOf = (date, startTime, ms) => {
+    pg.myId = 'carl'; pg.draws = [Object.assign({}, drawDoc(env, id), { date, startTime })]; pg.matches = ms; pg.signups = [];
+    pg.render();
+    return pg.data.shown[0].status;
+  };
+  const p2 = (n) => String(n).padStart(2, '0');
+  const at = (ms) => { const t = new Date(Date.now() + ms); return [`${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, `${p2(t.getHours())}:${p2(t.getMinutes())}`]; };
+  { const s = statusOf('2099-12-31', '13:00', []); assert.deepStrictEqual([s.text, s.cls], ['未开始', '']); }
+  assert.strictEqual(pg.data.shown[0].st, 'play', '日期块色带照旧淡紫');
+  assert.strictEqual(pg.flipAt, '2099-12-31 13:00', '记下几点变成进行中');
+  assert.strictEqual(statusOf('2099-1-5', '9:30', []).text, '未开始', '月日、小时不补零的旧数据也认');
+  assert.strictEqual(statusOf('2000-01-01', '13:00', []).text, '进行中', '已过开始时间');
+  const later = at(2 * 3600e3), earlier = at(-2 * 3600e3);
+  if (later[0] === earlier[0]) { // 跨零点前后跑测试时跳过同一天的两条
+    assert.strictEqual(statusOf(later[0], later[1], []).text, '未开始', '当天还没到开始时间');
+    assert.strictEqual(statusOf(earlier[0], earlier[1], []).text, '进行中', '当天过了开始时间');
+    assert.strictEqual(pg.flipAt, '', '没有未开始的就不记');
+  }
+  assert.strictEqual(statusOf(at(0)[0], '', []).text, '进行中', '没填开始时间：当天就算进行中');
+  assert.strictEqual(statusOf('2099-12-31', '', []).text, '未开始');
+  assert.strictEqual(statusOf('', '13:00', []).text, '进行中', '没有日期的照旧');
+  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '0-0', date: DAY, sets: [{ a: 4, b: 1 }] }));
+  assert.strictEqual(statusOf('2099-12-31', '13:00', drawMatches(env, id)).text, '进行中', '提前录了一场就算进行中');
+  // 切回首页时过了开始时间就重画（数据没变也重画）
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/draw/draw.js'), 'utf8');
+  assert.ok(/this\.flipAt && nowKey\(\) >= this\.flipAt/.test(src));
+});
 
 test('改 4 强比分（换胜者）：三四名已录分时云端要求确认影响，清单包含 p3', async () => {
   const env = setup();
@@ -323,7 +360,7 @@ test('改 4 强比分（换胜者）：三四名已录分时云端要求确认�
   // 改 1-0（原来 Alice 胜 Carl → 改成 Carl 胜 Alice），三四名对阵变成 Alice vs Gus
   const r1 = ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '1-0', date: DAY, sets: [{ a: 1, b: 4 }] }));
   assert.strictEqual(r1.needConfirm, true);
-  assert.ok(r1.impact.some((x) => x.key === 'p3' && x.stage === '三四名'), JSON.stringify(r1.impact));
+  assert.ok(r1.impact.some((x) => x.key === 'p3' && x.stage === '第 3、4 名'), JSON.stringify(r1.impact));
 
   // 确认影响后执行：旧 p3 被作废，新对阵 Alice vs Gus 可重新录分
   const r2 = ok(await asAdmin(env, 'recordEventMatch', {
@@ -424,7 +461,7 @@ test('循环＋淘汰关键路径：2 组各前 2 名生成 kp3 并可录分；2
   }
   const kp3 = schOf(env, id).find((x) => x.key === 'kp3');
   assert.ok(kp3 && kp3.ready && !kp3.done);
-  assert.strictEqual(kp3.stage, '单淘汰 · 三四名');
+  assert.strictEqual(kp3.stage, '单淘汰 · 第 3、4 名');
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'kp3', date: DAY, sets: [{ a: 4, b: 3, tbA: 7, tbB: 4 }] }));
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'k1-0', date: DAY, sets: [{ a: 4, b: 2 }] }));
   const prog = E.progressOf(drawDoc(env, id), drawMatches(env, id));
@@ -516,7 +553,7 @@ test('对阵表组件与长图导出：显示三四名、第 3/4 名标签、授
     fillText: (s) => texts.push(String(s || '')),
   };
   DP.paint(ctx, modDone, DAY);
-  assert.ok(texts.includes('三四名') && texts.includes('第 3 名') && texts.includes('第 4 名') && texts.includes('球友'));
+  assert.ok(texts.includes('第 3、4 名') && texts.includes('第 3 名') && texts.includes('第 4 名') && texts.includes('球友'));
   assert.ok(!texts.includes('阿哲'), '没授权的真名不出现在画布文字里');
   assert.ok(!texts.some((t) => /季军|决赛|半决赛|淘汰赛|小组赛|赛事/.test(t)), '海报无禁词');
 
@@ -527,3 +564,29 @@ test('对阵表组件与长图导出：显示三四名、第 3/4 名标签、授
 });
 
 module.exports = T;
+
+test('E.rulesSummary：单独设置过、规则一样的相邻轮次合成一行；每一轮都单独设过时不加粗（2026-12-03 排版）', () => {
+  const g = { setGames: 4, noAd: true, bestOf: 1 }, ko = { setGames: 6, noAd: true, bestOf: 1 };
+  const same = { setGames: 4, noAd: false, bestOf: 1 }, fin = { setGames: 6, noAd: false, bestOf: 1 };
+  const all = { mode: 'bracket', size: 8, type: 'single', rules: { group: g, ko, rounds: { 8: same, 4: same, 2: fin } } };
+  const a = E.rulesSummary(all);
+  assert.deepStrictEqual(a.map((x) => x.stage), ['8 强、4 强', '最后一轮']);
+  assert.ok(a.every((x) => !x.hl), '没有默认规则那一行可对比，不加粗');
+  const part = { mode: 'bracket', size: 8, type: 'single', rules: { group: g, ko, rounds: { 2: fin } } };
+  const b = E.rulesSummary(part);
+  assert.deepStrictEqual(b.map((x) => [x.stage, !!x.hl]), [['单淘汰（8 强、4 强）', false], ['最后一轮', true]]);
+  const gap = { mode: 'bracket', size: 8, type: 'single', rules: { group: g, ko, rounds: { 8: same, 2: same } } };
+  assert.deepStrictEqual(E.rulesSummary(gap).map((x) => x.stage), ['单淘汰（4 强）', '8 强、最后一轮'], '不相邻但一样的也合成一行（中间那轮在上面默认规则里）');
+});
+
+test('界面写「第 3、4 名」不写「三四名」（2026-12-03 用户要求）：旧记录存的阶段名经 E.stageText 换掉', () => {
+  assert.strictEqual(E.stageText('单淘汰 · 三四名'), '单淘汰 · 第 3、4 名');
+  assert.strictEqual(E.stageText('淘汰赛 · 三四名'), '单淘汰 · 第 3、4 名');
+  const fs = require('fs'), path = require('path');
+  const strip = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  ['components/draw-board/draw-board.wxml', 'pages/draw-view/draw-view.js', 'pkg-tools/utils/draw-poster.js', 'utils/draw.js'].forEach((f) => {
+    assert.ok(!/三四名/.test(strip(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'))), f);
+  });
+  const ev = strip(fs.readFileSync(path.join(__dirname, '..', 'utils/event.js'), 'utf8'));
+  assert.deepStrictEqual(ev.match(/三四名/g), ['三四名'], 'event.js 只在 stageText 的替换规则里出现');
+});

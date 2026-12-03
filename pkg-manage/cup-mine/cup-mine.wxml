@@ -18,7 +18,7 @@
       <view wx:if="{{bestGroup}}" class="cm-sum-s">年终计入：{{bestGroup}}</view>
     </view>
 
-    <view wx:if="{{meHidden}}" class="cm-hint" bindtap="openShown">你没有开启公开展示，积分榜上显示为「球友」；这里的积分只有你自己看得到 ›</view>
+    <view wx:if="{{meHidden}}" class="cm-hint" bindtap="openShown">你没有开启公开展示，积分榜上显示为「球友」 ›</view>
 
     <view wx:if="{{items.length}}" class="card cm-list">
       <view wx:if="{{groupTotals.length}}" class="cm-sub">

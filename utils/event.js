@@ -44,7 +44,8 @@ const MODES = { bracket: '单淘汰', groups: '分组循环', groups_ko: '循环
 // 旧比分记录里存的阶段名（「淘汰赛 · 半决赛」等）换成现在的叫法；只用于展示，数据库不动
 function stageText(s) {
   return typeof s === 'string' ? s.replace(/小组赛/g, '分组循环').replace(/淘汰赛/g, '单淘汰')
-    .replace(/1\/4 决赛/g, '8 强').replace(/半决赛/g, '4 强').replace(/决赛/g, '最后一轮') : s;
+    .replace(/1\/4 决赛/g, '8 强').replace(/半决赛/g, '4 强').replace(/决赛/g, '最后一轮')
+    .replace(/三四名/g, '第 3、4 名') : s; // 2026-12-03 起界面写「第 3、4 名」，旧记录里存的「单淘汰 · 三四名」显示时换掉
 }
 const hasGroups = (d) => !!d && (d.mode === 'groups' || d.mode === 'groups_ko');
 const hasKo = (d) => !!d && d.mode !== 'groups' && d.mode !== 'rotation';
@@ -201,7 +202,7 @@ function ruleFor(d, key) {
   if (isRotationKey(key)) return Object.assign({ type, stage: MODES.rotation }, s.group);
   if (isThirdKey(key)) {
     const custom = s.rounds[4];
-    return Object.assign({ type, stage: `${MODES.bracket} · 三四名`, custom: !!custom }, custom || s.ko);
+    return Object.assign({ type, stage: `${MODES.bracket} · 第 3、4 名`, custom: !!custom }, custom || s.ko);
   }
   const r = parseInt(String(key || '0').replace(/^k/, ''), 10) || 0;
   const players = Math.max(2, koSize(d) >> r);
@@ -218,7 +219,14 @@ function rulesSummary(d) {
     const rs = koRounds(d), custom = rs.filter((x) => s.rounds[x.players] && !sameRule(s.rounds[x.players], s.ko));
     const others = rs.filter((x) => custom.indexOf(x) < 0);
     if (others.length) out.push({ stage: custom.length ? `${MODES.bracket}（${others.map((x) => x.name).join('、')}）` : MODES.bracket, text: ruleText(s.ko) });
-    custom.forEach((x) => out.push({ stage: x.name, text: ruleText(s.rounds[x.players]), hl: true }));
+    // 单独设置过的轮次：规则一样的相邻轮次合成一行（「8 强、4 强」）；只有上面还有一行「单淘汰」的默认规则可对比时才加粗，
+    //   每一轮都单独设过时不加粗（2026-12-03：分组循环一行细、其余几行粗，看着像样式出错）
+    const rows = [];
+    custom.forEach((x) => {
+      const text = ruleText(s.rounds[x.players]), last = rows[rows.length - 1];
+      if (last && last.text === text) last.names.push(x.name); else rows.push({ names: [x.name], text });
+    });
+    rows.forEach((x) => out.push({ stage: x.names.join('、'), text: x.text, hl: others.length > 0 }));
   }
   return out;
 }
@@ -555,7 +563,7 @@ function koItems(d, view, stagePrefix) {
   }));
   view.rounds.forEach((rd, rIdx) => {
     // 三四名排在 4 强之后、最后一轮之前
-    if (view.third && rIdx === view.rounds.length - 1) push(view.third, stagePrefix + (view.third.name || '三四名'));
+    if (view.third && rIdx === view.rounds.length - 1) push(view.third, stagePrefix + (view.third.name || '第 3、4 名'));
     rd.matches.forEach((m) => {
       if (m.hasBye) return;
       push(m, stagePrefix + rd.name);

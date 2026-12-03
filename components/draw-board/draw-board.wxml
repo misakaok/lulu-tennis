@@ -89,8 +89,8 @@
   <!-- 三四名：4 强两场负者对阵，样式与点击行为和上面对阵卡一致 -->
   <view wx:if="{{third}}" class="third-sec">
     <view class="third-head">
-      <text class="third-title">三四名</text>
-      <text wx:if="{{third.done}}" class="third-sub">已决出第 3、4 名</text>
+      <text class="third-title">第 3、4 名</text>
+      <text wx:if="{{third.done}}" class="third-sub">已决出</text>
       <text wx:elif="{{third.ready}}" class="third-sub">{{editable ? '点击录入比分' : '待赛'}}</text>
       <text wx:else class="third-sub">4 强两场负者对阵</text>
     </view>

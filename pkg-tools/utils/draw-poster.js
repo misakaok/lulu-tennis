@@ -192,7 +192,7 @@ function buildModel(draw, matches, opts) {
         matches: (rd.matches || []).map((m, mi) => koItem(m, rd.matches.length === 1 ? rd.name : `第 ${mi + 1} 场`)),
       }));
       if (v.third) {
-        third = koItem(v.third, v.third.name || '三四名');
+        third = koItem(v.third, v.third.name || '第 3、4 名');
         if (third.done) {
           third.rankA = third.winner === 'a' ? '第 3 名' : '第 4 名';
           third.rankB = third.winner === 'b' ? '第 3 名' : '第 4 名';
@@ -781,17 +781,17 @@ function paintBody(ctx, model, genDate) {
     });
     if (m.third) {
       // 三四名放在最后一轮下面，不干扰上面 rounds 和最后一轮的 isFinal 高光
-      roundRect(ctx, PAD, y + 2, 116, 30, 15);
+      roundRect(ctx, PAD, y + 2, 136, 30, 15); // 标题条按「第 3、4 名」的宽度
       ctx.fillStyle = '#E6E6F4';
       ctx.fill();
       ctx.textAlign = 'center';
       ctx.fillStyle = '#4F4F7D';
       ctx.font = `bold 20px ${FONT}`;
-      ctx.fillText('三四名', PAD + 58, y + 17);
+      ctx.fillText('第 3、4 名', PAD + 68, y + 17);
       ctx.textAlign = 'left';
       ctx.fillStyle = '#84849E';
       ctx.font = `20px ${FONT}`;
-      ctx.fillText(m.third.done ? '已决出第 3、4 名' : '1 场', PAD + 128, y + 17);
+      ctx.fillText(m.third.done ? '已决出' : '1 场', PAD + 148, y + 17);
       y += 42;
       drawMatchCard(ctx, m.third, PAD, y, CARD_W, MATCH_H, false);
       y += MATCH_H + 18;

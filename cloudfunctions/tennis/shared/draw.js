@@ -165,7 +165,7 @@ function bracketView(lines, results, lookup, prefix, opts) {
       else if (results[key] === 'a' || results[key] === 'b') w = results[key];
     }
     third = {
-      key, name: '三四名', r: rounds.length - 1, i: 1, auto: false, hasBye: false,
+      key, name: '第 3、4 名', r: rounds.length - 1, i: 1, auto: false, hasBye: false,
       sets: hit ? hit.sets : [], recordId: hit ? hit.id : '',
       outcome: hit ? hit.outcome || 'normal' : '', resolution: hit ? hit.resolution || null : null, virtual: !!(hit && hit.virtual),
       ready: !!(known(a) && known(b)),
