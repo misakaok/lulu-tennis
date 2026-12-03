@@ -251,8 +251,8 @@ function clutchView(matches, key, name) {
   const pct = (w, t) => (t ? Math.round((w / t) * 100) + '%' : NONE);
   return {
     played: normal.length,
-    tb: { played: tbTot, win: tbWon, rate: pct(tbWon, tbTot), sub: tbTot ? `${tbWon}胜 ${tbTot - tbWon}负` : '暂无抢七' },
-    tight: { played: tightTot, win: tightWon, rate: pct(tightWon, tightTot), sub: tightTot ? `${tightWon}胜 ${tightTot - tightWon}负` : '暂无胶着盘' },
+    tb: { played: tbTot, win: tbWon, rate: pct(tbWon, tbTot), sub: tbTot ? `${tbWon} 胜 ${tbTot - tbWon} 负` : '暂无抢七' },
+    tight: { played: tightTot, win: tightWon, rate: pct(tightWon, tightTot), sub: tightTot ? `${tightWon} 胜 ${tightTot - tightWon} 负` : '暂无胶着盘' },
     comeback: { played: cbTot, win: cbWon, rate: pct(cbWon, cbTot), sub: cbTot ? `${cbWon}/${cbTot} 场逆转` : '暂无多盘落后' },
     single: { played: sTot, win: sWin, lose: sTot - sWin, rate: sTot ? Math.round((sWin / sTot) * 100) : 0 },
     double: { played: dTot, win: dWin, lose: dTot - dWin, rate: dTot ? Math.round((dWin / dTot) * 100) : 0 },
@@ -316,7 +316,6 @@ function styleView(matches, key, name, ratings, clutch, heatmap) {
   if (!unlocked) {
     return {
       unlocked: false, played, need: STYLE_MIN, left: STYLE_MIN - played,
-      pct: Math.round((played / STYLE_MIN) * 100),
       radarUri: radarSvgUri([50, 50, 50, 50, 50], false),
       axes: [
         { k: 'dom', l: '局分压制', v: 0 }, { k: 'cl', l: '关键分', v: 0 },
@@ -376,7 +375,7 @@ function styleView(matches, key, name, ratings, clutch, heatmap) {
     tags.push(top ? `${top.l}突出` : '全面发展');
   }
   return {
-    unlocked: true, played, need: STYLE_MIN, left: 0, pct: 100,
+    unlocked: true, played, need: STYLE_MIN, left: 0,
     radarUri: radarSvgUri(axes.map((a) => a.v), true),
     axes,
     tags: tags.slice(0, 3),
@@ -387,7 +386,7 @@ function styleView(matches, key, name, ratings, clutch, heatmap) {
 function relationsView(nemesis, prey, mate, profiles) {
   if (!nemesis && !prey && !mate) return null;
   const cell = (l, d, r) => (r
-    ? { l, d, name: r.name, initial: initialOf(r.name), color: colorOf(r.name), rec: `${r.win}胜 ${r.lose}负`, uid: profiles && profiles[r.key] ? r.key : '' }
+    ? { l, d, name: r.name, initial: initialOf(r.name), color: colorOf(r.name), rec: `${r.win} 胜 ${r.lose} 负`, uid: profiles && profiles[r.key] ? r.key : '' }
     : { l, d, none: true });
   return [cell('苦主', '输给 TA 最多', nemesis), cell('福星', '赢 TA 最多', prey), cell('最佳拍档', '搭档胜率最高', mate)];
 }
@@ -512,7 +511,7 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
     mostOpp: mostOpp && mostOpp.count >= 2 ? mostOpp : null,
     bestMate: bestMate ? { key: bestMate.key, name: bestMate.name, rate: bestMate.rate, played: bestMate.played } : null,
     tbRate: tb ? tb.rate : '',
-    tbSub: tb ? `${tb.win}胜${tb.lose}负` : '',
+    tbSub: tb ? `${tb.win} 胜 ${tb.lose} 负` : '',
     style,
     racket: rk,
     headline: played

@@ -58,7 +58,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
 .rk-row + .rk-row { border-top: 1rpx solid #EFEFF6; }
 .rk-row:last-child { padding-bottom: 0; }
 .rk-row.off { opacity: 0.62; }
-.rk-ico { width: 84rpx; height: 84rpx; border-radius: 18rpx; margin-right: 16rpx; background: #F5F5FC; flex: none; }
+.rk-ico { width: 84rpx; height: 84rpx; border-radius: 18rpx; margin-right: 16rpx; background: #F6F6FB; flex: none; }
 .rk-m { flex: 1; min-width: 0; margin-right: 12rpx; }
 .rk-t { display: flex; align-items: center; }
 .rk-no { padding: 2rpx 10rpx; border-radius: 8rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; margin-right: 8rpx; flex: none; }

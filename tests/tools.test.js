@@ -573,7 +573,7 @@ test('个人全部比赛页（pages/history）：活动/日常、单双打、胜
   assert.deepStrictEqual([p.data.totalCount, p.data.hasFilter, p.data.page], [7, false, 1]);
 });
 
-test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.js）：客观汇总年度战绩与装备，Canvas 2D 零报错绘制', () => {
+test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.js）：客观汇总年度战绩（战报页、战报图不显示年度装备），Canvas 2D 零报错绘制', () => {
   const Poster = require('../pkg-tools/utils/poster');
   const players = [
     { _openid: 'u1', uid: 'u1', name: '小雨', level: 3.5, shown: true },
@@ -617,10 +617,12 @@ test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.
   assert.ok(texts.some((t) => /LULU 网球/.test(t)));
   assert.ok(texts.some((t) => /2026 年度球场战报/.test(t)));
   assert.ok(texts.some((t) => /五维球风/.test(t)));
-  assert.ok(texts.some((t) => /¥120/.test(t)));
+  assert.ok(!texts.some((t) => /年度装备|¥120/.test(t)), '战报图不画年度装备（2026-12-03 用户要求）');
   assert.ok(!texts.some((t) => /用户画像|赛事/.test(t)));
   assert.strictEqual(draws.length, 0, '无真实头像时不调 drawImage，显示首字圆');
   assert.ok(texts.includes('小'), '无真实头像时绘制首字圆');
+  const rp = require('fs').readFileSync(require('path').join(__dirname, '..', 'pkg-tools/report/report.wxml'), 'utf8') + require('fs').readFileSync(require('path').join(__dirname, '..', 'pkg-tools/report/report.js'), 'utf8');
+  assert.ok(!/年度装备|yearlyStats|utils\/rackets/.test(rp.replace(/\/\/.*$/gm, '')), '战报页不读球拍、不显示年度装备');
 
   texts.length = 0;
   const fakeImg = { width: 400, height: 200 };
@@ -631,6 +633,64 @@ test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.
   // 页面合规：pages/report 仍禁用分享，无动态 <image src="{{...}}">，使用 canvas id="poster-cv"
   const rptXml = read('pkg-tools/report/report.wxml');
   assert.ok(/id="poster-cv"/.test(rptXml) && /生成战报图/.test(rptXml) && !/<image\b/.test(rptXml));
+  assert.ok(!/自动汇总|仅供球友参考|rad-note/.test(rptXml + read('pkg-tools/report/report.wxss')), '球风雷达下面不放得分来源说明（2026-12-03 用户要求删掉）');
+});
+
+test('年度战报图排版：没解锁球风不画「解锁」胶囊、头像名字等级整体下移；「待定级」用小号字；胜负写「3 胜 2 负」，常打对手不写交手场数；雷达分数和标签同一行', () => {
+  const Poster = require('../pkg-tools/utils/poster');
+  const drawn = [];
+  const noop = () => {};
+  const ctx = {
+    font: '', fillStyle: '', strokeStyle: '', textAlign: 'left', textBaseline: 'alphabetic', lineWidth: 1,
+    createLinearGradient: () => ({ addColorStop: noop }),
+    fillRect: noop, strokeRect: noop, clearRect: noop,
+    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, arcTo: noop,
+    fill: noop, stroke: noop, save: noop, restore: noop, clip: noop, setLineDash: noop,
+    measureText: (s) => ({ width: String(s || '').length * 16 }),
+    fillText: (s, x, y) => drawn.push({ t: String(s || ''), font: ctx.font, x, y }),
+    drawImage: noop,
+  };
+  const at = (t) => drawn.find((d) => d.t === t);
+  const base = { year: '2026', name: '小雨', initial: '小', color: '#A3A3CB', tier: '初级球员', rate: '100%', days: 1, gamesWon: 6, gamesLost: 3, bestStreak: 1, bestMonth: '11月 · 1 场' };
+
+  // 没解锁球风、还没比赛等级
+  Poster.paint(ctx, Object.assign({}, base, { level: '待定级', played: 1, win: 1, lose: 0, style: PV.styleView([], 'u1') }), '2026-12-03');
+  assert.ok(!drawn.some((d) => /解锁/.test(d.t)), '没解锁不画「正式完赛 N/5 场解锁球风」胶囊（下面五维球风卡写了已打几场）');
+  assert.ok(/\b44px/.test(at('待定级').font) && !/DIN/.test(at('待定级').font), '「待定级」是文字，用小号字（原来按字数判断，3 个字被画成大数字）');
+  assert.ok(at('1 胜 0 负'), '年度亮点的胜负带空格');
+  const lockedY = at('小雨').y;
+
+  // 解锁球风、有比赛等级、有常打对手
+  drawn.length = 0;
+  const axes = [['局分压制', 87], ['关键分', 64], ['硬仗韧性', 71], ['稳定发挥', 58], ['出勤活跃', 80]].map(([l, v]) => ({ l, v }));
+  Poster.paint(ctx, Object.assign({}, base, {
+    level: '2.5', played: 5, win: 3, lose: 2, tbRate: '50%', tbSub: '1 胜 1 负',
+    mostOpp: { key: 'u2', name: '阿哲', count: 5, win: 3, lose: 2 },
+    style: { unlocked: true, played: 5, need: 5, axes, tags: ['底线稳健'] },
+  }), '2026-12-03');
+  assert.ok(/\b104px/.test(at('2.5').font) && /DIN Alternate/.test(at('2.5').font), '数字等级用大号 DIN（和页面 .num 同一套）');
+  assert.ok(at('底线稳健'), '解锁后画球风标签');
+  assert.strictEqual(lockedY - at('小雨').y, 26, '没有标签那一行时头像、名字、等级下移 26，在页眉和球网之间居中');
+
+  // 整张铺淡紫硬地纹理（第一笔就是纹理，铺满 750×1220）；纹理没读到用品牌渐变兜底，不画图
+  const calls = [];
+  const ctx2 = Object.assign({}, ctx, { drawImage: (...args) => calls.push(args), fillText: noop });
+  Poster.paint(ctx2, Object.assign({}, base, { level: '2.5', style: PV.styleView([], 'u1') }), '2026-12-03', null, { width: 1000, height: 761 });
+  assert.strictEqual(calls.length, 1);
+  assert.deepStrictEqual(calls[0].slice(5), [0, 0, Poster.W, Poster.H], '纹理铺满整张图');
+  const src = read('pkg-tools/utils/poster.js');
+  assert.ok(/COURT_SRC = '\/images\/bg-card\.jpg'/.test(src) && /loadImage\(canvas, COURT_SRC\)/.test(src), '纹理用主包里的 bg-card.jpg，和头像一起加载');
+  assert.ok(/NET_SRC = '\/images\/bg-mine\.jpg'/.test(src) && /loadImage\(canvas, NET_SRC\)/.test(src), '头部球网用主包里的 bg-mine.jpg，和头像一起加载');
+  // 有球网图：先铺纹理再画球网，球网只画在头部（裁到网下沿）
+  const calls2 = [];
+  const ctx3 = Object.assign({}, ctx, { drawImage: (...args) => calls2.push(args), fillText: noop, rect: noop, clip: noop, save: noop, restore: noop });
+  Poster.paint(ctx3, Object.assign({}, base, { level: '2.5', style: PV.styleView([], 'u1') }), '2026-12-03', null, { width: 1000, height: 761 }, { width: 1000, height: 561 });
+  assert.strictEqual(calls2.length, 2);
+  assert.ok(Math.abs(calls2[1][6] + 0.8 * 500 - 312) < 1, '网带上沿落在 y=312');
+  assert.ok(!/fillStyle = '#FFFFFF';\s*ctx\.fill\(\)/.test(src), '不再画白色卡片（2026-12-03 用户嫌白底不好看）');
+  assert.strictEqual(drawn.filter((d) => d.t === '3 胜 2 负').length, 2, '年度亮点右上角和常打对手都写「3 胜 2 负」');
+  assert.ok(!drawn.some((d) => /交手|\d胜/.test(d.t)), '常打对手不写「交手 N 场」（格子放不下），胜负数字和字之间有空格');
+  assert.ok(Math.abs(at('87').y - at('局分压制').y) <= 2, '雷达分数写在标签同一行（写在下面会压到雷达尖、贴着卡片底边；DIN 数字往下对 1 像素）');
 });
 
 test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-poster）：支持单淘汰、循环＋淘汰（完整/精简）、四人轮换，Canvas 2D 零报错绘制与相册保存', async () => {

@@ -349,3 +349,12 @@ T.push({ name: '界面不写「只有你自己能看到」这类提示（2026-12
     assert.ok(!/只有(你)?自己(能)?看[得]?到|只有你能看到|仅(你|自己|本人)可见/.test(src), `${rel} 还有「只有自己能看到」之类的提示`);
   }
 } });
+
+T.push({ name: '胜负、涨跌不用红绿（2026-12-03）：胜黄绿、负淡紫灰、涨淡紫、跌淡砖红，样式里不再出现绿色 #2f8a52', fn() {
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxss') ? [path.join(d, e.name)] : []));
+  PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.wxss')]).forEach((f) => {
+    assert.ok(!/#2f8a52|#e7f6ec|#e9f6ee/i.test(fs.readFileSync(f, 'utf8')), path.relative(root, f));
+  });
+  const ph = fs.readFileSync(path.join(root, 'components/player-home/player-home.wxss'), 'utf8');
+  assert.ok(/\.mr-res\.w \{ background: #C9E33A; color: #2E3600; \}/.test(ph) && /\.mr-res\.l \{ background: #EFEFF6; color: #70708C; \}/.test(ph));
+} });

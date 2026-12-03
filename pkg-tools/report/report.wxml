@@ -23,7 +23,7 @@
           <text class="h-rad-t">五维球风</text>
           <text class="h-rad-s">{{view.style.unlocked ? '按 ' + view.style.played + ' 场完赛计算' : '已打 ' + view.style.played + ' / ' + view.style.need + ' 场'}}</text>
         </view>
-        <view class="rad-stage">
+        <view class="rad-stage {{view.style.unlocked ? '' : 'lock'}}">
           <view class="rad-svg" style="background-image:url('{{view.style.radarUri}}')"></view>
           <view class="rad-lbl p0"><text class="rl-k">{{view.style.axes[0].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 0 ? 'top' : ''}}">{{view.style.axes[0].v}}</text></view>
           <view class="rad-lbl p1"><text class="rl-k">{{view.style.axes[1].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 1 ? 'top' : ''}}">{{view.style.axes[1].v}}</text></view>
@@ -32,16 +32,11 @@
           <view class="rad-lbl p4"><text class="rl-k">{{view.style.axes[4].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 4 ? 'top' : ''}}">{{view.style.axes[4].v}}</text></view>
         </view>
 
-        <view wx:if="{{!view.style.unlocked}}" class="rad-lock">
-          <view class="rad-prog"><view class="rad-prog-in" style="width:{{view.style.pct}}%"></view></view>
-          <view class="rad-lock-t">再打 {{view.style.left}} 场正式比赛，自动解锁完整五维球风与网球标签</view>
+        <!-- 没解锁只看标题右边的「已打 N / 5 场」（2026-12-03 用户要求去掉「再打 N 场…自动解锁」提示，进度条跟着去掉）；
+             解锁后雷达下面只放球风标签，那句得分来源说明 2026-12-03 用户要求删掉 -->
+        <view wx:if="{{view.style.unlocked && view.style.tags.length}}" class="h-tags">
+          <text wx:for="{{view.style.tags}}" wx:key="*this" class="h-tag">{{item}}</text>
         </view>
-        <block wx:else>
-          <view wx:if="{{view.style.tags.length}}" class="h-tags">
-            <text wx:for="{{view.style.tags}}" wx:key="*this" class="h-tag">{{item}}</text>
-          </view>
-          <view class="rad-note">由得局率、关键盘、对强手表现与今年出勤自动汇总，仅供球友参考</view>
-        </block>
 
         <!-- 年度核心 4 项：同款烟熏冷紫毛玻璃数据条 -->
         <view wx:if="{{annual}}" class="h-stats">
@@ -49,9 +44,6 @@
           <view class="hs hs-bl"><text class="hs-n num hs-hi">{{annual.rate}}</text><text class="hs-l">年度胜率</text></view>
           <view class="hs hs-bl"><text class="hs-n num">{{annual.days}}</text><text class="hs-l">出勤天数</text></view>
           <view class="hs hs-bl"><text class="hs-n num">{{annual.bestStreak}}</text><text class="hs-l">最长连胜</text></view>
-        </view>
-        <view wx:if="{{annual && annual.racket}}" class="h-rk">
-          年度装备 · 穿线 {{annual.racket.yearStrings}} 次 · 打球 {{annual.racket.yearPlayHours}} · 养护 {{annual.racket.spendText}}
         </view>
       </view>
     </view>

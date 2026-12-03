@@ -31,7 +31,7 @@
 .res-sc { width: 100rpx; text-align: center; font-size: 34rpx; font-weight: 700; color: #C5C5DA; }
 .head-row .res-sc { font-size: 22rpx; font-weight: 400; color: #70708C; }
 .res-sc.hi { color: #4F4F7D; }
-.tb { font-size: 20rpx; vertical-align: super; margin-left: 2rpx; }
+.tb { font-size: 20rpx; vertical-align: super; margin-left: 2rpx; } /* 抢七小分上标，例外 */
 
 .result { margin-top: 20rpx; padding: 18rpx; border-radius: 16rpx; background: #F6F6FB; color: #70708C; font-size: 26rpx; text-align: center; }
 .result:empty { display: none; }
@@ -80,7 +80,7 @@
 .pre-fm.r { justify-content: flex-end; }
 .pre-dot {
   width: 26rpx; height: 26rpx; line-height: 26rpx; text-align: center; border-radius: 8rpx;
-  font-size: 18rpx; font-weight: 600; margin-right: 4rpx;
+  font-size: 18rpx; font-weight: 600; margin-right: 4rpx; /* 近况小方块里的字，格子只有 26rpx，例外 */
 }
 .pre-fm.r .pre-dot { margin: 0 0 0 4rpx; }
 .pre-dot.w { background: #E9F6C4; color: #425B00; }

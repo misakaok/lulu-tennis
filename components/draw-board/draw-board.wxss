@@ -39,7 +39,7 @@
 .col.dbl { width: 344rpx; }
 .col:last-child { margin-right: 6rpx; }
 /* 栏头只写淡色小字（上面已经有轮次胶囊，2026-12-03 去掉底色块，不再像第二排胶囊） */
-.col-title { text-align: center; font-size: 22rpx; font-weight: 600; color: #8C8CA8; letter-spacing: 1rpx; padding: 4rpx 0; margin-bottom: 10rpx; }
+.col-title { text-align: center; font-size: 22rpx; font-weight: 600; color: #70708C; letter-spacing: 1rpx; padding: 4rpx 0; margin-bottom: 10rpx; }
 .col-body { display: flex; flex-direction: column; }
 .cell { flex: 1; display: flex; align-items: center; position: relative; }
 
@@ -73,7 +73,7 @@
   width: 34rpx; height: 34rpx; border-radius: 50%; flex: none; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center; font-size: 16rpx; font-weight: 700; color: #2E2E4A; /* 头像里的首字，圆只有 34rpx，例外 */
 }
-.pl-av.sm { width: 28rpx; height: 28rpx; font-size: 14rpx; }
+.pl-av.sm { width: 28rpx; height: 28rpx; font-size: 14rpx; } /* 双打两人叠放的小头像首字，例外 */
 .pl-av.ov { margin-left: -8rpx; border: 2rpx solid #fff; }
 
 /* 轻量化编号标：弱化色块重量，视觉优先给名字和比分（对阵树格子窄，字号例外用 18rpx） */
@@ -96,7 +96,7 @@
 }
 .gm-c + .gm-c { margin-left: 6rpx; }
 .gm-c.w { color: #2E2E4A; font-weight: 700; background: #E9E9F4; }
-.gm-tb { font-size: 16rpx; font-weight: 600; vertical-align: super; margin-left: 1rpx; color: inherit; opacity: 0.85; }
+.gm-tb { font-size: 16rpx; font-weight: 600; vertical-align: super; margin-left: 1rpx; color: inherit; opacity: 0.85; } /* 抢七小分上标，例外 */
 
 /* 对阵树连线：已决出胜者与进入下一轮的一侧微微加深 */
 .link { position: absolute; right: -18rpx; width: 18rpx; border-right: 2rpx solid #DCDCEA; box-sizing: border-box; }
@@ -144,7 +144,7 @@
   width: 38rpx; height: 38rpx; border-radius: 50%; flex: none; box-sizing: border-box;
   display: flex; align-items: center; justify-content: center; font-size: 18rpx; font-weight: 700; color: #2E2E4A; /* 头像里的首字，例外 */
 }
-.t-av.sm { width: 32rpx; height: 32rpx; font-size: 15rpx; }
+.t-av.sm { width: 32rpx; height: 32rpx; font-size: 15rpx; } /* 双打两人叠放的小头像首字，例外 */
 .t-av.ov { margin-left: -10rpx; border: 2rpx solid #fff; }
 .t-c { width: 52rpx; flex: none; text-align: center; color: #5C5C76; font-size: 26rpx; }
 .t-c.w { width: 90rpx; }
@@ -163,8 +163,8 @@
 
 .stage-title { font-size: 32rpx; font-weight: 700; color: #2E2E4A; margin: 10rpx 0 16rpx; } /* 左边和下面的卡片、轮次胶囊对齐 */
 .stage-sub { font-size: 24rpx; color: #70708C; font-weight: 400; margin-left: 12rpx; }
-.otag { flex: none; margin-left: 6rpx; font-size: 20rpx; color: #b7791f; background: #fff8e6; border-radius: 6rpx; padding: 0 6rpx; }
-.otag.w { color: #2f8a52; background: #e7f6ec; }
-.wd-tag { flex: none; margin-left: 8rpx; font-size: 20rpx; color: #b34d4d; background: #f6eeee; border-radius: 6rpx; padding: 0 6rpx; }
+.otag { flex: none; margin-left: 6rpx; font-size: 20rpx; color: #b7791f; background: #fff8e6; border-radius: 6rpx; padding: 0 6rpx; } /* 对阵树格子里的小标签，例外 20rpx */
+.otag.w { color: #2E3600; background: #C9E33A; } /* 弃权胜 / 对手退赛：正向状态用黄绿 */
+.wd-tag { flex: none; margin-left: 8rpx; font-size: 20rpx; color: #b34d4d; background: #f6eeee; border-radius: 6rpx; padding: 0 6rpx; } /* 积分表名字旁的小标签，例外 20rpx */
 .tap-on { transform: scale(0.975); opacity: 0.88; }
 .tap-row-on { opacity: 0.55; transition: opacity 0.12s ease-out; }

@@ -10,7 +10,7 @@
 .cm-hint { margin: -4rpx 4rpx 20rpx; font-size: 22rpx; line-height: 1.5; color: #70708C; }
 .cm-err { font-size: 26rpx; color: #70708C; text-align: center; }
 .cm-row { padding: 22rpx 0; }
-.cm-row + .cm-row { border-top: 1rpx solid #EEEEF5; }
+.cm-row + .cm-row { border-top: 1rpx solid #EFEFF6; }
 .cm-row:first-child { padding-top: 0; }
 .cm-row:last-child { padding-bottom: 0; }
 .cm-top { display: flex; align-items: center; }

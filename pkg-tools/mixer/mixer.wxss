@@ -153,7 +153,7 @@
 
 .sc-in {
   flex: none; width: 100rpx; height: 74rpx; border-radius: 18rpx;
-  background: #F3F3FA; border: 2rpx solid #DCDCEA;
+  background: #F6F6FB; border: 2rpx solid #DCDCEA;
   text-align: center; font-size: 38rpx; font-weight: 700; color: #2E2E4A;
   box-sizing: border-box;
 }
@@ -251,6 +251,6 @@
 .hl-sd.r { text-align: right; }
 .hl-sd.win { font-weight: 700; color: #2E2E4A; }
 .hl-sc { flex: none; margin: 0 12rpx; font-size: 24rpx; font-weight: 600; color: #4F4F7D; }
-.hl-tb { margin-left: 4rpx; font-size: 18rpx; color: #6B5200; }
+.hl-tb { margin-left: 4rpx; font-size: 18rpx; color: #6B5200; } /* 抢七小分上标，例外 */
 
 .ld-end { margin-top: 4rpx; }

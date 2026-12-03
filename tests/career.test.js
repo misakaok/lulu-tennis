@@ -162,7 +162,7 @@ test('苦主 / 福星 / 最佳拍档：苦主负多于胜，福星胜多于负�
   assert.strictEqual(one.prey.name, 'B');
   const v = PV.playerView({ ua: { name: 'A' }, ub: { name: 'B' } }, [{ name: 'A', uid: 'ua' }, { name: 'B', uid: 'ub' }], ms, 'ua');
   assert.deepStrictEqual(v.relations.map((x) => [x.l, x.none ? '' : x.name, x.rec || '', x.uid || '']),
-    [['苦主', 'B', '1胜 2负', 'ub'], ['福星', 'C', '3胜 1负', ''], ['最佳拍档', '', '', '']]);
+    [['苦主', 'B', '1 胜 2 负', 'ub'], ['福星', 'C', '3 胜 1 负', ''], ['最佳拍档', '', '', '']]);
   assert.strictEqual(PV.relationsView(null, null, null, {}), null);
 });
 

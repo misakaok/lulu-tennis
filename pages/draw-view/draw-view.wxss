@@ -84,7 +84,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .sch-gm { min-width: 46rpx; height: 44rpx; line-height: 44rpx; text-align: center; border-radius: 10rpx; font-size: 28rpx; font-weight: 600; color: #A5A5BA; background: #F6F6FB; padding: 0 6rpx; box-sizing: border-box; }
 .sch-gm + .sch-gm { margin-left: 8rpx; }
 .sch-gm.w { color: #2E2E4A; font-weight: 700; background: #E9E9F4; }
-.sch-tb { font-size: 18rpx; font-weight: 600; vertical-align: super; margin-left: 1rpx; color: inherit; opacity: 0.85; }
+.sch-tb { font-size: 18rpx; font-weight: 600; vertical-align: super; margin-left: 1rpx; color: inherit; opacity: 0.85; } /* 抢七小分上标，例外 */
 .sch-win { flex: none; margin-left: 10rpx; font-size: 22rpx; color: #2E3600; background: #C9E33A; border-radius: 12rpx; padding: 2rpx 12rpx; font-weight: 600; }
 .sch-win.dot-only { width: 12rpx; height: 12rpx; padding: 0; border-radius: 50%; }
 .sch-win.dot-only.off { background: transparent; }

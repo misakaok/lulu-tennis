@@ -39,7 +39,7 @@
 .hset-v { margin-top: 4rpx; font-size: 34rpx; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
 .hset-v .on { font-weight: 700; color: #fff; }
 .hset-c { margin: 0 8rpx; opacity: 0.6; }
-.tb { font-size: 20rpx; vertical-align: super; }
+.tb { font-size: 20rpx; vertical-align: super; } /* 抢七小分上标，例外 */
 
 /* 比分修改记录（时间线） */
 .chg { position: relative; display: flex; padding-bottom: 26rpx; }

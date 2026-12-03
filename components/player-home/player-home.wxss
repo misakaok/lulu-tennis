@@ -86,12 +86,13 @@
 .mr-pt { font-size: 22rpx; color: #70708C; font-weight: 400; }
 .mr-r { flex: none; display: flex; align-items: center; margin-left: 16rpx; }
 .mr-res { height: 40rpx; line-height: 40rpx; min-width: 56rpx; box-sizing: border-box; text-align: center; font-size: 22rpx; font-weight: 600; border-radius: 10rpx; padding: 0 10rpx; white-space: nowrap; }
-.mr-res.w { background: #e7f6ec; color: #2f8a52; }
-.mr-res.l { background: #f6eeee; color: #b34d4d; }
+/* 胜黄绿、负淡紫灰（和比赛详情一致；红色只给危险操作，2026-12-03） */
+.mr-res.w { background: #C9E33A; color: #2E3600; }
+.mr-res.l { background: #EFEFF6; color: #70708C; }
 /* 胜负、比分、涨跌三列对齐：标签宽度、比分最小宽度由 PV.rowCols 按这一屏算好写在行内样式里，比分靠左，涨跌固定宽度（没有涨跌也占位） */
 .mr-sc { margin-left: 12rpx; font-size: 26rpx; line-height: 40rpx; color: #4F4F7D; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mr-d { width: 28rpx; margin-left: 6rpx; text-align: center; font-size: 24rpx; line-height: 40rpx; color: #70708C; font-weight: 600; }
-.mr-d.up { color: #2f8a52; }
+.mr-d.up { color: #6E6EA3; } /* 涨淡紫、跌淡砖红，不用红绿 */
 .mr-d.down { color: #b34d4d; }
 .mr-res.wo { background: #fff8e6; color: #b7791f; }
 

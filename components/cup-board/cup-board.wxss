@@ -5,7 +5,7 @@
 .cup-adm { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; padding: 18rpx 24rpx; border-radius: 20rpx; background: #fff; }
 .cup-adm-t { font-size: 26rpx; font-weight: 700; color: #2E2E4A; }
 .cup-adm-tag { margin-left: 10rpx; }
-.cup-hide { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; padding: 16rpx 24rpx; border-radius: 20rpx; background: #F3F3FA; font-size: 24rpx; color: #5C5C76; }
+.cup-hide { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; padding: 16rpx 24rpx; border-radius: 20rpx; background: #F6F6FB; font-size: 24rpx; color: #5C5C76; }
 .cup-hide-b { color: #6E6EA3; font-weight: 700; }
 
 .cup-r + .cup-r { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间（见 tests/review-surface.test.js） */

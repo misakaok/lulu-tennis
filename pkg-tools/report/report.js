@@ -3,7 +3,6 @@
 const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
-const K = require('../../utils/racket');
 const Poster = require('../utils/poster');
 const Mask = require('../utils/mask');
 const P = require('../../utils/photo');
@@ -27,20 +26,9 @@ Page({
     this.uid = decodeURIComponent((options && options.uid) || '') || myCached;
     this.myId = myCached;
     if (!this.uid) { this.setData({ loading: false }); return; }
-    this.rkStats = this.readCachedRacketStats();
     // 先用本机缓存画出来，再读云端共享数据更正
     this.render(db.cachedProfiles(), db.cachedPlayersFull(), db.cachedMatches());
     this.load();
-  },
-
-  readCachedRacketStats() {
-    if (!this.myId || this.myId !== this.uid) return null;
-    try {
-      const API = require('../../utils/rackets');
-      const c = API.cachedList && API.cachedList();
-      if (!c) return null;
-      return K.yearlyStats(c.rackets, c.logs, todayStr());
-    } catch (e) { return null; }
   },
 
   async load() {
@@ -50,17 +38,6 @@ Page({
       ]);
       this.myId = myId || this.myId || '';
       this.freshProfiles = db.profilesOf(players) || {}; // 这次云端的最新资料（战报图的拍档、对手只认它）
-      if (this.myId && this.myId === this.uid) {
-        try {
-          const API = require('../../utils/rackets');
-          if (API.load) {
-            const rk = await API.load().catch(() => null);
-            if (rk) this.rkStats = K.yearlyStats(rk.rackets, rk.logs, todayStr());
-          }
-        } catch (e) {}
-      } else {
-        this.rkStats = null;
-      }
       this.render(db.profilesOf(players), players, matches);
     } catch (e) { console.error(e); }
     if (this.data.loading) this.setData({ loading: false });
@@ -72,12 +49,12 @@ Page({
     if (!v.profile) return;
     const isSelf = !!this.myId && this.myId === this.uid;
     const year = (v.heatmap && v.heatmap.year) || String(new Date().getFullYear());
-    const annual = PV.annualView(v, matches, this.uid, v.profile.name, year, isSelf ? this.rkStats : null);
+    const annual = PV.annualView(v, matches, this.uid, v.profile.name, year, null); // 不带年度装备（2026-12-03 用户要求：战报页和战报图都不显示）
     this.annual = annual; // 完整年度摘要留给本机 Canvas 海报使用
     // 视图层只传 WXML 展示所需的精简字段，避免把 annual.style（重复雷达 SVG）再传一遍
     const annualShown = annual ? {
       year: annual.year, played: annual.played, rate: annual.rate,
-      days: annual.days, bestStreak: annual.bestStreak, racket: annual.racket,
+      days: annual.days, bestStreak: annual.bestStreak,
     } : null;
     let topAxisIdx = -1;
     if (v.style && v.style.unlocked && v.style.axes && v.style.axes.length) {

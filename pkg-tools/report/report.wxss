@@ -56,22 +56,24 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .h-rad-t { font-size: 26rpx; font-weight: 700; color: #fff; letter-spacing: 0.5rpx; }
 .h-rad-s { font-size: 22rpx; color: rgba(255, 255, 255, 0.80); font-weight: 600; }
 
-.rad-stage { position: relative; height: 356rpx; margin: 4rpx 0 4rpx; }
-.rad-svg { position: absolute; left: 50%; top: 50%; width: 280rpx; height: 280rpx; margin: -136rpx 0 0 -140rpx; background-size: 100% 100%; background-repeat: no-repeat; }
+/* 雷达 320rpx，标签贴着图形放（2026-12-03：原来 280rpx，标签和图形之间空着一圈）。
+   解锁后标签下面多一行分数，没解锁（.lock）时没有，所以两种状态高度不同；上下标签离顶点都约 12rpx。
+   区域宽 638rpx（页面 750 - 两边 28 - 卡片两边 28），左右标签按这个宽度贴着左右两个顶点 */
+.rad-stage { position: relative; height: 388rpx; margin: 4rpx 0 4rpx; }
+.rad-stage.lock { height: 324rpx; }
+.rad-svg { position: absolute; left: 50%; top: 38rpx; width: 320rpx; height: 320rpx; margin-left: -160rpx; background-size: 100% 100%; background-repeat: no-repeat; }
+.rad-stage.lock .rad-svg { top: 7rpx; }
 .rad-lbl { position: absolute; display: flex; flex-direction: column; align-items: center; width: 124rpx; }
 .rl-k { font-size: 22rpx; font-weight: 600; color: rgba(255, 255, 255, 0.90); white-space: nowrap; }
 .rl-v { font-size: 26rpx; font-weight: 700; color: #fff; line-height: 1.1; margin-top: 2rpx; }
 .rl-v.top { color: #D9F252; }
 .rad-lbl.p0 { left: 50%; top: 4rpx; transform: translateX(-50%); }
-.rad-lbl.p1 { right: 52rpx; top: 124rpx; }
+.rad-lbl.p1 { left: 466rpx; top: 136rpx; align-items: flex-start; } /* 左边缘离右顶点约 25rpx */
 .rad-lbl.p2 { right: 138rpx; bottom: 4rpx; }
 .rad-lbl.p3 { left: 138rpx; bottom: 4rpx; }
-.rad-lbl.p4 { left: 52rpx; top: 124rpx; }
+.rad-lbl.p4 { right: 466rpx; top: 136rpx; align-items: flex-end; } /* 右边缘离左顶点约 25rpx */
+.rad-stage.lock .rad-lbl.p1, .rad-stage.lock .rad-lbl.p4 { top: 120rpx; } /* 没有分数：标签和左右顶点齐平 */
 
-.rad-lock { margin-top: 8rpx; }
-.rad-prog { height: 10rpx; border-radius: 5rpx; background: rgba(56, 54, 108, 0.22); overflow: hidden; }
-.rad-prog-in { height: 100%; border-radius: 5rpx; background: linear-gradient(90deg, #E2F57A, #C9E33A); }
-.rad-lock-t { margin-top: 10rpx; text-align: center; font-size: 22rpx; color: rgba(255, 255, 255, 0.86); }
 
 .h-tags { display: flex; flex-wrap: wrap; justify-content: center; margin: 10rpx -6rpx 0; }
 .h-tag {
@@ -79,7 +81,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
   font-size: 22rpx; font-weight: 600; background: #C9E33A; color: #2E3600;
   box-shadow: 0 4rpx 12rpx rgba(48, 46, 96, 0.16);
 }
-.rad-note { margin-top: 8rpx; text-align: center; font-size: 22rpx; color: rgba(255, 255, 255, 0.72); }
 
 /* 紫卡底栏：烟熏冷紫毛玻璃 4 格数据条（与球员卡 .pc-stats / 战绩页 .ms 同款） */
 .h-stats {
@@ -95,10 +96,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .hs-n { font-size: 36rpx; font-weight: 700; line-height: 1.15; color: #fff; }
 .hs-n.hs-hi { color: #E2F86A; }
 .hs-l { margin-top: 4rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.86); }
-.h-rk {
-  margin-top: 12rpx; padding: 8rpx 16rpx; border-radius: 14rpx; text-align: center;
-  background: rgba(56, 54, 108, 0.14); font-size: 22rpx; font-weight: 600; color: rgba(255, 255, 255, 0.90);
-}
 
 /* 下方紧凑数据卡 */
 .card.compact { padding: 24rpx 26rpx 22rpx; margin-bottom: 20rpx; border-radius: 32rpx; }
@@ -128,15 +125,17 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .tr-dot.down { background: #DDA9A9; margin-left: 18rpx; }
 .tr-sep { margin: 0 10rpx; }
 
-/* 年度打球黄绿热力图（收紧单元尺寸与留白） */
+/* 年度打球黄绿热力图（收紧单元尺寸与留白）；刻度字 20rpx 是例外：格子一行只有 22rpx（原来 17rpx，户外看不清，2026-12-03 放大） */
 .hm-wrap { display: flex; align-items: flex-start; margin-top: 4rpx; }
 .hm-days { flex: none; width: 28rpx; margin-right: 6rpx; }
 .hm-dm { height: 24rpx; }
-.hm-dl { height: 18rpx; line-height: 18rpx; margin-top: 4rpx; font-size: 17rpx; color: #A5A5BA; }
+.hm-dl { height: 18rpx; line-height: 18rpx; margin-top: 4rpx; font-size: 20rpx; color: #A5A5BA; }
 .hm-scroll { flex: 1; min-width: 0; white-space: nowrap; }
-.hm-grid { display: inline-flex; vertical-align: top; padding-right: 10rpx; } /* 顶对齐：按基线排时格子整体下沉，左边「一 三 五 日」对不上行 */
+/* 右边留白 12rpx 不是随便定的：热力图可见宽度 606rpx（卡片内容 640 - 左边星期 34），滚到最右端时 606 - 12 正好是 27 列（每列 22rpx），
+   左边缘落在格子边上；原来 10rpx 会在左边露出 2rpx 的半截格子（2026-12-03） */
+.hm-grid { display: inline-flex; vertical-align: top; padding-right: 12rpx; } /* 顶对齐：按基线排时格子整体下沉，左边「一 三 五 日」对不上行 */
 .hm-col { display: flex; flex-direction: column; width: 18rpx; margin-right: 4rpx; }
-.hm-m { height: 24rpx; line-height: 24rpx; font-size: 17rpx; color: #70708C; overflow: visible; white-space: nowrap; }
+.hm-m { height: 24rpx; line-height: 24rpx; font-size: 20rpx; color: #70708C; overflow: visible; white-space: nowrap; }
 .hm-c { width: 18rpx; height: 18rpx; margin-top: 4rpx; border-radius: 4rpx; background: #EFEFF6; }
 .hm-c.hm-lv-1 { background: transparent; }
 .hm-c.hm-fut { background: #F6F6FB; opacity: 0.55; }
@@ -148,7 +147,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .hm-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12rpx; }
 .hm-info { flex: 1; min-width: 0; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 12rpx; }
 .hm-leg { flex: none; display: flex; align-items: center; }
-.hm-lt { font-size: 18rpx; color: #A5A5BA; margin: 0 4rpx; }
+.hm-lt { font-size: 20rpx; color: #A5A5BA; margin: 0 4rpx; }
 .hm-lc { width: 14rpx; height: 14rpx; border-radius: 3rpx; margin: 0 2rpx; }
 
 /* 关键分统计（有数据时三栏，全暂无时折叠成单行轻提示并突出单双打胜率条） */
