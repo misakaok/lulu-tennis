@@ -423,7 +423,7 @@ test('活动详情的性别角标（场次列表、积分榜 / 对阵表）：�
   const obs = comp.observers['draw, matches, me, genders'];
   obs.call(board, draw, [], '小明', v.data.genders);
   assert.deepStrictEqual(avs(), want, '对阵表用页面传进来的，不读本机存储');
-  // 没传 genders：按本机球员资料找（读不到就没有角标，这就是 1.5.3 的问题；读得到照常）
+  // 没传 genders：按本机球员资料找（读不到就没有角标，这就是修之前的问题；读得到照常）
   obs.call(board, draw, [], '小明', null);
   assert.deepStrictEqual(avs(), { 小明: '', 阿杰: '', 小周: '', 小林: '' }, '没传、本机读不到：没有角标');
   stored = cloudPlayers;
