@@ -34,8 +34,9 @@ function toView(d, matches, myId, signed, now) {
     champion = p.champion;
     finished = ended || (!!champion && !p.thirdPending) || (p.total > 0 && p.done === p.total);
     early = ended && !champion && p.done < p.total;
-    // 卡片底部的细进度条：已完成场数 / 总场数（没有场次、已出冠军、已提前结束的不画）
-    if (!champion && !ended && p.total > 0) { progressPct = Math.round((p.done / p.total) * 100); progressShort = p.done + '/' + p.total + ' 场'; }
+    // 卡片底部的细进度条：已完成场数 / 总场数（没有场次、已出冠军、已提前结束的不画；
+    //   「未开始」也不画：一场没录，空槽和「0/N 场」跟右上角的「未开始」重复，到点或录了第一场变成进行中再出现，2026-12-03 用户要求）
+    if (!champion && !ended && !upcoming && p.total > 0) { progressPct = Math.round((p.done / p.total) * 100); progressShort = p.done + '/' + p.total + ' 场'; }
   }
   const role = roleOf(d, myId, signed);
   // 我和活动的关系（状态另外显示在右上角，这里不再重复「已结束」）

@@ -25,17 +25,18 @@
 .add { margin-top: 28rpx; }
 .wk-hd .wk-t { margin-bottom: 0; font-size: 32rpx; font-weight: 700; } /* 卡片标题 */
 
-.tr-item { display: flex; align-items: center; padding: 14rpx 0; }
+/* 最近打卡的行和成长档案的私人记录列表（.gr）同一套：日期 24rpx、标签是淡色文字不套框 */
+.tr-item { display: flex; align-items: center; padding: 18rpx 0; }
 .tr-item + .tr-item { border-top: 1rpx solid #EFEFF6; }
 .tr-item:last-child { padding-bottom: 0; }
-.tri-d { width: 84rpx; flex: none; font-size: 22rpx; font-weight: 600; color: #70708C; }
-.tri-m { flex: 1; min-width: 0; margin-right: 10rpx; }
+.tri-d { width: 92rpx; flex: none; font-size: 24rpx; font-weight: 600; color: #70708C; }
+.tri-m { flex: 1; min-width: 0; margin-right: 12rpx; }
 .tri-t { display: flex; align-items: baseline; }
-.tri-n { font-size: 24rpx; font-weight: 600; color: #2E2E4A; }
-.tri-min { margin-left: 10rpx; font-size: 22rpx; color: #6E6EA3; font-weight: 600; }
-.tri-tags { display: flex; flex-wrap: wrap; margin-top: 4rpx; }
-.tri-tag { margin-right: 8rpx; padding: 1rpx 10rpx; border-radius: 8rpx; font-size: 22rpx; color: #70708C; background: #F6F6FB; }
-.tri-st { flex: none; font-size: 22rpx; color: #B8A228; letter-spacing: 1rpx; }
+.tri-n { font-size: 28rpx; font-weight: 600; color: #2E2E4A; }
+.tri-min { margin-left: 12rpx; font-size: 24rpx; color: #6E6EA3; font-weight: 600; }
+.tri-tags { display: flex; flex-wrap: wrap; margin-top: 6rpx; }
+.tri-tag { font-size: 22rpx; color: #70708C; margin-right: 12rpx; }
+.tri-st { flex: none; font-size: 22rpx; color: #6E6EA3; letter-spacing: 1rpx; }
 
 
 /* 底部点选弹层 */

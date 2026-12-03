@@ -173,10 +173,11 @@ test('成长档案第一次打开：正式战绩摘要用这次从云端拿到�
   p.onLoad();
   await p.load();
   assert.ok(!c.storage.cache_profiles && !c.storage.cache_matches_all, '本机缓存还没写完');
-  assert.ok(p.data.official, '正式战绩摘要不因本机缓存没落盘而缺失');
-  assert.deepStrictEqual([p.data.official.played, p.data.official.win, p.data.official.lose, p.data.official.rate], [6, 4, 2, '67%']);
-  assert.strictEqual(p.data.official.single, '6 场 · 胜率 67%');
-  assert.strictEqual(p.data.official.double, '0 场 · 胜率 —');
+  assert.ok(p.official, '正式战绩摘要不因本机缓存没落盘而缺失（只给赛季目标用，存在页面实例上、不进 setData）');
+  assert.ok(!('official' in p.data));
+  assert.deepStrictEqual([p.official.played, p.official.win, p.official.lose, p.official.rate], [6, 4, 2, '67%']);
+  assert.strictEqual(p.official.single, '6 场 · 胜率 67%');
+  assert.strictEqual(p.official.double, '0 场 · 胜率 —');
   assert.strictEqual(p.data.loading, false);
   // 这两页只读共享数据，不改动它
   const [players, matches] = await Promise.all([c.db.playersShared(), c.db.matchesShared()]);

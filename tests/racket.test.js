@@ -528,7 +528,10 @@ test('球拍页顶部卡片：一支球拍都没有时不显示底部那行（�
   assert.ok(!/clearAll|清除全部球拍|danger-zone/.test(xml + css), '球拍列表页不放清除全部按钮，在每支球拍详情里按拍删除');
   assert.ok(/class="rk-n num"/.test(xml), '穿线和维护次数用记分牌窄体数字');
   assert.ok(!/class="card rk [^"]*"[^>]*hover-class="tap-on"/.test(xml), '球拍卡片点击直接进详情，不做缩放抖动');
-  assert.ok(/\.page::before \{[^}]*#A3A3CB 0%/.test(css) && /rgba\(56, 54, 108, 0\.16\)/.test(css), '顶部柔紫幕与烟熏冷紫毛玻璃底条');
+  assert.ok(/\.page::before \{[^}]*#A3A3CB 0%/.test(css), '顶部柔紫幕');
+  const foot = css.match(/\.hero-foot \{[^}]*\}/)[0];
+  assert.ok(/border-top: 1rpx solid/.test(foot) && !/backdrop-filter|background|border-radius/.test(foot), '紫色头卡底部那行用细分隔线，不套半透明框（2026-12-03）');
+  assert.ok(/<text wx:if="\{\{item\.status\}\}" class="ui-tag">/.test(xml) && !/'solid'/.test(xml), '「在用」不标，备用 / 已退役用普通小标签');
   assert.ok(/\.ball-add \.ball-btn \{[^}]*rk-idle-ball/.test(css) && /\.ball-add \.ball-sh \{[^}]*rk-idle-sh/.test(css) && /\.ball-add \.ball-rk \{[^}]*rk-idle-rk/.test(css), '右下角 LULU 挂件持续颠球且球影、LULU 同步微动');
   assert.ok(/class="card eq-card"/.test(xml) && /装备统计/.test(xml), '球拍列表页展示装备年度花费与换线统计卡');
 });
@@ -567,18 +570,19 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
   const clock = require('./fake-clock')();
   await clock.run(async () => {
     const nav = [];
+    const pageWx = { navigateTo: (o) => nav.push(o.url), hideShareMenu() {} };
     const file = path.join(__dirname, '..', 'pages/racket/racket.js');
     let def;
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
       require: (id) => (id === '../../utils/rackets' ? { cachedList: () => null } : createRequire(file)(id)),
-      wx: { navigateTo: (o) => nav.push(o.url), hideShareMenu() {} },
+      wx: pageWx,
       Page: (d) => { def = d; }, setTimeout, clearTimeout, console,
     });
     const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } });
     // 悬浮颠球挂件：滑动时半隐贴边（只触发一次 setData），停滑 420ms 后滑回，无球拍时不触发
     let scrollSets = 0;
     const origSet = p.setData.bind(p);
-    p.setData = (o) => { if ('scrolling' in o) scrollSets++; origSet(o); };
+    p.setData = (o, cb) => { if ('scrolling' in o) scrollSets++; origSet(o); if (cb) cb(); }; // 和真机一样执行回调
     p.onPageScroll();
     assert.strictEqual(p.data.scrolling, false, '无球拍时不贴边');
     p.data.cards = [{ id: 'r1' }];
@@ -590,6 +594,12 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
     p.onPageScroll();
     p.add();
     assert.deepStrictEqual([p.data.scrolling, nav], [false, ['/pkg-tools/racket-edit/racket-edit']], '点击直接进添加页，不抖动');
+    // 「在用」不标；还没记过任何东西时只有第一张卡教一句怎么记（2026-12-03）
+    const rk = { id: 'r1', no: 1, brand: 'wilson', model: 'Clash', status: 'active' };
+    p.show({ rackets: [rk, Object.assign({}, rk, { id: 'r2', no: 2, status: 'spare' })], logs: [] });
+    assert.deepStrictEqual(p.data.cards.map((c) => [c.status, c.last]), [['', '点击记录穿线、换手胶或打球时长 ›'], ['备用', '还没有穿线记录']]);
+    p.show({ rackets: [rk], logs: [{ id: 'l1', racketId: 'r1', kind: 'play', date: '2026-11-01', minutes: 60 }] });
+    assert.strictEqual(p.data.cards[0].last, '还没有穿线记录', '记过别的（会用了）就不再教');
     // 切走 Tab 暂停循环动画，切回恢复
     p.onHide();
     assert.strictEqual(p.data.paused, true, 'onHide 暂停后台无限循环动画');

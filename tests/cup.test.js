@@ -830,7 +830,7 @@ test('我的积分：没开公开展示也能看到自己的总分和明细；�
   me.openCup();
   assert.strictEqual(nav.pop(), '/pkg-manage/cup-mine/cup-mine?year=2025&which=single', '今年没有：打开最近一站那一年');
   const wxml = read('pages/me/me.wxml');
-  assert.ok(!/今年暂无积分/.test(wxml) && /单打积分/.test(wxml) && /双打积分/.test(wxml));
+  assert.ok(!/今年暂无积分/.test(wxml) && /单打 \{\{cup\.single\}\}/.test(wxml) && /双打 \{\{cup\.double\}\}/.test(wxml)); // 12-03 改成小格：「单打 N · 双打 N」
 });
 
 test('我的积分：页面只读 cupList、不能分享、只在「我的」进入；没有自由文字', () => {

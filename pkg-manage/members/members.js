@@ -1,6 +1,6 @@
 // 成员管理（仅管理员；管理员身份由云函数环境变量 ADMIN_OPENIDS 决定，云函数逐个操作校验）
 //   待审核：批准 / 拒绝（填原因）   成员：移除（填原因，立即生效，不删历史记录）
-//   历史球友：升级前设置过资料的账号，管理员确认后再导入   邀请：生成一次性邀请链接
+//   邀请：生成一次性邀请链接（「历史球友」导入 2026-12-03 删掉了；以前导入的成员仍标「历史球友导入」）
 //   运营统计：活动时段/水平成局率、成员近 30/90 天活跃出勤、年度结构化报表与 CSV 一键复制
 const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
@@ -13,7 +13,9 @@ const Ops = require('../utils/ops');
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
-const MAIN_TABS = ['pending', 'active', 'import', 'invite', 'ops'];
+const MAIN_TABS = ['pending', 'active', 'invite', 'ops']; // 「历史球友」分页 2026-12-03 删掉了（升级早已完成）
+const ACTIVE_PAGE = 10; // 成员列表默认显示 10 人，上拉触底每次再加载 10 人（2026-12-03 用户要求；不放「加载更多」条）
+const MORE_MS = 600; // 上拉后先显示跳动的小点，约 0.6 秒再出下一批（和排行榜一样）
 const OPS_TABS = [
   { value: 'draws', label: '成局率' },
   { value: 'members', label: '出勤活跃' },
@@ -28,13 +30,18 @@ const OPS_FILTERS = [
 
 Page({
   data: {
-    tab: 'pending', tabIdx: 0, d: null, loading: true, picked: {}, lastInvite: '',
-    activeList: [], noGender: 0, onlyNoGender: false,
+    tab: 'pending', tabIdx: 0, d: null, loading: true, lastInvite: '',
+    activeList: [], activeMore: false, activeLoading: false, activeTotal: 0, noGender: 0, onlyNoGender: false,
     // 运营统计标签页
     opsTabs: OPS_TABS, opsTab: 'draws', opsTabIdx: 0,
     opsFilters: OPS_FILTERS, opsFilter: 'all', opsMembers: [],
     opsReport: null, opsYear: new Date().getFullYear(),
     opsExpKind: 'summary', opsExpText: '',
+  },
+  // 「我的」页的「邀请球友」「运营统计」格子：直接打开对应的分页（onShow 里照常读运营统计）
+  onLoad(o) {
+    const tab = o && o.tab;
+    if (tab === 'invite' || tab === 'ops') this.setData({ tab, tabIdx: MAIN_TABS.indexOf(tab) });
   },
   onShow() {
     this.load();
@@ -49,11 +56,11 @@ Page({
   // 先用 60 秒内读到过的成员列表马上显示（活动详情、创建活动页给管理员预读过），再实时读一次更正（2026-11-24 用户嫌打开慢）
   async load() {
     const pre = !this.d && cloud.peek('listMembers');
-    if (pre) { this.d = pre; this.setData(Object.assign({ d: pre, loading: false }, this.activeView())); }
+    if (pre) { this.d = pre; this.setData(Object.assign({ d: pre, loading: false }, this.activeView()), () => this.fillScreen()); }
     try {
       const d = await cloud.fresh('listMembers');
       this.d = d;
-      this.setData(Object.assign({ d, loading: false }, this.activeView()));
+      this.setData(Object.assign({ d, loading: false }, this.activeView()), () => this.fillScreen());
       if (this.opsRaw) this.computeOps(this.data.opsYear);
     } catch (e) {
       this.setData({ loading: false });
@@ -64,7 +71,7 @@ Page({
     const v = e.currentTarget.dataset.v;
     const idx = MAIN_TABS.indexOf(v);
     if (v !== this.data.tab) haptic.light();
-    this.setData({ tab: v, tabIdx: idx >= 0 ? idx : 0 });
+    this.setData({ tab: v, tabIdx: idx >= 0 ? idx : 0 }, () => this.fillScreen());
     if (v === 'ops') this.loadOps();
   },
 
@@ -157,13 +164,41 @@ Page({
     wx.setClipboardData({ data: text, fail: copyFail, success: () => { haptic.medium(); wx.showToast({ title: `已复制${label}`, icon: 'success' }); } });
   },
 
-  // 成员列表：没填性别的数一下（含还没设置资料、但加入时留了昵称的），可以只看他们
+  // 成员列表：没填性别的数一下（含还没设置资料、但加入时留了昵称的），可以只看他们。
+  // 先显示前 activeLimit 人（默认 10），上拉触底再加载；刷新数据（审核、移除、设置性别后）保持已经展开的人数，切「只看他们」回到前 10 人
   activeView(only = this.data.onlyNoGender) {
     const all = (this.d && this.d.active) || [];
     const missing = all.filter((m) => !m.gender && (m.nickname || m.name));
-    return { activeList: only ? missing : all, noGender: missing.length, onlyNoGender: only };
+    const list = only ? missing : all, limit = this.activeLimit || ACTIVE_PAGE;
+    return { activeList: list.slice(0, limit), activeMore: list.length > limit, activeTotal: list.length, noGender: missing.length, onlyNoGender: only };
   },
-  toggleNoGender() { this.setData(this.activeView(!this.data.onlyNoGender)); },
+  toggleNoGender() { this.stopMore(); this.activeLimit = ACTIVE_PAGE; this.setData(this.activeView(!this.data.onlyNoGender), () => this.fillScreen()); },
+  onReachBottom() { if (this.data.tab === 'active') this.loadMoreActive(); },
+  // 上拉：先显示跳动的小点，MORE_MS 后出下一批；now 为 true（不满一屏自动补）时马上出
+  loadMoreActive(now) {
+    if (!this.data.activeMore || this.moreTimer) return; // 正在加载这一批：不重复触发
+    const step = () => {
+      this.moreTimer = null;
+      this.activeLimit = (this.activeLimit || ACTIVE_PAGE) + ACTIVE_PAGE;
+      this.setData(Object.assign({ activeLoading: false }, this.activeView()), () => this.fillScreen());
+    };
+    if (now === true) { step(); return; }
+    this.setData({ activeLoading: true });
+    this.moreTimer = setTimeout(step, MORE_MS);
+  },
+  stopMore() {
+    if (this.moreTimer) { clearTimeout(this.moreTimer); this.moreTimer = null; }
+    if (this.data.activeLoading) this.setData({ activeLoading: false });
+  },
+  onUnload() { if (this.moreTimer) clearTimeout(this.moreTimer); },
+  // 页面滚不动就触发不了上拉：大屏手机上 10 人可能不满一屏，这时直接再加载，直到能滚动或全部显示完
+  fillScreen() {
+    if (this.data.tab !== 'active' || !this.data.activeMore || typeof wx.createSelectorQuery !== 'function') return;
+    wx.createSelectorQuery().select('.page').boundingClientRect((r) => {
+      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+      if (r && win && r.height <= win.windowHeight + 40) this.loadMoreActive(true);
+    }).exec();
+  },
   // 复制用户 ID（openid）：设置管理员时粘贴到云函数环境变量 ADMIN_OPENIDS，避免手抄出错
   copyId(e) {
     const uid = e.currentTarget.dataset.uid;
@@ -222,13 +257,6 @@ Page({
       confirmText: '清空', success: (x) => done(x.confirm), fail: () => done(false),
     }));
     if (go) this.run('clearMemberHistory', {}, '已清空');
-  },
-  pick(e) { const uid = e.currentTarget.dataset.uid; this.setData({ [`picked.${uid}`]: !this.data.picked[uid] }); },
-  async importPicked() {
-    const uids = Object.keys(this.data.picked).filter((u) => this.data.picked[u]);
-    if (!uids.length) { wx.showToast({ title: '先勾选要导入的球友', icon: 'none' }); return; }
-    const r = await this.run('importMembers', { uids }, '');
-    if (r) { this.setData({ picked: {} }); wx.showToast({ title: `已导入 ${r.imported} 人`, icon: 'none' }); }
   },
   async invite() {
     const r = await this.run('createInvite', { days: 7 }, '');

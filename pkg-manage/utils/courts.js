@@ -50,12 +50,14 @@ function build(visits) {
     if (!c) { c = { location: v.location, first: v.date, visits: [] }; courts.push(c); }
     c.visits.push(v);
   });
-  return courts.map((c, i) => {
+  return courts.map((c) => {
     const named = c.visits.filter((v) => v.name || v.address);
     const at = named[named.length - 1];
     const visits = c.visits.slice().reverse(); // 最近的在前
     return {
-      key: 'c' + i, location: c.location, name: (at && (at.name || at.address)) || NAMELESS,
+      // key 按最早那次的记录定（活动 d: / 打卡 m: + ID）：不能用序号，删掉或补录一个更早的球场后序号会挪位，
+      //   开着的弹层、选中的标记会变成别的球场（2026-12-03 检查出来的）
+      key: (c.visits[0].src === 'draw' ? 'd:' : 'm:') + c.visits[0].id, location: c.location, name: (at && (at.name || at.address)) || NAMELESS,
       address: at && at.name && at.address !== at.name ? at.address : '',
       first: c.first, last: visits[0].date, count: visits.length,
       fromDraw: visits.some((v) => v.src === 'draw'), fromMark: visits.some((v) => v.src === 'mark'),

@@ -331,10 +331,12 @@ test('活动首页卡片：对阵已出、还没到开始时间、一场没录�
   const p2 = (n) => String(n).padStart(2, '0');
   const at = (ms) => { const t = new Date(Date.now() + ms); return [`${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, `${p2(t.getHours())}:${p2(t.getMinutes())}`]; };
   { const s = statusOf('2099-12-31', '13:00', []); assert.deepStrictEqual([s.text, s.cls], ['未开始', '']); }
+  assert.strictEqual(pg.data.shown[0].progressShort, '', '未开始不画「0/N 场」进度条');
   assert.strictEqual(pg.data.shown[0].st, 'play', '日期块色带照旧淡紫');
   assert.strictEqual(pg.flipAt, '2099-12-31 13:00', '记下几点变成进行中');
   assert.strictEqual(statusOf('2099-1-5', '9:30', []).text, '未开始', '月日、小时不补零的旧数据也认');
   assert.strictEqual(statusOf('2000-01-01', '13:00', []).text, '进行中', '已过开始时间');
+  assert.ok(/^0\/\d+ 场$/.test(pg.data.shown[0].progressShort), '进行中照常画进度条（一场没录也画）');
   const later = at(2 * 3600e3), earlier = at(-2 * 3600e3);
   if (later[0] === earlier[0]) { // 跨零点前后跑测试时跳过同一天的两条
     assert.strictEqual(statusOf(later[0], later[1], []).text, '未开始', '当天还没到开始时间');
@@ -346,6 +348,7 @@ test('活动首页卡片：对阵已出、还没到开始时间、一场没录�
   assert.strictEqual(statusOf('', '13:00', []).text, '进行中', '没有日期的照旧');
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '0-0', date: DAY, sets: [{ a: 4, b: 1 }] }));
   assert.strictEqual(statusOf('2099-12-31', '13:00', drawMatches(env, id)).text, '进行中', '提前录了一场就算进行中');
+  assert.ok(/^1\/\d+ 场$/.test(pg.data.shown[0].progressShort), '录了第一场：进度条出现');
   // 切回首页时过了开始时间就重画（数据没变也重画）
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/draw/draw.js'), 'utf8');
   assert.ok(/this\.flipAt && nowKey\(\) >= this\.flipAt/.test(src));

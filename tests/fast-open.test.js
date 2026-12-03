@@ -961,9 +961,11 @@ test('成员管理：在「我的」点入口先发出成员列表的实时读�
   assert.throws(() => cloud.prefetch('cupSave'), /只读/);
   delete global.wx;
   const me = read('pages/me/me.js');
-  const body = me.slice(me.indexOf('openMembers()'), me.indexOf('openGrowth()'));
-  assert.ok(/cloud\.prefetch\('listMembers'\);\s*wx\.navigateTo\(\{ url: '\/pkg-manage\/members\/members' \}\)/.test(body), '跳转前先发');
+  const body = me.slice(me.indexOf('openMembers(e)'), me.indexOf('openGrowth()'));
+  assert.ok(/cloud\.prefetch\('listMembers'\);[\s\S]*wx\.navigateTo\(\{ url: '\/pkg-manage\/members\/members' \+/.test(body) && body.indexOf('prefetch') < body.indexOf('navigateTo'), '跳转前先发（12-03 起邀请球友、运营统计格子也走这里，带 tab）');
   assert.ok(/cloud\.fresh\('listMembers'\)/.test(read('pkg-manage/members/members.js')), '成员管理页照旧 fresh（接过预读）');
+  // 「我的」页的邀请球友 / 运营统计格子带 tab 打开对应分页；别的值不认
+  assert.ok(/tab === 'invite' \|\| tab === 'ops'/.test(read('pkg-manage/members/members.js')) && /data-tab="invite"/.test(read('pages/me/me.wxml')) && /data-tab="ops"/.test(read('pages/me/me.wxml')));
 });
 
 test('活动详情积分结算卡片：drawDetail 已带 cup 时首帧即出、不再二次调 cupFromDraw；内存 peek 有 cup 时预览即出', async () => {

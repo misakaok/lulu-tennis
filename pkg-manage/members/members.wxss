@@ -1,5 +1,5 @@
 .seg { margin-bottom: 20rpx; }
-.m-seg .seg-item { padding: 14rpx 2rpx; font-size: 22rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-seg .seg-item { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 4 个分页，字号和别的页面一样 */
 .muted { text-align: center; color: #70708C; font-size: 26rpx; padding: 30rpx 0; }
 .card .muted { padding: 10rpx 0; } /* 卡片里的空状态 / 提示：卡片本身有内边距，不再上下各加 30rpx */
 .mrow { display: flex; align-items: center; padding: 18rpx 0; }
@@ -13,8 +13,6 @@
 .m-a { flex: none; margin-left: 10rpx; padding: 10rpx 20rpx; border-radius: 26rpx; background: rgba(132, 132, 200, 0.16); color: #5E5E96; font-size: 24rpx; font-weight: 600; transition: transform 0.14s ease, opacity 0.14s ease; }
 .m-a.main { background: #6E6EA3; color: #fff; }
 .m-a.danger { color: #b34d4d; background: rgba(179, 77, 77, 0.1); }
-.m-ck { width: 40rpx; height: 40rpx; line-height: 40rpx; text-align: center; border-radius: 10rpx; border: 2rpx solid #C5C5DA; margin-right: 16rpx; color: #fff; font-size: 24rpx; }
-.m-ck.on { background: #6E6EA3; border-color: #6E6EA3; }
 button.m-share { flex: none; margin: 0 0 0 10rpx !important; padding: 0 20rpx !important; height: 52rpx; line-height: 52rpx; font-size: 24rpx; border-radius: 26rpx; background: #6E6EA3; color: #fff; width: auto !important; }
 button.m-share::after { border: none; }
 .foot { margin: 24rpx 8rpx 0; font-size: 24rpx; color: #70708C; line-height: 1.6; } /* 两行以上的说明左对齐（居中折行后两行长短不齐） */

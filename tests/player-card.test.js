@@ -155,7 +155,7 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
     assert.ok(!/onShareAppMessage|onShareTimeline|saveImageToPhotosAlbum|canvasToTempFilePath/.test(js), f);
   }
   // 「我的」和球员主页（排行 / 报名名单点进来）都用这个组件
-  assert.ok(/<player-home id="home" uid="\{\{myId\}\}" mine \/>/.test(read('pages/me/me.wxml')));
+  assert.ok(/<player-home id="home" uid="\{\{myId\}\}" mine bind:summary="onHomeSummary" \/>/.test(read('pages/me/me.wxml')));
   assert.ok(/<player-home id="home" uid="\{\{uid\}\}" \/>/.test(read('pages/player/player.wxml')));
 });
 
@@ -174,9 +174,10 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   // 还没有正式比赛：「我的」照样摆出徽章（都没达成），默认只露前 8 个，告诉本人第一个怎么拿；别人的主页不显示
   assert.ok(/wx:if="\{\{mine && \(loaded \|\| cached\) && !view\.career\.has\}\}"/.test(xml) && /index < 8 \|\| allBadges/.test(xml) && /就能拿到「初登场」/.test(xml));
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
-  // 「我的」入口图标用配图，不用 emoji
-  const me = read('pages/me/me.wxml');
-  assert.ok(/src="\/images\/art-basket\.png"/.test(me) && /src="\/images\/badges\/social\.png"/.test(me) && !/📈|👥/.test(me));
+  // 「我的」入口格子（12-03 改版）：图标是 wxss 里的单色线条图（和「记一场」页的场边工具同一套），不用 emoji
+  const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
+  ['style', 'cup', 'growth', 'members'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '"').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
+  assert.ok(!/📈|👥|🏆/.test(me));
 } });
 
 T.push({ name: '排行榜前三：金银铜奖牌图标 images/medal-1/2/3.png（图片，不用 emoji 字符），每张不超过 12KB', fn() {
@@ -339,7 +340,8 @@ test('年度打球黄绿热力格（PV.heatmapView）：按当年每天场数着
   assert.ok(/打球热力图/.test(rpt) && /bindtap="hmTap"/.test(rpt) && /五维球风/.test(rpt));
 });
 
-test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）再加载其余人，切筛选重置回 10 人', () => {
+test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）先出跳动的小点、0.6 秒后再加载其余人，切筛选重置回 10 人', async () => {
+  const clock = require('./fake-clock')();
   const ps = [];
   const pfs = {};
   const raw = [];
@@ -356,15 +358,27 @@ test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）
     require: (id) => (id === '../../utils/db'
       ? { cachedMatches: () => ms, cachedPlayersFull: () => ps, cachedProfile: () => null, profilesOf: () => pfs }
       : createRequire(filename)(id)),
-    wx: { hideShareMenu() {}, vibrateShort() {} }, Page: (d) => { def = d; }, console, Date,
+    wx: { hideShareMenu() {}, vibrateShort() {} }, Page: (d) => { def = d; }, console, Date, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
   });
   const page = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(p) { Object.assign(this.data, p); } });
   page.onLoad();
   assert.deepStrictEqual([page.data.ranked.length, page.data.more, page.data.totalCount], [10, true, 15], '默认显示前 10 人');
   page.onReachBottom();
-  assert.deepStrictEqual([page.data.ranked.length, page.data.more], [15, false], '上拉触底后加载其余 5 人');
+  assert.deepStrictEqual([page.data.ranked.length, page.data.moreLoading], [10, true], '上拉：先出跳动的小点，名单还没加');
+  page.onReachBottom(); // 正在加载时再触底不重复加
+  await clock.wait(599);
+  assert.strictEqual(page.data.ranked.length, 10, '不到 0.6 秒还没出来');
+  await clock.wait(1);
+  assert.deepStrictEqual([page.data.ranked.length, page.data.more, page.data.moreLoading], [15, false, false], '0.6 秒后加载其余 5 人');
   page.setSort({ currentTarget: { dataset: { v: 'win' } } });
   assert.deepStrictEqual([page.data.ranked.length, page.data.more], [10, true], '切换排序重置回前 10 人');
+  page.onReachBottom();
+  page.setSort({ currentTarget: { dataset: { v: 'level' } } });
+  await clock.wait(1000);
+  assert.deepStrictEqual([page.data.ranked.length, page.data.moreLoading], [10, false], '加载中切筛选：那一批不要了');
+  const wxml = read('pages/rank/rank.wxml');
+  assert.ok(/wx:if="\{\{more && moreLoading\}\}" class="load-dots"/.test(wxml) && /wx:elif="\{\{more\}\}" class="more-bar"/.test(wxml), '加载中把「上拉加载更多」换成小点');
+  assert.match(read('app.wxss'), /@keyframes ani-dot \{[^\n]*\}/);
 });
 
 test('比赛列表右边三列对齐：胜负标签同宽、比分列按最长的比分留宽、箭头没有也占位（2026-11-30）', () => {

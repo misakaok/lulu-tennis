@@ -341,11 +341,13 @@ test('球拍贴铅片配重计算（K.tuneRacket）：按标准 27 英寸力学�
   assert.strictEqual(tail.newWeight, 310);
   assert.ok(tail.balDiff < -8);
   assert.ok(tail.swDelta < 0.3);
-  // 入口与合规：球拍页有配重计算入口，「我的」页有场边工具三格，活动详情页有 AA 算账
+  // 入口与合规：球拍页有配重计算入口，活动详情页有 AA 算账；场边工具 12-03 起不放「我的」，场边记分和排班与冲场在「记一场」页
   assert.ok(/bindtap="openTune"/.test(read('pages/racket/racket.wxml')));
   assert.ok(/bindtap="openAA"/.test(read('pages/draw-view/draw-view.wxml')));
-  const meXml = read('pages/me/me.wxml');
-  assert.ok(/openScorer/.test(meXml) && /openAA/.test(meXml) && /openMixer/.test(meXml));
+  const meXml = read('pages/me/me.wxml').replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/openScorer|openAA|openMixer|场边工具/.test(meXml));
+  const addXml = read('pkg-manage/add/add.wxml'), addJs = read('pkg-manage/add/add.js');
+  assert.ok(/bindtap="openMixer"/.test(addXml) && /bindtap="openScorer"/.test(addXml) && /\/pkg-tools\/mixer\/mixer/.test(addJs));
 });
 
 test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛、单双打/本人胜负统计、相邻比赛日切换与一键清除', () => {

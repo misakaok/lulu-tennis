@@ -59,7 +59,7 @@ function officialOf(myId, t, players, matches) {
 
 Page({
   data: {
-    loading: true, error: '', has: false, hasLocal: false, s: null, groups: [], official: null, monthDiff: '', clearing: false,
+    loading: true, error: '', has: false, hasLocal: false, s: null, groups: [], monthDiff: '', clearing: false,
     // 入口格子：球场地图、训练打卡（本月次数）、赛季目标；赛季目标的进度和设定都在弹层里
     tr: null, goalView: null, goalTile: null, court: null,
     goalPanel: false, goalSheet: false, goalForm: { matches: 50, hours: 20, level: 3.5 },
@@ -82,10 +82,10 @@ Page({
     if (list) this.show(list, t);
     try {
       const myId = (db.cachedOpenid && db.cachedOpenid()) || '';
-      if (myId && !this.data.official && db.cachedPlayersFull && db.cachedMatches) {
+      if (myId && !this.official && db.cachedPlayersFull && db.cachedMatches) {
         this.myId = myId;
         const official = officialOf(myId, t, db.cachedPlayersFull() || [], db.cachedMatches() || []);
-        if (official) this.setData({ official }, () => this.refreshLab(t));
+        if (official) { this.official = official; this.refreshLab(t); }
       }
     } catch (e) { console.warn('[成长档案] 本机战绩算不出摘要，等云端', e); }
     try {
@@ -121,7 +121,7 @@ Page({
     const tr = TR.trainingSummary(logs, day);
     const year = day.slice(0, 4);
     const goals = TR.loadGoals(uid, year);
-    const off = this.data.official;
+    const off = this.official;
     // 场次目标只算正式战绩（2026-11-27 用户选的）：私人记录和正式战绩分开统计、不相加，
     // 私人记录里选「正式比赛」的那场多半也录进了正式战绩，加起来会算两遍
     const goalView = TR.goalsProgress(goals, {
@@ -140,7 +140,8 @@ Page({
       .then(([myId, players, matches]) => {
         if (seq !== this.loadSeq) return;
         this.myId = myId || this.myId || '';
-        this.setData({ official: officialOf(myId, t, players, matches) }, () => this.refreshLab(t));
+        this.official = officialOf(myId, t, players, matches); // 只给赛季目标用，界面不显示：不放进 setData
+        this.refreshLab(t);
       })
       .catch((e) => console.warn('正式战绩读取失败', e.message));
     // 球场地图入口卡：同样只是附带的，失败不影响私人记录

@@ -703,6 +703,48 @@ test('成员管理：顶部数出没填性别的球友（含还没设置资料�
   assert.strictEqual(v.data.activeList.length, 5);
 });
 
+test('成员管理：成员列表默认显示 10 人，上拉触底（onReachBottom）先出跳动的小点、0.6 秒后再加载 10 人；刷新保持已展开的人数，切「只看他们」回到 10 人（2026-12-03）', async () => {
+  const clock = require('./fake-clock')();
+  const active = [];
+  for (let i = 1; i <= 23; i++) active.push({ uid: 'u' + i, nickname: '球友' + i, gender: i % 2 ? 'm' : '' });
+  const cloud = viaCall({ call: async (action) => (action === 'listMembers' ? { active, pending: [], others: [], candidates: [] } : { ok: true }) });
+  const wxm = { showToast() {}, showModal() {} };
+  const v = load('pkg-manage/members/members.js', wxm, 'Page', { '../../utils/cloud': cloud }, { setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout });
+  const sd = v.setData; v.setData = function (p, cb) { sd.call(this, p); if (cb) cb(); }; // 和真机一样执行回调
+  await v.load();
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore, v.data.activeTotal], [10, true, 23], '默认 10 人');
+  v.onReachBottom();
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore], [10, true], '不在成员分页时触底不加载');
+  v.setData({ tab: 'active' });
+  v.onReachBottom();
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeLoading], [10, true], '触底：先出跳动的小点');
+  v.onReachBottom(); // 正在加载时再触底不重复加
+  await clock.wait(600);
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore, v.data.activeLoading], [20, true, false], '0.6 秒后再加载 10 人');
+  await v.load();
+  assert.strictEqual(v.data.activeList.length, 20, '刷新（审核、移除、设置性别后）保持已展开的人数');
+  v.onReachBottom();
+  await clock.wait(600);
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore], [23, false], '加载完其余 3 人');
+  v.onReachBottom();
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeLoading], [23, false], '全部显示完：不再出小点');
+  v.toggleNoGender();
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore, v.data.activeTotal, v.data.noGender], [10, true, 11, 11], '只看没填性别的：回到 10 人');
+  const mw = fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.wxml'), 'utf8');
+  assert.ok(!/more-bar|加载更多/.test(mw) && /wx:if="\{\{activeLoading\}\}" class="load-dots"/.test(mw), '只靠上拉，不放「加载更多」条；加载中是跳动的小点');
+  // 不满一屏（滚不动、触发不了上拉）时直接再加载，直到能滚动或全部显示完
+  let pageH = 500;
+  wxm.createSelectorQuery = () => ({ select: () => ({ boundingClientRect: (cb) => ({ exec: () => cb({ height: pageH }) }) }) });
+  wxm.getWindowInfo = () => ({ windowHeight: 800 });
+  v.toggleNoGender(); // 回到全部、10 人
+  v.fillScreen();
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore], [23, false], '页面一直不满一屏：加载到全部');
+  pageH = 1200;
+  v.toggleNoGender(); v.toggleNoGender();
+  v.fillScreen();
+  assert.strictEqual(v.data.activeList.length, 10, '满一屏：不动，等上拉');
+});
+
 test('管理员代报名：选人弹层多选（单打多人、双打连选多队、搭档界面取消退回、点已选撤整队），确定后逐条调用 adminAddSignup 并只刷新一次名单', async () => {
   const calls = [], modals = [], toasts = [];
   let loadingCount = 0, nextRes = () => ({ ok: true });

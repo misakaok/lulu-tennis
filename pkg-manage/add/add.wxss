@@ -53,9 +53,16 @@
 .scorer-tip { margin-bottom: 20rpx; padding: 18rpx 24rpx; border-radius: 20rpx; background: #EFEFF6; color: #4F4F7D; font-size: 24rpx; line-height: 1.6; }
 
 /* 场边记分入口（和活动录分页同一个样子） */
-.sc-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20rpx; padding: 18rpx 20rpx; background: #F6F6FB; border-radius: 20rpx; }
-.sc-t { flex: 1; min-width: 0; font-size: 24rpx; color: #5C5C76; line-height: 1.5; margin-right: 16rpx; }
-.sc-row .btn-line.mini { flex: none; }
+/* 场边工具：两个并排的小格（场边记分、排班与冲场），浅底、整格可点 */
+.sc-row { display: flex; margin-bottom: 20rpx; }
+.sc-it { flex: 1; min-width: 0; display: flex; align-items: center; padding: 22rpx 20rpx; background: #F6F6FB; border-radius: 20rpx; }
+.sc-it + .sc-it { margin-left: 16rpx; }
+.sc-ic { flex: none; width: 60rpx; height: 60rpx; border-radius: 18rpx; background-color: #E9E9F4; background-repeat: no-repeat; background-position: center; background-size: 36rpx 36rpx; }
+.sc-ic-score { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIuMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cmVjdCB4PSIzIiB5PSI0IiB3aWR0aD0iMTgiIGhlaWdodD0iMTYiIHJ4PSIzIi8+PGxpbmUgeDE9IjEyIiB5MT0iNCIgeDI9IjEyIiB5Mj0iMjAiLz48Y2lyY2xlIGN4PSI3LjUiIGN5PSIxMiIgcj0iMS42IiBmaWxsPSIjQzlFMzNBIiBzdHJva2U9Im5vbmUiLz48bGluZSB4MT0iMTUiIHkxPSIxMCIgeDI9IjE4IiB5Mj0iMTAiLz48bGluZSB4MT0iMTUiIHkxPSIxNCIgeDI9IjE4IiB5Mj0iMTQiLz48L3N2Zz4="); }
+.sc-ic-mix { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIuMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSI3LjUiIGN5PSI3LjUiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjE2LjUiIGN5PSI3LjUiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjcuNSIgY3k9IjE2LjUiIHI9IjIuNSIvPjxjaXJjbGUgY3g9IjE2LjUiIGN5PSIxNi41IiByPSIyLjUiIHN0cm9rZT0iIzdDOTgwMCIvPjxwYXRoIGQ9Ik0xMC41IDcuNUgxMy41TTEwLjUgMTYuNUgxMy41TTcuNSAxMC41VjEzLjVNMTYuNSAxMC41VjEzLjUiLz48L3N2Zz4="); }
+.sc-m { flex: 1; min-width: 0; margin-left: 16rpx; }
+.sc-n { font-size: 28rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sc-d { margin-top: 4rpx; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 录完顺手记球拍时长弹层 */
 .rk-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 60; background: rgba(34, 34, 62, 0.42); display: flex; align-items: flex-end; }

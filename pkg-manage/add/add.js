@@ -96,6 +96,7 @@ Page({
     if (resume !== this.data.scorerResume) this.setData({ scorerResume: resume });
   },
   openScorer() { wx.navigateTo({ url: '/pkg-manage/scorer/scorer' }); },
+  openMixer() { wx.navigateTo({ url: '/pkg-tools/mixer/mixer' }); }, // 排班与冲场（12-03 起入口从「我的」挪到这里）
 
   // 只有已注册（设置过资料、昵称唯一）的球员可选：战绩按账号累计
   setPlayers(full) {

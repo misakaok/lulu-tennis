@@ -14,7 +14,7 @@ Component({
   options: { addGlobalClass: true },
   properties: {
     uid: { type: String, value: '', observer: 'load' },
-    mine: { type: Boolean, value: false }, // 「我的」页：不显示近期比赛（生涯成就里留一个「全部比赛」入口）
+    mine: { type: Boolean, value: false }, // 「我的」页：不显示近期比赛（生涯成就里留一个「全部比赛」入口）；球风与年度数据的入口交给页面的入口列表（summary 事件）
   },
   data: {
     loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null,
@@ -95,6 +95,8 @@ Component({
         view: shown, report, isSelf, askPhoto,
         recent: v.rows.slice(0, RECENT), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
       }, simPatch, Anim.roll(this, nums)));
+      // 「我的」页：球风与年度数据的入口在页面的入口列表里（pages/me），把摘要交给页面；点了还是调这里的 openReport
+      if (this.data.mine && this.triggerEvent) this.triggerEvent('summary', { report });
     },
 
     // 本人开了公开展示、还没有照片（检测中的也算有）：卡片下方一行淡色提示，点了去资料页加照片（2026-12-01 用户要求，不弹窗、不挡操作）。

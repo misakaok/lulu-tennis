@@ -53,6 +53,23 @@ function gate(state, store, nav) {
   });
 }
 
+test('准入页：打开时不清本机数据（正式成员点开邀请链接不丢训练打卡、赛季目标等）；不是正式成员时由 member.status 清（2026-12-03）', async () => {
+  const store = { growth_season_goals_v1: { 'lin:2026': { matches: 50 } } }, nav = [];
+  let cleared = 0;
+  const g = load('pages/gate/gate.js', wxStub(store, nav), {
+    '../../utils/cloud': { call: async () => ({}) },
+    '../../utils/member': { clearProtected() { cleared++; }, status: async () => ({ status: 'active', hasProfile: true, name: '小林', uid: 'lin' }) },
+    '../../utils/share-card': { FALLBACK: '' },
+  });
+  g.onLoad({ invite: 'abc123' });
+  await g.load();
+  assert.strictEqual(cleared, 0, '正式成员打开准入页：不清');
+  assert.ok(store.growth_season_goals_v1, '本机的赛季目标还在');
+  const mem = require('fs').readFileSync(require('path').join(__dirname, '..', 'utils/member.js'), 'utf8');
+  assert.ok(/if \(r\.status === 'active'\) wx\.setStorageSync\('member_ok_at', Date\.now\(\)\); else clearProtected\(\);/.test(mem), '云端说不是正式成员：照样清');
+  assert.ok(/function kickout\(status\) \{\s*clearProtected\(\);/.test(mem), '被拦下去准入页：先清');
+});
+
 test('邀请码加入：还没设置资料 → 先去资料页；已有资料（例如重新被邀请的老成员）→ 照常进小程序', async () => {
   const store = {}, nav = [];
   const state = { status: 'none', hasProfile: false };

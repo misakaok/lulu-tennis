@@ -1,5 +1,6 @@
 // 我的：就是自己的球员主页（和报名名单 / 排行榜点进去的球员主页共用 components/player-home），
-// 不显示近期比赛（player-home 的 mine）；下面是只有自己看得到的：成长档案（带一个小摘要）、成员管理（管理员，放最下面）。
+// 不显示近期比赛（player-home 的 mine）；下面是入口格子（12-03 改版）：球风与年度数据、LULU 积分、
+// 成长档案（带一个小摘要）排成一行；管理员多一行：成员管理、邀请球友、运营统计（后两个打开成员管理页对应的分页）。场边工具不放这里（12-03）：场边记分、排班与冲场在「记一场」页，AA 算账在活动详情。
 const G = require('../../utils/growth');
 const C = require('../../utils/cup');
 const CUP_KEY = 'cache_cup_mine'; // 「我的 LULU 积分」卡上次的结果：{ uid, cup }
@@ -8,7 +9,7 @@ const pad = (n) => (n < 10 ? '0' : '') + n;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
 Page({
-  data: { myId: '', isAdmin: false, pendingApply: 0, gw: null, cup: null }, // gw：成长档案摘要，读完之前是 null（只显示标题，不先闪「记第一场」）
+  data: { myId: '', isAdmin: false, pendingApply: 0, gw: null, cup: null, home: null }, // home：player-home 给的 { report } // gw：成长档案摘要，读完之前是 null（只显示标题，不先闪「记第一场」）
 
   // 球员卡（按 myId 显示）和成员管理入口先按本机记得的身份显示（24 小时内确认过），不等云端；load 拿到身份后再更正
   onLoad() {
@@ -84,13 +85,19 @@ Page({
       if (n !== this.data.pendingApply) this.setData({ pendingApply: n });
     } catch (e) { console.error(e); }
   },
-  openMembers() { // 先发出成员列表的实时读取（成员管理页 cloud.fresh 接过去，不发两次），利用页面切换的时间
+  openMembers(e) { // 先发出成员列表的实时读取（成员管理页 cloud.fresh 接过去，不发两次），利用页面切换的时间
     const cloud = require('../../utils/cloud');
     if (cloud.prefetch) cloud.prefetch('listMembers');
-    wx.navigateTo({ url: '/pkg-manage/members/members' });
+    const tab = e && e.currentTarget && e.currentTarget.dataset.tab; // 邀请球友 / 运营统计：直接打开对应的分页
+    wx.navigateTo({ url: '/pkg-manage/members/members' + (tab ? '?tab=' + tab : '') });
   },
+  // 球员主页组件算好的「球风与年度数据」摘要（组件在「我的」页不再自己画这个入口）
+  onHomeSummary(e) {
+    const d = e.detail || {};
+    const home = { report: d.report || null };
+    if (JSON.stringify(home) !== JSON.stringify(this.data.home)) this.setData({ home });
+  },
+  // 跳转还是用组件里的
+  openReport() { const c = this.selectComponent('#home'); if (c) c.openReport(); },
   openGrowth() { wx.navigateTo({ url: '/pkg-manage/growth/growth' }); },
-  openScorer() { wx.navigateTo({ url: '/pkg-manage/scorer/scorer' }); },
-  openAA() { wx.navigateTo({ url: '/pkg-tools/aa/aa' }); },
-  openMixer() { wx.navigateTo({ url: '/pkg-tools/mixer/mixer' }); },
 });

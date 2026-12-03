@@ -7,6 +7,7 @@ const SE = require('../../utils/season');
 const haptic = require('../../utils/haptic');
 
 const PAGE = 10; // 榜单默认显示 10 名，上拉触底每次再加载 10 名
+const MORE_MS = 600; // 上拉后先显示跳动的小点，约 0.6 秒再出下一批（2026-12-03 用户嫌一下就出来；成员管理同样）
 
 Page({
   data: {
@@ -14,7 +15,7 @@ Page({
     sorts: [{ label: '按水平', value: 'level' }, { label: '按胜场', value: 'win' }, { label: '本月活跃', value: 'active' }, { label: '连胜', value: 'streak' }, { label: '本月进步', value: 'gain' }],
     genders: [{ label: '不限', value: 'all' }, { label: '男', value: '男' }, { label: '女', value: '女' }],
     types: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }],
-    top: [], ranked: [], more: false, totalCount: 0, loading: true, myKey: '',
+    top: [], ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
     view: 'level', cupTick: 0, // 水平排行 / LULU 积分；cupTick 加一让积分组件重新读取
     fltOpen: false, fltText: '生涯 · 按水平', // 生涯 / 赛季、排序、性别收在「筛选」弹层里，按钮上写当前的选择
@@ -34,7 +35,7 @@ Page({
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     // LULU 积分：只刷新积分，等积分组件读完（onCupLoaded）才停下拉
     if (this.data.view === 'cup') { this.cupPulling = true; this.setData({ cupTick: this.data.cupTick + 1 }); return; }
-    this.limit = PAGE;
+    this.limit = PAGE; this.stopMore();
     this.load().then(() => { if (this.list) this.setData({ ranked: this.list.slice(0, this.limit), more: this.list.length > this.limit }); wx.stopPullDownRefresh(); }); },
   onCupLoaded() { if (this.cupPulling) { this.cupPulling = false; wx.stopPullDownRefresh(); } },
   setView(e) { const v = e.currentTarget.dataset.v === 'cup' ? 'cup' : 'level'; if (v !== this.data.view) { haptic.light(); this.setData({ view: v }); } },
@@ -43,9 +44,19 @@ Page({
     this.loadMore();
   },
   loadMore() {
-    if (!this.data.more || !this.list) return;
-    this.limit = (this.limit || PAGE) + PAGE;
-    this.setData({ ranked: this.list.slice(0, this.limit), more: this.list.length > this.limit });
+    if (!this.data.more || !this.list || this.moreTimer) return; // 正在加载这一批：不重复触发
+    this.setData({ moreLoading: true });
+    this.moreTimer = setTimeout(() => {
+      this.moreTimer = null;
+      if (!this.list) return;
+      this.limit = (this.limit || PAGE) + PAGE;
+      this.setData({ moreLoading: false, ranked: this.list.slice(0, this.limit), more: this.list.length > this.limit });
+    }, MORE_MS);
+  },
+  // 切筛选、下拉刷新回到前 10 名：还没出来的那一批不要了
+  stopMore() {
+    if (this.moreTimer) { clearTimeout(this.moreTimer); this.moreTimer = null; }
+    if (this.data.moreLoading) this.setData({ moreLoading: false });
   },
 
   async load() {
@@ -78,7 +89,7 @@ Page({
   },
 
   // 筛选 / 排序切换：换了才轻震一下
-  pick(key, e) { const v = e.currentTarget.dataset.v; if (v !== this.data[key]) haptic.light(); this.limit = PAGE; this.setData({ [key]: v }); this.render(); },
+  pick(key, e) { const v = e.currentTarget.dataset.v; if (v !== this.data[key]) haptic.light(); this.limit = PAGE; this.stopMore(); this.setData({ [key]: v }); this.render(); },
   setFilter(e) { this.pick('filter', e); },
   setSort(e) { this.pick('sort', e); },
   setGender(e) { this.pick('gender', e); },

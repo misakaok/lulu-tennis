@@ -32,7 +32,7 @@
   <view wx:if="{{tr.recent.length}}" class="card">
     <view class="card-title">最近打卡</view>
     <view wx:for="{{tr.recent}}" wx:key="id" class="tr-item" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="removeTrain">
-      <text class="tri-d num">{{item.md}}</text>
+      <text class="tri-d">{{item.md}}</text>
       <view class="tri-m">
         <view class="tri-t"><text class="tri-n">{{item.drillLabel}}</text><text class="tri-min">{{item.minutes}} 分钟</text></view>
         <view wx:if="{{item.weakTags.length}}" class="tri-tags"><text wx:for="{{item.weakTags}}" wx:key="*this" wx:for-item="wt" class="tri-tag">{{wt}}</text></view>

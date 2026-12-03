@@ -23,7 +23,8 @@ Page({
   onLoad(o) {
     this.preview = previewOf(o);
     this.setData({ invite: o.invite || '' });
-    if (!this.preview) member.clearProtected(); // 进了准入页就清掉受保护的缓存（预览时不清，免得开发时缓存全丢）
+    // 打开准入页时不清本机数据（2026-12-03）：正式成员点开邀请链接也会来这里，原来一打开就清，训练打卡、赛季目标、场边记分草稿全丢了。
+    //   不是正式成员时照样会清：下面 load() 里 member.status() 读到不是 active 就 clearProtected，被拦下时 kickout 也先清
   },
   onShow() { this.load(); },
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存

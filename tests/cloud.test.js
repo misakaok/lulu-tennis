@@ -545,7 +545,7 @@ test('管理员撤销：任何一场都能撤销，不用填原因，留档；�
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
 
-test('成员管理：一键清空「已拒绝 / 已移除」只是收起（不删记录、不冒到历史球友）；重新申请照常出现，再被拒绝 / 移除重新显示', async () => {
+test('成员管理：一键清空「已拒绝 / 已移除」只是收起（不删记录）；重新申请照常出现，再被拒绝 / 移除重新显示', async () => {
   const env = setup();
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'admin';
@@ -558,7 +558,7 @@ test('成员管理：一键清空「已拒绝 / 已移除」只是收起（不�
     assert.strictEqual(ok(await env.call('admin', 'listMembers')).others.length, 2);
     assert.strictEqual(ok(await env.call('admin', 'clearMemberHistory', {})).cleared, 2);
     const d = ok(await env.call('admin', 'listMembers'));
-    assert.deepStrictEqual([d.others.length, d.candidates.some((c) => c.uid === 'r1')], [0, false], '收起后不显示，也不冒到历史球友');
+    assert.strictEqual(d.others.length, 0, '收起后不显示');
     assert.strictEqual(env.coll('members').r1.status, 'rejected', '记录还在、仍然不是成员');
     assert.strictEqual(ok(await env.call('r1', 'memberStatus')).status, 'rejected');
     assert.ok(Object.values(env.coll('requests')).some((x) => x.type === 'adminClearMembers' && x.count === 2));
@@ -2401,7 +2401,7 @@ test('matchState 并行查库后返回不变：日常（参加者 / 旁人 / det
   no(await env.call('alice', 'matchState', {}), /缺少比赛/);
 });
 
-test('listMembers 三个集合一起查后返回不变：待审核 / 成员 / 已拒绝（收起的不显示）/ 历史球友 / 有效邀请；取最早那条资料；超过 1000 条照样读全', async () => {
+test('listMembers 三个集合一起查后返回不变：待审核 / 成员 / 已拒绝（收起的不显示）/ 有效邀请；取最早那条资料；超过 1000 条照样读全；「历史球友」导入已删除', async () => {
   const env = setup();
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'boss';
@@ -2422,7 +2422,9 @@ test('listMembers 三个集合一起查后返回不变：待审核 / 成员 / �
     assert.strictEqual(d.active.length, 5 + 1005 + 1, '超过 1000 位成员照样读全；不在成员表里的管理员也列出来');
     assert.ok(d.active.some((x) => x.uid === 'boss' && x.admin));
     assert.strictEqual(d.active.find((x) => x.uid === 'alice').nickname, 'Alice', '有重复资料时取最早那条');
-    assert.deepStrictEqual(d.candidates, [{ uid: 'ghost', nickname: 'Ghost' }]);
+    assert.strictEqual(d.candidates, undefined, '不再列「历史球友」（2026-12-03 删掉）');
+    no(await env.call('boss', 'importMembers', { uids: ['ghost'] }), /未知操作/);
+    assert.ok(!env.coll('members').ghost, '没有成员记录的旧账号不会被导入');
     assert.deepStrictEqual(d.invites.map((x) => x.code), ['INV1']);
     no(await env.call('alice', 'listMembers'), /管理员/);
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }

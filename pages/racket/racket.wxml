@@ -40,7 +40,7 @@
             <view class="rk-top">
               <text class="rk-no">{{item.title}}</text>
               <text class="rk-name">{{item.name}}</text>
-              <text class="ui-tag {{item.retired ? '' : 'solid'}}">{{item.status}}</text>
+              <text wx:if="{{item.status}}" class="ui-tag">{{item.status}}</text>
             </view>
             <view class="rk-mid">
               <text class="rk-n num">{{item.stringCount}}</text><text class="rk-u">次穿线</text>

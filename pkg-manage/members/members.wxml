@@ -1,9 +1,8 @@
 <view class="page">
   <view class="seg m-seg has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:20%;transform:translateX({{tabIdx * 100}}%)"></view></view>
+    <view class="seg-track"><view class="seg-thumb" style="width:25%;transform:translateX({{tabIdx * 100}}%)"></view></view>
     <view class="seg-item {{tab === 'pending' ? 'on' : ''}}" data-v="pending" bindtap="setTab">待审核{{d.pending.length ? ' ' + d.pending.length : ''}}</view>
     <view class="seg-item {{tab === 'active' ? 'on' : ''}}" data-v="active" bindtap="setTab">成员</view>
-    <view class="seg-item {{tab === 'import' ? 'on' : ''}}" data-v="import" bindtap="setTab">历史球友{{d.candidates.length ? ' ' + d.candidates.length : ''}}</view>
     <view class="seg-item {{tab === 'invite' ? 'on' : ''}}" data-v="invite" bindtap="setTab">邀请</view>
     <view class="seg-item {{tab === 'ops' ? 'on' : ''}}" data-v="ops" bindtap="setTab">运营统计</view>
   </view>
@@ -34,6 +33,8 @@
         <text wx:if="{{!item.admin}}" class="m-a danger" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname || item.name}}" bindtap="remove">移除</text>
       </view>
     </view>
+    <!-- 上拉加载下一批：跳动的小点（app.wxss 的 .load-dots），约 0.6 秒后出来 -->
+    <view wx:if="{{activeLoading}}" class="load-dots"><view></view><view></view><view></view></view>
     <view wx:if="{{d.others.length}}" class="card">
       <view class="card-title row-t">已拒绝 / 已移除<view class="btn-line mini" hover-class="tap-on" bindtap="clearOthers">清空列表</view></view>
       <view wx:for="{{d.others}}" wx:key="uid" class="mrow">
@@ -43,17 +44,6 @@
       </view>
     </view>
   </block>
-
-  <view wx:elif="{{tab === 'import'}}" class="card">
-    <view class="card-title">历史球友<text class="sub">升级前设置过资料的账号，请逐个确认是内部球友再导入</text></view>
-    <view wx:if="{{!d.candidates.length}}" class="muted">没有待导入的历史球友</view>
-    <view wx:for="{{d.candidates}}" wx:key="uid" class="mrow" hover-class="tap-row-on" data-uid="{{item.uid}}" bindtap="pick">
-      <text class="m-ck {{picked[item.uid] ? 'on' : ''}}">{{picked[item.uid] ? '✓' : ''}}</text>
-      <view class="m-main"><view class="m-n">{{item.nickname}}</view></view>
-      <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" catchtap="copyId">复制 ID</text>
-    </view>
-    <view wx:if="{{d.candidates.length}}" class="btn-primary" hover-class="tap-on" bindtap="importPicked">导入勾选的球友</view>
-  </view>
 
   <!-- 运营统计：成局率 / 出勤活跃 / 年度导出 -->
   <block wx:elif="{{tab === 'ops'}}">

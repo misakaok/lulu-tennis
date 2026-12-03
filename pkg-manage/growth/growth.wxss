@@ -37,15 +37,15 @@
 .bar { width: 100%; background: #B9B9DA; border-radius: 12rpx; }
 .bar.now { background: #8484B6; }
 .bar-l { font-size: 22rpx; color: #5C5C76; margin-top: 8rpx; }
-.bar-r { font-size: 22rpx; color: #70708C; }
+.bar-r { height: 32rpx; line-height: 32rpx; font-size: 22rpx; color: #70708C; } /* 固定高度：没比赛的月份空着时，柱子底部照样对齐 */
 .mini-grid { display: flex; flex-wrap: wrap; margin-top: 20rpx; border-top: 1rpx solid #EFEFF6; padding-top: 12rpx; }
 .mi { width: 50%; display: flex; justify-content: space-between; padding: 8rpx 12rpx 8rpx 0; box-sizing: border-box; font-size: 24rpx; }
 .mi:nth-child(2n) { padding: 8rpx 0 8rpx 12rpx; }
 .mi-l { color: #70708C; }
 .mi-v { color: #2E2E4A; font-weight: 700; }
 .recent { display: flex; align-items: center; flex-wrap: wrap; margin-top: 14rpx; }
-.rc-l { font-size: 22rpx; color: #70708C; margin-right: 10rpx; }
-.rc { width: 40rpx; height: 40rpx; line-height: 40rpx; text-align: center; border-radius: 10rpx; font-size: 22rpx; font-weight: 600; margin: 0 6rpx 6rpx 0; }
+.rc-l { font-size: 22rpx; color: #70708C; margin-right: 14rpx; }
+.rc { width: 40rpx; height: 40rpx; line-height: 40rpx; text-align: center; border-radius: 10rpx; font-size: 22rpx; font-weight: 600; margin: 0 12rpx 6rpx 0; } /* 胜负小块之间留 12rpx（2026-12-03 原来 6rpx 挤在一起） */
 .rc.w { background: #C9E33A; color: #2E3600; }
 .rc.l { background: #EFEFF6; color: #70708C; }
 
@@ -100,6 +100,6 @@
 .tile + .tile { margin-left: 18rpx; }
 .tl-k { font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
 .tl-v { display: flex; align-items: baseline; flex-wrap: wrap; margin-top: 14rpx; min-height: 56rpx; }
-.tl-n { font-size: 44rpx; font-weight: 800; color: #4F4F7D; line-height: 1.1; margin-right: 6rpx; }
+.tl-n { font-size: 44rpx; font-weight: 800; color: #4F4F7D; line-height: 1.1; margin-right: 12rpx; } /* 数字和单位之间 12rpx（原来 6rpx 贴太近） */
 .tl-u { font-size: 22rpx; color: #70708C; }
 .tl-u.none { font-size: 26rpx; color: #A5A5BA; line-height: 56rpx; }

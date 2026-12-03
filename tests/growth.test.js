@@ -221,6 +221,12 @@ test('球场地图 · 合并：参加过的活动按地点自动点亮（弃权�
   assert.strictEqual(CT.nearCourt(courts, { latitude: 30.5005, longitude: 120.5 }).name, '另一个球场');
   assert.strictEqual(CT.nearCourt(courts, { latitude: 10, longitude: 10 }), null);
   assert.strictEqual(CT.build(CT.markVisits([{ id: 'n', date: '2026-11-01', location: LOC }]))[0].name, CT.NAMELESS);
+  // 球场的 key 按最早那次的记录定，不按序号：删掉一个更早的球场后，别的球场 key 不变（开着的弹层不会变成别的球场）
+  const FAR = { latitude: LOC.latitude + 0.05, longitude: LOC.longitude };
+  const two = CT.build(CT.markVisits([{ id: 'x', date: '2026-10-01', location: FAR }, { id: 'y', date: '2026-11-01', location: LOC }, { id: 'y2', date: '2026-11-08', location: LOC }]));
+  const one = CT.build(CT.markVisits([{ id: 'y', date: '2026-11-01', location: LOC }, { id: 'y2', date: '2026-11-08', location: LOC }]));
+  assert.deepStrictEqual(two.map((c) => c.key).sort(), ['m:x', 'm:y']);
+  assert.strictEqual(one[0].key, two.find((c) => c.key === 'm:y').key, '删掉别的球场后 key 不变');
   // 不修改传进来的共享数据
   assert.deepStrictEqual(draws[0].location, LOC); assert.strictEqual(marks[0].place, null);
 });
@@ -253,7 +259,7 @@ test('球场地图 · 页面：先用内存里的打卡和本机战绩画，云�
   assert.strictEqual(pg.data.ready, true);
   assert.strictEqual(sets, n + 1, '云端一样：只把 ready 打开，不重画');
   pg.tapMarker({ detail: { markerId: 0 } });
-  assert.deepStrictEqual([pg.data.focus, pg.data.sheet.name, pg.data.markers[0].width, pg.data.scale], ['c0', '某某网球中心', 40, 16]);
+  assert.deepStrictEqual([pg.data.focus, pg.data.sheet.name, pg.data.markers[0].width, pg.data.scale], ['m:k1', '某某网球中心', 40, 16]);
   assert.ok(Math.abs(pg.data.center.latitude - LOC.latitude) < 1e-6, '地图移到这个球场');
   assert.deepStrictEqual(pg.data.sheet.visits.map((v) => [v.src, v.what]), [['mark', '自己点亮']]);
   // 点亮：同一个球场附近 → 提示又来了一次；名称没过检测 → 说明只存了位置
@@ -322,3 +328,12 @@ async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
 }
 
 module.exports = T;
+
+test('成长档案排版（2026-12-03）：训练打卡格子写「N 次 · 本月」；图表没比赛的月份不写「—」（胜率行固定高度，柱子底部对齐）；0 场不带「· —」', () => {
+  const fs = require('fs'), path = require('path');
+  const xml = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/growth/growth.wxml'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/growth/growth.wxss'), 'utf8');
+  assert.ok(/class="tl-u">次 · 本月</.test(xml) && !/本月次数/.test(xml));
+  assert.ok(/class="bar-r">\{\{item\.played \? item\.rate \+ '%' : ''\}\}</.test(xml) && /\.bar-r \{ height: 32rpx;/.test(css));
+  assert.ok(!/ · \{\{s\.\w+\.played \?/.test(xml) && !/: '—'\}\}<\/view><\/view>/.test(xml), '单打 / 双打 / 练习赛 / 正式比赛 0 场时不写「· —」');
+});
