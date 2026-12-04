@@ -167,6 +167,13 @@ function modeText(rec) {
   if (r) return `抢${r.to}分` + (r.by2 ? ' · 领先2分' : '');
   return rec && DECIDERS[rec.decider] && rec.decider !== 'set' ? DECIDERS[rec.decider] : '';
 }
+// 2026-12-04 之前的旧版小程序只认识按局和抢11分先到即赢：用了别的规则的记录交给它编辑会被当成按局正常完赛存回去，
+//   改写胜负、丢掉规则。新版保存时带 v: REC_VER，云端见到这种记录、请求又不带版本号就拒绝（旧格式的记录旧版照常能改）
+const REC_VER = 2;
+function needsNewClient(rec) {
+  const r = raceOf(rec);
+  return !!(rec && ((r && (r.to !== 11 || r.by2)) || (DECIDERS[rec.decider] && rec.decider !== 'set') || (FINISHES[rec.finish] && rec.finish !== 'normal')));
+}
 const finishText = (rec) => (rec && rec.finish && rec.finish !== 'normal' ? FINISHES[rec.finish] || '' : '');
 
 const pct = (win, played) => (played ? Math.round((win / played) * 100) : 0);
@@ -304,6 +311,6 @@ function cleanGoals(year, input, today) {
 }
 
 module.exports = { TYPES, KINDS, NOTE_TAGS, MAX_TAGS, MAX_RECORDS, clean, checkPoints11, summary, scoreText, lastMonths, validDate,
-  RACE_TO, DECIDERS, FINISHES, raceOf, raceState, checkRace, scoreOf, modeText, finishText,
+  RACE_TO, DECIDERS, FINISHES, REC_VER, needsNewClient, raceOf, raceState, checkRace, scoreOf, modeText, finishText,
   MAX_COURT_VISITS, NEAR_M, distM, cleanCourt,
   DRILLS, DURATIONS, RATINGS, WEAK_TAGS, GOAL_MATCH_OPTS, GOAL_HOUR_OPTS, GOAL_LEVEL_OPTS, MAX_TRAINING, cleanTraining, cleanGoals };

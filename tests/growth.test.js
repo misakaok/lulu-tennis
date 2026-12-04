@@ -236,13 +236,42 @@ test('云函数：新规则存取；改记成按局正常完赛时清掉旧的�
   const id = ok(await env.call('alice', 'growthSave', { record: rec({ race: 7, by2: true, finish: 'retiredOpp', sets: [{ a: 5, b: 6 }] }) })).id;
   let saved = ok(await env.call('alice', 'growthList')).list[0];
   assert.deepStrictEqual([saved.race, saved.by2, saved.finish, saved.result, G.scoreText(saved)], [7, true, 'retiredOpp', 'win', '5-6']);
-  no(await env.call('alice', 'growthSave', { id, record: rec({ race: 7, by2: true, finish: 'retiredOpp', sets: [{ a: 9, b: 7 }] }) }), /正常完赛/);
-  ok(await env.call('alice', 'growthSave', { id, record: rec({ bestOf: 3, decider: 'tb7', finish: 'unfinished', sets: [{ a: 4, b: 2 }, { a: 1, b: 4 }, { a: 0, b: 0, tbA: 4, tbB: 4 }] }) }));
+  no(await env.call('alice', 'growthSave', { id, v: 2, record: rec({ race: 7, by2: true, finish: 'retiredOpp', sets: [{ a: 9, b: 7 }] }) }), /正常完赛/);
+  ok(await env.call('alice', 'growthSave', { id, v: 2, record: rec({ bestOf: 3, decider: 'tb7', finish: 'unfinished', sets: [{ a: 4, b: 2 }, { a: 1, b: 4 }, { a: 0, b: 0, tbA: 4, tbB: 4 }] }) }));
   saved = ok(await env.call('alice', 'growthList')).list[0];
   assert.deepStrictEqual([saved.race, saved.by2, saved.decider, saved.finish, saved.result, G.scoreText(saved)], [undefined, undefined, 'tb7', 'unfinished', 'unfinished', '4-2 1-4 [4-4]']);
-  ok(await env.call('alice', 'growthSave', { id, record: rec() }));
+  ok(await env.call('alice', 'growthSave', { id, v: 2, record: rec() }));
   saved = ok(await env.call('alice', 'growthList')).list[0];
   assert.deepStrictEqual(Object.keys(saved).sort(), ['bestOf', 'createdAt', 'date', 'id', 'kind', 'noAd', 'result', 'setGames', 'sets', 'tags', 'type']);
+});
+
+test('旧版小程序（不带 v: 2）不能改用了新规则的记录：只改标签也会被当成按局正常完赛、改写胜负；旧格式记录照常能改', async () => {
+  const env = setup();
+  const list = async () => ok(await env.call('alice', 'growthList')).list[0];
+  // 抢 7 分 4:1 时我方退赛 → 负
+  const id = ok(await env.call('alice', 'growthSave', { v: 2, record: rec({ race: 7, finish: 'retiredMe', sets: [{ a: 4, b: 1 }] }) })).id;
+  const before = await list();
+  assert.deepStrictEqual([before.race, before.finish, before.result], [7, 'retiredMe', 'lose']);
+  // 旧版编辑页把它当成按局 4:1 的一盘、加了个标签交上来
+  no(await env.call('alice', 'growthSave', { id, record: rec({ sets: [{ a: 4, b: 1 }], tags: ['状态好'] }) }), /请更新小程序/);
+  assert.deepStrictEqual(await list(), before, '记录没被改动');
+  ok(await env.call('alice', 'growthSave', { id, v: 2, record: rec({ race: 7, finish: 'retiredMe', sets: [{ a: 4, b: 1 }], tags: ['状态好'] }) }));
+  assert.deepStrictEqual([(await list()).result, (await list()).tags], ['lose', ['状态好']]);
+  // 各种新规则都要新版；抢11分先到即赢、按局正常完赛旧版本来就认识
+  const need = [{ race: 10 }, { race: 11, by2: true }, { decider: 'tb7' }, { decider: 'tb10' }, { finish: 'unfinished' }, { finish: 'retiredOpp' }];
+  need.forEach((x) => assert.strictEqual(G.needsNewClient(x), true, JSON.stringify(x)));
+  [{}, { points11: true }, { race: 11 }, { decider: 'set' }, { finish: 'normal' }, null].forEach((x) => assert.strictEqual(G.needsNewClient(x), false, JSON.stringify(x)));
+  const oldId = ok(await env.call('alice', 'growthSave', { record: rec({ points11: true, sets: [{ a: 11, b: 5 }] }) })).id;
+  ok(await env.call('alice', 'growthSave', { id: oldId, record: rec({ points11: true, sets: [{ a: 11, b: 5 }], tags: ['发球好'] }) }));
+  // 新版的 utils/archive.js 保存时带的版本号就是 G.REC_VER
+  const arch = require('fs').readFileSync(require('path').join(__dirname, '..', 'utils/archive.js'), 'utf8');
+  assert.ok(new RegExp(`cloud\\.call\\('growthSave', \\{ id: id \\|\\| '', record, v: ${G.REC_VER} \\}\\)`).test(arch));
+});
+
+test('成长档案页：只有未打完的记录时「当前」写「—」，不写「0 连败」', () => {
+  const xml = require('fs').readFileSync(require('path').join(__dirname, '..', 'pkg-manage/growth/growth.wxml'), 'utf8');
+  assert.ok(/<text class="mi-v">\{\{s\.streak\.n \? s\.streak\.n \+ ' 连' \+ \(s\.streak\.win \? '胜' : '败'\) : '—'\}\}<\/text>/.test(xml));
+  assert.deepStrictEqual(G.summary([{ date: '2026-11-30', type: 'single', kind: 'practice', result: 'unfinished' }], '2026-12-04').streak, { n: 0, win: false });
 });
 
 // 编辑页：按选择显示配置、实时提示、保存时交给 G.clean 的字段

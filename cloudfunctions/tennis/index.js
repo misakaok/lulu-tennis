@@ -2448,11 +2448,13 @@ async function ownGrowth(id, uid) {
 async function growthList(_d, uid) {
   return { list: (await allDocs(GROWTH, { owner: uid })).map(growthView) };
 }
-async function growthSave({ id, record }, uid) {
+async function growthSave({ id, record, v }, uid) {
   const c = G.clean(record, today());
   if (!c.ok) deny(c.msg);
   if (id) {
-    await ownGrowth(id, uid);
+    const old = await ownGrowth(id, uid);
+    // 旧版小程序看不懂新规则（抢7 / 抢10、领先 2 分、抢分决胜、未打完 / 退赛），交上来的会改写胜负、丢掉规则
+    if (v !== G.REC_VER && G.needsNewClient(old)) deny('这条记录用了新版的计分规则，请更新小程序后再修改');
     // 改记时，这次没有的计分标记从旧记录上清掉
     const opt = {};
     ['points11', 'race', 'by2', 'decider', 'finish'].forEach((k) => { opt[k] = c.rec[k] === undefined ? _.remove() : c.rec[k]; });

@@ -8,7 +8,8 @@ const friendly = (e) => { throw /未知操作/.test((e && e.message) || '') ? ne
 const list = () => cloud.cached('growthList').then((r) => r.list || [], friendly);
 // 同步取 60 秒内读过的列表（只在内存，cloud.peek；任何写操作、下拉刷新都会作废）：打开页面先画，没有返回 null。不读写本机存储
 const peek = () => { const r = cloud.peek ? cloud.peek('growthList') : undefined; return r ? r.list || [] : null; };
-const save = (id, record) => cloud.call('growthSave', { id: id || '', record }).then((r) => r.id);
+// v：记录格式版本（G.REC_VER），云端据此拒绝旧版小程序改用了新规则的记录
+const save = (id, record) => cloud.call('growthSave', { id: id || '', record, v: 2 }).then((r) => r.id);
 const remove = (id) => cloud.call('growthRemove', { id });
 const clear = () => cloud.call('growthClear', { confirm: true }).then((r) => r.removed || 0);
 // 球场地图：手动点亮的球场（打卡）。同样只经云函数、只在内存缓存 60 秒

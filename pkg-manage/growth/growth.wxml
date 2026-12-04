@@ -66,7 +66,7 @@
         <view class="mini-grid">
           <view class="mi"><text class="mi-l">练习赛</text><text class="mi-v">{{s.practice.played}} 场{{s.practice.decided ? ' · ' + s.practice.rate + '%' : ''}}</text></view>
           <view class="mi"><text class="mi-l">正式比赛</text><text class="mi-v">{{s.formal.played}} 场{{s.formal.decided ? ' · ' + s.formal.rate + '%' : ''}}</text></view>
-          <view class="mi"><text class="mi-l">当前</text><text class="mi-v">{{s.streak.n}} 连{{s.streak.win ? '胜' : '败'}}</text></view>
+          <view class="mi"><text class="mi-l">当前</text><text class="mi-v">{{s.streak.n ? s.streak.n + ' 连' + (s.streak.win ? '胜' : '败') : '—'}}</text></view>
           <view class="mi"><text class="mi-l">最长连胜</text><text class="mi-v">{{s.bestStreak}} 场</text></view>
         </view>
         <view wx:if="{{s.recent.length}}" class="recent"><text class="rc-l">最近 {{s.recent.length}} 场</text><text wx:for="{{s.recent}}" wx:key="index" class="rc {{item === 'W' ? 'w' : 'l'}}">{{item === 'W' ? '胜' : '负'}}</text></view>
