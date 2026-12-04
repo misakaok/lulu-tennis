@@ -536,6 +536,30 @@ test('活动录分页：完赛的场边记分退回来预填局分，不自动�
   });
 });
 
+test('活动录分页（2026-12-04）：提交时带上打开时这一场的样子（seen：还没结果是 null），云端据此拒绝「打开之后别人刚录了 / 改了」的旧页面', async () => {
+  const store = {};
+  await withWx(store, async () => {
+    const c = cfg(4, true, 1);
+    // 空白录分页：seen 是 null（别人先录了，云端会提示冲突，不会当成改分盖掉）
+    const blank = scorePage(store);
+    blank.p.res = R.checkMatch([{ a: 4, b: 1 }], 1, c);
+    await blank.p.submit();
+    assert.deepStrictEqual(blank.calls.map((x) => [x.action, x.data.seen]), [['recordEventMatch', null]]);
+    // 已有比分（改分）：带上看到的局分、胜方和结果
+    const f = { a: 'Alice', b: 'Bob', stage: '分组循环 · 第 1 轮', done: true, winner: 'a', sets: [{ a: 4, b: 2, tbA: '', tbB: '' }], outcome: '' };
+    const seen = { sets: [{ a: 4, b: 2, tbA: '', tbB: '' }], winner: 'a', outcome: 'normal' };
+    const edit = scorePage(store, { f });
+    edit.p.res = R.checkMatch([{ a: 2, b: 4 }], 1, c);
+    await edit.p.submit();
+    assert.deepStrictEqual(plain(edit.calls.map((x) => [x.action, x.data.seen])), [['recordEventMatch', seen]]);
+    // 发起人记中途退赛：同样带上
+    const retire = scorePage(store, { f });
+    retire.p.data.retire = { side: 'b', name: 'Bob', sets: [{ a: '2', b: '1' }], reason: '受伤' };
+    await retire.p.retireSubmit();
+    assert.deepStrictEqual(plain(retire.calls.map((x) => [x.action, x.data.seen])), [['resolveFixture', seen]]);
+  });
+});
+
 test('记分页（活动场次）：直接进入记分、显示双方名字；完赛后退回这一场的录分页（或重新打开它），不读写云端', async () => {
   const store = {};
   const navs = [];

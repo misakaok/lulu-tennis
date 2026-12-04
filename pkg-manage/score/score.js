@@ -263,7 +263,7 @@ Page({
     try {
       // 活动比分只能经云函数写入：服务端按签表重新核对双方和本场规则，每一场只有一条记录（改比分是覆盖）
       const res = await this.withImpact('recordEventMatch', {
-        drawId: this.drawId, key: this.key, drawVersion: this.drawVersion || 0, date: this.data.date, sets: r.sets,
+        drawId: this.drawId, key: this.key, drawVersion: this.drawVersion || 0, date: this.data.date, sets: r.sets, seen: this.seenOf(),
       });
       if (!res) return;
       const draftBefore = this.scorerId ? SC.loadDraft() : null;
@@ -342,6 +342,12 @@ Page({
 
   goBack() { wx.navigateBack(); },
 
+  // 打开时这一场的样子（还没结果是 null）：提交时带给云端核对，期间别人录了 / 改了 / 撤销了就提示刷新，不会盖掉别人刚录的比分
+  seenOf() {
+    const f = this.f;
+    return f && f.done ? { sets: f.sets || [], winner: f.winner || '', outcome: f.outcome || 'normal' } : null;
+  },
+
   /* ---------- 影响后续比赛时：先列出影响，确认（并选原因）后再提交 ---------- */
   async withImpact(action, data) {
     let r = await cloud.call(action, data);
@@ -368,7 +374,7 @@ Page({
     if (!reason) return;
     this.setData({ busy: true });
     try {
-      const r = await this.withImpact('resolveFixture', { drawId: this.drawId, key: this.key, kind: 'walkover', loser: side, reason });
+      const r = await this.withImpact('resolveFixture', { drawId: this.drawId, key: this.key, kind: 'walkover', loser: side, reason, seen: this.seenOf() });
       if (r) { wx.showToast({ title: '已判弃权', icon: 'success' }); setTimeout(() => wx.navigateBack(), 700); }
     } catch (e) { wx.showModal({ title: '处理失败', content: e.message, showCancel: false }); }
     finally { this.setData({ busy: false }); }
@@ -393,7 +399,7 @@ Page({
     if (!E.reasonOf(rt.reason)) { wx.showToast({ title: '请选择退赛原因', icon: 'none' }); return; }
     this.setData({ busy: true });
     try {
-      const r = await this.withImpact('resolveFixture', { drawId: this.drawId, key: this.key, kind: 'retired', loser: rt.side, reason: rt.reason, sets, date: this.data.date });
+      const r = await this.withImpact('resolveFixture', { drawId: this.drawId, key: this.key, kind: 'retired', loser: rt.side, reason: rt.reason, sets, date: this.data.date, seen: this.seenOf() });
       if (r) { wx.showToast({ title: '已记录退赛', icon: 'success' }); setTimeout(() => wx.navigateBack(), 700); }
     } catch (e) { wx.showModal({ title: '处理失败', content: e.message, showCancel: false }); }
     finally { this.setData({ busy: false }); }

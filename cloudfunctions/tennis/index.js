@@ -71,8 +71,15 @@ async function nameOf(uid, fallback, cache) {
 
 // 比分指纹：确认后比分再被改动，原来的确认就作废
 const sigOf = (m) => md5(JSON.stringify({ a: m.a || [], b: m.b || [], aIds: m.aIds || [], bIds: m.bIds || [], winner: m.winner, sets: m.sets || [] }));
-// 一场活动比分现在的样子（比分、双方、正常 / 弃权 / 退赛、裁定锁定）；还没录分是 ''。录分时用来核对期间有没有别人录过、改过
-const fixtureSig = (m) => (m ? [sigOf(m), m.outcome || 'normal', m.rulingSig || ''].join('|') : '');
+// 比赛记录的版本（rev，2026-12-04）：每加一条确认（confirmResult）、活动每写一次比分（writeFixture）、日常每直接改一次都加一。
+//   确认和改分提交时都在事务里核对「比分指纹 + 版本」：读完之后对方刚确认了、或者比分刚被改了，后提交的拒绝，
+//   不会出现「对方已经确认成功，在途的改分又把胜方翻过来」。只在云端用，不下发
+const revOf = (m) => (m && Number.isInteger(m.rev) ? m.rev : 0);
+// 下发的比赛记录不带版本（确认不改比分，带上的话每确认一次所有人都要重新下载战绩）；比赛详情、dataset、网关分页读取都走这里，结果一致
+const publicMatch = (m) => { const o = E.publicMatch(m); if (o) delete o.rev; return o; };
+// 一场活动比分现在的样子（比分、双方、正常 / 弃权 / 退赛、裁定锁定）；还没录分是 ''。录分时用来核对期间有没有别人录过、改过、确认过
+const resultSig = (m) => (m ? [sigOf(m), m.outcome || 'normal', m.rulingSig || ''].join('|') : '');
+const fixtureSig = (m) => (m ? resultSig(m) + '|' + revOf(m) : '');
 // 一次「交手」：活动里同一场改过比分仍算同一次；普通比赛就是这条记录
 
 // 活动里「参赛名 → 用户 ID」：签表快照，再用报名记录覆盖（和前端 utils/ident.js 规则相同）
@@ -252,7 +259,7 @@ async function matchState({ matchId, detail }, uid, cache) {
   ]);
   if (m && m.drawId) base.isOwner = !!dr && dr._openid === uid;
   if (m && isAdmin(uid)) base.canAdminRevoke = true; // 管理员可以撤销任何一场（包括弃权 / 退赛的）
-  if (detail === true) Object.assign(base, { match: E.publicMatch(m) || null, status, changes });
+  if (detail === true) Object.assign(base, { match: publicMatch(m) || null, status, changes });
   if (fin) return base;
   if (sup) return Object.assign(base, { finished: false, reason: '这条比分已被新的记录取代', supersededBy: sup });
   const st = use(stR);
@@ -287,11 +294,18 @@ async function confirmResult({ matchId }, uid) {
   if (await supersededBy(m)) deny('这条比分已被新的记录取代，请确认最新比分');
   const st = await confirmState(m, ids);
   if (st.sides[side]) deny(st.recorderSide === side ? '比分是你这一方录入的，需要对方确认' : '你这一方已经确认过了');
-  try {
-    await db.collection('confirms').add({
-      data: { _id: md5(`${matchId}|${uid}|${st.sig}`), matchId, sig: st.sig, side, openid: uid, createdAt: db.serverDate() },
-    });
-  } catch (e) { deny('你已经确认过了'); }
+  // 确认和改分核对同一份版本（2026-12-04）：事务里再读一次比赛记录，读完之后比分刚被改过 / 撤销了就不确认旧比分；
+  //   确认写进去的同时版本加一，在途的改分提交时发现版本变了就拒绝
+  await db.runTransaction(async (tx) => {
+    const ref = tx.collection('matches').doc(matchId);
+    const cur = await readOptionalDoc(ref);
+    if (!cur) deny('这场比分刚被撤销，请返回刷新后查看');
+    if (sigOf(cur) !== st.sig || revOf(cur) !== revOf(m)) deny('比分刚有变动，请返回刷新后查看最新比分再确认');
+    const cref = tx.collection('confirms').doc(md5(`${matchId}|${uid}|${st.sig}`));
+    if (await readOptionalDoc(cref)) deny('你已经确认过了');
+    await cref.set({ data: { matchId, sig: st.sig, side, openid: uid, createdAt: db.serverDate() } });
+    await ref.update({ data: { rev: revOf(cur) + 1 } });
+  });
   return matchState({ matchId }, uid, cache);
 }
 
@@ -1407,16 +1421,21 @@ async function loadFixture(drawId, key) {
   return { draw, list, f };
 }
 
+// 一场活动比分记录：双方、场次、阶段都由签表算出（map：参赛名 → 用户 ID），data 是比分本身
+function fixtureDoc(draw, f, map, data) {
+  return Object.assign({
+    type: E.ruleFor(draw, f.key).type, a: f.aMembers, b: f.bMembers,
+    aIds: f.aMembers.map((n) => map[n] || ''), bIds: f.bMembers.map((n) => map[n] || ''),
+    drawId: draw._id, drawKey: f.key, ea: f.a, eb: f.b, drawTitle: E.titleOf(draw), stage: f.stage,
+  }, data);
+}
+
 // 写入一场活动比分（正常 / 弃权 / 中途退赛）。会先算出对后续已录分场次的影响：
 //   有影响时普通参赛者不能改；发起人要看过影响清单、带 confirmImpact 和原因再提交，受影响的记录会被作废并留档
 async function writeFixture({ draw, list, f }, data, opts) {
   const id = evId(draw._id, f.key);
   const map = await drawUidMap(draw._id, {});
-  const doc = Object.assign({
-    type: E.ruleFor(draw, f.key).type, a: f.aMembers, b: f.bMembers,
-    aIds: f.aMembers.map((n) => map[n] || ''), bIds: f.bMembers.map((n) => map[n] || ''),
-    drawId: draw._id, drawKey: f.key, ea: f.a, eb: f.b, drawTitle: E.titleOf(draw), stage: f.stage,
-  }, data);
+  const doc = fixtureDoc(draw, f, map, data);
   const after = list.filter((m) => m.drawKey !== f.key).concat([Object.assign({ _id: id, createdAt: Date.now() }, doc)]);
   const impact = E.impactOf(draw, list, draw, after, f.key);
   if (impact.length) {
@@ -1435,12 +1454,15 @@ async function writeFixture({ draw, list, f }, data, opts) {
     // 读完活动之后刚被提前结束：没打的场次不再录分 / 判弃权（录分、判弃权传 endedMsg；已打的场次照常能改）。
     // f.done 是读的时候算的，这一场的记录在下面核对过没变，所以提交时仍然成立
     if (opts.endedMsg && current.endedAt && !f.done) deny(opts.endedMsg);
-    // 这一场本身在事务里再核对一次（2026-12-04）：两人同时第一次录分，或者读完之后别人刚录了 / 改了 / 撤销 / 锁定了，
-    // 后提交的不能悄悄盖掉（也不会把改分当成第一次录分而漏记留档）
+    // 这一场本身在事务里再核对一次（2026-12-04）：两人同时第一次录分，或者读完之后别人刚录了 / 改了 / 撤销 / 锁定了 / 确认了，
+    // 后提交的不能悄悄盖掉（也不会把改分当成第一次录分而漏记留档）。版本接着原来的加一，在途的确认会发现比分变了
     const mref = tx.collection('matches').doc(id);
     const latest = await readOptionalDoc(mref);
-    if (fixtureSig(latest) !== fixtureSig(base)) deny(!base ? '这场刚有人录了比分，请返回刷新后查看' : !latest ? '这场比分刚被撤销，请返回刷新后再录' : '这场比分刚被别人改过，请返回刷新后查看');
-    await mref.set({ data: Object.assign(doc, { createdAt: db.serverDate() }) });
+    if (fixtureSig(latest) !== fixtureSig(base)) {
+      deny(!base ? '这场刚有人录了比分，请返回刷新后查看' : !latest ? '这场比分刚被撤销，请返回刷新后再录'
+        : resultSig(latest) === resultSig(base) ? '这场比分刚被确认或重新录过，请返回刷新后查看' : '这场比分刚被别人改过，请返回刷新后查看');
+    }
+    await mref.set({ data: Object.assign(doc, { rev: revOf(latest) + 1, createdAt: db.serverDate() }) });
     await ref.update({ data: { fixtureVersion: (current.fixtureVersion || 0) + 1 } });
     if (opts.adminRecorder) await logAction({ type: 'adminRecordEventMatch', drawId: draw._id, drawKey: f.key, matchId: id, by: opts.adminRecorder, byAdmin: true }, tx);
   });
@@ -1451,11 +1473,24 @@ async function writeFixture({ draw, list, f }, data, opts) {
   return { matchId: id, winner: doc.winner, replaced: replaced.length, voided, previous: old ? { sets: old.sets, winner: old.winner, outcome: old.outcome || 'normal' } : null };
 }
 
-async function recordEventMatch({ drawId, key, date, sets, confirmImpact, reason, drawVersion }, uid) {
+// 录分页打开时这一场的样子（seen，2026-12-04）：还没结果是 null；有结果是 { sets, winner, outcome }，和 E.findFixture 算的一样。
+//   和现在的对不上，说明打开之后别人录了 / 改了 / 撤销了：不能拿没刷新的旧页面盖掉别人的比分
+//   （两人都打开空白录分页，A 先保存，B 不刷新再提交，B 会被当成改分把 A 的比分换掉）。
+//   旧版小程序不带 seen：照旧只核对服务端自己读到的（事务里那次）
+const seenKey = (x) => OF.canon([x.sets || [], x.winner || '', x.outcome || 'normal']);
+function checkSeen(seen, f) {
+  if (seen === undefined) return;
+  const was = seen && typeof seen === 'object' ? seenKey(seen) : '';
+  const now = f.done ? seenKey(f) : '';
+  if (was !== now) deny(!was ? '这场刚有人录了比分，请返回刷新后查看' : !now ? '这场比分刚被撤销，请返回刷新后再录' : '这场比分刚被别人改过，请返回刷新后查看');
+}
+
+async function recordEventMatch({ drawId, key, date, sets, confirmImpact, reason, drawVersion, seen }, uid) {
   const ctx = await loadFixture(drawId, key);
   const { draw, f } = ctx;
   if (drawVersion !== undefined && drawVersion !== (draw.drawVersion || 0)) deny('对阵已更新，请重新打开场次录分');
   if (!f.ready) deny(f.void ? '这场比赛因退赛已取消' : '对手还没确定，等上一轮打完再录分');
+  checkSeen(seen, f);
   const ended = '这个活动已提前结束，未打场次不再录分';
   if (draw.endedAt && !f.done) deny(ended);
   const map = await drawUidMap(drawId, {});
@@ -1488,11 +1523,12 @@ async function recordEventMatch({ drawId, key, date, sets, confirmImpact, reason
 }
 
 // 发起人处理一场活动：赛前弃权（不填局分）/ 中途退赛（填实际已打局分）。必须填原因，留档
-async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, confirmImpact }, uid) {
+async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, confirmImpact, seen }, uid) {
   const ctx = await loadFixture(drawId, key);
   const { draw, f } = ctx;
   if (draw._openid !== uid) deny('只有活动发起人可以判弃权 / 退赛');
   if (!f.ready) deny(f.void ? '这场比赛因退赛已取消' : '对手还没确定，不能处理');
+  checkSeen(seen, f);
   const ended = '这个活动已提前结束，未打场次不再处理';
   if (draw.endedAt && !f.done) deny(ended);
   if (kind !== 'walkover' && kind !== 'retired') deny('请选择弃权或中途退赛');
@@ -1544,9 +1580,11 @@ async function editMatchScore({ matchId, sets }, uid) {
     if (!cur) deny('这场比赛已被撤销');
     const curSig = sigOf(cur);
     if (curSig !== baseSig) deny('比分刚被别人改过，请刷新后再改');
+    // 版本变了：读完之后对方刚确认（锁定）了，不能再直接改（2026-12-04，和确认核对同一份版本）
+    if (revOf(cur) !== revOf(m)) deny('对方刚确认了比分，比分已经锁定；如需修改请「申请修改比分」');
     const v = await readOptionalDoc(tx.collection('verified').doc(m._id));
     if (v && v.adminSig && v.adminSig === curSig) deny('比分已经锁定（双方确认过或管理员更正过），请「申请修改比分」');
-    await ref.update({ data: { sets: res.sets, winner: res.winner, setsWon: res.won, editedAt: db.serverDate(), lastChange: { how: 'edit', by: uid, at: Date.now() } } });
+    await ref.update({ data: { sets: res.sets, winner: res.winner, setsWon: res.won, rev: revOf(cur) + 1, editedAt: db.serverDate(), lastChange: { how: 'edit', by: uid, at: Date.now() } } });
     // 改分留档：谁改的、改前改后的比分（直接改立即生效，出现争议时可以查）
     await logAction({ type: 'edit', matchId: m._id, by: uid, from: { sets: m.sets || [], winner: m.winner }, to: { sets: res.sets, winner: res.winner } }, tx);
   });
@@ -1818,8 +1856,26 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
     const fake = woRecords.map(({ x, loser }) => ({ _id: evId(drawId, x.key), drawId, drawKey: x.key, ea: x.a, eb: x.b, a: x.aMembers, b: x.bMembers, winner: loser === 'a' ? 'b' : 'a', sets: [], outcome: 'walkover', createdAt: Date.now() }));
     const impact = E.impactOf(draw, list, draw2, list.concat(fake));
     if (impact.length && !confirmImpact) { if (req) await release(requestId); return { needConfirm: true, impact }; }
-    // 登记退赛在事务里复核活动（2026-12-04）：读完活动之后刚被提前结束就不登记，这条申请和提前结束时一样作废
-    //   （同一个事务里改，恢复活动时一起恢复成待处理）。登记写进去以后才结束的，下面的弃权记录照常写完（等于先退赛、后结束），不会只写一半
+    // 没打的场次判弃权的记录先算好（字段和 writeFixture 写的一样），下面和登记退赛在同一个事务里写
+    const map = woRecords.length ? await drawUidMap(drawId, {}) : {};
+    const wos = woRecords.map(({ x, loser }) => {
+      const f = E.findFixture(draw2, list, x.key) || x;
+      const rule = E.ruleFor(draw2, x.key);
+      const id = evId(drawId, x.key);
+      const old = list.find((m) => m.drawKey === x.key);
+      return {
+        id, key: x.key, base: old && old._id === id ? old : null,
+        doc: fixtureDoc(draw2, f, map, {
+          date: today(), bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd,
+          sets: [], winner: loser === 'a' ? 'b' : 'a', setsWon: { a: 0, b: 0 }, outcome: 'walkover', recordedBy: uid,
+          resolution: { type: 'withdraw', side: loser, reason: why, by: uid, at: Date.now() },
+        }),
+      };
+    });
+    // 登记退赛和没打场次的弃权记录放在同一个事务里写（2026-12-04），要么一起写进去，要么都不写，不会登记了弃权却只写一半。事务里复核活动：
+    //   读完之后刚被提前结束：不登记，这条申请和提前结束时一样作废（同一个事务里改，恢复活动时一起恢复成待处理）；
+    //   读完之后又登记了别的退赛、调整了对阵或录了分：上面算的阶段、要判弃权的场次和影响都可能变了，不登记，请发起人刷新后重试
+    //   （两人的退赛同时处理时，后提交的不会把先登记的那条盖掉，也不会两边各判一次同一场）
     const registered = await db.runTransaction(async (tx) => {
       const ref = tx.collection('draws').doc(drawId);
       const current = await readOptionalDoc(ref);
@@ -1830,19 +1886,22 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
         if (r && r.status === 'processing') await rref.update({ data: { status: 'cancelled', handleNote: '活动已提前结束', handledAt: db.serverDate(), claimedBy: '', claimedMs: 0 } });
         return false;
       }
-      await ref.update({ data: { withdrawals: draw2.withdrawals } });
+      if (JSON.stringify(current.withdrawals || []) !== JSON.stringify(draw.withdrawals || [])) deny('刚登记了另一条退赛，需要重新计算，请刷新后重试');
+      const again = '对阵或比分刚有变动，需要重新计算，请刷新后重试';
+      if ((current.drawVersion || 0) !== (draw.drawVersion || 0) || (current.fixtureVersion || 0) !== (draw.fixtureVersion || 0)) deny(again);
+      const mrefs = wos.map((w) => tx.collection('matches').doc(w.id));
+      const latest = [];
+      for (const r of mrefs) latest.push(await readOptionalDoc(r));
+      if (wos.some((w, i) => fixtureSig(latest[i]) !== fixtureSig(w.base))) deny(again);
+      for (let i = 0; i < wos.length; i++) await mrefs[i].set({ data: Object.assign(wos[i].doc, { rev: revOf(latest[i]) + 1, createdAt: db.serverDate() }) });
+      await ref.update({ data: Object.assign({ withdrawals: draw2.withdrawals }, wos.length ? { fixtureVersion: (current.fixtureVersion || 0) + 1 } : {}) });
       return true;
     });
     if (!registered) deny('这个活动已提前结束');
-    const ctx2 = { draw: draw2, list: await officialEventMatches(drawId) };
-    for (const { x, loser } of woRecords) {
-      const f = E.findFixture(draw2, ctx2.list, x.key) || x;
-      const rule = E.ruleFor(draw2, x.key);
-      await writeFixture({ draw: draw2, list: ctx2.list, f }, {
-        date: today(), bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd,
-        sets: [], winner: loser === 'a' ? 'b' : 'a', setsWon: { a: 0, b: 0 }, outcome: 'walkover', recordedBy: uid,
-        resolution: { type: 'withdraw', side: loser, reason: why, by: uid, at: Date.now() },
-      }, { owner: true, confirmImpact: true, reason: why });
+    // 升级前小程序端写的同一场旧记录：删掉，保证一场只有一条（和 writeFixture 一样）
+    for (const w of wos) {
+      const dup = (await db.collection('matches').where({ drawId, drawKey: w.key }).get()).data.filter((m) => m._id !== w.id);
+      if (dup.length) await voidRecords(dup.map((m) => m._id));
     }
     const voided = impact.length ? await voidRecords(impact.map((x) => x.recordId)) : [];
     if (req) await finish(requestId, { status: 'accepted', handledBy: uid, handleNote: why, stage, policy: entry.policy, voided });
@@ -1960,7 +2019,7 @@ async function dataset({ have, chunked, part, hash: want }) {
     if (!isShown(p)) delete o.photo; // 没同意公开展示：照片不下发（本人也一样，本人看自己的照片走 myPhoto）
     return markLeft(o, active);
   });
-  const out = { matches: tagged.map(E.publicMatch), players: slim };
+  const out = { matches: tagged.map(publicMatch), players: slim };
   const json = JSON.stringify(out);
   const size = Buffer.byteLength(json);
   if (!chunked) { // 旧版小程序：整包下发，超过上限就让它改回分页读取
@@ -2285,7 +2344,7 @@ async function attachSignBrief(rows) {
 async function dataGateway({ op, coll, where, orders, skip, limit, id, data }, uid) {
   if (!GW_READ[coll]) deny('没有权限查看这些内容');
   const col = db.collection(coll);
-  const visible = coll === 'draws' ? E.publicDraw : coll === 'matches' ? E.publicMatch : coll === 'players' ? publicPlayer : (d) => d;
+  const visible = coll === 'draws' ? E.publicDraw : coll === 'matches' ? publicMatch : coll === 'players' ? publicPlayer : (d) => d;
   if (coll === 'players' && Object.keys(where || {}).concat((orders || []).map((o) => o[0])).some((k) => /^photo(Request|Trace|Attempts|Thumb)(\.|$)/.test(k))) deny('查询条件不支持');
   if (op === 'get' || op === 'count') {
     const w = where || {};

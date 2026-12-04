@@ -1869,17 +1869,23 @@ test('提前结束 / 恢复活动：发起人或管理员可按固定原因提�
     no(await env.call('alice', 'cancelSignup', { drawId: 'd11' }), /已提前结束/);
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
-// 某次读取发生时（第一次满足 match），发起人紧接着提前结束活动；hook 是 mock-cloud 的 afterDocGet / beforeQuery
-function closeOn(env, drawId, hook, match) {
+// 某次读取发生时（第一次满足 match），另一个请求紧接着完整跑完；hook 是 mock-cloud 的 afterDocGet / beforeQuery / afterQuery。
+// box.result 是插进去那次的结果；check 有的话当场核对
+function runOn(env, hook, match, call, check) {
+  const box = { result: null };
   let done = false;
   env[hook] = async (c, x) => {
     if (done || !match(c, x)) return;
     done = true;
     const who = env.openid;
-    ok(await env.call('owner', 'closeDraw', { drawId, closed: true, reason: '天气原因' }));
+    box.result = await env.call(...call);
     env.openid = who;
+    if (check) check(box.result);
   };
+  return box;
 }
+// 某次读取发生时，发起人紧接着提前结束活动
+const closeOn = (env, drawId, hook, match) => runOn(env, hook, match, ['owner', 'closeDraw', { drawId, closed: true, reason: '天气原因' }], ok);
 // 这次操作第一次读到活动之后（读到的还没结束），发起人紧接着提前结束
 const closeRightAfterRead = (env, drawId) => closeOn(env, drawId, 'afterDocGet', (c, id) => c === 'draws' && id === drawId);
 test('提前结束和报名 / 取消报名 / 生成对阵同时发生（2026-12-04）：读完活动之后、提交之前被提前结束，三个操作都拒绝，名单和对阵不变；恢复后照常', async () => {
@@ -1982,13 +1988,169 @@ test('提前结束和登记退赛同时发生（2026-12-04）：登记之前被�
 
   // 3) 登记写进去之后才被提前结束：弃权照常写完，申请记为已同意
   let n = 0;
-  closeOn(env, id, 'beforeQuery', (c) => c === 'matches' && ++n === 2); // 第 2 次读比赛：登记之后、写弃权之前
+  closeOn(env, id, 'beforeQuery', (c) => c === 'matches' && ++n === 2); // 第 2 次读比赛：登记退赛（连同弃权）写进去之后
   const r = ok(await env.call('owner', 'handleWithdraw', { drawId: id, requestId, approve: true, reason: '受伤' }));
   env.beforeQuery = null;
   assert.ok(env.coll('draws')[id].endedAt > 0, '确实是在中途结束的');
   assert.deepStrictEqual([r.walkovers, env.coll('draws')[id].withdrawals.map((w) => w.entrant), req().status], [2, ['Eve'], 'accepted']);
   const sch = E.scheduleOf(Object.assign({ _id: id }, env.coll('draws')[id]), recs());
   assert.deepStrictEqual(sch.map((x) => [x.key, x.outcome]), [['t0', 'normal'], ['t1', 'walkover'], ['t2', 'walkover']]);
+});
+
+// 4 人单淘汰 d5（Alice / Bob / Carl / Eve 都报了名）。f、g 是第一轮两场，ua / ub 是 f 的双方
+function bracketD5() {
+  const E = require('../utils/event');
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+  const lines = D.makeBracket(ents, [], 4);
+  const make = () => {
+    const env = setup();
+    env.put('draws', { _id: 'd5', _openid: 'owner', title: '周末赛', status: 'drawn', type: 'single', mode: 'bracket', size: 4, entrants: ents, lines: JSON.parse(JSON.stringify(lines)) });
+    ents.forEach((n) => env.put('signups', { _id: 's_' + n, _openid: n.toLowerCase(), drawId: 'd5', name: n }));
+    return env;
+  };
+  const [f, g] = E.scheduleOf(Object.assign({}, make().coll('draws').d5), []).filter((x) => x.ready);
+  const rec = (env) => Object.values(env.coll('matches')).find((m) => m.drawId === 'd5' && m.drawKey === f.key) || null;
+  return { make, f, g, rec, ua: f.aMembers[0].toLowerCase(), ub: f.bMembers[0].toLowerCase() };
+}
+test('确认和改分交错（2026-12-04）：对方确认成功之后，已经读过「还没确认」的在途改分提交时被拒，不能翻转胜方；改分先提交的，确认旧比分被拒；日常比赛直接改分同样核对', async () => {
+  const { make, f, rec, ua, ub } = bracketD5();
+  const edits = (env) => Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
+  // 1) A 录了 4:1 又想改成 1:4：A 读完「还没确认」之后 B 确认成功；A 提交时被拒，比分还是 B 确认的 4:1，仍然锁定
+  let env = make();
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
+  const id = rec(env)._id;
+  let box = runOn(env, 'afterQuery', (c) => c === 'confirms', [ub, 'confirmResult', { matchId: id }]);
+  no(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 1, b: 4 }] }), /刚被确认/);
+  env.afterQuery = null;
+  assert.strictEqual(ok(box.result).confirmed, true, 'B 的确认照常成功');
+  assert.deepStrictEqual([rec(env).winner, rec(env).sets[0].a, rec(env).sets[0].b, edits(env).length], ['a', 4, 1, 0]);
+  assert.strictEqual(ok(await env.call(ua, 'matchState', { matchId: id })).confirmed, true);
+  no(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 1, b: 4 }] }), /申请修改比分/);
+
+  // 2) 反过来：B 读完 4:1 准备确认时，A 先改成了 1:4：B 确认的是旧比分，被拒、不留确认；比分是 A 改的，还没确认；刷新后能确认新比分
+  env = make();
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
+  box = runOn(env, 'afterQuery', (c) => c === 'confirms', [ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 1, b: 4 }] }]);
+  no(await env.call(ub, 'confirmResult', { matchId: id }), /比分刚有变动/);
+  env.afterQuery = null;
+  ok(box.result);
+  assert.deepStrictEqual([rec(env).winner, Object.keys(env.coll('confirms')).length], ['b', 0]);
+  assert.strictEqual(ok(await env.call(ub, 'matchState', { matchId: id })).confirmed, false);
+  assert.strictEqual(ok(await env.call(ub, 'confirmResult', { matchId: id })).confirmed, true);
+
+  // 3) 日常比赛（确认只能经接口）：直接改分读完「没锁定」之后对方刚确认，改分被拒，比分不变
+  env = make();
+  const mid = ok(await env.call('alice', 'data', { op: 'add', coll: 'matches', data: { type: 'single', date: '2026-11-01', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }] } }))._id;
+  box = runOn(env, 'afterQuery', (c) => c === 'confirms', ['bob', 'confirmResult', { matchId: mid }]);
+  no(await env.call('alice', 'editMatchScore', { matchId: mid, sets: [{ a: 2, b: 4 }] }), /对方刚确认/);
+  env.afterQuery = null;
+  ok(box.result);
+  assert.deepStrictEqual([env.coll('matches')[mid].winner, edits(env).length], ['a', 0]);
+  // 下发的比赛记录不带内部版本号
+  assert.ok(ok(await env.call('alice', 'dataset')).matches.every((m) => !('rev' in m)));
+  assert.ok(!('rev' in ok(await env.call('alice', 'matchState', { matchId: mid, detail: true })).match));
+});
+test('旧录分页不盖掉新比分（2026-12-04）：两人都打开空白录分页，A 先保存，B 不刷新再提交（先后到达），B 收到冲突提示、保留 A 的比分；打开后比分被改过 / 撤销过同样拒绝；刷新后照常改分并留档', async () => {
+  const E = require('../utils/event');
+  const { make, f, rec, ua, ub } = bracketD5();
+  const env = make();
+  const edits = () => Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
+  // 录分页打开时看到的这一场（和 pkg-manage/score 的 seenOf 一样：还没结果是 null）
+  const seenNow = () => {
+    const x = E.findFixture(Object.assign({ _id: 'd5' }, env.coll('draws').d5), Object.values(env.coll('matches')).filter((m) => m.drawId === 'd5'), f.key);
+    return x.done ? { sets: x.sets, winner: x.winner, outcome: x.outcome || 'normal' } : null;
+  };
+  const blank = seenNow();
+  assert.strictEqual(blank, null);
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }], seen: blank }));
+  no(await env.call(ub, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 2, b: 4 }], seen: blank }), /刚有人录了比分/);
+  assert.deepStrictEqual([rec(env).winner, rec(env).sets[0].a, rec(env).sets[0].b, rec(env).recordedBy, edits().length], ['a', 4, 1, ua, 0]);
+  // 发起人在空白页上判弃权：一样拒绝
+  no(await env.call('owner', 'resolveFixture', { drawId: 'd5', key: f.key, kind: 'walkover', loser: 'a', reason: '未到场', seen: blank }), /刚有人录了比分/);
+  assert.deepStrictEqual([rec(env).outcome, rec(env).winner], ['normal', 'a']);
+  // B 刷新后（看到 A 的 4:1）再改：照常改分，留档
+  const seenA = seenNow();
+  ok(await env.call(ub, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 2, b: 4 }], seen: seenA }));
+  assert.deepStrictEqual(edits().map((x) => [x.by, x.from.winner, x.to.winner]), [[ub, 'a', 'b']]);
+  // A 的页面还停在 4:1：比分刚被别人改过，拒绝
+  no(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 0 }], seen: seenA }), /刚被别人改过/);
+  // 撤销之后，拿着撤销前的页面提交：拒绝；刷新后（空白）照常录
+  const seenB = seenNow();
+  ok(await env.call(ub, 'revokeMatch', { matchId: rec(env)._id }));
+  no(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 0 }], seen: seenB }), /刚被撤销/);
+  assert.strictEqual(rec(env), null);
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 0 }], seen: seenNow() }));
+  assert.deepStrictEqual([rec(env).winner, rec(env).sets[0].b], ['a', 0]);
+});
+test('两人退赛登记交错（2026-12-04）：同一活动两名球员的退赛同时处理，后提交的提示刷新后重试、申请回到待处理，重试后名单保留两人；两边都成功时两人都在名单里；每场只判一次弃权', async () => {
+  const E = require('../utils/event');
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+  const make = async () => {
+    const env = setup();
+    const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '周末赛', mode: 'groups', groupCount: 1, type: 'single', limit: 4 } })).id;
+    for (const n of ents) ok(await env.call(n.toLowerCase(), 'signUp', { drawId: id }));
+    const uidOf = {};
+    ents.forEach((n) => { uidOf[n] = n.toLowerCase(); });
+    ok(await adminCall(env, 'owner', 'generateDraw', { drawId: id, draw: { entrants: ents, uidOf, groups: [{ members: ents.map((name) => ({ name })) }] } }));
+    return { env, id };
+  };
+  const wds = (env, id) => (env.coll('draws')[id].withdrawals || []).map((w) => w.entrant);
+  const recs = (env, id) => Object.values(env.coll('matches')).filter((m) => m.drawId === id);
+  // Carl、Eve 参加的 5 场都判了弃权，每场一条、只写过一次（版本 1）；Carl 对 Eve 那场判先退赛的一方负
+  const settled = (env, id, firstOut) => {
+    const sch = E.scheduleOf(Object.assign({ _id: id }, env.coll('draws')[id]), recs(env, id));
+    const theirs = sch.filter((x) => ['Carl', 'Eve'].some((n) => x.a === n || x.b === n));
+    assert.deepStrictEqual(theirs.map((x) => [x.done, x.outcome]), theirs.map(() => [true, 'walkover']));
+    assert.deepStrictEqual([recs(env, id).length, recs(env, id).map((m) => m.rev)], [5, [1, 1, 1, 1, 1]]);
+    const ce = theirs.find((x) => [x.a, x.b].sort().join() === 'Carl,Eve');
+    assert.strictEqual(ce.winner === 'a' ? ce.b : ce.a, firstOut, '先退赛的一方判负');
+  };
+  const approve = (id, requestId) => ['owner', 'handleWithdraw', { drawId: id, requestId, approve: true, policy: 'walkover', reason: '受伤' }];
+
+  // 1) Carl、Eve 都申请退赛。发起人同意 Carl 时（已经读过活动和比分、还没登记）又同意了 Eve：Eve 的先写进去；
+  //    Carl 的被拒、提示刷新后重试，申请回到待处理（不是成功却丢掉）；重试后两人都在名单里
+  let { env, id } = await make();
+  const rc = ok(await env.call('carl', 'requestWithdraw', { drawId: id, reason: '受伤' })).requestId;
+  const re = ok(await env.call('eve', 'requestWithdraw', { drawId: id, reason: '受伤' })).requestId;
+  let box = runOn(env, 'afterQuery', (c, w) => c === 'matches' && w.drawId === id, approve(id, re));
+  no(await env.call(...approve(id, rc)), /刚登记了另一条退赛.*请刷新后重试/);
+  env.afterQuery = null;
+  assert.strictEqual(ok(box.result).walkovers, 3);
+  assert.deepStrictEqual([wds(env, id), env.coll('requests')[rc].status, env.coll('requests')[re].status], [['Eve'], 'pending', 'accepted']);
+  assert.strictEqual(ok(await env.call(...approve(id, rc))).walkovers, 2, 'Carl 对 Eve 那场已经判过，不再判第二次');
+  assert.deepStrictEqual([wds(env, id), env.coll('requests')[rc].status], [['Eve', 'Carl'], 'accepted']);
+  settled(env, id, 'Eve');
+
+  // 2) 发起人直接登记两人退赛，两个请求同时到：返回成功的都在名单里；没成功的提示重试，重试后两人都在
+  ({ env, id } = await make());
+  const direct = (n) => env.call('owner', 'handleWithdraw', { drawId: id, entrant: n, approve: true, policy: 'walkover', reason: '受伤' });
+  const both = await Promise.all([direct('Carl'), direct('Eve')]);
+  const passed = ['Carl', 'Eve'].filter((n, i) => both[i].ok);
+  assert.ok(passed.length >= 1);
+  both.forEach((x) => { if (!x.ok) assert.match(x.error, /请刷新后重试/); });
+  assert.deepStrictEqual(wds(env, id).slice().sort(), passed, '返回成功的都在名单里');
+  for (const n of ['Carl', 'Eve']) if (passed.indexOf(n) < 0) ok(await direct(n));
+  assert.deepStrictEqual(wds(env, id).slice().sort(), ['Carl', 'Eve']);
+  settled(env, id, wds(env, id)[0]);
+
+  // 3) Carl 的登记连同弃权一起写进去之后，紧接着登记 Eve：两次都成功，名单两人都在，Carl 对 Eve 那场不重复判
+  ({ env, id } = await make());
+  let n = 0;
+  box = runOn(env, 'beforeQuery', (c, w) => c === 'matches' && w.drawId === id && ++n === 2, ['owner', 'handleWithdraw', { drawId: id, entrant: 'Eve', approve: true, policy: 'walkover', reason: '受伤' }]);
+  const first = ok(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Carl', approve: true, policy: 'walkover', reason: '受伤' }));
+  env.beforeQuery = null;
+  assert.deepStrictEqual([first.walkovers, ok(box.result).walkovers, wds(env, id)], [3, 2, ['Carl', 'Eve']]);
+  settled(env, id, 'Carl');
+
+  // 4) 读完之后别的场次刚录了分（阶段、影响可能要重算）：不登记，提示刷新后重试；重试照常
+  ({ env, id } = await make());
+  const ab = E.scheduleOf(Object.assign({ _id: id }, env.coll('draws')[id]), []).find((x) => [x.a, x.b].sort().join() === 'Alice,Bob');
+  box = runOn(env, 'afterQuery', (c, w) => c === 'matches' && w.drawId === id, ['alice', 'recordEventMatch', { drawId: id, key: ab.key, sets: [{ a: 4, b: 1 }] }]);
+  no(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Carl', approve: true, policy: 'walkover', reason: '受伤' }), /比分刚有变动.*请刷新后重试/);
+  env.afterQuery = null;
+  ok(box.result);
+  assert.deepStrictEqual([wds(env, id), recs(env, id).length], [[], 1]);
+  assert.strictEqual(ok(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Carl', approve: true, policy: 'walkover', reason: '受伤' })).walkovers, 3);
 });
 
 test('订阅消息已移除：没有 notifyTemplates 操作；录分、申请、审核照常', async () => {
