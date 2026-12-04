@@ -2353,12 +2353,15 @@ async function growthRemove({ id }, uid) {
   await db.collection(GROWTH).doc(id).remove();
   return { removed: 1 };
 }
-// 清除本人的全部私人记录（不可恢复；正式战绩不受影响）：比赛记录和球场地图的打卡一起删
+// 清除本人的全部私人记录（不可恢复；正式战绩不受影响）：比赛记录、球场地图的打卡、训练打卡、赛季目标一起删
 async function growthClear({ confirm }, uid) {
   if (confirm !== true) deny('请确认要清除全部记录');
+  const n = (x) => (x && x.stats && x.stats.removed) || 0;
   const r = await db.collection(GROWTH).where({ owner: uid }).remove();
   const c = await db.collection(COURTS_COL).where({ owner: uid }).remove();
-  return { removed: (r && r.stats && r.stats.removed) || 0, courts: (c && c.stats && c.stats.removed) || 0 };
+  const tr = await db.collection(TRAIN_COL).where({ owner: uid }).remove();
+  const g = await db.collection(GOALS_COL).where({ owner: uid }).remove();
+  return { removed: n(r), courts: n(c), training: n(tr), goals: n(g) };
 }
 
 /* ---------- 成长档案 · 球场地图：手动点亮的球场（只有本人可见） ----------
@@ -2387,6 +2390,69 @@ async function courtRemove({ id }, uid) {
   await ownDoc(COURTS_COL, id, uid, '打卡记录');
   await db.collection(COURTS_COL).doc(id).remove();
   return { removed: 1 };
+}
+
+/* ---------- 成长档案 · 训练打卡、赛季目标（只有本人可见） ----------
+ * 集合 training_logs（一条 = 一次训练打卡）、season_goals（一人一年一条，文档 ID 由云端按本人用户 ID 和年份拼出）：
+ *   都是仅管理端可读写，不在网关白名单里；owner 只由云端写，别人的记录按「不存在」处理。全部固定选项（G.cleanTraining / G.cleanGoals）。
+ * 2026-12-04 以前只存在手机上：trainingImport 把手机上的旧记录传上来（按本机记录的编号去重，重复传不会多出来），
+ *   每次最多 IMPORT_CHUNK 条，小程序分批调。 */
+const TRAIN_COL = 'training_logs', GOALS_COL = 'season_goals';
+const IMPORT_CHUNK = 20;
+const trainView = (d) => ({ id: d._id, date: d.date, drill: d.drill, minutes: d.minutes, score: d.score, weakTags: d.weakTags || [], createdAt: tsOf(d) });
+const goalView = (d) => ({ year: d.year, matches: d.matches || 0, hours: d.hours || 0, level: d.level || 0 });
+const goalId = (uid, year) => `${uid}_${year}`;
+async function trainingList(_d, uid) {
+  const [logs, goals] = await Promise.all([allDocs(TRAIN_COL, { owner: uid }), allDocs(GOALS_COL, { owner: uid })]);
+  return { logs: logs.map(trainView), goals: goals.map(goalView) };
+}
+async function trainingSave({ log }, uid) {
+  const c = G.cleanTraining(log, today());
+  if (!c.ok) deny(c.msg);
+  const n = (await db.collection(TRAIN_COL).where({ owner: uid }).count()).total;
+  if (n >= G.MAX_TRAINING) deny(`最多保存 ${G.MAX_TRAINING} 次训练打卡，请先删除一些旧的`);
+  const r = await db.collection(TRAIN_COL).add({ data: Object.assign({ owner: uid }, c.rec, { createdAt: db.serverDate() }) });
+  return { id: r._id };
+}
+async function trainingRemove({ id }, uid) {
+  await ownDoc(TRAIN_COL, id, uid, '训练打卡');
+  await db.collection(TRAIN_COL).doc(id).remove();
+  return { removed: 1 };
+}
+async function goalSave({ year, goals }, uid) {
+  const c = G.cleanGoals(year, goals, today());
+  if (!c.ok) deny(c.msg);
+  await db.collection(GOALS_COL).doc(goalId(uid, c.rec.year)).set({ data: Object.assign({ owner: uid }, c.rec, { updatedAt: db.serverDate() }) });
+  return { goals: c.rec };
+}
+// 手机上的旧记录传上来：logs 每条带本机编号 localId（tr_ 开头），已经传过的跳过；目标只补云端还没有的年份（云端的为准）
+async function trainingImport({ logs, goals }, uid) {
+  const list = Array.isArray(logs) ? logs : [];
+  if (list.length > IMPORT_CHUNK) deny('一次传的记录太多');
+  const t = today();
+  const [mine, myGoals] = await Promise.all([allDocs(TRAIN_COL, { owner: uid }), allDocs(GOALS_COL, { owner: uid })]);
+  const seen = new Set(mine.map((d) => d.localId).filter(Boolean));
+  const add = [];
+  list.forEach((x) => {
+    const lid = x && typeof x.localId === 'string' && /^tr_[0-9_]{1,40}$/.test(x.localId) ? x.localId : '';
+    if (!lid || seen.has(lid)) return;
+    const c = G.cleanTraining(x, t);
+    if (!c.ok) return; // 旧记录不对的直接丢掉，不挡住别的
+    seen.add(lid);
+    add.push(Object.assign({ owner: uid }, c.rec, { localId: lid, createdAt: typeof x.createdAt === 'number' && x.createdAt > 0 ? new Date(x.createdAt) : db.serverDate() }));
+  });
+  if (mine.length + add.length > G.MAX_TRAINING) deny(`最多保存 ${G.MAX_TRAINING} 次训练打卡`);
+  for (const data of add) await db.collection(TRAIN_COL).add({ data });
+  const have = new Set(myGoals.map((d) => d.year));
+  let goalsAdded = 0;
+  for (const g of Array.isArray(goals) ? goals.slice(0, 10) : []) {
+    const c = G.cleanGoals(g && g.year, g, t);
+    if (!c.ok || have.has(c.rec.year) || !(c.rec.matches || c.rec.hours || c.rec.level)) continue;
+    have.add(c.rec.year);
+    await db.collection(GOALS_COL).doc(goalId(uid, c.rec.year)).set({ data: Object.assign({ owner: uid }, c.rec, { updatedAt: db.serverDate() }) });
+    goalsAdded++;
+  }
+  return { added: add.length, goals: goalsAdded };
 }
 
 /* ---------- 我的球拍：球拍档案 + 穿线 / 维护 / 使用记录（只有本人可见） ----------
@@ -2749,7 +2815,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

@@ -86,7 +86,7 @@
       </view>
     </block>
 
-    <view wx:if="{{has || hasLocal}}" class="danger-zone">
+    <view wx:if="{{has || hasTrain}}" class="danger-zone">
       <view class="btn-danger" hover-class="tap-on" bindtap="clearAll">{{clearing ? '正在清除…' : '清除全部私人记录'}}</view>
     </view>
   </block>

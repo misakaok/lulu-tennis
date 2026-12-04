@@ -2,7 +2,8 @@
 //   上面一排三个入口格子：球场地图（pkg-manage/court-map）、训练打卡（pkg-manage/training）、赛季目标（本页弹层）。
 //   2026-12-03 用户嫌功能铺得太多：训练打卡和短板搬到自己的页面，赛季目标收进弹层，去掉正式战绩摘要卡（战绩页、「我的」里都有）。
 //   正式战绩仍在后台算（officialOf），只给赛季目标的场次和等级用；私人记录和正式战绩分开统计，不相加。
-//   私人记录只经云函数按本人 OPENID 读写（utils/archive.js），这里没有任何查看别人档案的入口。
+//   私人记录、训练打卡、赛季目标都只经云函数按本人 OPENID 读写（utils/archive.js），这里没有任何查看别人档案的入口。
+//   训练打卡和赛季目标 2026-12-04 从本机改成存云端，手机上的旧记录打开时先传上去（TR.uploadLocal）。
 const A = require('../../utils/archive');
 const G = require('../../utils/growth');
 const db = require('../../utils/db');
@@ -59,7 +60,7 @@ function officialOf(myId, t, players, matches) {
 
 Page({
   data: {
-    loading: true, error: '', has: false, hasLocal: false, s: null, groups: [], monthDiff: '', clearing: false,
+    loading: true, error: '', has: false, hasTrain: false, savingGoal: false, s: null, groups: [], monthDiff: '', clearing: false,
     // 入口格子：球场地图、训练打卡（本月次数）、赛季目标；赛季目标的进度和设定都在弹层里
     tr: null, goalView: null, goalTile: null, court: null,
     goalPanel: false, goalSheet: false, goalForm: { matches: 50, hours: 20, level: 3.5 },
@@ -88,6 +89,8 @@ Page({
         if (official) { this.official = official; this.refreshLab(t); }
       }
     } catch (e) { console.warn('[成长档案] 本机战绩算不出摘要，等云端', e); }
+    const td = A.peekTraining ? A.peekTraining() : null;
+    if (td && !this.td) { this.td = td; this.refreshLab(t); }
     try {
       const marks = A.peekCourts ? A.peekCourts() : null;
       const myId = (db.cachedOpenid && db.cachedOpenid()) || '';
@@ -114,13 +117,15 @@ Page({
     this.refreshLab(t);
   },
 
+  // 训练打卡、赛季目标还没从云端读到（this.td）时格子先空着，读到再画
   refreshLab(t) {
+    const td = this.td;
+    if (!td) return;
     const day = t || today();
-    const uid = this.myId || (db.cachedOpenid && db.cachedOpenid()) || '';
-    const logs = TR.loadLogs(uid);
+    const logs = TR.sortLogs(td.logs);
     const tr = TR.trainingSummary(logs, day);
     const year = day.slice(0, 4);
-    const goals = TR.loadGoals(uid, year);
+    const goals = TR.goalsOf(td.goals, year);
     const off = this.official;
     // 场次目标只算正式战绩（2026-11-27 用户选的）：私人记录和正式战绩分开统计、不相加，
     // 私人记录里选「正式比赛」的那场多半也录进了正式战绩，加起来会算两遍
@@ -129,7 +134,7 @@ Page({
       yearTrainingMin: tr.yearMin,
       currentLevel: off ? off.curLevel : null,
     });
-    this.setData({ tr, goalView, goalTile: goalTileOf(goalView), hasLocal: TR.hasAny(uid) });
+    this.setData({ tr, goalView, goalTile: goalTileOf(goalView), hasTrain: td.logs.length > 0 || td.goals.length > 0 });
   },
 
   async load() {
@@ -152,6 +157,18 @@ Page({
         if (JSON.stringify(court) !== JSON.stringify(this.data.court)) this.setData({ court });
       })
       .catch((e) => console.warn('球场地图读取失败', e.message));
+    // 训练打卡和赛季目标：先把手机上的旧记录传上去再读；失败不影响私人记录。
+    //   单独编号（trSeq）：改目标、清除后拿到的是最新的，还在读的旧结果作废，不盖掉刚存的
+    const ts = this.trSeq = (this.trSeq || 0) + 1;
+    const training = db.myOpenid()
+      .then((uid) => TR.uploadLocal(uid))
+      .then(() => A.training())
+      .then((td) => {
+        if (seq !== this.loadSeq || ts !== this.trSeq) return;
+        this.td = td;
+        this.refreshLab(t);
+      })
+      .catch((e) => console.warn('训练打卡读取失败', e.message));
     try {
       const list = await A.list();
       if (seq !== this.loadSeq) return;
@@ -162,7 +179,7 @@ Page({
       if (this.drawn) wx.showToast({ title: e.message || '网络异常，显示的是上次的记录', icon: 'none' });
       else this.setData({ loading: false, error: e.message || '读取失败' });
     }
-    await Promise.all([official, courts]);
+    await Promise.all([official, courts, training]);
   },
 
   goCourts() { wx.navigateTo({ url: '/pkg-manage/court-map/court-map' }); },
@@ -173,6 +190,7 @@ Page({
 
   // 个人赛季目标交互（纯数字档位点选）：点格子先看进度，没设过直接设定
   openGoals() {
+    if (!this.td) return; // 云端的目标还没读到：先不让设，免得拿空表单盖掉已经设过的
     if (this.data.goalView && this.data.goalView.has) this.setData({ goalPanel: true });
     else this.openGoalSheet();
   },
@@ -192,12 +210,22 @@ Page({
     this.setData({ [`goalForm.${k}`]: Number(v) });
   },
   saveGoal() {
-    const uid = this.myId || (db.cachedOpenid && db.cachedOpenid()) || '';
+    if (this.data.savingGoal) return;
     const t = today();
-    TR.saveGoals(uid, t.slice(0, 4), this.data.goalForm);
-    haptic.medium();
-    this.setData({ goalSheet: false }, () => this.refreshLab(t));
-    wx.showToast({ title: '赛季目标已更新', icon: 'success' });
+    this.setData({ savingGoal: true });
+    wx.showLoading({ title: '保存中', mask: true });
+    A.saveGoals(t.slice(0, 4), this.data.goalForm)
+      .then(() => A.training()) // 写操作成功后内存缓存已作废：读到的是云端最新的
+      .then((td) => {
+        wx.hideLoading();
+        this.trSeq = (this.trSeq || 0) + 1;
+        this.td = td;
+        haptic.medium();
+        this.setData({ goalSheet: false }, () => this.refreshLab(t));
+        wx.showToast({ title: '赛季目标已更新', icon: 'success' });
+      })
+      .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.message) || '保存失败', icon: 'none' }); })
+      .then(() => this.setData({ savingGoal: false }));
   },
 
   // 清除本人的全部私人记录（两次确认；正式战绩不受影响）
@@ -211,8 +239,10 @@ Page({
         if (!r.confirm) return;
         this.setData({ clearing: true });
         A.clear().then((n) => {
-          // 云端的比赛记录删掉之后，再删本机的训练打卡和赛季目标（云端没删成就都不动）
-          TR.clearAll(this.myId || (db.cachedOpenid && db.cachedOpenid()) || '');
+          // 云端一起删了比赛记录、球场打卡、训练打卡和赛季目标；手机上万一还有没传上去的旧记录也删掉（云端没删成就都不动）
+          TR.dropLocal(this.myId || (db.cachedOpenid && db.cachedOpenid()) || '');
+          this.td = null;
+          this.setData({ tr: null, goalView: null, goalTile: null, hasTrain: false });
           wx.showToast({ title: '已清除全部私人记录', icon: 'none' });
           this.drawn = false; // 清除后读不到：不留着已清除的记录
           return this.load();

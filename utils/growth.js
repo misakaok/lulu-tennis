@@ -147,5 +147,58 @@ function cleanCourt(input, today) {
   return { ok: true, rec: { date: v.date, location, place: E.placeOf(v.place) } };
 }
 
+/* ---------- 训练打卡、赛季目标（只有本人可见） ----------
+ * 2026-12-04 用户要求从本机改成存云端（集合 training_logs、season_goals，经云函数按 OPENID 读写）：
+ *   原来只在手机上，换手机、删小程序、退出成员身份都会丢。全部固定选项，没有文字输入。 */
+const DRILLS = [
+  { id: 'serve', label: '发球专项', short: '发球' },
+  { id: 'rally', label: '底线多拍', short: '底线' },
+  { id: 'return', label: '接发球', short: '接发' },
+  { id: 'volley', label: '网前截击', short: '截击' },
+  { id: 'footwork', label: '步法体能', short: '步法' },
+];
+const DURATIONS = [15, 30, 45, 60, 90, 120];
+const RATINGS = [1, 2, 3, 4, 5];
+// 固定复盘短板标签（含成长档案比赛里的负向备注标签，方便跨记录统一按月统计 Top3）
+const WEAK_TAGS = [
+  { tag: '一发掉速', drill: '发球专项' },
+  { tag: '反手偏浅', drill: '底线多拍' },
+  { tag: '关键分保守', drill: '模拟局分抗压' },
+  { tag: '接发偏短', drill: '接发球' },
+  { tag: '截击不稳', drill: '网前截击' },
+  { tag: '移动偏慢', drill: '步法体能' },
+  { tag: '失误多', drill: '底线多拍' },
+  { tag: '体能不足', drill: '步法体能' },
+  { tag: '心态波动', drill: '模拟局分抗压' },
+];
+const GOAL_MATCH_OPTS = [0, 20, 30, 50, 80, 100];
+const GOAL_HOUR_OPTS = [0, 10, 20, 40, 60, 100];
+const GOAL_LEVEL_OPTS = [0, 2.5, 3.0, 3.5, 4.0, 4.5];
+const MAX_TRAINING = 2000; // 每人最多保存的训练打卡数（防滥用）
+
+// 一条训练打卡：项目、时长（5～300 分钟）、完成度 1～5、最多 3 个复盘标签；多余字段丢掉
+function cleanTraining(input, today) {
+  const x = input && typeof input === 'object' ? input : {};
+  if (!DRILLS.some((d) => d.id === x.drill)) return { ok: false, msg: '请选择训练项目' };
+  const minutes = Number(x.minutes);
+  if (!Number.isInteger(minutes) || minutes < 5 || minutes > 300) return { ok: false, msg: '请选择训练时长' };
+  const score = Number(x.score);
+  if (!Number.isInteger(score) || score < 1 || score > 5) return { ok: false, msg: '请选择完成度' };
+  if (!validDate(x.date) || x.date < MIN_DATE || x.date > today) return { ok: false, msg: '训练日期不对' };
+  const raw = Array.isArray(x.weakTags) ? x.weakTags : [];
+  const weakTags = WEAK_TAGS.map((w) => w.tag).filter((t) => raw.indexOf(t) >= 0).slice(0, 3);
+  return { ok: true, rec: { date: x.date, drill: x.drill, minutes, score, weakTags } };
+}
+// 某一年的赛季目标：只认固定档位，不认的当 0（不设）；年份只能是今年或往前几年
+function cleanGoals(year, input, today) {
+  const y = String(year || '');
+  const now = Number(String(today || '').slice(0, 4));
+  if (!/^\d{4}$/.test(y) || !now || Number(y) > now || Number(y) < 2000) return { ok: false, msg: '年份不对' };
+  const x = input && typeof input === 'object' ? input : {};
+  const pick = (opts, v) => (opts.indexOf(Number(v)) >= 0 ? Number(v) : 0);
+  return { ok: true, rec: { year: y, matches: pick(GOAL_MATCH_OPTS, x.matches), hours: pick(GOAL_HOUR_OPTS, x.hours), level: pick(GOAL_LEVEL_OPTS, x.level) } };
+}
+
 module.exports = { TYPES, KINDS, NOTE_TAGS, MAX_TAGS, MAX_RECORDS, clean, checkPoints11, summary, scoreText, lastMonths, validDate,
-  MAX_COURT_VISITS, NEAR_M, distM, cleanCourt };
+  MAX_COURT_VISITS, NEAR_M, distM, cleanCourt,
+  DRILLS, DURATIONS, RATINGS, WEAK_TAGS, GOAL_MATCH_OPTS, GOAL_HOUR_OPTS, GOAL_LEVEL_OPTS, MAX_TRAINING, cleanTraining, cleanGoals };

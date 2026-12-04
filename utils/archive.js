@@ -16,5 +16,13 @@ const courts = () => cloud.cached('courtList').then((r) => r.list || [], friendl
 const peekCourts = () => { const r = cloud.peek ? cloud.peek('courtList') : undefined; return r ? r.list || [] : null; };
 const saveCourt = (visit) => cloud.call('courtSave', { visit }).catch(friendly);
 const removeCourt = (id) => cloud.call('courtRemove', { id });
+// 训练打卡和赛季目标（2026-12-04 从本机改成存云端）：{ logs, goals } 一次取齐，同样只在内存缓存 60 秒
+const training = () => cloud.cached('trainingList').then((r) => ({ logs: r.logs || [], goals: r.goals || [] }), friendly);
+const peekTraining = () => { const r = cloud.peek ? cloud.peek('trainingList') : undefined; return r ? { logs: r.logs || [], goals: r.goals || [] } : null; };
+const saveTraining = (log) => cloud.call('trainingSave', { log }).catch(friendly);
+const removeTraining = (id) => cloud.call('trainingRemove', { id });
+const saveGoals = (year, goals) => cloud.call('goalSave', { year, goals }).then((r) => r.goals, friendly);
+const importTraining = (logs, goals) => cloud.call('trainingImport', { logs, goals }).catch(friendly);
 
-module.exports = { list, peek, save, remove, clear, courts, peekCourts, saveCourt, removeCourt };
+module.exports = { list, peek, save, remove, clear, courts, peekCourts, saveCourt, removeCourt,
+  training, peekTraining, saveTraining, removeTraining, saveGoals, importTraining };

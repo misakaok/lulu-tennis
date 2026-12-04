@@ -1,3 +1,7 @@
+.state-card { text-align: center; padding: 50rpx 30rpx; }
+.state-t { font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
+.state-s { font-size: 24rpx; color: #70708C; margin: 12rpx 0 28rpx; }
+.retry { width: 240rpx; margin: 0 auto; }
 /* 训练打卡（从成长档案搬过来）：颜色只从 app.wxss 的色板取 */
 .tr-sum { display: flex; padding: 16rpx 0; border-radius: 20rpx; background: #F6F6FB; }
 .ts-c { flex: 1; display: flex; flex-direction: column; align-items: center; }

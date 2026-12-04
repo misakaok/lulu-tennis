@@ -1,4 +1,9 @@
 <view class="page">
+  <view wx:if="{{error && !tr}}" class="card state-card">
+    <view class="state-t">读取失败</view>
+    <view class="state-s">{{error}}</view>
+    <view class="btn-line retry" hover-class="tap-on" bindtap="retry">重试</view>
+  </view>
   <view wx:if="{{tr}}" class="card">
     <view class="tr-sum">
       <view class="ts-c"><text class="ts-n num">{{tr.monthCount}}</text><text class="ts-l">本月打卡</text></view>

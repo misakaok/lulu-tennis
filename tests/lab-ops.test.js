@@ -1,6 +1,6 @@
 // 个人涨球与装备实验室 + 管理员提效 测试：
 //   1. 球拍/球线 × 战绩交叉分析 + 双拍对比器 + 气温/拍面磅数参考器（pkg-tools/utils/racket-lab.js）
-//   2. 成长档案 2.0：训练打卡 + 按月高频短板 Top3 + 个人赛季目标进度条（pkg-manage/utils/training.js）
+//   2. 成长档案 2.0：训练打卡 + 按月高频短板 Top3 + 个人赛季目标进度条（pkg-manage/utils/training.js；记录存云端，手机上的旧记录传上去）
 //   3. 常用活动模板库：保存/覆盖/上限/删除/套用（pkg-manage/utils/templates.js）
 //   4. 管理员运营统计与一键导出：时间段/水平成局率、30/90天活跃、年度总结与 CSV（pkg-manage/utils/ops.js）
 const assert = require('assert');
@@ -99,82 +99,92 @@ test('装备实验室：双拍参数配重对比器 & 按气温/拍面穿线磅�
   assert.match(hotMulti.tempDeltaText, /\+2/);
 });
 
-test('成长档案「清除全部私人记录」：连同本机的训练打卡和赛季目标一起删，别的账号不动；只有训练打卡也显示清除按钮', () => {
-  withWxStorage(() => {
-    TR.addLog('u1', { date: '2026-11-10', drill: 'serve', minutes: 60, score: 4 }, '2026-11-26');
-    TR.saveGoals('u1', '2025', { matches: GOAL_ANY('matches'), hours: 0, level: 0 });
-    TR.saveGoals('u1', '2026', { matches: GOAL_ANY('matches'), hours: 0, level: 0 });
-    TR.addLog('u2', { date: '2026-11-11', drill: 'serve', minutes: 30, score: 3 }, '2026-11-26');
-    TR.saveGoals('u2', '2026', { matches: GOAL_ANY('matches'), hours: 0, level: 0 });
-    TR.saveGoals('u10', '2026', { matches: GOAL_ANY('matches'), hours: 0, level: 0 }); // 前缀相近的账号
-    assert.strictEqual(TR.hasAny('u1'), true);
-    TR.clearAll('u1');
-    assert.strictEqual(TR.loadLogs('u1').length, 0);
-    assert.strictEqual(TR.loadGoals('u1', '2025').matches, 0);
-    assert.strictEqual(TR.loadGoals('u1', '2026').matches, 0);
-    assert.strictEqual(TR.hasAny('u1'), false);
-    assert.strictEqual(TR.loadLogs('u2').length, 1, '别的账号的训练打卡不动');
-    assert.ok(TR.loadGoals('u2', '2026').matches > 0 && TR.loadGoals('u10', '2026').matches > 0, '别的账号的目标不动');
-    TR.clearAll(''); // 没有账号什么都不做
-    assert.strictEqual(TR.loadLogs('u2').length, 1);
-  });
+test('训练打卡、赛季目标改存云端（2026-12-04）：手机上的旧记录分批传上去，全部传完才删本机的（只删本人的）；传失败留着下次再传', async () => {
+  const store = {};
+  const had = Object.prototype.hasOwnProperty.call(global, 'wx'), old = global.wx;
+  global.wx = { getStorageSync: (k) => (k in store ? JSON.parse(JSON.stringify(store[k])) : ''), setStorageSync: (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); }, removeStorageSync: (k) => { delete store[k]; } };
+  try {
+    const log = (i) => ({ id: `tr_${1700000000000 + i}_${i}`, date: '2026-11-10', drill: 'serve', minutes: 60, score: 4, weakTags: ['失误多'], createdAt: 1700000000000 + i });
+    const seed = () => {
+      store.growth_training_logs_v1 = { u1: Array.from({ length: 25 }, (_, i) => log(i)), u2: [log(99)] };
+      store.growth_season_goals_v1 = { 'u1:2025': { matches: GOAL_ANY('matches'), hours: 0, level: 0 }, 'u1:2026': { matches: 0, hours: GOAL_ANY('hours'), level: 0 }, 'u10:2026': { matches: GOAL_ANY('matches'), hours: 0, level: 0 } };
+    };
+    seed();
+    const L = TR.localOf('u1');
+    assert.deepStrictEqual([L.logs.length, L.logs[0].localId, L.goals.map((g) => g.year).sort()], [25, log(0).id, ['2025', '2026']], '前缀相近的账号（u10）不算');
+    // 传失败：本机的一条不删
+    assert.strictEqual(await TR.uploadLocal('u1', async () => { throw new Error('网络异常'); }), false);
+    assert.strictEqual(TR.localOf('u1').logs.length, 25);
+    // 分批：每批最多 20 条，目标只随第一批传
+    const calls = [];
+    assert.strictEqual(await TR.uploadLocal('u1', async (logs, goals) => { calls.push([logs.length, goals.length]); return {}; }), true);
+    assert.deepStrictEqual(calls, [[20, 2], [5, 0]]);
+    assert.deepStrictEqual(TR.localOf('u1'), { logs: [], goals: [] }, '传完删掉本机的');
+    assert.strictEqual(TR.localOf('u2').logs.length, 1, '别的账号的不动');
+    assert.strictEqual(TR.localOf('u10').goals.length, 1);
+    assert.strictEqual(await TR.uploadLocal('u1', async () => { throw new Error('不该再传'); }), false, '本机没有了就不再传');
+    // 只有目标、没有打卡也传
+    store.growth_season_goals_v1 = { 'u3:2026': { matches: GOAL_ANY('matches'), hours: 0, level: 0 } };
+    const c3 = [];
+    await TR.uploadLocal('u3', async (logs, goals) => { c3.push([logs.length, goals.length]); });
+    assert.deepStrictEqual(c3, [[0, 1]]);
+    assert.ok(!('growth_season_goals_v1' in store), '删空了就去掉这个本机存储');
+  } finally { if (had) global.wx = old; else delete global.wx; }
+  // 页面：「清除全部私人记录」云端一起删训练打卡和目标，再删本机可能还没传上去的；有训练打卡或目标也显示清除按钮
   const js = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.js'), 'utf8');
   const fn = js.slice(js.indexOf('  clearAll() {'));
-  assert.ok(/A\.clear\(\)\.then\(\(n\) => \{[\s\S]{0,200}TR\.clearAll\(/.test(fn), '云端删掉之后再删本机的');
-  assert.match(fn, /训练打卡和赛季目标/);
+  assert.ok(/A\.clear\(\)\.then\(\(n\) => \{[\s\S]{0,200}TR\.dropLocal\(/.test(fn), '云端删掉之后再删本机的');
+  assert.match(fn, /训练打卡、赛季目标/);
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.wxml'), 'utf8');
-  assert.match(xml, /wx:if="\{\{has \|\| hasLocal\}\}" class="danger-zone"/);
+  assert.match(xml, /wx:if="\{\{has \|\| hasTrain\}\}" class="danger-zone"/);
+  for (const f of ['pkg-manage/growth/growth.js', 'pkg-manage/training/training.js']) {
+    const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    assert.ok(/TR\.uploadLocal\(uid\)\)[\s\S]{0,40}A\.training\(\)/.test(src), f + ' 先传旧记录再读云端');
+    assert.ok(!/setStorageSync|getStorageSync/.test(src), f + ' 不再写本机');
+  }
 });
 
 test('成长档案 2.0：训练打卡、按月高频短板 Top3（合并比赛与训练标签）与个人赛季目标进度', () => {
-  withWxStorage(() => {
-    const r1 = TR.addLog('u1', { date: '2026-11-10', drill: 'serve', minutes: 60, score: 4, weakTags: ['一发掉速', '失误多'] }, '2026-11-26');
-    const r2 = TR.addLog('u1', { date: '2026-11-15', drill: 'rally', minutes: 90, score: 5, weakTags: ['反手偏浅', '失误多'] }, '2026-11-26');
-    const bad = TR.addLog('u1', { date: '2026-11-20', drill: 'unknown', minutes: 60, score: 4 }, '2026-11-26');
-    assert.strictEqual(r1.ok, true);
-    assert.strictEqual(r2.ok, true);
-    assert.strictEqual(bad.ok, false);
-    // 不同账号隔离
-    assert.strictEqual(TR.loadLogs('u2').length, 0);
+  const G = require('../utils/growth');
+  const r1 = G.cleanTraining({ date: '2026-11-10', drill: 'serve', minutes: 60, score: 4, weakTags: ['一发掉速', '失误多'] }, '2026-11-26');
+  const r2 = G.cleanTraining({ date: '2026-11-15', drill: 'rally', minutes: 90, score: 5, weakTags: ['反手偏浅', '失误多'] }, '2026-11-26');
+  assert.ok(r1.ok && r2.ok);
+  assert.ok(!G.cleanTraining({ date: '2026-11-20', drill: 'unknown', minutes: 60, score: 4 }, '2026-11-26').ok);
+  const logs = TR.sortLogs([Object.assign({ id: 'a', createdAt: 1 }, r1.rec), Object.assign({ id: 'b', createdAt: 2 }, r2.rec)]);
+  assert.deepStrictEqual(logs.map((l) => l.id), ['b', 'a'], '新的在前');
+  const sum = TR.trainingSummary(logs, '2026-11-26');
+  assert.deepStrictEqual([sum.totalCount, sum.monthCount, sum.monthHours, sum.yearMin], [2, 2, 2.5, 150]);
 
-    const logs = TR.loadLogs('u1');
-    const sum = TR.trainingSummary(logs, '2026-11-26');
-    assert.deepStrictEqual([sum.totalCount, sum.monthCount, sum.monthHours, sum.yearMin], [2, 2, 2.5, 150]);
+  // 合并成长档案私人比赛的「失误多 / 体能不足」与训练打卡短板
+  const growthMatches = [
+    { date: '2026-11-12', tags: ['失误多', '体能不足'] },
+    { date: '2026-10-05', tags: ['心态波动'] },
+  ];
+  const wk = TR.weaknessTop3(growthMatches, logs, '2026-11');
+  assert.strictEqual(wk.top3[0].tag, '失误多');
+  assert.strictEqual(wk.top3[0].count, 3, '训练 2 次 + 比赛 1 次 = 3 次');
+  assert.strictEqual(wk.top3.length, 3);
+  // 切到 10 月只算 10 月
+  const wk10 = TR.weaknessTop3(growthMatches, logs, '2026-10');
+  assert.strictEqual(wk10.top3.length, 1);
+  assert.strictEqual(wk10.top3[0].tag, '心态波动');
 
-    // 合并成长档案私人比赛的「失误多 / 体能不足」与训练打卡短板
-    const growthMatches = [
-      { date: '2026-11-12', tags: ['失误多', '体能不足'] },
-      { date: '2026-10-05', tags: ['心态波动'] },
-    ];
-    const wk = TR.weaknessTop3(growthMatches, logs, '2026-11');
-    assert.strictEqual(wk.top3[0].tag, '失误多');
-    assert.strictEqual(wk.top3[0].count, 3, '训练 2 次 + 比赛 1 次 = 3 次');
-    assert.strictEqual(wk.top3.length, 3);
-    // 切到 10 月只算 10 月
-    const wk10 = TR.weaknessTop3(growthMatches, logs, '2026-10');
-    assert.strictEqual(wk10.top3.length, 1);
-    assert.strictEqual(wk10.top3[0].tag, '心态波动');
-
-    // 个人赛季目标
-    const g = TR.saveGoals('u1', '2026', { matches: 50, hours: 20, level: 3.5 });
-    const prog = TR.goalsProgress(g, { yearMatches: 25, yearTrainingMin: 600, currentLevel: 3.52 });
-    assert.strictEqual(prog.items.length, 3);
-    assert.strictEqual(prog.items[0].pct, 50);
-    assert.strictEqual(prog.items[1].pct, 50);
-    assert.strictEqual(prog.items[2].done, true, '3.52 按 0.5 档为 3.5，达成 3.5 目标');
-    assert.ok(/只算正式战绩/.test(prog.items[0].sub) && /正式比赛/.test(prog.items[0].label));
-    // 场次目标只算正式战绩，不加私人记录（分开统计、不相加；私人记录里的「正式比赛」多半也录进了正式战绩）
-    const gjs = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.js'), 'utf8');
-    assert.ok(/yearMatches: off \? off\.yearPlayed : 0,/.test(gjs) && !/growthYear/.test(gjs), '赛季目标场次不加私人记录');
-    // 目标等级的选项按 0.5 档写一位小数（3.0 不写成 3）
-    const gx = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.wxml'), 'utf8');
-    assert.ok(/wx:for="\{\{goalLevelOpts\}\}"[^>]*>\{\{item\.t\}\}</.test(gx), '等级选项显示 item.t');
-    assert.ok(/goalLevelOpts: TR\.GOAL_LEVEL_OPTS\.map\(\(v\) => \(\{ v, t: v \? R\.fmt\(v\) : '暂不设' \}\)\)/.test(fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.js'), 'utf8')));
-
-    // 删除一条打卡
-    const after = TR.removeLog('u1', r1.rec.id);
-    assert.strictEqual(after.length, 1);
-  });
+  // 个人赛季目标：云端各年的目标里取今年的，没设过是全 0
+  const g = TR.goalsOf([{ year: '2025', matches: 20, hours: 0, level: 0 }, G.cleanGoals('2026', { matches: 50, hours: 20, level: 3.5 }, '2026-11-26').rec], '2026');
+  assert.deepStrictEqual(TR.goalsOf([], '2026'), { year: '2026', matches: 0, hours: 0, level: 0 });
+  const prog = TR.goalsProgress(g, { yearMatches: 25, yearTrainingMin: 600, currentLevel: 3.52 });
+  assert.strictEqual(prog.items.length, 3);
+  assert.strictEqual(prog.items[0].pct, 50);
+  assert.strictEqual(prog.items[1].pct, 50);
+  assert.strictEqual(prog.items[2].done, true, '3.52 按 0.5 档为 3.5，达成 3.5 目标');
+  assert.ok(/只算正式战绩/.test(prog.items[0].sub) && /正式比赛/.test(prog.items[0].label));
+  // 场次目标只算正式战绩，不加私人记录（分开统计、不相加；私人记录里的「正式比赛」多半也录进了正式战绩）
+  const gjs = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.js'), 'utf8');
+  assert.ok(/yearMatches: off \? off\.yearPlayed : 0,/.test(gjs) && !/growthYear/.test(gjs), '赛季目标场次不加私人记录');
+  // 目标等级的选项按 0.5 档写一位小数（3.0 不写成 3）
+  const gx = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.wxml'), 'utf8');
+  assert.ok(/wx:for="\{\{goalLevelOpts\}\}"[^>]*>\{\{item\.t\}\}</.test(gx), '等级选项显示 item.t');
+  assert.ok(/goalLevelOpts: TR\.GOAL_LEVEL_OPTS\.map\(\(v\) => \(\{ v, t: v \? R\.fmt\(v\) : '暂不设' \}\)\)/.test(gjs));
 });
 
 test('管理员提效：常用活动模板库（最多 5 套、同名覆盖、预设内置、删除与校验）', () => {

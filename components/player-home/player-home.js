@@ -95,8 +95,13 @@ Component({
         view: shown, report, isSelf, askPhoto,
         recent: v.rows.slice(0, RECENT), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
       }, simPatch, Anim.roll(this, nums)));
-      // 「我的」页：球风与年度数据的入口在页面的入口列表里（pages/me），把摘要交给页面；点了还是调这里的 openReport
-      if (this.data.mine && this.triggerEvent) this.triggerEvent('summary', { report });
+      // 「我的」页：球风与年度数据的入口在页面的入口列表里（pages/me），把摘要交给页面；点了还是调这里的 openReport。
+      //   等这一轮更新完再交：第一次画是在组件 attached 里、页面还在初次渲染，这时让页面 setData 会报
+      //   「recursive update detected」（2026-12-04 真机调试日志）
+      if (this.data.mine && this.triggerEvent) {
+        const fire = () => this.triggerEvent('summary', { report });
+        if (typeof wx !== 'undefined' && wx.nextTick) wx.nextTick(fire); else setTimeout(fire, 0);
+      }
     },
 
     // 本人开了公开展示、还没有照片（检测中的也算有）：卡片下方一行淡色提示，点了去资料页加照片（2026-12-01 用户要求，不弹窗、不挡操作）。

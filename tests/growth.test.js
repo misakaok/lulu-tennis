@@ -188,6 +188,48 @@ test('球场地图 · 云函数：打卡只属于本人；地点名称检测通�
   assert.strictEqual(ok(await env.call('bob', 'courtList')).list.length, 1);
 });
 
+test('云函数 · 训练打卡、赛季目标（2026-12-04 改存云端）：只按本人读写、全固定选项；手机上的旧记录传上来按本机编号去重；清除全部一起删', async () => {
+  const env = setup();
+  const Y = new Date().toISOString().slice(0, 4), D = new Date().toISOString().slice(0, 10);
+  const log = (o) => Object.assign({ date: D, drill: 'serve', minutes: 60, score: 4, weakTags: ['失误多', '自由文字'] }, o || {});
+  const a = ok(await env.call('alice', 'trainingSave', { log: Object.assign(log(), { owner: 'bob', note: '自由文字' }) }));
+  const doc = env.coll('training_logs')[a.id];
+  assert.deepStrictEqual([doc.owner, doc.note, doc.weakTags], ['alice', undefined, ['失误多']], 'owner 只由云端写；多余字段和不认识的标签丢掉');
+  no(await env.call('alice', 'trainingSave', { log: log({ drill: 'x' }) }), /训练项目/);
+  no(await env.call('alice', 'trainingSave', { log: log({ minutes: 1 }) }), /时长/);
+  no(await env.call('alice', 'trainingSave', { log: log({ date: '2999-01-01' }) }), /日期/);
+  // 赛季目标：一人一年一条，再存是覆盖；不认的档位当 0；明年、乱写的年份不收
+  ok(await env.call('alice', 'goalSave', { year: Y, goals: { matches: 50, hours: 7, level: 3.5 } }));
+  ok(await env.call('alice', 'goalSave', { year: Y, goals: { matches: 30, hours: 20, level: 3.5 } }));
+  no(await env.call('alice', 'goalSave', { year: String(Number(Y) + 1), goals: { matches: 30 } }), /年份/);
+  no(await env.call('alice', 'goalSave', { year: 'abc', goals: {} }), /年份/);
+  ok(await env.call('alice', 'goalSave', { year: Y, goals: { matches: 50, hours: 7, level: 3.5 } }));
+  let L = ok(await env.call('alice', 'trainingList'));
+  assert.deepStrictEqual([L.logs.length, L.goals], [1, [{ year: Y, matches: 50, hours: 0, level: 3.5 }]]);
+  // 别人看不到、删不掉
+  const B = ok(await env.call('bob', 'trainingList'));
+  assert.deepStrictEqual([B.logs, B.goals], [[], []]);
+  no(await env.call('bob', 'trainingRemove', { id: a.id }), /不存在/);
+  // 手机上的旧记录：按本机编号去重，重复传不多；云端已有的年份不覆盖；一次最多 20 条
+  const old = [0, 1, 2].map((i) => Object.assign(log({ date: '2026-01-0' + (i + 1) }), { localId: 'tr_170000000000' + i + '_' + i, createdAt: 1700000000000 + i }));
+  const r1 = ok(await env.call('alice', 'trainingImport', { logs: old.concat([log({ localId: 'bad id' })]), goals: [{ year: Y, matches: 100 }, { year: '2025', matches: 20 }] }));
+  assert.deepStrictEqual([r1.added, r1.goals], [3, 1], '没编号的不收；今年云端已有不覆盖，只补 2025');
+  assert.deepStrictEqual(ok(await env.call('alice', 'trainingImport', { logs: old, goals: [] })).added, 0, '重复传不多');
+  no(await env.call('alice', 'trainingImport', { logs: Array.from({ length: 21 }, () => log()), goals: [] }), /太多/);
+  L = ok(await env.call('alice', 'trainingList'));
+  assert.deepStrictEqual([L.logs.length, L.goals.find((g) => g.year === Y).matches, L.goals.length], [4, 50, 2]);
+  ok(await env.call('alice', 'trainingRemove', { id: a.id }));
+  // 不是正式成员不能用
+  no(await env.call('stranger', 'trainingSave', { log: log() }), /请先验证/);
+  no(await env.call('stranger', 'trainingList'), /请先验证/);
+  // 清除全部私人记录：训练打卡、目标一起删，别人的不受影响
+  ok(await env.call('bob', 'trainingSave', { log: log() }));
+  const c = ok(await env.call('alice', 'growthClear', { confirm: true }));
+  assert.deepStrictEqual([c.training, c.goals], [3, 2]);
+  assert.deepStrictEqual(ok(await env.call('alice', 'trainingList')).logs.length + ok(await env.call('alice', 'trainingList')).goals.length, 0);
+  assert.strictEqual(ok(await env.call('bob', 'trainingList')).logs.length, 1);
+});
+
 test('球场地图 · 合并：参加过的活动按地点自动点亮（弃权、没选地点、别人的不算）；相距不到 100 米算同一个球场', () => {
   const CT = require('../pkg-manage/utils/courts');
   const draws = [
@@ -282,9 +324,10 @@ test('成长档案改版（12-03）：三个入口格子；赛季目标设过先
   const store = {};
   const wx = {
     hideShareMenu() {}, showToast() {}, showModal() {}, navigateTo: (o) => (wx.nav = o.url), vibrateShort() {},
+    showLoading() {}, hideLoading() {},
     getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; }, removeStorageSync: (k) => { delete store[k]; },
   };
-  const oldWx = global.wx; global.wx = wx; // pkg-manage/utils/training.js 用全局 wx 存本机的训练打卡和目标
+  const oldWx = global.wx; global.wx = wx; // pkg-manage/utils/training.js 用全局 wx 读手机上还没传上云端的旧记录
   try { await growthTiles(wx, store, root, fs, path, vm, createRequire); } finally { global.wx = oldWx; }
 });
 async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
@@ -294,7 +337,16 @@ async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (deps[id] || createRequire(file)(id)), wx, Page: (d) => { def = d; }, console, setTimeout });
     return Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { Object.keys(o).forEach((k) => { if (k.indexOf('.') > 0) { const [a, b] = k.split('.'); this.data[a][b] = o[k]; } else this.data[k] = o[k]; }); if (cb) cb(); } });
   };
-  const A = { peek: () => [], list: async () => [rec({ id: 'g1', result: 'win', tags: ['失误多'] })], peekCourts: () => null, courts: async () => [{ id: 'k1', date: '2026-11-01', location: LOC, place: PLACE }] };
+  // 训练打卡和赛季目标存云端（2026-12-04）：这里用内存里的一份代替云函数
+  const cloudTd = { logs: [], goals: [] };
+  let seq = 0;
+  const A = {
+    peek: () => [], list: async () => [rec({ id: 'g1', result: 'win', tags: ['失误多'] })], peekCourts: () => null, courts: async () => [{ id: 'k1', date: '2026-11-01', location: LOC, place: PLACE }],
+    peekTraining: () => null, training: async () => JSON.parse(JSON.stringify(cloudTd)), importTraining: async () => ({}),
+    saveTraining: async (log) => { const c = G.cleanTraining(log, log.date); assert.ok(c.ok, c.msg); cloudTd.logs.push(Object.assign({ id: 't' + (++seq), createdAt: seq }, c.rec)); return {}; },
+    saveGoals: async (year, goals) => { const c = G.cleanGoals(year, goals, year + '-12-31'); cloudTd.goals = cloudTd.goals.filter((x) => x.year !== c.rec.year).concat([c.rec]); return c.rec; },
+  };
+  const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); };
   const db = { cachedOpenid: () => 'me', myOpenid: async () => 'me', playersShared: async () => [], matchesShared: async () => [], drawsShared: async () => [], profilesOf: () => ({}) };
   const g = loadPage('pkg-manage/growth/growth.js', { '../../utils/archive': A, '../../utils/db': db });
   g.onLoad(); g.onShow();
@@ -304,6 +356,8 @@ async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
   assert.deepStrictEqual([g.data.goalPanel, g.data.goalSheet], [false, true], '没设目标：直接设定');
   g.setGoalField({ currentTarget: { dataset: { k: 'matches', v: String(require('../pkg-manage/utils/training').GOAL_MATCH_OPTS.filter(Boolean)[0]) } } });
   g.saveGoal();
+  await flush();
+  assert.deepStrictEqual(cloudTd.goals.length, 1, '目标存到云端');
   assert.deepStrictEqual([g.data.goalView.has, g.data.goalTile.n, g.data.goalTile.l], [true, '0/1', '项已达成']);
   g.openGoals();
   assert.deepStrictEqual([g.data.goalPanel, g.data.goalSheet], [true, false], '设过目标：先看进度');
@@ -320,6 +374,8 @@ async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
   t.openTrainSheet();
   t.toggleWeakTag({ currentTarget: { dataset: { t: '失误多' } } });
   t.saveTrain();
+  await flush();
+  assert.strictEqual(cloudTd.logs.length, 1, '打卡存到云端');
   assert.deepStrictEqual([t.data.trSheet, t.data.tr.monthCount, t.data.tr.recent.length], [false, 1, 1]);
   assert.strictEqual(t.data.weak.top3[0].tag, '失误多');
   // 回到成长档案：格子跟着更新
