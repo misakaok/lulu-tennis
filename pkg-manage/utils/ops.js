@@ -82,20 +82,22 @@ function opsReport(input) {
   const members = x.members || [];
   const stops = (x.stops || []).filter((s) => s && !s.deleted && s.status === 'published');
 
-  // 可选报表年份（合并比赛与积分站年份）
+  // 报名中的活动到开打日期之后才计入（当天的还可能生成对阵，2026-12-04 改成当天也不算）；
+  // 因「报名人数不够」删除的活动（x.dropped，云端 opsDroppedDraws）算没成局
+  const dropped = (x.dropped || []).map((d) => ({ date: d.date || '', startTime: d.startTime || '', level: d.level || null, dropped: true }));
+  const settledDraws = draws.filter((d) => !(d.status === 'signup' && d.date && d.date >= today)).concat(dropped);
+
+  // 可选报表年份：比赛、积分站和计入统计的活动（含因人数不够删掉的）所在的年份。只有活动的往年也要能导出（2026-12-04）
   const ySet = Object.create(null);
   ySet[Number(today.slice(0, 4))] = 1;
   SE.seasonsIn(matches).forEach((s) => { ySet[Number(s)] = 1; });
   C.years(stops).forEach((y) => { ySet[Number(y)] = 1; });
+  settledDraws.forEach((d) => { ySet[Number(String(d.date || '').slice(0, 4))] = 1; });
   const years = Object.keys(ySet).map(Number).filter(Boolean).sort((a, b) => b - a);
   const year = years.indexOf(Number(x.year)) >= 0 ? Number(x.year) : years[0];
   const yearStr = String(year);
 
   /* ---------- 1. 活动成局率分析（时间段 & 水平档位） ---------- */
-  // 报名中的活动到开打日期之后才计入（当天的还可能生成对阵，2026-12-04 改成当天也不算）；
-  // 因「报名人数不够」删除的活动（x.dropped，云端 opsDroppedDraws）算没成局
-  const dropped = (x.dropped || []).map((d) => ({ date: d.date || '', startTime: d.startTime || '', level: d.level || null, dropped: true }));
-  const settledDraws = draws.filter((d) => !(d.status === 'signup' && d.date && d.date >= today)).concat(dropped);
   const slotMap = Object.create(null);
   SLOTS.forEach((s) => { slotMap[s.id] = { id: s.id, label: s.label, total: 0, formed: 0, peopleSum: 0 }; });
   const lvMap = Object.create(null);

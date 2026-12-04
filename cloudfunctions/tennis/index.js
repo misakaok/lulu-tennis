@@ -71,6 +71,8 @@ async function nameOf(uid, fallback, cache) {
 
 // 比分指纹：确认后比分再被改动，原来的确认就作废
 const sigOf = (m) => md5(JSON.stringify({ a: m.a || [], b: m.b || [], aIds: m.aIds || [], bIds: m.bIds || [], winner: m.winner, sets: m.sets || [] }));
+// 一场活动比分现在的样子（比分、双方、正常 / 弃权 / 退赛、裁定锁定）；还没录分是 ''。录分时用来核对期间有没有别人录过、改过
+const fixtureSig = (m) => (m ? [sigOf(m), m.outcome || 'normal', m.rulingSig || ''].join('|') : '');
 // 一次「交手」：活动里同一场改过比分仍算同一次；普通比赛就是这条记录
 
 // 活动里「参赛名 → 用户 ID」：签表快照，再用报名记录覆盖（和前端 utils/ident.js 规则相同）
@@ -477,6 +479,7 @@ async function signUp({ drawId, partnerId }, uid, addedBy, attempts = 0) {
       const drawRef = tx.collection('draws').doc(drawId);
       const current = await readOptionalDoc(drawRef);
       if (!current || current.deleted || (current.status && current.status !== 'signup')) deny('报名已截止');
+      if (current.endedAt) deny('这个活动已提前结束，不能再报名'); // 读完活动之后刚被提前结束（提前结束不改 status）
       if ((current.settingsVersion || 0) !== (draw.settingsVersion || 0)) deny('活动规则刚有更新，请刷新后再试');
       if ((current.rosterVersion || 0) !== (draw.rosterVersion || 0)) {
         if (await readOptionalDoc(tx.collection('signups').doc(newId))) return false;
@@ -553,6 +556,7 @@ async function cancelSignup({ drawId }, uid) {
     const ref = tx.collection('draws').doc(drawId);
     const current = await readOptionalDoc(ref);
     if (!current || current.deleted || (current.status && current.status !== 'signup')) deny('对阵表已经生成，不能直接取消报名；请在活动页提交退赛申请');
+    if (current.endedAt) deny('这个活动已提前结束，不能再修改报名'); // 读完活动之后刚被提前结束
     // 只删自己的报名、递增名单版本（让手动排对阵发现名单变了）；不要求版本没变，别人同时报名不影响取消
     for (const s of mine) await tx.collection('signups').doc(s._id).remove();
     await ref.update({ data: { rosterVersion: (current.rosterVersion || 0) + 1 } });
@@ -1157,6 +1161,7 @@ async function generateDraw({ drawId, draw, manual }, uid) {
         (current.fixtureVersion || 0) !== (d.fixtureVersion || 0) || (current.withdrawals || []).length) {
       deny('活动已有更新，请重新打开页面再排对阵');
     }
+    if (current.endedAt) deny('这个活动已提前结束，如需继续请先恢复活动'); // 读完活动之后刚被提前结束（提前结束不改上面这些版本）
     if (manualDraw && d.status !== 'signup' && CUP.drawCupOf(current) &&
         await readOptionalDoc(tx.collection(CUP_STOPS).doc(cupKeyOfDraw(drawId)))) deny('已有关联的积分结算，不能调整对阵');
     await ref.update({ data });
@@ -1420,13 +1425,19 @@ async function writeFixture({ draw, list, f }, data, opts) {
     if (!opts.reason) deny('影响后续比赛时必须填写原因');
   }
   const old = list.find((m) => m.drawKey === f.key) || null;
+  const base = old && old._id === id ? old : null; // 升级前的旧记录编号不同：这条固定编号上应该还没有记录
   await db.runTransaction(async (tx) => {
     const ref = tx.collection('draws').doc(draw._id);
     const current = await readOptionalDoc(ref);
     // 只核对对阵版本：手动调整对阵后，旧页面不能按原来的双方录分。fixtureVersion 只递增、不在这里核对——
     // 它给手动调整对阵用（发现期间有人录了分就拒绝），录分之间互不影响，几块场地同时提交不会互相顶掉
     if (!current || current.deleted || (current.drawVersion || 0) !== (draw.drawVersion || 0)) deny('对阵已更新，请重新打开场次录分');
-    await tx.collection('matches').doc(id).set({ data: Object.assign(doc, { createdAt: db.serverDate() }) });
+    // 这一场本身在事务里再核对一次（2026-12-04）：两人同时第一次录分，或者读完之后别人刚录了 / 改了 / 撤销 / 锁定了，
+    // 后提交的不能悄悄盖掉（也不会把改分当成第一次录分而漏记留档）
+    const mref = tx.collection('matches').doc(id);
+    const latest = await readOptionalDoc(mref);
+    if (fixtureSig(latest) !== fixtureSig(base)) deny(!base ? '这场刚有人录了比分，请返回刷新后查看' : !latest ? '这场比分刚被撤销，请返回刷新后再录' : '这场比分刚被别人改过，请返回刷新后查看');
+    await mref.set({ data: Object.assign(doc, { createdAt: db.serverDate() }) });
     await ref.update({ data: { fixtureVersion: (current.fixtureVersion || 0) + 1 } });
     if (opts.adminRecorder) await logAction({ type: 'adminRecordEventMatch', drawId: draw._id, drawKey: f.key, matchId: id, by: opts.adminRecorder, byAdmin: true }, tx);
   });
@@ -1971,9 +1982,13 @@ async function dataset({ have, chunked, part, hash: want }) {
 const adminTokens = () => String(process.env.ADMIN_OPENIDS || '').split(/[,，;；、\s]+/).map((x) => x.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')).filter(Boolean);
 const ADMINS = () => adminTokens();
 const isAdmin = (uid) => ADMINS().indexOf(uid) >= 0;
+// 确认没有成员记录才算没加入（status: 'none'）。读取超时 / 出错直接抛出（回「服务器出错」），不能当成没加入：
+//   小程序收到 none 会清掉本机的记分草稿、双打排班、没传上云端的训练打卡，并跳到准入页（2026-12-04）。
+//   按 _id 查列表而不是 doc().get()：文档不存在时 doc().get() 也是抛错，只能靠错误文字区分，对不上就会把所有新人挡在门外
 async function memberOf(uid) {
   if (isAdmin(uid)) return { status: 'active', admin: true };
-  return (await getDoc('members', uid)) || { status: 'none' };
+  const r = await db.collection('members').where({ _id: uid }).limit(1).get();
+  return (r.data || [])[0] || { status: 'none' };
 }
 
 const PUBLIC = { memberStatus: 1, applyMember: 1, acceptInvite: 1 }; // 不是成员也能调用的
@@ -2070,15 +2085,21 @@ async function acceptInvite({ code, name }, uid) {
   const nm = typed || m.name || ''; // 没填时沿用申请时填过的昵称
   if (!nm) deny('请填写你的昵称，方便管理员确认');
   await requireSafeText(nm, uid, '昵称'); // 先检测再占用邀请码：检测不过时邀请码还能用
-  // 过期、撤销的条件放进同一个原子更新里：失效的邀请码不会被占用
-  const r = await db.collection('invites').where({ _id: code, usedBy: '', revoked: false, expiresAt: _.gt(Date.now()) }).update({ data: { usedBy: uid, usedAt: db.serverDate() } });
-  if (!(r && r.stats && r.stats.updated)) {
-    const old = await getDoc('invites', code);
-    if (old && !old.usedBy && (old.revoked || old.expiresAt <= Date.now())) deny('邀请已过期，请联系管理员重新邀请');
-    deny('邀请码已被使用或已失效');
-  }
-  const inv = await getDoc('invites', code);
-  await db.collection('members').doc(uid).set({ data: { status: 'active', name: nm, source: 'invite', inviteCode: code, decidedBy: inv.createdBy, decidedAt: db.serverDate(), reason: '' } });
+  // 核对邀请码（没用过、没撤销、没过期）、占用、成为正式成员放在同一个事务里（2026-12-04）：
+  //   成员没写进去时邀请码也不算用掉，可以再试；两人同时用同一个码只有一人成功
+  await db.runTransaction(async (tx) => {
+    const me = await readOptionalDoc(tx.collection('members').doc(uid));
+    if (me && me.status === 'active') return; // 同一个人连点两次：前一次已经加入了
+    const ref = tx.collection('invites').doc(code);
+    const inv = await readOptionalDoc(ref);
+    const now = Date.now();
+    if (!inv || inv.usedBy !== '' || inv.revoked !== false || !(typeof inv.expiresAt === 'number' && inv.expiresAt > now)) {
+      if (inv && !inv.usedBy && (inv.revoked || inv.expiresAt <= now)) deny('邀请已过期，请联系管理员重新邀请');
+      deny('邀请码已被使用或已失效');
+    }
+    await ref.update({ data: { usedBy: uid, usedAt: db.serverDate() } });
+    await tx.collection('members').doc(uid).set({ data: { status: 'active', name: nm, source: 'invite', inviteCode: code, decidedBy: inv.createdBy, decidedAt: db.serverDate(), reason: '' } });
+  });
   return { status: 'active' };
 }
 

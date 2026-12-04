@@ -641,5 +641,40 @@ test('新增只读接口不清缓存；cached 拒绝写操作，避免把写入�
   assert.throws(() => cloud.cached('cancelSignup', { drawId: 'd1' }), /只读/);
   assert.strictEqual(c.calls(), n);
 });
+test('成员记录读取超时（2026-12-04）：本机记分草稿、双打排班、没传上云端的训练打卡都还在，不跳准入页；确认没加入、已移除时照常清掉并去准入页', async () => {
+  const env = createEnv(); env.load(); seed(env);
+  const local = { scorer_draft: { rule: { setGames: 4 }, points: 'abba' }, mixer_ladder_v1: { courts: 2 }, growth_training_logs_v1: { u: [{ id: 't1' }] } };
+  const boot = (uid) => { // 真实的 utils/member.js、utils/cloud.js 直连内存云函数
+    const c = client(env, uid);
+    const nav = [];
+    Object.assign(global.wx, {
+      reLaunch: (o) => { nav.push(o.url); if (o.complete) o.complete(); },
+      setTabBarBadge() {}, removeTabBarBadge() {}, showTabBarRedDot() {}, hideTabBarRedDot() {}, hideTabBar() {}, showTabBar() {},
+    });
+    global.getCurrentPages = () => [{ route: 'pages/match/match', options: {}, data: {} }];
+    Object.assign(c.storage, JSON.parse(JSON.stringify(local)));
+    return { c, nav, M: require('../utils/member'), cloud: require('../utils/cloud') };
+  };
+  const a = boot('alice');
+  env.beforeDocGet = env.beforeQuery = (coll) => { if (coll === 'members') throw new Error('timeout'); };
+  try {
+    assert.strictEqual(await a.M.check(), null, '读不到：当成网络问题，不处理');
+    await assert.rejects(a.cloud.call('mySignups'), /服务器出错/);
+  } finally { env.beforeDocGet = env.beforeQuery = null; }
+  assert.deepStrictEqual(a.nav, [], '不跳准入页');
+  assert.strictEqual(a.M.isGuest(), false);
+  Object.keys(local).forEach((k) => assert.deepStrictEqual(a.c.storage[k], local[k], k + ' 还在'));
+  // 确认已移除 / 没有成员记录：照常清掉本机数据（用户 ID 这类保留）并去准入页
+  env.coll('members').bob.status = 'removed';
+  delete env.coll('members').carl;
+  for (const [uid, st] of [['bob', 'removed'], ['carl', 'none']]) {
+    const x = boot(uid);
+    assert.strictEqual((await x.M.check()).status, st);
+    assert.deepStrictEqual(x.nav, ['/pages/gate/gate?status=' + st]);
+    Object.keys(local).forEach((k) => assert.ok(!(k in x.c.storage), `${uid}：${k} 已清掉`));
+    assert.strictEqual(x.c.storage.my_openid, uid);
+    assert.strictEqual(x.M.isGuest(), true);
+  }
+});
 
 module.exports = T;

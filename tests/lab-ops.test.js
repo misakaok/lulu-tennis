@@ -278,6 +278,19 @@ test('管理员提效：运营统计（时段/水平成局率、30/90天活跃�
   assert.ok(!/俱乐部|赛事|决赛|签表/.test(rep.exports.summaryText + rep.exports.membersCsv + rep.exports.cupCsv));
 });
 
+test('运营统计年份（2026-12-04）：只有活动记录的往年也能选、能导出——因人数不够删掉的、普通活动都算；还没到日期的报名中活动不带出年份', () => {
+  const base = { draws: [], matches: [], players: [], members: [], stops: [], today: '2026-12-04' };
+  const rep = Ops.opsReport(Object.assign({}, base, { year: 2025, dropped: [{ date: '2025-06-07', startTime: '10:00', level: null }] }));
+  assert.deepStrictEqual([rep.year, rep.years], [2025, [2026, 2025]]);
+  assert.match(rep.exports.summaryText, /LULU 网球 · 2025 年度运营汇总报表/);
+  assert.match(rep.exports.summaryText, /年度活动：共 1 场，成局 0 场/);
+  const rep2 = Ops.opsReport(Object.assign({}, base, { year: 2024, draws: [{ _id: 'o1', date: '2024-05-01', startTime: '09:00', status: 'drawn', entrants: ['甲', '乙'] }] }));
+  assert.deepStrictEqual([rep2.year, rep2.years], [2024, [2026, 2024]]);
+  assert.match(rep2.exports.summaryText, /年度活动：共 1 场，成局 1 场/);
+  const rep3 = Ops.opsReport(Object.assign({}, base, { draws: [{ _id: 'n1', date: '2027-01-09', status: 'signup', entrants: [] }] }));
+  assert.deepStrictEqual([rep3.year, rep3.years], [2026, [2026]]);
+});
+
 test('新页面与入口合规：禁分享、零俱乐部字样、成员管理已用「运营统计」替换「数据核对」', () => {
   const app = JSON.parse(read('app.json'));
   assert.ok(app.subpackages.find((s) => s.root === 'pkg-tools').pages.includes('racket-lab/racket-lab'));

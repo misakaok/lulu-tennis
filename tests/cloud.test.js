@@ -643,6 +643,66 @@ test('活动比赛：重新录分（改分）留档，第一次录分不记', as
   assert.strictEqual(log.length, 1);
   assert.ok(log[0].by === ub && log[0].drawId === 'd5' && log[0].drawKey === f.key && log[0].from.winner === 'a' && log[0].to.winner === 'b');
 });
+test('活动录分并发（2026-12-04）：两人都读到「还没录分」再各自提交，只有先提交的算第一次录分，后提交的收到冲突提示；不同场次同时录分各自成功', async () => {
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+  const lines = D.makeBracket(ents, [], 4);
+  const make = () => {
+    const env = setup();
+    env.put('draws', { _id: 'd5', _openid: 'owner', title: '周末赛', status: 'drawn', type: 'single', mode: 'bracket', size: 4, entrants: ents, lines: JSON.parse(JSON.stringify(lines)) });
+    ents.forEach((n) => env.put('signups', { _id: 's_' + n, _openid: n.toLowerCase(), drawId: 'd5', name: n }));
+    return env;
+  };
+  const E = require('../utils/event');
+  const [f, g] = E.scheduleOf(Object.assign({}, make().coll('draws').d5), []).filter((x) => x.ready);
+  const [ua, ub, uc] = [f.aMembers[0], f.bMembers[0], g.aMembers[0]].map((n) => n.toLowerCase());
+  // 第一个请求第 2 次读活动时（已经读过场次和比分，还没进事务），第二个请求完整跑完
+  const interleave = async (env, first, second) => {
+    let reads = 0, inner = null;
+    env.beforeDocGet = async (c, id) => {
+      if (c !== 'draws' || id !== 'd5' || ++reads !== 2) return;
+      env.beforeDocGet = null;
+      const who = env.openid;
+      inner = await env.call(...second);
+      env.openid = who;
+    };
+    const outer = await env.call(...first);
+    env.beforeDocGet = null;
+    assert.ok(inner, '第二个请求没有插进去');
+    return [outer, inner];
+  };
+  const recs = (env, key) => Object.values(env.coll('matches')).filter((m) => m.drawId === 'd5' && m.drawKey === key);
+  const edits = (env) => Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
+
+  // 同一场：后提交的 A 被拒，比分是先提交的 B 的，没有被当成第一次录分覆盖，也没有改分留档
+  let env = make();
+  let [outer, inner] = await interleave(env, [ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }], [ub, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 2, b: 4 }] }]);
+  ok(inner);
+  no(outer, /刚有人录了比分/);
+  assert.deepStrictEqual(recs(env, f.key).map((m) => [m.winner, m.sets[0].a, m.sets[0].b, m.recordedBy]), [['b', 2, 4, ub]]);
+  assert.strictEqual(edits(env).length, 0);
+  // A 刷新后再提交：按改分处理，照常留档
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
+  assert.deepStrictEqual(edits(env).map((x) => [x.by, x.from.winner, x.to.winner]), [[ua, 'b', 'a']]);
+
+  // 发起人判弃权时参加者刚录了分：同样拒绝，不悄悄改成弃权
+  env = make();
+  [outer, inner] = await interleave(env, ['owner', 'resolveFixture', { drawId: 'd5', key: f.key, kind: 'walkover', loser: 'a', reason: '未到场' }], [ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }]);
+  ok(inner);
+  no(outer, /刚有人录了比分/);
+  assert.deepStrictEqual(recs(env, f.key).map((m) => [m.outcome, m.winner]), [['normal', 'a']]);
+
+  // 不同场次：插进来的、同时提交的都各自成功
+  env = make();
+  [outer, inner] = await interleave(env, [ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }], [uc, 'recordEventMatch', { drawId: 'd5', key: g.key, sets: [{ a: 4, b: 2 }] }]);
+  ok(outer); ok(inner);
+  assert.deepStrictEqual([recs(env, f.key).length, recs(env, g.key).length], [1, 1]);
+  env = make();
+  (await Promise.all([
+    env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }),
+    env.call(uc, 'recordEventMatch', { drawId: 'd5', key: g.key, sets: [{ a: 4, b: 2 }] }),
+  ])).forEach(ok);
+  assert.deepStrictEqual([recs(env, f.key).length, recs(env, g.key).length], [1, 1]);
+});
 
 test('新申请提示：管理员查状态时带待审核数，普通成员没有；审核后归零', async () => {
   const env = setup();
@@ -1438,6 +1498,56 @@ test('邀请码：过期 / 撤销的不会被占用', async () => {
   assert.strictEqual(env.coll('members').x3.name, '审核员');
   ok(await env.call('x3', 'ping', {}));
 });
+test('成员记录读取超时（2026-12-04）：不当成「没加入」——不回 NOT_MEMBER、不改成员记录、不占邀请码；确认没有记录、已移除时照常拦下', async () => {
+  const env = setup();
+  env.put('invites', { _id: 'k0', usedBy: '', revoked: false, expiresAt: Date.now() + 1e6, createdBy: 'admin' });
+  const before = JSON.stringify(env.coll('members'));
+  const down = (c) => { if (c === 'members') throw new Error('timeout'); }; // 按编号读、按条件查都读不到成员记录
+  env.beforeDocGet = env.beforeQuery = down;
+  for (const [action, data] of [['memberStatus'], ['mySignups'], ['applyMember', { name: '换个昵称' }], ['acceptInvite', { code: 'k0', name: '换个昵称' }]]) {
+    const r = await env.call('alice', action, data);
+    assert.ok(r.ok === false && r.code !== 'NOT_MEMBER' && !('status' in r), `${action}：${JSON.stringify(r)}`);
+    assert.match(r.error, /服务器出错/);
+  }
+  assert.strictEqual(JSON.stringify(env.coll('members')), before, '正式成员没被改成待审核、没被覆盖');
+  assert.strictEqual(env.coll('invites').k0.usedBy, '');
+  env.beforeDocGet = env.beforeQuery = null;
+  ok(await env.call('alice', 'mySignups'));
+  // 确认没有记录 → none，已移除 → removed：照常拦下（小程序据此清本机数据、去准入页）
+  assert.strictEqual(ok(await env.call('stranger', 'memberStatus')).status, 'none');
+  const none = await env.call('stranger', 'mySignups');
+  assert.deepStrictEqual([none.code, none.status], ['NOT_MEMBER', 'none']);
+  env.coll('members').bob.status = 'removed';
+  assert.strictEqual(ok(await env.call('bob', 'memberStatus')).status, 'removed');
+  const rm = await env.call('bob', 'mySignups');
+  assert.deepStrictEqual([rm.code, rm.status], ['NOT_MEMBER', 'removed']);
+});
+test('邀请码（2026-12-04）：成员没写进去时邀请码不算用掉、可以再试；两人同时用同一个码只有一人加入；同一人连点两次都算加入', async () => {
+  const env = setup();
+  const invite = (id) => env.put('invites', { _id: id, usedBy: '', revoked: false, expiresAt: Date.now() + 1e6, createdBy: 'admin' });
+  invite('k1');
+  env.beforeDocWrite = (c) => { if (c === 'members') throw new Error('timeout'); };
+  no(await env.call('z1', 'acceptInvite', { code: 'k1', name: '新球友' }), /服务器出错/);
+  assert.strictEqual(env.coll('invites').k1.usedBy, '', '没加入成功：邀请码还能用');
+  assert.ok(!env.coll('members').z1);
+  env.beforeDocWrite = null;
+  ok(await env.call('z1', 'acceptInvite', { code: 'k1', name: '新球友' }));
+  assert.deepStrictEqual([env.coll('members').z1.status, env.coll('members').z1.inviteCode, env.coll('members').z1.decidedBy, env.coll('invites').k1.usedBy], ['active', 'k1', 'admin', 'z1']);
+  // 两人同时用同一个码：只有一人加入，另一人收到「已被使用」
+  invite('k2');
+  const [r2, r3] = await Promise.all([env.call('z2', 'acceptInvite', { code: 'k2', name: '甲' }), env.call('z3', 'acceptInvite', { code: 'k2', name: '乙' })]);
+  assert.strictEqual([r2, r3].filter((r) => r.ok).length, 1, JSON.stringify([r2, r3]));
+  const [win, lose] = r2.ok ? ['z2', 'z3'] : ['z3', 'z2'];
+  no(r2.ok ? r3 : r2, /已被使用/);
+  assert.strictEqual(env.coll('invites').k2.usedBy, win);
+  assert.strictEqual(env.coll('members')[win].status, 'active');
+  assert.ok(!env.coll('members')[lose], '没抢到的不会成为成员');
+  // 同一人同时提交两次（都读到还没加入）：两次都算加入，邀请码记在本人名下
+  invite('k3');
+  const twice = await Promise.all([1, 2].map(() => env.call('z4', 'acceptInvite', { code: 'k3', name: '丙' })));
+  twice.forEach(ok);
+  assert.deepStrictEqual([env.coll('members').z4.status, env.coll('invites').k3.usedBy], ['active', 'z4']);
+});
 test('准入昵称：最多 10 个字；保存资料昵称后成员名单里的昵称跟着改', async () => {
   const env = setup();
   env.put('invites', { _id: 'c1', usedBy: '', revoked: false, expiresAt: Date.now() + 1e6 });
@@ -1758,6 +1868,46 @@ test('提前结束 / 恢复活动：发起人或管理员可按固定原因提�
     no(await env.call('bob', 'signUp', { drawId: 'd11' }), /已提前结束/);
     no(await env.call('alice', 'cancelSignup', { drawId: 'd11' }), /已提前结束/);
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
+});
+test('提前结束和报名 / 取消报名 / 生成对阵同时发生（2026-12-04）：读完活动之后、提交之前被提前结束，三个操作都拒绝，名单和对阵不变；恢复后照常', async () => {
+  const env = setup();
+  env.coll('draws').d1.size = 4;
+  for (const u of ['alice', 'bob', 'carl', 'eve']) ok(await env.call(u, 'signUp', { drawId: 'd1' }));
+  // 这次操作第一次读到活动之后（读到的还没结束），发起人紧接着提前结束
+  const closeRightAfterRead = () => {
+    let done = false;
+    env.afterDocGet = async (c, id) => {
+      if (done || c !== 'draws' || id !== 'd1') return;
+      done = true;
+      const who = env.openid;
+      ok(await env.call('owner', 'closeDraw', { drawId: 'd1', closed: true, reason: '天气原因' }));
+      env.openid = who;
+    };
+  };
+  const state = () => {
+    const d = env.coll('draws').d1;
+    return JSON.stringify([env.coll('signups'), d.status, d.entrants, d.lines, d.drawVersion, d.rosterVersion]);
+  };
+  const bracket = (names) => ({ entrants: names, seeds: [], teams: {}, lines: D.makeBracket(names, [], 4), uidOf: {}, avatars: {} });
+  const attempts = [
+    () => env.call('owner', 'signUp', { drawId: 'd1' }),
+    () => env.call('alice', 'cancelSignup', { drawId: 'd1' }),
+    () => adminCall(env, 'owner', 'generateDraw', { drawId: 'd1', draw: bracket(['Alice', 'Bob', 'Carl', 'Eve']) }),
+  ];
+  for (const run of attempts) {
+    const before = state();
+    closeRightAfterRead();
+    no(await run(), /已提前结束/);
+    env.afterDocGet = null;
+    assert.ok(env.coll('draws').d1.endedAt > 0, '确实是在操作中途结束的');
+    assert.strictEqual(state(), before, '报名名单和对阵保持原状');
+    ok(await env.call('owner', 'closeDraw', { drawId: 'd1', closed: false }));
+  }
+  // 恢复后三个操作照常
+  ok(await env.call('alice', 'cancelSignup', { drawId: 'd1' }));
+  ok(await env.call('owner', 'signUp', { drawId: 'd1' }));
+  ok(await adminCall(env, 'owner', 'generateDraw', { drawId: 'd1', draw: bracket(['Bob', 'Carl', 'Eve', 'Owner']) }));
+  assert.strictEqual(env.coll('draws').d1.status, 'drawn');
 });
 
 test('订阅消息已移除：没有 notifyTemplates 操作；录分、申请、审核照常', async () => {

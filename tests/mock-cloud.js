@@ -1,5 +1,8 @@
 // 内存版 wx-server-sdk：只实现云函数 tennis 用到的那部分接口，用来在 Node 里直接跑真实的云函数代码。
 // 用法：const env = require('./mock-cloud')(); const fn = env.load(); await env.call(uid, 'action', data)
+// 模拟故障 / 并发的钩子（都可以是 async，抛错就是这次读写失败）：
+//   env.beforeDocGet(集合, id)：doc().get() 读之前；env.afterDocGet(集合, id)：读到之后、返回之前（这次读到的仍是之前的数据，
+//   钩子里改的算「读完之后别人紧接着写的」）；env.beforeQuery(集合, 条件)：where().get() 之前；env.beforeDocWrite(集合, id)：doc() 的 set / update / remove 之前
 const Module = require('module');
 const path = require('path');
 
@@ -42,7 +45,7 @@ module.exports = function createEnv() {
     };
     return {
       where: (w) => q({ where: w }), orderBy: (f, d) => q({ orders: (st.orders || []).concat([[f, d]]) }), skip: (s) => q({ skip: s }), limit: (l) => q({ limit: l }),
-      get: async () => { env.queries++; return { data: clone(rows().slice(st.skip || 0, (st.skip || 0) + (st.limit || 100))) }; },
+      get: async () => { env.queries++; if (env.beforeQuery) await env.beforeQuery(n, st.where || {}); return { data: clone(rows().slice(st.skip || 0, (st.skip || 0) + (st.limit || 100))) }; },
       count: async () => { env.queries++; return { total: rows().length }; },
       update: async ({ data }) => { const r = rows(); r.forEach((d) => applyData(d, data)); return { stats: { updated: r.length } }; },
       remove: async () => { const r = rows(); r.forEach((d) => delete coll(n)[d._id]); return { stats: { removed: r.length } }; },
@@ -53,10 +56,17 @@ module.exports = function createEnv() {
         return { _id: id };
       },
       doc: (id) => ({
-        get: async () => { env.queries++; if (env.beforeDocGet) await env.beforeDocGet(n, id); if (!coll(n)[id]) throw new Error('document not exist'); return { data: clone(coll(n)[id]) }; },
-        set: async ({ data }) => { coll(n)[id] = applyData({ _id: id }, data); return {}; },
-        update: async ({ data }) => { if (!coll(n)[id]) throw new Error('document not exist'); applyData(coll(n)[id], data); return { stats: { updated: 1 } }; },
-        remove: async () => { if (!coll(n)[id]) throw new Error('document not exist'); delete coll(n)[id]; return { stats: { removed: 1 } }; },
+        get: async () => {
+          env.queries++;
+          if (env.beforeDocGet) await env.beforeDocGet(n, id);
+          if (!coll(n)[id]) throw new Error('document not exist');
+          const data = clone(coll(n)[id]);
+          if (env.afterDocGet) await env.afterDocGet(n, id);
+          return { data };
+        },
+        set: async ({ data }) => { if (env.beforeDocWrite) await env.beforeDocWrite(n, id); coll(n)[id] = applyData({ _id: id }, data); return {}; },
+        update: async ({ data }) => { if (env.beforeDocWrite) await env.beforeDocWrite(n, id); if (!coll(n)[id]) throw new Error('document not exist'); applyData(coll(n)[id], data); return { stats: { updated: 1 } }; },
+        remove: async () => { if (env.beforeDocWrite) await env.beforeDocWrite(n, id); if (!coll(n)[id]) throw new Error('document not exist'); delete coll(n)[id]; return { stats: { removed: 1 } }; },
       }),
     };
   }
