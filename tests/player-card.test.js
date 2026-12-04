@@ -273,6 +273,35 @@ test('性别角标：有头像的地方性别显示在头像右下角（男蓝 �
 
 module.exports = T;
 
+test('头像照片晚到（冷启动等最新球员资料）：先显示不带字的淡色圆，照片到了淡入；拿不到才显示首字；马上就有的照片不淡入（2026-12-04 用户选方案 B）', async () => {
+  const file = path.resolve(__dirname, '../components/pl-av/pl-av.js');
+  const mk = (P) => {
+    let def;
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (id === '../../utils/photo' ? P : createRequire(file)(id)), Component: (d) => { def = d; }, console });
+    const c = Object.assign({}, def.methods, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { uid: 'u1', name: '何同学' }), setData(o) { Object.assign(this.data, o); } });
+    return c;
+  };
+  const base = { ownSrc: () => '', fileOf: () => 'f1', full: async () => '', subs: new Set() };
+  let release;
+  const late = mk(Object.assign({}, base, { peek: () => '', resolve: () => new Promise((r) => { release = r; }) }));
+  late.refresh();
+  assert.deepStrictEqual([late.data.wait, late.data.url, late.data.fade], [true, '', false], '等照片：淡色圆、不写字');
+  release('wxfile://f1.jpg'); await new Promise((r) => setTimeout(r, 0));
+  assert.deepStrictEqual([late.data.wait, late.data.url, late.data.fade], [false, 'wxfile://f1.jpg', true], '照片到了淡入');
+  const none = mk(Object.assign({}, base, { peek: () => '', resolve: async () => '' }));
+  none.refresh(); await new Promise((r) => setTimeout(r, 0));
+  assert.deepStrictEqual([none.data.wait, none.data.url, none.data.initial], [false, '', '何'], '拿不到链接：显示首字');
+  const now = mk(Object.assign({}, base, { peek: () => 'wxfile://f1.jpg', resolve: async () => 'x' }));
+  now.refresh();
+  assert.deepStrictEqual([now.data.wait, now.data.url, now.data.fade], [false, 'wxfile://f1.jpg', false], '马上就有：直接显示、不淡入');
+  const nophoto = mk(Object.assign({}, base, { fileOf: () => '', peek: () => '', resolve: async () => '' }));
+  nophoto.refresh();
+  assert.deepStrictEqual([nophoto.data.wait, nophoto.data.initial], [false, '何'], '没照片的人：照旧首字圆');
+  const wxml = read('components/pl-av/pl-av.wxml');
+  assert.ok(/background:\{\{wait \? '#EFEFF6' : color\}\}/.test(wxml) && /<text wx:if="\{\{!url && !wait\}\}">/.test(wxml) && /ani-fade/.test(wxml));
+  assert.ok(/\.ani-fade \{ animation: ani-fade /.test(read('app.wxss')), '淡入是 app.wxss 的全局类');
+});
+
 test('「我的」生涯成就空卡：本机有比赛缓存时马上显示（cached），不等云端；没有缓存（第一次打开）才等云端读完', async () => {
   const run = async (cache) => {
     let def;

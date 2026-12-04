@@ -178,9 +178,38 @@ test('缩略图缓存：拿到缩略图链接后存到本机；重新打开后�
     await wait(5);
     P2.setPlayers([], { alice: { photo: a } });
     assert.strictEqual(await pending, 'wxfile://usr/pl/alice_r1.jpg');
-    assert.strictEqual(calls.length, 1, '没有再调 photoUrls');
+    assert.strictEqual(calls.length, 2, '冷启动问一次 photoUrls 确认还公开（和等最新资料一起走）');
     assert.strictEqual(fw.downloads.length, 1, '没有重新下载');
     P = P2;
+  } finally { P.clear(); restore(); delete global.wx; }
+});
+
+test('冷启动头像（2026-12-04 用户嫌空白很久）：photoUrls 先确认还公开就直接用本机文件，不等全部战绩和球员资料；photoUrls 没给就等最新资料，不再公开的不显示', async () => {
+  const fw = fakeWx(); global.wx = fw;
+  const calls = [];
+  let { P, L, restore } = client(thumbsCall(calls));
+  const a = snap('alice', 'r1'), b = snap('bob', 'r2');
+  try {
+    P.setPlayers([], { alice: { photo: a }, bob: { photo: b } });
+    await Promise.all([P.resolve(a), P.resolve(b)]);
+    await wait();
+    L._restart();
+    delete require.cache[require.resolve('../utils/photo')];
+    const P2 = require('../utils/photo');
+    P = P2;
+    // 云端确认 alice 还公开、bob 不公开了（关了公开展示）：photoUrls 只给 alice 发链接
+    const only = (keep) => async (action, d) => { calls.push(d); return { files: Object.fromEntries(d.fileIDs.filter((f) => f === keep).map((f) => [f, 'https://thumb/' + f])), thumbs: {} }; };
+    require('../utils/cloud').call = only(a);
+    let gotA = null, gotB = null;
+    P2.resolve(a).then((v) => { gotA = v; });
+    P2.resolve(b).then((v) => { gotB = v; });
+    await wait();
+    assert.strictEqual(gotA, 'wxfile://usr/pl/alice_r1.jpg', '不等最新资料，确认后马上用本机文件');
+    assert.strictEqual(gotB, null, '没确认的等最新资料');
+    P2.setPlayers([], { alice: { photo: a }, bob: {} });
+    await wait();
+    assert.strictEqual(gotB, '', '最新资料里 bob 没有照片了：不显示');
+    assert.ok(!L.has(b), '本机文件删掉');
   } finally { P.clear(); restore(); delete global.wx; }
 });
 test('缩略图缓存：关掉公开展示、换照片、管理员移除（最新资料里没有了）就删本机文件；退出成员身份全部删掉', async () => {

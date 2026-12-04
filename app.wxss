@@ -129,6 +129,7 @@ page {
  *   .ani-pop     奖牌、胜负标签、最近几场胜负球轻轻弹出来（0.55 → 1.1 → 1）
  *   .pulse       「报名中」标签里的呼吸光点（外圈 ::after 放大淡出，一直循环；只给报名中这一种状态用）
  *   .ani-score   记分牌大比分聚焦落位
+ *   .ani-fade    只淡入（头像照片晚到时，components/pl-av）
  * 缓动统一用「快起慢刹」cubic-bezier(0.22, 1, 0.36, 1)。数字滚动在 utils/anim.js。
  */
 /* 入场时长（2026-11-25 用户觉得原来的稍快，统一放慢约 25%）：滑入 0.62s、进度条 0.94s、柱子 0.78s、弹出 0.52s、大比分 0.55s；
@@ -145,6 +146,8 @@ page {
 .ani-grow-y { transform-origin: center bottom; animation: ani-grow-y 0.78s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .ani-pop { animation: ani-pop 0.52s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 .ani-score { animation: ani-score 0.55s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes ani-fade { from { opacity: 0; } to { opacity: 1; } }
+.ani-fade { animation: ani-fade 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 /* 呼吸光点：实心小圆 + 外圈放大淡出（用 <view class="pulse">，不用 <text>，避免小程序 wx-text 下空节点或 ::after 不显示） */
 .pulse { position: relative; flex: none; display: inline-block; width: 12rpx; height: 12rpx; margin-right: 8rpx; border-radius: 50%; background: #5E7A00; }
 .pulse::after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; background: #5E7A00; animation: ani-pulse 2.2s ease-out infinite; }

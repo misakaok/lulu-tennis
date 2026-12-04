@@ -133,15 +133,29 @@ function peek(fileID) {
   const c = urls[fileID];
   return c && c.exp > Date.now() ? c.url : '';
 }
-// skipLocal：等最新资料超时了，这次不用本机文件
+// skipLocal：这次不用本机文件，直接取链接
+// 本机有缩略图、但这次启动还没拿到最新球员资料时，两条路一起走，谁先确认用谁（2026-12-04 用户嫌冷启动头像空白很久）：
+//   1. 问云函数 photoUrls：它只给「现在还公开」的照片发链接，发了就说明还公开，直接用本机文件（不用等下载）；
+//   2. 等最新球员资料（要等全部战绩下完，战绩多时好几秒）：到了按它判断，不再公开的本机文件已被删掉。
+//   photoUrls 没给（不再公开，或网络不通）就等第 2 条；第 2 条等超时（READY_WAIT_MS）就看第 1 条的结果
 function resolve(fileID, skipLocal) {
   if (!fileID) return Promise.resolve('');
   if (!skipLocal && L.has(fileID)) {
     if (ready) return Promise.resolve(L.get(fileID));
     const epoch = generation;
-    return whenReady().then((ok) => {
-      if (epoch !== generation) return '';
-      return ok && L.has(fileID) ? L.get(fileID) : resolve(fileID, true);
+    return new Promise((res) => {
+      let done = false, netSaid = null;
+      const finish = (v) => { if (!done) { done = true; res(epoch === generation ? v : ''); } };
+      const local = () => (L.has(fileID) ? L.get(fileID) : '');
+      resolve(fileID, true).then((url) => {
+        netSaid = url;
+        if (url) finish(local() || url); // 云端确认还公开
+      });
+      whenReady().then((ok) => {
+        if (ok) finish(local()); // 最新资料到了：还公开的本机文件还在
+        else if (netSaid !== null) finish(local() && netSaid ? local() : netSaid || ''); // 等资料超时：链接也已经回来了
+        else resolve(fileID, true).then((url) => finish(url ? local() || url : '')); // 链接还在路上：等它
+      });
     });
   }
   const c = urls[fileID];

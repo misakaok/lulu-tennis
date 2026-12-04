@@ -1,3 +1,4 @@
-<!-- 能看大图（preview 且有照片）时用 catchtap：不让点击传到外面的卡片（比如「我的」资料卡点了会进编辑资料） -->
-<view wx:if="{{preview && url}}" class="class" style="background:{{color}};position:relative" catchtap="onTap"><image class="pa-img" src="{{url}}" mode="aspectFill" lazy-load binderror="onErr" /><view wx:if="{{g}}" class="pa-g pa-{{g}}"></view></view>
-<view wx:else class="class" style="background:{{color}};position:relative"><text wx:if="{{!url}}">{{initial}}</text><image wx:else class="pa-img" src="{{url}}" mode="aspectFill" lazy-load binderror="onErr" /><view wx:if="{{g}}" class="pa-g pa-{{g}}"></view></view>
+<!-- 能看大图（preview 且有照片）时用 catchtap：不让点击传到外面的卡片（比如「我的」资料卡点了会进编辑资料）。
+     wait：有照片、链接还没拿到，先显示不带字的淡色圆（#EFEFF6）；照片晚到时淡入（ani-fade） -->
+<view wx:if="{{preview && url}}" class="class" style="background:{{color}};position:relative" catchtap="onTap"><image class="pa-img {{fade ? 'ani-fade' : ''}}" src="{{url}}" mode="aspectFill" lazy-load binderror="onErr" /><view wx:if="{{g}}" class="pa-g pa-{{g}}"></view></view>
+<view wx:else class="class" style="background:{{wait ? '#EFEFF6' : color}};position:relative"><text wx:if="{{!url && !wait}}">{{initial}}</text><image wx:elif="{{url}}" class="pa-img {{fade ? 'ani-fade' : ''}}" src="{{url}}" mode="aspectFill" lazy-load binderror="onErr" /><view wx:if="{{g}}" class="pa-g pa-{{g}}"></view></view>
