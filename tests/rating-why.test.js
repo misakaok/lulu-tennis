@@ -48,30 +48,92 @@ test('赢球掉分：赢了但局数低于赛前预期，水平分下降（分�
   const m = one(['me'], ['op'], 'a', [{ a: 6, b: 5 }]);
   const { w, x } = why(pre.concat(m), start, m._id, 'me');
   assert.strictEqual(x.before, 3.4, '陪练场次没有改变水平分');
-  assert.ok(x.won && x.share < x.expected && x.delta < 0 && !x.farm && !x.prov);
+  assert.ok(x.won && x.share < x.expected && x.delta < 0 && !x.prov);
   assert.strictEqual(w.reason, '这场赢了，但你拿到的局数低于赛前预期，水平分下降了');
   assert.deepStrictEqual([w.dir, w.arrow, w.prov, w.provText], ['down', '↓', false, '']);
   assert.ok(!w.notes.some((t) => /0\.5/.test(t)), '分差规则没有生效就不提');
   noNumbers(w);
 });
 
-test('分差规则限制涨分：赛前高出对手 0.5 以上，赢球按得局率本来会涨，实际不加分；规则没改变结果时不提', () => {
+test('去掉「高出 0.5 赢球不加分」（2026-12-04）：分差大也按得局率照常涨跌，强手和弱一些的人打不会只跌不涨', () => {
   const { pre, start } = settled({ me: 4.0, op: 3.0 });
   const big = one(['me'], ['op'], 'a', [{ a: 6, b: 0 }]);
   const { w, x } = why(pre.concat(big), start, big._id, 'me');
-  assert.ok(x.raw > 0 && x.delta === 0 && x.farm && x.after === x.before, '计算结果确实被规则压成 0');
-  assert.deepStrictEqual([w.dir, w.arrow, w.title], ['flat', '', '水平分没有变化']);
-  assert.match(w.reason, /按得局率本来会上升/);
-  assert.match(w.reason, /高出对手 0\.5 以上赢球不加分/);
-  assert.strictEqual(w.tierText, '显示档位仍为 4.0');
-  // 同样分差，但赢得少（得局率低于预期）：本来就是下降，规则不起作用，不说这条规则
+  assert.ok(x.share > x.expected && x.delta > 0 && x.after > x.before && x.rel === 1, '赢得比预期多：照常上升');
+  assert.strictEqual(w.dir, 'up');
+  assert.ok(!/0\.5 以上|不加分/.test([w.reason].concat(w.notes).join('')), '不再提这条规则');
+  // 同样分差，赢得少（得局率低于预期）：照常下降
   const thin = one(['me'], ['op'], 'a', [{ a: 6, b: 4 }]);
   const t = why(pre.concat(thin), start, thin._id, 'me');
-  assert.ok(!t.x.farm && t.x.delta < 0);
+  assert.ok(t.x.delta < 0);
   assert.strictEqual(t.w.reason, '这场赢了，但你拿到的局数低于赛前预期，水平分下降了');
-  assert.ok(!/0\.5/.test([t.w.reason].concat(t.w.notes).join('')));
-  // 输的一方照常按得局率算
-  assert.strictEqual(R.whyOf(R.computeRatings(pre.concat(big), start), big._id, 'op').dir, 'down');
+  // 涨跌对称：赢得多涨的幅度和赢得少跌的幅度都按同一个公式（以前赢得多被压成 0、赢得少照扣，长期只跌不涨）
+  assert.ok(Math.abs(x.delta - 0.6 * (x.share - x.expected) * x.weight) < 1e-12 && Math.abs(t.x.delta - 0.6 * (t.x.share - t.x.expected) * t.x.weight) < 1e-12);
+});
+
+test('对手还在定级期（2026-12-04）：定级完成的一方按对手已打场数 / 5 打折，对手第 1 场时不变化；新人自己照常全额变化', () => {
+  const { pre, start } = settled({ me: 3.0 });
+  start.nb = 4.0; // 新人自评 4.0，实际打得很差
+  const first = one(['me'], ['nb'], 'a', [{ a: 6, b: 1 }, { a: 6, b: 2 }]);
+  const f = why(pre.concat(first), start, first._id, 'me');
+  assert.deepStrictEqual([f.x.rel, f.x.delta, f.x.after], [0, 0, 3.0], '对手第 1 场：老球员的等级不被新人不准的自评抬高');
+  assert.deepStrictEqual([f.w.dir, f.w.arrow], ['flat', '']);
+  assert.match(f.w.reason, /对方这场是第一次正式比赛、还没有定级，这场不改变你的水平分/);
+  const nb = R.whyOf(f.r, first._id, 'nb');
+  assert.ok(f.r.explain[first._id].nb.rel === 1 && f.r.explain[first._id].nb.delta < -0.5, '新人自己（定级中）照常全额下调');
+  assert.strictEqual(nb.dir, 'down');
+  // 对手第 2 场（已打 1 场）：按 1/5 计入，说明里写出比例
+  const second = one(['me'], ['nb'], 'a', [{ a: 6, b: 3 }]);
+  const s2 = why(pre.concat(first, second), start, second._id, 'me');
+  assert.ok(Math.abs(s2.x.rel - 0.2) < 1e-12 && s2.x.delta !== 0);
+  assert.ok(Math.abs(s2.x.delta - 0.6 * (s2.x.share - s2.x.expected) * s2.x.weight * 0.2) < 1e-12);
+  assert.ok(s2.w.notes.some((t) => /对方还在定级期.*20%/.test(t)));
+  // 自己也在定级期：不打折
+  const both = one(['nb2'], ['nb3'], 'a', [{ a: 6, b: 2 }]);
+  const b = why([both], {}, both._id, 'nb2');
+  assert.ok(b.x.rel === 1 && b.x.delta > 0);
+  // 双打：搭档 nb 已打 2 场（没定级 0.6，按半个人 0.3）+ 两位对手第 1 场（各 0.5）→ 超过 1，不计入
+  const dbl = one(['me', 'nb'], ['p1', 'p2'], 'a', [{ a: 6, b: 4 }]);
+  const d = R.computeRatings(pre.concat(first, second, dbl), start).explain[dbl._id].me;
+  assert.strictEqual(d.rel, 0);
+  // 两位对手都是第 1 场（对方整队水平未知，和单打对手是新人一样）：不变化，说明原因
+  const all3 = one(['me', 'q1'], ['q2', 'q3'], 'a', [{ a: 6, b: 4 }]);
+  start.q1 = 3.0; pre.push(...[0, 1, 2, 3, 4].map((i) => one(['q1'], ['padq' + i], 'a', [{ a: 5, b: 5 }]))); [0, 1, 2, 3, 4].forEach((i) => { start['padq' + i] = 3.0; });
+  const a3 = why(pre.concat(all3), start, all3._id, 'me');
+  assert.deepStrictEqual([a3.x.rel, a3.w.dir], [0, 'flat']);
+  assert.match(a3.w.reason, /搭档或对手里还没有定级的人太多，赛前预期不准，这场不改变你的水平分/);
+});
+
+test('双打搭档是新人（2026-12-04）：自评不准的新搭档会让队伍预期偏掉，定级完成的一方按没定级的人在赛前预期里占的比例少算；两人变化不同时不说「变化相同」', () => {
+  const { pre, start } = settled({ me: 3.0, o1: 3.0, o2: 3.0 });
+  start.nb = 4.0; // 新搭档自评 4.0：队伍平均 3.5，赛前预期偏高
+  const m = one(['me', 'nb'], ['o1', 'o2'], 'b', [{ a: 2, b: 6 }], { type: 'double' });
+  const { r, w, x } = why(pre.concat(m), start, m._id, 'me');
+  assert.strictEqual(x.rel, 0.5, '搭档第 1 场：队伍平均里有一半是没定级的，按一半计');
+  assert.ok(Math.abs(x.delta - 0.6 * (x.share - x.expected) * x.weight * 0.5) < 1e-12, '老球员这场的下调按一半计');
+  assert.ok(w.notes.some((t) => /搭档或对手还在定级期，赛前预期不够准，这场对你的影响按 50% 计算/.test(t)));
+  assert.ok(w.notes.some((t) => t === '双打按两人平均水平作为队伍水平'), '搭档（定级中、全额）和自己变化不同：不说「变化相同」');
+  const nb = r.explain[m._id].nb;
+  assert.ok(nb.rel === 1 && nb.delta < x.delta, '新搭档自己照常全额下调，比老球员多');
+  // 对手：对面有一位新人，同样按一半计
+  assert.strictEqual(r.explain[m._id].o1.rel, 0.5);
+  // 四人都定级完成：两人变化相同，照常说明
+  const m2 = one(['me', 'o1'], ['o2', 'nb'], 'a', [{ a: 6, b: 3 }], { type: 'double' });
+  const plain4 = settled({ me: 3.0, o1: 3.0, o2: 3.0, nb: 3.0 });
+  const w2 = R.whyOf(R.computeRatings(plain4.pre.concat(m2), plain4.start), m2._id, 'me');
+  assert.ok(w2.notes.some((t) => t === '双打按两人平均水平作为队伍水平，同队两人这场的变化相同'));
+});
+
+test('到了下限：战绩列表的箭头（deltas）、走势（history）和「为什么」用同一个实际变化，不再出现列表 ↓、详情「没有变化」', () => {
+  const { pre, start } = settled({ me: 1.0, op: 3.0 });
+  const m = one(['me'], ['op'], 'b', [{ a: 0, b: 6 }]);
+  const r = R.computeRatings(pre.concat(m), start);
+  const x = r.explain[m._id].me;
+  assert.ok(x.delta < 0 && x.after === 1.0 && x.clamped);
+  assert.strictEqual(r.deltas[m._id].me, 0);
+  assert.strictEqual(r.players.me.history.slice(-1)[0].delta, 0);
+  assert.strictEqual(R.whyOf(r, m._id, 'me').dir, 'flat');
+  assert.strictEqual(R.fmtDelta(r.deltas[m._id].me), '');
 });
 
 test('档位未变：内部水平分变了，按 0.5 档显示还是 3.0，写「本场水平分有变化，显示档位仍为 3.0」', () => {
@@ -218,10 +280,12 @@ test('水平分模拟（simulateMatch）与赛前交手预览（matchupPreview�
   assert.deepStrictEqual([simUp.dir, simUp.arrow, simUp.beforeTier], ['up', '↑', '2.5']);
   assert.match(simUp.summary, /虽败犹荣/);
   assert.ok(!/\d\.\d\d|[+-]\d/.test(simUp.summary + simUp.tierText), '不暴露两位小数或涨跌数字');
-  // 防炸鱼：4.0 打 2.5 赢 6:0 不加分
-  const simFarm = R.simulateMatch(ratings, players, { aKeys: ['hi'], bKeys: ['me'], aNames: ['高手'], bNames: ['我'], mySide: 'a', myKey: 'hi', gamesA: 6, gamesB: 0 });
-  assert.deepStrictEqual([simFarm.dir, simFarm.arrow], ['flat', '']);
-  assert.match(simFarm.summary, /0\.5 以上赢球不加分/);
+  // 分差大赢 6:0：照常小幅上升（2026-12-04 去掉「高出 0.5 不加分」）
+  const simBig = R.simulateMatch(ratings, players, { aKeys: ['hi'], bKeys: ['me'], aNames: ['高手'], bNames: ['我'], mySide: 'a', myKey: 'hi', gamesA: 6, gamesB: 0 });
+  assert.deepStrictEqual([simBig.dir, simBig.arrow], ['up', '↑']);
+  // 对方还没有正式比赛：不变化，说明原因
+  const simNew = R.simulateMatch(ratings, players.concat([{ name: '新人', uid: 'nb', self: true, level: 4.0 }]), { aKeys: ['hi'], bKeys: ['nb'], aNames: ['高手'], bNames: ['新人'], mySide: 'a', myKey: 'hi', gamesA: 6, gamesB: 1 });
+  assert.deepStrictEqual([simNew.dir, simNew.summary], ['flat', '对方还没有正式比赛记录，这场不改变你的水平分']);
   // 赛前预览：历史交手、近 5 场状态、预期得局之和 100%
   const hist = pre.concat([
     one(['me'], ['op'], 'a', [{ a: 6, b: 4 }]),

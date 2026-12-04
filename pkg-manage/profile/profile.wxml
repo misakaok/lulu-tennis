@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page pf-page">
   <view wx:if="{{tip}}" class="tip">{{tip}}</view>
 
   <!-- 照片：1:1 裁剪，1080×1080 高清；同意公开展示、检测通过后其他成员才看得到
@@ -23,8 +23,8 @@
   </view>
   <canvas type="2d" id="photo-cv" class="photo-cv"></canvas>
 
-  <!-- 基本资料 -->
-  <view class="card">
+  <!-- 基本资料：昵称、性别是同一张卡里的两行，细线分隔（2026-12-04 去掉各自的灰底框） -->
+  <view class="card pf-basic">
     <view class="name-row">
       <text class="label">昵称</text>
       <input class="name-in" type="nickname" value="{{name}}" placeholder="点击填写，可用微信昵称" maxlength="10"
@@ -57,7 +57,7 @@
     </view>
   </view>
 
-  <!-- 网球等级 -->
+  <!-- 网球等级（2026-12-04 试过改成一排数字格，用户要求还原成逐行单选） -->
   <view class="card">
     <view class="card-title">网球等级（自评）</view>
     <view class="lv-hint">作为起始等级；打完比赛后，卡片上显示按比赛算出的等级</view>
@@ -67,6 +67,9 @@
     </view>
   </view>
 
-  <view class="btn-primary {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="save">{{isNew ? '完成' : '保存修改'}}</view>
-  <view wx:if="{{fromGate}}" class="btn-line later" hover-class="tap-on" bindtap="later">稍后再设置</view>
+  <!-- 保存按钮固定在屏幕底部，不用滑到底（2026-12-04）；刚加入时左边是「稍后再设置」 -->
+  <view class="pf-bar">
+    <view wx:if="{{fromGate}}" class="btn-line later" hover-class="tap-on" bindtap="later">稍后再设置</view>
+    <view class="btn-primary pf-save {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="save">{{isNew ? '完成' : '保存修改'}}</view>
+  </view>
 </view>

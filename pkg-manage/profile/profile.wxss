@@ -1,20 +1,20 @@
 .tip { background: #fff8e6; color: #9a6a00; font-size: 24rpx; padding: 18rpx 22rpx; border-radius: 16rpx; margin-bottom: 20rpx; }
 
 /* 本页的重点块：淡紫渐变底（同球拍页、比赛详情的 hero），白字 */
-.ph-card { display: flex; flex-direction: column; align-items: center; padding: 44rpx 36rpx 32rpx; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
+.ph-card { display: flex; flex-direction: column; align-items: center; padding: 32rpx 36rpx 26rpx; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
 /* 照片：半透明白圈 + 白色间隔，右下角白色相机角标（纯 CSS 画的相机） */
 .ph-wrap { position: relative; border-radius: 50%; }
 .ph-ring { padding: 6rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.45); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
-.photo { width: 220rpx; height: 220rpx; border-radius: 50%; display: block; background: #EFEFF6; border: 6rpx solid #fff; box-sizing: border-box; }
+.photo { width: 168rpx; height: 168rpx; border-radius: 50%; display: block; background: #EFEFF6; border: 6rpx solid #fff; box-sizing: border-box; }
 .ph-stack { position: relative; overflow: hidden; }
 .ph-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.2s; }
 .ph-img.on { opacity: 1; }
-.photo.init { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 92rpx; font-weight: 800; }
-.ph-cam { position: absolute; right: 4rpx; bottom: 4rpx; width: 64rpx; height: 64rpx; border-radius: 50%; background: #fff; box-sizing: border-box; display: flex; align-items: center; justify-content: center; box-shadow: 0 4rpx 12rpx rgba(80, 80, 140, 0.3); }
+.photo.init { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 72rpx; font-weight: 800; }
+.ph-cam { position: absolute; right: 0; bottom: 0; width: 56rpx; height: 56rpx; border-radius: 50%; background: #fff; box-sizing: border-box; display: flex; align-items: center; justify-content: center; box-shadow: 0 4rpx 12rpx rgba(80, 80, 140, 0.3); }
 .cam-body { position: relative; width: 28rpx; height: 20rpx; border: 3rpx solid #6E6EA3; border-radius: 6rpx; display: flex; align-items: center; justify-content: center; }
 .cam-body::before { content: ''; position: absolute; top: -8rpx; left: 7rpx; width: 10rpx; height: 5rpx; background: #6E6EA3; border-radius: 3rpx 3rpx 0 0; }
 .cam-lens { width: 8rpx; height: 8rpx; border: 3rpx solid #6E6EA3; border-radius: 50%; }
-.ph-t { margin-top: 20rpx; font-size: 28rpx; font-weight: 700; color: #fff; }
+.ph-t { margin-top: 16rpx; font-size: 28rpx; font-weight: 700; color: #fff; }
 .ph-pill { margin-top: 16rpx; max-width: 100%; box-sizing: border-box; padding: 8rpx 22rpx; border-radius: 999rpx; background: rgba(255, 255, 255, 0.22); color: #fff; font-size: 22rpx; line-height: 1.5; text-align: center; }
 .ph-pill.bad { background: #fff; color: #b34d4d; }
 .ph-ops { margin-top: 16rpx; display: flex; justify-content: center; }
@@ -23,7 +23,9 @@
 .photo-cv { position: fixed; left: -2000px; top: 0; width: 1080px; height: 1080px; }
 
 
-.name-row { align-self: stretch; display: flex; align-items: center; margin-top: 36rpx; background: #F6F6FB; border-radius: 18rpx; padding: 0 24rpx; }
+.name-row { align-self: stretch; display: flex; align-items: center; }
+.pf-basic { padding-top: 8rpx; padding-bottom: 8rpx; } /* 两行本身有高度，卡片上下内边距收小 */
+.name-row + .name-row { border-top: 1rpx solid #EFEFF6; }
 .name-row .label { width: 90rpx; }
 .name-in { flex: 1; height: 88rpx; font-size: 30rpx; font-weight: 600; }
 
@@ -36,8 +38,7 @@
 .gseg { flex: 1; display: flex; background: #EFEFF6; border-radius: 18rpx; padding: 6rpx; }
 .g-item { flex: 1; text-align: center; padding: 12rpx 0; border-radius: 14rpx; font-size: 26rpx; color: #5C5C76; }
 .g-item.on { background: #fff; color: #4F4F7D; font-weight: 700; box-shadow: 0 2rpx 8rpx rgba(0,0,0,.06); }
-.name-row .gseg { margin: 12rpx 0; }
-.name-row:first-child { margin-top: 0; }
+.name-row .gseg { margin: 16rpx 0; }
 .consent { padding-top: 28rpx; }
 .cs-row { display: flex; align-items: center; padding: 8rpx 0 14rpx; border-radius: 12rpx; }
 .cbox { width: 38rpx; height: 38rpx; border-radius: 10rpx; border: 3rpx solid #c5c5da; margin-right: 18rpx; display: flex; align-items: center; justify-content: center; flex: none; }
@@ -50,6 +51,10 @@
 .cs-d { font-size: 22rpx; color: #70708C; line-height: 1.6; margin-top: 6rpx; }
 .cs-new { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #EFEFF6; }
 .cs-nt { font-size: 24rpx; color: #6E6EA3; flex: 1; min-width: 0; margin-right: 16rpx; }
-.later { margin-top: 20rpx; } /* 刚加入时的「稍后再设置」 */
+/* 底部固定的保存栏：页面留出栏的高度，最后一张卡不被挡住 */
+.page.pf-page { padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
+.pf-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom)); background: #F0F0F7; box-shadow: 0 -2rpx 12rpx rgba(84, 84, 146, 0.06); }
+.pf-save { flex: 1; }
+.btn-line.later { flex: none; width: 220rpx; height: 96rpx; line-height: 96rpx; margin-right: 16rpx; border-radius: 48rpx; text-align: center; font-size: 28rpx; } /* 刚加入时的「稍后再设置」 */
 
 .lv-hint { margin: -8rpx 0 18rpx; font-size: 24rpx; color: #70708C; line-height: 1.5; } /* 标题下单独一行（原来跟在标题后面，折行后挤在标题下面不整齐） */

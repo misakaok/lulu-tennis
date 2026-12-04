@@ -91,11 +91,13 @@ function scoreOf(m) {
 function toView(m, deltas, gOf, tagsOf) {
   const d = deltas[m._id] || {};
   const side = (k) => (m[k] || []).map((n, i) => ({ name: n, uid: (m[k + 'Ids'] || [])[i] || '', initial: initialOf(n), color: colorOf(n), gender: gOf ? gOf(n, (m[k + 'Ids'] || [])[i]) : '' }));
-  const first = (k) => ((m[k + 'Keys'] || m[k] || [])[0]); // 同队两人涨跌相同，取第一位的统计身份
-  const deltaText = (k) => {
-    const v = (m[k] || []).length ? d[first(k)] : undefined;
-    return v === undefined ? '' : R.fmtDelta(v);
+  // 一队一个箭头：同队两人涨跌方向一致（同一个得局率），但一人还在定级期或有定级折扣时幅度可能不同、甚至一人不变，取先有变化的那位
+  const teamDelta = (k) => {
+    if (!(m[k] || []).length) return undefined;
+    const vs = (m[k + 'Keys'] || m[k] || []).map((key) => d[key]).filter((v) => v !== undefined);
+    return vs.length ? (vs.find((v) => v) || 0) : undefined;
   };
+  const deltaText = (k) => { const v = teamDelta(k); return v === undefined ? '' : R.fmtDelta(v); };
   return {
     _id: m._id,
     drawId: m.drawId || '',
@@ -110,7 +112,7 @@ function toView(m, deltas, gOf, tagsOf) {
     a: side('a'),
     b: side('b'),
     aDelta: deltaText('a'), bDelta: deltaText('b'),
-    aUp: (d[first('a')] || 0) > 0, bUp: (d[first('b')] || 0) > 0,
+    aUp: (teamDelta('a') || 0) > 0, bUp: (teamDelta('b') || 0) > 0,
     aText: (m.a || []).join(' / '),
     bText: (m.b || []).join(' / '),
     ...scoreOf(m),

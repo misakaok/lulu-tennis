@@ -8,9 +8,14 @@
 //        变化 = K × (S − E) × 场次权重
 //      所以输了但比预期打得好也会涨，赢了但比预期差也会降
 //   3. 前 5 场是「定级中」，K 更大，水平变化更快
-//   4. 防炸鱼：高出对手 0.5 以上时，赢球不加分（最多为 0）
-//   5. 双打：两人平均分作为队伍水平，两人变化相同
-//   6. 挑战：只能向不低于自己 0.3 以上的人发起挑战
+//   4. 同场有人还在定级期：赛前预期是按两队平均水平算的，里面还没定级的人占多少，定级完成的一方这场就少算多少——
+//      每人的定级进度 = 已打场数 / 5（满了算 1）；搭档按 1/本队人数、每位对手按 1/对方人数计没定级的部分，加起来是 u，
+//      这场按 1 − u 计（不小于 0）。单打就是按对手的定级进度：对手第 1 场时不变化；双打两位对手都是第 1 场时同样不变化，
+//      只有一位新人（搭档或对手）时按一半计。免得新人自评不准（比如自评 4.0、实际 2.5）把对手的等级一场抬高一档、
+//      把搭档的等级拉低；定级中的一方照常全额变化（2026-12-04）
+//   5. 双打：两人平均分作为队伍水平；两人各按自己的 K（定级中 / 定级后）和上面的折扣变化，多数时候相同
+//   以前有「高出对手 0.5 以上赢球不加分」（防炸鱼），2026-12-04 去掉：只跌不涨，强手常和弱一些的人打会一路被压低，
+//   连带对手一起往下掉（模拟：真实 4.0 的人和 3.0～3.3 打 60 场会掉到 3.3 左右）；公式本身赢弱者只涨很少，不需要这条
 
 const ID = require('./ident');
 
@@ -21,7 +26,6 @@ const SCALE = 1.4;            // 水平差 0.5 → 预期得局率约 70%
 const K_NEW = 1.2;            // 定级期
 const K_EST = 0.6;            // 定级后
 const PROVISIONAL = 5;        // 前 5 场为定级期
-const NO_FARM_GAP = 0.5;      // 防炸鱼：高出 0.5 以上赢球不加分
 
 const SELF_LEVELS = [
   { v: 1.5, t: '1.5 刚开始学，还不太能回球' },
@@ -36,6 +40,15 @@ const SELF_LEVELS = [
 const round2 = (x) => Math.round(x * 100) / 100;
 const clamp = (x) => Math.max(MIN_LEVEL, Math.min(MAX_LEVEL, x));
 const avg = (arr) => arr.reduce((s, x) => s + x, 0) / arr.length;
+// 一个人的「定级进度」：赛前已打场数 / 定级场数（满了算 1）
+const certOf = (p) => Math.min(p.played || 0, PROVISIONAL) / PROVISIONAL;
+// 这场对 me 计入的比例：赛前预期（两队平均水平之差）里，搭档按 1/本队人数、每位对手按 1/对方人数算没定级的部分，1 减去它（不小于 0）
+function relFor(team, opp, me) {
+  let u = 0;
+  team.forEach((q) => { if (q !== me) u += (1 - certOf(q)) / team.length; });
+  opp.forEach((o) => { u += (1 - certOf(o)) / opp.length; });
+  return Math.max(0, 1 - u);
+}
 
 function expectedShare(ra, rb) { return 1 / (1 + Math.pow(10, -(ra - rb) / SCALE)); }
 
@@ -81,22 +94,27 @@ function computeRatings(matches, startLevels) {
     const S = ga / total, E = expectedShare(ra, rb);
     const weight = Math.min(1, total / 10); // 局数太少的比赛影响小一些
     const d = {}, x = {};
+    // 每人这场计入的比例：全部按赛前场数先算好（A 队先更新会改 played）
+    const relOf = {};
+    A.forEach((p) => { relOf[p.key] = relFor(A, B, p); });
+    B.forEach((p) => { relOf[p.key] = relFor(B, A, p); });
     const update = (team, side, s, e, mine, opp, won, gMine, gOpp) => team.forEach((p) => {
       const prov = p.played < PROVISIONAL;
       const K = prov ? K_NEW : K_EST;
-      const raw = K * (s - e) * weight;
-      let delta = raw;
-      if (won && mine - opp > NO_FARM_GAP) delta = Math.min(delta, 0); // 防炸鱼
+      const rel = prov ? 1 : relOf[p.key]; // 自己定级完成、同场有人还在定级期：按他们在赛前预期里占的比例少算
+      const raw = K * (s - e) * weight * rel;
+      const delta = raw;
       const before = p.rating;
       p.rating = clamp(p.rating + delta);
+      const moved = round2(p.rating - before); // 实际变化（到了上下限时比 delta 小）：列表箭头、走势和「为什么涨分」都用它，方向一致
       x[p.key] = {
-        side, before, after: p.rating, raw, delta, K, weight, prov, playedBefore: p.played, size: team.length,
+        side, before, after: p.rating, raw, delta, K, weight, rel, prov, playedBefore: p.played, size: team.length,
         mine, opp, share: s, expected: e, games: gMine, oppGames: gOpp, won,
-        farm: delta !== raw, clamped: p.rating !== before + delta,
+        clamped: p.rating !== before + delta,
       };
       p.played++;
-      d[p.key] = round2(delta);
-      p.history.push({ id: m._id, date: m.date, level: round2(p.rating), delta: round2(delta) });
+      d[p.key] = moved;
+      p.history.push({ id: m._id, date: m.date, level: round2(p.rating), delta: moved });
     });
     update(A, 'a', S, E, ra, rb, m.winner === 'a', ga, gb);
     update(B, 'b', 1 - S, 1 - E, rb, ra, m.winner === 'b', gb, ga);
@@ -152,24 +170,27 @@ const fmtDelta = (d) => (d > 0 ? '↑' : d < 0 ? '↓' : '');
 /**
  * 「这场为什么涨分 / 掉分」：只用 computeRatings 记下的这一场实际计算数据（explain），不按今天的等级倒推。
  * 方向和战绩列表的 ↑ / ↓ 一致（同一个 deltas 值）；只有计算结果支持的原因才写：
- *   涨 / 跌看实际得局率和赛前预期谁高；赢球没涨是因为「赛前高出对手 0.5 以上不加分」时（本来会涨）才说这条规则；
- *   到了上下限、局数少（不到 10 局按比例）、定级中、双打按两人平均，各自确有其事时才附上说明。
+ *   涨 / 跌看实际得局率和赛前预期谁高；对手第一次比赛（定级程度为 0）时这场不变化，说明是这个原因；
+ *   到了上下限、局数少（不到 10 局按比例）、对手定级中按比例、定级中、双打按两人平均，各自确有其事时才附上说明。
  * 等级只经 fmt 按 0.5 档显示，不显示变化的数字。没有这场的计算数据返回 null（由页面说明不计分的原因）
  */
 const pctOf = (x, digits) => (Math.round(x * Math.pow(10, 2 + digits)) / Math.pow(10, digits)).toFixed(digits) + '%';
 function whyOf(ratings, matchId, key) {
   const x = ratings && ratings.explain && ratings.explain[matchId] && ratings.explain[matchId][key];
   if (!x) return null;
-  const d = x.clamped ? round2(x.after - x.before) : round2(x.delta);
+  const d = round2(x.after - x.before); // 实际变化，和战绩列表的箭头（deltas）同一个值
   const dir = d > 0 ? 'up' : d < 0 ? 'down' : 'flat';
   const dbl = x.size > 1;
   const you = dbl ? '你们' : '你';
   const result = x.won ? '这场赢了' : '这场输了';
   let reason;
+  const oppNew = typeof x.rel === 'number' && x.rel === 0;
   if (x.clamped && dir === 'flat') reason = `水平分已经到了${x.raw > 0 ? '上限 ' + MAX_LEVEL.toFixed(1) : '下限 ' + MIN_LEVEL.toFixed(1)}，这场没有再变化`;
+  else if (oppNew) reason = dbl
+    ? `${result}；搭档或对手里还没有定级的人太多，赛前预期不准，这场不改变你的水平分`
+    : `${result}；对方这场是第一次正式比赛、还没有定级，这场不改变你的水平分`;
   else if (dir === 'up') reason = x.won ? `${result}，${you}的得局率也高于赛前预期，水平分上升了` : `${result}，但${you}的得局率高于赛前预期，水平分上升了`;
   else if (dir === 'down') reason = x.won ? `${result}，但${you}拿到的局数低于赛前预期，水平分下降了` : `${result}，${you}的得局率低于赛前预期，水平分下降了`;
-  else if (x.farm) reason = `${result}，按得局率本来会上升，但赛前${you}的水平比对方高 ${NO_FARM_GAP} 以上，按「高出对手 ${NO_FARM_GAP} 以上赢球不加分」的规则，水平分没有上升`;
   else reason = `${you}的得局率和赛前预期几乎一样，水平分基本没有变化`;
   const t0 = fmt(x.before), t1 = fmt(x.after);
   const tierText = t0 !== t1 ? `显示档位 ${t0} → ${t1}` : dir === 'flat' ? `显示档位仍为 ${t0}` : `本场水平分有变化，显示档位仍为 ${t0}`;
@@ -177,7 +198,18 @@ function whyOf(ratings, matchId, key) {
   const notes = [];
   if (x.clamped && dir !== 'flat') notes.push(`水平分到了${x.after >= MAX_LEVEL ? '上限 ' + MAX_LEVEL.toFixed(1) : '下限 ' + MIN_LEVEL.toFixed(1)}，变化在这里停住`);
   if (x.weight < 1) notes.push(`这场一共 ${total} 局（不到 10 局），变化幅度按 ${total}/10 计算`);
-  if (dbl) notes.push('双打按两人平均水平作为队伍水平，同队两人这场的变化相同');
+  if (!oppNew && typeof x.rel === 'number' && x.rel < 1) {
+    notes.push(dbl
+      ? `搭档或对手还在定级期，赛前预期不够准，这场对你的影响按 ${Math.round(x.rel * 100)}% 计算`
+      : `对方还在定级期，这场对你的影响按对方的定级进度（${Math.round(x.rel * 100)}%）计算`);
+  }
+  if (dbl) {
+    // 搭档这场的实际变化：一样才说「变化相同」（一人还在定级期、或有人定级进度折扣不同时两人会不一样）
+    const all = ratings.explain[matchId];
+    const mate = Object.keys(all).find((k) => k !== key && all[k].side === x.side);
+    const same = mate && round2(all[mate].after - all[mate].before) === d;
+    notes.push('双打按两人平均水平作为队伍水平' + (same ? '，同队两人这场的变化相同' : ''));
+  }
   // 两个得局率四舍五入成整数一样、实际不一样时多显示一位小数，让方向对得上
   const digits = Math.round(x.share * 100) === Math.round(x.expected * 100) && x.share !== x.expected ? 1 : 0;
   return {
@@ -238,7 +270,7 @@ function scorePresets(setGames) {
 }
 
 /**
- * 模拟一场假设比分对某一方水平分的影响（严格复用 computeRatings 的公式、防炸鱼和定级期规则）。
+ * 模拟一场假设比分对某一方水平分的影响（严格复用 computeRatings 的公式、定级期和对手定级程度的规则）。
  * 界面只展示 fmt 的 0.5 档位和 ↑ / ↓ 箭头，不暴露两位小数或涨跌数字。
  */
 function simulateMatch(ratings, players, opts) {
@@ -271,12 +303,11 @@ function simulateMatch(ratings, players, opts) {
   const weight = Math.min(1, total / 10);
   const prov = me.played < PROVISIONAL;
   const K = prov ? K_NEW : K_EST;
-  const raw = K * (S - E) * weight;
-  let delta = raw;
-  if (won && mine - opp > NO_FARM_GAP) delta = Math.min(delta, 0);
+  const rel = prov ? 1 : (side === 'a' ? relFor(A, B, me) : relFor(B, A, me)); // 和 computeRatings 一样
+  const raw = K * (S - E) * weight * rel;
+  const delta = raw;
   const before = me.rating;
   const after = clamp(before + delta);
-  const farm = delta !== raw;
   const clamped = after !== before + delta;
   const d = clamped ? round2(after - before) : round2(delta);
   const dir = d > 0 ? 'up' : d < 0 ? 'down' : 'flat';
@@ -287,9 +318,9 @@ function simulateMatch(ratings, players, opts) {
 
   let summary;
   if (clamped && dir === 'flat') summary = `已到${raw > 0 ? '上限 ' + MAX_LEVEL.toFixed(1) : '下限 ' + MIN_LEVEL.toFixed(1)}，水平分不再变化`;
+  else if (rel === 0) summary = A.length + B.length > 2 ? '搭档或对手里还没有定级的人太多，这场不改变你的水平分' : '对方还没有正式比赛记录，这场不改变你的水平分';
   else if (dir === 'up') summary = won ? '得局率高于赛前预期，水平分上升' : '虽败犹荣：得局率高于赛前预期，水平分仍会上升';
   else if (dir === 'down') summary = won ? '赢了但拿到的局数低于赛前预期，水平分下降' : '得局率低于赛前预期，水平分下降';
-  else if (farm) summary = `赛前高出对方 ${NO_FARM_GAP} 以上赢球不加分，水平分不变`;
   else summary = '得局率接近赛前预期，水平分基本不变';
 
   const tierText = t0 !== t1
@@ -368,7 +399,7 @@ function matchupPreview(ratings, players, matches, opts) {
 }
 
 module.exports = {
-  DEFAULT_LEVEL, PROVISIONAL, NO_FARM_GAP, SELF_LEVELS,
+  DEFAULT_LEVEL, PROVISIONAL, SELF_LEVELS,
   expectedShare, computeRatings, ratingsOf, startLevelsFrom, ratingOf, levelOf, tierOf, fmt, fmtDelta, whyOf, unratedOf,
   simulateMatch, matchupPreview, scorePresets,
 };
