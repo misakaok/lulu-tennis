@@ -1818,7 +1818,22 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
     const fake = woRecords.map(({ x, loser }) => ({ _id: evId(drawId, x.key), drawId, drawKey: x.key, ea: x.a, eb: x.b, a: x.aMembers, b: x.bMembers, winner: loser === 'a' ? 'b' : 'a', sets: [], outcome: 'walkover', createdAt: Date.now() }));
     const impact = E.impactOf(draw, list, draw2, list.concat(fake));
     if (impact.length && !confirmImpact) { if (req) await release(requestId); return { needConfirm: true, impact }; }
-    await db.collection('draws').doc(drawId).update({ data: { withdrawals: draw2.withdrawals } });
+    // 登记退赛在事务里复核活动（2026-12-04）：读完活动之后刚被提前结束就不登记，这条申请和提前结束时一样作废
+    //   （同一个事务里改，恢复活动时一起恢复成待处理）。登记写进去以后才结束的，下面的弃权记录照常写完（等于先退赛、后结束），不会只写一半
+    const registered = await db.runTransaction(async (tx) => {
+      const ref = tx.collection('draws').doc(drawId);
+      const current = await readOptionalDoc(ref);
+      if (!current || current.deleted) deny('活动不存在，可能已被删除');
+      if (current.endedAt) {
+        const rref = req && tx.collection('requests').doc(requestId);
+        const r = rref && await readOptionalDoc(rref);
+        if (r && r.status === 'processing') await rref.update({ data: { status: 'cancelled', handleNote: '活动已提前结束', handledAt: db.serverDate(), claimedBy: '', claimedMs: 0 } });
+        return false;
+      }
+      await ref.update({ data: { withdrawals: draw2.withdrawals } });
+      return true;
+    });
+    if (!registered) deny('这个活动已提前结束');
     const ctx2 = { draw: draw2, list: await officialEventMatches(drawId) };
     for (const { x, loser } of woRecords) {
       const f = E.findFixture(draw2, ctx2.list, x.key) || x;

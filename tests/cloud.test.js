@@ -1869,17 +1869,19 @@ test('提前结束 / 恢复活动：发起人或管理员可按固定原因提�
     no(await env.call('alice', 'cancelSignup', { drawId: 'd11' }), /已提前结束/);
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
-// 这次操作第一次读到活动之后（读到的还没结束），发起人紧接着提前结束
-function closeRightAfterRead(env, drawId) {
+// 某次读取发生时（第一次满足 match），发起人紧接着提前结束活动；hook 是 mock-cloud 的 afterDocGet / beforeQuery
+function closeOn(env, drawId, hook, match) {
   let done = false;
-  env.afterDocGet = async (c, id) => {
-    if (done || c !== 'draws' || id !== drawId) return;
+  env[hook] = async (c, x) => {
+    if (done || !match(c, x)) return;
     done = true;
     const who = env.openid;
     ok(await env.call('owner', 'closeDraw', { drawId, closed: true, reason: '天气原因' }));
     env.openid = who;
   };
 }
+// 这次操作第一次读到活动之后（读到的还没结束），发起人紧接着提前结束
+const closeRightAfterRead = (env, drawId) => closeOn(env, drawId, 'afterDocGet', (c, id) => c === 'draws' && id === drawId);
 test('提前结束和报名 / 取消报名 / 生成对阵同时发生（2026-12-04）：读完活动之后、提交之前被提前结束，三个操作都拒绝，名单和对阵不变；恢复后照常', async () => {
   const env = setup();
   env.coll('draws').d1.size = 4;
@@ -1942,6 +1944,51 @@ test('提前结束和录分 / 判弃权同时发生（2026-12-04）：读完活�
   // 恢复后没打的场次照常录分
   ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
   assert.ok(Object.values(env.coll('matches')).some((m) => m.drawKey === f.key && m.winner === 'a'));
+});
+test('提前结束和登记退赛同时发生（2026-12-04）：登记之前被结束就不登记、不写弃权，申请和提前结束时一样作废、恢复后能再处理；登记之后才结束的照常把弃权写完，不会只写一半', async () => {
+  const env = setup();
+  const E = require('../utils/event');
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '周末四人轮换', mode: 'rotation', date: '2026-11-22', rules: { group: { setGames: 4, noAd: true, bestOf: 1 } } } })).id;
+  for (const n of ents) ok(await env.call(n.toLowerCase(), 'signUp', { drawId: id }));
+  const uidOf = {};
+  ents.forEach((n) => { uidOf[n] = n.toLowerCase(); });
+  ok(await adminCall(env, 'owner', 'generateDraw', { drawId: id, draw: { entrants: ents, uidOf } }));
+  ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: 't0', sets: [{ a: 4, b: 2 }] })); // 第 1 轮打完了，Eve 每轮都在
+  const recs = () => Object.values(env.coll('matches')).filter((m) => m.drawId === id);
+  const state = () => JSON.stringify([env.coll('draws')[id].withdrawals || [], recs()]);
+  const reopen = async () => { env.afterDocGet = env.beforeQuery = null; ok(await env.call('owner', 'closeDraw', { drawId: id, closed: false })); };
+
+  // 1) 发起人直接登记 Eve 退赛，读完活动之后被提前结束：不登记、不写弃权、不留档
+  let before = state();
+  closeRightAfterRead(env, id);
+  no(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Eve', approve: true, reason: '受伤' }), /已提前结束/);
+  assert.ok(env.coll('draws')[id].endedAt > 0, '确实是在中途结束的');
+  assert.strictEqual(state(), before);
+  assert.ok(!Object.values(env.coll('requests')).some((x) => x.type === 'withdraw'));
+  await reopen();
+
+  // 2) Eve 申请退赛，发起人批准时已经领取了申请、还没登记就被提前结束：不登记；申请和提前结束时一样作废，恢复活动后回到待处理
+  const { requestId } = ok(await env.call('eve', 'requestWithdraw', { drawId: id, reason: '受伤' }));
+  before = state();
+  closeOn(env, id, 'beforeQuery', (c) => c === 'matches'); // 第 1 次读比赛：领取申请之后、登记之前
+  no(await env.call('owner', 'handleWithdraw', { drawId: id, requestId, approve: true, reason: '受伤' }), /已提前结束/);
+  assert.ok(env.coll('draws')[id].endedAt > 0);
+  assert.strictEqual(state(), before);
+  const req = () => env.coll('requests')[requestId];
+  assert.deepStrictEqual([req().status, req().handleNote], ['cancelled', '活动已提前结束']);
+  await reopen();
+  assert.strictEqual(req().status, 'pending');
+
+  // 3) 登记写进去之后才被提前结束：弃权照常写完，申请记为已同意
+  let n = 0;
+  closeOn(env, id, 'beforeQuery', (c) => c === 'matches' && ++n === 2); // 第 2 次读比赛：登记之后、写弃权之前
+  const r = ok(await env.call('owner', 'handleWithdraw', { drawId: id, requestId, approve: true, reason: '受伤' }));
+  env.beforeQuery = null;
+  assert.ok(env.coll('draws')[id].endedAt > 0, '确实是在中途结束的');
+  assert.deepStrictEqual([r.walkovers, env.coll('draws')[id].withdrawals.map((w) => w.entrant), req().status], [2, ['Eve'], 'accepted']);
+  const sch = E.scheduleOf(Object.assign({ _id: id }, env.coll('draws')[id]), recs());
+  assert.deepStrictEqual(sch.map((x) => [x.key, x.outcome]), [['t0', 'normal'], ['t1', 'walkover'], ['t2', 'walkover']]);
 });
 
 test('订阅消息已移除：没有 notifyTemplates 操作；录分、申请、审核照常', async () => {
