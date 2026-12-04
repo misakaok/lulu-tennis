@@ -80,7 +80,7 @@
 ## 私人数据和本机工具
 
 - **成长档案**（`pkg-manage/growth`）和**我的球拍**（`pages/racket` + `pkg-tools/racket-*`，入口是第 4 个 tab，「我的」里不放）只有本人可见：集合 `growth_matches`、`court_visits`、`training_logs`、`season_goals`、`rackets`、`racket_logs` 仅管理端、不进网关白名单，只经各自的云函数操作按 `OPENID` 读写，`owner` 只由云端写，别人的记录按「不存在」拒绝。不做查看他人、分享、排行、对比、交易的入口。全部固定选项、不加文字输入（成长档案备注 `G.NOTE_TAGS`，球拍品牌、型号、球线等 `K.*`，只有费用是数字）。
-  - 成长档案和正式战绩分开统计、不相加，不进排行和等级分；私人比赛记录不存本机。
+  - 成长档案和正式战绩分开统计、不相加，不进排行和等级分；私人比赛记录不存本机。记录列表首屏只画最近 20 条、上拉再加（只传新加的行），统计和月份标题按全部记录算；内存里的和云端读到的一样就不重画（`tests/growth.test.js`）。
   - **记录一场的规则**（2026-12-04 用户要求，校验和胜负都在 `G.scoreOf`）：计分方式按局 / 抢7 / 抢10 / 抢11分（抢分只用于练习赛，可选先到即赢或领先 2 分，存 `race` / `by2`；旧的 `points11` 就是抢11分先到即赢）；三盘两胜可选决胜盘（正常打盘 / 抢7决胜 / 抢10决胜，抢分决胜一律领先 2 分，存 `decider`，第三盘存法同正式战绩的 `mtb`）；比赛状态正常完赛 / 未打完 / 我方退赛 / 对方退赛（`finish`，后三种存实际比分、不能是已打完的比分）。未打完 `result: 'unfinished'`：算进场次，不算胜负、胜率、连胜（`tests/growth.test.js`）。
   - **训练打卡、赛季目标**存云端（2026-12-04 用户要求，以前只在手机上、换手机或退出成员身份会丢）：经 `trainingList` / `trainingSave` / `trainingRemove` / `goalSave` 读写，选项和校验在 `utils/growth.js`（`cleanTraining` / `cleanGoals`）；手机上的旧记录打开时经 `trainingImport` 分批传上去（按本机编号去重），全部传完才删本机的（`pkg-manage/utils/training.js` 的 `uploadLocal`）；「清除全部私人记录」云端一起删（`tests/growth.test.js`、`tests/lab-ops.test.js`）。成长档案三个入口格子上的数（球场数、本月训练次数、目标达成）在本机记一份 `cache_growth_tiles`（只存这几个数、同一账号同一个月才用），打开先画、云端读完更正。
   - **球场地图**（`pkg-manage/court-map`，入口在成长档案）：参加过的活动按活动地点自动点亮（正式战绩里本人参加、不是弃权的活动比赛，`pkg-manage/utils/courts.js` 只在前端算、不存库）；在外面打球用 `wx.chooseLocation` 自己点亮（集合 `court_visits`，只经 `courtList` / `courtSave` / `courtRemove`，地点名称过 `checkedPlace`，没通过只存坐标），相距不到 100 米算同一个球场。不用定位接口（`getLocation`）、不画自绘的省市地图，不能分享、存图；「清除全部私人记录」一起删（`tests/growth.test.js`）。
@@ -96,7 +96,7 @@
 
 ## 前端读取与缓存
 
-- **一次读取**：战绩和球员用云函数 `dataset`（带指纹，没变只回 `same`；数据多了分段下发；旧版云函数或太大时退回分页，两种结果必须一致，`tests/client.test.js`）。前端要用新的球员字段时加进 `DATASET_PLAYER_FIELDS`。活动详情用 `drawDetail` 一次取齐。
+- **一次读取**：战绩和球员用云函数 `dataset`（带指纹，没变只回 `same`；数据多了分段下发；旧版云函数或太大时退回分页，两种结果必须一致，`tests/client.test.js`）。分段时第 0 段每次重新读库，后面几段按第 0 段的指纹从同一实例留着的那份取（`DATASET_KEEP_MS` 60 秒，取不到照旧重读）；`same` 请求照旧全量读、不加版本号（漏一处写入就会下发过期的授权和照片）。前端要用新的球员字段时加进 `DATASET_PLAYER_FIELDS`。活动详情用 `drawDetail` 一次取齐。
 - **缓存**：列表读取在内存缓存 60 秒（`utils/memo.js`），写操作成功后由 `utils/cloud.js` 作废；新的**只读**云函数操作必须加进 `READ_ONLY`（不然每次调用都清缓存）。请求期间有过作废就不写回缓存（`memo.epoch()`）。`cloud.cached` 的结果别人的操作最长晚 60 秒看到，不要用在需要实时的地方。比赛的本机缓存超过约 900KB 分段存。
 - **共享数据只读**：只读页面用 `matchesShared` / `playersShared` / `drawsShared` / `profilesOf`：数据没变返回同一个数组，按引用判断要不要重算，**不能修改**（要改的用 `fetchMatches` 等复制版）。水平分、球员统计、亮点标签按数组引用只算一次（`R.ratingsOf`、`S.playerStats`、`H.tagsOf`），结果同样只读（`tests/client.test.js`、`tests/perf.test.js`）。
 - **先显示、后更正**（用户嫌打开慢）：本机有数据就先画，云端读完再更正；按钮和操作要等云端读完（`ready`）；云端结果没变就不重画（免得冲掉正在填的）；点列表时就预取详情（`prefetchDrawDetail` / `prefetchMatchState`）。各页的具体做法在代码里，`tests/fast-open.test.js` 守着。

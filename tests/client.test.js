@@ -89,6 +89,9 @@ test('dataset 分段：超过上限时按大小切段，拼起来和整包一样
     assert.deepStrictEqual(p0.matches.concat(rest), whole.matches, '按顺序拼起来和整包一样');
     assert.ok((await env.call('alice', 'dataset', { chunked: true, have: p0.hash })).same, '内容没变只回 same');
     env.coll('matches').many0.sets = [{ a: 4, b: 3 }];
+    const kept = await env.call('alice', 'dataset', { chunked: true, part: 1, hash: p0.hash });
+    assert.ok(kept.ok && kept.part === 1 && kept.hash === p0.hash, '同一个实例：按第 0 段的指纹取到那一刻的同一份');
+    env.load(); // 落到另一个实例上（没有留着的分段）：重新读库，内容变了回 changed
     assert.ok((await env.call('alice', 'dataset', { chunked: true, part: 1, hash: p0.hash })).changed, '取后面几段期间内容变了：回 changed');
   });
 });
@@ -107,11 +110,62 @@ test('分段读取：结果和分页读取完全一致，只调几次云函数�
     let poked = false;
     const call0 = global.wx.cloud.callFunction;
     global.wx.cloud.callFunction = async (o) => {
-      if (!poked && o.data.action === 'dataset' && o.data.part === 1) { poked = true; env.coll('matches').many0.sets = [{ a: 4, b: 3 }]; }
+      // 第 1 段落到另一个实例上（env.load：没有留着的分段），取之前有人改了比分
+      if (!poked && o.data.action === 'dataset' && o.data.part === 1) { poked = true; env.load(); env.coll('matches').many0.sets = [{ a: 4, b: 3 }]; }
       return call0(o);
     };
     const ms = await c.db.fetchMatchesAll();
     assert.ok(poked && ms.find((m) => m._id === 'many0').sets[0].b === 3, '重取后拿到最新的比分');
+  });
+});
+// 2026-12-04：后面几段直接用第 0 段切好的那份（同一个实例里留 60 秒），不再每段都把全部战绩重读一遍
+test('dataset 分段：5,000 场默认上限，后面几段不再重读全部集合；比分修改、成员移除、撤回公开展示在下一次第 0 段生效', async () => {
+  const env = createEnv(); env.load(); seed(env);
+  env.put('players', Object.assign({}, env.coll('players').p_bob, { photo: 'cloud://x/player-photos/bob.jpg' }));
+  for (let i = 0; i < 5000; i++) env.put('matches', { _id: 'big' + i, _openid: 'alice', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 6, b: i % 5 }, { a: 6, b: (i + 2) % 5 }], date: '2025-' + String(1 + (i % 12)).padStart(2, '0') + '-' + String(1 + (i % 28)).padStart(2, '0'), createdAt: 2000 + i });
+  const qs = [];
+  const call = async (data) => { const r = await env.call('alice', 'dataset', data); qs.push(env.queries); return r; };
+  const p0 = await call({ chunked: true });
+  assert.ok(p0.ok && p0.parts >= 2, '5,000 场超过默认上限，分段');
+  const full = qs[0];
+  const rest = [];
+  for (let i = 1; i < p0.parts; i++) rest.push(await call({ chunked: true, part: i, hash: p0.hash }));
+  assert.ok(rest.every((r, i) => r.ok && r.part === i + 1 && r.hash === p0.hash));
+  assert.ok(full >= 9, `第 0 段读全部集合（实际 ${full} 次查询）`);
+  qs.slice(1).forEach((n) => assert.ok(n <= 1, `后面几段只剩成员校验，不重读集合（实际 ${n} 次查询，第 0 段 ${full} 次）`));
+  const whole = await env.call('alice', 'dataset', { chunked: true, part: 0 });
+  assert.strictEqual(whole.hash, p0.hash);
+  // 改比分、移除成员、撤回公开展示：下一次第 0 段就是新内容，后面几段跟着新指纹取
+  const fresh = async () => {
+    const a = await call({ chunked: true, have: p0.hash });
+    assert.ok(a.ok && !a.same && a.hash !== p0.hash, '内容变了：不回 same');
+    const ms = a.matches.slice();
+    for (let i = 1; i < a.parts; i++) {
+      const r = await call({ chunked: true, part: i, hash: a.hash });
+      assert.strictEqual(r.hash, a.hash);
+      ms.push(...r.matches);
+    }
+    return { players: a.players, matches: ms, hash: a.hash };
+  };
+  env.coll('matches').big0.sets = [{ a: 0, b: 6 }, { a: 0, b: 6 }]; env.coll('matches').big0.winner = 'b';
+  const v1 = await fresh();
+  assert.strictEqual(v1.matches.find((m) => m._id === 'big0').winner, 'b', '比分修改生效');
+  env.coll('members').carl.status = 'removed';
+  const v2 = await fresh();
+  assert.ok(v2.players.find((p) => p._openid === 'carl').left, '成员移除生效');
+  assert.ok(v2.players.find((p) => p._openid === 'bob').photo, '同意公开展示：有照片');
+  env.coll('players').p_bob.shown = false;
+  const v3 = await fresh();
+  assert.ok(!('photo' in v3.players.find((p) => p._openid === 'bob')), '撤回公开展示：照片不再下发');
+  // 留着的分段超过 60 秒不用：重新读库，内容变了回 changed
+  const clock = require('./fake-clock')();
+  await clock.run(async () => {
+    const a = await call({ chunked: true });
+    env.coll('matches').big1.sets = [{ a: 0, b: 6 }, { a: 0, b: 6 }];
+    assert.ok((await call({ chunked: true, part: 1, hash: a.hash })).hash === a.hash, '60 秒内：同一份');
+    await clock.wait(61 * 1000);
+    assert.ok((await call({ chunked: true, part: 1, hash: a.hash })).changed, '过了 60 秒：重新读库，回 changed');
+    assert.ok(qs[qs.length - 1] >= 9);
   });
 });
 test('段数太多时自动改回分页读取', async () => {

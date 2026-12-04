@@ -675,6 +675,71 @@ test('成长档案格子（12-04 用户嫌真机上出来慢）：本机记着�
   assert.deepStrictEqual(seen, ['1/1']);
 });
 
+test('成长档案 2,000 条记录：首屏只传 20 行，统计仍按全部；内存里的和云端读到的一样不再重画；上拉跨月不重复不漏；改了比分马上刷新', async () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), { createRequire } = require('module');
+  const file = path.resolve(__dirname, '..', 'pkg-manage/growth/growth.js');
+  const day = (n) => new Date(Date.UTC(2026, 10, 30) - n * 86400000).toISOString().slice(0, 10);
+  // 前 60 条稀疏（每月十几条，一屏 20 条会跨月），后面密集；同一天有好几条（按录入时间排）
+  let raw = Array.from({ length: G.MAX_RECORDS }, (_, i) => rec({
+    id: 'r' + i, date: day(i < 60 ? i * 2 : 120 + Math.floor((i - 60) * 0.3)), createdAt: 100000 - i,
+    result: i % 7 === 0 ? 'unfinished' : i % 3 ? 'win' : 'lose', sets: [{ a: 4, b: i % 3 ? 2 : 4 }],
+  }));
+  const copy = () => JSON.parse(JSON.stringify(raw));
+  const setPath = function (o) {
+    Object.keys(o).forEach((k) => {
+      const ks = k.replace(/\[(\d+)\]/g, '.$1').split('.'); let t = this.data;
+      ks.slice(0, -1).forEach((x) => { t = t[x]; });
+      t[ks[ks.length - 1]] = JSON.parse(JSON.stringify(o[k]));
+    });
+  };
+  const sets = [];
+  const wx = { hideShareMenu() {}, showToast() {}, navigateTo() {}, getStorageSync() {}, setStorage() {}, setStorageSync() {}, removeStorageSync() {} };
+  const A = {
+    peek: () => copy(), list: async () => copy(), peekCourts: () => null, courts: async () => [],
+    peekTraining: () => null, training: async () => ({ logs: [], goals: [] }), importTraining: async () => ({}),
+  };
+  const db = { cachedOpenid: () => 'me', myOpenid: async () => 'me', playersShared: async () => [], matchesShared: async () => [], drawsShared: async () => [], profilesOf: () => ({}) };
+  const oldWx = global.wx; global.wx = wx;
+  try {
+    let def;
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => ({ '../../utils/archive': A, '../../utils/db': db }[id] || createRequire(file)(id)), wx, Page: (d) => { def = d; }, console, setTimeout });
+    const g = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { sets.push(o); setPath.call(this, o); if (cb) cb(); } });
+    const rowsIn = (o) => Object.keys(o).reduce((n, k) => n + (k === 'groups' ? o[k].reduce((m, x) => m + x.rows.length, 0) : /^groups\[\d+\]$/.test(k) ? o[k].rows.length : /\.rows\[\d+\]$/.test(k) ? 1 : 0), 0);
+    const listSets = () => sets.filter((o) => Object.keys(o).some((k) => /^groups/.test(k)));
+    g.onLoad();
+    g.onShow();
+    await g.load();
+    assert.strictEqual(listSets().length, 1, '内存里的和云端读到的一样：列表只传一次');
+    assert.strictEqual(rowsIn(listSets()[0]), 20, '首屏最多 20 行');
+    assert.ok(Buffer.byteLength(JSON.stringify(listSets()[0])) < 20 * 1024, '首屏数据量小');
+    assert.strictEqual(g.data.s.played, G.MAX_RECORDS, '总场次仍是全部记录');
+    // 月份标题按这个月的全部记录算，不按已经画出来的几行
+    const sorted = raw.slice().sort((x, y) => y.date.localeCompare(x.date) || y.createdAt - x.createdAt);
+    const monthN = (ym) => sorted.filter((r) => r.date.slice(0, 7) === ym).length;
+    assert.ok(g.data.groups.length > 1, '首屏跨月');
+    g.data.groups.forEach((x) => assert.ok(x.sum.startsWith(monthN(x.ym) + ' 场'), x.ym + ' ' + x.sum));
+    // 上拉到底：每次最多 20 行，拼起来和全部记录一样（不重复、不漏、顺序不变）
+    let n = sets.length;
+    for (let i = 0; i < 200 && g.data.groups.reduce((m, x) => m + x.rows.length, 0) < G.MAX_RECORDS; i++) {
+      g.onReachBottom();
+      assert.ok(rowsIn(sets[sets.length - 1]) <= 20 && sets.length === n + 1, '每次上拉只传新加的行');
+      n = sets.length;
+    }
+    const ids = [].concat(...g.data.groups.map((x) => x.rows.map((r) => r.id)));
+    assert.deepStrictEqual(ids, sorted.map((r) => r.id), '不重复、不漏');
+    assert.deepStrictEqual(g.data.groups.map((x) => x.ym), Array.from(new Set(sorted.map((r) => r.date.slice(0, 7)))), '每个月只有一组');
+    g.data.groups.forEach((x) => assert.strictEqual(x.rows.length, monthN(x.ym)));
+    g.onReachBottom();
+    assert.strictEqual(sets.length, n, '到底了不再传');
+    // 改了一场的比分：回到页面马上刷新，翻到的位置不收回去
+    raw = copy(); raw[5].sets = [{ a: 2, b: 4 }]; raw[5].result = 'lose';
+    g.onShow(); await g.load();
+    const row = [].concat(...g.data.groups.map((x) => x.rows)).find((r) => r.id === 'r5');
+    assert.deepStrictEqual([row.score, row.res], [G.scoreText(raw[5]), '负']);
+    assert.strictEqual([].concat(...g.data.groups.map((x) => x.rows)).length, G.MAX_RECORDS);
+  } finally { global.wx = oldWx; }
+});
+
 module.exports = T;
 
 test('成长档案排版（2026-12-03）：训练打卡格子写「N 次 · 本月」；图表没比赛的月份不写「—」（胜率行固定高度，柱子底部对齐）；0 场不带「· —」', () => {

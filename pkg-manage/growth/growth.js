@@ -27,19 +27,33 @@ function rowOf(r) {
     score: G.scoreText(r), tags: r.tags || [],
   };
 }
-// 按月分组：[{ ym, label, rows, sum }]
-function groupByMonth(list) {
+// 记录列表分批画（2026-12-04）：首屏只放最近 PAGE 条，上拉每次再加 PAGE 条；统计、走势照样用全部记录算。
+//   每月标题上的「N 场 · x 胜 y 负」按这个月的全部记录算（monthSums），不按已经画出来的几行
+const PAGE = 20;
+const monthLabel = (ym) => `${ym.slice(0, 4)} 年 ${Number(ym.slice(5))} 月`;
+function monthSums(list) {
+  const at = {};
+  list.forEach((r) => {
+    const ym = r.date.slice(0, 7);
+    const m = at[ym] || (at[ym] = { n: 0, win: 0, lose: 0 });
+    m.n++;
+    if (r.result === 'win') m.win++;
+    else if (r.result === 'lose') m.lose++;
+  });
+  const out = {};
+  Object.keys(at).forEach((ym) => {
+    const m = at[ym], u = m.n - m.win - m.lose;
+    out[ym] = `${m.n} 场 · ${m.win} 胜 ${m.lose} 负` + (u ? ` · ${u} 未完` : '');
+  });
+  return out;
+}
+// 按月分组（list 是已排好序、要画出来的那一段）：[{ ym, label, rows, sum }]
+function groupByMonth(list, sums) {
   const out = [], at = {};
   list.forEach((r) => {
     const ym = r.date.slice(0, 7);
-    if (!at[ym]) { at[ym] = { ym, label: `${ym.slice(0, 4)} 年 ${Number(ym.slice(5))} 月`, rows: [], win: 0, lose: 0 }; out.push(at[ym]); }
+    if (!at[ym]) { at[ym] = { ym, label: monthLabel(ym), rows: [], sum: sums[ym] || '' }; out.push(at[ym]); }
     at[ym].rows.push(rowOf(r));
-    if (r.result === 'win') at[ym].win++;
-    else if (r.result === 'lose') at[ym].lose++;
-  });
-  out.forEach((g) => {
-    const u = g.rows.length - g.win - g.lose;
-    g.sum = `${g.rows.length} 场 · ${g.win} 胜 ${g.lose} 负` + (u ? ` · ${u} 未完` : '');
   });
   return out;
 }
@@ -133,17 +147,49 @@ Page({
     require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     this.load().then(() => wx.stopPullDownRefresh());
   },
+  // 内存里的（early）和云端随后读到的一样时不再整理、不再传给页面（同一天才算一样：「本月」跟着日期走）
   show(raw, t) {
+    const key = t + '\n' + JSON.stringify(raw);
+    if (this.drawn && key === this.listKey) return;
+    this.listKey = key;
     const list = raw.filter((r) => G.validDate(r.date)).sort((x, y) => y.date.localeCompare(x.date) || y.createdAt - x.createdAt);
     this.growthList = list;
+    this.sums = monthSums(list);
+    // 已经往下翻过的：重画时保留翻到的位置（从编辑页回来不收回去）
+    this.shownN = Math.min(list.length, Math.max(PAGE, this.shownN || 0));
+    const groups = groupByMonth(list.slice(0, this.shownN), this.sums);
+    this.shownGroups = groups.map((g) => ({ ym: g.ym, n: g.rows.length })); // 已经画出来的每个月几行（上拉接着往后加）
     const s = G.summary(list, t);
     this.drawn = true; // 画过有效内容：之后刷新失败不冲成整页报错
     this.setData({
       loading: false, error: '', has: list.length > 0, s,
       monthDiff: diffText(s.thisMonth.played, s.lastMonth.played),
-      groups: groupByMonth(list),
+      groups,
     });
     this.refreshLab(t);
+  },
+  // 上拉：接着画后面 PAGE 条，只传新加的行（接在最后一个月后面，或者新开一个月）
+  onReachBottom() {
+    const list = this.growthList || [], from = this.shownN || 0;
+    if (!this.drawn || from >= list.length) return;
+    const to = Math.min(list.length, from + PAGE);
+    const groups = this.shownGroups, patch = {};
+    list.slice(from, to).forEach((r) => {
+      const ym = r.date.slice(0, 7), last = groups[groups.length - 1];
+      if (last && last.ym === ym && !last.fresh) {
+        patch[`groups[${groups.length - 1}].rows[${last.n}]`] = rowOf(r);
+        last.n++;
+      } else if (last && last.ym === ym) {
+        last.fresh.rows.push(rowOf(r)); // 这次新开的月份：整组一起传
+      } else {
+        const g = { ym, label: monthLabel(ym), rows: [rowOf(r)], sum: this.sums[ym] || '' };
+        patch[`groups[${groups.length}]`] = g;
+        groups.push({ ym, n: 0, fresh: g });
+      }
+    });
+    groups.forEach((g) => { if (g.fresh) { g.n = g.fresh.rows.length; delete g.fresh; } });
+    this.shownN = to;
+    this.setData(patch);
   },
 
   // 训练打卡、赛季目标还没从云端读到（this.td）时格子先空着，读到再画

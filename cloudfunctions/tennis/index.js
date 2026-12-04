@@ -2001,7 +2001,18 @@ const DATASET_MAX_BYTES = 900 * 1024;
 const datasetMax = () => Number(process.env.DATASET_MAX_BYTES_TEST) || DATASET_MAX_BYTES; // 测试里调小上限用，线上不设
 const DATASET_MAX_PARTS = 8;
 const DATASET_PLAYER_FIELDS = ['_id', '_openid', 'name', 'photo', 'gender', 'level', 'formerNames', 'self', 'createdAt', 'shown', 'shownVer'];
+// 切好的分段在这个云函数实例里留一份（2026-12-04）：第 0 段每次都重新读库、重新算指纹；后面几段带着第 0 段的指纹来取，
+//   指纹对得上、还在 DATASET_KEEP_MS 内就直接从这份里取，不再把 4 个集合全部重读一遍。按指纹取的一定是第 0 段那一刻的同一份内容，
+//   拼起来和整包一次下发一样新（比分修改、成员移除、撤回公开展示在下一次第 0 段就生效；照片只在第 0 段里）。
+//   并行的请求可能落到别的实例上：那里没有这份就照旧重新读库（内容变了回 changed），结果一样。只留最近一份，不按人区分（内容和是谁取的无关）
+const DATASET_KEEP_MS = 60 * 1000;
+let datasetCut = null; // { hash, at, cuts }
 async function dataset({ have, chunked, part, hash: want }) {
+  const kept = datasetCut;
+  if (chunked && Number.isInteger(part) && part > 0 && kept && typeof want === 'string' && want === kept.hash && Date.now() - kept.at < DATASET_KEEP_MS) {
+    if (part >= kept.cuts.length) deny('参数不对');
+    return { hash: kept.hash, part, parts: kept.cuts.length, matches: kept.cuts[part] };
+  }
   const [matches, players, verified, members] = await Promise.all([allDocs('matches'), allDocs('players'), allDocs('verified').catch(() => null), allDocs('members')]);
   const active = await activeSet(players.map((p) => p._openid).filter(Boolean), members);
   const vmap = {};
@@ -2048,6 +2059,7 @@ async function dataset({ have, chunked, part, hash: want }) {
   });
   cuts.push(cur);
   if (cuts.length > DATASET_MAX_PARTS) return { tooLarge: true };
+  datasetCut = { hash, at: Date.now(), cuts };
   if (idx >= cuts.length) deny('参数不对');
   return Object.assign({ hash, part: idx, parts: cuts.length, matches: cuts[idx] }, idx === 0 ? { players: out.players } : {});
 }
@@ -2262,11 +2274,12 @@ async function clearMemberHistory(_d, uid) {
 }
 
 // 读一个集合里符合条件的全部记录（服务端每次最多 1000 条，自动翻页）
+// 按 _id 排好再翻页：不排序时数据库不保证每页顺序一致，skip 翻页可能重复或漏掉文档
 async function allDocs(col, where) {
   const out = [];
   for (let skip = 0; ; skip += 1000) {
     const q = where ? db.collection(col).where(where) : db.collection(col);
-    const r = await q.skip(skip).limit(1000).get();
+    const r = await q.orderBy('_id', 'asc').skip(skip).limit(1000).get();
     out.push(...r.data);
     if (r.data.length < 1000) return out;
   }
