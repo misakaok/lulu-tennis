@@ -1432,6 +1432,9 @@ async function writeFixture({ draw, list, f }, data, opts) {
     // 只核对对阵版本：手动调整对阵后，旧页面不能按原来的双方录分。fixtureVersion 只递增、不在这里核对——
     // 它给手动调整对阵用（发现期间有人录了分就拒绝），录分之间互不影响，几块场地同时提交不会互相顶掉
     if (!current || current.deleted || (current.drawVersion || 0) !== (draw.drawVersion || 0)) deny('对阵已更新，请重新打开场次录分');
+    // 读完活动之后刚被提前结束：没打的场次不再录分 / 判弃权（录分、判弃权传 endedMsg；已打的场次照常能改）。
+    // f.done 是读的时候算的，这一场的记录在下面核对过没变，所以提交时仍然成立
+    if (opts.endedMsg && current.endedAt && !f.done) deny(opts.endedMsg);
     // 这一场本身在事务里再核对一次（2026-12-04）：两人同时第一次录分，或者读完之后别人刚录了 / 改了 / 撤销 / 锁定了，
     // 后提交的不能悄悄盖掉（也不会把改分当成第一次录分而漏记留档）
     const mref = tx.collection('matches').doc(id);
@@ -1453,7 +1456,8 @@ async function recordEventMatch({ drawId, key, date, sets, confirmImpact, reason
   const { draw, f } = ctx;
   if (drawVersion !== undefined && drawVersion !== (draw.drawVersion || 0)) deny('对阵已更新，请重新打开场次录分');
   if (!f.ready) deny(f.void ? '这场比赛因退赛已取消' : '对手还没确定，等上一轮打完再录分');
-  if (draw.endedAt && !f.done) deny('这个活动已提前结束，未打场次不再录分');
+  const ended = '这个活动已提前结束，未打场次不再录分';
+  if (draw.endedAt && !f.done) deny(ended);
   const map = await drawUidMap(drawId, {});
   const owner = draw._openid === uid;
   const adminEntry = !f.done && !E.isRotation(draw) && isAdmin(uid);
@@ -1472,7 +1476,7 @@ async function recordEventMatch({ drawId, key, date, sets, confirmImpact, reason
     date: /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : today(),
     bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd,
     sets: res.sets, winner: res.winner, setsWon: res.won, outcome: 'normal', recordedBy: uid,
-  }, { owner, confirmImpact, reason: cleanReason(reason, !!confirmImpact), adminRecorder: adminEntry && !owner ? uid : '' });
+  }, { owner, confirmImpact, reason: cleanReason(reason, !!confirmImpact), adminRecorder: adminEntry && !owner ? uid : '', endedMsg: ended });
   if (r.needConfirm) return r;
   if (r.voided.length) await logAction({ type: 'impact', drawId, drawKey: key, matchId: r.matchId, by: uid, reason: cleanReason(reason), voided: r.voided });
   // 改分留档：这一场原来已经有比分、这次改了（第一次录分不记）
@@ -1489,7 +1493,8 @@ async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, co
   const { draw, f } = ctx;
   if (draw._openid !== uid) deny('只有活动发起人可以判弃权 / 退赛');
   if (!f.ready) deny(f.void ? '这场比赛因退赛已取消' : '对手还没确定，不能处理');
-  if (draw.endedAt && !f.done) deny('这个活动已提前结束，未打场次不再处理');
+  const ended = '这个活动已提前结束，未打场次不再处理';
+  if (draw.endedAt && !f.done) deny(ended);
   if (kind !== 'walkover' && kind !== 'retired') deny('请选择弃权或中途退赛');
   if (loser !== 'a' && loser !== 'b') deny('请选择弃权 / 退赛的一方');
   const why = cleanReason(reason, true);
@@ -1514,7 +1519,7 @@ async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, co
     bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd,
     sets: played, winner, setsWon: { a: 0, b: 0 }, outcome: kind, recordedBy: uid,
     resolution: { type: kind, side: loser, reason: why, by: uid, at: Date.now() },
-  }, { owner: true, confirmImpact, reason: why });
+  }, { owner: true, confirmImpact, reason: why, endedMsg: ended });
   if (r.needConfirm) return r;
   await logAction({ type: kind, drawId, drawKey: key, matchId: r.matchId, by: uid, side: loser, entrant: loser === 'a' ? f.a : f.b, reason: why, previous: r.previous, voided: r.voided });
   return r;
