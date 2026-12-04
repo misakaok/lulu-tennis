@@ -3,6 +3,7 @@ const E = require('../../utils/event');
 const C = require('../../utils/cup');
 const NX = require('../../utils/next-match');
 const TL = require('../../utils/timeline');
+const M = require('../../utils/member');
 const haptic = require('../../utils/haptic');
 const A = require('../../utils/alerts');
 const PV = require('../../utils/privacy');
@@ -128,14 +129,16 @@ Page({
   onLoad() {
     // 朋友圈单页模式：只显示固定介绍，不读缓存、不调云函数（见 utils/timeline.js）
     if (TL.isTimeline()) { this.timeline = true; this.setData({ timeline: true, loading: false }); return; }
+    // 访客（不是正式成员，在准入页点了左上角主页）：显示同样的固定介绍和「用邀请码加入」，不读缓存、不调受保护的云函数（见 utils/member.js）
+    if (M.isGuest()) { this.guest = true; this.setData({ guest: true, loading: false }); return; }
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
     this.signups = (db.cachedMySignups && db.cachedMySignups()) || [];
     this.draws = db.cachedDraws(); this.matches = db.cachedMatches(); this.render();
     // 「创建活动」按钮先按本机记得的身份显示（24 小时内确认过的管理员），不等云端；load 里拿到身份后再更正
-    const M = require('../../utils/member');
     if (M.knownActive() && M.isAdminLocal()) this.setData({ canPublish: true });
   },
   onShow() {
+    if (this.guest) { this.guestCheck(); return; }
     if (this.timeline) return;
     this.heroStart();
     A.applyBadges(true); // 从非 tab 页回来时补设角标（在非 tab 页设会失败）
@@ -182,7 +185,14 @@ Page({
     if (i !== this.data.slide) this.setData({ slide: i });
     this.heroStart();
   },
+  // 访客：藏起标签栏；查一次成员资格（memberStatus 不要求成员），已经是正式成员了（比如申请刚通过）就重新打开首页
+  guestCheck() {
+    M.hideTabs();
+    return M.status().then((r) => { if (r && r.status === 'active') wx.reLaunch({ url: '/pages/draw/draw' }); }).catch(() => {});
+  },
+  joinNow() { wx.navigateTo({ url: '/pages/gate/gate' }); }, // 准入页左上角是返回：点了回到这里
   onPullDownRefresh() { if (this.timeline) { wx.stopPullDownRefresh(); return; }
+    if (this.guest) { this.guestCheck().then(() => wx.stopPullDownRefresh()); return; }
     require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     this.load().then(() => wx.stopPullDownRefresh()); },
   render() {

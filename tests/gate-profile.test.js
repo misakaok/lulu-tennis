@@ -368,4 +368,60 @@ test('报名成功后提醒加照片：只问开了展示、没有照片的本�
   assert.ok(/Nudge\.mark\(/.test(pf) && /Nudge\.done\(uid\)/.test(pf));
 });
 
+test('登录规范（2026-12-04 审核）：准入页点左上角主页回到访客首页，不再被弹回准入页；访客首页只有固定介绍和「用邀请码加入」，藏起标签栏；成为成员后恢复', async () => {
+  // utils/member.js：被拦下后记为访客；已经在访客首页时不再跳准入页；云端确认是正式成员后取消
+  const nav = [], calls = [];
+  let pages = [{ route: 'pages/index/index', options: {}, data: {} }];
+  let st = 'none';
+  const mwx = {
+    getStorageInfoSync: () => ({ keys: [] }), removeStorageSync() {}, setStorageSync() {},
+    reLaunch: (o) => { nav.push(o.url); if (o.complete) o.complete(); },
+    hideTabBar: () => calls.push('hide'), showTabBar: (o) => { calls.push('show'); if (o.success) o.success(); },
+    showTabBarRedDot() {}, hideTabBarRedDot() {},
+  };
+  const mfile = path.resolve(__dirname, '..', 'utils/member.js');
+  const mod = { exports: {} };
+  const mdeps = {
+    './memo': { invalidate() {}, get: (k, a, fn) => fn() }, './alerts': { reset() {}, refresh() {} }, './db': { forget() {} }, './rackets': { refreshBadge() {} },
+    './cloud': { call: async () => ({ status: st, uid: 'x' }) },
+  };
+  vm.runInNewContext(fs.readFileSync(mfile, 'utf8'), { module: mod, exports: mod.exports, require: (id) => mdeps[id] || createRequire(mfile)(id), wx: mwx, getCurrentPages: () => pages, console });
+  const M = mod.exports;
+  assert.strictEqual(M.isGuest(), false);
+  M.kickout('none');
+  assert.deepStrictEqual([M.isGuest(), nav.pop()], [true, '/pages/gate/gate?status=none'], '被拦下：记为访客、去准入页');
+  pages = [{ route: 'pages/draw/draw', options: {}, data: { guest: true } }];
+  M.kickout('none');
+  assert.strictEqual(nav.length, 0, '已经在访客首页（回到前台时 app.onShow 也会校验）：留在这里');
+  M.hideTabs(); M.showTabs();
+  assert.deepStrictEqual(calls, ['hide'], '访客时标签栏一直藏着');
+  st = 'active';
+  await M.status();
+  assert.strictEqual(M.isGuest(), false, '确认是正式成员：不再是访客');
+  M.showTabs(); M.showTabs();
+  assert.deepStrictEqual(calls, ['hide', 'show'], '进 tab 页时显示回来，只调一次');
+
+  // pages/draw：访客只显示介绍卡，不读缓存、不调受保护的云函数；「用邀请码加入」打开准入页（左上角是返回）；查到已是成员就重新打开首页
+  const boom = () => { throw new Error('访客不应读取数据'); };
+  const dnav = [];
+  let guestStatus = 'none', hid = 0;
+  const d = load('pages/draw/draw.js', { navigateTo: (o) => dnav.push('to:' + o.url), reLaunch: (o) => dnav.push('re:' + o.url), stopPullDownRefresh() {} }, {
+    '../../utils/db': new Proxy({}, { get: () => boom }),
+    '../../utils/next-match': new Proxy({}, { get: () => boom }),
+    '../../utils/timeline': { isTimeline: () => false },
+    '../../utils/member': { isGuest: () => true, hideTabs: () => { hid++; }, status: async () => ({ status: guestStatus }) },
+  });
+  d.onLoad(); d.onShow(); await tick();
+  assert.deepStrictEqual([d.data.guest, d.data.loading, hid, dnav.length], [true, false, 1, 0]);
+  d.joinNow();
+  assert.deepStrictEqual(dnav, ['to:/pages/gate/gate'], '用 navigateTo：准入页左上角是返回，点了回到访客首页');
+  guestStatus = 'active';
+  d.onShow(); await tick();
+  assert.strictEqual(dnav.pop(), 're:/pages/draw/draw', '申请通过了：重新打开正常首页');
+  const xml = fs.readFileSync(path.resolve(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8');
+  assert.ok(/wx:if="\{\{guest\}\}" class="btn-primary tl-join"[^>]*bindtap="joinNow">用邀请码加入</.test(xml));
+  const al = fs.readFileSync(path.resolve(__dirname, '..', 'utils/alerts.js'), 'utf8');
+  assert.ok(/require\('\.\/member'\)\.showTabs\(\)/.test(al), '5 个 tab 页 onShow 都调 applyBadges(true)，在那里显示回标签栏');
+});
+
 module.exports = T;

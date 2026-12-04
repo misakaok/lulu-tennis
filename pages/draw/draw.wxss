@@ -132,6 +132,7 @@
 }
 .tl-title { margin-top: 20rpx; font-size: 48rpx; font-weight: 700; }
 .tl-sub { margin-top: 6rpx; font-size: 26rpx; opacity: 0.95; }
+.tl-join { margin-top: 32rpx; }
 .tl-desc { margin-top: 24rpx; font-size: 26rpx; line-height: 1.7; opacity: 0.95; }
 
 /* 置顶标签（标签行最前面）：普通浅底标签，不描边（描边看着像按钮） */

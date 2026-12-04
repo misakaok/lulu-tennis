@@ -81,7 +81,8 @@ Page({
   openMembers(e) { // 先发出成员列表的实时读取（成员管理页 cloud.fresh 接过去，不发两次），利用页面切换的时间
     const cloud = require('../../utils/cloud');
     if (cloud.prefetch) cloud.prefetch('listMembers');
-    const tab = e && e.currentTarget && e.currentTarget.dataset.tab; // 邀请球友 / 运营统计：直接打开对应的分页
+    // 邀请球友 / 运营统计：直接打开对应的分页；「成员管理」有待审核的申请才进「待审核」，没有就进「成员」（2026-12-04，打开前定好，不先显示再跳）
+    const tab = (e && e.currentTarget && e.currentTarget.dataset.tab) || (this.data.pendingApply ? 'pending' : 'active');
     wx.navigateTo({ url: '/pkg-manage/members/members' + (tab ? '?tab=' + tab : '') });
   },
   // 球员主页组件算好的「球风与年度数据」摘要（组件在「我的」页不再自己画这个入口）

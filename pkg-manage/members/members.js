@@ -1,6 +1,6 @@
 // 成员管理（仅管理员；管理员身份由云函数环境变量 ADMIN_OPENIDS 决定，云函数逐个操作校验）
 //   待审核：批准 / 拒绝（填原因）   成员：移除（填原因，立即生效，不删历史记录）
-//   邀请：生成一次性邀请链接（「历史球友」导入 2026-12-03 删掉了；以前导入的成员仍标「历史球友导入」）
+//   邀请：生成一次性邀请码（可「发给球友」发带码的卡片，或复制码）（「历史球友」导入 2026-12-03 删掉了；以前导入的成员仍标「历史球友导入」）
 //   运营统计：活动时段/水平成局率、成员近 30/90 天活跃出勤、年度结构化报表与 CSV 一键复制
 const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
@@ -9,6 +9,7 @@ const haptic = require('../../utils/haptic');
 const { copyFail } = require('../../utils/privacy'); // 剪切板是隐私接口：没同意隐私指引就停止这次复制
 const SHARE_IMAGE = require('../../utils/share-card').FALLBACK; // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 const Ops = require('../utils/ops');
+const P = require('../../utils/photo');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -34,17 +35,18 @@ Page({
     activeList: [], activeMore: false, activeLoading: false, activeTotal: 0, noGender: 0, onlyNoGender: false,
     // 运营统计标签页
     opsTabs: OPS_TABS, opsTab: 'draws', opsTabIdx: 0,
-    opsFilters: OPS_FILTERS, opsFilter: 'all', opsMembers: [],
+    opsFilters: OPS_FILTERS, opsFilter: 'all', opsMembers: [], opsMore: false, opsLoading: false, opsCount: 0,
     opsReport: null, opsYear: new Date().getFullYear(),
     opsExpKind: 'summary', opsExpText: '',
   },
-  // 「我的」页的「邀请球友」「运营统计」格子：直接打开对应的分页（onShow 里照常读运营统计）
+  // 「我的」页的「成员管理」（没有待审核时进「成员」）、「邀请球友」「运营统计」格子：直接打开对应的分页（onShow 里照常读运营统计）
   onLoad(o) {
     const tab = o && o.tab;
-    if (tab === 'invite' || tab === 'ops') this.setData({ tab, tabIdx: MAIN_TABS.indexOf(tab) });
+    if (tab === 'active' || tab === 'invite' || tab === 'ops') this.setData({ tab, tabIdx: MAIN_TABS.indexOf(tab) });
   },
   onShow() {
     this.load();
+    db.playersShared().catch(() => {}); // 头像按最新球员资料找照片（只有公开展示的人有）；60 秒内读过就直接用内存里的
     if (this.data.tab === 'ops') this.loadOps(true);
   },
   onPullDownRefresh() {
@@ -71,6 +73,7 @@ Page({
     const v = e.currentTarget.dataset.v;
     const idx = MAIN_TABS.indexOf(v);
     if (v !== this.data.tab) haptic.light();
+    this.stopMore();
     this.setData({ tab: v, tabIdx: idx >= 0 ? idx : 0 }, () => this.fillScreen());
     if (v === 'ops') this.loadOps();
   },
@@ -86,15 +89,17 @@ Page({
         matches: (db.cachedMatches && db.cachedMatches()) || [],
         players: (db.cachedPlayersFull && db.cachedPlayersFull()) || [],
         stops: (cloud.peek('cupList') && cloud.peek('cupList').list) || [],
+        dropped: (cloud.peek('opsDroppedDraws') && cloud.peek('opsDroppedDraws').list) || [],
       };
       this.computeOps(this.data.opsYear);
     }
     try {
-      const [draws, matches, players, cupRes] = await Promise.all([
+      const [draws, matches, players, cupRes, dropRes] = await Promise.all([
         db.drawsShared().catch(() => db.cachedDraws()),
         db.matchesShared().catch(() => db.cachedMatches()),
         db.playersShared().catch(() => db.cachedPlayersFull()),
         cloud.cached('cupList').catch(() => null),
+        cloud.cached('opsDroppedDraws').catch(() => null), // 旧版云函数没有这个操作：只是不算删掉的
       ]);
       if (seq !== this.opsSeq) return;
       this.opsRaw = {
@@ -102,6 +107,7 @@ Page({
         matches: matches || [],
         players: players || [],
         stops: (cupRes && cupRes.list) || [],
+        dropped: (dropRes && dropRes.list) || [],
       };
       this.computeOps(this.data.opsYear);
     } catch (e) {
@@ -113,9 +119,13 @@ Page({
     if (!this.opsRaw) return;
     const members = (this.d && this.d.active) || [];
     const report = Ops.opsReport(Object.assign({ today: todayStr(), year, members }, this.opsRaw));
-    const opsMembers = this.filterOpsMembers(report.memberRows, this.data.opsFilter);
     const opsExpText = this.pickOpsExport(report, this.data.opsExpKind);
-    this.setData({ opsReport: report, opsYear: report.year, opsMembers, opsExpText });
+    this.setData(Object.assign({ opsReport: report, opsYear: report.year, opsExpText }, this.opsView(report.memberRows)), () => this.fillScreen());
+  },
+  // 出勤明细：和成员列表一样先显示前 opsLimit 人（默认 10），上拉触底再加载（2026-12-04）；刷新保持已展开的人数，切筛选回到前 10 人
+  opsView(rows = this.data.opsReport ? this.data.opsReport.memberRows : [], flt = this.data.opsFilter) {
+    const list = this.filterOpsMembers(rows, flt), limit = this.opsLimit || ACTIVE_PAGE;
+    return { opsMembers: list.slice(0, limit), opsMore: list.length > limit, opsCount: list.length };
   },
   filterOpsMembers(rows, flt) {
     const list = rows || [];
@@ -135,14 +145,16 @@ Page({
     const idx = OPS_TABS.findIndex((x) => x.value === v);
     if (idx < 0 || v === this.data.opsTab) return;
     haptic.light();
-    this.setData({ opsTab: v, opsTabIdx: idx });
+    this.stopMore();
+    this.setData({ opsTab: v, opsTabIdx: idx }, () => this.fillScreen());
   },
   setOpsFilter(e) {
     const v = e.currentTarget.dataset.v || 'all';
     if (v === this.data.opsFilter) return;
     haptic.light();
-    const opsMembers = this.filterOpsMembers(this.data.opsReport ? this.data.opsReport.memberRows : [], v);
-    this.setData({ opsFilter: v, opsMembers });
+    this.stopMore();
+    this.opsLimit = ACTIVE_PAGE;
+    this.setData(Object.assign({ opsFilter: v }, this.opsView(undefined, v)), () => this.fillScreen());
   },
   setOpsYear(e) {
     const y = Number(e.currentTarget.dataset.v);
@@ -167,41 +179,63 @@ Page({
   // 成员列表：没填性别的数一下（含还没设置资料、但加入时留了昵称的），可以只看他们。
   // 先显示前 activeLimit 人（默认 10），上拉触底再加载；刷新数据（审核、移除、设置性别后）保持已经展开的人数，切「只看他们」回到前 10 人
   activeView(only = this.data.onlyNoGender) {
-    const all = (this.d && this.d.active) || [];
+    const raw = (this.d && this.d.active) || [];
+    const all = raw.filter((m) => m.admin).concat(raw.filter((m) => !m.admin)); // 管理员排最前（2026-12-04），各自保持云端给的顺序
     const missing = all.filter((m) => !m.gender && (m.nickname || m.name));
     const list = only ? missing : all, limit = this.activeLimit || ACTIVE_PAGE;
-    return { activeList: list.slice(0, limit), activeMore: list.length > limit, activeTotal: list.length, noGender: missing.length, onlyNoGender: only };
+    const shown = list.slice(0, limit);
+    // 按钮列：显示出来的人里有谁有照片 / 能被移除，才给这一列留位置
+    return { activeList: shown, activeMore: list.length > limit, activeTotal: list.length, noGender: missing.length, onlyNoGender: only,
+      colPhoto: shown.some((m) => m.hasPhoto), colRemove: shown.some((m) => !m.admin) };
   },
   toggleNoGender() { this.stopMore(); this.activeLimit = ACTIVE_PAGE; this.setData(this.activeView(!this.data.onlyNoGender), () => this.fillScreen()); },
-  onReachBottom() { if (this.data.tab === 'active') this.loadMoreActive(); },
+  // 现在显示的、能上拉加载的列表：「成员」分页，或运营统计的「出勤活跃」
+  pager() {
+    if (this.data.tab === 'active') return 'active';
+    if (this.data.tab === 'ops' && this.data.opsTab === 'members') return 'ops';
+    return '';
+  },
+  onReachBottom() { const k = this.pager(); if (k) this.loadMore(k); },
+  loadMoreActive(now) { this.loadMore('active', now); },
   // 上拉：先显示跳动的小点，MORE_MS 后出下一批；now 为 true（不满一屏自动补）时马上出
-  loadMoreActive(now) {
-    if (!this.data.activeMore || this.moreTimer) return; // 正在加载这一批：不重复触发
+  loadMore(kind, now) {
+    if (!this.data[kind + 'More'] || this.moreTimer) return; // 正在加载这一批：不重复触发
     const step = () => {
       this.moreTimer = null;
-      this.activeLimit = (this.activeLimit || ACTIVE_PAGE) + ACTIVE_PAGE;
-      this.setData(Object.assign({ activeLoading: false }, this.activeView()), () => this.fillScreen());
+      if (kind === 'ops') {
+        this.opsLimit = (this.opsLimit || ACTIVE_PAGE) + ACTIVE_PAGE;
+        this.setData(Object.assign({ opsLoading: false }, this.opsView()), () => this.fillScreen());
+      } else {
+        this.activeLimit = (this.activeLimit || ACTIVE_PAGE) + ACTIVE_PAGE;
+        this.setData(Object.assign({ activeLoading: false }, this.activeView()), () => this.fillScreen());
+      }
     };
     if (now === true) { step(); return; }
-    this.setData({ activeLoading: true });
+    this.setData({ [kind + 'Loading']: true });
     this.moreTimer = setTimeout(step, MORE_MS);
   },
   stopMore() {
     if (this.moreTimer) { clearTimeout(this.moreTimer); this.moreTimer = null; }
-    if (this.data.activeLoading) this.setData({ activeLoading: false });
+    if (this.data.activeLoading || this.data.opsLoading) this.setData({ activeLoading: false, opsLoading: false });
   },
   onUnload() { if (this.moreTimer) clearTimeout(this.moreTimer); },
   // 页面滚不动就触发不了上拉：大屏手机上 10 人可能不满一屏，这时直接再加载，直到能滚动或全部显示完
   fillScreen() {
-    if (this.data.tab !== 'active' || !this.data.activeMore || typeof wx.createSelectorQuery !== 'function') return;
+    const k = this.pager();
+    if (!k || !this.data[k + 'More'] || typeof wx.createSelectorQuery !== 'function') return;
     wx.createSelectorQuery().select('.page').boundingClientRect((r) => {
       const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-      if (r && win && r.height <= win.windowHeight + 40) this.loadMoreActive(true);
+      if (r && win && r.height <= win.windowHeight + 40 && this.pager() === k) this.loadMore(k, true);
     }).exec();
   },
-  // 复制用户 ID（openid）：设置管理员时粘贴到云函数环境变量 ADMIN_OPENIDS，避免手抄出错
-  copyId(e) {
+  // 点名字一栏：菜单里「复制用户 ID」（openid）：设置管理员时粘贴到云函数环境变量 ADMIN_OPENIDS，避免手抄出错。
+  //   不常用，2026-12-04 从每行的按钮收进这里，给长名字和常用操作腾地方
+  rowMenu(e) {
     const uid = e.currentTarget.dataset.uid;
+    if (!uid) return;
+    wx.showActionSheet({ itemList: ['复制用户 ID'], success: (r) => { if (r.tapIndex === 0) this.copyId(uid); } });
+  },
+  copyId(uid) {
     wx.setClipboardData({ data: uid, success: () => wx.showToast({ title: '已复制用户 ID', icon: 'none' }), fail: copyFail });
   },
   async run(action, data, ok) {
@@ -242,6 +276,16 @@ Page({
     });
   },
   // 照片已经过微信检测才公开；万一有不合适的，管理员可以移除（改回首字圆，留档），成员可以重新上传
+  // 点头像看大图：列表里只显示缩略图，点开时才取原图（不在每行预取）；没照片、没公开的点了没反应
+  async viewPhoto(e) {
+    const fileID = P.fileOf(e.currentTarget.dataset.uid);
+    if (!fileID || this.opening) return;
+    this.opening = true;
+    try {
+      const url = (await P.full(fileID)) || (await P.resolve(fileID));
+      if (url) wx.previewImage({ urls: [url], current: url, showmenu: false });
+    } finally { this.opening = false; }
+  },
   async clearPhoto(e) {
     const { uid, name } = e.currentTarget.dataset;
     const go = await new Promise((done) => wx.showModal({ title: `移除${name || '该成员'}的照片`, content: '移除后显示名字首字，TA 可以重新上传。', confirmText: '移除', confirmColor: '#e5484d', success: (x) => done(x.confirm), fail: () => done(false) }));

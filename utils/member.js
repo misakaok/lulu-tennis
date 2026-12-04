@@ -19,13 +19,30 @@ function queryOf(options) {
   return q ? '?' + q : '';
 }
 
+// 访客：不是正式成员（2026-12-04 审核「登录规范」：准入页点左上角主页 / 返回要有效，不能又被弹回准入页）。
+//   被拦下去准入页后点主页，活动首页显示固定介绍和「用邀请码加入」（pages/draw 的 guest），隐藏底部标签栏（别的 tab 都要成员）；
+//   确认是正式成员后（status 读到 active）取消，下次进 tab 页时把标签栏显示回来（showTabs，由 alerts.applyBadges 调）
+let guest = false, tabHidden = false;
+const isGuest = () => guest;
+const hasWx = (name) => typeof wx !== 'undefined' && typeof wx[name] === 'function';
+function hideTabs() {
+  tabHidden = true;
+  if (hasWx('hideTabBar')) wx.hideTabBar({ animation: false, fail() {} });
+}
+function showTabs() {
+  if (!tabHidden || guest || !hasWx('showTabBar')) return;
+  wx.showTabBar({ animation: false, success: () => { tabHidden = false; }, fail() {} }); // 不在 tab 页时会失败：下次进 tab 页再显示
+}
+
 let kicking = false;
 function kickout(status) {
   clearProtected();
+  guest = true;
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   const page = pages.length ? pages[pages.length - 1] : null;
   const cur = page ? page.route : '';
   if (cur === 'pages/gate/gate' || kicking) return;
+  if (cur === 'pages/draw/draw' && page.data && page.data.guest) return; // 已经在访客首页：留在这里，不再弹去准入页
   kicking = true;
   if (cur) { try { wx.setStorageSync('after_gate', '/' + cur + queryOf(page.options)); } catch (e) {} } // 带上参数：从分享的活动链接进来，加入后回到那个活动
   wx.reLaunch({ url: GATE + (status ? '?status=' + status : ''), complete: () => { kicking = false; } });
@@ -51,6 +68,7 @@ async function fetchStatus() {
     wx.setStorageSync('is_admin', !!r.isAdmin); // 只用来决定显示哪些按钮，权限由云函数判断
     if (r.status === 'active') wx.setStorageSync('member_ok_at', Date.now()); else clearProtected();
   } catch (e) {}
+  guest = r.status !== 'active';
   applyBadge(r);
   if (r.status === 'active') {
     require('./rackets').refreshBadge(); // 球拍穿线 / 维护到期提醒（只在确认是正式成员后查）
@@ -87,4 +105,4 @@ function knownActive() {
   try { const ok = wx.getStorageSync('member_ok_at'); return !!ok && Date.now() - ok <= 24 * 3600 * 1000; } catch (e) { return false; }
 }
 
-module.exports = { status, statusCached, check, kickout, clearProtected, isAdminLocal, knownActive, GATE };
+module.exports = { status, statusCached, check, kickout, clearProtected, isAdminLocal, knownActive, isGuest, hideTabs, showTabs, GATE };

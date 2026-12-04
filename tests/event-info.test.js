@@ -76,7 +76,7 @@ test('活动列表：管理员入口随服务端身份（60 秒缓存）变化�
 test('活动页「创建球友活动」、战绩页「记一场」：本机记得身份就一打开就显示，不等云端；云端说不是再收起', async () => {
   let admin = true, active = true;
   const member = {
-    knownActive: () => true, isAdminLocal: () => true,
+    knownActive: () => true, isAdminLocal: () => true, isGuest: () => false,
     statusCached: async () => ({ status: active ? 'active' : 'removed', isAdmin: admin }),
   };
   const never = () => new Promise(() => {}); // 数据一直没读完：按钮也不等它
@@ -142,7 +142,7 @@ test('「我的」页：LULU 积分卡先显示本机记着的上一次结果（
   assert.deepStrictEqual([reads, g.data.gw], [1, undefined]);
   // 入口格子只写名称（2026-12-04 用户要求去掉第二行说明），新申请只用右上角数字角标
   const xml = fs.readFileSync(path.join(__dirname, '../pages/me/me.wxml'), 'utf8');
-  assert.ok(!/class="me-s|仅管理员|生成邀请码|成局率|解锁球风|gw\./.test(xml) && /class="me-badge">\{\{pendingApply\}\}/.test(xml));
+  assert.ok(!/class="me-s|仅管理员|生成邀请码|成局率|解锁球风|gw\./.test(xml) && /<view class="me-ic me-ic-members"><text wx:if="\{\{pendingApply\}\}" class="me-badge num">\{\{pendingApply > 99 \? '99\+' : pendingApply\}\}<\/text><\/view>/.test(xml));
 });
 
 test('活动列表置顶：置顶的排最前（越晚置顶越靠前），带「置顶」标签；其余保持原顺序；「我的活动」同样', () => {
@@ -447,7 +447,7 @@ test('朋友圈单页模式（场景 1154）：活动首页只显示固定介绍
   d.onLoad(); d.onShow(); d.onPullDownRefresh();
   assert.strictEqual(d.data.timeline, true); assert.strictEqual(d.data.loading, false); assert.strictEqual(stopped, 1);
   const xml = fs.readFileSync(path.resolve(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8');
-  assert.ok(/<view wx:if="\{\{timeline\}\}" class="page">/.test(xml) && /<block wx:else>/.test(xml), '单页模式和正常页面分开');
+  assert.ok(/<view wx:if="\{\{timeline \|\| guest\}\}" class="page">/.test(xml) && /<block wx:else>/.test(xml), '单页模式和正常页面分开');
   // utils/timeline.js：只认启动场景 1154
   const tl = (scene) => { const ctx = { module: { exports: {} }, wx: { getLaunchOptionsSync: () => ({ scene }) } };
     vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '..', 'utils/timeline.js'), 'utf8'), ctx); return ctx.module.exports.isTimeline(); };
@@ -745,6 +745,38 @@ test('成员管理：成员列表默认显示 10 人，上拉触底（onReachBot
   v.toggleNoGender(); v.toggleNoGender();
   v.fillScreen();
   assert.strictEqual(v.data.activeList.length, 10, '满一屏：不动，等上拉');
+});
+
+test('成员管理：运营统计「出勤活跃」的成员明细也是先显示 10 人、上拉触底再加载 10 人；切筛选回到 10 人，别的分页触底不动（2026-12-04）', async () => {
+  const clock = require('./fake-clock')();
+  const active = [];
+  for (let i = 1; i <= 23; i++) active.push({ uid: 'u' + i, nickname: '球友' + i, gender: 'm' });
+  const cloud = viaCall({ call: async (action) => (action === 'listMembers' ? { active, pending: [], others: [], candidates: [] } : { ok: true }) });
+  const wxm = { showToast() {}, showModal() {} };
+  const v = load('pkg-manage/members/members.js', wxm, 'Page', { '../../utils/cloud': cloud }, { setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout });
+  const sd = v.setData; v.setData = function (p, cb) { sd.call(this, p); if (cb) cb(); };
+  await v.load();
+  v.opsRaw = { draws: [], matches: [], players: [], stops: [], dropped: [] };
+  v.setData({ tab: 'ops' });
+  v.computeOps(v.data.opsYear);
+  assert.deepStrictEqual([v.data.opsMembers.length, v.data.opsMore, v.data.opsCount], [10, true, 23], '默认 10 人，标题写全部人数');
+  v.onReachBottom();
+  assert.strictEqual(v.data.opsLoading, false, '还在「成局率」时触底不加载');
+  v.setOpsTab({ currentTarget: { dataset: { v: 'members' } } });
+  v.onReachBottom();
+  assert.deepStrictEqual([v.data.opsMembers.length, v.data.opsLoading], [10, true], '触底：先出跳动的小点');
+  await clock.wait(600);
+  assert.deepStrictEqual([v.data.opsMembers.length, v.data.opsMore, v.data.opsLoading, v.data.activeList.length], [20, true, false, 10], '0.6 秒后再加载 10 人，成员分页不受影响');
+  v.computeOps(v.data.opsYear);
+  assert.strictEqual(v.data.opsMembers.length, 20, '刷新保持已展开的人数');
+  v.setOpsFilter({ currentTarget: { dataset: { v: 'cold' } } });
+  assert.deepStrictEqual([v.data.opsMembers.length, v.data.opsMore, v.data.opsCount], [10, true, 23], '切筛选回到 10 人');
+  v.onReachBottom();
+  v.setOpsTab({ currentTarget: { dataset: { v: 'export' } } });
+  await clock.wait(600);
+  assert.deepStrictEqual([v.data.opsMembers.length, v.data.opsLoading], [10, false], '加载中切走：不再加载、小点收起');
+  const mw = fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.wxml'), 'utf8');
+  assert.ok(/wx:if="\{\{opsLoading\}\}" class="load-dots"/.test(mw) && /\{\{opsCount\}\} 人/.test(mw));
 });
 
 test('管理员代报名：选人弹层多选（单打多人、双打连选多队、搭档界面取消退回、点已选撤整队），确定后逐条调用 adminAddSignup 并只刷新一次名单', async () => {

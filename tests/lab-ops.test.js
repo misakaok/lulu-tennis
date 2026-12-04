@@ -261,6 +261,12 @@ test('管理员提效：运营统计（时段/水平成局率、30/90天活跃�
 
   const rep = Ops.opsReport({ draws, matches: ms, players, members, stops, today: '2026-11-26', year: 2026 });
   assert.deepStrictEqual([rep.overview.settledDraws, rep.overview.formedTotal, rep.overview.formRate], [2, 1, 50]);
+  // 当天还在报名的不算；因报名人数不够删除的（云端 opsDroppedDraws）算没成局，按时段、水平归档
+  const today = draws.concat([{ _id: 'd4', date: '2026-11-26', startTime: '19:00', status: 'signup', entrants: [] }]);
+  const rep2 = Ops.opsReport({ draws: today, matches: ms, players, members, stops, today: '2026-11-26', year: 2026, dropped: [{ date: '2026-11-15', startTime: '10:00', level: null }] });
+  assert.deepStrictEqual([rep2.overview.settledDraws, rep2.overview.formedTotal, rep2.overview.formRate], [3, 1, 33]);
+  assert.deepStrictEqual(rep2.bySlot.find((b) => b.id === 'we_am'), { id: 'we_am', label: '周末上午', total: 2, formed: 1, rate: 50, avgPeople: 4 });
+  assert.ok(rep2.byLevel.some((b) => b.id === 'none' && b.total === 1 && b.formed === 0));
   assert.deepStrictEqual([rep.overview.totalMembers, rep.overview.hotCount, rep.overview.active30, rep.overview.warmCount, rep.overview.coldCount], [4, 1, 2, 1, 1]);
   assert.strictEqual(rep.overview.active30Rate, 50);
   assert.strictEqual(rep.overview.active90Rate, 75);

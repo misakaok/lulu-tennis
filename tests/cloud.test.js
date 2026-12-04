@@ -1965,13 +1965,31 @@ test('照片：小程序端不能冒充检测推送，网关不能写照片字�
   await env.push({ trace_id: 'trace1', result: { suggest: 'pass' } });
   no(await env.call('stranger', 'photoUrls', { fileIDs: [pf('alice', 'a')] }), /请先验证/);
 });
+test('运营统计：因「报名人数不够」删除的活动只给管理员、只回日期时间水平；别的原因和撤回的不算', async () => {
+  const env = setup();
+  env.coll('draws').d1.date = '2026-11-20';
+  env.coll('draws').d1.startTime = '09:00';
+  env.coll('draws').d1.level = { min: 3, max: 3.5 };
+  ok(await adminCall(env, 'boss', 'removeDraw', { drawId: 'd1', reason: '报名人数不够' }));
+  ok(await adminCall(env, 'boss', 'removeDraw', { drawId: 'd2', reason: '重复创建' }));
+  no(await env.call('alice', 'opsDroppedDraws'), /管理员/);
+  const r = ok(await adminCall(env, 'boss', 'opsDroppedDraws'));
+  assert.deepStrictEqual(r.list, [{ date: '2026-11-20', startTime: '09:00', level: { min: 3, max: 3.5 } }]);
+  ok(await adminCall(env, 'boss', 'restoreDraw', { drawId: 'd1' }));
+  assert.deepStrictEqual(ok(await adminCall(env, 'boss', 'opsDroppedDraws')).list, []);
+});
 test('照片：管理员可以移除成员的照片（留档），普通成员不能', async () => {
   const env = setup();
   ok(await env.call('alice', 'setPhoto', { fileID: pf('alice', 'a') }));
   await env.push({ trace_id: 'trace1', result: { suggest: 'pass' } });
   no(await env.call('bob', 'adminClearPhoto', { uid: 'alice' }), /管理员/);
   assert.strictEqual(env.coll('players').p_alice.photo, frozen(env, pf('alice', 'a')));
-  assert.strictEqual(ok(await adminCall(env, 'boss', 'listMembers')).active.find((x) => x.uid === 'alice').hasPhoto, true);
+  let a = ok(await adminCall(env, 'boss', 'listMembers')).active.find((x) => x.uid === 'alice');
+  assert.ok(a.hasPhoto && !a.photoHidden);
+  // 关了公开展示：照片不下发，成员列表标出「有照片但没公开」，管理员照样能移除
+  ok(await env.call('alice', 'setShown', { on: false }));
+  a = ok(await adminCall(env, 'boss', 'listMembers')).active.find((x) => x.uid === 'alice');
+  assert.ok(a.hasPhoto && a.photoHidden);
   ok(await adminCall(env, 'boss', 'adminClearPhoto', { uid: 'alice' }));
   assert.strictEqual(env.coll('players').p_alice.photo, '');
   assert.ok(env.deletedFiles.includes(frozen(env, pf('alice', 'a'))));

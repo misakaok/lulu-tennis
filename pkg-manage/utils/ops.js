@@ -92,8 +92,10 @@ function opsReport(input) {
   const yearStr = String(year);
 
   /* ---------- 1. 活动成局率分析（时间段 & 水平档位） ---------- */
-  // 未来尚未截止的报名中活动不计入未成局分母
-  const settledDraws = draws.filter((d) => !(d.status === 'signup' && d.date && d.date > today));
+  // 报名中的活动到开打日期之后才计入（当天的还可能生成对阵，2026-12-04 改成当天也不算）；
+  // 因「报名人数不够」删除的活动（x.dropped，云端 opsDroppedDraws）算没成局
+  const dropped = (x.dropped || []).map((d) => ({ date: d.date || '', startTime: d.startTime || '', level: d.level || null, dropped: true }));
+  const settledDraws = draws.filter((d) => !(d.status === 'signup' && d.date && d.date >= today)).concat(dropped);
   const slotMap = Object.create(null);
   SLOTS.forEach((s) => { slotMap[s.id] = { id: s.id, label: s.label, total: 0, formed: 0, peopleSum: 0 }; });
   const lvMap = Object.create(null);
@@ -101,7 +103,7 @@ function opsReport(input) {
 
   let formedTotal = 0, endedEarly = 0, yearDraws = 0, yearFormed = 0;
   settledDraws.forEach((d) => {
-    const formed = d.status !== 'signup';
+    const formed = !d.dropped && d.status !== 'signup';
     const people = entrantsCountOf(d);
     if (formed) formedTotal++;
     if (d.endedAt) endedEarly++;

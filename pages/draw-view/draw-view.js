@@ -849,7 +849,8 @@ Page({
       wdCount: wv.count,
       schedule: this.data.onlyMine ? items.filter((x) => x.mine) : items,
       todo: ended ? 0 : items.filter((x) => x.mine && x.ready && !x.done).length,
-      progress: p.champion ? (p.thirdPending && !ended ? `冠军：${p.champion} · 第 3、4 名待打` : `冠军：${p.champion}`) : ended ? `已提前结束 · 完赛 ${done} / ${items.length} 场` : `已完成 ${done} / ${items.length} 场`,
+      // 头卡进度：一场都还没打时不写「已完成 0 / N 场」（2026-12-04，开打前只是噪音），录了第一场才出现；打完换成冠军
+      progress: p.champion ? (p.thirdPending && !ended ? `冠军：${p.champion} · 第 3、4 名待打` : `冠军：${p.champion}`) : ended ? `已提前结束 · 完赛 ${done} / ${items.length} 场` : done ? `已完成 ${done} / ${items.length} 场` : '',
     });
     this.focusFixture(preview);
   },

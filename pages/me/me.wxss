@@ -17,8 +17,9 @@
 .me-ic-ops { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTQgMjBoMTYiLz48cGF0aCBkPSJNNyAxNi41di00TTEyIDE2LjVWNy41Ii8+PHBhdGggZD0iTTE3IDE2LjV2LTYuNSIgc3Ryb2tlPSIjN0M5ODAwIi8+PGNpcmNsZSBjeD0iMTciIGN5PSI2LjUiIHI9IjEuNCIgZmlsbD0iI0M5RTMzQSIgc3Ryb2tlPSJub25lIi8+PC9zdmc+"); }
 .me-ic-members { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iOSIgY3k9IjgiIHI9IjMuMiIvPjxwYXRoIGQ9Ik0zIDE5LjVhNiA2IDAgMCAxIDEyIDAiLz48Y2lyY2xlIGN4PSIxNyIgY3k9IjkiIHI9IjIuNSIgc3Ryb2tlPSIjN0M5ODAwIi8+PHBhdGggZD0iTTE1LjggMTQuM2E0LjYgNC42IDAgMCAxIDUuNyA0LjciIHN0cm9rZT0iIzdDOTgwMCIvPjwvc3ZnPg=="); }
 .me-t { width: 100%; margin-top: 14rpx; font-size: 26rpx; line-height: 1.3; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 待审核的加入申请数：成员管理格子右上角的未读角标 */
-.me-badge { position: absolute; top: 14rpx; right: 14rpx; min-width: 36rpx; height: 36rpx; line-height: 36rpx; box-sizing: border-box; padding: 0 10rpx; border-radius: 18rpx; text-align: center; font-size: 22rpx; font-weight: 700; color: #fff; background: #D45B5B; }
+/* 待审核的加入申请数：挂在成员管理图标的右上角（像 App 图标的未读数），白色描边和图标分开（2026-12-04，原来贴在格子角上离图标太远） */
+.me-ic-members { position: relative; }
+.me-badge { position: absolute; top: -12rpx; right: -18rpx; min-width: 40rpx; height: 40rpx; line-height: 32rpx; box-sizing: border-box; padding: 0 9rpx; border: 4rpx solid #fff; border-radius: 20rpx; text-align: center; font-size: 22rpx; font-weight: 700; color: #fff; background: #D45B5B; box-shadow: 0 2rpx 6rpx rgba(212, 91, 91, 0.3); }
 
 /* 页面底部：最后一张卡片自带 24rpx 下边距，再加 4rpx，和左右边距（28rpx）一致 */
 .page.me-page { padding-bottom: 4rpx; }

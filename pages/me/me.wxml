@@ -22,9 +22,8 @@
   </view>
   <view wx:if="{{isAdmin}}" class="me-grid">
     <view class="me-tile" hover-class="tap-on" bindtap="openMembers">
-      <view class="me-ic me-ic-members"></view>
+      <view class="me-ic me-ic-members"><text wx:if="{{pendingApply}}" class="me-badge num">{{pendingApply > 99 ? '99+' : pendingApply}}</text></view>
       <view class="me-t">成员管理</view>
-      <text wx:if="{{pendingApply}}" class="me-badge">{{pendingApply}}</text>
     </view>
     <view class="me-tile" hover-class="tap-on" data-tab="invite" bindtap="openMembers">
       <view class="me-ic me-ic-invite"></view>

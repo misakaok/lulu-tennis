@@ -417,7 +417,7 @@ test('活动首页首帧不抖动：onLoad 用本机 cachedOpenid / cachedMySign
       cachedDraws: () => draws, cachedMatches: () => [],
       cachedOpenid: () => 'me', cachedMySignups: () => [{ drawId: 'd2' }],
     },
-    '../../utils/member': { knownActive: () => true, isAdminLocal: () => true },
+    '../../utils/member': { knownActive: () => true, isAdminLocal: () => true, isGuest: () => false },
     '../../utils/timeline': { isTimeline: () => false },
   });
   p.onLoad();

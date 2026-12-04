@@ -9,28 +9,39 @@
   <view wx:if="{{loading}}" class="muted"></view>
 
   <view wx:elif="{{tab === 'pending'}}" class="card">
-    <view wx:if="{{!d.pending.length}}" class="muted">没有待审核的申请</view>
+    <!-- 没有申请：插画 + 说明 + 去邀请（2026-12-04 用户嫌空） -->
+    <view wx:if="{{!d.pending.length}}" class="m-empty">
+      <image class="empty-art" src="/images/art-ball.png" mode="aspectFit" />
+      <view class="m-empty-t">没有待审核的申请</view>
+      <view class="m-empty-s">有人提交申请时会显示在这里，「我的」上也会出现红点</view>
+      <view class="btn-line mini m-empty-b" hover-class="tap-on" data-v="invite" bindtap="setTab">去邀请球友</view>
+    </view>
+    <!-- 点名字一栏弹菜单「复制用户 ID」（设管理员时粘贴到 ADMIN_OPENIDS；不常用，不再每行放按钮，2026-12-04） -->
     <view wx:for="{{d.pending}}" wx:key="uid" class="mrow">
-      <view class="m-main"><view class="m-n">{{item.name}}{{item.nickname ? '（' + item.nickname + '）' : ''}}</view><view class="m-s">申请加入</view></view>
-      <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="copyId">复制 ID</text>
+      <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n">{{item.name}}{{item.nickname ? '（' + item.nickname + '）' : ''}}</view><view class="m-s">申请加入</view></view>
       <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="reject">拒绝</text><text class="m-a main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="approve">批准</text>
     </view>
   </view>
 
   <block wx:elif="{{tab === 'active'}}">
-    <!-- 没填性别的球友：提示人数，可以只看他们，逐个点「设置性别」（2026-11-24 用户要求入口明显一点） -->
+    <!-- 没填性别的球友：提示人数，可以只看他们，逐个点「设置性别」（2026-11-24 用户要求入口明显一点）。
+         说明只留一行（2026-12-04）；替还没资料的人建资料，在点「设置性别」时的弹窗里说明 -->
     <view wx:if="{{noGender}}" class="card m-gd-tip">
-      <view class="m-main"><view class="m-n">还有 {{noGender}} 位球友没填性别</view><view class="m-s">报名分男女组、积分女生奖励都要用到；还没设置资料的会用加入时的昵称替 TA 建好资料，TA 之后仍可在编辑资料里改</view></view>
+      <view class="m-main"><view class="m-n">还有 {{noGender}} 位球友没填性别</view><view class="m-s">报名分男女组、积分女生奖励都要用到</view></view>
       <text class="m-a {{onlyNoGender ? '' : 'main'}}" hover-class="tap-on" bindtap="toggleNoGender">{{onlyNoGender ? '看全部' : '只看他们'}}</text>
     </view>
     <view class="card">
       <view wx:if="{{onlyNoGender && !noGender}}" class="muted">都填好了 ✓</view>
       <view wx:for="{{activeList}}" wx:key="uid" class="mrow">
-        <view class="m-main"><view class="m-n">{{item.nickname || item.name || '未设置资料'}}<text wx:if="{{item.nickname && item.name && item.name !== item.nickname}}" class="m-alias">（加入时昵称：{{item.name}}）</text><text wx:if="{{item.gender}}" class="m-g" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" data-gender="{{item.gender}}" catchtap="setGender">{{item.gender === 'm' ? '男' : '女'}} ›</text><text wx:if="{{item.admin}}" class="m-tag">管理员</text></view><view class="m-s">{{item.admin ? '系统指定' : item.source === 'invite' ? '邀请加入' : item.source === 'import' ? '历史球友导入' : '申请加入'}}{{item.nickname ? '' : ' · ID 尾号 ' + item.uidTail}}</view></view>
+        <!-- 小头像：点开看大图（看清再决定要不要移除照片）；没同意公开展示的照片对管理员也不下发，只显示首字圆。性别仍写在名字旁（「男 ›」可点修改），头像不加性别角标 -->
+        <view class="m-avw" data-uid="{{item.uid}}" catchtap="viewPhoto"><pl-av class="avatar m-av" uid="{{item.uid}}" name="{{item.nickname || item.name}}" /></view>
+        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n m-nf"><text class="m-nt">{{item.nickname || item.name || '未设置资料'}}<text wx:if="{{item.nickname && item.name && item.name !== item.nickname}}" class="m-alias">（加入时昵称：{{item.name}}）</text></text><text wx:if="{{item.gender}}" class="m-g" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" data-gender="{{item.gender}}" catchtap="setGender">{{item.gender === 'm' ? '男' : '女'}} ›</text><text wx:if="{{item.admin}}" class="m-tag">管理员</text></view><view class="m-s">{{item.admin ? '系统指定' : item.source === 'invite' ? '邀请加入' : item.source === 'import' ? '历史球友导入' : '申请加入'}}{{item.nickname ? '' : ' · ID 尾号 ' + item.uidTail}}{{item.photoHidden ? ' · 未公开展示，照片不显示' : ''}}</view></view>
         <text wx:if="{{!item.gender && (item.nickname || item.name)}}" class="m-a main" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname || item.name}}" data-fresh="{{!item.nickname}}" bindtap="setGender">设置性别</text>
-        <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="copyId">复制 ID</text>
-        <text wx:if="{{item.hasPhoto}}" class="m-a danger" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" bindtap="clearPhoto">移除照片</text>
-        <text wx:if="{{!item.admin}}" class="m-a danger" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname || item.name}}" bindtap="remove">移除</text>
+        <!-- 固定两列（2026-12-04）：「移除照片」「移除」各占一列，这一行没有就留空位，上下对齐；整张列表都没有的列不占位置（colPhoto / colRemove） -->
+        <text wx:if="{{item.hasPhoto}}" class="m-a danger m-w4" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" bindtap="clearPhoto">移除照片</text>
+        <view wx:elif="{{colPhoto}}" class="m-a m-w4 m-slot"></view>
+        <text wx:if="{{!item.admin}}" class="m-a danger m-w2" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname || item.name}}" bindtap="remove">移除</text>
+        <view wx:elif="{{colRemove}}" class="m-a m-w2 m-slot"></view>
       </view>
     </view>
     <!-- 上拉加载下一批：跳动的小点（app.wxss 的 .load-dots），约 0.6 秒后出来 -->
@@ -38,8 +49,7 @@
     <view wx:if="{{d.others.length}}" class="card">
       <view class="card-title row-t">已拒绝 / 已移除<view class="btn-line mini" hover-class="tap-on" bindtap="clearOthers">清空列表</view></view>
       <view wx:for="{{d.others}}" wx:key="uid" class="mrow">
-        <view class="m-main"><view class="m-n">{{item.nickname || item.name}}<text wx:if="{{item.nickname && item.name && item.name !== item.nickname}}" class="m-alias">（加入时昵称：{{item.name}}）</text></view><view class="m-s">{{item.status === 'removed' ? '已移除' : '未通过'}}{{item.reason ? '：' + item.reason : ''}}</view></view>
-        <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="copyId">复制 ID</text>
+        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n">{{item.nickname || item.name}}<text wx:if="{{item.nickname && item.name && item.name !== item.nickname}}" class="m-alias">（加入时昵称：{{item.name}}）</text></view><view class="m-s">{{item.status === 'removed' ? '已移除' : '未通过'}}{{item.reason ? '：' + item.reason : ''}}</view></view>
         <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="restore">恢复为成员</text>
       </view>
     </view>
@@ -50,13 +60,10 @@
     <block wx:if="{{opsReport}}">
       <view class="ops-hero">
         <view class="ops-hin">
-          <view class="ops-htop">
-            <text class="ops-hk">运营概览</text>
-            <text class="ops-htag">仅管理员可见</text>
-          </view>
+          <view class="ops-hk">运营概览</view>
           <view class="ops-hgrid">
             <view class="ohg"><view class="ohg-n num">{{opsReport.overview.totalMembers}}</view><view class="ohg-l">正式成员</view></view>
-            <view class="ohg ohg-bl"><view class="ohg-n num hi">{{opsReport.overview.active30Rate}}%</view><view class="ohg-l">30天活跃</view></view>
+            <view class="ohg ohg-bl"><view class="ohg-n num">{{opsReport.overview.active30Rate}}%</view><view class="ohg-l">30天活跃</view></view>
             <view class="ohg ohg-bl"><view class="ohg-n num">{{opsReport.overview.active90Rate}}%</view><view class="ohg-l">90天活跃</view></view>
             <view class="ohg ohg-bl"><view class="ohg-n num">{{opsReport.overview.formRate}}%</view><view class="ohg-l">活动成局率</view></view>
           </view>
@@ -69,35 +76,32 @@
       </view>
 
       <block wx:if="{{opsTab === 'draws'}}">
+        <!-- 每行：时段 … 成局 / 人数，百分比单独一列固定宽度靠右，上下对齐 -->
         <view class="card">
           <view class="card-title row-t">
-            <text>各时间段成局率</text>
-            <text class="ops-sub-t">共 {{opsReport.overview.settledDraws}} 场已到点活动</text>
+            <text>按时间段</text>
+            <text class="ops-sub-t">共 {{opsReport.overview.settledDraws}} 场</text>
           </view>
-          <view wx:if="{{!opsReport.bySlot.length}}" class="muted">暂无已到点的活动记录</view>
+          <view wx:if="{{!opsReport.bySlot.length}}" class="muted">还没有可以统计的活动</view>
           <view wx:for="{{opsReport.bySlot}}" wx:key="id" class="bk-row">
             <view class="bk-top">
               <text class="bk-l">{{item.label}}</text>
-              <text class="bk-r">{{item.rate}}% · 成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text>
+              <text class="bk-r">成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text><text class="bk-p">{{item.rate}}%</text>
             </view>
             <view class="bk-bar"><view class="bk-fill" style="width:{{item.rate}}%"></view></view>
           </view>
         </view>
 
-        <view class="card">
-          <view class="card-title row-t">
-            <text>各建议水平档位成局率</text>
-            <text class="ops-sub-t">按活动建议水平分档</text>
-          </view>
-          <view wx:if="{{!opsReport.byLevel.length}}" class="muted">暂无数据</view>
+        <!-- 按建议水平：只有一档（比如都没设建议水平）时没有比较的意义，整张卡不显示 -->
+        <view wx:if="{{opsReport.byLevel.length > 1}}" class="card">
+          <view class="card-title">按建议水平</view>
           <view wx:for="{{opsReport.byLevel}}" wx:key="id" class="bk-row">
             <view class="bk-top">
               <text class="bk-l">{{item.label}}</text>
-              <text class="bk-r">{{item.rate}}% · 成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text>
+              <text class="bk-r">成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text><text class="bk-p">{{item.rate}}%</text>
             </view>
-            <view class="bk-bar"><view class="bk-fill lv" style="width:{{item.rate}}%"></view></view>
+            <view class="bk-bar"><view class="bk-fill" style="width:{{item.rate}}%"></view></view>
           </view>
-          <view class="ops-tip">已生成对阵计为成局；未到开打日期的报名中活动不计入分母</view>
         </view>
       </block>
 
@@ -116,11 +120,13 @@
         </scroll-view>
 
         <view class="card">
-          <view class="card-title row-t"><text>成员出勤明细</text><text class="ops-sub-t">{{opsMembers.length}} 人</text></view>
+          <view class="card-title row-t"><text>成员出勤明细</text><text class="ops-sub-t">{{opsCount}} 人</text></view>
           <view wx:if="{{!opsMembers.length}}" class="muted">这个分组下没有成员</view>
           <view wx:for="{{opsMembers}}" wx:key="uid" class="mr-row">
+            <!-- 头像和「成员」分页一样（点开看大图）；有头像就不在名字旁写「男 / 女」，性别是头像右下角的角标 -->
+            <view class="m-avw" data-uid="{{item.uid}}" catchtap="viewPhoto"><pl-av class="avatar m-av" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" /></view>
             <view class="mr-m">
-              <view class="mr-n">{{item.name}}<text wx:if="{{item.gender}}" class="gd"> {{item.gender}}</text><text class="mr-lv">{{item.levelText}}</text></view>
+              <view class="mr-n">{{item.name}}<text class="mr-lv">{{item.levelText}}</text></view>
               <view class="mr-s">最近出勤：{{item.lastDate || '暂无正式比赛'}} · {{item.tierText}}</view>
             </view>
             <view class="mr-r">
@@ -129,6 +135,8 @@
             </view>
           </view>
         </view>
+        <!-- 和「成员」分页一样：先显示 10 人，上拉触底出跳动的小点、再加载 10 人 -->
+        <view wx:if="{{opsLoading}}" class="load-dots"><view></view><view></view><view></view></view>
       </block>
 
       <block wx:else>
@@ -151,7 +159,7 @@
   </block>
 
   <block wx:else>
-    <view class="btn-primary m-new" hover-class="tap-on" bindtap="invite">＋ 生成邀请链接</view>
+    <view class="btn-primary m-new" hover-class="tap-on" bindtap="invite">＋ 生成邀请码</view>
     <view class="card">
       <view class="card-title">有效的邀请<text class="sub">一次性，7 天有效</text></view>
       <view wx:if="{{!d.invites.length}}" class="muted">还没有有效的邀请</view>
@@ -162,5 +170,4 @@
       </view>
     </view>
   </block>
-  <view class="foot">管理员可以编辑、删除任何活动，更正比分、撤销比赛，替成员补选性别（都会留档）；对阵表、弃权退赛、退赛申请仍由发起人处理</view>
 </view>
