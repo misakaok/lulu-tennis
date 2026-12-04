@@ -16,7 +16,7 @@ const dayOf = (d) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d || ''); return
 
 Page({
   data: {
-    canRecordDaily: false, authError: '', date: '', today: '', type: 'single', bestOf: 3, setGames: 4, noAd: true, mtb: false,
+    canRecordDaily: false, authError: '', date: '', today: '', type: 'single', bestOf: 3, setGames: 4, noAd: true, mtb: false, mtbTo: 10,
     slotsA: [], slotsB: [], chips: [], me: '', noProfile: false,
     aLabel: 'A 方', bLabel: 'B 方',
     check: { ok: false, msg: '' }, submitting: false, rulesText: '', dayText: '',
@@ -41,9 +41,9 @@ Page({
     this.res = { ok: false, msg: '请至少填写一盘' };
     const bestOf = cfg.setGames === 8 ? 1 : (last.bestOf === 1 ? 1 : 3);
     const mtb = bestOf === 3 && cfg.setGames !== 8 && cfg.mtb === true;
-    const init = { date: t, dayText: dayOf(t), today: t, setGames: cfg.setGames, noAd: cfg.noAd, bestOf, mtb };
+    const init = { date: t, dayText: dayOf(t), today: t, setGames: cfg.setGames, noAd: cfg.noAd, bestOf, mtb, mtbTo: mtb && last.mtbTo === R.TB_TO ? R.TB_TO : R.MTB_TO };
     const sc = this.scorerPrefill(options || {});
-    if (sc) Object.assign(init, { setGames: sc.setGames, noAd: sc.noAd, bestOf: sc.bestOf, mtb: !!sc.mtb, initSets: sc.sets, fromScorer: true }); // 不改「上次用的规则」
+    if (sc) Object.assign(init, { setGames: sc.setGames, noAd: sc.noAd, bestOf: sc.bestOf, mtb: !!sc.mtb, mtbTo: sc.mtbTo === R.TB_TO ? R.TB_TO : R.MTB_TO, initSets: sc.sets, fromScorer: true }); // 不改「上次用的规则」
     if (myName0) {
       this.slots.a[0] = myName0;
       this.active = this.order(init.type).find((k) => !this.slots[k[0]][+k[1]]) || null;
@@ -69,7 +69,7 @@ Page({
     const back = SC.takeDailyPending();
     if (back) {
       const sc = this.scorerPrefill({ scorer: back.id, side: back.side });
-      if (sc) { this.setData({ setGames: sc.setGames, noAd: sc.noAd, bestOf: sc.bestOf, mtb: !!sc.mtb, initSets: sc.sets, fromScorer: true }); this.refresh(); }
+      if (sc) { this.setData({ setGames: sc.setGames, noAd: sc.noAd, bestOf: sc.bestOf, mtb: !!sc.mtb, mtbTo: sc.mtbTo === R.TB_TO ? R.TB_TO : R.MTB_TO, initSets: sc.sets, fromScorer: true }); this.refresh(); }
     }
     this.refreshScorer();
     this.warmRackets();
@@ -125,7 +125,10 @@ Page({
   // 局分组件每次修改都会把校验结果传过来
   onSets(e) { this.res = e.detail; this.refresh(); },
 
-  cfg() { return { setGames: this.data.setGames, noAd: this.data.noAd, mtb: this.data.bestOf === 3 && this.data.setGames !== 8 && !!this.data.mtb }; },
+  cfg() {
+    const mtb = this.data.bestOf === 3 && this.data.setGames !== 8 && !!this.data.mtb;
+    return Object.assign({ setGames: this.data.setGames, noAd: this.data.noAd, mtb }, mtb && this.data.mtbTo === R.TB_TO ? { mtbTo: R.TB_TO } : {});
+  },
   order(type) { return (type || this.data.type) === 'double' ? ['a0', 'a1', 'b0', 'b1'] : ['a0', 'b0']; },
 
   /* ---------- 计算界面数据 ---------- */
@@ -169,7 +172,7 @@ Page({
   },
 
   saveCfg() {
-    try { wx.setStorageSync(CFG_KEY, { setGames: this.data.setGames, noAd: this.data.noAd, bestOf: this.data.bestOf, mtb: !!this.data.mtb }); } catch (e) {}
+    try { wx.setStorageSync(CFG_KEY, { setGames: this.data.setGames, noAd: this.data.noAd, bestOf: this.data.bestOf, mtb: !!this.data.mtb, mtbTo: this.data.mtbTo }); } catch (e) {}
   },
 
   goEvents() { wx.switchTab({ url: '/pages/draw/draw' }); },
@@ -209,9 +212,11 @@ Page({
     this.saveCfg(); this.refresh();
   },
 
+  // 决胜盘：data-v = '0' 打满第三盘 / '7' 抢七（2026-12-04）/ '10' 抢十（旧版写的 '1' 也当抢十）
   setMtb(e) {
     if (this.data.bestOf !== 3 || this.data.setGames === 8) return;
-    this.setData({ mtb: e.currentTarget.dataset.v === '1' });
+    const v = String(e.currentTarget.dataset.v);
+    this.setData({ mtb: v !== '0', mtbTo: v === '7' ? R.TB_TO : R.MTB_TO });
     this.saveCfg(); this.refresh();
   },
 
@@ -252,6 +257,7 @@ Page({
         sets: r.sets, winner: r.winner, setsWon: r.won,
       };
       if (this.data.bestOf === 3 && this.data.mtb) payload.mtb = true;
+      if (payload.mtb && this.data.mtbTo === R.TB_TO) payload.mtbTo = R.TB_TO;
       const res = await addMatch(payload);
       haptic.medium();
       const draftBefore = this.scorerId ? SC.loadDraft() : null;

@@ -58,12 +58,14 @@
 .gr-date { width: 92rpx; flex: none; font-size: 24rpx; color: #70708C; font-weight: 600; }
 .gr-m { flex: 1; min-width: 0; }
 .gr-k { margin-left: 8rpx; }
-.gr-tags { display: flex; flex-wrap: wrap; margin-top: 6rpx; }
+.gr-tags { display: flex; flex-wrap: wrap; margin-top: 12rpx; } /* 和上面的标签拉开一点（6rpx 太挤，2026-12-04） */
 .gr-tag { font-size: 22rpx; color: #70708C; margin-right: 12rpx; }
 .gr-r { flex: none; display: flex; align-items: center; margin-left: 12rpx; }
 .gr-res { font-size: 22rpx; font-weight: 600; border-radius: 8rpx; padding: 2rpx 10rpx; margin-right: 10rpx; }
 .gr-res.w { background: #C9E33A; color: #2E3600; }
 .gr-res.l { background: #EFEFF6; color: #70708C; }
+.gr-res.u { background: #F6F6FB; color: #70708C; font-weight: 400; } /* 未打完：不算胜负 */
+.gr-fin { font-size: 22rpx; color: #70708C; margin-right: 10rpx; }
 .gr-sc { min-width: 92rpx; text-align: right; font-size: 26rpx; color: #4F4F7D; font-weight: 700; } /* 比分宽度不一（1-4 / 11-6）：留出最小宽度右对齐，「胜 / 负」排成一列；多盘、抢七的长比分照常往左撑开 */
 
 .danger-zone { margin-top: 30rpx; text-align: center; }

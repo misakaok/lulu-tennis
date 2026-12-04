@@ -3,8 +3,8 @@
   <view class="bd">
     <view class="bd-row bd-head">
       <text class="bd-side"></text>
-      <text wx:for="{{v.cols}}" wx:key="k" class="bd-g">{{item.mtb ? '抢十' : item.cur ? '本盘' : '第' + (index + 1) + '盘'}}</text>
-      <text wx:if="{{!v.done}}" class="bd-p">{{v.tb ? (v.mtb ? '抢十' : '抢七') : '本局'}}</text>
+      <text wx:for="{{v.cols}}" wx:key="k" class="bd-g">{{item.mtb ? v.mtbName : item.cur ? '本盘' : '第' + (index + 1) + '盘'}}</text>
+      <text wx:if="{{!v.done}}" class="bd-p">{{v.tb ? (v.mtb ? v.mtbName : '抢七') : '本局'}}</text>
     </view>
     <view class="bd-row">
       <view class="bd-side"><view class="bd-srv {{v.server === 'a' ? 'on' : ''}}"></view><text class="bd-sn">{{names.a}}</text></view>
@@ -67,13 +67,14 @@
         </view>
       </view>
       <view wx:if="{{cfg.bestOf === 3}}" class="field">
-        <text class="label">决胜盘抢十</text>
+        <text class="label">决胜盘</text>
         <view class="seg">
           <view class="seg-item {{cfg.mtb ? '' : 'on'}}" data-k="mtb" data-v="0" bindtap="setOpt">打满第三盘</view>
-          <view class="seg-item {{cfg.mtb ? 'on' : ''}}" data-k="mtb" data-v="1" bindtap="setOpt">抢十</view>
+          <view class="seg-item {{cfg.mtb && cfg.mtbTo === 7 ? 'on' : ''}}" data-k="mtb" data-v="7" bindtap="setOpt">抢七</view>
+          <view class="seg-item {{cfg.mtb && cfg.mtbTo !== 7 ? 'on' : ''}}" data-k="mtb" data-v="10" bindtap="setOpt">抢十</view>
         </view>
       </view>
-      <view class="rules-tip">{{cfg.deuce === 'gold' ? '局内金球：40:40 下一分定局' : '局内占先：40:40 后要连赢 2 分'}}；{{cfg.noAd ? '抢七先到 7 分即赢（7:6 结束）' : '抢七先到 7 分且领先 2 分'}}{{cfg.setGames === 6 ? '；6 局制可以 7:5' : cfg.setGames === 8 ? '；8 局制可以 9:7' : ''}}{{cfg.mtb ? (cfg.noAd ? '；决胜盘 1:1 后抢十（先到 10 分即赢）' : '；决胜盘 1:1 后抢十（先到 10 分且领先 2 分）') : ''}}</view>
+      <view class="rules-tip">{{cfg.deuce === 'gold' ? '局内金球：40:40 下一分定局' : '局内占先：40:40 后要连赢 2 分'}}；{{cfg.noAd ? '抢七先到 7 分即赢（7:6 结束）' : '抢七先到 7 分且领先 2 分'}}{{cfg.setGames === 6 ? '；6 局制可以 7:5' : cfg.setGames === 8 ? '；8 局制可以 9:7' : ''}}{{cfg.mtb ? '；决胜盘 1:1 后' + (cfg.mtbTo === 7 ? '抢七（先到 7 分' : '抢十（先到 10 分') + (cfg.noAd ? '即赢）' : '且领先 2 分）') : ''}}</view>
       <view class="toss-entry">
         <view class="te-m">
           <view class="te-t">赛前准备<text wx:if="{{setupServe}}" class="te-v">{{setupServe === 'a' ? 'A 方先发' : 'B 方先发'}}</text></view>
@@ -114,7 +115,7 @@
   <!-- 记分中 -->
   <block wx:else>
     <view class="sb">
-      <view class="sb-k">{{ev ? evTitle + ' · ' : ''}}{{v.rulesText}}{{v.done ? '' : (v.mtb ? ' · 决胜盘抢十' : ' · 第 ' + v.setNo + ' 盘')}}</view>
+      <view class="sb-k">{{ev ? evTitle + ' · ' : ''}}{{v.rulesText}}{{v.done ? '' : (v.mtb ? ' · 决胜盘' + v.mtbName : ' · 第 ' + v.setNo + ' 盘')}}</view>
       <template is="board" data="{{v, names}}" />
       <view wx:if="{{v.done}}" class="sb-res"><text class="ui-tag lime">完赛</text> {{v.resultText}}</view>
       <view wx:elif="{{v.callText || v.pointA || v.pointB}}" class="sb-call">

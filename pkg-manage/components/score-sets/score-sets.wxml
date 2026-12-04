@@ -9,7 +9,7 @@
   <block wx:if="{{item.isMtb}}">
     <view class="tb-box mtb-box">
       <view class="mtb-head">
-        <view class="tb-title">决胜盘抢十<text class="tb-hint">{{mtbHint}}</text></view>
+        <view class="tb-title">{{mtbTitle}}<text class="tb-hint">{{mtbHint}}</text></view>
         <view class="del-col"><text class="del" data-i="{{index}}" bindtap="removeSet">✕</text></view>
       </view>
       <view class="tb-row">

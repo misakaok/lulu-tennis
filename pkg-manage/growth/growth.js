@@ -16,11 +16,15 @@ const CT = require('../utils/courts');
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
+// 胜 / 负 / 未完；类型标签后面带计分方式（抢7分 · 领先2分、抢10决胜），退赛写在比分前
+const RES = { win: ['胜', 'w'], lose: ['负', 'l'], unfinished: ['未完', 'u'] };
 function rowOf(r) {
+  const mode = G.modeText(r), res = RES[r.result] || RES.lose;
   return {
     id: r.id, date: r.date, md: r.date.slice(5).replace('-', '/'),
-    type: G.TYPES[r.type] || '', kind: r.points11 ? '练习赛 · 抢11分' : (G.KINDS[r.kind] || ''), formal: r.kind === 'formal',
-    win: r.result === 'win', score: G.scoreText(r), tags: r.tags || [],
+    type: G.TYPES[r.type] || '', kind: (G.KINDS[r.kind] || '') + (mode ? ' · ' + mode : ''), formal: r.kind === 'formal',
+    res: res[0], resCls: res[1], fin: r.finish === 'retiredMe' || r.finish === 'retiredOpp' ? G.finishText(r) : '',
+    score: G.scoreText(r), tags: r.tags || [],
   };
 }
 // 按月分组：[{ ym, label, rows, sum }]
@@ -28,11 +32,15 @@ function groupByMonth(list) {
   const out = [], at = {};
   list.forEach((r) => {
     const ym = r.date.slice(0, 7);
-    if (!at[ym]) { at[ym] = { ym, label: `${ym.slice(0, 4)} 年 ${Number(ym.slice(5))} 月`, rows: [], win: 0 }; out.push(at[ym]); }
+    if (!at[ym]) { at[ym] = { ym, label: `${ym.slice(0, 4)} 年 ${Number(ym.slice(5))} 月`, rows: [], win: 0, lose: 0 }; out.push(at[ym]); }
     at[ym].rows.push(rowOf(r));
     if (r.result === 'win') at[ym].win++;
+    else if (r.result === 'lose') at[ym].lose++;
   });
-  out.forEach((g) => { g.sum = `${g.rows.length} 场 · ${g.win} 胜 ${g.rows.length - g.win} 负`; });
+  out.forEach((g) => {
+    const u = g.rows.length - g.win - g.lose;
+    g.sum = `${g.rows.length} 场 · ${g.win} 胜 ${g.lose} 负` + (u ? ` · ${u} 未完` : '');
+  });
   return out;
 }
 // 球场地图入口格子：几个球场（地图和列表在 pkg-manage/court-map）

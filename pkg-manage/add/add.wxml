@@ -6,7 +6,7 @@
     <view class="hero-main">
       <view class="hero-k">日常比赛{{dayText ? ' · ' + dayText : ''}}</view>
       <view class="hero-vs"><text>{{aLabel === 'A 方' ? '我' : aLabel}}</text><text class="hero-x">vs</text><text class="{{bLabel === 'B 方' ? 'hero-dim' : ''}}">{{bLabel === 'B 方' ? '待选对手' : bLabel}}</text></view>
-      <view class="hero-s">{{type === 'double' ? '双打' : '单打'}} · {{setGames}} 局制 · {{bestOf === 3 ? '三盘两胜' : '一盘'}}{{mtb ? ' · 决胜盘抢十' : ''}}</view>
+      <view class="hero-s">{{type === 'double' ? '双打' : '单打'}} · {{setGames}} 局制 · {{bestOf === 3 ? '三盘两胜' : '一盘'}}{{mtb ? (mtbTo === 7 ? ' · 决胜盘抢七' : ' · 决胜盘抢十') : ''}}</view>
     </view>
     <image class="hero-art" src="/images/art-ball.png" mode="aspectFit" />
   </view>
@@ -68,10 +68,11 @@
       </view>
     </view>
     <view wx:if="{{bestOf === 3}}" class="field">
-      <text class="label">决胜盘抢十</text>
+      <text class="label">决胜盘</text>
       <view class="seg">
         <view class="seg-item {{mtb ? '' : 'on'}}" data-v="0" bindtap="setMtb">打满第三盘</view>
-        <view class="seg-item {{mtb ? 'on' : ''}}" data-v="1" bindtap="setMtb">抢十</view>
+        <view class="seg-item {{mtb && mtbTo === 7 ? 'on' : ''}}" data-v="7" bindtap="setMtb">抢七</view>
+        <view class="seg-item {{mtb && mtbTo !== 7 ? 'on' : ''}}" data-v="10" bindtap="setMtb">抢十</view>
       </view>
     </view>
     <view class="rules-tip">{{rulesText}}</view>
@@ -109,7 +110,7 @@
   <!-- 比分 -->
   <view class="card">
     <view class="card-title">比分</view>
-    <score-sets id="sets" init="{{initSets}}" set-games="{{setGames}}" no-ad="{{noAd}}" best-of="{{bestOf}}" mtb="{{mtb}}" a-label="{{aLabel}}" b-label="{{bLabel}}" bind:change="onSets" />
+    <score-sets id="sets" init="{{initSets}}" set-games="{{setGames}}" no-ad="{{noAd}}" best-of="{{bestOf}}" mtb="{{mtb}}" mtb-to="{{mtbTo}}" a-label="{{aLabel}}" b-label="{{bLabel}}" bind:change="onSets" />
     <view class="result {{check.ok ? 'ok' : ''}}">{{check.msg}}</view>
   </view>
 

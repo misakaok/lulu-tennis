@@ -16,13 +16,13 @@
       <view class="hero-main">
         <view class="hero-big"><text class="hb-n">{{s.played}}</text><text class="hb-u">场</text></view>
         <view class="hero-wl">
-          <view class="hw"><text class="hw-n">{{s.win}}</text><text class="hw-u">胜</text><text class="hw-n hw-gap">{{s.lose}}</text><text class="hw-u">负</text></view>
-          <view class="hero-rate">胜率<text class="hr-n {{s.played ? '' : 'none'}}">{{s.played ? s.rate + '%' : '—'}}</text></view>
+          <view class="hw"><text class="hw-n">{{s.win}}</text><text class="hw-u">胜</text><text class="hw-n hw-gap">{{s.lose}}</text><text class="hw-u">负</text><block wx:if="{{s.unfinished}}"><text class="hw-n hw-gap">{{s.unfinished}}</text><text class="hw-u">未完</text></block></view>
+          <view class="hero-rate">胜率<text class="hr-n {{s.decided ? '' : 'none'}}">{{s.decided ? s.rate + '%' : '—'}}</text></view>
         </view>
       </view>
       <view class="hero-row">
-        <view class="hc"><view class="hc-n">{{s.single.played}}</view><view class="hc-l">单打{{s.single.played ? ' · ' + s.single.rate + '%' : ''}}</view></view>
-        <view class="hc"><view class="hc-n">{{s.double.played}}</view><view class="hc-l">双打{{s.double.played ? ' · ' + s.double.rate + '%' : ''}}</view></view>
+        <view class="hc"><view class="hc-n">{{s.single.played}}</view><view class="hc-l">单打{{s.single.decided ? ' · ' + s.single.rate + '%' : ''}}</view></view>
+        <view class="hc"><view class="hc-n">{{s.double.played}}</view><view class="hc-l">双打{{s.double.decided ? ' · ' + s.double.rate + '%' : ''}}</view></view>
         <view class="hc"><view class="hc-n">{{s.thisMonth.played}}</view><view class="hc-l">本月场次</view></view>
       </view>
     </view>
@@ -60,12 +60,12 @@
             <text class="bar-n">{{item.played || ''}}</text>
             <view class="bar-box"><view class="bar ani-grow-y {{index === 5 ? 'now' : ''}}" style="height:{{item.played ? (item.h < 6 ? 6 : item.h) : 0}}%;animation-delay:{{index * 62}}ms"></view></view>
             <text class="bar-l">{{item.label}}</text>
-            <text class="bar-r">{{item.played ? item.rate + '%' : ''}}</text> <!-- 没比赛的月份空着（柱子空着已经说明了），不写「—」 -->
+            <text class="bar-r">{{item.decided ? item.rate + '%' : ''}}</text> <!-- 没比赛的月份空着（柱子空着已经说明了），不写「—」 -->
           </view>
         </view>
         <view class="mini-grid">
-          <view class="mi"><text class="mi-l">练习赛</text><text class="mi-v">{{s.practice.played}} 场{{s.practice.played ? ' · ' + s.practice.rate + '%' : ''}}</text></view>
-          <view class="mi"><text class="mi-l">正式比赛</text><text class="mi-v">{{s.formal.played}} 场{{s.formal.played ? ' · ' + s.formal.rate + '%' : ''}}</text></view>
+          <view class="mi"><text class="mi-l">练习赛</text><text class="mi-v">{{s.practice.played}} 场{{s.practice.decided ? ' · ' + s.practice.rate + '%' : ''}}</text></view>
+          <view class="mi"><text class="mi-l">正式比赛</text><text class="mi-v">{{s.formal.played}} 场{{s.formal.decided ? ' · ' + s.formal.rate + '%' : ''}}</text></view>
           <view class="mi"><text class="mi-l">当前</text><text class="mi-v">{{s.streak.n}} 连{{s.streak.win ? '胜' : '败'}}</text></view>
           <view class="mi"><text class="mi-l">最长连胜</text><text class="mi-v">{{s.bestStreak}} 场</text></view>
         </view>
@@ -81,7 +81,7 @@
             <view class="gr-top"><text class="ui-tag">{{item.type}}</text><text class="ui-tag {{item.formal ? 'solid' : ''}} gr-k">{{item.kind}}</text></view>
             <view wx:if="{{item.tags.length}}" class="gr-tags"><text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="t" class="gr-tag">{{t}}</text></view>
           </view>
-          <view class="gr-r"><text class="gr-res {{item.win ? 'w' : 'l'}}">{{item.win ? '胜' : '负'}}</text><text class="gr-sc">{{item.score}}</text></view>
+          <view class="gr-r"><text wx:if="{{item.fin}}" class="gr-fin">{{item.fin}}</text><text class="gr-res {{item.resCls}}">{{item.res}}</text><text class="gr-sc">{{item.score}}</text></view>
         </view>
       </view>
     </block>

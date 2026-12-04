@@ -25,23 +25,45 @@
     <view wx:if="{{kind === 'practice'}}" class="field">
       <text class="label">计分方式</text>
       <view class="seg">
-        <view class="seg-item {{!points11 ? 'on' : ''}}" data-v="games" bindtap="setPointsMode">按局</view>
-        <view class="seg-item {{points11 ? 'on' : ''}}" data-v="points" bindtap="setPointsMode">抢11分</view>
+        <view class="seg-item {{!race ? 'on' : ''}}" data-v="0" bindtap="setRace">按局</view>
+        <view wx:for="{{raceOpts}}" wx:key="*this" class="seg-item {{race === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setRace">抢{{item}}分</view>
+      </view>
+    </view>
+    <view wx:if="{{race}}" class="field">
+      <text class="label">获胜条件</text>
+      <view class="seg">
+        <view class="seg-item {{!by2 ? 'on' : ''}}" data-v="0" bindtap="setBy2">先到 {{race}} 分即赢</view>
+        <view class="seg-item {{by2 ? 'on' : ''}}" data-v="1" bindtap="setBy2">到 {{race}} 分且领先 2 分</view>
       </view>
     </view>
   </view>
 
-  <view class="card" hidden="{{points11}}">
+  <view class="card" hidden="{{race}}">
     <view class="card-title">规则</view>
     <rule-picker value="{{rule}}" bind:change="onRule" />
+    <view wx:if="{{rule.bestOf === 3}}" class="field">
+      <text class="label">决胜盘<text class="sub">前两盘 1:1 时第三盘怎么打</text></text>
+      <view class="seg">
+        <view wx:for="{{deciderOpts}}" wx:key="k" class="seg-item {{decider === item.k ? 'on' : ''}}" data-v="{{item.k}}" bindtap="setDecider">{{item.t}}</view>
+      </view>
+      <view wx:if="{{mtb}}" class="hint">抢{{mtbTo}}决胜：先到 {{mtbTo}} 分且领先 2 分</view>
+    </view>
   </view>
 
   <view class="card">
-    <view class="card-title">比分<text class="sub">{{points11 ? '抢11分：先到 11 分直接获胜' : '左边是我（双打就是我方）'}}</text></view>
-    <view hidden="{{points11}}">
-      <score-sets id="sets" set-games="{{rule.setGames}}" no-ad="{{rule.noAd}}" best-of="{{rule.bestOf}}" a-label="我" b-label="对手" init="{{init}}" bind:change="onSets" />
+    <view class="card-title">比赛状态</view>
+    <view class="seg">
+      <view wx:for="{{finishOpts}}" wx:key="k" class="seg-item {{finish === item.k ? 'on' : ''}}" data-v="{{item.k}}" bindtap="setFinish">{{item.t}}</view>
     </view>
-    <view wx:if="{{points11}}" class="points-row">
+    <view wx:if="{{finish !== 'normal'}}" class="hint">{{finish === 'unfinished' ? '填打到哪儿的比分；算进场次，不算胜负和胜率' : '填退赛时的实际比分；' + (finish === 'retiredMe' ? '记为我输' : '记为我赢')}}</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">比分<text class="sub">{{race ? raceHint : '左边是我（双打就是我方）'}}</text></view>
+    <view hidden="{{race}}">
+      <score-sets id="sets" set-games="{{rule.setGames}}" no-ad="{{rule.noAd}}" best-of="{{rule.bestOf}}" mtb="{{mtb}}" mtb-to="{{mtbTo}}" mtb-by2="{{true}}" a-label="我" b-label="对手" init="{{init}}" bind:change="onSets" />
+    </view>
+    <view wx:if="{{race}}" class="points-row">
       <view class="points-cell">
         <text>我方</text>
         <input class="points-input" type="number" placeholder="分数" value="{{points.a}}" data-side="a" bindinput="onPoints" />
@@ -51,7 +73,7 @@
         <input class="points-input" type="number" placeholder="分数" value="{{points.b}}" data-side="b" bindinput="onPoints" />
       </view>
     </view>
-    <view class="result {{check.ok ? (check.win ? 'win' : 'lose') : ''}}">{{check.msg}}</view>
+    <view class="result {{check.ok ? check.tone : ''}}">{{check.msg}}</view>
   </view>
 
   <view class="card">

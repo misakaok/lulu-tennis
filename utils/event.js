@@ -23,15 +23,18 @@ function cfgOf(d) {
     noAd: d.noAd !== false,
     bestOf,
     mtb: d.mtb === true && bestOf === 3 && setGames !== 8,
+    ...(d.mtb === true && bestOf === 3 && setGames !== 8 && d.mtbTo === 7 ? { mtbTo: 7 } : {}),
   };
 }
+// 决胜盘的叫法：日常比赛可选抢七（mtbTo: 7，2026-12-04），没带是抢十
+const mtbText = (cfg) => '决胜盘' + (cfg && cfg.mtbTo === 7 ? '抢七' : '抢十');
 
 function formatText(cfg) {
   return [
     cfg.bestOf === 3 ? '三盘两胜' : '一盘',
     `${cfg.setGames} 局制`,
     cfg.noAd ? '金球' : '占先',
-  ].concat(cfg.mtb ? ['决胜盘抢十'] : []).join(' · ');
+  ].concat(cfg.mtb ? [mtbText(cfg)] : []).join(' · ');
 }
 
 /* ---------- 赛制：活动形式 + 分阶段 / 分轮次规则 ---------- */
@@ -167,7 +170,7 @@ function normRule(r, fb) {
 }
 function ruleText(r) {
   const T = r.setGames === 4 ? 3 : r.setGames;
-  return `${r.setGames} 局制 · ${T}:${T} 抢七 · ${r.noAd ? '金球' : '占先'} · ${r.bestOf === 3 ? '三盘两胜' : '一盘'}` + (r.mtb ? ' · 决胜盘抢十' : '');
+  return `${r.setGames} 局制 · ${T}:${T} 抢七 · ${r.noAd ? '金球' : '占先'} · ${r.bestOf === 3 ? '三盘两胜' : '一盘'}` + (r.mtb ? ' · ' + mtbText(r) : '');
 }
 const sameRule = (x, y) => x.setGames === y.setGames && x.noAd === y.noAd && x.bestOf === y.bestOf;
 
@@ -648,7 +651,7 @@ function progressOf(d, matches) {
 module.exports = {
   TITLE_MAX, REASONS, reasonOf, COURTS, courtOf, locationOf, placeOf, titleOf, publicDraw, publicMatch,
   CATEGORIES, categoryOf, categoryText, capacityOf, waitingOf, signupStatus, LEVELS, levelRangeOf, levelRangeText, levelError,
-  TEAM_SEP, cfgOf, formatText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,
+  TEAM_SEP, cfgOf, formatText, mtbText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,
   bracketFor, roundRobin, standings, groupsFor, scheduleOf, findFixture, progressOf,
   isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
   withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor,

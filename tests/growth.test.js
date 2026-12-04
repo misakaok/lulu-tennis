@@ -119,6 +119,222 @@ test('抢11分练习赛（先到 11 分直接赢）：校验完赛比分、保�
   assert.deepStrictEqual([saved.points11, saved.result, G.scoreText(saved)], [undefined, 'win', '4-2']);
 });
 
+/* ---------- 2026-12-04 计分方式、决胜盘、比赛状态 ---------- */
+const TODAY = '2026-12-04';
+const g = (o) => G.clean(rec(Object.assign({ date: '2026-12-01' }, o)), TODAY);
+const okRec = (o) => { const c = g(o); assert.ok(c.ok, JSON.stringify(o) + ' → ' + c.msg); return c.rec; };
+const bad = (o, re) => { const c = g(o); assert.ok(!c.ok, '应该被拒绝：' + JSON.stringify(o)); if (re) assert.match(c.msg, re); return c; };
+// 保存的结果再校验一遍（云端会再 clean 一次）结果不变
+const stable = (r) => { const c = G.clean(r, TODAY); assert.ok(c.ok, c.msg); assert.deepStrictEqual(c.rec, r); return r; };
+
+test('抢分：抢7 / 抢10 / 抢11分，先到即赢或领先 2 分；只用于练习赛；旧的抢11分记录照旧', () => {
+  for (const to of G.RACE_TO) {
+    // 先到即赢：胜方正好到目标分，负方少于目标分
+    let r = stable(okRec({ race: to, sets: [{ a: to, b: to - 1 }] }));
+    assert.deepStrictEqual([r.race, r.by2, r.bestOf, r.result, G.scoreText(r)], [to, undefined, 1, 'win', `${to}-${to - 1}`]);
+    assert.strictEqual(okRec({ race: to, sets: [{ a: 3, b: to }] }).result, 'lose');
+    bad({ race: to, sets: [{ a: to + 1, b: to - 1 }] }, new RegExp(`抢${to}分`));
+    bad({ race: to, sets: [{ a: to, b: to }] });
+    bad({ race: to, sets: [{ a: to - 1, b: 2 }] }, /没打完请选「未打完」/);
+    // 领先 2 分：到目标分领先 2 分即结束；平分后延长，最后差 2 分
+    r = stable(okRec({ race: to, by2: true, sets: [{ a: to, b: to - 2 }] }));
+    assert.deepStrictEqual([r.race, r.by2, r.result], [to, true, 'win']);
+    assert.strictEqual(okRec({ race: to, by2: true, sets: [{ a: to + 3, b: to + 5 }] }).result, 'lose');
+    bad({ race: to, by2: true, sets: [{ a: to, b: to - 1 }] }, /领先 2 分/);
+    bad({ race: to, by2: true, sets: [{ a: to + 4, b: to }] }, /不是有效比分/);
+    bad({ race: to, by2: true, sets: [{ a: to, b: to - 2 }], kind: 'formal' }, /只用于练习赛/);
+  }
+  // 抢11分先到即赢的新记录照样带 points11（旧版小程序认得）；领先 2 分的不带
+  assert.strictEqual(okRec({ race: 11, sets: [{ a: 11, b: 4 }] }).points11, true);
+  assert.strictEqual(okRec({ race: 11, by2: true, sets: [{ a: 13, b: 11 }] }).points11, undefined);
+  // 旧记录 points11: true = 抢11分先到即赢
+  const old = okRec({ points11: true, sets: [{ a: 11, b: 9 }] });
+  assert.deepStrictEqual([old.race, old.points11, G.modeText(old)], [11, true, '抢11分']);
+  assert.strictEqual(G.modeText({ race: 7, by2: true }), '抢7分 · 领先2分');
+  bad({ race: 9, sets: [{ a: 9, b: 2 }] }, /计分方式不对/);
+  bad({ race: '7', sets: [{ a: 7, b: 2 }] }, /计分方式不对/);
+});
+
+test('决胜盘：三盘两胜可选正常打盘 / 抢7决胜 / 抢10决胜，抢分决胜要领先 2 分；一盘定胜负不带决胜盘', () => {
+  const two = [{ a: 4, b: 1 }, { a: 2, b: 4 }];
+  // 正常打盘：第三盘照前两盘的局制
+  let r = stable(okRec({ bestOf: 3, decider: 'set', sets: two.concat({ a: 4, b: 2 }) }));
+  assert.deepStrictEqual([r.decider, r.result, G.modeText(r)], [undefined, 'win', ''], '正常打盘是默认，不存');
+  bad({ bestOf: 3, decider: 'set', sets: two.concat({ a: 0, b: 0, tbA: 10, tbB: 8 }) });
+  for (const [k, to] of [['tb10', 10], ['tb7', 7]]) {
+    // 1:1 后第三盘只填小分；金球规则下也要领先 2 分
+    r = stable(okRec({ bestOf: 3, decider: k, noAd: true, sets: two.concat({ a: 0, b: 0, tbA: String(to), tbB: String(to - 2) }) }));
+    assert.deepStrictEqual(r.sets[2], { a: 1, b: 0, tbA: to, tbB: to - 2, mtb: true });
+    assert.deepStrictEqual([r.decider, r.result, G.scoreText(r), G.modeText(r)], [k, 'win', `4-1 2-4 [${to}-${to - 2}]`, `抢${to}决胜`]);
+    assert.strictEqual(okRec({ bestOf: 3, decider: k, sets: two.concat({ a: 0, b: 0, tbA: to + 2, tbB: to + 4 }) }).result, 'lose');
+    bad({ bestOf: 3, decider: k, noAd: true, sets: two.concat({ a: 0, b: 0, tbA: to, tbB: to - 1 }) }, /领先 2 分/);
+    bad({ bestOf: 3, decider: k, sets: two.concat({ a: 4, b: 2 }) }, /填写抢[七十]小分/);
+  }
+  // 抢7决胜和正式战绩的抢十分开：不认原来的 mtb 字段
+  bad({ bestOf: 3, mtb: true, sets: two.concat({ a: 1, b: 0, tbA: 10, tbB: 8 }) }, /规则不对/);
+  bad({ bestOf: 3, decider: 'tb5', sets: two.concat({ a: 4, b: 2 }) }, /决胜盘规则不对/);
+  // 一盘定胜负、抢分：决胜盘不存
+  assert.strictEqual(okRec({ bestOf: 1, decider: 'tb10', sets: [{ a: 4, b: 2 }] }).decider, undefined);
+  assert.strictEqual(okRec({ race: 7, decider: 'tb10', sets: [{ a: 7, b: 2 }] }).decider, undefined);
+  // 2:0 结束不能再有第三盘
+  bad({ bestOf: 3, decider: 'tb10', sets: [{ a: 4, b: 1 }, { a: 4, b: 2 }, { a: 0, b: 0, tbA: 10, tbB: 8 }] });
+});
+
+test('比赛状态：未打完存当前比分、不算胜负；退赛存实际比分、按退赛方定胜负；比分已经打完只能选正常完赛', () => {
+  // 未打完
+  let r = stable(okRec({ bestOf: 3, finish: 'unfinished', sets: [{ a: 4, b: 1 }, { a: 2, b: 1 }] }));
+  assert.deepStrictEqual([r.finish, r.result, G.scoreText(r), G.finishText(r)], ['unfinished', 'unfinished', '4-1 2-1', '未打完']);
+  r = stable(okRec({ finish: 'unfinished', sets: [{ a: 3, b: 3, tbA: '4', tbB: '2' }] }));
+  assert.deepStrictEqual(r.sets, [{ a: 3, b: 3, tbA: 4, tbB: 2 }], '抢七打到一半');
+  r = stable(okRec({ race: 10, by2: true, finish: 'unfinished', sets: [{ a: 9, b: 9 }] }));
+  assert.deepStrictEqual([r.result, G.scoreText(r)], ['unfinished', '9-9']);
+  bad({ finish: 'unfinished', sets: [{ a: 0, b: 0 }] }, /打到哪儿/);
+  // 退赛：比分照实际，胜负按退赛方（哪怕退赛的一方比分领先）
+  r = stable(okRec({ bestOf: 3, finish: 'retiredMe', sets: [{ a: 4, b: 1 }, { a: 3, b: 1 }] }));
+  assert.deepStrictEqual([r.finish, r.result, G.scoreText(r)], ['retiredMe', 'lose', '4-1 3-1']);
+  r = stable(okRec({ bestOf: 3, decider: 'tb10', finish: 'retiredOpp', sets: [{ a: 1, b: 4 }, { a: 4, b: 2 }, { a: 0, b: 0, tbA: '3', tbB: '6' }] }));
+  assert.deepStrictEqual([r.result, G.scoreText(r)], ['win', '1-4 4-2 [3-6]'], '抢十决胜打到一半退赛');
+  assert.strictEqual(okRec({ race: 7, finish: 'retiredOpp', sets: [{ a: 0, b: 0 }] }).result, 'win', '没开打就退赛也能记');
+  // 已经打完的比分不能选未打完 / 退赛；打到一半的不能选正常完赛
+  for (const finish of ['unfinished', 'retiredMe', 'retiredOpp']) {
+    bad({ finish, sets: [{ a: 4, b: 2 }] }, /正常完赛/);
+    bad({ bestOf: 3, finish, sets: [{ a: 4, b: 1 }, { a: 4, b: 2 }] }, /正常完赛/);
+    bad({ race: 11, finish, sets: [{ a: 11, b: 3 }] }, /正常完赛/);
+  }
+  bad({ bestOf: 3, sets: [{ a: 4, b: 1 }, { a: 2, b: 1 }] }, /第 2 盘.*；没打完请选「未打完」或退赛/);
+  bad({ finish: 'unfinished', sets: [{ a: 6, b: 1 }] }, /比分不对/, '打不出来的比分');
+  bad({ bestOf: 3, finish: 'unfinished', sets: [{ a: 2, b: 1 }, { a: 1, b: 0 }] }, /第 1 盘/, '只有最后一盘能打到一半');
+  bad({ finish: 'walkover', sets: [{ a: 4, b: 2 }] }, /比赛状态/);
+  // 打到一半的抢七 / 决胜抢分也要是打得出来的比分
+  bad({ finish: 'unfinished', sets: [{ a: 3, b: 3, tbA: 12, tbB: 3 }] }, /比分不对/);
+  bad({ bestOf: 3, decider: 'tb10', finish: 'retiredMe', sets: [{ a: 4, b: 1 }, { a: 1, b: 4 }, { a: 0, b: 0, tbA: 13, tbB: 5 }] }, /比分不对/);
+  assert.strictEqual(okRec({ bestOf: 3, decider: 'tb7', finish: 'retiredMe', sets: [{ a: 4, b: 1 }, { a: 1, b: 4 }, { a: 0, b: 0, tbA: 7, tbB: 6 }] }).result, 'lose', '抢七决胜 7:6 还没结束');
+  // 正常完赛不存 finish
+  assert.strictEqual(okRec({ finish: 'normal' }).finish, undefined);
+});
+
+test('统计：未打完算进场次，不算胜负、胜率、连胜和最近几场；退赛按胜负算', () => {
+  const list = [
+    { date: '2026-11-30', type: 'single', kind: 'practice', result: 'unfinished', finish: 'unfinished' },
+    { date: '2026-11-20', type: 'single', kind: 'practice', result: 'win', finish: 'retiredOpp' },
+    { date: '2026-11-10', type: 'double', kind: 'formal', result: 'win' },
+    { date: '2026-11-05', type: 'single', kind: 'formal', result: 'unfinished', finish: 'unfinished' },
+    { date: '2026-11-01', type: 'single', kind: 'practice', result: 'lose', finish: 'retiredMe' },
+  ];
+  const s = G.summary(list, TODAY);
+  assert.deepStrictEqual([s.played, s.win, s.lose, s.unfinished, s.decided, s.rate], [5, 2, 1, 2, 3, 67]);
+  assert.deepStrictEqual([s.single.played, s.single.decided, s.single.rate], [4, 2, 50]);
+  assert.deepStrictEqual(s.streak, { n: 2, win: true }, '最近一场未打完，不打断连胜');
+  assert.deepStrictEqual(s.recent, ['W', 'W', 'L']);
+  assert.deepStrictEqual([s.lastMonth.played, s.lastMonth.decided, s.lastMonth.rate], [5, 3, 67]);
+  const only = G.summary([list[0]], TODAY);
+  assert.deepStrictEqual([only.played, only.decided, only.rate, only.streak.n], [1, 0, 0, 0]);
+});
+
+test('云函数：新规则存取；改记成按局正常完赛时清掉旧的抢分、决胜盘、状态标记', async () => {
+  const env = setup();
+  const id = ok(await env.call('alice', 'growthSave', { record: rec({ race: 7, by2: true, finish: 'retiredOpp', sets: [{ a: 5, b: 6 }] }) })).id;
+  let saved = ok(await env.call('alice', 'growthList')).list[0];
+  assert.deepStrictEqual([saved.race, saved.by2, saved.finish, saved.result, G.scoreText(saved)], [7, true, 'retiredOpp', 'win', '5-6']);
+  no(await env.call('alice', 'growthSave', { id, record: rec({ race: 7, by2: true, finish: 'retiredOpp', sets: [{ a: 9, b: 7 }] }) }), /正常完赛/);
+  ok(await env.call('alice', 'growthSave', { id, record: rec({ bestOf: 3, decider: 'tb7', finish: 'unfinished', sets: [{ a: 4, b: 2 }, { a: 1, b: 4 }, { a: 0, b: 0, tbA: 4, tbB: 4 }] }) }));
+  saved = ok(await env.call('alice', 'growthList')).list[0];
+  assert.deepStrictEqual([saved.race, saved.by2, saved.decider, saved.finish, saved.result, G.scoreText(saved)], [undefined, undefined, 'tb7', 'unfinished', 'unfinished', '4-2 1-4 [4-4]']);
+  ok(await env.call('alice', 'growthSave', { id, record: rec() }));
+  saved = ok(await env.call('alice', 'growthList')).list[0];
+  assert.deepStrictEqual(Object.keys(saved).sort(), ['bestOf', 'createdAt', 'date', 'id', 'kind', 'noAd', 'result', 'setGames', 'sets', 'tags', 'type']);
+});
+
+// 编辑页：按选择显示配置、实时提示、保存时交给 G.clean 的字段
+function loadEdit(saved) {
+  const vm = require('vm'), fs = require('fs'), path = require('path'), { createRequire } = require('module');
+  const file = path.resolve(__dirname, '..', 'pkg-manage/growth-edit/growth-edit.js');
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  let def;
+  const wx = { hideShareMenu() {}, setNavigationBarTitle() {}, getStorageSync: () => '', setStorageSync() {}, showToast() {}, navigateBack() {} };
+  const A = { peek: () => null, list: async () => [], save: async (id, r) => { saved.push(r); return {}; } };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    require: (id) => (id === '../../utils/archive' ? A : createRequire(file)(id)), wx, Page: (d) => { def = d; }, console, setTimeout() {},
+  });
+  const page = Object.assign({}, def, { data: plain(def.data), setData(p) { Object.assign(this.data, plain(p)); } });
+  page.onLoad({});
+  return page;
+}
+const tapV = (v) => ({ currentTarget: { dataset: { v } } });
+
+test('编辑页：计分方式四选一、抢分可选获胜条件；三盘两胜才有决胜盘；比赛状态四选一，提示和保存都按 G.scoreOf', async () => {
+  const fs = require('fs'), path = require('path');
+  const xml = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/growth-edit/growth-edit.wxml'), 'utf8');
+  assert.ok(/wx:if="\{\{kind === 'practice'\}\}"[\s\S]*?按局[\s\S]*?raceOpts/.test(xml), '计分方式只在练习赛出现');
+  assert.ok(/wx:if="\{\{race\}\}" class="field">\s*<text class="label">获胜条件/.test(xml), '抢分才有获胜条件');
+  assert.ok(/class="card" hidden="\{\{race\}\}">[\s\S]*?<rule-picker[\s\S]*?wx:if="\{\{rule\.bestOf === 3\}\}"[\s\S]*?决胜盘/.test(xml), '抢分藏起局制规则；一盘定胜负藏起决胜盘');
+  assert.ok(/mtb="\{\{mtb\}\}" mtb-to="\{\{mtbTo\}\}" mtb-by2="\{\{true\}\}"/.test(xml));
+  assert.deepStrictEqual(G.RACE_TO, [7, 10, 11]);
+  assert.deepStrictEqual(Object.values(G.FINISHES), ['正常完赛', '未打完', '我方退赛', '对方退赛']);
+  assert.deepStrictEqual(Object.values(G.DECIDERS), ['正常打盘', '抢7决胜', '抢10决胜']);
+
+  const saved = [];
+  const p = loadEdit(saved);
+  // 抢10分、领先 2 分
+  p.setRace(tapV(10)); p.setBy2(tapV('1'));
+  p.onPoints({ currentTarget: { dataset: { side: 'a' } }, detail: { value: '10' } });
+  p.onPoints({ currentTarget: { dataset: { side: 'b' } }, detail: { value: '9' } });
+  assert.strictEqual(p.data.check.ok, false);
+  assert.strictEqual(p.data.raceHint, '先到 10 分并领先 2 分的一方获胜');
+  p.onPoints({ currentTarget: { dataset: { side: 'a' } }, detail: { value: '12' } });
+  p.onPoints({ currentTarget: { dataset: { side: 'b' } }, detail: { value: '10' } });
+  assert.deepStrictEqual([p.data.check.ok, p.data.check.tone, p.data.check.msg], [true, 'win', '我赢了']);
+  // 未打完：提示不算胜负
+  p.setFinish(tapV('unfinished'));
+  assert.strictEqual(p.data.check.ok, false, '12:10 已经打完');
+  p.onPoints({ currentTarget: { dataset: { side: 'a' } }, detail: { value: '9' } });
+  assert.deepStrictEqual([p.data.check.ok, p.data.check.tone, p.data.check.msg], [true, '', '未打完：算进场次，不算胜负和胜率']);
+  await p.save();
+  assert.deepStrictEqual([saved[0].race, saved[0].by2, saved[0].finish, saved[0].result, saved[0].sets], [10, true, 'unfinished', 'unfinished', [{ a: 9, b: 10 }]]);
+  // 正式比赛没有抢分；三盘两胜 + 抢7决胜：记分组件的第三盘变成抢七
+  p.setKind(tapV('formal'));
+  assert.strictEqual(p.data.race, 0);
+  p.onRule({ detail: { setGames: 4, noAd: true, bestOf: 3 } });
+  p.setDecider(tapV('tb7'));
+  assert.deepStrictEqual([p.data.mtb, p.data.mtbTo], [true, 7]);
+  p.setFinish(tapV('retiredMe'));
+  p.onSets({ detail: { raw: [{ a: 4, b: 1 }, { a: 1, b: 4 }, { a: 0, b: 0, tbA: '5', tbB: '3' }] } });
+  assert.deepStrictEqual([p.data.check.ok, p.data.check.tone, p.data.check.msg], [true, 'lose', '我方退赛，记为我输了']);
+  saved.length = 0;
+  p.data.saving = false;
+  await p.save();
+  assert.deepStrictEqual([saved[0].decider, saved[0].finish, saved[0].result, G.scoreText(saved[0])], ['tb7', 'retiredMe', 'lose', '4-1 1-4 [5-3]']);
+  // 一盘定胜负：决胜盘不再生效
+  p.onRule({ detail: { setGames: 4, noAd: true, bestOf: 1 } });
+  assert.strictEqual(p.data.mtb, false);
+});
+
+test('记分组件：决胜盘可以改成抢七、要领先 2 分（成长档案用）；不带这两个属性时和原来的抢十一样', () => {
+  const vm = require('vm'), fs = require('fs'), path = require('path'), { createRequire } = require('module');
+  const file = path.resolve(__dirname, '..', 'pkg-manage/components/score-sets/score-sets.js');
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  const make = (props) => {
+    let def;
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: createRequire(file), Component: (d) => { def = d; }, console });
+    const data = plain(def.data);
+    Object.entries(def.properties).forEach(([k, v]) => { data[k] = plain(v.value); });
+    Object.assign(data, props);
+    const events = [];
+    const c = { data, events, setData(p) { Object.assign(this.data, plain(p)); }, triggerEvent(n, d) { events.push(plain(d)); } };
+    Object.entries(def.methods).forEach(([k, fn]) => { c[k] = fn.bind(c); });
+    c.sets = [{ a: 4, b: 1, tbA: '', tbB: '' }, { a: 1, b: 4, tbA: '', tbB: '' }, { a: 0, b: 0, tbA: '7', tbB: '6' }];
+    c.refresh();
+    return c;
+  };
+  const seven = make({ bestOf: 3, mtb: true, mtbTo: 7, mtbBy2: true });
+  assert.deepStrictEqual([seven.data.mtbTitle, seven.data.mtbHint], ['决胜盘抢七', '先到 7 分且领先 2 分']);
+  const last = seven.events[seven.events.length - 1];
+  assert.strictEqual(last.ok, false, '抢七决胜 7:6 还没结束');
+  assert.deepStrictEqual(last.raw[2], { a: 0, b: 0, tbA: '7', tbB: '6' }, 'change 事件带原样的比分');
+  const ten = make({ bestOf: 3, mtb: true, noAd: true });
+  assert.deepStrictEqual([ten.data.mtbTitle, ten.data.mtbHint], ['决胜盘抢十', '先到 10 分即赢']);
+});
+
 test('页面：成长档案和编辑页不能分享、没有文字输入，只经 utils/archive.js 读写', () => {
   const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..');
   for (const p of ['pkg-manage/growth/growth', 'pkg-manage/growth-edit/growth-edit', 'pkg-manage/court-map/court-map', 'pkg-manage/training/training']) {
@@ -437,6 +653,6 @@ test('成长档案排版（2026-12-03）：训练打卡格子写「N 次 · 本�
   const xml = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/growth/growth.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/growth/growth.wxss'), 'utf8');
   assert.ok(/class="tl-u">次 · 本月</.test(xml) && !/本月次数/.test(xml));
-  assert.ok(/class="bar-r">\{\{item\.played \? item\.rate \+ '%' : ''\}\}</.test(xml) && /\.bar-r \{ height: 32rpx;/.test(css));
+  assert.ok(/class="bar-r">\{\{item\.decided \? item\.rate \+ '%' : ''\}\}</.test(xml) && /\.bar-r \{ height: 32rpx;/.test(css));
   assert.ok(!/ · \{\{s\.\w+\.played \?/.test(xml) && !/: '—'\}\}<\/view><\/view>/.test(xml), '单打 / 双打 / 练习赛 / 正式比赛 0 场时不写「· —」');
 });

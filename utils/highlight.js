@@ -48,7 +48,7 @@ function matchTags(matches, ratings) {
     if (ended >= STOP_MIN) tags.push({ k: 'stop', t: `终结 ${ended} 连胜`, cls: '' });
     if ((m.sets || []).some(hasTb)) {
       const onlyMtb = (m.sets || []).some(hasMtb) && !(m.sets || []).some(hasNormalTb);
-      tags.push({ k: 'tb', t: onlyMtb ? '抢十' : '抢七', cls: '' });
+      tags.push({ k: 'tb', t: onlyMtb && m.mtbTo !== 7 ? '抢十' : '抢七', cls: '' }); // 决胜盘抢七（mtbTo: 7）也叫抢七
     }
     if (bagelBy(m, w)) tags.push({ k: 'bagel', t: '送蛋', cls: '' });
     keys(w).forEach((k) => { streak[k] = (streak[k] || 0) + 1; });

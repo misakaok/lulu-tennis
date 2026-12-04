@@ -7,7 +7,8 @@ const fromRecord = (s) => ({
 });
 
 // 局分录入：每盘 +/−，3:3（6 局制 6:6、8 局制 8:8）时多出两个抢七小分格子；mtb && bestOf === 3 时第三盘只填抢十小分
-// 每次修改都会触发 change 事件，detail 是 rules.checkMatch 的结果
+//   （成长档案可以把决胜盘改成抢七 mtbTo: 7，mtbBy2 要领先 2 分）
+// 每次修改都会触发 change 事件，detail 是 rules.checkMatch 的结果，另带 raw（填的原样，成长档案按它算没打完的比分）
 Component({
   options: { addGlobalClass: true },
   properties: {
@@ -15,11 +16,13 @@ Component({
     noAd: { type: Boolean, value: true },
     bestOf: { type: Number, value: 3 },
     mtb: { type: Boolean, value: false },
+    mtbTo: { type: Number, value: 10 },
+    mtbBy2: { type: Boolean, value: false },
     aLabel: { type: String, value: 'A 方' },
     bLabel: { type: String, value: 'B 方' },
     init: { type: Array, value: [] }, // 修改已有比分时传入原来的局分
   },
-  data: { setsView: [], canAddSet: false, addSetText: '', tbLabel: '', tbHint: '', mtbHint: '' },
+  data: { setsView: [], canAddSet: false, addSetText: '', tbLabel: '', tbHint: '', mtbHint: '', mtbTitle: '决胜盘抢十' },
 
   lifetimes: {
     attached() {
@@ -29,7 +32,7 @@ Component({
   },
 
   observers: {
-    'setGames, noAd, mtb'() {
+    'setGames, noAd, mtb, mtbTo, mtbBy2'() {
       if (!this.sets) return;
       const cfg = this.cfg(), max = R.maxGames(cfg);
       this.sets.forEach((s, i) => {
@@ -53,7 +56,12 @@ Component({
   },
 
   methods: {
-    cfg() { return { setGames: this.data.setGames, noAd: this.data.noAd, mtb: !!this.data.mtb }; },
+    cfg() {
+      const c = { setGames: this.data.setGames, noAd: this.data.noAd, mtb: !!this.data.mtb };
+      if (c.mtb && this.data.mtbTo === R.TB_TO) c.mtbTo = R.TB_TO;
+      if (c.mtb && this.data.mtbBy2) c.mtbBy2 = true;
+      return c;
+    },
 
     reset() { this.sets = [emptySet()]; this.refresh(); },
 
@@ -62,6 +70,7 @@ Component({
       const cfg = this.cfg();
       const res = R.checkMatch(this.sets, this.data.bestOf, cfg);
       const T = R.tbAt(cfg);
+      const mtbTo = cfg.mtbTo || R.MTB_TO, mtbName = mtbTo === R.TB_TO ? '抢七' : '抢十';
       this.setData({
         setsView: this.sets.map((s, i) => {
           const isMtb = !!(cfg.mtb && this.data.bestOf === 3 && i === 2);
@@ -73,12 +82,13 @@ Component({
           };
         }),
         canAddSet: this.data.bestOf === 3 && this.sets.length < 3 && !!res.undecided,
-        addSetText: this.data.bestOf === 3 && this.sets.length === 2 && cfg.mtb ? '＋ 添加决胜盘抢十' : `＋ 添加第 ${this.sets.length + 1} 盘`,
+        addSetText: this.data.bestOf === 3 && this.sets.length === 2 && cfg.mtb ? '＋ 添加决胜盘' + mtbName : `＋ 添加第 ${this.sets.length + 1} 盘`,
+        mtbTitle: '决胜盘' + mtbName,
         tbLabel: `${T}:${T} 抢七小分`,
         tbHint: cfg.noAd ? `先到 ${R.TB_TO} 分，净胜 1 分即赢` : `先到 ${R.TB_TO} 分且领先 2 分`,
-        mtbHint: cfg.noAd ? `先到 ${R.MTB_TO} 分即赢` : `先到 ${R.MTB_TO} 分且领先 2 分`,
+        mtbHint: cfg.noAd && !cfg.mtbBy2 ? `先到 ${mtbTo} 分即赢` : `先到 ${mtbTo} 分且领先 2 分`,
       });
-      this.triggerEvent('change', res);
+      this.triggerEvent('change', Object.assign({}, res, { raw: this.sets.map((x) => Object.assign({}, x)) }));
     },
 
     step(e) {

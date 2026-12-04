@@ -107,7 +107,7 @@ function toView(m, deltas, gOf, tagsOf) {
     typeText: m.type === 'double' ? '双打' : '单打',
     formatText: (m.bestOf === 1 ? '一盘' : '三盘两胜') + ` · ${m.setGames || 4}局制`
       + (m.noAd === false ? ' · 占先' : ' · 金球')
-      + (m.mtb === true && m.bestOf === 3 ? ' · 决胜盘抢十' : ''),
+      + (m.mtb === true && m.bestOf === 3 ? (m.mtbTo === 7 ? ' · 决胜盘抢七' : ' · 决胜盘抢十') : ''),
     winner: m.winner,
     a: side('a'),
     b: side('b'),

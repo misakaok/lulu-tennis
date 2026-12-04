@@ -5,6 +5,8 @@
 //   noAd: true  → 金球制：抢七先到 7 分、净胜 1 分即赢（7:6 结束）；抢十先到 10 分即赢（10:9 结束）
 //   noAd: false → 占先制：抢七先到 7 分且领先 2 分（可以 8:6、9:7…）；抢十先到 10 分且领先 2 分
 //   mtb: true   → 决胜盘抢十（只在三盘两胜且非 8 局时有效）：第三盘存成 { a: 1, b: 0, tbA, tbB, mtb: true }
+//     mtbTo: 7   → 决胜盘改成抢七（只有成长档案用，2026-12-04）；mtbBy2: true → 决胜盘不论金球 / 占先都要领先 2 分（成长档案用）
+//     两个都不带时和原来一样：抢十，金球先到 10 分即赢、占先要领先 2 分
 const TB_TO = 7;
 const MTB_TO = 10;
 
@@ -12,6 +14,9 @@ const tbAt = (cfg) => (cfg.setGames === 4 ? 3 : cfg.setGames);
 const maxGames = (cfg) => (tbAt(cfg) === cfg.setGames ? cfg.setGames + 1 : cfg.setGames);
 const isInt = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 const isMtbSet = (s) => !!(s && s.mtb === true);
+const mtbToOf = (cfg) => (cfg && cfg.mtbTo === TB_TO ? TB_TO : MTB_TO);
+const mtbLabel = (cfg) => (mtbToOf(cfg) === MTB_TO ? '抢十' : '抢七');
+const mtbCfg = (cfg) => (cfg && cfg.mtbBy2 === true ? Object.assign({}, cfg, { noAd: false, by2Rule: true }) : cfg); // 决胜盘的金球 / 占先
 const tbInt = (v) => (typeof v === 'number'
   ? (Number.isInteger(v) && v >= 0 ? v : NaN)
   : (typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v.trim()) : NaN));
@@ -27,7 +32,7 @@ function normCfg(cfg) {
 
 function rulesText(cfg) {
   const T = tbAt(cfg);
-  return `每盘 ${cfg.setGames} 局 · ${T}:${T} 抢七 · ${cfg.noAd ? '金球' : '占先'}` + (cfg.mtb ? ' · 决胜盘抢十' : '');
+  return `每盘 ${cfg.setGames} 局 · ${T}:${T} 抢七 · ${cfg.noAd ? '金球' : '占先'}` + (cfg.mtb ? ' · 决胜盘' + mtbLabel(cfg) : '');
 }
 
 // 这一盘是否要填抢七小分：局分 3:3（6 局制 6:6、8 局制 8:8），或者已经填成 4:3 / 7:6 / 9:8
@@ -46,7 +51,7 @@ function checkTb(tw, tl, cfg, to) {
   if (cfg.noAd) {
     if (tw !== goal) return `金球制${label}到 ${goal} 分就结束（最多 ${goal}:${goal - 1}）`;
   } else {
-    if (tw - tl < 2) return `占先制${label}需要领先 2 分`;
+    if (tw - tl < 2) return `${cfg.by2Rule ? '' : '占先制'}${label}需要领先 2 分`;
     if (tw > goal && tw - tl !== 2) return `${label}超过 ${goal} 分时，比分应只差 2 分`;
   }
   return '';
@@ -57,12 +62,13 @@ function checkSet(s, cfg, forceMtb) {
   const { a, b } = s;
   const mtb = forceMtb === true || (forceMtb !== false && isMtbSet(s));
   if (mtb) {
-    if (a > 1 || b > 1 || (a === 1 && b === 1)) return { ok: false, msg: '决胜盘为抢十，请填写抢十小分' };
-    if (!isInt(s.tbA) || !isInt(s.tbB)) return { ok: false, msg: '请填写抢十小分' };
+    const L = mtbLabel(cfg);
+    if (a > 1 || b > 1 || (a === 1 && b === 1)) return { ok: false, msg: `决胜盘为${L}，请填写${L}小分` };
+    if (!isInt(s.tbA) || !isInt(s.tbB)) return { ok: false, msg: `请填写${L}小分` };
     const w = s.tbA > s.tbB ? 'a' : 'b';
     const tw = w === 'a' ? s.tbA : s.tbB, tl = w === 'a' ? s.tbB : s.tbA;
-    if (a !== b && ((a > b ? 'a' : 'b') !== w)) return { ok: false, msg: '抢十小分应由赢下这一盘的一方领先' };
-    const err = checkTb(tw, tl, cfg, MTB_TO);
+    if (a !== b && ((a > b ? 'a' : 'b') !== w)) return { ok: false, msg: `${L}小分应由赢下这一盘的一方领先` };
+    const err = checkTb(tw, tl, mtbCfg(cfg), mtbToOf(cfg));
     if (err) return { ok: false, msg: err };
     return { ok: true, winner: w, tb: true, mtb: true };
   }

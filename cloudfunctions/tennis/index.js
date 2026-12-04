@@ -1399,7 +1399,8 @@ async function ruleOfMatch(m) {
   if (m.drawId && m.drawKey) { const d = await getDoc('draws', m.drawId); if (d) { d._id = m.drawId; return E.ruleFor(d, m.drawKey); } }
   const bestOf = m.bestOf === 3 ? 3 : 1;
   const setGames = m.setGames === 6 ? 6 : m.setGames === 8 ? 8 : 4;
-  return { setGames, noAd: m.noAd !== false, bestOf, mtb: m.mtb === true && bestOf === 3 && setGames !== 8 };
+  const mtb = m.mtb === true && bestOf === 3 && setGames !== 8;
+  return Object.assign({ setGames, noAd: m.noAd !== false, bestOf, mtb }, mtb && m.mtbTo === RULES.TB_TO ? { mtbTo: RULES.TB_TO } : {});
 }
 
 /* ---------- 活动录分 ---------- */
@@ -2410,15 +2411,20 @@ function cleanDailyMatch(data, uid) {
   if (data.setGames !== undefined && data.setGames !== 4 && data.setGames !== 6 && data.setGames !== 8) deny('规则不对');
   if (data.noAd !== undefined && typeof data.noAd !== 'boolean') deny('规则不对');
   if (data.mtb !== undefined && typeof data.mtb !== 'boolean') deny('规则不对');
+  // 决胜盘抢七（2026-12-04）：mtbTo 只能是 7（抢七）或不带 / 10（抢十），7 要和 mtb 一起
+  if (data.mtbTo !== undefined && data.mtbTo !== RULES.TB_TO && data.mtbTo !== RULES.MTB_TO) deny('规则不对');
+  if (data.mtbTo === RULES.TB_TO && data.mtb !== true) deny('规则不对');
   const bestOf = data.bestOf === 3 ? 3 : 1;
   const setGames = data.setGames === 6 ? 6 : data.setGames === 8 ? 8 : 4;
   const mtb = data.mtb === true;
   if (setGames === 8 && bestOf === 3) deny('规则不对');
   if (mtb && (bestOf !== 3 || setGames === 8)) deny('规则不对');
   const rule = { bestOf, setGames, noAd: data.noAd !== false, mtb }; // 和 ruleOfMatch 的默认值一致
+  if (mtb && data.mtbTo === RULES.TB_TO) rule.mtbTo = RULES.TB_TO;
   const res = checkedScore(data.sets, rule);
   const doc = { date, type, bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd, a: A.names, b: B.names, aIds: A.ids, bIds: B.ids, sets: res.sets, winner: res.winner, setsWon: res.won };
   if (mtb) doc.mtb = true;
+  if (rule.mtbTo) doc.mtbTo = rule.mtbTo;
   return doc;
 }
 
@@ -2430,6 +2436,8 @@ const GROWTH = 'growth_matches';
 const growthView = (d) => ({
   id: d._id, date: d.date, type: d.type, kind: d.kind, setGames: d.setGames, noAd: d.noAd, bestOf: d.bestOf,
   ...(d.points11 === true ? { points11: true } : {}),
+  ...(G.RACE_TO.indexOf(d.race) >= 0 ? { race: d.race } : {}), ...(d.by2 === true ? { by2: true } : {}),
+  ...(G.DECIDERS[d.decider] ? { decider: d.decider } : {}), ...(G.FINISHES[d.finish] ? { finish: d.finish } : {}),
   sets: d.sets || [], result: d.result, tags: d.tags || [], createdAt: tsOf(d),
 });
 async function ownGrowth(id, uid) {
@@ -2445,8 +2453,10 @@ async function growthSave({ id, record }, uid) {
   if (!c.ok) deny(c.msg);
   if (id) {
     await ownGrowth(id, uid);
-    await db.collection(GROWTH).doc(id).update({ data: Object.assign({}, c.rec, {
-      points11: c.rec.points11 === true ? true : _.remove(),
+    // 改记时，这次没有的计分标记从旧记录上清掉
+    const opt = {};
+    ['points11', 'race', 'by2', 'decider', 'finish'].forEach((k) => { opt[k] = c.rec[k] === undefined ? _.remove() : c.rec[k]; });
+    await db.collection(GROWTH).doc(id).update({ data: Object.assign({}, c.rec, opt, {
       updatedAt: db.serverDate(),
     }) });
     return { id };

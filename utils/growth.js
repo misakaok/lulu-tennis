@@ -18,15 +18,117 @@ const validDate = (s) => {
   return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };
 
-function checkPoints11(sets) {
-  const score = Array.isArray(sets) && sets.length === 1 ? sets[0] : null;
-  if (!score || ![score.a, score.b].every((n) => Number.isSafeInteger(n) && n >= 0)) {
-    return { ok: false, msg: '请填写双方分数' };
+/* ---------- 计分方式、决胜盘、比赛状态（2026-12-04 用户要求扩充） ----------
+ * 计分方式：按局，或抢 7 / 10 / 11 分（只打一局抢分，只填双方分数；和原来的抢11分一样只用于练习赛）。
+ *   抢分两种获胜条件：先到目标分即赢（胜方正好是目标分），或达到目标分且领先 2 分（by2）。
+ *   存成 race: 7 | 10 | 11、by2: true；旧记录的 points11: true 就是抢 11 分、先到即赢（新存的抢11分先到即赢也照样带上，旧版小程序认得）。
+ * 决胜盘（只在按局、三盘两胜时有）：正常打盘 / 抢 7 决胜 / 抢 10 决胜。抢分决胜一律要领先 2 分；1:1 后第三盘只填小分，
+ *   存法和正式战绩的决胜盘抢十一样（{ a: 1, b: 0, tbA, tbB, mtb: true }），记录上带 decider: 'tb7' | 'tb10'。
+ * 比赛状态：正常完赛（由比分和规则判断）/ 未打完 / 我方退赛 / 对方退赛。后三种保存打到哪儿算哪儿的实际比分（不能已经打完），
+ *   存 finish；未打完的 result 是 'unfinished'：算进总场次，不算胜负和胜率；退赛按退赛方定胜负。 */
+const RACE_TO = [7, 10, 11];
+const DECIDERS = { set: '正常打盘', tb7: '抢7决胜', tb10: '抢10决胜' };
+const FINISHES = { normal: '正常完赛', unfinished: '未打完', retiredMe: '我方退赛', retiredOpp: '对方退赛' };
+const isN = (n) => Number.isSafeInteger(n) && n >= 0;
+
+// 一局抢分（先到 to 分；by2 要领先 2 分）打到这个比分：'done' 分出胜负 / 'going' 还在打 / 'bad' 打不出这个比分
+function raceState(x, y, to, by2) {
+  const hi = Math.max(x, y), lo = Math.min(x, y);
+  if (!by2) return hi === to && lo < to ? 'done' : hi < to ? 'going' : 'bad';
+  if (hi >= to && hi - lo >= 2) return hi === to || hi - lo === 2 ? 'done' : 'bad';
+  return hi < to || (hi - lo <= 1 && lo >= to - 1) ? 'going' : 'bad';
+}
+const raceRule = (to, by2) => `抢${to}分：先到 ${to} 分${by2 ? '并领先 2 分' : ''}的一方获胜`;
+// 这条记录的抢分规则；按局是 null
+function raceOf(x) {
+  if (x && RACE_TO.indexOf(x.race) >= 0) return { to: x.race, by2: x.by2 === true };
+  return x && x.points11 === true ? { to: 11, by2: false } : null;
+}
+
+// 抢分比分。partial：没打完 / 退赛，比分要还在进行中
+function checkRace(sets, to, by2, partial) {
+  const s = Array.isArray(sets) && sets.length === 1 ? sets[0] : null;
+  if (!s || !isN(s.a) || !isN(s.b)) return { ok: false, msg: '请填写双方分数' };
+  const st = raceState(s.a, s.b, to, by2);
+  const out = [{ a: s.a, b: s.b }];
+  if (st === 'bad') return { ok: false, msg: `${raceRule(to, by2)}，${s.a}:${s.b} 不是有效比分` };
+  if (partial) return st === 'done' ? { ok: false, done: true, msg: DONE_MSG } : { ok: true, sets: out };
+  if (st === 'going') return { ok: false, going: true, msg: raceRule(to, by2) };
+  return { ok: true, winner: s.a > s.b ? 'a' : 'b', sets: out };
+}
+// 旧接口：抢11分、先到即赢
+const checkPoints11 = (sets) => checkRace(sets, 11, false, false);
+
+const DONE_MSG = '比分已经打完了，请选「正常完赛」';
+const tbVal = (v) => (v === '' || v === undefined || v === null ? null
+  : typeof v === 'number' ? v : (/^\d+$/.test(String(v).trim()) ? Number(String(v).trim()) : NaN));
+// 打到一半的一盘（只能是最后一盘）：局分还到不了这一盘结束；抢七 / 决胜抢分的小分可以填到一半。打不出这个比分返回 null
+function partialSet(s, cfg, isMtb) {
+  const ta = tbVal(s.tbA), tb = tbVal(s.tbB);
+  if ([ta, tb].some((v) => v !== null && !isN(v))) return null;
+  if (isMtb) {
+    const x = ta || 0, y = tb || 0;
+    return raceState(x, y, cfg.mtbTo || R.MTB_TO, cfg.mtbBy2 === true || !cfg.noAd) === 'going' ? { a: 0, b: 0, tbA: x, tbB: y, mtb: true } : null;
   }
-  const { a, b } = score;
-  // 抢11分（2026-11-24 用户要求）：先到 11 分直接赢，不用领先 2 分，所以胜方正好 11 分、负方 0～10 分
-  if (Math.max(a, b) !== 11 || a === b) return { ok: false, msg: '抢11分：先到 11 分的一方获胜，胜方 11 分、负方 0～10 分' };
-  return { ok: true, winner: a > b ? 'a' : 'b', sets: [{ a, b }] };
+  const { a, b } = s, N = cfg.setGames, T = R.tbAt(cfg), hi = Math.max(a, b), lo = Math.min(a, b);
+  if (a === T && b === T) { // 抢七打到一半
+    if (ta === null && tb === null) return { a, b };
+    const x = ta || 0, y = tb || 0;
+    return raceState(x, y, R.TB_TO, !cfg.noAd) === 'going' ? { a, b, tbA: x, tbB: y } : null;
+  }
+  return hi < N || (T === N && hi === N && lo === N - 1) ? { a, b } : null;
+}
+// 按局、没打完的整场：前面的盘都打完了，最后一盘可以打到一半，整场还没分出胜负
+function checkGamesPartial(raw, bestOf, cfg) {
+  if (!Array.isArray(raw) || !raw.length || raw.length > bestOf) return { ok: false, msg: '请填写比分' };
+  const need = Math.floor(bestOf / 2) + 1, won = { a: 0, b: 0 }, sets = [];
+  for (let i = 0; i < raw.length; i++) {
+    if (won.a === need || won.b === need) return { ok: false, msg: `比赛在第 ${i} 盘已经结束，请删除多余的盘` };
+    const isMtb = !!(cfg.mtb && bestOf === 3 && i === 2);
+    const pre = raw.length > 1 ? `第 ${i + 1} 盘：` : '';
+    const c = R.cleanSet(raw[i], cfg, isMtb);
+    const r = R.checkSet(c, cfg, isMtb);
+    if (r.ok) { won[r.winner]++; sets.push(c); continue; }
+    if (i < raw.length - 1) return { ok: false, msg: pre + r.msg };
+    const p = partialSet(raw[i], cfg, isMtb);
+    if (!p) return { ok: false, msg: pre + '比分不对' };
+    sets.push(p);
+  }
+  if (won.a === need || won.b === need) return { ok: false, done: true, msg: DONE_MSG };
+  return { ok: true, sets, won };
+}
+const hasScore = (sets) => (sets || []).some((s) => s.a || s.b || s.tbA || s.tbB);
+
+/**
+ * 只算比分（编辑页实时提示和保存前的校验共用）：x 里有 race / by2 / setGames / noAd / bestOf / decider / finish / sets。
+ * 返回 { ok, msg, result: 'win' | 'lose' | 'unfinished', sets, won?, race, bestOf, decider, cfg, finish }
+ */
+function scoreOf(x) {
+  const finish = x.finish === undefined || x.finish === null ? 'normal' : x.finish;
+  if (!FINISHES[finish]) return { ok: false, msg: '请选择比赛状态' };
+  if (x.race !== undefined && x.race !== null && x.race !== 0 && RACE_TO.indexOf(x.race) < 0) return { ok: false, msg: '计分方式不对' };
+  if (x.setGames === 8 || x.mtb === true) return { ok: false, msg: '规则不对' };
+  if (x.decider !== undefined && x.decider !== null && !DECIDERS[x.decider]) return { ok: false, msg: '决胜盘规则不对' };
+  const race = raceOf(x);
+  const bestOf = race || x.bestOf === 1 ? 1 : 3;
+  const decider = !race && bestOf === 3 && (x.decider === 'tb7' || x.decider === 'tb10') ? x.decider : '';
+  const cfg = Object.assign(R.normCfg({ setGames: x.setGames, noAd: x.noAd }), decider ? { mtb: true, mtbTo: decider === 'tb7' ? 7 : 10, mtbBy2: true } : {});
+  const partial = finish !== 'normal';
+  let res;
+  if (race) res = checkRace(x.sets, race.to, race.by2, partial);
+  else {
+    if (!Array.isArray(x.sets) || !x.sets.length || x.sets.length > 3) return { ok: false, msg: '请填写比分' };
+    const max = R.maxGames(cfg);
+    if (x.sets.some((s) => !s || ![s.a, s.b].every((n) => Number.isInteger(n) && n >= 0 && n <= max))) return { ok: false, msg: '比分不对' };
+    res = partial ? checkGamesPartial(x.sets, bestOf, cfg) : R.checkMatch(x.sets, bestOf, cfg);
+    // 选了正常完赛、比分却还在打：提示选未打完或退赛
+    if (!res.ok && !partial && hasScore(x.sets) && checkGamesPartial(x.sets, bestOf, cfg).ok) res = { ok: false, msg: `${res.msg}；没打完请选「未打完」或退赛` };
+  }
+  if (race && !res.ok && res.going) res = { ok: false, msg: `${raceRule(race.to, race.by2)}；没打完请选「未打完」或退赛` };
+  if (!res.ok) return { ok: false, msg: res.msg };
+  if (finish === 'unfinished' && !hasScore(res.sets)) return { ok: false, msg: '请填写打到哪儿的比分' };
+  const result = finish === 'unfinished' ? 'unfinished' : finish === 'retiredMe' ? 'lose' : finish === 'retiredOpp' ? 'win' : res.winner === 'a' ? 'win' : 'lose';
+  return { ok: true, result, sets: res.sets, won: res.won, race, bestOf, decider, cfg, finish };
 }
 
 /**
@@ -40,37 +142,32 @@ function clean(input, today) {
   if (today && x.date > today) return { ok: false, msg: '比赛日期不能晚于今天' };
   if (!TYPES[x.type]) return { ok: false, msg: '请选择单打或双打' };
   if (!KINDS[x.kind]) return { ok: false, msg: '请选择练习赛或正式比赛' };
-  if (x.setGames === 8 || x.mtb === true) return { ok: false, msg: '规则不对' };
-  const cfg = R.normCfg(x);
-  const points11 = x.points11 === true;
-  if (points11 && x.kind !== 'practice') return { ok: false, msg: '抢11分只用于练习赛' };
-  const bestOf = points11 || x.bestOf === 1 ? 1 : 3;
-  let res;
-  if (points11) {
-    res = checkPoints11(x.sets);
-  } else {
-    if (!Array.isArray(x.sets) || !x.sets.length || x.sets.length > 3) return { ok: false, msg: '请填写比分' };
-    const max = R.maxGames(cfg);
-    if (x.sets.some((s) => !s || ![s.a, s.b].every((n) => Number.isInteger(n) && n >= 0 && n <= max))) {
-      return { ok: false, msg: '比分不对' };
-    }
-    res = R.checkMatch(x.sets, bestOf, cfg);
-  }
-  if (!res.ok) return { ok: false, msg: res.msg };
+  if (raceOf(x) && x.kind !== 'practice') return { ok: false, msg: '抢分只用于练习赛' };
+  const sc = scoreOf(x);
+  if (!sc.ok) return { ok: false, msg: sc.msg };
   const tags = Array.isArray(x.tags) ? x.tags : [];
   if (tags.some((t) => NOTE_TAGS.indexOf(t) < 0)) return { ok: false, msg: '备注只能从选项里选' };
   const uniq = NOTE_TAGS.filter((t) => tags.indexOf(t) >= 0); // 去重，并按固定顺序存
   if (uniq.length > MAX_TAGS) return { ok: false, msg: `备注最多选 ${MAX_TAGS} 个` };
+  const r = sc.race;
   return {
     ok: true,
     rec: {
       date: x.date, type: x.type, kind: x.kind,
-      setGames: cfg.setGames, noAd: cfg.noAd, bestOf,
-      ...(points11 ? { points11: true } : {}),
-      sets: res.sets, result: res.winner === 'a' ? 'win' : 'lose', tags: uniq,
+      setGames: sc.cfg.setGames, noAd: sc.cfg.noAd, bestOf: sc.bestOf,
+      ...(r ? { race: r.to } : {}), ...(r && r.by2 ? { by2: true } : {}), ...(r && r.to === 11 && !r.by2 ? { points11: true } : {}),
+      ...(sc.decider ? { decider: sc.decider } : {}),
+      sets: sc.sets, result: sc.result, ...(sc.finish !== 'normal' ? { finish: sc.finish } : {}), tags: uniq,
     },
   };
 }
+// 列表上的计分方式：「抢11分」「抢7分 · 领先2分」「抢10决胜」；按局一盘 / 三盘两胜不写
+function modeText(rec) {
+  const r = raceOf(rec);
+  if (r) return `抢${r.to}分` + (r.by2 ? ' · 领先2分' : '');
+  return rec && DECIDERS[rec.decider] && rec.decider !== 'set' ? DECIDERS[rec.decider] : '';
+}
+const finishText = (rec) => (rec && rec.finish && rec.finish !== 'normal' ? FINISHES[rec.finish] || '' : '');
 
 const pct = (win, played) => (played ? Math.round((win / played) * 100) : 0);
 const ymOf = (date) => String(date || '').slice(0, 7);
@@ -86,31 +183,38 @@ function lastMonths(today, n) {
 }
 const byDate = (x, y) => String(y.date).localeCompare(String(x.date)) || (y.createdAt || 0) - (x.createdAt || 0);
 
-// 比分文字（我在前，写法和球员主页的战绩一样）：「4-2 4-3(7-5)」
+// 比分文字（我在前，写法和球员主页的战绩一样）：「4-2 4-3(7-5)」；决胜盘抢分只写小分「[10-8]」
+const hasTb = (s) => typeof s.tbA === 'number' && typeof s.tbB === 'number';
 function scoreText(rec) {
-  return (rec.sets || []).map((s) => `${s.a}-${s.b}` + (typeof s.tbA === 'number' && typeof s.tbB === 'number' ? `(${s.tbA}-${s.tbB})` : '')).join(' ');
+  return (rec.sets || []).map((s) => (s.mtb === true ? (hasTb(s) ? `[${s.tbA}-${s.tbB}]` : '[0-0]')
+    : `${s.a}-${s.b}` + (hasTb(s) ? `(${s.tbA}-${s.tbB})` : ''))).join(' ');
 }
 
 /**
  * 私人记录的统计（全部由记录实时计算，删改后马上跟着变）。records 是本人的全部私人记录
  */
+// 未打完的（result: 'unfinished'）算进场次（played），不算胜负：胜率 = 胜 / (胜 + 负)，decided 是分出胜负的场数；连胜、最近几场也跳过
 function summary(records, today) {
   const list = (records || []).slice().sort(byDate);
-  const tally = (rows) => { const win = rows.filter((r) => r.result === 'win').length; return { played: rows.length, win, lose: rows.length - win, rate: pct(win, rows.length) }; };
+  const tally = (rows) => {
+    const win = rows.filter((r) => r.result === 'win').length, lose = rows.filter((r) => r.result === 'lose').length;
+    return { played: rows.length, win, lose, unfinished: rows.length - win - lose, decided: win + lose, rate: pct(win, win + lose) };
+  };
+  const decided = list.filter((r) => r.result === 'win' || r.result === 'lose');
   const all = tally(list);
   const months = lastMonths(today, 6);
   const thisYm = months[5], lastYm = months[4];
   const inMonth = (ym) => list.filter((r) => ymOf(r.date) === ym);
   // 当前连胜 / 连败（从最近一场往回数）、最长连胜（按时间顺序）
   let cur = 0, curWin = null;
-  for (const r of list) {
+  for (const r of decided) {
     const w = r.result === 'win';
     if (curWin === null) curWin = w;
     if (w !== curWin) break;
     cur++;
   }
   let best = 0, run = 0;
-  list.slice().reverse().forEach((r) => { run = r.result === 'win' ? run + 1 : 0; if (run > best) best = run; });
+  decided.slice().reverse().forEach((r) => { run = r.result === 'win' ? run + 1 : 0; if (run > best) best = run; });
   const trend = months.map((ym) => Object.assign({ ym, label: Number(ym.slice(5)) + '月' }, tally(inMonth(ym))));
   const peak = Math.max(1, ...trend.map((t) => t.played));
   trend.forEach((t) => { t.h = Math.round((t.played / peak) * 100); });
@@ -121,7 +225,7 @@ function summary(records, today) {
     formal: tally(list.filter((r) => r.kind === 'formal')),
     thisMonth: tally(inMonth(thisYm)), lastMonth: tally(inMonth(lastYm)),
     streak: { n: cur, win: !!curWin }, bestStreak: best,
-    recent: list.slice(0, 10).map((r) => (r.result === 'win' ? 'W' : 'L')),
+    recent: decided.slice(0, 10).map((r) => (r.result === 'win' ? 'W' : 'L')),
     trend,
   });
 }
@@ -200,5 +304,6 @@ function cleanGoals(year, input, today) {
 }
 
 module.exports = { TYPES, KINDS, NOTE_TAGS, MAX_TAGS, MAX_RECORDS, clean, checkPoints11, summary, scoreText, lastMonths, validDate,
+  RACE_TO, DECIDERS, FINISHES, raceOf, raceState, checkRace, scoreOf, modeText, finishText,
   MAX_COURT_VISITS, NEAR_M, distM, cleanCourt,
   DRILLS, DURATIONS, RATINGS, WEAK_TAGS, GOAL_MATCH_OPTS, GOAL_HOUR_OPTS, GOAL_LEVEL_OPTS, MAX_TRAINING, cleanTraining, cleanGoals };

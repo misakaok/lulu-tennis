@@ -49,7 +49,7 @@ function boardOf(m, players) {
   return {
     _id: m._id, date: m.date, winner: m.winner, drawId: m.drawId || '',
     event, dupDate: !!(ymd && event.indexOf(`${+ymd[1]}月${+ymd[2]}日`) >= 0),
-    format: E.formatText(E.cfgOf(m)),
+    format: E.formatText(E.cfgOf(m)), mtbLbl: E.mtbText(E.cfgOf(m)),
     a: side('a'), b: side('b'),
     sets, typeText: m.type === 'double' ? '双打' : '单打',
     bigA: big[0], bigB: big[1], bigLbl, showSets: sets.length > 1 || hasTb,

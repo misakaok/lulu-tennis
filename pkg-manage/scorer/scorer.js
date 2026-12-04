@@ -73,7 +73,8 @@ Page({
     const { k, v } = e.currentTarget.dataset;
     const cfg = Object.assign({}, this.data.cfg);
     if (k === 'bestOf' && Number(v) === 3 && cfg.setGames === 8) return;
-    if (k === 'noAd' || k === 'mtb') cfg[k] = v === '1';
+    if (k === 'noAd') cfg.noAd = v === '1';
+    else if (k === 'mtb') { cfg.mtb = v !== '0'; cfg.mtbTo = v === '7' ? 7 : undefined; } // 决胜盘：'0' 打满第三盘 / '7' 抢七 / '10'（旧的 '1'）抢十
     else if (k === 'deuce') cfg.deuce = v === 'ad' ? 'ad' : 'gold';
     else cfg[k] = Number(v);
     if (k === 'setGames' && cfg.setGames === 8) { cfg.bestOf = 1; cfg.mtb = false; }

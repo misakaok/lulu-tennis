@@ -6,6 +6,7 @@
 //   局内平分 deuce（只存本机草稿，不进录分数据）：'gold' 金球 40:40 一分定局 / 'ad' 占先 40:40 后净胜 2 分
 //   抢七 / 抢十 noAd：true 先到 7/10 分即赢；false 先到 7/10 分且净胜 2 分
 //   决胜盘抢十 mtb（只在三盘两胜且非 8 局时有效）：1:1 后第三盘直接抢 10 分，存成 { a: 1, b: 0, tbA, tbB, mtb: true }
+//     mtbTo: 7 → 决胜盘改成抢七（2026-12-04，日常比赛也认），金球 / 占先照抢七那一项
 // 完赛结果是原有的 { a, b, tbA?, tbB?, mtb? } 结构，必须通过 rules.checkMatch，才能带到日常录分页（pages/add）。
 // 本机草稿只有规则和得分顺序，不含球员姓名、用户 ID 等个人资料；退出成员身份时 utils/member.js 的 clearProtected 会清掉。
 // 活动场次（从 pages/score 打开）：草稿多带一个 ev = { drawId, key }（只是活动和场次的编号，不是个人资料），规则用这一场的规则，
@@ -29,8 +30,11 @@ function cfgOf(raw) {
   const bestOf = c.setGames === 8 ? 1 : (raw && Number(raw.bestOf) === 3 ? 3 : 1);
   const deuce = raw && (raw.deuce === 'gold' || raw.deuce === 'ad') ? raw.deuce : (c.noAd ? 'gold' : 'ad');
   const mtb = bestOf === 3 && c.setGames !== 8 && !!(raw && raw.mtb === true);
-  return { setGames: c.setGames, noAd: c.noAd, deuce, bestOf, mtb };
+  return Object.assign({ setGames: c.setGames, noAd: c.noAd, deuce, bestOf, mtb }, mtb && raw.mtbTo === R.TB_TO ? { mtbTo: R.TB_TO } : {});
 }
+// 决胜盘抢到几分、叫什么
+const mtbTo = (cfg) => (cfg && cfg.mtbTo === R.TB_TO ? R.TB_TO : R.MTB_TO);
+const mtbName = (cfg) => (mtbTo(cfg) === R.TB_TO ? '抢七' : '抢十');
 const need = (cfg) => Math.floor(cfg.bestOf / 2) + 1;
 const other = (s) => (s === 'a' ? 'b' : 'a');
 
@@ -63,7 +67,7 @@ function replay(rawCfg, points) {
     let set = null;
     const curMtb = st.mtb;
     if (st.tb) {
-      if (!tbWinner(st.pts, cfg, curMtb ? R.MTB_TO : R.TB_TO)) continue;
+      if (!tbWinner(st.pts, cfg, curMtb ? mtbTo(cfg) : R.TB_TO)) continue;
       st.totalGames++; // 抢七算一局：首球发球方下一盘先接发（ITF 规则）
       set = curMtb
         ? R.cleanSet({ a: 0, b: 0, tbA: st.pts.a, tbB: st.pts.b }, cfg, true)
@@ -104,7 +108,7 @@ function changeoverOf(st) {
   if (st.done) return { changeEnds: false, changeText: '' };
   if (st.tb) {
     const tp = st.pts.a + st.pts.b;
-    if (tp > 0 && tp % 6 === 0) return { changeEnds: true, changeText: st.mtb ? '抢十每 6 分换边' : '抢七每 6 分换边' };
+    if (tp > 0 && tp % 6 === 0) return { changeEnds: true, changeText: (st.mtb ? mtbName(st.cfg) : '抢七') + '每 6 分换边' };
     if (st.mtb && tp === 0 && st.sets.length > 0) {
       const prev = st.sets[st.sets.length - 1];
       if (((prev.a || 0) + (prev.b || 0)) % 2 === 1) return { changeEnds: true, changeText: '盘间换边' };
@@ -125,7 +129,7 @@ function changeoverOf(st) {
 function callOf(st) {
   const p = st.pts;
   if (st.done) return { a: '', b: '', text: '' };
-  if (st.tb) return { a: String(p.a), b: String(p.b), text: st.mtb ? '抢十' : '抢七' };
+  if (st.tb) return { a: String(p.a), b: String(p.b), text: st.mtb ? mtbName(st.cfg) : '抢七' };
   if (p.a >= 3 && p.b >= 3) {
     if (p.a === p.b) return { a: '40', b: '40', text: st.cfg.deuce === 'gold' ? '金球 · 这一分定局' : '平分' };
     const lead = p.a > p.b ? 'a' : 'b'; // 只会是占先制（金球制到这里局已经结束）
@@ -157,6 +161,7 @@ function resultOf(state) {
   if (!chk.ok) return null;
   const out = { setGames: st.cfg.setGames, noAd: st.cfg.noAd, bestOf: st.cfg.bestOf, sets: chk.sets, winner: chk.winner, won: chk.won };
   if (st.cfg.mtb) out.mtb = true;
+  if (st.cfg.mtbTo) out.mtbTo = st.cfg.mtbTo;
   return out;
 }
 
@@ -193,7 +198,7 @@ function evOf(ev) {
 }
 const sameEv = (state, drawId, key, version) => !!(state && state.ev && state.ev.drawId === drawId && state.ev.key === key &&
   (version === undefined || (state.ev.drawVersion || 0) === version));
-const sameCfg = (x, y) => { const a = cfgOf(x), b = cfgOf(y); return a.setGames === b.setGames && a.noAd === b.noAd && a.bestOf === b.bestOf && a.mtb === b.mtb; };
+const sameCfg = (x, y) => { const a = cfgOf(x), b = cfgOf(y); return a.setGames === b.setGames && a.noAd === b.noAd && a.bestOf === b.bestOf && a.mtb === b.mtb && mtbTo(a) === mtbTo(b); };
 
 function start(cfg, now, ev, serve) {
   const t = now || Date.now();
@@ -260,7 +265,7 @@ function highlightsOf(res, stats) {
   const out = [];
   if (H.comebackBy(m, w)) out.push({ k: 'comeback', t: '逆转 · 先丢一盘', cls: 'lime' });
   const tb = (res.sets || []).filter((s) => s.tbA !== undefined && s.tbB !== undefined);
-  if (tb.length) out.push({ k: 'tb', t: tb.some((s) => s.mtb !== true) ? '抢七' : '抢十', cls: '' });
+  if (tb.length) out.push({ k: 'tb', t: tb.some((s) => s.mtb !== true) || res.mtbTo === R.TB_TO ? '抢七' : '抢十', cls: '' });
   if (H.bagelBy(m, w)) out.push({ k: 'bagel', t: '送蛋', cls: '' });
   const n = res.sets.length;
   if (n === 3) out.push({ k: 'decider', t: `决胜盘 ${setText(res.sets[2])}`, cls: '' });
@@ -319,7 +324,7 @@ function statsOf(rawCfg, points, firstServe, rawTags) {
     let set = null;
     const curMtb = st.mtb;
     if (st.tb) {
-      if (!tbWinner(st.pts, cfg, curMtb ? R.MTB_TO : R.TB_TO)) continue;
+      if (!tbWinner(st.pts, cfg, curMtb ? mtbTo(cfg) : R.TB_TO)) continue;
       st.totalGames++;
       set = curMtb
         ? R.cleanSet({ a: 0, b: 0, tbA: st.pts.a, tbB: st.pts.b }, cfg, true)
@@ -407,9 +412,9 @@ function view(state) {
     cfg.deuce === 'gold' ? '局内金球' : '局内占先',
     cfg.noAd ? '抢七先到 7 分' : '抢七领先 2 分',
     cfg.bestOf === 3 ? '三盘两胜' : '一盘',
-  ].concat(cfg.mtb ? ['决胜盘抢十'] : []).join(' · ');
+  ].concat(cfg.mtb ? ['决胜盘' + mtbName(cfg)] : []).join(' · ');
   const tbText = st.mtb
-    ? `决胜盘抢十 · ${cfg.noAd ? `先到 ${R.MTB_TO} 分` : `先到 ${R.MTB_TO} 分且净胜 2 分`}`
+    ? `决胜盘${mtbName(cfg)} · ${cfg.noAd ? `先到 ${mtbTo(cfg)} 分` : `先到 ${mtbTo(cfg)} 分且净胜 2 分`}`
     : `${R.tbAt(cfg)}:${R.tbAt(cfg)} 抢七 · ${cfg.noAd ? `先到 ${R.TB_TO} 分` : `先到 ${R.TB_TO} 分且净胜 2 分`}`;
   return {
     cfg,
@@ -418,7 +423,7 @@ function view(state) {
     cols,
     setNo: st.sets.length + (st.done ? 0 : 1),
     tb: st.tb,
-    mtb: st.mtb,
+    mtb: st.mtb, mtbName: mtbName(cfg),
     callA: call.a, callB: call.b, callText: call.text,
     serveFirst: state.serve === 'a' || state.serve === 'b' ? state.serve : '',
     server: srv.server,
@@ -447,6 +452,7 @@ function restore(raw) {
   if (raw.cfg.mtb !== undefined && typeof raw.cfg.mtb !== 'boolean') return null;
   if (raw.cfg.setGames === 8 && raw.cfg.bestOf === 3) return null;
   if (raw.cfg.mtb === true && (raw.cfg.bestOf !== 3 || raw.cfg.setGames === 8)) return null;
+  if (raw.cfg.mtbTo !== undefined && (raw.cfg.mtbTo !== R.TB_TO || raw.cfg.mtb !== true)) return null;
   if (raw.serve !== undefined && raw.serve !== 'a' && raw.serve !== 'b') return null;
   if (raw.tags !== undefined && (typeof raw.tags !== 'string' || !/^[.ADWU]*$/.test(raw.tags) || raw.tags.length > raw.points.length)) return null;
   const cfg = cfgOf(raw.cfg);

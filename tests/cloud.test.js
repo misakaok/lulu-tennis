@@ -2958,6 +2958,34 @@ test('日常比赛改分并发：写入前被撤销或先撤销再改都拒绝�
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
 
+test('日常比赛决胜盘抢七（2026-12-04）：存下 mtbTo: 7，按抢七校验（占先要领先 2 分）；改分照样按抢七；mtbTo 只能配 mtb、只能是 7 / 10；活动不放开', async () => {
+  const env = setup();
+  const addDaily = (extra) => env.call('alice', 'data', {
+    op: 'add', coll: 'matches',
+    data: Object.assign({ date: '2026-12-04', type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], bestOf: 3, setGames: 4, noAd: false, mtb: true }, extra),
+  });
+  const two = [{ a: 4, b: 2 }, { a: 2, b: 4 }];
+  no(await addDaily({ mtbTo: 7, sets: two.concat({ a: 1, b: 0, tbA: 7, tbB: 6, mtb: true }) }), /抢七需要领先 2 分/);
+  no(await addDaily({ mtbTo: 7, sets: two.concat({ a: 1, b: 0, tbA: 10, tbB: 7, mtb: true }) }), /抢七超过 7 分/); // 抢十能 10:7，抢七不行
+  const id = ok(await addDaily({ mtbTo: 7, sets: two.concat({ a: 1, b: 0, tbA: 8, tbB: 6, mtb: true }) }))._id;
+  const m = env.coll('matches')[id];
+  assert.deepStrictEqual([m.mtb, m.mtbTo, m.winner, m.sets[2]], [true, 7, 'a', { a: 1, b: 0, tbA: 8, tbB: 6, mtb: true }]);
+  // 抢十照旧：不写 mtbTo；写 10 也一样
+  const id10 = ok(await addDaily({ mtbTo: 10, sets: two.concat({ a: 1, b: 0, tbA: 10, tbB: 8, mtb: true }) }))._id;
+  assert.strictEqual('mtbTo' in env.coll('matches')[id10], false);
+  // 非法：没开 mtb、别的分数、类型不对
+  no(await addDaily({ mtb: false, mtbTo: 7, sets: two.concat({ a: 4, b: 1 }) }), /规则不对/);
+  no(await addDaily({ mtbTo: 5, sets: two.concat({ a: 1, b: 0, tbA: 5, tbB: 3, mtb: true }) }), /规则不对/);
+  no(await addDaily({ mtbTo: '7', sets: two.concat({ a: 1, b: 0, tbA: 8, tbB: 6, mtb: true }) }), /规则不对/);
+  // 改分按这场的抢七校验
+  no(await env.call('bob', 'editMatchScore', { matchId: id, sets: two.concat({ a: 0, b: 1, tbA: 9, tbB: 10 }) }), /抢七/);
+  ok(await env.call('bob', 'editMatchScore', { matchId: id, sets: two.concat({ a: 0, b: 1, tbA: 7, tbB: 9 }) }));
+  assert.deepStrictEqual([env.coll('matches')[id].winner, env.coll('matches')[id].mtbTo], ['b', 7]);
+  // 活动规则不放开
+  const dId = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '规则测试活动', mode: 'bracket', size: 4, setGames: 4, bestOf: 3, noAd: true, mtb: true, mtbTo: 7 } })).id;
+  assert.deepStrictEqual([env.coll('draws')[dId].mtb, env.coll('draws')[dId].mtbTo], [undefined, undefined]);
+});
+
 /* ---------- 2026-11-30 日常比赛 8 局一盘与决胜盘抢十；活动规则与成长档案不开放 ---------- */
 test('日常比赛支持 8 局一盘与决胜盘抢十：非法组合拒绝，editMatchScore 按原规则校验；活动与成长档案不开放', async () => {
   const env = setup();
