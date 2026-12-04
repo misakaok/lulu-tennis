@@ -1,59 +1,38 @@
 <view class="page me-page">
   <player-home id="home" uid="{{myId}}" mine bind:summary="onHomeSummary" />
 
-  <!-- 入口格子（2026-12-03 改版）：大家都有的入口排成一行（两三格，图标在上、名称和一行说明在下，整格可点）；
-       管理员多一行三格（成员管理、邀请球友、运营统计，后两个直接打开成员管理页对应的分页），普通成员的这一行不缺格。球风与年度数据的摘要由 player-home 的 summary 事件给，点了调组件自己的跳转。
+  <!-- 入口格子（2026-12-03 改版）：大家都有的入口排成一行（两三格，图标在上、名称在下，整格可点）；
+       管理员多一行三格（成员管理、邀请球友、运营统计，后两个直接打开成员管理页对应的分页），普通成员的这一行不缺格。
+       名称下面不写说明（2026-12-04 用户要求去掉），有新的加入申请时成员管理右上角是数字角标。
+       球风与年度数据的入口由 player-home 的 summary 事件决定显不显示，点了调组件自己的跳转。
        「全部比赛」留在生涯成就卡里；场边工具不放「我的」：场边记分、排班与冲场在「记一场」页，AA 算账在活动详情 -->
   <view class="me-grid">
     <view wx:if="{{home.report}}" class="me-tile" hover-class="tap-on" bindtap="openReport">
       <view class="me-ic me-ic-style"></view>
-      <view class="me-m">
-        <view class="me-t">球风与年度数据</view>
-        <view class="me-s {{home.report.unlocked ? 'on' : ''}}">{{home.report.tag || home.report.sub}}</view>
-      </view>
+      <view class="me-t">球风与年度数据</view>
     </view>
     <view wx:if="{{cup}}" class="me-tile" hover-class="tap-on" bindtap="openCup">
       <view class="me-ic me-ic-cup"></view>
-      <view class="me-m">
-        <view class="me-t">LULU 积分</view>
-        <!-- 格子窄：遭遇赛（只留历史）不写在这里，点进去看；最近一站不在今年时只写年份（完整日期放不下） -->
-        <view wx:if="{{cup.any}}" class="me-s">单打 {{cup.single}} · 双打 {{cup.double}}</view>
-        <view wx:elif="{{cup.last}}" class="me-s">最近一站 {{cup.last.year === cup.year ? cup.last.date : cup.last.year + ' 年'}}</view>
-        <view wx:else class="me-s">{{cup.year}} 年</view>
-      </view>
+      <view class="me-t">LULU 积分</view>
     </view>
     <view class="me-tile" hover-class="tap-on" bindtap="openGrowth">
       <view class="me-ic me-ic-growth"></view>
-      <view class="me-m">
-        <view class="me-t">成长档案</view>
-        <view wx:if="{{gw && gw.played}}" class="me-s">{{gw.played}} 场 · 胜率 {{gw.rate}}%</view>
-        <view wx:elif="{{gw}}" class="me-s">私人比赛和训练</view>
-      </view>
+      <view class="me-t">成长档案</view>
     </view>
   </view>
   <view wx:if="{{isAdmin}}" class="me-grid">
     <view class="me-tile" hover-class="tap-on" bindtap="openMembers">
       <view class="me-ic me-ic-members"></view>
-      <view class="me-m">
-        <view class="me-t">成员管理</view>
-        <view wx:if="{{pendingApply}}" class="me-s warn">{{pendingApply}} 个新申请</view>
-        <view wx:else class="me-s">仅管理员</view>
-      </view>
+      <view class="me-t">成员管理</view>
       <text wx:if="{{pendingApply}}" class="me-badge">{{pendingApply}}</text>
     </view>
     <view class="me-tile" hover-class="tap-on" data-tab="invite" bindtap="openMembers">
       <view class="me-ic me-ic-invite"></view>
-      <view class="me-m">
-        <view class="me-t">邀请球友</view>
-        <view class="me-s">生成邀请码</view>
-      </view>
+      <view class="me-t">邀请球友</view>
     </view>
     <view class="me-tile" hover-class="tap-on" data-tab="ops" bindtap="openMembers">
       <view class="me-ic me-ic-ops"></view>
-      <view class="me-m">
-        <view class="me-t">运营统计</view>
-        <view class="me-s">成局率 · 出勤</view>
-      </view>
+      <view class="me-t">运营统计</view>
     </view>
   </view>
 </view>

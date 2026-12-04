@@ -146,7 +146,7 @@
       <block wx:for="{{view.career.cells}}" wx:key="l"><text wx:if="{{index}}" class="cr-dot">·</text><text class="cr-l">{{item.l}}</text><text class="cr-n num {{item.cls}} {{item.n === '暂无' ? 'none' : ''}}">{{item.n}}</text></block>
     </view>
 
-    <view class="cr-sec"><text>徽章</text><text class="more" bindtap="toggleBadges">{{allBadges ? '只看已达成' : '全部 ' + view.career.total + ' 个'}} ›</text></view>
+    <view class="cr-sec"><text>徽章</text><text class="more" bindtap="toggleBadges">{{allBadges ? '只看已达成' : '全部'}} ›</text></view>
     <view class="bd-grid">
       <block wx:for="{{view.career.badges}}" wx:key="id">
         <view wx:if="{{item.got || allBadges}}" class="bd {{item.got ? 'got ani-in' : 'off'}}" style="{{item.got ? 'animation-delay:' + (index < 8 ? index * 45 : 360) + 'ms' : ''}}" hover-class="tap-on" data-i="{{index}}" bindtap="badgeTip">

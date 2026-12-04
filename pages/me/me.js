@@ -1,15 +1,11 @@
 // 我的：就是自己的球员主页（和报名名单 / 排行榜点进去的球员主页共用 components/player-home），
-// 不显示近期比赛（player-home 的 mine）；下面是入口格子（12-03 改版）：球风与年度数据、LULU 积分、
-// 成长档案（带一个小摘要）排成一行；管理员多一行：成员管理、邀请球友、运营统计（后两个打开成员管理页对应的分页）。场边工具不放这里（12-03）：场边记分、排班与冲场在「记一场」页，AA 算账在活动详情。
-const G = require('../../utils/growth');
+// 不显示近期比赛（player-home 的 mine）；下面是入口格子（12-03 改版，12-04 去掉名称下面的说明）：球风与年度数据、LULU 积分、
+// 成长档案排成一行；管理员多一行：成员管理、邀请球友、运营统计（后两个打开成员管理页对应的分页）。场边工具不放这里（12-03）：场边记分、排班与冲场在「记一场」页，AA 算账在活动详情。
 const C = require('../../utils/cup');
 const CUP_KEY = 'cache_cup_mine'; // 「我的 LULU 积分」卡上次的结果：{ uid, cup }
 
-const pad = (n) => (n < 10 ? '0' : '') + n;
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-
 Page({
-  data: { myId: '', isAdmin: false, pendingApply: 0, gw: null, cup: null, home: null }, // home：player-home 给的 { report } // gw：成长档案摘要，读完之前是 null（只显示标题，不先闪「记第一场」）
+  data: { myId: '', isAdmin: false, pendingApply: 0, cup: null, home: null }, // home：player-home 给的 { report }；cup：有积分记录才显示积分格子，点了打开哪一年
 
   // 球员卡（按 myId 显示）和成员管理入口先按本机记得的身份显示（24 小时内确认过），不等云端；load 拿到身份后再更正
   onLoad() {
@@ -67,13 +63,10 @@ Page({
     wx.navigateTo({ url: `/pkg-manage/cup-mine/cup-mine?year=${year}&which=${l && l.year === year ? l.which : 'single'}` });
   },
 
-  // 成长档案摘要：只有本人的记录（云函数按 OPENID 读，内存缓存 60 秒）；读不到就显示入口说明
-  async loadGrowth() {
-    try {
-      const s = G.summary(await require('../../utils/archive').list(), today());
-      const gw = { played: s.played, rate: s.rate, month: s.thisMonth.played };
-      if (JSON.stringify(gw) !== JSON.stringify(this.data.gw)) this.setData({ gw });
-    } catch (e) { console.error(e); if (!this.data.gw) this.setData({ gw: { played: 0 } }); } // 读不到：显示入口说明
+  // 成长档案：格子上不写摘要（12-04），只先读一下私人记录（云函数按 OPENID 读，内存缓存 60 秒），
+  //   点进成长档案时就能直接画出来（2026-11-25 用户嫌点进去先空白）。读不到不提示，成长档案页自己再读
+  loadGrowth() {
+    return require('../../utils/archive').list().catch((e) => console.warn('[我的] 私人记录预读失败', e && e.message));
   },
 
   async load() {

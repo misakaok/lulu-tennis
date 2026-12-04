@@ -112,7 +112,7 @@ test('「我的」页：球员卡和成员管理入口按本机记得的身份�
   assert.deepStrictEqual([c.data.myId, c.data.isAdmin], ['', false]);
 });
 
-test('「我的」页：LULU 积分卡先显示本机记着的上一次结果（同一账号、今年），云端读完再更正并记下；成长档案读完前只显示标题，读不到显示入口说明', async () => {
+test('「我的」页：LULU 积分卡先显示本机记着的上一次结果（同一账号、今年），云端读完再更正并记下；入口格子只写名称；成长档案只预读私人记录，读不到不报错', async () => {
   const year = new Date().getFullYear();
   const cupOf = (single) => ({ year, any: true, single, double: '0', encounter: '', last: null });
   const mk = (stored, deps = {}) => {
@@ -135,13 +135,14 @@ test('「我的」页：LULU 积分卡先显示本机记着的上一次结果（
   d.onLoad(); await d.loadCup();
   assert.strictEqual(d.data.cup.any, false, '今年其实没有积分：更正');
   assert.deepStrictEqual(plain(saved.pop()), { key: 'cache_cup_mine', data: { uid: 'alice', cup: plain(d.data.cup) } });
-  // 成长档案：读完前是 null（模板只显示标题）；读不到显示入口说明
-  const { p: g } = mk(null, { '../../utils/archive': { list: async () => { throw new Error('网络不好'); } } });
-  assert.strictEqual(g.data.gw, null);
+  // 成长档案：只预读私人记录（点进成长档案先画），读不到不报错、不改页面
+  let reads = 0;
+  const { p: g } = mk(null, { '../../utils/archive': { list: async () => { reads++; throw new Error('网络不好'); } } });
   await g.loadGrowth();
-  assert.deepStrictEqual(plain(g.data.gw), { played: 0 });
+  assert.deepStrictEqual([reads, g.data.gw], [1, undefined]);
+  // 入口格子只写名称（2026-12-04 用户要求去掉第二行说明），新申请只用右上角数字角标
   const xml = fs.readFileSync(path.join(__dirname, '../pages/me/me.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{gw && gw\.played\}\}"/.test(xml) && !/记录约球/.test(xml));
+  assert.ok(!/class="me-s|仅管理员|生成邀请码|成局率|解锁球风|gw\./.test(xml) && /class="me-badge">\{\{pendingApply\}\}/.test(xml));
 });
 
 test('活动列表置顶：置顶的排最前（越晚置顶越靠前），带「置顶」标签；其余保持原顺序；「我的活动」同样', () => {
