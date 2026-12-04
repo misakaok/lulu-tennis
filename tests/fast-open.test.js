@@ -780,11 +780,12 @@ test('成长档案：从「我的」进来用 60 秒内存里的私人记录第�
   // utils/archive.js 的 peek 只看 cloud.peek；整个档案的读写不出现本机存储
   const arch = read('utils/archive.js');
   assert.ok(/cloud\.peek\('growthList'\)/.test(arch) && !/Storage/.test(arch.replace(/\/\/.*$/gm, '')), 'archive 不读写本机存储');
-  // 本机只记「上次用的局制」（growth_rules，输入习惯），不存任何记录
+  // 本机只记「上次用的局制」（growth_rules，输入习惯）和成长档案三个格子上的数（cache_growth_tiles，12-04），不存任何记录
   ['pkg-manage/growth/growth.js', 'pkg-manage/growth-edit/growth-edit.js'].forEach((f) => {
-    const calls = read(f).match(/[sg]etStorage(Sync)?\([^)]*\)/g) || [];
-    assert.ok(calls.every((c) => /\(CFG_KEY/.test(c)), f + '：' + calls.join(' '));
+    const calls = read(f).match(/(?:[sg]et|remove)Storage(Sync)?\([^)]*\)/g) || [];
+    assert.ok(calls.every((c) => /\((?:\{ key: )?(?:CFG_KEY|TILE_KEY)/.test(c)), f + '：' + calls.join(' '));
   });
+  assert.ok(/const TILE_KEY = 'cache_growth_tiles'/.test(read('pkg-manage/growth/growth.js')));
   assert.ok(/const CFG_KEY = 'growth_rules'/.test(read('pkg-manage/growth-edit/growth-edit.js')));
   const rec = { id: 'g1', date: '2026-11-20', type: 'single', kind: 'practice', result: 'win', setGames: 4, noAd: true, bestOf: 1, sets: [{ a: 4, b: 2 }], tags: [], createdAt: 1 };
   const listed = later();

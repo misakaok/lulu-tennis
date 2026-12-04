@@ -140,7 +140,9 @@ test('训练打卡、赛季目标改存云端（2026-12-04）：手机上的旧�
   for (const f of ['pkg-manage/growth/growth.js', 'pkg-manage/training/training.js']) {
     const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     assert.ok(/TR\.uploadLocal\(uid\)\)[\s\S]{0,40}A\.training\(\)/.test(src), f + ' 先传旧记录再读云端');
-    assert.ok(!/setStorageSync|getStorageSync/.test(src), f + ' 不再写本机');
+    // 不再在本机存记录；成长档案页只记三个格子上的数（cache_growth_tiles）
+    const calls = src.match(/(?:[sg]et|remove)Storage(Sync)?\([^)]*\)/g) || [];
+    assert.ok(calls.every((c) => /TILE_KEY/.test(c)), f + ' 不再在本机存记录：' + calls.join(' '));
   }
 });
 

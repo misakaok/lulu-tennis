@@ -383,6 +383,53 @@ async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
   assert.strictEqual(g.data.tr.monthCount, 1);
 }
 
+test('成长档案格子（12-04 用户嫌真机上出来慢）：本机记着上次的三个数，同一账号同一个月第一帧就画；云端读完更正并记下；正式战绩没到时目标格子不先闪 0', async () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), { createRequire } = require('module');
+  const file = path.resolve(__dirname, '..', 'pkg-manage/growth/growth.js');
+  const ym = new Date().toISOString().slice(0, 7);
+  const run = async (stored, opts) => {
+    const store = { cache_growth_tiles: stored }, saved = [];
+    const wx = {
+      hideShareMenu() {}, showToast() {}, vibrateShort() {},
+      getStorageSync: (k) => store[k], setStorage: (o) => saved.push(o.data), removeStorageSync: (k) => { delete store[k]; },
+    };
+    let def;
+    const official = opts.official || (async () => []);
+    const A = {
+      peek: () => null, list: async () => [], peekCourts: () => null, courts: async () => [{ id: 'k1', date: '2026-11-01', location: LOC, place: PLACE }],
+      peekTraining: () => null, training: async () => ({ logs: [], goals: [{ year: ym.slice(0, 4), matches: 20, hours: 0, level: 0 }] }), importTraining: async () => ({}),
+    };
+    const db = { cachedOpenid: () => 'me', myOpenid: async () => 'me', playersShared: official, matchesShared: async () => [], drawsShared: async () => [], profilesOf: () => ({}) };
+    const oldWx = global.wx; global.wx = wx;
+    try {
+      vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => ({ '../../utils/archive': A, '../../utils/db': db }[id] || createRequire(file)(id)), wx, Page: (d) => { def = d; }, console, setTimeout });
+      const g = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); } });
+      g.onLoad();
+      const first = JSON.parse(JSON.stringify([g.data.court, g.data.tr, g.data.goalTile]));
+      g.onShow();
+      if (opts.mid) await opts.mid(g);
+      await g.load();
+      return { g, first, saved };
+    } finally { global.wx = oldWx; }
+  };
+  const tiles = { uid: 'me', ym, court: { courts: 3 }, tr: { monthCount: 5 }, goalTile: { n: '1/1', l: '项已达成' } };
+  const a = await run(tiles, {});
+  assert.deepStrictEqual(a.first, [{ courts: 3 }, { monthCount: 5 }, { n: '1/1', l: '项已达成' }], '第一帧就有数');
+  assert.deepStrictEqual([a.g.data.court.courts, a.g.data.tr.monthCount, a.g.data.goalTile.n], [1, 0, '0/1'], '云端读完更正');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.saved.pop())), { uid: 'me', ym, court: { courts: 1 }, tr: { monthCount: 0 }, goalTile: { n: '0/1', l: '项已达成' } }, '只记这几个数');
+  assert.deepStrictEqual((await run(Object.assign({}, tiles, { uid: 'other' }), {})).first, [null, null, null], '别的账号记的不用');
+  assert.deepStrictEqual((await run(Object.assign({}, tiles, { ym: '2000-01' }), {})).first, [null, null, null], '上个月记的不用（「本月」次数不对了）');
+  // 训练打卡先到、正式战绩还没到：目标格子留着记的数，不先闪成 0
+  let release;
+  const slow = new Promise((r) => { release = r; });
+  const seen = [];
+  await run(tiles, {
+    official: () => slow.then(() => []),
+    mid: async (g) => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); seen.push(g.data.goalTile.n); release(); },
+  });
+  assert.deepStrictEqual(seen, ['1/1']);
+});
+
 module.exports = T;
 
 test('成长档案排版（2026-12-03）：训练打卡格子写「N 次 · 本月」；图表没比赛的月份不写「—」（胜率行固定高度，柱子底部对齐）；0 场不带「· —」', () => {

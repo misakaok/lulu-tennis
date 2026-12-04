@@ -104,12 +104,12 @@
     </view>
   </view>
 
-  <!-- 球风与年度数据入口卡：五维球风、等级走势、打球热力图、关键分统计、苦主 / 福星与双打搭档收在二级页 pages/report，保持主页清爽。
+  <!-- 球风数据入口卡（12-04 名字改短）：五维球风、等级走势、打球热力图、关键分统计、苦主 / 福星与双打搭档收在二级页 pages/report，保持主页清爽。
        「我的」页不在这里显示：并进页面的入口列表（12-03，用组件发出的 summary 事件） -->
   <view wx:if="{{report && !mine}}" class="card rp-card" hover-class="tap-on" bindtap="openReport">
     <view class="rp-ic"></view>
     <view class="rp-m">
-      <view class="rp-t">球风与年度数据<text wx:if="{{report.tag}}" class="rp-tag {{report.unlocked ? 'rp-on' : ''}}">{{report.tag}}</text></view>
+      <view class="rp-t">球风数据<text wx:if="{{report.tag}}" class="rp-tag {{report.unlocked ? 'rp-on' : ''}}">{{report.tag}}</text></view>
       <view class="rp-s">{{report.sub}}</view>
     </view>
     <text class="rp-go">›</text>

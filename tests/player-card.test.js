@@ -336,7 +336,7 @@ test('年度打球黄绿热力格（PV.heatmapView）：按当年每天场数着
   assert.strictEqual(PV.heatmapView(norm, 'eve', 'Eve', '2026-11-25'), null, '当年 0 场返回 null');
   const xml = read('components/player-home/player-home.wxml');
   const rpt = read('pkg-tools/report/report.wxml');
-  assert.ok(/球风与年度数据/.test(xml) && /bindtap="openReport"/.test(xml) && /如果和 TA 打一场/.test(xml));
+  assert.ok(/球风数据/.test(xml) && !/球风与年度数据/.test(xml) && /bindtap="openReport"/.test(xml) && /如果和 TA 打一场/.test(xml));
   assert.ok(/打球热力图/.test(rpt) && /bindtap="hmTap"/.test(rpt) && /五维球风/.test(rpt));
 });
 
