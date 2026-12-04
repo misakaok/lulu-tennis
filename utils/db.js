@@ -536,6 +536,12 @@ function cachedDrawSignups(id) {
 }
 const detailKey = (id) => 'drawDetail:' + id;
 // 活动详情最近一次读到的结果（复制版）：从活动详情点进录分页时先用它显示，云端读完再更正；没有 / 过期返回 null
+// 同步取这次启动 60 秒内从云端读到的球员和正式战绩（只在内存，不复制，不能修改）：两样都在才返回，否则 null。
+// 对阵长图从活动详情点进来时用它直接按最新授权画（pkg-tools/draw-poster）
+function peekShared() {
+  const players = memo.peek('d:players'), lists = memo.peek('d:matches');
+  return players && lists ? { players, matches: lists.official } : null;
+}
 function peekDrawDetail(id) {
   const v = memo.peek(detailKey(id));
   return v ? memo.clone(v) : null;
@@ -642,7 +648,7 @@ async function cancelSignup(drawId) {
 module.exports = {
   myOpenid,
   fetchMatches, cachedMatches, cachedMatchesOrNull, fetchMatchesAll, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, addMatch, removeMatch, getMatch,
-  fetchPlayersFull, cachedPlayersFull, cachedProfiles,
+  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
   fetchDraws, cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,

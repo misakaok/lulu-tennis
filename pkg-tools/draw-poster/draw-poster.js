@@ -34,8 +34,21 @@ Page({
     wx.hideShareMenu({ fail() {} });
     this.id = decodeURIComponent((options && options.id) || '');
     if (!this.id) { this.setData({ error: '未指定活动' }); return; }
-    // 先用本机缓存立刻出图，再后台核对云端最新比分
+    // 先出图，再后台核对云端最新比分。
+    // 从活动详情点进来时，活动、报名、球员资料和战绩这次启动 60 秒内刚从云端读过（内存里的，不是本机存储）：
+    //   直接按这份最新授权画带照片的图、马上能存；后台核对的结果没变就不重画（2026-12-04 用户嫌每次点进来都闪一下：
+    //   原来先画一版全是首字圆的占位图，云端回来再整张换掉）。内存里没有（过期了）才照旧先用本机缓存画占位版
     const peek = db.peekDrawDetail ? db.peekDrawDetail(this.id) : null;
+    const shared = peek && peek.draw && peek.draw.status !== 'signup' && db.peekShared ? db.peekShared() : null;
+    if (shared) {
+      this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
+      this.signups = Array.isArray(peek.signups) ? peek.signups : [];
+      this.profiles = (db.profilesOf && db.profilesOf(shared.players)) || {};
+      this.profilesFresh = true;
+      this.applySource(peek.draw, shared.matches || []);
+      this.loadFresh();
+      return;
+    }
     const cachedDraw = (peek && peek.draw)
       || (db.cachedDraws ? db.cachedDraws().find((x) => x && x._id === this.id) : null);
     const cachedMatches = db.cachedMatches ? db.cachedMatches() : [];
@@ -138,6 +151,20 @@ Page({
     return Object.assign({}, out); // 超时后晚到的链接不再改这一份
   },
 
+  // 图上会画照片的人和照片（只比较 fileID）：后台核对回来后照片有变才重画
+  photoKey(d) {
+    if (!this.profilesFresh) return '';
+    const uidOf = ID.drawUids(d, this.signups || []);
+    const ok = Mask.shownBy(this.profiles || {}, this.myId || '');
+    const out = [];
+    (d.entrants || []).forEach((ent) => E.membersOf(d, ent).forEach((n) => {
+      const uid = uidOf[n] || '';
+      const prof = (this.profiles || {})[uid];
+      if (ok(uid) && prof && prof.photo) out.push(n + '=' + prof.photo);
+    }));
+    return out.join('|');
+  },
+
   setCompact(e) {
     const v = e.currentTarget.dataset.v === '1';
     if (v === this.data.compact) return;
@@ -150,7 +177,8 @@ Page({
     if (!this.drawDoc) return;
     const compact = !!this.data.compact;
     const model = DP.buildModel(this.drawDoc, this.drawMatches || [], { compact, nameOf: this.nameOfFor(this.drawDoc) });
-    const sig = JSON.stringify([compact, model, !!this.profilesFresh]); // 拿到最新授权后重画一次（这时才画照片）
+    // 拿到最新授权后重画一次（这时才画照片）；图上的人换了照片、改了授权也重画
+    const sig = JSON.stringify([compact, model, !!this.profilesFresh, this.photoKey(this.drawDoc)]);
     if (!force && sig === this.renderedSig && (this.posterPath || this.data.busy)) return;
     this.renderedSig = sig;
     this.posterPath = '';

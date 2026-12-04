@@ -1202,3 +1202,34 @@ test('对阵图画球友照片：只画同意了最新版说明的人和本人�
 });
 
 module.exports = T;
+
+test('对阵长图：从活动详情点进来（这次启动 60 秒内刚从云端读过）直接按最新授权画、马上能存，后台核对没变就不重画；照片变了才重画；内存里没有才先画占位版（2026-12-04 用户嫌每次点进来闪一下）', async () => {
+  const file = path.resolve(__dirname, '../pkg-tools/draw-poster/draw-poster.js');
+  const draw = { _id: 'd1', title: '周六单淘汰', mode: 'bracket', size: 2, type: 'single', status: 'drawn', entrants: ['小明', '小红'], uidOf: { 小明: 'u1', 小红: 'u2' }, bracket: [[{ a: '小明', b: '小红' }]] };
+  const profiles = (photo) => ({ u1: { uid: 'u1', name: '小明', shown: true, shownVer: 2, photo }, u2: { uid: 'u2', name: '小红', shown: false } });
+  const run = async (hasMemo, freshPhoto) => {
+    let def, release;
+    const wait = new Promise((r) => { release = r; });
+    const players = [{ name: '小明', uid: 'u1' }, { name: '小红', uid: 'u2' }];
+    const fresh = [{ name: '小明', uid: 'u1' }, { name: '小红', uid: 'u2' }];
+    const db = {
+      peekDrawDetail: () => ({ draw: JSON.parse(JSON.stringify(draw)), signups: [] }),
+      peekShared: () => (hasMemo ? { players, matches: [] } : null),
+      profilesOf: (p) => (p === fresh ? profiles(freshPhoto) : profiles('cloud://a.jpg')),
+      cachedOpenid: () => 'me', cachedMatches: () => [], cachedProfiles: () => ({}), cachedDrawSignups: () => [], cachedDraws: () => [],
+      fetchDrawDetail: () => wait.then(() => ({ draw: JSON.parse(JSON.stringify(draw)), signups: [] })),
+      matchesShared: () => wait.then(() => []), playersShared: () => wait.then(() => fresh), myOpenid: async () => 'me',
+    };
+    const wx = { hideShareMenu() {}, setNavigationBarTitle() {}, nextTick() {}, showToast() {} };
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (id === '../../utils/db' ? db : createRequire(file)(id)), Page: (d) => { def = d; }, wx, console, setTimeout, clearTimeout });
+    const draws = [];
+    const pg = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { if (o.busy === true) draws.push(this.profilesFresh); Object.assign(this.data, o); } });
+    pg.onLoad({ id: 'd1' });
+    const first = draws.slice();
+    release(); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+    return { first, all: draws };
+  };
+  assert.deepStrictEqual(await run(true, 'cloud://a.jpg'), { first: [true], all: [true] }, '内存里有：第一版就按最新授权画，核对没变不重画');
+  assert.deepStrictEqual((await run(true, 'cloud://b.jpg')).all, [true, true], '核对回来照片换了：重画');
+  assert.deepStrictEqual(await run(false, 'cloud://a.jpg'), { first: [false], all: [false, true] }, '内存里没有：先画占位版，核对完再画');
+});
