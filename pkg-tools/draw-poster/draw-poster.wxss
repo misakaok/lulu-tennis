@@ -17,9 +17,10 @@
   background: #E9E9F4;
   box-shadow: 0 8rpx 22rpx rgba(84, 84, 146, 0.12), 0 22rpx 46rpx rgba(84, 84, 146, 0.14);
 }
-/* 两块画布叠在一起：front 在上面显示，back 在下面画下一版（看不见）；卡片高度跟着 front，多出来的被卡片裁掉 */
+/* 两块画布叠在一起：front 在上面显示，back 在下面画下一版（被整张盖住）；卡片高度跟着 front，多出来的被卡片裁掉。
+   back 不设 opacity: 0（2026-12-04 真机切「精简版」闪一下）：透明的画布真机上可能不出图，换到上面时先空白一帧；只靠上下层盖住 */
 .dp-cv { position: absolute; left: 0; top: 0; width: 686rpx; display: block; }
-.dp-cv.front { z-index: 2; opacity: 1; }
-.dp-cv.back { z-index: 1; opacity: 0; pointer-events: none; }
+.dp-cv.front { z-index: 2; }
+.dp-cv.back { z-index: 1; pointer-events: none; }
 
 .dp-foot-btn { margin-top: 26rpx; }

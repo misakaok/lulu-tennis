@@ -358,3 +358,44 @@ T.push({ name: '胜负、涨跌不用红绿（2026-12-03）：胜黄绿、负淡
   const ph = fs.readFileSync(path.join(root, 'components/player-home/player-home.wxss'), 'utf8');
   assert.ok(/\.mr-res\.w \{ background: #C9E33A; color: #2E3600; \}/.test(ph) && /\.mr-res\.l \{ background: #EFEFF6; color: #70708C; \}/.test(ph));
 } });
+
+T.push({ name: '成长档案、训练打卡、球场地图底部弹层的关闭 ✕：可点范围 88rpx（约 44pt），负外边距保持图标位置不变（2026-12-04）', fn() {
+  ['pkg-manage/training/training.wxss', 'pkg-manage/court-map/court-map.wxss', 'pkg-manage/growth/growth.wxss'].forEach((f) => {
+    const css = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(/\.sh-x \{ width: 88rpx; height: 88rpx; line-height: 88rpx; margin: -16rpx;/.test(css), f);
+  });
+} });
+
+T.push({ name: '样式里的颜色都在 app.wxss 开头的色板里；圆角不超过 40rpx（胶囊、圆和写明的例外除外）（2026-12-04 按实际在用的补全规格）', fn() {
+  const app = fs.readFileSync(path.join(root, 'app.wxss'), 'utf8');
+  const end = app.indexOf('*/');
+  const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g;
+  const pal = new Set((app.slice(0, end).match(HEX) || []).map((c) => c.toLowerCase()));
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(wxss|wxml)$/.test(e.name) ? [path.join(d, e.name)] : []));
+  const files = PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d)));
+  const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+  const sources = files.map((f) => [path.relative(root, f), strip(fs.readFileSync(f, 'utf8'))]).concat([['app.wxss', strip(app.slice(end + 2))]]);
+  const badColor = [];
+  sources.forEach(([f, s]) => (s.match(HEX) || []).forEach((c) => { if (!pal.has(c.toLowerCase())) badColor.push(f + ' ' + c); }));
+  assert.deepStrictEqual(badColor, [], '色板外的颜色：先看色板里有没有能用的，确实要加就写进 app.wxss 开头的色板');
+  // 圆角：超过 40rpx 的只能是胶囊（999rpx 或高度一半）和写明的例外
+  const EXC = /\.page::before|\.share\b|\.toss-cap\b/;
+  const badRadius = [];
+  sources.filter(([f]) => f.endsWith('.wxss')).forEach(([f, s]) => {
+    for (const m of s.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+      const sel = m[1].trim(), body = m[2];
+      const h = body.match(/(?<![-\w])height\s*:\s*(\d+)rpx/);
+      for (const r of body.matchAll(/border(?:-[a-z]+)*-radius\s*:\s*([^;]+)/g)) {
+        r[1].trim().split(/\s+/).forEach((v) => {
+          const n = v.match(/^(\d+)rpx$/);
+          if (!n) return;
+          const x = Number(n[1]);
+          if (x <= 40 || x === 999 || (h && Number(h[1]) === x * 2) || EXC.test(sel)) return;
+          badRadius.push(`${f} ${sel.split('\n').pop()} ${v}`);
+        });
+      }
+    }
+  });
+  assert.deepStrictEqual(badRadius, [], '圆角超过 40rpx：卡片最多 28～32、头卡和弹层 34～40，按钮用胶囊（见 app.wxss 开头的圆角档位）');
+  assert.ok(!/\.stat-n|\.stat-l/.test(app), '没有页面用的 .stat-n / .stat-l 已删除');
+} });

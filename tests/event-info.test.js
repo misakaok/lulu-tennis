@@ -398,19 +398,19 @@ test('名称为空时创建和编辑都不提交', async () => {
   assert.strictEqual(submitted, 0); assert.strictEqual(p.data.saving, false); assert.strictEqual(e.data.saving, false);
 });
 
-test('分享范围：球员主页和挑战没有分享回调并关闭分享配置；活动分享保留活动名称；赛季总结页已删除', () => {
+test('分享范围：球员主页没有分享回调并关闭分享配置；活动分享保留活动名称；赛季总结页、挑战书已删除', () => {
   const deps = { '../../utils/db': {}, '../../utils/cloud': {} };
   const wx = {};
   const pl = load('pages/player/player.js', wx, 'Page', deps);
   assert.strictEqual(pl.onShareAppMessage, undefined);
-  const ch = load('pages/challenge/challenge.js', wx, 'Page', deps);
-  assert.strictEqual(ch.onShareAppMessage, undefined);
   const dv = load('pages/draw-view/draw-view.js', wx, 'Page', deps);
   dv.id = 'd1'; dv.data.draw = { title: '周末球友赛' }; dv.data.signing = true;
   assert.strictEqual(dv.onShareAppMessage().title, '周末球友赛 开始报名啦，点击报名');
   assert.ok(/open-type="share"/.test(fs.readFileSync(path.resolve(__dirname, '..', 'pages/draw-view/draw-view.wxml'), 'utf8')));
-  assert.ok(!fs.existsSync(path.resolve(__dirname, '..', 'pages/summary')) && JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'app.json'), 'utf8')).pages.indexOf('pages/summary/summary') < 0);
-  for (const p of ['player', 'challenge']) {
+  for (const gone of ['summary', 'challenge']) {
+    assert.ok(!fs.existsSync(path.resolve(__dirname, '..', 'pages', gone)) && JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'app.json'), 'utf8')).pages.indexOf(`pages/${gone}/${gone}`) < 0, gone + ' 已删除');
+  }
+  for (const p of ['player']) {
     const j = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'pages', p, p + '.json'), 'utf8'));
     assert.strictEqual(j.enableShareAppMessage, false, p); assert.strictEqual(j.enableShareTimeline, false, p);
   }
@@ -457,13 +457,14 @@ test('朋友圈单页模式（场景 1154）：活动首页只显示固定介绍
   assert.ok(/onShow\(\) \{\s*if \(require\('\.\/utils\/timeline'\)\.isTimeline\(\)\) return;[^\n]*\n\s*require\('\.\/utils\/privacy'\)\.ensure\(\);\n\s*require\('\.\/utils\/member'\)\.check\(\);/.test(appSrc));
 });
 
-test('挑战书旧链接：不加载球员、不记录比分、不提供分享', () => {
-  let hidden = 0;
-  const p = load('pages/challenge/challenge.js', { hideShareMenu() { hidden++; } }, 'Page');
-  p.onLoad({ from: '任意文字', to: 'Bob' });
-  assert.strictEqual(hidden, 1); assert.strictEqual(p.goRecord, undefined);
-  assert.strictEqual(p.onShareAppMessage, undefined);
-  assert.deepStrictEqual(plain(p.data), {});
+test('打开的页面不存在（已删除的挑战书等旧分享卡片）：进活动首页，不停在微信的「页面不存在」', () => {
+  let def;
+  const tabs = [];
+  vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '..', 'app.js'), 'utf8'), {
+    App: (d) => { def = d; }, wx: { switchTab: (o) => tabs.push(o.url) }, console,
+  });
+  def.onPageNotFound({ path: 'pages/challenge/challenge', query: { from: '小明' }, isEntryPage: true });
+  assert.deepStrictEqual(tabs, ['/pages/draw/draw']);
 });
 
 test('场地表单：旧的场地文字和 location 里的旧地图文字不回填；新选的地点名称和地址随表单提交（云端检测后才保存）', () => {

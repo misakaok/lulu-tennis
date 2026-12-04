@@ -779,6 +779,9 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
   const dpXml = read('pkg-tools/draw-poster/draw-poster.wxml');
   assert.ok(/id="dp-cv-0"/.test(dpXml) && /id="dp-cv-1"/.test(dpXml) && !/<image\b[^>]*\{\{/.test(dpXml), '两块画布轮流用，没有动态图片');
   assert.ok(!/fading|dp-cv-wrap/.test(dpXml), '切换不淡出淡入');
+  const dpCss = read('pkg-tools/draw-poster/draw-poster.wxss'), dpJs = read('pkg-tools/draw-poster/draw-poster.js');
+  assert.ok(!/\.dp-cv\.back \{[^}]*opacity/.test(dpCss), '下面那块不设透明（真机上透明画布换上来会空白一帧）');
+  assert.ok(/this\.posterPath = out\.filePath;\s*swap\(\);/.test(dpJs) && /const painted = \(\) => \{ paintedOk = true; \};/.test(dpJs), '导出完再换上来（2026-12-04 真机切精简版闪一下）');
   // 打开时先画缓存、云端读完再画一次：重画时不能盖「生成中」遮罩（真机上一进页面白闪两下），旧图留到新图画好
   assert.ok(!/wx:if="\{\{busy\}\}"/.test(dpXml) && !/正在排版/.test(dpXml), '对阵图页不盖生成中遮罩');
   assert.ok(/bindtap="openPoster"/.test(read('pages/draw-view/draw-view.wxml')));

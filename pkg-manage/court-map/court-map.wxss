@@ -32,7 +32,8 @@
 .sh-box { width: 100%; max-height: 82vh; overflow-y: auto; background: #fff; border-radius: 36rpx 36rpx 0 0; padding: 28rpx 30rpx calc(36rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
 .sh-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
 .sh-t { font-size: 30rpx; font-weight: 700; color: #2E2E4A; }
-.sh-x { width: 56rpx; height: 56rpx; line-height: 56rpx; text-align: center; font-size: 28rpx; color: #70708C; }
+/* 关闭：可点范围 88rpx（约 44pt，Apple 建议的最小点按区域），负外边距抵掉多出来的 16rpx，图标位置和标题行高度不变（2026-12-04） */
+.sh-x { width: 88rpx; height: 88rpx; line-height: 88rpx; margin: -16rpx; text-align: center; font-size: 28rpx; color: #70708C; }
 .sh-addr { font-size: 24rpx; color: #70708C; line-height: 1.5; }
 .sh-cnt { font-size: 26rpx; color: #5C5C76; margin: 16rpx 0 8rpx; }
 .sh-ok { margin-top: 28rpx; }

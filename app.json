@@ -5,7 +5,6 @@
     "pages/rank/rank",
     "pages/me/me",
     "pages/draw-view/draw-view",
-    "pages/challenge/challenge",
     "pages/player/player",
     "pages/gate/gate",
     "pages/racket/racket"

@@ -213,15 +213,22 @@ Page({
           const photos = await this.photoSrcs(this.drawDoc).catch(() => ({}));
           if (seq !== this.drawSeq || this.gone) return;
           const stale = () => seq !== this.drawSeq || this.gone;
-          // 画到画布上就换到上面、卡片同时换成新高度（导出成图片还要一会儿，不用等）
-          const painted = () => {
-            if (stale()) return;
+          // 换到上面、卡片同时换成新高度：等导出成图片之后再换（2026-12-04 真机上切「精简版」画完马上换会闪一下：
+          //   画布刚画完、还没真正显示出来就被换到上面，中间露出一帧空白）。导出要等画布内容就绪，这时再换，期间旧版照常显示
+          let paintedOk = false;
+          const swap = () => {
+            if (stale() || !paintedOk) return;
             this.hasPainted = true;
             this.setData({ front: back, cvH });
           };
-          const out = await DP.render(node, this.drawDoc, this.drawMatches || [], { compact, model, genDate: todayStr(), photos, stale, painted });
+          const painted = () => { paintedOk = true; };
+          let out;
+          try {
+            out = await DP.render(node, this.drawDoc, this.drawMatches || [], { compact, model, genDate: todayStr(), photos, stale, painted });
+          } catch (err) { swap(); throw err; } // 画好了、只是导出失败：照样换上来给人看
           if (!out || stale()) return; // 又有新的一轮在画：这一轮不碰画布、不出图
           this.posterPath = out.filePath;
+          swap();
           this.setData({ busy: false, canSave: !!this.profilesFresh }); // 还没核对完授权的那一版不亮「保存」
         } catch (err) {
           console.error(err);

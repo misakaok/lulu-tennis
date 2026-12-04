@@ -19,7 +19,7 @@ scripts/sync-shared.sh                # 改了共享文件后同步进云函数
 
 | 目录 | 内容 |
 |---|---|
-| `pages/` | 主包：5 个 tab（`draw` 活动、`index` 战绩、`rank` 排行、`racket` 球拍、`me` 我的）和活动详情 `draw-view`、球员主页 `player`、准入页 `gate`、停用的挑战书 `challenge` |
+| `pages/` | 主包：5 个 tab（`draw` 活动、`index` 战绩、`rank` 排行、`racket` 球拍、`me` 我的）和活动详情 `draw-view`、球员主页 `player`、准入页 `gate` |
 | `pkg-manage/` | 分包：创建 / 编辑活动、录分、改分、比赛详情、记一场、场边记分、资料、成员管理、成长档案、LULU 积分补录和明细 |
 | `pkg-tools/` | 分包：年度战报、球拍详情 / 编辑 / 记录、装备实验室、配重、AA 算账、双打排班、对阵长图 |
 | `components/` | 头像 `pl-av`、球员卡和主页 `player-home`、对阵表 `draw-board`、选人弹层 `member-sheet`、积分榜 `cup-board`、球拍示意图 `rk-art` |

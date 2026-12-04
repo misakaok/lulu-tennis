@@ -18,4 +18,9 @@ App({
     require('./utils/privacy').ensure();
     require('./utils/member').check();
   },
+  // 要打开的页面不存在（比如已删除的挑战书 pages/challenge 的旧分享卡片）：进活动首页，不停在微信的「页面不存在」（2026-12-04）。
+  // 必须在回调里同步跳转；活动首页是 tab 页，用 switchTab
+  onPageNotFound() {
+    wx.switchTab({ url: '/pages/draw/draw' });
+  },
 });
