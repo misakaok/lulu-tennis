@@ -814,23 +814,43 @@ async function render(canvas, draw, matches, opts) {
   const imgs = await loadPhotos(canvas, o.photos);
   if (typeof o.stale === 'function' && o.stale()) return null;
   const H = measureHeight(model);
-  // 兼顾清晰度与 iOS/Android 画布物理高度上限（<= 3840px，避免超长 16 人循环图导出空白）
-  const dpr = Math.min(1.5, 3840 / Math.max(H, 1));
-  const cw = Math.round(W * dpr);
-  const ch = Math.round(H * dpr);
-  canvas.width = cw;
-  canvas.height = ch;
-  const ctx = canvas.getContext('2d');
-  if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  else if (typeof ctx.scale === 'function') ctx.scale(dpr, dpr);
-  ctx.clearRect(0, 0, W, H);
-  paint(ctx, model, o.genDate || '', imgs);
-  if (typeof o.painted === 'function') o.painted(); // 画布上已经是新图（导出还要一会儿）：页面这时就可以淡入
-  const r = await new Promise((ok, bad) => wx.canvasToTempFilePath({
-    canvas, destWidth: cw, destHeight: ch,
-    fileType: 'jpg', quality: 0.92, success: ok, fail: bad,
-  }));
+  const draw1 = async (maxSide) => {
+    const dpr = dprOf(H, maxSide);
+    const cw = Math.round(W * dpr);
+    const ch = Math.round(H * dpr);
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext('2d');
+    if (typeof ctx.setTransform === 'function') ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    else if (typeof ctx.scale === 'function') ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, W, H);
+    paint(ctx, model, o.genDate || '', imgs);
+    if (typeof o.painted === 'function') o.painted(); // 画布上已经是新图（导出还要一会儿）：页面这时就可以淡入
+    return new Promise((ok, bad) => wx.canvasToTempFilePath({
+      canvas, destWidth: cw, destHeight: ch,
+      fileType: 'jpg', quality: 0.92, success: ok, fail: bad,
+    }));
+  };
+  let r;
+  try { r = await draw1(MAX_SIDE); }
+  catch (e) {
+    if (dprOf(H, MAX_SIDE) === dprOf(H, SAFE_SIDE)) throw e;
+    r = await draw1(SAFE_SIDE); // 个别机型画布不够大导出失败：按保守的高度上限再画一次
+  }
   return { filePath: r.tempFilePath, width: W, height: H, model };
+}
+
+// 导出清晰度：默认 2 倍（宽 1500，全屏预览放大看也清楚；2026-12-05 从 1.5 倍提高）。图太长时才往下压，免得超过画布上限：
+//   单边不超过 MAX_SIDE、总像素不超过 MAX_AREA（iOS 画布上限约 4096×4096 的面积）。
+//   2026-12-05：原来高度上限 3840，带组内对阵的完整版（12 人约 3500 高）只剩 1.1 倍、看着糊，放宽到 8192；
+//   导出失败时退回 SAFE_SIDE 再画一次。
+const BASE_DPR = 2;
+const MAX_SIDE = 8192;
+const SAFE_SIDE = 3840;
+const MAX_AREA = 16000000;
+function dprOf(H, maxSide) {
+  const h = Math.max(H, 1);
+  return Math.min(BASE_DPR, maxSide / h, Math.sqrt(MAX_AREA / (W * h)));
 }
 
 // 等照片最多这么久（换链接、加载图片各算一次）：到点没好的画首字圆，不让页面一直不能保存
@@ -868,6 +888,7 @@ async function loadPhotos(canvas, photos) {
 module.exports = {
   W,
   PHOTO_WAIT_MS,
+  dprOf,
   within,
   buildModel,
   measureHeight,

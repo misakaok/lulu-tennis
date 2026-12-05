@@ -695,6 +695,22 @@ test('年度战报图排版：没解锁球风不画「解锁」胶囊、头像�
   assert.ok(Math.abs(at('87').y - at('局分压制').y) <= 2, '雷达分数写在标签同一行（写在下面会压到雷达尖、贴着卡片底边；DIN 数字往下对 1 像素）');
 });
 
+test('对阵长图清晰度：完整版（带组内对阵）不因为图长就压到 1 倍；太长才往下压，单边不超过 8192、总像素不超过 1600 万（2026-12-05 完整版糊）', () => {
+  const P = require('../pkg-tools/utils/draw-poster');
+  const D = require('../utils/draw');
+  const ns = ['A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4'];
+  const d = { _id: 'x', title: '周赛', mode: 'groups_ko', groupCount: 3, advance: 2, type: 'single', status: 'drawn', date: '2026-12-06', entrants: ns, groups: D.makeGroups(ns, [], 3) };
+  const full = P.measureHeight(P.buildModel(d, [], {})), compact = P.measureHeight(P.buildModel(d, [], { compact: true }));
+  assert.ok(full > 3000, '完整版比精简版长很多：' + full);
+  assert.strictEqual(P.dprOf(full, 8192), P.dprOf(compact, 8192), '完整版和精简版一样清楚');
+  assert.strictEqual(P.dprOf(full, 8192), 2, '2 倍：宽 1500，全屏预览放大也清楚');
+  for (const H of [3000, 6000, 9000, 20000]) {
+    const r = P.dprOf(H, 8192);
+    assert.ok(r <= 2 && H * r <= 8192 + 1e-6 && P.W * r * H * r <= 16000000 + 1, `H=${H} dpr=${r}`);
+  }
+  assert.ok(P.dprOf(9000, 3840) < P.dprOf(9000, 8192), '导出失败时退回的保守上限更小');
+});
+
 test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-poster）：支持单淘汰、循环＋淘汰（完整/精简）、四人轮换，Canvas 2D 零报错绘制与相册保存', async () => {
   const DP = require('../pkg-tools/utils/draw-poster');
   const makeCtx = () => {
