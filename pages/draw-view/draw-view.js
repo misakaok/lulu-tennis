@@ -16,6 +16,7 @@ const SP = require('../../utils/sign-picks');
 const haptic = require('../../utils/haptic');
 const Nudge = require('../../utils/photo-nudge'); // 报名成功后提醒加照片（只提醒、有次数限制）
 const { colorOf, initialOf } = require('../../utils/rules');
+const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 
 const NO_PARTNER = '暂时没有搭档（由发起人配对）';
 
@@ -61,7 +62,8 @@ Page({
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图',
     isDouble: false, signups: [], signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
-    matches: [], tab: 'board', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
+    // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
+    matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
     courts: E.COURTS.map((c) => c || '沿用活动场地'),
   },
@@ -69,7 +71,7 @@ Page({
   onLoad(options) {
     this.id = options.id;
     // 从活动首页「我的下一场」进来：打开「场次」并定位到这一场（只定位一次，返回本页刷新时不再跳）
-    if (options.tab === 'schedule') { this.setData({ tab: 'schedule' }); this.focusKey = decodeURIComponent(options.key || ''); }
+    if (options.tab === 'schedule') { this.setData({ tab: 'schedule', tabSeg: 'schedule' }); this.focusKey = decodeURIComponent(options.key || ''); }
     this.preview();
     // 进页面马上开始读（活动首页点卡片时已经预先发出，这里直接接过来），不等 onShow；紧接着的第一次 onShow 不再重复读
     this.skipShow = true;
@@ -844,7 +846,7 @@ Page({
     const tab = this.data.tab === 'courts' && !plan.count ? 'schedule' : this.data.tab;
     this.setData({
       rotRounds,
-      plan, courtDay: plan.day, tab,
+      plan, courtDay: plan.day, tab, tabSeg: tab === this.data.tab ? this.data.tabSeg : tab, // 场地标签没了退回场次：滑块跟着
       wdView: { entrants: only ? wv.entrants.filter((x) => x.mine) : wv.entrants, rows: only ? wv.rows.filter((x) => x.mine) : wv.rows },
       wdCount: wv.count,
       schedule: this.data.onlyMine ? items.filter((x) => x.mine) : items,
@@ -915,7 +917,7 @@ Page({
   setTab(e) {
     const v = e.currentTarget.dataset.v;
     if (v !== this.data.tab) haptic.light();
-    this.setData({ tab: v });
+    segSwitch(this, { tabSeg: v }, () => this.setData({ tab: v }));
   },
   // 场地：活动跨几天时切换日期
   setCourtDay(e) {
@@ -929,7 +931,7 @@ Page({
   setSchFilter(e) {
     const v = e.currentTarget.dataset.v === 'wd' ? 'wd' : 'all';
     if (v !== this.data.schFilter) haptic.light();
-    this.setData({ schFilter: v });
+    segSwitch(this, { schSeg: v }, () => this.setData({ schFilter: v }));
   },
   // 退赛／弃权里的场次：能打开的（有对阵的）进录分页查看；成绩取消的场次没有可看的比分
   tapWd(e) {

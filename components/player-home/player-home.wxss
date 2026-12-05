@@ -177,7 +177,7 @@
 .sim-res-meta { margin-top: 6rpx; font-size: 22rpx; color: #70708C; }
 
 /* 球风与年度数据入口卡（前缀 rp-，不与页面样式重名） */
-.rp-card { display: flex; align-items: center; padding: 24rpx 26rpx; }
+.rp-card { display: flex; align-items: center; padding: 24rpx 26rpx; will-change: transform; } /* 按下缩小的大块：常驻成层，按下、松手时安卓不用临时成层再并回页面重画（2026-12-05） */
 .rp-ic {
   flex: none; width: 72rpx; height: 72rpx; border-radius: 20rpx; background-color: #EFEFF6;
   background-repeat: no-repeat; background-position: center; background-size: 40rpx 40rpx;

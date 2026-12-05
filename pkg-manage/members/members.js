@@ -6,6 +6,7 @@ const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
 const pick = require('../../utils/pick');
 const haptic = require('../../utils/haptic');
+const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { copyFail } = require('../../utils/privacy'); // 剪切板是隐私接口：没同意隐私指引就停止这次复制
 const SHARE_IMAGE = require('../../utils/share-card').FALLBACK; // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 const Ops = require('../utils/ops');
@@ -74,8 +75,11 @@ Page({
     const idx = MAIN_TABS.indexOf(v);
     if (v !== this.data.tab) haptic.light();
     this.stopMore();
-    this.setData({ tab: v, tabIdx: idx >= 0 ? idx : 0 }, () => this.fillScreen());
-    if (v === 'ops') this.loadOps();
+    // tabIdx 只给分段的滑块和选中的字用：先动，这一帧画完再换下面的内容
+    segSwitch(this, { tabIdx: idx >= 0 ? idx : 0 }, () => {
+      this.setData({ tab: v }, () => this.fillScreen());
+      if (v === 'ops') this.loadOps();
+    });
   },
 
   /* ---------- 运营统计（成局率 / 出勤活跃 / 年度导出） ---------- */
@@ -146,7 +150,7 @@ Page({
     if (idx < 0 || v === this.data.opsTab) return;
     haptic.light();
     this.stopMore();
-    this.setData({ opsTab: v, opsTabIdx: idx }, () => this.fillScreen());
+    segSwitch(this, { opsTabIdx: idx }, () => this.setData({ opsTab: v }, () => this.fillScreen()));
   },
   setOpsFilter(e) {
     const v = e.currentTarget.dataset.v || 'all';

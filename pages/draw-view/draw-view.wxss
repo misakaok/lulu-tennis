@@ -195,11 +195,12 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .cb-btn { margin-top: 20rpx; height: 80rpx; line-height: 80rpx; font-size: 28rpx; }
 
 /* 四人轮换双打：每轮一张卡（搭档 / 对手 / 状态） */
+.rot-r { will-change: transform; } /* 按下缩小的大块：常驻成层，按下、松手时安卓不用临时成层再并回页面重画（2026-12-05） */
 .rot-r.mine { border: 2rpx solid #A3A3CB; }
 .rot-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
 .rot-n { font-size: 30rpx; font-weight: 700; color: #2E2E4A; }
 .rot-side { display: flex; align-items: center; }
-.rot-av { width: 48rpx; height: 48rpx; margin-right: 8rpx; border-radius: 50%; flex: none; font-size: 22rpx; }
+.rot-av { width: 48rpx; height: 48rpx; margin-right: 8rpx; border-radius: 50%; flex: none; font-size: 22rpx; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #2E2E4A; } /* 没照片时首字居中（2026-12-05） */
 .rot-nm { flex: 1; min-width: 0; margin-left: 8rpx; font-size: 28rpx; color: #4F4F7D; }
 .rot-side.w .rot-nm { font-weight: 600; color: #2E2E4A; }
 .rot-win { font-size: 22rpx; font-weight: 600; color: #2E3600; background: #C9E33A; border-radius: 12rpx; padding: 0 12rpx; }

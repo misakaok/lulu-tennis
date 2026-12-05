@@ -1,15 +1,15 @@
 <view class="page">
   <!-- 水平排行（正式战绩）/ LULU 积分（管理员按最终名次补录，单独存储，见 components/cup-board） -->
   <view class="seg view-seg has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{view === 'cup' ? 100 : 0}}%)"></view></view>
-    <view class="seg-item {{view === 'level' ? 'on' : ''}}" data-v="level" bindtap="setView">水平排行</view>
-    <view class="seg-item {{view === 'cup' ? 'on' : ''}}" data-v="cup" bindtap="setView">LULU 积分</view>
+    <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{viewSeg === 'cup' ? 100 : 0}}%)"></view></view>
+    <view class="seg-item {{viewSeg === 'level' ? 'on' : ''}}" data-v="level" bindtap="setView">水平排行</view>
+    <view class="seg-item {{viewSeg === 'cup' ? 'on' : ''}}" data-v="cup" bindtap="setView">LULU 积分</view>
   </view>
   <cup-board wx:if="{{view === 'cup'}}" tick="{{cupTick}}" bind:shown="openShown" bind:loaded="onCupLoaded" />
   <block wx:else>
   <view class="seg top-seg has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(filter === 'single' ? 1 : filter === 'double' ? 2 : 0) * 100}}%)"></view></view>
-    <view wx:for="{{types}}" wx:key="value" class="seg-item {{filter === item.value ? 'on' : ''}}"
+    <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(filterSeg === 'single' ? 1 : filterSeg === 'double' ? 2 : 0) * 100}}%)"></view></view>
+    <view wx:for="{{types}}" wx:key="value" class="seg-item {{filterSeg === item.value ? 'on' : ''}}"
       data-v="{{item.value}}" bindtap="setFilter">{{item.label}}</view>
   </view>
   <!-- 生涯 / 赛季、排序、性别收进「筛选」弹层（2026-11-29 用户要的高级感：领奖台前只露两行控件），按钮上写着当前选了什么 -->
@@ -31,12 +31,12 @@
   <view wx:if="{{top.length}}" class="card stage">
   <view class="stage-court"></view>
   <view class="podium {{top.length >= 3 ? '' : 'few'}}">
-    <view wx:for="{{top}}" wx:key="key" class="pod r{{item.rank}} ani-in" style="animation-delay:{{item.rank === 1 ? 600 : item.rank === 2 ? 360 : 140}}ms" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapPlayer">
-      <image class="medal-img ani-pop" style="animation-delay:{{item.rank === 1 ? 1040 : item.rank === 2 ? 800 : 580}}ms" src="/images/medal-{{item.rank}}.png" mode="aspectFit" />
+    <view wx:for="{{top}}" wx:key="key" class="pod r{{item.rank}} pod-in" style="animation-delay:{{item.rank === 1 ? 120 : item.rank === 2 ? 60 : 0}}ms" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapPlayer">
+      <image class="medal-img medal-in" style="animation-delay:{{item.rank === 1 ? 420 : item.rank === 2 ? 360 : 300}}ms" src="/images/medal-{{item.rank}}.png" mode="aspectFit" />
       <view class="pod-av"><pl-av class="avatar big" uid="{{item.uid}}" name="{{item.name}}" /></view>
       <view class="pod-name">{{item.name}}</view>
       <view class="pod-rec">{{item.win}} 胜 {{item.lose}} 负</view>
-      <view class="pod-base ani-grow-y" style="animation-delay:{{item.rank === 1 ? 600 : item.rank === 2 ? 360 : 140}}ms">
+      <view class="pod-base base-in" style="animation-delay:{{item.rank === 1 ? 120 : item.rank === 2 ? 60 : 0}}ms">
         <text class="pod-rate num {{board ? 'sm' : ''}}">{{item.mainText}}</text>
         <text class="pod-lbl cap on-dark">{{item.mainLbl}}</text>
       </view>

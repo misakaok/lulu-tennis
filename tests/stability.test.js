@@ -99,7 +99,7 @@ test('dataset：只有「未知操作」（旧版云函数）退回分页；网�
   assert.ok(!c.calls.includes('data'), '没有退回分页读取：' + c.calls.join(','));
   // 不是成员：踢回准入页，不再分页读
   c = client(async (d) => (d.action === 'dataset' ? { ok: false, code: 'NOT_MEMBER', error: '请先验证后使用' } : { ok: true, data: [] }));
-  await assert.rejects(() => c.db.fetchPlayersFull(), /验证/);
+  await assert.rejects(() => c.db.fetchPlayersFull(), (e) => /验证/.test(e.message) && e.notMember === true, '带 notMember：页面不提示「网络异常」');
   assert.ok(!c.calls.includes('data'));
   // 旧版云函数：退回分页
   c = client(async (d) => (d.action === 'dataset' ? { ok: false, error: '未知操作' } : { ok: true, data: [] }));

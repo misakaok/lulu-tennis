@@ -20,7 +20,7 @@ function load(file, wx, deps) {
   });
   return Object.assign({}, def, {
     data: plain(def.data),
-    setData(p) { Object.keys(p).forEach((k) => { this.data[k] = p[k]; }); },
+    setData(p, cb) { Object.keys(p).forEach((k) => { this.data[k] = p[k]; }); if (cb) cb(); },
   });
 }
 
@@ -722,3 +722,28 @@ test('活动首页「我报名的活动」：渲染、点卡片进详情、addCa
 });
 
 module.exports = T;
+
+test('活动首页：新用户第一次打开被拦下（不是成员）不提示「网络异常」，已送去准入页；真的读不到照常提示（2026-12-05）', async () => {
+  const run = async (err) => {
+    const toasts = [];
+    const p = load('pages/draw/draw.js', { showToast: (o) => toasts.push(o.title), hideShareMenu() {}, setTabBarBadge() {}, removeTabBarBadge() {}, hideTabBarRedDot() {}, showTabBarRedDot() {} }, {
+      '../../utils/db': {
+        cachedOpenid: () => '', cachedMySignups: () => [], cachedDraws: () => [], cachedMatches: () => [], withoutRemoved: (d) => d, recentRemoved: () => null,
+        drawsShared: async () => { throw err; }, matchesShared: async () => [], myOpenid: async () => '', fetchMySignups: async () => [],
+      },
+      '../../utils/member': { isGuest: () => false, knownActive: () => false, isAdminLocal: () => false, statusCached: async () => ({ status: 'none' }) },
+    });
+    p.onLoad();
+    await p.load();
+    return toasts;
+  };
+  const kicked = Object.assign(new Error('请先验证后使用'), { notMember: true });
+  assert.deepStrictEqual(await run(kicked), [], '不是成员：不弹网络异常');
+  assert.deepStrictEqual(await run(new Error('网络异常，请稍后再试')), ['网络异常，显示的是缓存数据'], '真的读不到：照常提示');
+  // 其他「网络异常」轻提示也都跳过 notMember
+  ['pages/draw/draw.js', 'pages/index/index.js', 'pages/rank/rank.js', 'pages/racket/racket.js', 'pkg-tools/racket-view/racket-view.js',
+    'pkg-manage/court-map/court-map.js', 'pkg-manage/growth/growth.js', 'components/cup-board/cup-board.js'].forEach((f) => {
+    const src = fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
+    src.split('\n').filter((l) => /showToast\(\{ title: [^}]*网络异常/.test(l)).forEach((l) => assert.ok(/e && e\.notMember/.test(l), f + '：' + l.trim()));
+  });
+});

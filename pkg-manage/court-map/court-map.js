@@ -61,7 +61,7 @@ Page({
       this.show(CT.courtsOf(draws, matches, myId, marks), true);
     } catch (e) {
       if (seq !== this.loadSeq) return;
-      if (this.drawn) wx.showToast({ title: e.message || '网络异常，显示的是上次的记录', icon: 'none' });
+      if (this.drawn && !(e && e.notMember)) wx.showToast({ title: e.message || '网络异常，显示的是上次的记录', icon: 'none' });
       else this.setData({ error: e.message || '读取失败' });
     }
   },

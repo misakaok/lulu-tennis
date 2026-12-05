@@ -3,6 +3,7 @@ const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const haptic = require('../../utils/haptic');
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
 
 const PAGE = 5;
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -43,7 +44,7 @@ Page({
     const v = PV.playerView(profiles, players, matches, this.data.uid);
     if (v.profile) wx.setNavigationBarTitle({ title: v.profile.name + ' 的战绩' });
     this.rows = v.rows;
-    this.setData({
+    setChanged(this, {
       name: v.profile ? v.profile.name : '',
       // 顶部数字卡：场数、胜、负、胜率（和球员卡同一份统计）
       sum: v.profile ? { matches: v.stats.matches === PV.NONE ? '0' : v.stats.matches, win: v.stats.win, lose: v.stats.lose, rate: v.stats.rate === PV.NONE ? '—' : v.stats.rate } : null,
@@ -106,7 +107,7 @@ Page({
     const pageOpts = [];
     for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
     const hasFilter = filter !== 'all' || typeFilter !== 'all' || resFilter !== 'all' || !!pickDate;
-    this.setData({
+    setChanged(this, {
       shown: list.slice(start, start + PAGE), cols: PV.rowCols(list.slice(start, start + PAGE)),
       page, totalPages, totalCount, pageOpts, hasFilter, fltWin, fltLose,
     });

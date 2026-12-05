@@ -10,12 +10,12 @@
     <view class="hero">
       <view class="hero-in">
         <view class="hero-top">
-          <pl-av class="h-av" uid="{{view.profile.uid}}" name="{{view.profile.name}}" />
+          <pl-av wx:if="{{!view.profile.none}}" class="h-av" uid="{{view.profile.uid}}" name="{{view.profile.name}}" /><view wx:else class="h-av h-av-none"></view>
           <view class="h-m">
             <view class="h-n">{{view.profile.name}}</view>
             <view class="h-s"><block wx:if="{{view.level.match !== '待定级'}}"><text>比赛等级</text><text class="h-sn h-lv num">{{view.level.match}}</text></block><text wx:else>待定级</text><text class="h-dot">·</text><block wx:if="{{view.stats.wl !== '暂无'}}"><text class="h-sn num">{{view.stats.win}}</text><text class="h-su">胜</text><text class="h-sn num">{{view.stats.lose}}</text><text class="h-su last">负</text></block><text wx:else>暂无完赛记录</text></view>
           </view>
-          <view wx:if="{{annual && isSelf}}" class="h-poster" hover-class="tap-on" bindtap="openPoster">生成战报图</view>
+          <view wx:if="{{annual && annual.hasPlay && isSelf}}" class="h-poster" hover-class="tap-on" bindtap="openPoster">生成战报图</view>
         </view>
 
         <!-- 五维球风雷达（满 5 场正式比赛解锁） -->
@@ -48,15 +48,21 @@
       </view>
     </view>
 
-    <!-- 等级走势：最近若干场比赛后的比赛等级。刻度线和柱子同一把尺（utils/player.js 的 trendView），最后一根顶上标当前等级 -->
+    <!-- 等级走势：最近若干场比赛后的比赛等级。刻度线和柱子同一把尺（utils/player.js 的 trendView）。
+         最后一根柱子顶上不再标当前等级（2026-12-05 用户要求去掉：标题里已经写了「→ 当前等级」，柱子长完再冒出来一个标签也容易顿一下） -->
     <view wx:if="{{view.trend}}" class="card compact">
       <view class="card-title row-t"><text>等级走势</text><text class="sum-t">最近 {{view.trend.n}} 场 · {{view.trend.first}} → {{view.trend.last}}</text></view>
       <view class="tr-plot">
         <view wx:for="{{view.trend.ticks}}" wx:key="v" class="tr-grid {{item.base ? 'base' : ''}}" style="bottom:{{item.pos}}%"><text class="tr-tick num">{{item.v}}</text></view>
-        <view class="tr-bars {{view.trend.few ? 'few' : ''}}">
-          <view wx:for="{{view.trend.bars}}" wx:key="i" class="tr-col">
-            <view class="tr-bar ani-grow-y {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}" style="height:{{item.h}}%;animation-delay:{{index * 30}}ms"></view>
-            <view wx:if="{{item.last}}" class="tr-now" style="bottom:{{item.h}}%"><text class="tr-now-v num ani-pop" style="animation-delay:{{index * 30 + 450}}ms">{{view.trend.last}}</text></view>
+        <!-- 柱子整排一起从底线升上来（只动一层，2026-12-05）：
+             1. 以前每根柱子各自一层、错开 30ms，快长完时每根结束都要并回页面重画一次，安卓上最后一段一顿一顿；
+             2. 也不用放大（scaleY）：安卓 XWeb 放大动画播完时要按最终大小把这一层重新画一遍，刚好落在「快显示完」那一下。
+             改成整排往上平移、底线以下裁掉，平移播完不用重画。柱子高低比例和刻度不变 -->
+        <view class="tr-clip">
+          <view class="tr-bars tr-grow {{view.trend.few ? 'few' : ''}}">
+            <view wx:for="{{view.trend.bars}}" wx:key="i" class="tr-col">
+              <view class="tr-bar {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}" style="height:{{item.h}}%"></view>
+            </view>
           </view>
         </view>
       </view>
@@ -76,10 +82,10 @@
           <view class="hm-dl">一</view><view class="hm-dl"></view><view class="hm-dl">三</view><view class="hm-dl"></view><view class="hm-dl">五</view><view class="hm-dl"></view><view class="hm-dl">日</view>
         </view>
         <scroll-view class="hm-scroll" scroll-x="true" scroll-into-view="{{view.heatmap.focusId}}">
-          <view class="hm-grid">
+          <view class="hm-grid" bindtap="hmTap"> <!-- 点格子由外层统一接（e.target），不给 371 个格子各绑一次 -->
             <view wx:for="{{view.heatmap.weeks}}" wx:key="i" id="{{item.id}}" class="hm-col">
               <view class="hm-m">{{item.m}}</view>
-              <view wx:for="{{item.cells}}" wx:key="d" wx:for-item="c" class="hm-c hm-lv{{c.lv}} {{c.fut ? 'hm-fut' : ''}}" data-md="{{c.md}}" data-n="{{c.n}}" data-lv="{{c.lv}}" bindtap="hmTap"></view>
+              <view wx:for="{{item.cells}}" wx:key="d" wx:for-item="c" class="hm-c hm-lv{{c.lv}} {{c.fut ? 'hm-fut' : ''}}" data-md="{{c.md}}" data-n="{{c.n}}" data-lv="{{c.lv}}"></view>
             </view>
           </view>
         </scroll-view>

@@ -2,6 +2,7 @@
 //   数据只经云函数按本人 OPENID 读写（utils/rackets.js），没有任何查看别人球拍、分享或交易的入口。
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -67,7 +68,6 @@ Page({
   },
   // 上下滑动时半隐贴右边（只切一次状态，不逐帧 setData）；停滑 420ms 后滑回右下角
   onPageScroll() {
-    if (!this.data.cards.length) return;
     if (!this.data.scrolling) this.setData({ scrolling: true });
     clearTimeout(this.scrollTimer);
     this.scrollTimer = setTimeout(() => {
@@ -90,7 +90,7 @@ Page({
     } catch (e) {
       if (seq !== this.loadSeq) return;
       // 已经画过（本机上次的记录或之前读到的）：保留着，只轻提示；从来没画出来过才整页显示读取失败
-      if (this.drawn) wx.showToast({ title: '网络异常，显示的是上次的记录', icon: 'none' });
+      if (this.drawn && !(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是上次的记录', icon: 'none' });
       else this.setData({ loading: false, error: e.message || '读取失败' });
     }
   },
@@ -101,7 +101,7 @@ Page({
     this.drawn = true;
     // 顶部卡片不做动画（2026-11-25 用户觉得动画太多）：数字直接显示，不滚
     const cards = list.map((r, i) => cardOf(r, logs, t, i === 0 && !logs.length));
-    this.setData({ loading: false, error: '', cards, o: K.overview(rackets, logs, t), st: statsView(rackets, logs, t) });
+    setChanged(this, { loading: false, error: '', cards, o: K.overview(rackets, logs, t), st: statsView(rackets, logs, t) });
   },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },
   // 点击添加球拍（空态按钮与右下角悬浮 LULU 挂件共用）：直接跳转，不打断颠球循环

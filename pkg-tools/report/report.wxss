@@ -30,7 +30,8 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .hero-in { position: relative; z-index: 1; }
 
 .hero-top { display: flex; align-items: center; }
-.h-av { flex: none; width: 88rpx; height: 88rpx; border-radius: 50%; border: 3rpx solid rgba(255, 255, 255, 0.88); box-sizing: border-box; }
+.h-av { flex: none; width: 88rpx; height: 88rpx; border-radius: 50%; border: 3rpx solid rgba(255, 255, 255, 0.88); box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 36rpx; font-weight: 700; color: #fff; } /* 没照片时首字居中（2026-12-05 真机上首字跑到左上角） */
+.h-av-none { background: #C5C5DA; } /* 本人还没设资料：和球员卡一样的灰色空头像 */
 .h-m { flex: 1; min-width: 0; margin: 0 16rpx 0 20rpx; }
 .h-n { font-size: 34rpx; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-s { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.88); white-space: nowrap; overflow: hidden; }
@@ -44,7 +45,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
   flex: none; height: 54rpx; line-height: 52rpx; padding: 0 22rpx; border-radius: 27rpx; box-sizing: border-box;
   font-size: 22rpx; font-weight: 600; color: #fff;
   background: rgba(255, 255, 255, 0.20); border: 1rpx solid rgba(255, 255, 255, 0.36);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
 }
 
@@ -82,12 +82,13 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
   box-shadow: 0 4rpx 12rpx rgba(48, 46, 96, 0.16);
 }
 
-/* 紫卡底栏：烟熏冷紫毛玻璃 4 格数据条（与球员卡 .pc-stats / 战绩页 .ms 同款） */
+/* 紫卡底栏：烟熏冷紫 4 格数据条（与球员卡 .pc-stats / 战绩页 .ms 同款底色）。
+   这页和上面的「生成战报图」胶囊不加背景模糊：后面只是平滑渐变，模糊了看不出区别，
+   安卓上每一帧动画都要重算模糊，等级走势柱子长出来时会卡（2026-12-05） */
 .h-stats {
   display: flex; margin-top: 20rpx; padding: 16rpx 0; border-radius: 22rpx;
   background: rgba(56, 54, 108, 0.16);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0));
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   border: 1rpx solid rgba(255, 255, 255, 0.24);
   box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.26), 0 8rpx 20rpx rgba(48, 46, 96, 0.14);
 }
@@ -104,19 +105,27 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .sum-t { font-size: 22rpx; color: #6E6EA3; font-weight: 600; }
 
 /* 等级走势 */
-.tr-plot { position: relative; height: 184rpx; margin-top: 38rpx; } /* 上面留出当前等级小标签的位置 */
+.tr-plot { position: relative; height: 184rpx; margin-top: 24rpx; } /* 上面留出最高刻度数字的位置（当前等级小标签 2026-12-05 去掉了） */
 .tr-grid { position: absolute; left: 60rpx; right: 0; height: 0; border-top: 1rpx dashed #DCDCEA; }
 .tr-grid.base { border-top: 2rpx solid #E9E9F4; }
 .tr-tick { position: absolute; left: -60rpx; top: -16rpx; line-height: 32rpx; font-size: 22rpx; color: #70708C; }
 .tr-bars { position: absolute; left: 60rpx; right: 0; top: 0; bottom: 0; display: flex; }
+/* 整排从底线升上来，底线以下由 .tr-clip 裁掉（直角裁剪，不费事） */
+.tr-clip { position: absolute; left: 60rpx; right: 0; top: 0; bottom: 0; overflow: hidden; }
+.tr-clip .tr-bars { left: 0; }
+/* 柱子入场（2026-12-05 安卓快长完时顿一下）：
+   - 只平移、不放大（放大播完安卓要按最终大小重画一层）；底线以下由外层直角裁剪裁掉；
+   - 0.15s 开始（让开页面刚打开的那一下重排），普通减速（二次方）：最后几帧每帧还能挪一两个像素，
+     不再像三次方那样拖着一小段「每帧不到一个像素」的尾巴（安卓上一顿一顿像掉帧）；
+   - 80% 时已经停稳，剩下一小段原地不动再结束：动画结束时的收尾（并层、重画）落在静止的时候，看不出来
+   （试过整块淡入、不长高，2026-12-05 用户要回这一版） */
+@keyframes tr-grow { from { transform: translateY(100%); } 80% { transform: translateY(0); } to { transform: translateY(0); } }
+.tr-grow { animation: tr-grow 0.55s cubic-bezier(0.5, 1, 0.89, 1) 0.15s backwards; will-change: transform; }
 .tr-col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .tr-bar { width: 62%; max-width: 22rpx; min-height: 6rpx; border-radius: 6rpx 6rpx 0 0; background: #DCDCEA; }
 .tr-bars.few .tr-bar { width: 44%; max-width: 40rpx; border-radius: 8rpx 8rpx 0 0; }
 .tr-bar.up { background: #9A9AC6; }
 .tr-bar.down { background: #DDA9A9; }
-/* 当前等级小标签：外层铺满这一列再居中（不用 translateX，免得和 .ani-pop 的 transform 打架） */
-.tr-now { position: absolute; left: -40rpx; right: -40rpx; margin-bottom: 8rpx; display: flex; justify-content: center; }
-.tr-now-v { padding: 0 12rpx; line-height: 32rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; white-space: nowrap; }
 .tr-x { display: flex; justify-content: space-between; margin: 10rpx 0 0 60rpx; font-size: 22rpx; color: #70708C; }
 .tr-x.one { justify-content: center; }
 .tr-legend { display: flex; align-items: center; margin-top: 12rpx; font-size: 22rpx; color: #70708C; }

@@ -16,7 +16,14 @@ async function call(action, data) {
     throw new Error('网络异常，请稍后再试');
   }
   const res = (r && r.result) || {};
-  if (res.code === 'NOT_MEMBER') { require('./member').kickout(res.status); throw new Error(res.error || '请先验证后使用'); }
+  if (res.code === 'NOT_MEMBER') {
+    require('./member').kickout(res.status);
+    const err = new Error(res.error || '请先验证后使用');
+    // 已经送去准入页、不是网络问题：页面的「网络异常」轻提示看到 notMember 就不弹（2026-12-05：新用户第一次打开，
+    //   活动首页读取被拦下，「网络异常，显示的是缓存数据」跟着带到准入页上）
+    err.notMember = true;
+    throw err;
+  }
   if (!res.ok) throw new Error(res.error || '操作失败');
   invalidateAfter(action, data);
   return res;

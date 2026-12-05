@@ -34,10 +34,10 @@
 
 <view class="page">
   <view class="seg tabs has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(tab === 'all' ? 0 : tab === 'mine' ? 1 : 2) * 100}}%)"></view></view>
-    <view class="seg-item {{tab === 'all' ? 'on' : ''}}" data-v="all" bindtap="setTab">全部活动</view>
-    <view class="seg-item {{tab === 'mine' ? 'on' : ''}}" data-v="mine" bindtap="setTab">我的活动{{mineCount ? ' ' + mineCount : ''}}</view>
-    <view class="seg-item {{tab === 'next' ? 'on' : ''}}" data-v="next" bindtap="setTab">我的下一场</view>
+    <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(tabSeg === 'all' ? 0 : tabSeg === 'mine' ? 1 : 2) * 100}}%)"></view></view>
+    <view class="seg-item {{tabSeg === 'all' ? 'on' : ''}}" data-v="all" bindtap="setTab">全部活动</view>
+    <view class="seg-item {{tabSeg === 'mine' ? 'on' : ''}}" data-v="mine" bindtap="setTab">我的活动{{mineCount ? ' ' + mineCount : ''}}</view>
+    <view class="seg-item {{tabSeg === 'next' ? 'on' : ''}}" data-v="next" bindtap="setTab">我的下一场</view>
   </view>
 
   <!-- 刚删除的活动：5 分钟内可以撤回 -->

@@ -58,7 +58,7 @@
         <view class="bars">
           <view wx:for="{{s.trend}}" wx:key="ym" class="bar-col">
             <text class="bar-n">{{item.played || ''}}</text>
-            <view class="bar-box"><view class="bar ani-grow-y {{index === 5 ? 'now' : ''}}" style="height:{{item.played ? (item.h < 6 ? 6 : item.h) : 0}}%;animation-delay:{{index * 62}}ms"></view></view>
+            <view class="bar-box"><view class="bar-clip"><view class="bar bar-in {{index === 5 ? 'now' : ''}}" style="height:{{item.played ? (item.h < 6 ? 6 : item.h) : 0}}%"></view></view></view>
             <text class="bar-l">{{item.label}}</text>
             <text class="bar-r">{{item.decided ? item.rate + '%' : ''}}</text> <!-- 没比赛的月份空着（柱子空着已经说明了），不写「—」 -->
           </view>

@@ -10,6 +10,9 @@ App({
       return;
     }
     wx.cloud.init(ENV_ID ? { env: ENV_ID, traceUser: true } : { traceUser: true });
+    // 本机存着的头像缩略图：启动就问一次还公开吗，不等页面画出来（utils/photo.js 的 warm）。
+    // 只在本机 24 小时内确认过是正式成员时问（不是成员问了会被拦回准入页）；朋友圈单页模式不调云函数
+    if (!require('./utils/timeline').isTimeline() && require('./utils/member').knownActive()) require('./utils/photo').warm();
   },
   // 启动和每次回到前台都重新校验成员资格；不是正式成员就清缓存、去准入页（「私人网球活动管理」）
   // 微信《用户隐私保护指引》：冷启动后首个页面显示时查一次，没同意过才弹官方窗口；同一次打开从后台切回不重复（见 utils/privacy.js）

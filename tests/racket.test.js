@@ -519,12 +519,14 @@ test('球拍详情：时间线和球拍信息同一次画出来，有记录的�
   assert.strictEqual(p.data.shown.length, 1);
 });
 
-test('球拍页顶部卡片：一支球拍都没有时不显示底部那行（和下面「还没有球拍」重复）；有球拍才显示上次穿线 / 到期提醒', () => {
+test('球拍页：还没有球拍时和有球拍时同一个样子（2026-12-05）：顶部 0 / 0 / 0 + 「暂无穿线记录」、「球拍列表 0 支」、一张薄卡点了添加、装备统计照常；有球拍显示上次穿线 / 到期提醒', () => {
   const fs = require('fs'), path = require('path');
   const xml = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxss'), 'utf8');
-  assert.ok(/<view wx:if="\{\{cards\.length\}\}" class="hero-foot">/.test(xml));
-  assert.ok(/还没有球拍/.test(xml));
+  assert.ok(/<view class="hero-foot">/.test(xml) && /'暂无穿线记录'/.test(xml), '没有球拍也显示底下那行');
+  assert.ok(/<view wx:if="\{\{!cards\.length\}\}" class="card rk-none" hover-class="tap-on" bindtap="add">还没有球拍，点击右下角巧乐兹添加<\/view>/.test(xml));
+  assert.ok(xml.indexOf('class="sec-hd"') < xml.indexOf('rk-none') && !/wx:if="\{\{[^}]*cards[^}]*\}\}" class="sec-hd"/.test(xml) && /<view wx:if="\{\{st\}\}" class="card eq-card">/.test(xml), '列表标题和装备统计没有球拍也显示');
+  assert.ok(!/empty-card|art-ball/.test(xml), '不再放大插画空卡');
   assert.ok(!/clearAll|清除全部球拍|danger-zone/.test(xml + css), '球拍列表页不放清除全部按钮，在每支球拍详情里按拍删除');
   assert.ok(/class="rk-n num"/.test(xml), '穿线和维护次数用记分牌窄体数字');
   assert.ok(!/class="card rk [^"]*"[^>]*hover-class="tap-on"/.test(xml), '球拍卡片点击直接进详情，不做缩放抖动');
@@ -579,13 +581,13 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
       Page: (d) => { def = d; }, setTimeout, clearTimeout, console,
     });
     const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } });
-    // 悬浮颠球挂件：滑动时半隐贴边（只触发一次 setData），停滑 420ms 后滑回，无球拍时不触发
+    // 悬浮颠球挂件：滑动时半隐贴边（只触发一次 setData），停滑 420ms 后滑回；还没有球拍时挂件也在（2026-12-05），照样贴边
     let scrollSets = 0;
     const origSet = p.setData.bind(p);
     p.setData = (o, cb) => { if ('scrolling' in o) scrollSets++; origSet(o); if (cb) cb(); }; // 和真机一样执行回调
-    p.onPageScroll();
-    assert.strictEqual(p.data.scrolling, false, '无球拍时不贴边');
-    p.data.cards = [{ id: 'r1' }];
+    assert.strictEqual(p.data.cards.length, 0);
+    const rxml = fs.readFileSync(path.join(__dirname, '../pages/racket/racket.wxml'), 'utf8');
+    assert.ok(/<view wx:if="\{\{!loading && !error\}\}" class="ball-dock /.test(rxml) && /class="page \{\{!loading && !error \? 'with-dock' : ''\}\}"/.test(rxml), '没有球拍也显示挂件，页面底部留出位置');
     p.onPageScroll(); p.onPageScroll(); p.onPageScroll();
     assert.deepStrictEqual([p.data.scrolling, scrollSets], [true, 1], '连续滑动只切一次 scrolling');
     await clock.wait(450);

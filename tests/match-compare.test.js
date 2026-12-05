@@ -1,4 +1,4 @@
-// 比赛详情「双方数据」（utils/match-compare.js 的 compareOf，2026-12-02）：比赛等级、胜率、场数、近 5 场胜场的对比条 + 单打交手记录
+// 比赛详情「双方数据」（utils/match-compare.js 的 compareOf，2026-12-02）：比赛等级、胜率、场数、近 5 场胜场的对比条（不写交手记录，2026-12-05）
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -24,36 +24,32 @@ test('双方数据：等级、胜率、场数和排行榜同一套统计（S.pla
   assert.deepStrictEqual([row('rate').a, row('rate').b, row('rate').better], [st.u1.rate + '%', st.u2.rate + '%', 'a']);
   assert.deepStrictEqual([row('played').a, row('played').b, row('played').better, row('played').wa, row('played').wb], ['7', '7', '', 100, 100]);
   assert.deepStrictEqual([row('form').a, row('form').b, row('form').better, row('form').wb], ['5', '0', 'a', 0], '最近 5 场 u1 全胜（弃权不算）');
-  assert.strictEqual(r.h2h.text, '两人交手 7 次 · u1 5 胜 2 负');
+  assert.strictEqual(r.h2h, undefined, '不写交手记录（2026-12-05）');
 });
 
-test('双方数据：显示一样（2.53 和 2.47 都是 2.5）两根条一样长；双打按两人平均、不写交手；单打只交手一次写「第一次交手」', () => {
+test('双方数据：显示一样（2.53 和 2.47 都是 2.5）两根条一样长；双打按两人平均', () => {
   const d = [m('d1', '2026-11-20', ['u1', 'u2'], ['u3', 'u4'], 'a', [{ a: 6, b: 3 }]), m('d2', '2026-11-21', ['u1', 'u3'], ['u2', 'u4'], 'a', [{ a: 6, b: 4 }])];
   const rd = MC.compareOf(d, players, null, d[1]);
   const p = rd.rows.find((x) => x.k === 'played'), f = rd.rows.find((x) => x.k === 'form');
   assert.deepStrictEqual([p.a, p.b], ['2', '2']);
   assert.deepStrictEqual([f.a, f.b], ['1.5', '0.5'], 'u1 两胜、u3 一胜 → 1.5；u2 一胜、u4 零胜 → 0.5');
-  assert.strictEqual(rd.h2h, null);
   const one = [m('1', '2026-11-01', ['u1'], ['u2'], 'a', [{ a: 4, b: 3 }])];
   const r1 = MC.compareOf(one, players, null, one[0]);
-  assert.deepStrictEqual([r1.h2h.text, r1.h2h.first], ['两人第一次交手', true]);
   const lv = r1.rows.find((x) => x.k === 'lv');
   if (lv.a === lv.b) assert.deepStrictEqual([lv.wa, lv.wb, lv.better], [100, 100, '']);
 });
 
-test('双方数据：这一场是弃权 / 中途退赛时不算交手，以前正常打过 1 次写「交手 1 次」、不写「第一次交手」；从没正常打过不写交手', () => {
+test('双方数据：不写两人交手记录（交手过的、第一次交手、弃权 / 退赛都不写，2026-12-05 用户要求去掉）', () => {
   const ms = [
     m('old', '2026-10-01', ['u1'], ['u2'], 'a', [{ a: 6, b: 3 }]),
     m('wo', '2026-11-01', ['u1'], ['u2'], 'b', [], { outcome: 'walkover' }),
-    m('rt', '2026-11-02', ['u1'], ['u2'], 'a', [{ a: 3, b: 1 }], { outcome: 'retired' }),
+    m('new', '2026-11-02', ['u1'], ['u2'], 'a', [{ a: 6, b: 1 }]),
   ];
-  [1, 2].forEach((i) => {
-    const h = MC.compareOf(ms, players, null, ms[i]).h2h;
-    assert.deepStrictEqual([h.text, h.first], ['两人交手 1 次 · u1 1 胜 0 负', false], ms[i].outcome);
-  });
-  // 只有一场弃权：两人没真正打过，不写交手
-  const only = [m('wo2', '2026-11-03', ['u3'], ['u4'], 'a', [], { outcome: 'walkover' })];
-  assert.strictEqual(MC.compareOf(only, players, null, only[0]).h2h, null);
+  [0, 1, 2].forEach((i) => assert.strictEqual(MC.compareOf(ms, players, null, ms[i]).h2h, undefined));
+  const strip = (x) => x.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\/.*$/gm, '');
+  const xml = strip(fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.wxml'), 'utf8'));
+  const js = strip(fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.js'), 'utf8'));
+  assert.ok(!/h2h|交手/.test(xml) && !/h2h/.test(js), '比赛详情不画交手那一行');
 });
 
 test('比赛详情用 compareOf；排行页没有「比分」分段（和战绩页重复，2026-12-02 用户同意去掉）；实时比分整个去掉了', () => {

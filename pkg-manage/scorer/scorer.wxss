@@ -182,8 +182,8 @@
 .pts { display: flex; margin: 0 -10rpx 24rpx; }
 .pt { flex: 1; margin: 0 10rpx; height: 300rpx; border-radius: 36rpx; background: #fff; border: 3rpx solid #DCDCEA; box-shadow: 0 4rpx 16rpx rgba(80, 80, 140, 0.06); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pt.b { background: #F6F6FB; }
-/* 两个大得分键：按下缩小、松手回弹都有过渡 */
-.pt { transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, box-shadow 0.16s ease; }
+/* 两个大得分键：按下缩小、松手回弹都有过渡。常驻成层（2026-12-05）：每按一分安卓不用临时成层、松手再并回页面重画；按下时阴影不变，不做阴影过渡 */
+.pt { transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease; will-change: transform, opacity; }
 .pt.dis { opacity: 0.45; }
 .pt-k { font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
 .pt-n { margin-top: 12rpx; font-size: 76rpx; font-weight: 800; color: #6E6EA3; letter-spacing: -0.03em; }

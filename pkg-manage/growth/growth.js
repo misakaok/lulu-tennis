@@ -10,6 +10,7 @@ const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const R = require('../../utils/rating');
 const haptic = require('../../utils/haptic');
+const { setChanged } = require('../../utils/set-changed'); // 只传变了的字段：读取时几路结果陆续回来，大多和画着的一样（安卓上不拖住柱子入场）
 const TR = require('../utils/training');
 const CT = require('../utils/courts');
 
@@ -212,7 +213,8 @@ Page({
     // 正式战绩还没算出来时，场次和等级目标的进度会先算成 0：格子先留着本机记的数，等正式战绩到了再更正（不闪一下 0）
     const patch = { tr, goalView, hasTrain: td.logs.length > 0 || td.goals.length > 0 };
     if (off || this.officialDone || !this.data.goalTile) patch.goalTile = goalTileOf(goalView);
-    this.setData(patch);
+    // 打开时本机缓存、内存、云端的正式战绩 / 训练陆续到，这里会连着调好几次，结果多半一样：一样的就不再传（2026-12-05 柱子入场时安卓顿一下）
+    setChanged(this, patch);
     this.saveTiles();
   },
 
@@ -257,7 +259,7 @@ Page({
     } catch (e) {
       if (seq !== this.loadSeq) return;
       // 已经画过（内存里刚读过的或之前读到的）：保留着，只轻提示；从来没画出来过才整页显示读取失败
-      if (this.drawn) wx.showToast({ title: e.message || '网络异常，显示的是上次的记录', icon: 'none' });
+      if (this.drawn && !(e && e.notMember)) wx.showToast({ title: e.message || '网络异常，显示的是上次的记录', icon: 'none' });
       else this.setData({ loading: false, error: e.message || '读取失败' });
     }
     await Promise.all([official, courts, training]);

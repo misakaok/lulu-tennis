@@ -118,10 +118,10 @@
     <!-- 已抽签：签表 / 积分榜 + 赛程 -->
     <block wx:else>
       <view class="seg tabs has-thumb">
-        <view class="seg-track"><view class="seg-thumb" style="width:{{plan.count ? '33.3333%' : '50%'}};transform:translateX({{tab === 'courts' ? 200 : tab === 'schedule' ? 100 : 0}}%)"></view></view>
-        <view class="seg-item tab {{tab === 'board' ? 'on' : ''}}" data-v="board" bindtap="setTab">{{isRot ? '三轮对阵' : draw.mode === 'groups' ? '积分榜' : draw.mode === 'groups_ko' ? '积分榜 · 对阵表' : '对阵表'}}</view>
-        <view class="seg-item tab {{tab === 'schedule' ? 'on' : ''}}" data-v="schedule" bindtap="setTab">场次<text wx:if="{{todo}}" class="dot">{{todo}}</text></view>
-        <view wx:if="{{plan.count}}" class="seg-item tab {{tab === 'courts' ? 'on' : ''}}" data-v="courts" bindtap="setTab">场地</view>
+        <view class="seg-track"><view class="seg-thumb" style="width:{{plan.count ? '33.3333%' : '50%'}};transform:translateX({{tabSeg === 'courts' ? 200 : tabSeg === 'schedule' ? 100 : 0}}%)"></view></view>
+        <view class="seg-item tab {{tabSeg === 'board' ? 'on' : ''}}" data-v="board" bindtap="setTab">{{isRot ? '三轮对阵' : draw.mode === 'groups' ? '积分榜' : draw.mode === 'groups_ko' ? '积分榜 · 对阵表' : '对阵表'}}</view>
+        <view class="seg-item tab {{tabSeg === 'schedule' ? 'on' : ''}}" data-v="schedule" bindtap="setTab">场次<text wx:if="{{todo}}" class="dot">{{todo}}</text></view>
+        <view wx:if="{{plan.count}}" class="seg-item tab {{tabSeg === 'courts' ? 'on' : ''}}" data-v="courts" bindtap="setTab">场地</view>
       </view>
 
       <!-- 场地：按场地 × 开打时间看某一天的场次（有一场单独排过时间或场地才显示；开打时间只认单场安排，没有的在「时间待定」一行；场地没单独排的沿用活动场地）；只看不改 -->
@@ -185,9 +185,9 @@
 
       <view wx:elif="{{tab === 'schedule'}}">
         <view class="seg sch-seg has-thumb">
-          <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{schFilter === 'wd' ? 100 : 0}}%)"></view></view>
-          <view class="seg-item {{schFilter === 'all' ? 'on' : ''}}" data-v="all" bindtap="setSchFilter">全部场次</view>
-          <view class="seg-item {{schFilter === 'wd' ? 'on' : ''}}" data-v="wd" bindtap="setSchFilter">退赛／弃权{{wdCount ? ' ' + wdCount : ''}}</view>
+          <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{schSeg === 'wd' ? 100 : 0}}%)"></view></view>
+          <view class="seg-item {{schSeg === 'all' ? 'on' : ''}}" data-v="all" bindtap="setSchFilter">全部场次</view>
+          <view class="seg-item {{schSeg === 'wd' ? 'on' : ''}}" data-v="wd" bindtap="setSchFilter">退赛／弃权{{wdCount ? ' ' + wdCount : ''}}</view>
         </view>
         <view class="sch-bar">
           <text class="muted">{{schFilter === 'wd' ? '只显示参加状态和对场次的影响' : isOwner ? '点击场次录分；可以给每一场安排时间和场地' : '点击场次录入或查看比分'}}</text>

@@ -71,8 +71,11 @@ Page({
 
   async load() {
     try {
-      // 顺便确认管理员身份（服务端决定）。只用来显示，缓存 60 秒：回到前台时 app.js 已经校验过成员资格，切换 tab 不用每次再调一次
-      const ms = await require('../../utils/member').statusCached();
+      // 顺便确认管理员身份（服务端决定）。只用来显示，缓存 60 秒：回到前台时 app.js 已经校验过成员资格，切换 tab 不用每次再调一次。
+      //   管理员的待审核数要及时（2026-12-05：成员重新申请后成员管理一直没数字）：refreshPending 隔 20 秒重新查一次，
+      //   和 onShow 里刷新角标的那次是同一个请求；没到时间就用缓存（缓存里就是最近一次查到的）
+      const member = require('../../utils/member');
+      const ms = (await member.refreshPending()) || (await member.statusCached());
       if (ms.uid !== this.data.myId || ms.isAdmin !== this.data.isAdmin) this.setData({ myId: ms.uid, isAdmin: ms.isAdmin });
       const n = ms.isAdmin ? ms.pendingApply || 0 : 0; // 待审核的加入申请数（只有管理员有）
       if (n !== this.data.pendingApply) this.setData({ pendingApply: n });

@@ -44,9 +44,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 }
 .hero-due { display: inline-block; color: #2E3600; background: #C9E33A; border-radius: 14rpx; padding: 2rpx 16rpx; font-weight: 700; }
 
-.empty-card { text-align: center; padding: 50rpx 30rpx; }
-.ec-t { font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
-.ec-s { font-size: 24rpx; color: #70708C; margin-top: 10rpx; line-height: 1.6; }
+.rk-none { text-align: center; padding: 40rpx 30rpx; font-size: 26rpx; color: #70708C; } /* 还没有球拍：列表位置一张薄卡 */
 
 /* 列表分节头（和战绩页日期前的淡紫小竖标同语言） */
 .sec-hd { display: flex; align-items: center; justify-content: space-between; margin: 4rpx 8rpx 16rpx; }

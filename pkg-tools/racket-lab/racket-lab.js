@@ -1,4 +1,5 @@
-// 个人装备实验室：实战交叉分析（球拍/球线 × 战绩）+ 双拍参数配重对比 + 气温/拍面磅数参考器
+// 个人装备实验室：实战交叉分析（球拍/球线 × 战绩）+ 双拍参数配重对比 + 穿线磅数经验参考
+//   2026-12-05 核对：交叉分析两边各满 5 场才写对比；参考库只放空拍参数、挥重要实测；磅数参考不再按拍面加减
 const db = require('../../utils/db');
 const racketsAPI = require('../../utils/rackets');
 const K = require('../../utils/racket');
@@ -23,8 +24,8 @@ Page({
     // 双拍对比
     presets: Lab.COMPARE_PRESETS,
     myOptions: [],
-    sideA: { name: 'Blade 98', brand: 'wilson', model: 'Blade', weight: '305', balance: '320', sw: '324', head: 98, pattern: '16×19', top: 0, side: 0, handle: 0 },
-    sideB: { name: 'EZONE 100', brand: 'yonex', model: 'EZONE', weight: '300', balance: '320', sw: '319', head: 100, pattern: '16×19', top: 0, side: 0, handle: 0 },
+    sideA: { name: 'Blade 98 16×19', brand: 'wilson', model: 'Blade', weight: '305', balance: '320', sw: '', head: 98, pattern: '16×19', top: 0, side: 0, handle: 0 },
+    sideB: { name: 'EZONE 100', brand: 'yonex', model: 'EZONE', weight: '300', balance: '320', sw: '', head: 100, pattern: '16×19', top: 0, side: 0, handle: 0 },
     headOpts: Lab.HEAD_OPTS,
     patternOpts: Lab.PATTERN_OPTS,
     cmp: null,
@@ -33,7 +34,7 @@ Page({
     matOpts: Lab.MAT_OPTS,
     styleOpts: Lab.STYLE_OPTS,
     armOpts: Lab.ARM_OPTS,
-    ten: { temp: 'mild', material: 'poly', head: 100, style: 'balance', arm: 'normal' },
+    ten: { temp: 'mild', material: 'poly', style: 'balance', arm: 'normal' },
     tenRes: null,
   },
 
@@ -83,9 +84,10 @@ Page({
           model: r.model || '',
           weight: String(sp.weight),
           balance: String(sp.balance),
-          sw: String(sp.sw),
+          sw: '', // 挥重要实测，参考库不给
           head: sp.head,
           pattern: sp.pattern,
+          ref: sp.ref || '', generic: sp.generic,
           stringInfo: s.lastString ? `${s.lastString.tension}` : '',
         };
       });
@@ -129,7 +131,7 @@ Page({
     this.setData({
       [side]: {
         name: p.label, brand: p.brand, model: p.model,
-        weight: String(p.weight), balance: String(p.balance), sw: String(p.sw),
+        weight: String(p.weight), balance: String(p.balance), sw: '',
         head: p.head, pattern: p.pattern, top: 0, side: 0, handle: 0, stringInfo: '',
       },
     }, () => this.recalcCompare());
@@ -140,7 +142,9 @@ Page({
     const key = side === 'b' ? 'sideB' : 'sideA';
     if (k !== 'weight' && k !== 'balance' && k !== 'sw') return;
     const v = String(e.detail.value || '').replace(/[^\d.]/g, '').slice(0, 5);
-    this.setData({ [`${key}.${k}`]: v }, () => this.recalcCompare());
+    const patch = { [`${key}.${k}`]: v };
+    if (k !== 'sw') { patch[`${key}.generic`] = false; patch[`${key}.ref`] = ''; } // 自己填了重量 / 平衡点：不再提示通用值，也不再写「按 XX 空拍参数」
+    this.setData(patch, () => this.recalcCompare());
   },
 
   stepSideLead(e) {
@@ -174,7 +178,7 @@ Page({
   pickTen(e) {
     const { k, v } = e.currentTarget.dataset;
     if (!k) return;
-    const val = k === 'head' ? Number(v) : v;
+    const val = v;
     if (this.data.ten[k] === val) return;
     haptic.light();
     this.setData({ [`ten.${k}`]: val }, () => this.recalcTension());

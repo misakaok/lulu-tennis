@@ -6,6 +6,8 @@ const H = require('../../utils/highlight');
 const Anim = require('../../utils/anim');
 const haptic = require('../../utils/haptic');
 const A = require('../../utils/alerts');
+const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
 
 const PAGE = 5;         // 每页显示 5 场
 const SEARCH_MS = 300;  // 搜索防抖
@@ -125,7 +127,7 @@ Page({
     groups: [],
     stat: { total: 0, month: 0, players: 0 },
     me: null, // 我的战绩卡：没有账号或还没打过比赛时不显示，顶部改为显示全部比赛的统计
-    filter: 'all', canRecordDaily: false,
+    filter: 'all', filterSeg: 'all', canRecordDaily: false, // filterSeg 只给分段的滑块和选中的字用（先动，见 setFilter）
     who: '',
     today: ymd(new Date()),
     pickDate: '',
@@ -204,7 +206,7 @@ Page({
       if (this.setSource(m, p, myId, official) || JSON.stringify(this.unread || {}) !== this.unreadShown) this.render();
     } catch (e) {
       console.error(e);
-      wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' });
+      if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' }); // 不是成员被拦下：已送去准入页，不提示网络异常
     }
     await showAdd;
     if (this.data.loading) this.setData({ loading: false });
@@ -269,7 +271,7 @@ Page({
     const nums = me
       ? { 'me.level': me.level, 'me.played': me.played, 'me.win': me.win, 'me.lose': me.lose, 'me.rate': me.rate }
       : { 'stat.total': stat.total, 'stat.month': stat.month, 'stat.players': stat.players };
-    this.setData(Object.assign({
+    setChanged(this, Object.assign({
       groups, daySummary, page, totalPages, totalCount, pageOpts,
       stat: Object.assign({}, stat), me: me && Object.assign({}, me),
     }, Anim.roll(this, nums)));
@@ -291,7 +293,11 @@ Page({
     };
   },
 
-  setFilter(e) { if (e.currentTarget.dataset.v !== this.data.filter) haptic.light(); this.page = 1; this.setData({ filter: e.currentTarget.dataset.v }); this.render(); },
+  setFilter(e) {
+    const v = e.currentTarget.dataset.v;
+    if (v !== this.data.filter) haptic.light();
+    segSwitch(this, { filterSeg: v }, () => { this.page = 1; this.setData({ filter: v }); this.render(); });
+  },
   onPickDate(e) {
     const d = e && e.detail && e.detail.value;
     if (!d) return;

@@ -1,10 +1,10 @@
 <view class="page">
   <view class="seg m-seg has-thumb">
     <view class="seg-track"><view class="seg-thumb" style="width:25%;transform:translateX({{tabIdx * 100}}%)"></view></view>
-    <view class="seg-item {{tab === 'pending' ? 'on' : ''}}" data-v="pending" bindtap="setTab">待审核{{d.pending.length ? ' ' + d.pending.length : ''}}</view>
-    <view class="seg-item {{tab === 'active' ? 'on' : ''}}" data-v="active" bindtap="setTab">成员</view>
-    <view class="seg-item {{tab === 'invite' ? 'on' : ''}}" data-v="invite" bindtap="setTab">邀请</view>
-    <view class="seg-item {{tab === 'ops' ? 'on' : ''}}" data-v="ops" bindtap="setTab">运营统计</view>
+    <view class="seg-item {{tabIdx === 0 ? 'on' : ''}}" data-v="pending" bindtap="setTab">待审核{{d.pending.length ? ' ' + d.pending.length : ''}}</view>
+    <view class="seg-item {{tabIdx === 1 ? 'on' : ''}}" data-v="active" bindtap="setTab">成员</view>
+    <view class="seg-item {{tabIdx === 2 ? 'on' : ''}}" data-v="invite" bindtap="setTab">邀请</view>
+    <view class="seg-item {{tabIdx === 3 ? 'on' : ''}}" data-v="ops" bindtap="setTab">运营统计</view>
   </view>
   <view wx:if="{{loading}}" class="muted"></view>
 
@@ -72,7 +72,7 @@
 
       <view class="seg ops-sub has-thumb">
         <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{opsTabIdx * 100}}%)"></view></view>
-        <view wx:for="{{opsTabs}}" wx:key="value" class="seg-item {{opsTab === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setOpsTab">{{item.label}}</view>
+        <view wx:for="{{opsTabs}}" wx:key="value" class="seg-item {{opsTabIdx === index ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setOpsTab">{{item.label}}</view>
       </view>
 
       <block wx:if="{{opsTab === 'draws'}}">

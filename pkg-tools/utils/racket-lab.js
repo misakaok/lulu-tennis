@@ -1,66 +1,66 @@
 // 个人装备实验室纯计算模块（100% 本人私有数据，纯前端算力，无写库、无分享）：
 //   1. crossAnalyze：球拍 / 球线 × 实战战绩交叉分析（按拍胜率对比、穿线 0～8h vs 8h+ 衰减对比、常用球线寿命与胜率）
-//   2. compareRackets：双拍参数与贴铅片配重并排对比（内置主流网球拍规格参考库）
-//   3. recommendTension：按气温、拍面、球线材质、打法倾向与手臂敏感度计算推荐穿线磅数
+//   2. compareRackets：双拍参数与贴铅片配重并排对比（内置主流型号空拍参数参考库，挥重要实测）
+//   3. recommendTension：按气温、球线材质、打法倾向与手臂敏感度估算穿线磅数（经验参考，不是标准）
 const K = require('../../utils/racket');
 const { isNormal } = require('../../utils/rules');
 const { tsOf } = require('../../utils/event');
 
 const FRESH_HOURS = 8; // 球线新鲜期分界（小时）：0～8h vs 8h+
+const MIN_N = 5;       // 两边各满 5 场才写对比的话；不够只列数字（2026-12-05：两三场就下结论站不住，胜负和对手关系更大）
 
-// 常见系列空拍参考参数（仅作对比默认初值，用户可按自己实测微调）
+// 常见系列的空拍（未穿线）参考参数：按各系列一款主流型号（ref）的厂商公布参数，只作默认初值，用户按自己实测改。
+//   同一系列不同型号差别大（如 Blade 98 / 104），所以页面上写明「按哪一款」；拿不准的系列不列（2026-12-05 核对：
+//   去掉挥重，厂商空拍挥重和穿线后实测挥重口径不一，混着比会误导；Burn 100 改回 16×19，18×16 是 Burn 100S）。
+//   没列的系列用通用值，对比里会提示按实测修改
 const RACKET_SPECS = {
-  'wilson|Pro Staff': { weight: 315, balance: 310, head: 97, pattern: '16×19', sw: 325 },
-  'wilson|Blade': { weight: 305, balance: 320, head: 98, pattern: '16×19', sw: 324 },
-  'wilson|Clash': { weight: 295, balance: 310, head: 100, pattern: '16×19', sw: 312 },
-  'wilson|Ultra': { weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 320 },
-  'wilson|Shift': { weight: 300, balance: 315, head: 99, pattern: '16×20', sw: 318 },
-  'wilson|Burn': { weight: 300, balance: 320, head: 100, pattern: '18×16', sw: 322 },
-  'head|Speed': { weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 322 },
-  'head|Radical': { weight: 300, balance: 320, head: 98, pattern: '16×19', sw: 323 },
-  'head|Prestige': { weight: 310, balance: 315, head: 98, pattern: '18×20', sw: 326 },
-  'head|Extreme': { weight: 300, balance: 325, head: 100, pattern: '16×19', sw: 324 },
-  'head|Gravity': { weight: 295, balance: 325, head: 100, pattern: '16×20', sw: 321 },
-  'head|Boom': { weight: 295, balance: 315, head: 100, pattern: '16×19', sw: 316 },
-  'babolat|Pure Aero': { weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 324 },
-  'babolat|Pure Drive': { weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 321 },
-  'babolat|Pure Strike': { weight: 305, balance: 320, head: 98, pattern: '16×19', sw: 325 },
-  'yonex|EZONE': { weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 319 },
-  'yonex|VCORE': { weight: 300, balance: 320, head: 98, pattern: '16×19', sw: 322 },
-  'yonex|Percept': { weight: 305, balance: 315, head: 97, pattern: '16×19', sw: 323 },
-  'tecnifibre|TFight': { weight: 300, balance: 320, head: 98, pattern: '16×19', sw: 322 },
-  'tecnifibre|TF40': { weight: 305, balance: 325, head: 98, pattern: '16×19', sw: 326 },
-  'dunlop|CX': { weight: 305, balance: 315, head: 98, pattern: '16×19', sw: 322 },
-  'dunlop|SX': { weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 323 },
-  'dunlop|FX': { weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 320 },
-  'prince|Tour': { weight: 305, balance: 310, head: 98, pattern: '16×19', sw: 321 },
-  'prince|Phantom': { weight: 305, balance: 315, head: 100, pattern: '16×18', sw: 322 },
+  'wilson|Pro Staff': { ref: 'Pro Staff 97', weight: 315, balance: 310, head: 97, pattern: '16×19' },
+  'wilson|Blade': { ref: 'Blade 98 16×19', weight: 305, balance: 320, head: 98, pattern: '16×19' },
+  'wilson|Clash': { ref: 'Clash 100', weight: 295, balance: 310, head: 100, pattern: '16×19' },
+  'wilson|Ultra': { ref: 'Ultra 100', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'wilson|Burn': { ref: 'Burn 100', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'head|Speed': { ref: 'Speed MP', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'head|Radical': { ref: 'Radical MP', weight: 300, balance: 320, head: 98, pattern: '16×19' },
+  'head|Extreme': { ref: 'Extreme MP', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'babolat|Pure Aero': { ref: 'Pure Aero', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'babolat|Pure Drive': { ref: 'Pure Drive', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'babolat|Pure Strike': { ref: 'Pure Strike 98 16×19', weight: 305, balance: 320, head: 98, pattern: '16×19' },
+  'yonex|EZONE': { ref: 'EZONE 100', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'yonex|VCORE': { ref: 'VCORE 100', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'yonex|Percept': { ref: 'Percept 97', weight: 310, balance: 310, head: 97, pattern: '16×19' },
+  'tecnifibre|TFight': { ref: 'TFight 300', weight: 300, balance: 320, head: 98, pattern: '16×19' },
+  'dunlop|CX': { ref: 'CX 200', weight: 305, balance: 315, head: 98, pattern: '16×19' },
+  'dunlop|SX': { ref: 'SX 300', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  'dunlop|FX': { ref: 'FX 500', weight: 300, balance: 320, head: 100, pattern: '16×19' },
 };
+const GENERIC = { weight: 300, balance: 320, head: 100, pattern: '16×19' }; // 没有参考数据的系列：通用值，提示按实测改
 
 const COMPARE_PRESETS = [
-  { id: 'blade98', label: 'Blade 98', brand: 'wilson', model: 'Blade', weight: 305, balance: 320, head: 98, pattern: '16×19', sw: 324 },
-  { id: 'speedmp', label: 'Speed MP', brand: 'head', model: 'Speed', weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 322 },
-  { id: 'pureaero', label: 'Pure Aero', brand: 'babolat', model: 'Pure Aero', weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 324 },
-  { id: 'ezone100', label: 'EZONE 100', brand: 'yonex', model: 'EZONE', weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 319 },
-  { id: 'prostaff', label: 'Pro Staff 97', brand: 'wilson', model: 'Pro Staff', weight: 315, balance: 310, head: 97, pattern: '16×19', sw: 325 },
-  { id: 'clash100', label: 'Clash 100', brand: 'wilson', model: 'Clash', weight: 295, balance: 310, head: 100, pattern: '16×19', sw: 312 },
+  { id: 'blade98', label: 'Blade 98 16×19', brand: 'wilson', model: 'Blade', weight: 305, balance: 320, head: 98, pattern: '16×19' },
+  { id: 'speedmp', label: 'Speed MP', brand: 'head', model: 'Speed', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  { id: 'pureaero', label: 'Pure Aero', brand: 'babolat', model: 'Pure Aero', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  { id: 'ezone100', label: 'EZONE 100', brand: 'yonex', model: 'EZONE', weight: 300, balance: 320, head: 100, pattern: '16×19' },
+  { id: 'prostaff', label: 'Pro Staff 97', brand: 'wilson', model: 'Pro Staff', weight: 315, balance: 310, head: 97, pattern: '16×19' },
+  { id: 'clash100', label: 'Clash 100', brand: 'wilson', model: 'Clash', weight: 295, balance: 310, head: 100, pattern: '16×19' },
 ];
 
 const HEAD_OPTS = [95, 97, 98, 99, 100, 102, 105];
 const PATTERN_OPTS = ['16×19', '16×20', '18×20', '16×18'];
 
+// 穿线磅数参考（2026-12-05 核对）：没有公认的公式，下面是常见经验（天冷球硬、球速慢，常见做法是降一两磅；天热反之），
+//   加减的磅数只是经验值。页面写明「经验参考」，以球拍上标的磅数范围为准、按手感微调
 const TEMP_OPTS = [
-  { id: 'cold', label: '严寒 <10°C', delta: -2.5, tip: '低温下球体偏硬、线床变紧，适当降磅更护手且易出深度' },
-  { id: 'cool', label: '偏凉 10~18°C', delta: -1.0, tip: '微凉天气建议降 1 磅维持弹性与甜区容错' },
-  { id: 'mild', label: '舒适 18~26°C', delta: 0, tip: '标准体感温度，直接按个人常用磅数穿线即可' },
-  { id: 'warm', label: '炎热 26~32°C', delta: 1.0, tip: '高温球速偏快且掉磅加快，可加 1 磅稳住出球控制' },
-  { id: 'hot', label: '酷暑 >32°C', delta: 2.0, tip: '酷暑高弹环境下建议加 2 磅防出界，缩短换线间隔' },
+  { id: 'cold', label: '严寒 <10°C', delta: -2.5, tip: '天冷球偏硬、飞得慢，常见做法是降两三磅' },
+  { id: 'cool', label: '偏凉 10~18°C', delta: -1.0, tip: '偏凉时常见做法是降 1 磅左右' },
+  { id: 'mild', label: '舒适 18~26°C', delta: 0, tip: '常温按自己平时的磅数穿就行' },
+  { id: 'warm', label: '炎热 26~32°C', delta: 1.0, tip: '天热球飞得快，常见做法是加 1 磅左右' },
+  { id: 'hot', label: '酷暑 >32°C', delta: 2.0, tip: '很热时常见做法是加两磅左右；高温下球线掉磅也更快' },
 ];
 const MAT_OPTS = [
-  { id: 'poly', label: '聚酯单丝', base: 48, crossDiff: -2, life: '建议 10～15 小时换线，防止掉磅僵硬伤肘' },
-  { id: 'hybrid', label: '子母混穿', base: 51, crossDiff: 2, life: '竖聚酯控球 + 横软线提弹，横线可比竖线高 1～2 磅' },
-  { id: 'multi', label: '仿羊肠多丝', base: 53, crossDiff: 0, life: '弹性足、护手佳，起毛明显或断线前均可稳定发挥' },
-  { id: 'syngut', label: '尼龙合成线', base: 52, crossDiff: 0, life: '性价比高、手感均衡，适合日常高频练习' },
+  { id: 'poly', label: '聚酯单丝', base: 48, crossDiff: -2, life: '聚酯线一般比软线低几磅穿；常见建议打十几个小时就换，免得线变僵' },
+  { id: 'hybrid', label: '子母混穿', base: 51, crossDiff: 2, life: '常见是竖线聚酯、横线软线；横竖差几磅各人习惯不同，按手感试' },
+  { id: 'multi', label: '仿羊肠多丝', base: 53, crossDiff: 0, life: '多丝线弹性好、对手臂友好，起毛明显后手感会变' },
+  { id: 'syngut', label: '尼龙合成线', base: 52, crossDiff: 0, life: '尼龙线手感均衡、便宜，适合日常练习' },
 ];
 const STYLE_OPTS = [
   { id: 'control', label: '控球稳健', delta: 1.5 },
@@ -72,10 +72,10 @@ const ARM_OPTS = [
   { id: 'sensitive', label: '易酸痛护手', delta: -2.0 },
 ];
 
+// 球拍的参考参数：有参考数据的带 ref（按哪一款），没有的用通用值、generic 为真；都不带挥重（要实测）
 function specOfRacket(r) {
-  if (!r) return { weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 320 };
-  const key = `${r.brand || ''}|${r.model || ''}`;
-  return Object.assign({ weight: 300, balance: 320, head: 100, pattern: '16×19', sw: 320 }, RACKET_SPECS[key] || {});
+  const sp = r ? RACKET_SPECS[`${r.brand || ''}|${r.model || ''}`] : null;
+  return sp ? Object.assign({ generic: false }, sp) : Object.assign({ generic: true, ref: '' }, GENERIC);
 }
 
 function sideOfMatch(m, uid) {
@@ -261,14 +261,15 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
   const freshView = formatBucket(fresh, `0～${FRESH_HOURS}h 新鲜期`);
   const wornView = formatBucket(worn, `${FRESH_HOURS}h+ 衰减期`);
 
-  let decayNote = '录完比赛顺手记球拍时长后，这里会自动对比球线前 8 小时与 8 小时后的实战表现';
-  if (fresh.played > 0 && worn.played > 0) {
+  // 只陈述数字，不下因果结论（胜负和对手、状态关系更大）；两边各满 MIN_N 场才比较
+  let decayNote = '录完比赛顺手记球拍时长后，这里会对比球线前 8 小时与 8 小时后的胜率';
+  if (fresh.played >= MIN_N && worn.played >= MIN_N) {
     const diff = freshView.rate - wornView.rate;
-    if (diff >= 8) decayNote = `穿线 ${FRESH_HOURS}h 内胜率高出 ${diff}%，及时换线对你的实战手感提升明显`;
-    else if (diff <= -8) decayNote = `球线磨合 ${FRESH_HOURS}h 后胜率更高（+${-diff}%），偏爱略掉磅后的柔和咬球感`;
-    else decayNote = `穿线前后胜率接近（相差 ${Math.abs(diff)}%），这套球线在你的打法下掉磅容错不错`;
+    decayNote = Math.abs(diff) < 8
+      ? `穿线 ${FRESH_HOURS}h 内和 ${FRESH_HOURS}h 后胜率接近（${freshView.rateText} / ${wornView.rateText}）`
+      : `穿线 ${FRESH_HOURS}h 内胜率 ${freshView.rateText}，${FRESH_HOURS}h 后 ${wornView.rateText}；胜负还和对手有关，仅供参考`;
   } else if (fresh.played > 0 || worn.played > 0) {
-    decayNote = `已关联 ${fresh.played + worn.played} 场带线龄记录的比赛，继续累计即可对比 0～${FRESH_HOURS}h 与 ${FRESH_HOURS}h+ 差异`;
+    decayNote = `已关联 ${fresh.played + worn.played} 场带线龄的比赛（${fresh.played} / ${worn.played}），两边各满 ${MIN_N} 场再对比`;
   }
 
   const stringRows = Object.keys(stringPerf).map((k) => {
@@ -315,12 +316,14 @@ function evalSide(cfg) {
     throat: x.throat || 0,
     handle: x.handle || 0,
   });
-  const baseSw = Number(x.sw) > 200 ? Number(x.sw) : 320;
-  const estSw = r1(baseSw + tuned.swDelta);
+  // 挥重只认用户填的实测值（加上铅片带来的增量）；没填就只显示铅片的增量，不拿通用值冒充
+  const hasSw = Number(x.sw) > 200;
+  const estSw = hasSw ? r1(Number(x.sw) + tuned.swDelta) : null;
   const head = Number(x.head) || 100;
   const pattern = x.pattern || '16×19';
   return {
     name: x.name || '球拍',
+    ref: x.ref || '',
     brand: x.brand || 'other',
     model: x.model || '',
     weight: tuned.newWeight,
@@ -328,6 +331,8 @@ function evalSide(cfg) {
     balTag: tuned.balTag,
     added: tuned.added,
     sw: estSw,
+    swDelta: tuned.swDelta,
+    generic: !!x.generic,
     head,
     pattern,
     stringInfo: x.stringInfo || '',
@@ -338,7 +343,9 @@ function compareRackets(aCfg, bCfg) {
   const a = evalSide(aCfg);
   const b = evalSide(bCfg);
   const dw = r1(a.weight - b.weight);
-  const dsw = r1(a.sw - b.sw);
+  const bothSw = a.sw !== null && b.sw !== null;
+  const dsw = bothSw ? r1(a.sw - b.sw) : 0;
+  const swText = (s) => (s.sw !== null ? `${s.sw}` : s.swDelta ? `铅 +${s.swDelta}` : '—');
   const dh = a.head - b.head;
 
   const fmtDiff = (v, unit, pos) => {
@@ -349,7 +356,7 @@ function compareRackets(aCfg, bCfg) {
   const rows = [
     { k: '穿铅后总重', a: `${a.weight}g`, b: `${b.weight}g`, diff: fmtDiff(dw, 'g', '重'), winA: dw > 0, winB: dw < 0 },
     { k: '平衡点', a: `${a.balance}mm`, b: `${b.balance}mm`, diff: `${a.balTag} / ${b.balTag}`, winA: false, winB: false },
-    { k: '预估挥重', a: `${a.sw}`, b: `${b.sw}`, diff: fmtDiff(dsw, '', '高'), winA: dsw > 0, winB: dsw < 0 },
+    { k: '挥重', a: swText(a), b: swText(b), diff: bothSw ? fmtDiff(dsw, '', '高') : '填实测挥重才能比', winA: bothSw && dsw > 0, winB: bothSw && dsw < 0 },
     { k: '拍面大小', a: `${a.head} in²`, b: `${b.head} in²`, diff: dh === 0 ? '相同拍面' : `${dh > 0 ? 'A' : 'B'} 拍面大 ${Math.abs(dh)}`, winA: dh > 0, winB: dh < 0 },
     { k: '线床密度', a: a.pattern, b: b.pattern, diff: a.pattern === b.pattern ? '相同线床' : '开放度不同', winA: false, winB: false },
   ];
@@ -358,13 +365,15 @@ function compareRackets(aCfg, bCfg) {
   if (Math.abs(dsw) >= 6) tips.push(`${dsw > 0 ? '拍 A' : '拍 B'} 挥重更高（+${Math.abs(dsw)}），底线抽球更有穿透力；另一支网前变向更轻快`);
   if (Math.abs(dw) >= 8) tips.push(`${dw > 0 ? '拍 A' : '拍 B'} 更重 ${Math.abs(dw)}g，接大力发球抗扭更稳，长盘对体力要求也更高`);
   if (dh !== 0) tips.push(`${dh > 0 ? '拍 A' : '拍 B'} 拍面更大，甜区容错更高；较小拍面精准指向性更强`);
-  if (!tips.length) tips.push('两支球拍静态参数与挥重非常接近，可直接按球线配置或场上手感轮换使用');
+  if (!tips.length) tips.push(bothSw ? '两支球拍静态参数与挥重非常接近，可直接按球线配置或场上手感轮换使用' : '两支球拍静态参数接近；填上实测挥重能比得更准');
+  const gen = [a.generic && '拍 A', b.generic && '拍 B'].filter(Boolean);
+  if (gen.length) tips.push(`${gen.join('、')}没有型号参考数据，重量和平衡点用的是通用值，按实测改更准`);
 
   return { a, b, rows, tips };
 }
 
 /* =========================================================================
- * 3. 按气温 × 拍面 × 球线 × 打法 × 手臂敏感度的穿线磅数参考器
+ * 3. 按气温 × 球线 × 打法 × 手臂敏感度的穿线磅数参考器（经验估算）
  * ========================================================================= */
 function recommendTension(input) {
   const x = input || {};
@@ -372,11 +381,8 @@ function recommendTension(input) {
   const mat = MAT_OPTS.find((m) => m.id === x.material) || MAT_OPTS[0];
   const style = STYLE_OPTS.find((s) => s.id === x.style) || STYLE_OPTS[1];
   const arm = ARM_OPTS.find((a) => a.id === x.arm) || ARM_OPTS[0];
-  const head = Number(x.head) || 100;
-
-  // 拍面补偿：100 拍面为基准；95~97 小拍面甜区紧适当降磅，102+ 大拍面略升磅控球
-  const headDelta = head <= 97 ? -1.5 : head === 98 ? -0.5 : head >= 102 ? 1.5 : 0;
-  const rawMain = mat.base + temp.delta + headDelta + style.delta + arm.delta;
+  // 拍面大小不再加减磅数（2026-12-05：「小拍面要降磅」这类说法有争议，各拍厂商标的磅数范围本来就差不多）
+  const rawMain = mat.base + temp.delta + style.delta + arm.delta;
   const clamped = Math.max(40, Math.min(60, Math.round(rawMain * 2) / 2));
   const lo = Math.max(38, Math.floor(clamped - 1));
   const hi = Math.min(62, Math.ceil(clamped + 1));
@@ -384,9 +390,8 @@ function recommendTension(input) {
   const crossRec = Math.max(38, Math.min(62, Math.round(clamped + mat.crossDiff)));
 
   const notes = [temp.tip, mat.life];
-  if (arm.id === 'sensitive') notes.push('已自动为你下调 2 磅减轻震动，建议优先选细线径或软聚酯 / 多丝线');
-  else if (head <= 97) notes.push(`${head} 小拍面线床偏紧，降磅 ${Math.abs(headDelta)} 磅有助于打开甜区`);
-  else if (head >= 102) notes.push(`${head} 大拍面弹性充沛，略加 ${headDelta} 磅提升落点控制`);
+  if (arm.id === 'sensitive') notes.push('手臂容易酸痛：已降 2 磅；也可以考虑多丝线或软一点的聚酯线');
+  notes.push('按常见经验估算，不是标准；以球拍上标的磅数范围为准，按手感微调');
 
   return {
     rangeText: `${lo} – ${hi}`,
@@ -394,13 +399,13 @@ function recommendTension(input) {
     crossRec,
     splitText: mainRec === crossRec ? `横竖同磅 ${mainRec} 磅` : `建议 竖 ${mainRec} 磅 · 横 ${crossRec} 磅`,
     tempDeltaText: temp.delta === 0 ? '常温基准 0 磅' : `气温补偿 ${temp.delta > 0 ? '+' : ''}${temp.delta} 磅`,
-    headDeltaText: headDelta === 0 ? '100 标准拍面' : `拍面补偿 ${headDelta > 0 ? '+' : ''}${headDelta} 磅`,
     notes,
   };
 }
 
 module.exports = {
   FRESH_HOURS,
+  MIN_N,
   RACKET_SPECS,
   COMPARE_PRESETS,
   HEAD_OPTS,

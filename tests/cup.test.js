@@ -684,7 +684,7 @@ test('公开展示授权：普通成员的 cupList 里没同意的人换成匿�
       '../../utils/db': { playersShared: async () => [], profilesOf: () => prof, myOpenid: async () => me },
       '../../utils/member': { isAdminLocal: () => false },
     }, { pageScrollTo() {}, navigateTo() {} });
-    const c = Object.assign({}, def.methods, { data: plain(def.data), setData(o) { Object.assign(this.data, o); } });
+    const c = Object.assign({}, def.methods, { data: plain(def.data), setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); } });
     await c.load();
     return c;
   };

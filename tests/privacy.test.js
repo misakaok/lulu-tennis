@@ -47,7 +47,7 @@ function boot(o) {
   const setShown = [];
   const stubs = {
     'utils/cloud.js': { call: async (a) => { log.push('cloud:' + a); return o.status; } },
-    'utils/memo.js': { invalidate() {}, get: (k, any, fn) => fn(), ANY: 1 },
+    'utils/memo.js': { invalidate() {}, get: (k, any, fn) => fn(), put() { return true; }, epoch: () => 0, ANY: 1 },
     'utils/rackets.js': { refreshBadge() {} },
     'utils/db.js': { setShown: async (v) => { setShown.push(v); }, fetchPlayersFull: async () => [], forget() {} },
   };

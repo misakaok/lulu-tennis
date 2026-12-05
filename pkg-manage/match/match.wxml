@@ -17,7 +17,7 @@
         <view class="hs {{m.winner === 'a' ? 'w' : 'l'}}">
           <view class="hs-avs"><view wx:for="{{m.a}}" wx:key="name" wx:for-item="p" class="hs-av-w" data-uid="{{p.uid}}" bindtap="openPlayer"><pl-av class="hs-av" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" /></view></view>
           <view wx:for="{{m.a}}" wx:key="name" wx:for-item="p" class="hs-n" data-uid="{{p.uid}}" bindtap="openPlayer">{{p.name}}</view>
-          <view class="hs-badge {{m.winner === 'a' ? 'win ani-pop' : ''}}" style="animation-delay:460ms">{{m.winner === 'a' ? '胜' : m.loseText}}</view>
+          <view class="hs-badge {{m.winner === 'a' ? 'win hs-in' : ''}}" style="animation-delay:180ms">{{m.winner === 'a' ? '胜' : m.loseText}}</view>
         </view>
         <view class="hero-mid">
           <view class="hero-big num ani-score" style="animation-delay:240ms"><text class="{{m.winner === 'a' ? '' : 'dim'}}">{{m.bigA}}</text><text class="colon">:</text><text class="{{m.winner === 'b' ? '' : 'dim'}}">{{m.bigB}}</text></view>
@@ -26,16 +26,16 @@
         <view class="hs {{m.winner === 'b' ? 'w' : 'l'}}">
           <view class="hs-avs"><view wx:for="{{m.b}}" wx:key="name" wx:for-item="p" class="hs-av-w" data-uid="{{p.uid}}" bindtap="openPlayer"><pl-av class="hs-av" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" /></view></view>
           <view wx:for="{{m.b}}" wx:key="name" wx:for-item="p" class="hs-n" data-uid="{{p.uid}}" bindtap="openPlayer">{{p.name}}</view>
-          <view class="hs-badge {{m.winner === 'b' ? 'win ani-pop' : ''}}" style="animation-delay:460ms">{{m.winner === 'b' ? '胜' : m.loseText}}</view>
+          <view class="hs-badge {{m.winner === 'b' ? 'win hs-in' : ''}}" style="animation-delay:180ms">{{m.winner === 'b' ? '胜' : m.loseText}}</view>
         </view>
       </view>
-      <!-- 每盘比分 -->
+      <!-- 每盘比分：毛玻璃方块打开时就在原位不动，只有里面的「第 N 盘」和比分依次滑入（2026-12-05：方块边移动边模糊，安卓上每帧重算模糊会卡） -->
       <view wx:if="{{m.showSets}}" class="hero-sets">
-        <view wx:for="{{m.sets}}" wx:key="index" wx:for-item="s" class="hset ani-in" style="animation-delay:{{320 + index * 75}}ms">
+        <view wx:for="{{m.sets}}" wx:key="index" wx:for-item="s" class="hset"><view class="hset-in" style="animation-delay:{{200 + index * 50}}ms">
           <view class="hset-l cap on-dark">{{s.mtb ? m.mtbLbl : '第 ' + (index + 1) + ' 盘'}}</view>
           <view wx:if="{{s.mtb}}" class="hset-v num"><text class="{{s.aw ? 'on' : ''}}">{{s.tbA}}</text><text class="hset-c">-</text><text class="{{s.bw ? 'on' : ''}}">{{s.tbB}}</text></view>
           <view wx:else class="hset-v num"><text class="{{s.aw ? 'on' : ''}}">{{s.a}}</text><text wx:if="{{s.tbA !== ''}}" class="tb">{{s.tbA}}</text><text class="hset-c">-</text><text class="{{s.bw ? 'on' : ''}}">{{s.b}}</text><text wx:if="{{s.tbB !== ''}}" class="tb">{{s.tbB}}</text></view>
-        </view>
+        </view></view>
       </view>
     </view>
 
@@ -67,13 +67,9 @@
       </block>
     </view>
 
-    <!-- 双方数据（2026-12-02）：放在「比分状态」上面（用户要求：先看比赛本身，再看确认、改分这些操作）；对谁都有用；旁观的人（不是参加者、不是管理员）看不到「比分状态」，在这里写一行这场算不算数 -->
+    <!-- 双方数据（2026-12-02）：放在「比分状态」上面（用户要求：先看比赛本身，再看确认、改分这些操作）；对谁都有用；旁观的人（不是参加者、不是管理员）看不到「比分状态」，这张卡里也不写「已计入战绩」（2026-12-05 用户要求去掉：那一行晚一步插进来，看着像弹出来） -->
     <view wx:if="{{cmp}}" class="card cd">
       <view class="card-title">双方数据<text wx:if="{{cmp.double}}" class="sub">双打按两人平均</text></view>
-      <view wx:if="{{social && !social.show}}" class="cd-st">
-        <text class="cd-ic">{{cmp.unrated ? '—' : '✓'}}</text><text>{{cmp.unrated || (social.locked ? '比分已锁定 · 已计入战绩' : '已计入战绩')}}</text>
-      </view>
-      <view wx:if="{{cmp.h2h}}" class="cd-h2h">{{cmp.h2h}}</view>
       <view class="cd-who"><text class="cd-wa">{{cmp.aName}}</text><text class="cd-wb">{{cmp.bName}}</text></view>
       <view wx:for="{{cmp.rows}}" wx:key="k" class="cd-row">
         <view class="cd-top"><text class="cd-v num {{item.better === 'a' ? 'hi' : ''}}">{{item.a}}</text><text class="cd-l">{{item.l}}</text><text class="cd-v r num {{item.better === 'b' ? 'hi' : ''}}">{{item.b}}</text></view>
@@ -88,7 +84,7 @@
     <!-- 普通日常比赛：第一帧就用本机身份画好「比分状态」（previewSocial，不淡入），云端 matchState 回来原样替换；
          其他比赛（活动、弃权 / 退赛、管理员更正过的）等云端读完再出来、淡入，免得组件自己再调一次 matchState；
          读的期间不放占位文字（2026-11-25 用户要求） -->
-    <view wx:if="{{ready || preset}}" class="{{previewSocial ? '' : 'late'}}"><match-social match-id="{{m._id}}" preset="{{preset}}" revocable="{{revocable}}" bind:revoked="onRevoked" bind:state="onSocial" /></view>
+    <view wx:if="{{ready || preset}}" class="{{previewSocial ? '' : 'late'}}"><match-social match-id="{{m._id}}" preset="{{preset}}" revocable="{{revocable}}" bind:revoked="onRevoked" /></view>
 
     <view wx:if="{{changes.length}}" class="card late">
       <view class="card-title">比分修改记录<text class="sub">{{changes.length}} 次</text></view>

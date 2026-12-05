@@ -87,6 +87,7 @@
           <view class="cmp-badge">拍 A</view>
           <rk-art class="cmp-art" brand="{{cmp.a.brand}}" model="{{cmp.a.model}}" />
           <view class="cmp-nm">{{cmp.a.name}}</view>
+          <view wx:if="{{cmp.a.ref}}" class="cmp-ref">按 {{cmp.a.ref}} 空拍参数</view>
           <view class="cmp-picks">
             <picker wx:if="{{myOptions.length}}" range="{{myOptions}}" range-key="label" data-side="a" bindchange="pickMyRacket"><text class="cp-btn" hover-class="tap-on">选我的拍</text></picker>
             <picker range="{{presets}}" range-key="label" data-side="a" bindchange="pickPreset"><text class="cp-btn" hover-class="tap-on">预设库</text></picker>
@@ -97,6 +98,7 @@
           <view class="cmp-badge b">拍 B</view>
           <rk-art class="cmp-art" brand="{{cmp.b.brand}}" model="{{cmp.b.model}}" />
           <view class="cmp-nm">{{cmp.b.name}}</view>
+          <view wx:if="{{cmp.b.ref}}" class="cmp-ref">按 {{cmp.b.ref}} 空拍参数</view>
           <view class="cmp-picks">
             <picker wx:if="{{myOptions.length}}" range="{{myOptions}}" range-key="label" data-side="b" bindchange="pickMyRacket"><text class="cp-btn" hover-class="tap-on">选我的拍</text></picker>
             <picker range="{{presets}}" range-key="label" data-side="b" bindchange="pickPreset"><text class="cp-btn" hover-class="tap-on">预设库</text></picker>
@@ -125,7 +127,7 @@
           <view class="ed-hd">拍 A 参数</view>
           <view class="ed-f"><text class="ed-l">空重(g)</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideA.weight}}" data-side="a" data-k="weight" bindinput="onSideNum" /></view>
           <view class="ed-f"><text class="ed-l">平衡(mm)</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideA.balance}}" data-side="a" data-k="balance" bindinput="onSideNum" /></view>
-          <view class="ed-f"><text class="ed-l">挥重</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideA.sw}}" data-side="a" data-k="sw" bindinput="onSideNum" /></view>
+          <view class="ed-f"><text class="ed-l">挥重</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideA.sw}}" placeholder="实测" data-side="a" data-k="sw" bindinput="onSideNum" /></view>
           <view class="ed-f"><text class="ed-l">拍面</text><picker range="{{headOpts}}" data-side="a" bindchange="pickSideHead"><text class="ed-pk">{{sideA.head}} in² ›</text></picker></view>
           <view class="ed-f"><text class="ed-l">线床</text><picker range="{{patternOpts}}" data-side="a" bindchange="pickSidePattern"><text class="ed-pk">{{sideA.pattern}} ›</text></picker></view>
           <view class="ed-lead">
@@ -145,7 +147,7 @@
           <view class="ed-hd b">拍 B 参数</view>
           <view class="ed-f"><text class="ed-l">空重(g)</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideB.weight}}" data-side="b" data-k="weight" bindinput="onSideNum" /></view>
           <view class="ed-f"><text class="ed-l">平衡(mm)</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideB.balance}}" data-side="b" data-k="balance" bindinput="onSideNum" /></view>
-          <view class="ed-f"><text class="ed-l">挥重</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideB.sw}}" data-side="b" data-k="sw" bindinput="onSideNum" /></view>
+          <view class="ed-f"><text class="ed-l">挥重</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideB.sw}}" placeholder="实测" data-side="b" data-k="sw" bindinput="onSideNum" /></view>
           <view class="ed-f"><text class="ed-l">拍面</text><picker range="{{headOpts}}" data-side="b" bindchange="pickSideHead"><text class="ed-pk">{{sideB.head}} in² ›</text></picker></view>
           <view class="ed-f"><text class="ed-l">线床</text><picker range="{{patternOpts}}" data-side="b" bindchange="pickSidePattern"><text class="ed-pk">{{sideB.pattern}} ›</text></picker></view>
           <view class="ed-lead">
@@ -165,16 +167,16 @@
     </view>
   </block>
 
-  <!-- ==================== 3. 气温 / 拍面穿线磅数参考器 ==================== -->
+  <!-- ==================== 3. 穿线磅数经验参考（气温 / 球线 / 打法 / 手臂；2026-12-05 起不按拍面加减） ==================== -->
   <block wx:elif="{{tab === 'tension' && tenRes}}">
     <view class="hero">
       <view class="hero-in">
         <view class="hero-top">
-          <text class="hero-k">推荐穿线磅数区间</text>
+          <text class="hero-k">穿线磅数经验参考</text>
           <text class="hero-badge">{{tenRes.tempDeltaText}}</text>
         </view>
         <view class="ten-big"><text class="ten-n num">{{tenRes.rangeText}}</text><text class="ten-u">lbs</text></view>
-        <view class="ten-split">{{tenRes.splitText}} · {{tenRes.headDeltaText}}</view>
+        <view class="ten-split">{{tenRes.splitText}}</view>
         <view class="ten-notes">
           <view wx:for="{{tenRes.notes}}" wx:key="*this" class="ten-note">· {{item}}</view>
         </view>
@@ -192,12 +194,6 @@
         <view class="t-lbl">球线材质</view>
         <view class="pills">
           <view wx:for="{{matOpts}}" wx:key="id" class="pill {{ten.material === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="material" data-v="{{item.id}}" bindtap="pickTen">{{item.label}}</view>
-        </view>
-      </view>
-      <view class="t-sec">
-        <view class="t-lbl">拍面大小（平方英寸）</view>
-        <view class="pills">
-          <view wx:for="{{headOpts}}" wx:key="*this" class="pill num {{ten.head === item ? 'on' : ''}}" hover-class="tap-on" data-k="head" data-v="{{item}}" bindtap="pickTen">{{item}}</view>
         </view>
       </view>
       <view class="t-sec">

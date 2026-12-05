@@ -5,19 +5,23 @@ const { computeRank } = require('../../utils/rules');
 const ID = require('../../utils/ident');
 const SE = require('../../utils/season');
 const haptic = require('../../utils/haptic');
+const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 
+// 领奖台入场动画播完的时间：第 1 名 0.12s 开始、底座 0.62s 升完，奖牌 0.42s 开始、0.7s 淡完（2026-12-05 加快，原来约 1.8s）
+const ANIM_MS = 800;
 const PAGE = 10; // 榜单默认显示 10 名，上拉触底每次再加载 10 名
 const MORE_MS = 600; // 上拉后先显示跳动的小点，约 0.6 秒再出下一批（2026-12-03 用户嫌一下就出来；成员管理同样）
 
 Page({
   data: {
-    filter: 'all', sort: 'level', gender: 'all', board: false, colLbl: '水平', emptyText: '',
+    // filterSeg / viewSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
+    filter: 'all', filterSeg: 'all', sort: 'level', gender: 'all', board: false, colLbl: '水平', emptyText: '',
     sorts: [{ label: '按水平', value: 'level' }, { label: '按胜场', value: 'win' }, { label: '本月活跃', value: 'active' }, { label: '连胜', value: 'streak' }, { label: '本月进步', value: 'gain' }],
     genders: [{ label: '不限', value: 'all' }, { label: '男', value: '男' }, { label: '女', value: '女' }],
     types: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }],
     top: [], ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
-    view: 'level', cupTick: 0, // 水平排行 / LULU 积分；cupTick 加一让积分组件重新读取
+    view: 'level', viewSeg: 'level', cupTick: 0, // 水平排行 / LULU 积分；cupTick 加一让积分组件重新读取
     fltOpen: false, fltText: '生涯 · 按水平', // 生涯 / 赛季、排序、性别收在「筛选」弹层里，按钮上写当前的选择
   },
 
@@ -38,7 +42,7 @@ Page({
     this.limit = PAGE; this.stopMore();
     this.load().then(() => { if (this.list) this.setData({ ranked: this.list.slice(0, this.limit), more: this.list.length > this.limit }); wx.stopPullDownRefresh(); }); },
   onCupLoaded() { if (this.cupPulling) { this.cupPulling = false; wx.stopPullDownRefresh(); } },
-  setView(e) { const v = e.currentTarget.dataset.v === 'cup' ? 'cup' : 'level'; if (v !== this.data.view) { haptic.light(); this.setData({ view: v }); } },
+  setView(e) { const v = e.currentTarget.dataset.v === 'cup' ? 'cup' : 'level'; if (v !== this.data.view) { haptic.light(); segSwitch(this, { viewSeg: v }, () => this.setData({ view: v })); } },
   onReachBottom() {
     if (this.data.view !== 'level' || !this.data.more) return;
     this.loadMore();
@@ -65,10 +69,10 @@ Page({
       // 共享数据（不复制，只读）：数据没变时是同一个数组
       const [m, p, myId] = await Promise.all([db.matchesShared(), db.playersShared(), db.myOpenid().catch(() => this.myId)]);
       // 数据和上次一样（切换 tab、缓存命中）就不重算、不重新渲染
-      if (this.setSource(m, p, myId)) this.render();
+      if (this.setSource(m, p, myId)) this.render(true);
     } catch (e) {
       console.error(e);
-      wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' });
+      if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' }); // 不是成员被拦下：已送去准入页，不提示网络异常
     }
     if (this.data.loading) this.setData({ loading: false });
   },
@@ -90,7 +94,7 @@ Page({
 
   // 筛选 / 排序切换：换了才轻震一下
   pick(key, e) { const v = e.currentTarget.dataset.v; if (v !== this.data[key]) haptic.light(); this.limit = PAGE; this.stopMore(); this.setData({ [key]: v }); this.render(); },
-  setFilter(e) { this.pick('filter', e); },
+  setFilter(e) { const v = e.currentTarget.dataset.v; if (v !== this.data.filter) haptic.light(); segSwitch(this, { filterSeg: v }, () => { this.limit = PAGE; this.stopMore(); this.setData({ filter: v }); this.render(); }); },
   setSort(e) { this.pick('sort', e); },
   setGender(e) { this.pick('gender', e); },
   setSeason(e) { this.pick('season', e); },
@@ -104,7 +108,7 @@ Page({
     return [board ? '' : season, label(d.sorts, d.sort), d.gender === 'all' ? '' : d.gender].filter(Boolean).join(' · ');
   },
 
-  render() {
+  render(fromCloud) {
     // 性别读个人资料：有账号按用户 ID 找，没有账号的按名字；没填（不公开）就不显示
     const gUid = {}, gName = {};
     (this.players || []).forEach((x) => { if (x.uid) gUid[x.uid] = x.gender; if (!(x.name in gName)) gName[x.name] = x.gender; });
@@ -148,16 +152,35 @@ Page({
       p.colText = board ? p.mainText : p.levelText;
     });
     const top = list.length >= 3 ? [list[1], list[0], list[2]] : list.slice(0, 3);
-    this.list = list;
     // 榜单先显示前 limit 名，滑到底再加载
     const limit = this.limit || PAGE;
     const emptyText = sort === 'active' ? '这个月还没有比赛' : sort === 'streak' ? '现在没有人在连胜' : sort === 'gain' ? '这个月还没有人涨分' : this.data.season === 'all' ? '还没有比赛数据' : '这个赛季还没有比赛';
-    this.setData({
+    this.apply(list, {
       top, ranked: list.slice(0, limit), more: list.length > limit, totalCount: list.length, myKey: this.myId || '', none: !list.length, board, meHidden,
       fltText: this.fltTextOf(board),
       colLbl: sort === 'active' ? '本月' : sort === 'streak' ? '连胜' : sort === 'gain' ? '涨幅' : '水平',
       emptyText: this.data.gender !== 'all' && !list.length ? '没有符合条件的球员' : emptyText,
-    });
+    }, fromCloud);
+  },
+
+  // 把算好的榜单画上去（2026-12-05 安卓打开排行页「卡一下」）：
+  //   打开时先用本机缓存画、领奖台开始入场，云端读完又整页 setData 一次，正好压在奖牌弹出、底座升起中间，安卓上会卡一下。
+  //   所以：内容和已经画着的一样就不再 setData；云端结果真的变了、领奖台入场还没播完（ANIM_MS），等播完再更新。
+  //   切筛选、排序是用户自己点的，马上画，并作废还没画的那次云端更新
+  apply(list, payload, fromCloud) {
+    if (this.applyTimer) { clearTimeout(this.applyTimer); this.applyTimer = null; }
+    const sig = JSON.stringify(payload);
+    const run = () => {
+      this.applyTimer = null;
+      this.list = list;
+      if (sig === this.appliedSig) return;
+      this.appliedSig = sig;
+      if (payload.top.length && !this.animUntil) this.animUntil = Date.now() + ANIM_MS; // 第一次画出领奖台：入场动画从这时开始播
+      this.setData(payload);
+    };
+    const wait = fromCloud && this.animUntil ? this.animUntil - Date.now() : 0;
+    if (wait > 0 && sig !== this.appliedSig) this.applyTimer = setTimeout(run, wait);
+    else run();
   },
 
   // 本人没开启公开展示：点提示条弹出授权说明，同意后马上出现在榜单里

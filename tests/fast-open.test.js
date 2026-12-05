@@ -134,41 +134,47 @@ test('活动详情：已生成对阵的活动先用本机战绩画出场次；�
 });
 
 test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / 改分 / 撤销、修改记录等云端读完（不让组件自己再调一次 matchState）', async () => {
-  const st = later();
-  const rec = { _id: 'm1', date: '2026-11-20', a: ['我'], b: ['对手'], aIds: ['me'], bIds: ['op'], aKeys: ['me'], bKeys: ['op'], winner: 'a', sets: [{ a: 6, b: 3 }], type: 'single', status: 'official' };
-  const p = load('pkg-manage/match/match.js', { navigateTo() {} }, {
-    '../../utils/cloud': { call: () => st.p },
-    '../../utils/db': {
-      cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], fetchPlayersFull: async () => [], cachedMatches: () => [rec],
-      cachedOpenid: () => 'me', myOpenid: async () => 'me', matchesShared: async () => [rec],
-    },
-    '../../utils/member': { knownActive: () => true, isAdminLocal: () => false },
+  const clock = require('./fake-clock')(); // 「比分状态」正式状态等「胜」弹完再换（HOLD_MS），用虚拟时间等
+  await clock.run(async () => {
+    const st = later();
+    const rec = { _id: 'm1', date: '2026-11-20', a: ['我'], b: ['对手'], aIds: ['me'], bIds: ['op'], aKeys: ['me'], bKeys: ['op'], winner: 'a', sets: [{ a: 6, b: 3 }], type: 'single', status: 'official' };
+    const p = load('pkg-manage/match/match.js', { navigateTo() {} }, {
+      '../../utils/cloud': { call: () => st.p },
+      '../../utils/db': {
+        cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], fetchPlayersFull: async () => [], cachedMatches: () => [rec],
+        cachedOpenid: () => 'me', myOpenid: async () => 'me', matchesShared: async () => [rec],
+      },
+      '../../utils/member': { knownActive: () => true, isAdminLocal: () => false },
+    });
+    p.onLoad({ id: 'm1' });
+    assert.strictEqual(p.data.loading, false, '不显示「加载中…」');
+    assert.strictEqual(p.data.ready, false);
+    assert.deepStrictEqual([p.data.m.bigA, p.data.m.bigB, p.data.m.bigLbl, p.data.m.a[0].name], [6, 3, '局分', '我']);
+    // 「这场的水平分」和亮点标签也先用本机战绩算好，云端读完不再插进一张卡片（不闪）
+    assert.ok(p.data.why && !p.data.why.none, '水平分说明先显示');
+    const why0 = JSON.stringify(p.data.why);
+    assert.strictEqual(p.data.sheen, undefined, '记分牌已去掉高光扫过，不再有 sheen 字段');
+    st.ok({ match: rec, status: 'official', matchId: 'm1', changes: [{ who: '我', how: 'edit', from: '6-4', to: '6-3', at: 1 }] });
+    await tick(); await tick();
+    assert.strictEqual(p.data.changes.length, 1, '修改记录马上更新');
+    assert.strictEqual(p.data.ready, false, '「比分状态」预览还在：等「胜」弹完再换正式状态');
+    await clock.wait(1000);
+    assert.strictEqual(p.data.ready, true);
+    assert.strictEqual(JSON.stringify(p.data.why), why0, '云端读完水平分说明不变');
+    assert.strictEqual(p.data.preset.matchId, 'm1');
+    const xml = read('pkg-manage/match/match.wxml');
+    assert.ok(/<view wx:if="\{\{ready \|\| preset\}\}" class="\{\{previewSocial \? '' : 'late'\}\}"><match-social /.test(xml), "match-social：普通日常比赛先画预览、不淡入，其他等 ready 淡入");
+    assert.ok(!/正在读取/.test(xml), '比赛详情读云端期间不放「正在读取」占位文字');
+    // 本机没有这一场：照旧等云端（页面先空着）
+    const q = load('pkg-manage/match/match.js', { navigateTo() {} }, {
+      '../../utils/cloud': { call: () => new Promise(() => {}) },
+      '../../utils/db': { cachedMatchesAll: () => [], cachedPlayersFull: () => [], fetchPlayersFull: async () => [], myOpenid: async () => '', matchesShared: async () => [] },
+      '../../utils/member': { knownActive: () => true, isAdminLocal: () => false },
+    });
+    q.onLoad({ id: 'm9' });
+    assert.strictEqual(q.data.loading, true); assert.strictEqual(q.data.m, null);
+    assert.strictEqual(q.data.sheen, undefined, '记分牌已去掉高光扫过');
   });
-  p.onLoad({ id: 'm1' });
-  assert.strictEqual(p.data.loading, false, '不显示「加载中…」');
-  assert.strictEqual(p.data.ready, false);
-  assert.deepStrictEqual([p.data.m.bigA, p.data.m.bigB, p.data.m.bigLbl, p.data.m.a[0].name], [6, 3, '局分', '我']);
-  // 「这场的水平分」和亮点标签也先用本机战绩算好，云端读完不再插进一张卡片（不闪）
-  assert.ok(p.data.why && !p.data.why.none, '水平分说明先显示');
-  const why0 = JSON.stringify(p.data.why);
-  assert.strictEqual(p.data.sheen, undefined, '记分牌已去掉高光扫过，不再有 sheen 字段');
-  st.ok({ match: rec, status: 'official', matchId: 'm1', changes: [{ who: '我', how: 'edit', from: '6-4', to: '6-3', at: 1 }] });
-  await tick(); await tick();
-  assert.strictEqual(p.data.ready, true); assert.strictEqual(p.data.changes.length, 1);
-  assert.strictEqual(JSON.stringify(p.data.why), why0, '云端读完水平分说明不变');
-  assert.strictEqual(p.data.preset.matchId, 'm1');
-  const xml = read('pkg-manage/match/match.wxml');
-  assert.ok(/<view wx:if="\{\{ready \|\| preset\}\}" class="\{\{previewSocial \? '' : 'late'\}\}"><match-social /.test(xml), "match-social：普通日常比赛先画预览、不淡入，其他等 ready 淡入");
-  assert.ok(!/正在读取/.test(xml), '比赛详情读云端期间不放「正在读取」占位文字');
-  // 本机没有这一场：照旧等云端（页面先空着）
-  const q = load('pkg-manage/match/match.js', { navigateTo() {} }, {
-    '../../utils/cloud': { call: () => new Promise(() => {}) },
-    '../../utils/db': { cachedMatchesAll: () => [], cachedPlayersFull: () => [], fetchPlayersFull: async () => [], myOpenid: async () => '', matchesShared: async () => [] },
-    '../../utils/member': { knownActive: () => true, isAdminLocal: () => false },
-  });
-  q.onLoad({ id: 'm9' });
-  assert.strictEqual(q.data.loading, true); assert.strictEqual(q.data.m, null);
-  assert.strictEqual(q.data.sheen, undefined, '记分牌已去掉高光扫过');
 });
 
 function scorePage(peek, fresh) {
@@ -531,32 +537,42 @@ const dailyRec = (x) => Object.assign({ _id: 'm1', date: '2026-11-20', a: ['我'
 const cloudState = (x) => Object.assign({ matchId: 'm1', match: dailyRec(), status: 'official', changes: [], finished: true, daily: true, confirmed: false, drawId: '', drawKey: '', outcome: 'normal', sides: { a: '', b: '录入' }, mySide: 'a', canConfirm: false, unbound: false, request: null, canEdit: true, canRequestChange: false, canAdminFix: false }, x || {});
 
 test('比赛详情：普通日常比赛第一帧就按本机身份画出「比分状态」（预览），云端回来原样替换；管理员被撤销时按钮按云端收起', async () => {
-  const a = matchPage(dailyRec(), { admin: true });
-  a.p.onLoad({ id: 'm1' });
-  const pre = a.p.data.preset;
-  assert.strictEqual(a.p.data.ready, false);
-  assert.strictEqual(a.p.data.previewSocial, true);
-  assert.deepStrictEqual([pre.preview, pre.matchId, pre.daily, pre.finished, pre.confirmed, pre.mySide], [true, 'm1', true, true, false, 'a']);
-  assert.deepStrictEqual([pre.canEdit, pre.canAdminFix, pre.canAdminRevoke, pre.canRequestChange, !pre.reason], [true, true, true, false, true]);
-  assert.strictEqual(a.p.data.revocable, true, '参加者可以撤销');
-  assert.deepStrictEqual(a.calls, ['fetchMatchState:m1'], '接过点卡片时预读的 matchState，不另发');
-  // 云端：其实已经不是管理员了
-  a.st.ok(cloudState({ canAdminFix: false }));
-  for (let i = 0; i < 4; i++) await tick();
-  assert.strictEqual(a.p.data.ready, true);
-  assert.strictEqual(a.p.data.preset.preview, undefined, '换成云端的正式状态');
-  assert.deepStrictEqual([a.p.data.preset.canAdminFix, !!a.p.data.preset.canAdminRevoke], [false, false]);
-  assert.strictEqual(a.p.data.previewSocial, true, '卡片已经在了，不再淡入一次');
-  assert.deepStrictEqual(a.used, ['playersShared'], '球员用共享版（不复制）');
-  // 不是参加者、也不是录入人：没有修改、撤销；不再写「你不是参加者」（2026-12-02：旁观的人整张卡不显示，见 match-social）
-  const b = matchPage(dailyRec({ aIds: ['x'], aKeys: ['x'] }), { me: 'me' });
-  b.p.onLoad({ id: 'm1' });
-  assert.deepStrictEqual([b.p.data.preset.mySide, b.p.data.preset.canEdit, b.p.data.preset.canAdminFix, b.p.data.revocable], ['', false, false, false]);
-  assert.ok(!b.p.data.preset.reason);
-  // 录入人（不在场上）也能改、能撤销
-  const c = matchPage(dailyRec({ aIds: ['x'], aKeys: ['x'], _openid: 'me' }));
-  c.p.onLoad({ id: 'm1' });
-  assert.deepStrictEqual([c.p.data.preset.canEdit, c.p.data.revocable], [true, true]);
+  const clock = require('./fake-clock')(); // 「比分状态」正式状态等「胜」弹完再换（HOLD_MS），用虚拟时间等
+  await clock.run(async () => {
+    const a = matchPage(dailyRec(), { admin: true });
+    a.p.onLoad({ id: 'm1' });
+    const pre = a.p.data.preset;
+    assert.strictEqual(a.p.data.ready, false);
+    assert.strictEqual(a.p.data.previewSocial, true);
+    assert.deepStrictEqual([pre.preview, pre.matchId, pre.daily, pre.finished, pre.confirmed, pre.mySide], [true, 'm1', true, true, false, 'a']);
+    assert.deepStrictEqual([pre.canEdit, pre.canAdminFix, pre.canAdminRevoke, pre.canRequestChange, !pre.reason], [true, true, true, false, true]);
+    assert.strictEqual(a.p.data.revocable, true, '参加者可以撤销');
+    assert.deepStrictEqual(a.calls, ['fetchMatchState:m1'], '接过点卡片时预读的 matchState，不另发');
+    // 云端：其实已经不是管理员了
+    a.st.ok(cloudState({ canAdminFix: false }));
+    for (let i = 0; i < 4; i++) await tick();
+    assert.strictEqual(a.p.data.preset.preview, true, '「胜」还没弹完：先留着预览（2026-12-05 安卓掉帧）');
+    await clock.wait(1000);
+    assert.strictEqual(a.p.data.ready, true);
+    assert.strictEqual(a.p.data.preset.preview, undefined, '换成云端的正式状态');
+    assert.deepStrictEqual([a.p.data.preset.canAdminFix, !!a.p.data.preset.canAdminRevoke], [false, false]);
+    assert.strictEqual(a.p.data.previewSocial, true, '卡片已经在了，不再淡入一次');
+    assert.deepStrictEqual(a.used, ['playersShared'], '球员用共享版（不复制）');
+    // 云端读完只传变了的字段：记分牌和本机缓存画的一样就不再整块传（2026-12-05 安卓上「胜」弹出会被拖住）
+    const m0 = a.p.data.m;
+    a.p.onShow(); a.p.onShow();
+    for (let i = 0; i < 6; i++) await tick();
+    assert.strictEqual(a.p.data.m, m0, '记分牌没变：不重传');
+    // 不是参加者、也不是录入人：没有修改、撤销；不再写「你不是参加者」（2026-12-02：旁观的人整张卡不显示，见 match-social）
+    const b = matchPage(dailyRec({ aIds: ['x'], aKeys: ['x'] }), { me: 'me' });
+    b.p.onLoad({ id: 'm1' });
+    assert.deepStrictEqual([b.p.data.preset.mySide, b.p.data.preset.canEdit, b.p.data.preset.canAdminFix, b.p.data.revocable], ['', false, false, false]);
+    assert.ok(!b.p.data.preset.reason);
+    // 录入人（不在场上）也能改、能撤销
+    const c = matchPage(dailyRec({ aIds: ['x'], aKeys: ['x'], _openid: 'me' }));
+    c.p.onLoad({ id: 'm1' });
+    assert.deepStrictEqual([c.p.data.preset.canEdit, c.p.data.revocable], [true, true]);
+  });
 });
 
 test('比赛详情：活动比赛、待确认、弃权 / 退赛、管理员更正过的不猜「比分状态」，等云端 ready 再淡入', () => {

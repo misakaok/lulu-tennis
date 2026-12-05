@@ -7,6 +7,8 @@ const M = require('../../utils/member');
 const haptic = require('../../utils/haptic');
 const A = require('../../utils/alerts');
 const PV = require('../../utils/privacy');
+const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
 const PAGE = 5; // 活动列表每页显示 5 场（和战绩页统一翻页节奏）
 
 // 我和这个活动的关系（按用户 ID）：我发起 / 已报名 / 参赛中 / 已结束
@@ -125,7 +127,7 @@ const HERO_SLIDES = 3; // 顶部背景轮播张数（hero-court + hero-2 + hero-
 const HERO_MS = 3000; // 每张停 3 秒（2026-11-23 用户嫌 4 秒慢）
 
 Page({
-  data: { list: [], shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', mineCount: 0, next: null, signed: [], nextStale: false, canPublish: false, slide: 0 },
+  data: { list: [], shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', tabSeg: 'all', mineCount: 0, next: null, signed: [], nextStale: false, canPublish: false, slide: 0 },
   onLoad() {
     // 朋友圈单页模式：只显示固定介绍，不读缓存、不调云函数（见 utils/timeline.js）
     if (TL.isTimeline()) { this.timeline = true; this.setData({ timeline: true, loading: false }); return; }
@@ -214,7 +216,7 @@ Page({
     const next = NX.nextMatch(this.draws, this.matches, this.myId, this.signups, this.today);
     if (next) next.moved = A.nextMoved(next.drawId, next.key); // 这一场的时间、场地刚变过（同一活动别的场次变了不算）
     const signedList = NX.signedDraws(this.draws, this.signups, this.myId, this.today);
-    this.setData({ mineCount: list.filter((x) => x.mine).length, next, signed: signedList });
+    setChanged(this, { mineCount: list.filter((x) => x.mine).length, next, signed: signedList });
     this.apply();
   },
   // 按页切片交给渲染层（每页 PAGE 场）：数据刷新（录分、报名后回来）保持当前页并防越界，切换选项卡回到第 1 页
@@ -228,9 +230,13 @@ Page({
     const start = (page - 1) * PAGE;
     const pageOpts = [];
     for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
-    this.setData({ shown: all.slice(start, start + PAGE), page, totalPages, totalCount, pageOpts });
+    setChanged(this, { shown: all.slice(start, start + PAGE), page, totalPages, totalCount, pageOpts });
   },
-  setTab(e) { if (e.currentTarget.dataset.v !== this.data.tab) haptic.light(); this.page = 1; this.setData({ tab: e.currentTarget.dataset.v }); this.apply(); },
+  setTab(e) {
+    const v = e.currentTarget.dataset.v;
+    if (v !== this.data.tab) haptic.light();
+    segSwitch(this, { tabSeg: v }, () => { this.page = 1; this.setData({ tab: v }); this.apply(); }); // tabSeg 只给分段的滑块和选中的字用（先动）
+  },
   goPage(next) {
     if (this.timeline) return;
     const tp = this.data.totalPages || 1;
@@ -276,7 +282,7 @@ Page({
     } catch (e) {
       stale = true;
       console.error(e);
-      wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' });
+      if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' }); // 不是成员被拦下：已送去准入页，不提示网络异常
     }
     if (stale !== this.data.nextStale) this.setData({ nextStale: stale });
     if (this.data.loading) this.setData({ loading: false });

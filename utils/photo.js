@@ -15,6 +15,7 @@ const BATCH = 50;
 const MINE_KEY = 'photo_pending';  // 本机记一下「我有照片在检测」：只有这时才在启动后查 myPhoto
 const MINE_DAYS = 3;               // 超过 3 天还没结果就不再显示，以资料页查到的状态为准
 const READY_WAIT_MS = 4000;        // 本机有缩略图时，最多等 4 秒最新球员资料；等不到就照常取链接
+const FRESH_MS = 24 * 3600 * 1000; // 本机缩略图 24 小时内确认过还公开：启动时直接用，后台再确认（2026-12-05 用户选的）
 const L = require('./photo-cache');
 
 /* ---------- 用户 ID / 名字 → 照片 fileID ---------- */
@@ -40,10 +41,10 @@ function setPlayers(players, profiles, cached) {
   const u = {}, n = {};
   Object.keys(profiles || {}).forEach((k) => { const p = profiles[k]; if (p && p.photo) u[k] = p.photo; });
   (players || []).forEach((p) => { if (p && p.uid && !p.ambiguous && p.photo) n[p.name] = p.photo; });
-  const changed = !byUid || JSON.stringify(u) !== JSON.stringify(byUid) || JSON.stringify(n) !== JSON.stringify(byName);
+  let changed = !byUid || JSON.stringify(u) !== JSON.stringify(byUid) || JSON.stringify(n) !== JSON.stringify(byName);
   byUid = u; byName = n;
   if (!cached) {
-    L.prune(new Set(Object.keys(u).map((k) => u[k]).concat(Object.keys(n).map((k) => n[k])))); // 不再公开的照片：本机文件删掉
+    if (L.prune(new Set(Object.keys(u).map((k) => u[k]).concat(Object.keys(n).map((k) => n[k]))))) changed = true; // 不再公开的照片：本机文件删掉（先显示着的要换掉）
     if (!ready) { ready = true; settleReady(true); }
   }
   if (mine && mine.fileID && u[mine.uid] === mine.fileID) { setMine(null); return; } // 检测通过了：大家看到的就是这张
@@ -128,33 +129,41 @@ const inFlight = new Map();
 const retriedAt = new Map();
 let generation = 0;
 
+// 本机缩略图现在能不能用：这次启动已经确认过（最新球员资料到了 / 云端说还公开），或者 24 小时内确认过（先用着，后台照样问，
+//   不公开了就删文件、换回首字）。以前要等这次启动确认完才用，冷启动头像总要空一两秒（2026-12-05 用户选的：先用本机照片）
+const usable = (fileID) => ready || confirmed.has(fileID) || L.fresh(fileID, FRESH_MS);
 function peek(fileID) {
-  if (ready && fileID) { const local = L.get(fileID); if (local) return local; }
+  if (fileID && usable(fileID)) {
+    const local = L.get(fileID);
+    if (local) { if (!ready) checkPublic(fileID); return local; } // 先用着：这次启动还没确认的，后台问一次（warm 问过的不重复问）
+  }
   const c = urls[fileID];
   return c && c.exp > Date.now() ? c.url : '';
 }
 // skipLocal：这次不用本机文件，直接取链接
 // 本机有缩略图、但这次启动还没拿到最新球员资料时，两条路一起走，谁先确认用谁（2026-12-04 用户嫌冷启动头像空白很久）：
-//   1. 问云函数 photoUrls：它只给「现在还公开」的照片发链接，发了就说明还公开，直接用本机文件（不用等下载）；
+//   1. 问云函数「还公开吗」（checkPublic，启动时 warm 已经先问过本机存着的全部）：公开就直接用本机文件；
 //   2. 等最新球员资料（要等全部战绩下完，战绩多时好几秒）：到了按它判断，不再公开的本机文件已被删掉。
-//   photoUrls 没给（不再公开，或网络不通）就等第 2 条；第 2 条等超时（READY_WAIT_MS）就看第 1 条的结果
+//   第 1 条说不公开（或网络不通）就等第 2 条；第 2 条等超时（READY_WAIT_MS）就看第 1 条的结果
 function resolve(fileID, skipLocal) {
   if (!fileID) return Promise.resolve('');
   if (!skipLocal && L.has(fileID)) {
-    if (ready) return Promise.resolve(L.get(fileID));
+    if (usable(fileID)) { const local = peek(fileID); if (local) return Promise.resolve(local); }
     const epoch = generation;
     return new Promise((res) => {
-      let done = false, netSaid = null;
+      let done = false, said = null;
       const finish = (v) => { if (!done) { done = true; res(epoch === generation ? v : ''); } };
       const local = () => (L.has(fileID) ? L.get(fileID) : '');
-      resolve(fileID, true).then((url) => {
-        netSaid = url;
-        if (url) finish(local() || url); // 云端确认还公开
+      const usePublic = () => { const l = local(); if (l) finish(l); else resolve(fileID, true).then(finish); }; // 本机文件刚被删（坏了）：改用链接
+      checkPublic(fileID).then((ok) => {
+        said = ok;
+        if (ok) usePublic(); // 云端确认还公开
       });
       whenReady().then((ok) => {
-        if (ok) finish(local()); // 最新资料到了：还公开的本机文件还在
-        else if (netSaid !== null) finish(local() && netSaid ? local() : netSaid || ''); // 等资料超时：链接也已经回来了
-        else resolve(fileID, true).then((url) => finish(url ? local() || url : '')); // 链接还在路上：等它
+        if (epoch !== generation) finish(''); // 退出成员身份了
+        else if (ok) finish(local()); // 最新资料到了：还公开的本机文件还在
+        else if (said === false) finish(''); // 等资料超时：云端也没说公开
+        else if (said === null) checkPublic(fileID).then((pub) => (pub ? usePublic() : finish(''))); // 还在问：等它
       });
     });
   }
@@ -192,6 +201,59 @@ async function flush() {
     });
   }
 }
+/* ---------- 本机缩略图：这次启动确认还公开 ---------- */
+// 本机已有缩略图的照片只问「还公开吗」（photoUrls 带 check: true）：云端不换临时链接、不补做缩略图，回 { shown: { fileID: 1 } }；
+// 旧版云函数不认 check，照旧回 files，有链接就算公开（顺便记下链接）。确认过的这次启动直接用本机文件
+const CHECK_BATCH = 100; // 云函数一次最多认 100 个
+const confirmed = new Set();
+const checks = new Map(); // fileID → Promise<boolean>：这次启动问过的（含在途的），不重复问
+let checkPending = {}, checkTimer = null, warmed = false;
+function checkPublic(fileID) {
+  if (confirmed.has(fileID)) return Promise.resolve(true);
+  if (checks.has(fileID)) return checks.get(fileID);
+  const task = new Promise((res) => {
+    (checkPending[fileID] = checkPending[fileID] || []).push(res);
+    if (!checkTimer) checkTimer = setTimeout(flushChecks, 0); // 同一时刻的合并成一批
+  });
+  checks.set(fileID, task);
+  return task;
+}
+async function flushChecks() {
+  checkTimer = null;
+  const epoch = generation;
+  const waiters = checkPending;
+  checkPending = {};
+  const ids = Object.keys(waiters);
+  for (let i = 0; i < ids.length; i += CHECK_BATCH) {
+    const chunk = ids.slice(i, i + CHECK_BATCH);
+    let r = null;
+    if (epoch === generation) {
+      try { r = await require('./cloud').call('photoUrls', { fileIDs: chunk, check: true }); } catch (e) { console.warn('[照片] 确认照片失败', e && e.message); }
+    }
+    const live = epoch === generation && !!r;
+    const pub = (live && (r.shown || r.files)) || {};
+    let dropped = false;
+    chunk.forEach((id) => {
+      const ok = !!pub[id];
+      if (ok) confirmed.add(id);
+      // 云端说不公开了（关了公开展示、换了照片、被移除）：本机文件删掉，先显示着的头像换掉
+      if (live && !ok && L.has(id)) { L.drop(id); dropped = true; }
+      if (live && !r.shown && r.files && r.files[id]) urls[id] = { url: r.files[id], exp: Date.now() + SAFE_MS }; // 旧版云函数：链接也留着
+      if (!live && epoch === generation) checks.delete(id); // 没问成：下次再问（退出成员身份时 clear 已经清过，别删掉之后新发的）
+      waiters[id].forEach((fn) => fn(live && ok));
+    });
+    if (live) L.mark(chunk.filter((id) => pub[id]));
+    if (dropped) refreshAll();
+  }
+}
+// 启动时调用（app.js，本机 24 小时内确认过是正式成员、不是朋友圈单页模式）：本机存着的缩略图一次问完，
+// 不等页面画出来、头像组件挂上才问
+function warm() {
+  if (warmed) return;
+  warmed = true;
+  L.ids().forEach(checkPublic);
+}
+
 // 显示出错（链接失效、本机文件坏了）：清掉，下次重新获取
 function invalidate(fileID) {
   if (L.has(fileID)) { L.drop(fileID); return; }
@@ -226,6 +288,11 @@ function clear() {
   generation++;
   L.clearAll();
   ready = false; settleReady(false);
+  confirmed.clear(); checks.clear(); warmed = false;
+  if (checkTimer) clearTimeout(checkTimer);
+  checkTimer = null;
+  const oldChecks = checkPending; checkPending = {};
+  Object.keys(oldChecks).forEach((id) => oldChecks[id].forEach((fn) => fn(false)));
   Object.keys(fullUrls).forEach((k) => delete fullUrls[k]);
   fullFlight.clear();
   mine = null; synced = false; store(null);
@@ -298,4 +365,4 @@ async function upload(filePath, uid) {
   return Object.assign({}, r, { fileID: r.pending || fileID });
 }
 
-module.exports = { SIZE, clear, setPlayers, fileOf, hasOwnPhoto, peek, resolve, full, invalidate, subs, pick, toSquare, upload, setMine, ownSrc, syncMine, applyMine };
+module.exports = { SIZE, warm, clear, setPlayers, fileOf, hasOwnPhoto, peek, resolve, full, invalidate, subs, pick, toSquare, upload, setMine, ownSrc, syncMine, applyMine };

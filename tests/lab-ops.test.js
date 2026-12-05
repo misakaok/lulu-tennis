@@ -72,7 +72,22 @@ test('装备实验室：球拍/球线 × 战绩交叉分析（按拍对比、0~8
   // 新鲜期 0~8h：m1(胜)、m2(胜)、m4(负) → 3 场 2 胜 67%；衰减期 8h+：m3(负) → 1 场 0 胜 0%
   assert.deepStrictEqual([res.fresh.played, res.fresh.win, res.fresh.rate], [3, 2, 67]);
   assert.deepStrictEqual([res.worn.played, res.worn.win, res.worn.rate], [1, 0, 0]);
-  assert.match(res.decayNote, /穿线 8h 内胜率高出 67%/);
+  // 两边不满 5 场：只说还差多少，不下结论（2026-12-05）
+  assert.strictEqual(res.decayNote, '已关联 4 场带线龄的比赛（3 / 1），两边各满 5 场再对比');
+  // 各满 5 场：只陈述两边胜率，不写「及时换线提升明显」这类因果结论
+  const more = [];
+  for (let i = 0; i < 6; i++) {
+    const d = '2026-09-' + String(10 + i);
+    more.push({ id: 'sx' + i, racketId: 'r2', kind: 'string', date: d, main: { brand: 'babolat', model: 'RPM Blast' }, mains: 52, crosses: 52 });
+    more.push({ id: 'px' + i, racketId: 'r2', kind: 'play', date: d, minutes: 60 });
+  }
+  const ms2 = ID.normalizeMatches(raw.concat(Array.from({ length: 6 }, (_, i) => ({ _id: 'x' + i, date: '2026-09-' + String(10 + i), type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['me'], bIds: ['op'], winner: i < 5 ? 'a' : 'b', sets: [{ a: 6, b: 4 }] })),
+    Array.from({ length: 4 }, (_, i) => ({ _id: 'y' + i, date: '2026-10-1' + (5 + i), type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['me'], bIds: ['op'], winner: 'b', sets: [{ a: 4, b: 6 }] }))), players);
+  const logs2 = logs.concat(more, [15, 16, 17, 18].map((d) => ({ id: 'pz' + d, racketId: 'r1', kind: 'play', date: '2026-10-' + d, minutes: 30 })));
+  const res2 = Lab.crossAnalyze(rackets, logs2, ms2, 'me', '2026-11-26');
+  assert.ok(res2.fresh.played >= Lab.MIN_N && res2.worn.played >= Lab.MIN_N, JSON.stringify([res2.fresh, res2.worn]));
+  assert.match(res2.decayNote, /^穿线 8h 内胜率 \d+%，8h 后 \d+%；胜负还和对手有关，仅供参考$/);
+  assert.ok(!/明显|偏爱|容错/.test(res2.decayNote));
   // 球线寿命与断线统计
   const alu = res.stringRows.find((s) => /ALU Power/.test(s.name));
   assert.strictEqual(alu.count, 2);
@@ -81,7 +96,7 @@ test('装备实验室：球拍/球线 × 战绩交叉分析（按拍对比、0~8
   assert.match(alu.lifeText, /均打 10h/);
 });
 
-test('装备实验室：双拍参数配重对比器 & 按气温/拍面穿线磅数参考器', () => {
+test('装备实验室：双拍参数配重对比器 & 穿线磅数经验参考（2026-12-05 核对：参考库只放空拍参数、挥重要实测，磅数不按拍面加减）', () => {
   const cmp = Lab.compareRackets(
     { name: 'Blade 98', brand: 'wilson', model: 'Blade', weight: 305, balance: 320, sw: 324, head: 98, pattern: '16×19', top: 2 },
     { name: 'EZONE 100', brand: 'yonex', model: 'EZONE', weight: 300, balance: 320, sw: 319, head: 100, pattern: '16×19' },
@@ -91,9 +106,23 @@ test('装备实验室：双拍参数配重对比器 & 按气温/拍面穿线磅�
   assert.strictEqual(cmp.rows.length, 5);
   assert.ok(cmp.tips.length >= 1);
 
-  const coldPoly = Lab.recommendTension({ temp: 'cold', material: 'poly', head: 97, style: 'power', arm: 'sensitive' });
-  const hotMulti = Lab.recommendTension({ temp: 'hot', material: 'multi', head: 105, style: 'control', arm: 'normal' });
-  assert.ok(coldPoly.mainRec < hotMulti.mainRec, '低温小拍面聚酯护手推荐磅数应显著低于高温大拍面多丝控球');
+  // 没填实测挥重：不拿通用值冒充，只显示铅片带来的增量；没有型号参考数据的提示按实测改（2026-12-05）
+  const noSw = Lab.compareRackets({ name: 'A', weight: 305, balance: 320, head: 98, top: 2 }, { name: 'B', weight: 300, balance: 320, head: 100, generic: true });
+  const swRow = noSw.rows.find((r) => r.k === '挥重');
+  assert.deepStrictEqual([swRow.a, swRow.b, swRow.diff, swRow.winA], ['铅 +6.4', '—', '填实测挥重才能比', false]);
+  assert.ok(noSw.tips.some((t) => /拍 B没有型号参考数据/.test(t)));
+  // 参考库：空拍参数、不带挥重；Burn 100 是 16×19；没列的系列用通用值
+  assert.ok(Object.values(Lab.RACKET_SPECS).every((x) => x.ref && !('sw' in x)) && Lab.COMPARE_PRESETS.every((x) => !('sw' in x)));
+  assert.strictEqual(Lab.RACKET_SPECS['wilson|Burn'].pattern, '16×19');
+  assert.deepStrictEqual([Lab.specOfRacket({ brand: 'volkl', model: 'V-Cell' }).generic, Lab.specOfRacket({ brand: 'wilson', model: 'Blade' }).ref], [true, 'Blade 98 16×19']);
+
+  const coldPoly = Lab.recommendTension({ temp: 'cold', material: 'poly', style: 'power', arm: 'sensitive' });
+  const hotMulti = Lab.recommendTension({ temp: 'hot', material: 'multi', style: 'control', arm: 'normal' });
+  assert.ok(coldPoly.mainRec < hotMulti.mainRec, '低温聚酯护手的磅数低于高温多丝控球');
+  // 拍面大小不再加减（2026-12-05）；写明是经验参考
+  assert.strictEqual(Lab.recommendTension({ head: 97 }).mainRec, Lab.recommendTension({ head: 105 }).mainRec);
+  assert.ok(coldPoly.notes.some((n) => /经验估算，不是标准/.test(n)) && !('headDeltaText' in coldPoly));
+  assert.ok(!/拍面大小|headDeltaText|ten\.head/.test(read('pkg-tools/racket-lab/racket-lab.wxml')), '磅数参考不再选拍面');
   assert.ok(coldPoly.mainRec >= 40 && hotMulti.mainRec <= 60);
   assert.match(coldPoly.tempDeltaText, /-2\.5/);
   assert.match(hotMulti.tempDeltaText, /\+2/);

@@ -32,7 +32,7 @@ test('match-social：切换比赛后，不使用错配 preset，旧请求不能�
   assert.strictEqual(c.data.st.matchId, 'new');
   assert.strictEqual(c.data.st.confirmed, true);
 });
-test('比分状态只给和这场有关的人看：旁观的成员不显示卡片，页面「双方数据」写一行状态（2026-12-02）', () => {
+test('比分状态只给和这场有关的人看：旁观的成员不显示卡片（2026-12-02）；「双方数据」里也不写「已计入战绩」（2026-12-05）', () => {
   const { c } = component(async () => ({}));
   const seen = [];
   c.triggerEvent = (n, d) => seen.push([n, d.show, d.locked]);
@@ -49,7 +49,8 @@ test('比分状态只给和这场有关的人看：旁观的成员不显示卡�
   assert.ok(/<view wx:if="\{\{show \|\| err\}\}" class="card ms">/.test(xml));
   assert.ok(!/不是这场比赛的参加者/.test(fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.js'), 'utf8')), '不再写「你不是参加者（按账号判断）」');
   const page = fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.wxml'), 'utf8');
-  assert.ok(/bind:state="onSocial"/.test(page) && /<view wx:if="\{\{social && !social.show\}\}" class="cd-st">/.test(page));
+  // 旁观的人：「双方数据」里不再写「已计入战绩」（2026-12-05 用户要求去掉：晚一步插进来，看着像弹出来）
+  assert.ok(!/已计入战绩|cd-st|onSocial/.test(page.replace(/<!--[\s\S]*?-->/g, '')) && !/onSocial|social: null/.test(fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.js'), 'utf8')), '旁观的人不显示「已计入战绩」');
   assert.ok(page.indexOf('class="card cd"') < page.indexOf('<match-social'), '双方数据在比分状态上面');
 });
 test('撤销按钮：发起人、录入人、其他人；确认前后和弃权退赛', () => {

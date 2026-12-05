@@ -473,3 +473,70 @@ test('活动详情的性别角标（场次列表、积分榜 / 对阵表）：�
   obs.call(board, draw, [], '小明', null);
   assert.deepStrictEqual(avs(), want, '没传、本机读得到：照常');
 });
+
+test('新用户（还没设资料、还没比赛）：「我的」页照样显示生涯成就空卡和球风数据入口（0/5 场解锁）；球风数据页画锁着的雷达；看别人照旧（2026-12-05 用户选的）', async () => {
+  // 球员卡组件
+  const home = async (mine, prof) => {
+    let def;
+    const db = {
+      cachedMatchesOrNull: () => [], cachedProfiles: () => prof, cachedPlayersFull: () => [],
+      playersShared: async () => [], matchesShared: async () => [], myOpenid: async () => 'u1', profilesOf: () => prof,
+    };
+    const file = path.resolve(__dirname, '../components/player-home/player-home.js');
+    const events = [];
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (id === '../../utils/db' ? db : createRequire(file)(id)), Component: (d) => { def = d; }, console, wx: {}, setTimeout: (f) => f() });
+    const c = Object.assign({}, def.methods, {
+      data: Object.assign(JSON.parse(JSON.stringify(def.data)), { uid: 'u1', mine }),
+      setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); }, triggerEvent: (n, d) => events.push([n, d]),
+    });
+    await c.load();
+    return { c, events };
+  };
+  const a = await home(true, {});
+  assert.strictEqual(a.c.data.view.profile, null);
+  assert.deepStrictEqual([a.c.data.view.career.has, a.c.data.view.career.got, a.c.data.view.career.badges.length > 0], [false, 0, true], '没资料也有空的生涯成就');
+  assert.deepStrictEqual([a.c.data.report.tag, a.c.data.report.unlocked], ['0/5 场解锁球风', false], '球风数据入口照样显示');
+  assert.ok(a.events.some(([n, d]) => n === 'summary' && d.report), '交给「我的」页显示入口格子');
+  const b = await home(true, { u1: { name: '阿明', shown: true } });
+  assert.deepStrictEqual([b.c.data.view.career.has, b.c.data.report.tag], [false, '0/5 场解锁球风'], '设了资料还没比赛：一样');
+  const o = await home(false, {});
+  assert.deepStrictEqual([o.c.data.report, o.c.data.view.career], [null, undefined], '看别人没资料的主页：照旧不显示');
+  const xml = read('components/player-home/player-home.wxml');
+  const emptyCard = xml.indexOf('<view wx:if="{{mine && (loaded || cached) && !view.career.has}}" class="card cr">');
+  assert.ok(emptyCard > xml.lastIndexOf('</block>', emptyCard) && xml.lastIndexOf('</block>', emptyCard) > xml.indexOf('<block wx:if="{{view.profile}}">'), '空卡不在「有资料才显示」的块里');
+
+  // 球风数据页
+  const report = (myId, prof) => {
+    let def;
+    const file = path.resolve(__dirname, '../pkg-tools/report/report.js');
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+      require: (id) => (id === '../../utils/db' ? { cachedOpenid: () => myId, cachedProfiles: () => prof, cachedPlayersFull: () => [], cachedMatches: () => [], profilesOf: () => prof } : createRequire(file)(id)),
+      Page: (d) => { def = d; }, console, wx: { hideShareMenu() {}, setNavigationBarTitle() {} },
+    });
+    const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); }, load() {} });
+    p.onLoad({ uid: 'u1' });
+    return p.data;
+  };
+  const self = report('u1', {});
+  assert.deepStrictEqual([self.view.profile.none, self.view.profile.name, self.view.style.unlocked, self.view.style.played, self.view.style.need, self.annual], [true, '未设置资料', false, 0, 5, null], '本人没资料：锁着的雷达，没有年度数据');
+  assert.strictEqual(report('u2', {}).view, null, '看别人没资料：照旧「暂无球员数据」');
+  const zero = report('u1', { u1: { name: '阿明', shown: true } });
+  assert.strictEqual(zero.annual.hasPlay, false, '今年还没打过：不放「生成战报图」');
+});
+
+test('头像首字居中：所有 <pl-av> 用的样式类都带居中（2026-12-05 真机上球风数据头卡的首字跑到左上角）；球风数据页标题只写「球风数据」', () => {
+  const glob = (d) => fs.readdirSync(path.join(__dirname, '..', d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? glob(path.join(d, e.name)) : [path.join(d, e.name)]));
+  const app = read('app.wxss');
+  const bad = [];
+  ['pages', 'components', 'pkg-manage', 'pkg-tools'].flatMap(glob).filter((f) => f.endsWith('.wxml')).forEach((w) => {
+    const x = read(w), cf = w.replace(/\.wxml$/, '.wxss');
+    const css = fs.existsSync(path.join(__dirname, '..', cf)) ? read(cf) : '';
+    (x.match(/<pl-av[^>]*class="[^"]+"/g) || []).forEach((tag) => {
+      const ks = tag.match(/class="([^"]+)"/)[1].split(/\s+/).filter((k) => k && !/[{}]/.test(k));
+      const ok = ks.some((k) => [css, app].some((src) => new RegExp('\\.' + k.replace(/-/g, '\\-') + '\\b[^{}]*\\{[^}]*justify-content: center').test(src)));
+      if (!ok) bad.push(w + ' ' + ks.join(' '));
+    });
+  });
+  assert.deepStrictEqual(bad, []);
+  assert.ok(/const title = '球风数据';/.test(read('pkg-tools/report/report.js')));
+});

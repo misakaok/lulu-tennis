@@ -933,13 +933,21 @@ async function myPhoto(_d, uid) {
 // 球员照片临时链接：只发放同意公开展示的球员当前已通过检测的照片（players.photo），其他文件一律不给。
 //   默认发 320 缩略图（thumbs[照片] = 1 表示这条是缩略图，小程序端只把缩略图存到本机）；没有缩略图的先补做，做不出来发原图。
 //   full 为 true：发原图（点开看大图）。键一律是 players.photo，缩略图的 fileID 不下发。
-async function photoUrls({ fileIDs, full }) {
+// check: true（2026-12-04）：小程序本机已经存着缩略图，只问「这些照片现在还公开吗」，回 { shown: { fileID: 1 } }；
+//   不换临时链接、不补做缩略图，启动时确认得快。公开的判断和发链接时同一套
+async function photoUrls({ fileIDs, full, check }) {
   const list = Array.from(new Set((Array.isArray(fileIDs) ? fileIDs : []).filter((x) => typeof x === 'string' && /^cloud:\/\//.test(x)))).slice(0, 100);
-  if (!list.length) return { files: {}, thumbs: {} };
+  if (!list.length) return check ? { shown: {} } : { files: {}, thumbs: {} };
   const owners = await byIds('players', list, 'photo');
+  const publicOf = (p) => p.self && p._openid && isShown(p) && photoPathOk(p.photo, p._openid, 'player-photos');
+  if (check) {
+    const shown = {};
+    owners.forEach((p) => { if (list.indexOf(p.photo) >= 0 && publicOf(p)) shown[p.photo] = 1; });
+    return { shown };
+  }
   const src = {}, isThumb = {}, legacy = [];
   owners.forEach((p) => {
-    if (src[p.photo] || !(p.self && p._openid && isShown(p) && photoPathOk(p.photo, p._openid, 'player-photos'))) return;
+    if (src[p.photo] || !publicOf(p)) return;
     if (!full && photoPathOk(p.photoThumb, p._openid, 'player-photos')) { src[p.photo] = p.photoThumb; isThumb[p.photo] = 1; return; }
     src[p.photo] = p.photo;
     if (!full) legacy.push(p);

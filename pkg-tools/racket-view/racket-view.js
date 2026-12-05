@@ -1,6 +1,7 @@
 // 一支球拍（只有本人可见）：基本信息、统计、提醒和穿线 / 维护时间线
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -56,7 +57,7 @@ Page({
     } catch (e) {
       if (seq !== this.loadSeq) return;
       // 已经画过（本机上次的记录或之前读到的）：保留着，只轻提示；从来没画出来过才整页显示读取失败
-      if (this.drawn) wx.showToast({ title: '网络异常，显示的是上次的记录', icon: 'none' });
+      if (this.drawn && !(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是上次的记录', icon: 'none' });
       else this.setData({ loading: false, error: e.message || '读取失败' });
     }
   },
@@ -70,7 +71,7 @@ Page({
     const reminders = s.reminders.map((x) => Object.assign({}, x, {
       detail: [x.due ? '下次 ' + x.due : '', x.hours ? `已打 ${x.played} / ${x.hours} 小时` : ''].filter(Boolean).join(' · '),
     }));
-    this.setData({
+    setChanged(this, {
       loading: false, error: '',
       r: { no: r.no, brand: r.brand, model: r.model, title: K.racketTitle(r), name: K.racketName(r), status: K.STATUS[r.status], retired: r.status === 'retired', bought: r.bought, tags: r.tags || [] },
       s: { stringCount: s.stringCount, maintCount: s.maintCount, last: s.lastString, cost: s.cost ? money(s.cost) : '', reminders, hasRemind: Object.keys(r.remind || {}).length > 0 },

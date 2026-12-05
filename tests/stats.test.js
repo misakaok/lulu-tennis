@@ -154,7 +154,6 @@ test('等级走势：取最近 30 场，和等级历史一致；刻度和柱子�
   assert.ok(/<view class="tr-x[^>]*>[^\n]*wx:if="\{\{!view\.trend\.sameDay\}\}">\{\{view\.trend\.to\}\}/.test(card), '同一天只写一次日期');
   assert.ok(/class="tr-legend"/.test(card) && /class="tr-grid/.test(card) && /\{\{view\.trend\.last\}\}/.test(card));
   assert.ok(/\.tr-bar\.up \{ background: #9A9AC6; \}/.test(css) && /\.tr-bar\.down \{ background: #DDA9A9; \}/.test(css));
-  assert.ok(!/\.tr-now[^{]*\{[^}]*translate/.test(css), '小标签不用 translateX（和 .ani-pop 的 transform 打架）');
   assert.strictEqual(PV.playerView({ zed: { name: 'Zed' } }, players, ms, 'zed').trend, null);
 });
 

@@ -2567,6 +2567,30 @@ test('照片缩略图：不是正方形的居中取方；换新照片删旧缩�
   assert.ok(env.deletedFiles.includes(thumbOf(env, d)), '管理员移除：缩略图一起删');
   assert.strictEqual(env.coll('players').p_alice.photoThumb, '');
 });
+test('photoUrls check（2026-12-04 冷启动头像）：只回还公开的照片，不换临时链接、不补做缩略图；关掉公开展示、检测中、缩略图编号、别的目录都不算', async () => {
+  const env = setup();
+  const sdk = require.cache['wx-server-sdk'].exports, orig = { t: sdk.getTempFileURL, d: sdk.downloadFile };
+  let temp = 0, down = 0;
+  sdk.getTempFileURL = (o) => { temp++; return orig.t(o); };
+  sdk.downloadFile = (o) => { down++; return orig.d(o); };
+  try {
+    const legacy = 'cloud://env1.x/player-photos/alice/old1.jpg';
+    env.fileContents = { [legacy]: jpg(1080, 1080) };
+    Object.assign(env.coll('players').p_alice, { photo: legacy }); // 没有缩略图的旧照片
+    const hidden = 'cloud://env1.x/player-photos/eve/e1.jpg';
+    Object.assign(env.coll('players').p_eve, { photo: hidden, shown: false });
+    const wrongDir = pf('carl', 'c1');
+    Object.assign(env.coll('players').p_carl, { photo: wrongDir });
+    const r = ok(await env.call('bob', 'photoUrls', { fileIDs: [legacy, hidden, wrongDir, legacy.replace(/\.jpg$/, '-s.jpg'), 'cloud://env1.x/player-photos/nobody/x.jpg'], check: true }));
+    assert.deepStrictEqual([r.shown, r.files, r.thumbs], [{ [legacy]: 1 }, undefined, undefined]);
+    assert.deepStrictEqual([temp, down], [0, 0], '不换链接、不下载原图补缩略图');
+    assert.ok(!env.coll('players').p_alice.photoThumb);
+    assert.deepStrictEqual(ok(await env.call('bob', 'photoUrls', { fileIDs: [], check: true })).shown, {});
+    ok(await env.call('alice', 'setShown', { on: false }));
+    assert.deepStrictEqual(ok(await env.call('bob', 'photoUrls', { fileIDs: [legacy], check: true })).shown, {}, '关掉公开展示：不算公开');
+    no(await env.call('stranger', 'photoUrls', { fileIDs: [legacy], check: true }), /请先验证/);
+  } finally { sdk.getTempFileURL = orig.t; sdk.downloadFile = orig.d; }
+});
 test('照片缩略图：以前没有缩略图的照片在 photoUrls 里补做一次；做不出来照常发原图；补做期间换了照片就删掉', async () => {
   const env = setup();
   const photo = 'cloud://env1.x/player-photos/alice/old1.jpg', t = 'cloud://env1.x/player-photos/alice/old1-s.jpg';

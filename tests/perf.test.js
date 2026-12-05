@@ -25,7 +25,7 @@ function loadDef(file, deps, wx) {
 }
 const host = (def, data, methods) => Object.assign({}, methods || def, {
   data: Object.assign(JSON.parse(JSON.stringify(def.data)), data || {}),
-  setData(o) { (this.sets = this.sets || []).push(o); Object.assign(this.data, o); },
+  setData(o, cb) { (this.sets = this.sets || []).push(o); Object.assign(this.data, o); if (cb) cb(); },
 });
 
 // 几位球员、几十场正式比赛（按用户 ID）
@@ -212,3 +212,77 @@ test('战绩页、比赛详情、排行榜共用同一次水平分和亮点计�
 });
 
 module.exports = T;
+
+test('排行页：云端结果和本机缓存画的一样就不再 setData；变了且领奖台入场没播完，等播完再画；切筛选马上画（2026-12-05 安卓卡一下）', async () => {
+  const clock = require('./fake-clock')();
+  const { players, matches } = fixture(40);
+  const profiles = profilesOf(players);
+  const filename = path.join(ROOT, 'pages/rank/rank.js');
+  let def;
+  vm.runInNewContext(read('pages/rank/rank.js'), {
+    require: (id) => (id === '../../utils/db' ? { profilesOf: () => profiles } : createRequire(filename)(id)), wx: {}, console,
+    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, Date: clock.Date,
+    Page: (d) => { def = d; }, getCurrentPages: () => [],
+  });
+  const rank = host(def);
+  const tops = () => (rank.sets || []).filter((o) => 'top' in o).length;
+  rank.setSource(matches, players, 'alice'); rank.render();
+  assert.strictEqual(tops(), 1, '本机缓存先画出来');
+  rank.setSource(matches.slice(), players, 'alice'); rank.render(true);
+  assert.strictEqual(tops(), 1, '云端内容一样（换了数组）：不再 setData');
+  const more = matches.concat(fixture(12).matches.map((m) => Object.assign({}, m, { _id: 'n' + m._id })));
+  rank.setSource(more, players, 'alice'); rank.render(true);
+  assert.strictEqual(tops(), 1, '内容变了但领奖台还在入场：先不画');
+  await clock.wait(500);
+  assert.strictEqual(tops(), 1);
+  await clock.wait(400);
+  assert.strictEqual(tops(), 2, '入场播完（0.8s，2026-12-05 加快）后画上云端结果');
+  // 入场期间用户切筛选：马上画，并作废还没画的云端更新
+  rank.animUntil = clock.now() + 1800;
+  rank.setSource(matches.slice(), players, 'alice'); rank.render(true);
+  const n = tops();
+  rank.data.sort = 'win'; rank.render();
+  assert.strictEqual(tops(), n + 1, '切筛选马上画');
+  await clock.wait(2000);
+  assert.strictEqual(tops(), n + 1, '作废的云端更新不会再盖上来');
+});
+
+test('setChanged：只把和页面上不一样的字段交给 setData；路径字段、同一个对象照传；全一样不调 setData 但照样回调（2026-12-05 安卓卡顿）', async () => {
+  const { setChanged } = require('../utils/set-changed');
+  const page = { data: { a: 1, list: [{ x: 1 }], o: { k: 'v' }, s: 'x' }, sets: [], setData(o, cb) { this.sets.push(o); Object.assign(this.data, o); if (cb) cb(); } };
+  assert.strictEqual(setChanged(page, { a: 1, list: [{ x: 1 }], s: 'x' }), 0, '内容一样（换了数组）：不传');
+  assert.strictEqual(page.sets.length, 0);
+  let called = 0;
+  setChanged(page, { a: 1 }, () => { called++; });
+  await Promise.resolve();
+  assert.strictEqual(called, 1, '没传也照样回调');
+  assert.strictEqual(setChanged(page, { a: 2, list: [{ x: 1 }], s: 'x', 'o.k': 'w' }), 2);
+  assert.deepStrictEqual(Object.keys(page.sets[0]), ['a', 'o.k'], '只传变了的和路径字段，顺序不变');
+  const same = page.data.o;
+  assert.strictEqual(setChanged(page, { o: same }), 1, '同一个对象可能被原地改过：照传');
+  assert.strictEqual(setChanged(page, { n: null, u: undefined }), 1, 'null 第一次出现要传，undefined 和没有一样');
+  // 先显示、后更正的页面：云端读完的重画都走 setChanged
+  ['pages/index/index.js', 'pages/draw/draw.js', 'components/player-home/player-home.js', 'pages/racket/racket.js',
+    'pkg-manage/history/history.js', 'pkg-tools/racket-view/racket-view.js', 'pkg-manage/match/match.js'].forEach((f) => {
+    assert.ok(/require\('\.\.\/\.\.\/utils\/set-changed'\)/.test(read(f)) && /setChanged\(this, /.test(read(f)), f);
+  });
+});
+
+test('分段切换（utils/seg.js）：先只改滑块和选中的字，这一帧画完（setData 回调）再换内容；连点两下只换最后一次（2026-12-05 安卓卡顿）', () => {
+  const { segSwitch } = require('../utils/seg');
+  const cbs = [];
+  const page = { data: { tab: 'a', tabSeg: 'a' }, sets: [], setData(o, cb) { this.sets.push(o); Object.assign(this.data, o); if (cb) cbs.push(cb); } };
+  segSwitch(page, { tabSeg: 'b' }, () => page.setData({ tab: 'b' }));
+  assert.deepStrictEqual(page.sets, [{ tabSeg: 'b' }], '先只动滑块');
+  assert.strictEqual(page.data.tab, 'a', '内容还没换');
+  segSwitch(page, { tabSeg: 'c' }, () => page.setData({ tab: 'c' }));
+  cbs.forEach((f) => f());
+  assert.strictEqual(page.data.tab, 'c', '只换最后一次');
+  assert.strictEqual(page.sets.filter((o) => 'tab' in o).length, 1);
+  // 分段的滑块和选中的字只看分段专用的字段，不看内容字段
+  [['pages/index/index.wxml', 'filterSeg'], ['pages/draw/draw.wxml', 'tabSeg'], ['pages/rank/rank.wxml', 'viewSeg'], ['pages/rank/rank.wxml', 'filterSeg'],
+    ['pages/draw-view/draw-view.wxml', 'tabSeg'], ['pages/draw-view/draw-view.wxml', 'schSeg'], ['components/cup-board/cup-board.wxml', 'whichIdx'],
+    ['pkg-manage/members/members.wxml', 'tabIdx'], ['pkg-manage/members/members.wxml', 'opsTabIdx']].forEach(([f, k]) => {
+    assert.ok(new RegExp('class="seg-item[^"]*\\{\\{' + k + ' ===').test(read(f)), f + ' ' + k);
+  });
+});

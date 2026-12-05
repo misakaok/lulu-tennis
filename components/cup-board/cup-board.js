@@ -7,6 +7,7 @@ const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
 const C = require('../../utils/cup');
 const haptic = require('../../utils/haptic');
+const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const member = require('../../utils/member');
 const S = require('../../utils/stats');
 const memo = require('../../utils/memo');
@@ -70,7 +71,7 @@ Component({
         if (seq !== this.seq) return;
         console.warn(e.message);
         // 已经画了上次的积分榜：保留着，只轻提示；没有可显示的才写读取失败
-        if (this.fromCache) wx.showToast({ title: '网络异常，显示的是上次的积分', icon: 'none' });
+        if (this.fromCache && !(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是上次的积分', icon: 'none' });
         else this.setData({ error: '积分没有读取成功，下拉刷新再试一次' });
       }
       if (this.data.loading) this.setData({ loading: false });
@@ -121,7 +122,12 @@ Component({
       const me = this.prof[this.myId];
       this.setData({ rows, stops, drafts, meHidden: meIn && !!me && me.shown !== true });
     },
-    setWhich(e) { if (e.currentTarget.dataset.v !== this.data.which) haptic.light(); this.setData({ which: e.currentTarget.dataset.v, whichIdx: Math.max(0, this.data.boards.findIndex((b) => b.value === e.currentTarget.dataset.v)), open: '', openStop: '' }); this.render(); },
+    setWhich(e) {
+      const v = e.currentTarget.dataset.v;
+      if (v !== this.data.which) haptic.light();
+      // whichIdx 只给分段的滑块和选中的字用：先动，这一帧画完再换榜单
+      segSwitch(this, { whichIdx: Math.max(0, this.data.boards.findIndex((b) => b.value === v)) }, () => { this.setData({ which: v, open: '', openStop: '' }); this.render(); });
+    },
     setYear(e) { if (Number(e.currentTarget.dataset.v) !== this.data.year) haptic.light(); this.setData({ year: Number(e.currentTarget.dataset.v), open: '', openStop: '' }); this.render(); },
     toggleRow(e) { const k = e.currentTarget.dataset.key; this.setData({ open: this.data.open === k ? '' : k }); },
     toggleStop(e) { const k = e.currentTarget.dataset.id; this.setData({ openStop: this.data.openStop === k ? '' : k }); },

@@ -382,7 +382,7 @@ test('登录规范（2026-12-04 审核）：准入页点左上角主页回到访
   const mfile = path.resolve(__dirname, '..', 'utils/member.js');
   const mod = { exports: {} };
   const mdeps = {
-    './memo': { invalidate() {}, get: (k, a, fn) => fn() }, './alerts': { reset() {}, refresh() {} }, './db': { forget() {} }, './rackets': { refreshBadge() {} },
+    './memo': { invalidate() {}, get: (k, a, fn) => fn(), put() { return true; }, epoch: () => 0, ANY: '*' }, './alerts': { reset() {}, refresh() {} }, './db': { forget() {} }, './rackets': { refreshBadge() {} },
     './cloud': { call: async () => ({ status: st, uid: 'x' }) },
   };
   vm.runInNewContext(fs.readFileSync(mfile, 'utf8'), { module: mod, exports: mod.exports, require: (id) => mdeps[id] || createRequire(mfile)(id), wx: mwx, getCurrentPages: () => pages, console });
@@ -421,7 +421,49 @@ test('登录规范（2026-12-04 审核）：准入页点左上角主页回到访
   const xml = fs.readFileSync(path.resolve(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8');
   assert.ok(/wx:if="\{\{guest\}\}" class="btn-primary tl-join"[^>]*bindtap="joinNow">用邀请码加入</.test(xml));
   const al = fs.readFileSync(path.resolve(__dirname, '..', 'utils/alerts.js'), 'utf8');
-  assert.ok(/require\('\.\/member'\)\.showTabs\(\)/.test(al), '5 个 tab 页 onShow 都调 applyBadges(true)，在那里显示回标签栏');
+  assert.ok(/const M = require\('\.\/member'\); M\.showTabs\(\); M\.refreshPending\(\);/.test(al), '5 个 tab 页 onShow 都调 applyBadges(true)，在那里显示回标签栏；管理员顺带查新的加入申请');
 });
 
 module.exports = T;
+
+test('管理员及时看到新的加入申请（2026-12-05：成员被移除后重新申请，成员管理一直没数字）：tab 页显示时重新查（最多 20 秒一次、只管理员、只查成员状态）；「我的」页和红点用同一份', async () => {
+  const store = { is_admin: true, member_ok_at: Date.now() };
+  const had = Object.prototype.hasOwnProperty.call(global, 'wx'), old = global.wx;
+  let calls = 0, cascade = 0, pending = 1;
+  const dots = [];
+  global.wx = {
+    getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; }, removeStorageSync: (k) => { delete store[k]; },
+    showTabBarRedDot: (o) => dots.push(['show', o.index]), hideTabBarRedDot: (o) => dots.push(['hide', o.index]),
+  };
+  const mp = require.resolve('../utils/member'), cp = require.resolve('../utils/cloud'), rp = require.resolve('../utils/rackets'), ap = require.resolve('../utils/alerts');
+  const saved = [cp, rp, ap].map((k) => [k, require.cache[k]]);
+  const fake = (k, exports) => { require.cache[k] = { id: k, filename: k, loaded: true, exports }; };
+  delete require.cache[mp];
+  fake(cp, { call: async () => { calls++; return { uid: 'admin', status: 'active', isAdmin: true, pendingApply: pending }; } });
+  fake(rp, { refreshBadge() { cascade++; } });
+  fake(ap, { refresh() { cascade++; }, reset() {} });
+  const memo = require('../utils/memo');
+  memo.invalidate();
+  try {
+    const M = require(mp);
+    // 「我的」页 onShow：角标刷新和页面读取各调一次，只发一次请求
+    const t1 = M.refreshPending(), t2 = M.refreshPending();
+    assert.strictEqual(t1, t2);
+    assert.strictEqual((await t1).pendingApply, 1);
+    assert.strictEqual(calls, 1);
+    assert.deepStrictEqual(dots.pop(), ['show', 4], '有待审核：「我的」红点');
+    assert.strictEqual(cascade, 0, '只查成员状态，不顺带刷新球拍、活动 / 战绩角标');
+    assert.strictEqual(M.refreshPending(), null, '20 秒内不重复查');
+    pending = 2;
+    assert.strictEqual((await M.statusCached()).pendingApply, 1, '没到时间：「我的」页用刚查到的那份，不另发请求');
+    assert.strictEqual(calls, 1);
+    store.is_admin = false;
+  } finally {
+    memo.invalidate();
+    delete require.cache[mp];
+    saved.forEach(([k, v]) => { if (v) require.cache[k] = v; else delete require.cache[k]; });
+    if (had) global.wx = old; else delete global.wx;
+  }
+  const me = fs.readFileSync(path.resolve(__dirname, '..', 'pages/me/me.js'), 'utf8');
+  assert.ok(/\(await member\.refreshPending\(\)\) \|\| \(await member\.statusCached\(\)\)/.test(me), '「我的」页：管理员的待审核数跟着 refreshPending');
+});

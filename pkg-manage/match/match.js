@@ -10,6 +10,12 @@ const H = require('../../utils/highlight');
 const member = require('../../utils/member');
 const { outcomeOf } = require('../../utils/rules');
 const MC = require('../../utils/match-compare'); // 双方数据
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
+
+// 先画了「比分状态」预览时，云端的正式状态等「胜」弹完再换上（2026-12-05 安卓掉帧）：
+//   「胜」0.18s 开始淡入、0.24s 出完（2026-12-05 改成只淡入，不再弹）；每盘比分 0.2s 开始、最多到 0.58s 左右出完；
+//   云端多半 0.2～0.5s 回来，这时换卡片正好压在入场上。预览里按钮本来就不动作，多等半秒多；比分、修改记录、双方数据照常马上更新
+const HOLD_MS = 600;
 
 // 「这场为什么涨分 / 掉分」：只给本人看自己参加的正式比赛（按统计身份认人，不看昵称）。
 //   数据来自这一场实际参与计算的值（R.computeRatings 的 explain，和排行榜同一套正式战绩、同一个起始水平），不按今天的等级倒推。
@@ -77,18 +83,15 @@ function previewSocial(m, myId, admin) {
 }
 
 // 双方数据（2026-12-02 用户要求：旁观的人不看「比分状态」，换成对谁都有用的这张卡）：
-//   比赛等级、胜率、场数、近 5 场胜场的对比条 + 单打交手记录，全部是现在的生涯数据（utils/match-compare.js，不存数据）。
+//   比赛等级、胜率、场数、近 5 场胜场的对比条（不写交手记录，2026-12-05），全部是现在的生涯数据（utils/match-compare.js，不存数据）。
 //   只认正式战绩里的这一条（带统计身份 aKeys / bKeys）；不在正式战绩里的不显示
 function cmpView(all, players, m) {
   const rec = (all || []).find((x) => x._id === m._id);
   if (!rec || !(rec.a || []).length || !(rec.b || []).length) return null;
   const c = MC.compareOf(all, players, db.profilesOf ? db.profilesOf(players || []) : {}, rec);
-  const oc = outcomeOf(rec);
   return {
     aName: rec.a.join(' / '), bName: rec.b.join(' / '), double: rec.a.length > 1 || rec.b.length > 1,
-    rows: c.rows, h2h: c.h2h ? c.h2h.text : '',
-    // 一行状态（只在「比分状态」卡不显示时出现）：锁定与否由 match-social 告诉页面
-    unrated: oc === 'walkover' ? '弃权 · 不计入水平分、场数和胜率' : oc === 'retired' ? '中途退赛 · 不计入水平分、场数和胜率' : '',
+    rows: c.rows,
   };
 }
 
@@ -102,7 +105,7 @@ function extrasOf(all, players, m, myId) {
 }
 
 Page({
-  data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, previewSocial: false, changes: [], tags: [], why: null, whyOpen: false, cmp: null, social: null },
+  data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, previewSocial: false, changes: [], tags: [], why: null, whyOpen: false, cmp: null },
   onLoad(o) {
     this.id = o.id;
     this.preview();
@@ -128,6 +131,15 @@ Page({
       const social = previewSocial(m, myId, member.knownActive() && member.isAdminLocal());
       if (social) Object.assign(extra, { preset: social.preset, revocable: social.revocable, previewSocial: true });
       this.setData(Object.assign({ loading: false, m: board, status: m.status === 'pending' ? 'pending' : 'official' }, extra));
+      if (social) {
+        this.holding = true;
+        this.holdTimer = setTimeout(() => {
+          this.holding = false; this.holdTimer = null;
+          const held = this.heldSocial;
+          this.heldSocial = null;
+          if (held) setChanged(this, held);
+        }, HOLD_MS);
+      }
     } catch (e) { console.warn('[比赛详情] 本机缓存画不出来，等云端', e); }
   },
   onShow() { if (this.shown) this.load(); this.shown = true; }, // 从改分页回来：比分和修改记录要刷新
@@ -169,12 +181,19 @@ Page({
       });
       // 亮点标签（爆冷、逆转、终结连胜…）：和战绩列表同一套算法；水平分只算一次，「为什么涨分 / 掉分」也用这一份
       const { tags, why, cmp } = extrasOf(all, players, m, myId);
-      this.setData({
+      const next = {
         loading: false, ready: true, changes, tags, why, cmp,
         revocable,
         status, preset, // 先画过预览的 previewSocial 保持不变：卡片已经在了，不再淡入一次（云端没给状态时组件自己读，读完再替换）
         m: boardOf(m, players),
-      });
+      };
+      // 预览卡片还在、「胜」还没弹完：卡片的正式状态先留着，弹完再换（见 HOLD_MS）
+      if (this.holding && this.data.previewSocial) {
+        this.heldSocial = { ready: next.ready, preset: next.preset, revocable: next.revocable };
+        delete next.ready; delete next.preset; delete next.revocable;
+      }
+      // 云端读完多半正赶上「胜」弹出、大比分落位：记分牌、双方数据和本机缓存画的一样就不再整块传一遍
+      setChanged(this, next);
     } catch (e) {
       if (seq !== this.loadSeq) return;
       console.error(e);
@@ -192,11 +211,5 @@ Page({
     nav.go('/pages/player/player?uid=' + encodeURIComponent(uid));
   },
   onRevoked() { setTimeout(() => wx.navigateBack(), 600); },
-  // match-social 读到状态后告诉页面：卡片显不显示（旁观的人不显示）、比分锁没锁，「双方数据」里那一行状态跟着它
-  onSocial(e) {
-    const d = e.detail || {};
-    const social = { show: !!d.show, locked: !!d.locked };
-    const cur = this.data.social;
-    if (!cur || cur.show !== social.show || cur.locked !== social.locked) this.setData({ social });
-  },
+  onUnload() { if (this.holdTimer) { clearTimeout(this.holdTimer); this.holdTimer = null; } },
 });

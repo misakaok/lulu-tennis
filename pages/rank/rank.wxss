@@ -37,10 +37,15 @@
 }
 /* 冠军台：更高、更有纵深的渐变 + 顶面亮一点的内高光 */
 .r1 .pod-base { height: 170rpx; background: linear-gradient(180deg, #B9B9DF, #8484B6); box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.58), 0 6rpx 16rpx rgba(110, 110, 163, 0.16); }
-/* 领奖台入场比全局慢约 45%（2026-11-25 用户要求，只这一块）：时长在这里覆盖，错开的延迟在 wxml 里 */
-.pod.ani-in { animation-duration: 0.9s; }
-.pod .medal-img.ani-pop { animation-duration: 0.75s; }
-.pod-base.ani-grow-y { animation-duration: 1.13s; }
+/* 领奖台入场（2026-12-05 用户嫌慢，和比赛详情、战绩页同一个节奏，约 0.7s 全部到位；原来放慢版要 1.8s）：
+   第 3 → 2 → 1 名错开 0.06s；人物上滑淡入 0.45s；底座从舞台卡底边升上来 0.5s（只平移不放大：安卓放大动画播完要重画一层，会顿一下；
+   .stage 本来就裁掉底边以下）；奖牌最后只淡入 0.28s（不再缩放回弹） */
+@keyframes pod-in { from { opacity: 0; transform: translateY(24rpx); } to { opacity: 1; transform: translateY(0); } }
+@keyframes base-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes medal-in { from { opacity: 0; } to { opacity: 1; } }
+.pod-in { animation: pod-in 0.45s cubic-bezier(0.33, 1, 0.68, 1) backwards; will-change: transform, opacity; }
+.base-in { animation: base-in 0.5s cubic-bezier(0.33, 1, 0.68, 1) backwards; will-change: transform; }
+.medal-in { animation: medal-in 0.28s ease-out backwards; will-change: opacity; }
 .pod-rate, .pod-lbl { position: relative; z-index: 1; }
 .r2 .pod-base { height: 130rpx; }
 .r3 .pod-base { height: 100rpx; }

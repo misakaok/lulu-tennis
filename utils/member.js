@@ -60,8 +60,11 @@ function statusCached() {
   const memo = require('./memo');
   return memo.get('memberStatus', memo.ANY, status);
 }
-async function fetchStatus() {
+// light：只为刷新管理员的待审核数（refreshPending），不顺带刷新球拍和活动 / 战绩角标（那些在启动、回到前台时刷新）
+async function fetchStatus(light) {
   const cloud = require('./cloud');
+  const memo = require('./memo');
+  const since = memo.epoch();
   const r = await cloud.call('memberStatus');
   try {
     wx.setStorageSync('my_openid', r.uid);
@@ -70,7 +73,9 @@ async function fetchStatus() {
   } catch (e) {}
   guest = r.status !== 'active';
   applyBadge(r);
-  if (r.status === 'active') {
+  // 最新结果放进 statusCached 的缓存：「我的」页的待审核数和底部红点用同一份（期间有过作废就不放）
+  if (r.status === 'active') memo.put('memberStatus', memo.ANY, r, since);
+  if (r.status === 'active' && !light) {
     require('./rackets').refreshBadge(); // 球拍穿线 / 维护到期提醒（只在确认是正式成员后查）
     require('./alerts').refresh(); // 不漏消息：「活动」数字、「战绩」小红点（停在别的页面也能看到；和首页同时读不会重复请求）
   }
@@ -105,4 +110,21 @@ function knownActive() {
   try { const ok = wx.getStorageSync('member_ok_at'); return !!ok && Date.now() - ok <= 24 * 3600 * 1000; } catch (e) { return false; }
 }
 
-module.exports = { status, statusCached, check, kickout, clearProtected, isAdminLocal, knownActive, isGuest, hideTabs, showTabs, GATE };
+// 管理员：新的加入申请要及时看到（2026-12-05：移除的成员重新申请后，管理员停在小程序里一直看不到「我的」红点和成员管理的数字——
+//   以前只在回到前台时查一次，「我的」页还用 60 秒缓存）。tab 页显示时顺带重新查一次（最多 20 秒一次，只管理员）：
+//   只查成员状态、更新「我的」红点，不顺带刷新别的角标；结果放进 statusCached 的缓存，「我的」页的数字跟着它。
+//   正在查时再调用拿同一个结果（「我的」页 onShow 里角标和页面各调一次，只发一次请求）；查不到回 null
+const PENDING_GAP_MS = 20000;
+let pendingAt = 0, pendingTask = null;
+function refreshPending() {
+  if (pendingTask) return pendingTask;
+  if (!isAdminLocal() || !knownActive() || guest || Date.now() - pendingAt < PENDING_GAP_MS) return null;
+  try { if (require('./timeline').isTimeline()) return null; } catch (e) {} // 朋友圈单页模式不调云函数
+  pendingAt = Date.now();
+  const task = (statusTask || fetchStatus(true)).then((r) => r, () => null);
+  pendingTask = task;
+  task.then(() => { if (pendingTask === task) pendingTask = null; });
+  return task;
+}
+
+module.exports = { status, statusCached, refreshPending, check, kickout, clearProtected, isAdminLocal, knownActive, isGuest, hideTabs, showTabs, GATE, PENDING_GAP_MS };

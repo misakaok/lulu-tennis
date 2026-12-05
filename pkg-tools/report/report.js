@@ -9,6 +9,16 @@ const P = require('../../utils/photo');
 const PRV = require('../../utils/privacy');
 const haptic = require('../../utils/haptic');
 
+const ANIM_MS = 750; // 等级走势柱子入场播完的时间：0.15s 开始、0.7s 结束（report.wxss 的 .tr-grow）
+
+// 本人还没设资料：照样画出锁着的球风数据（灰色头像、「未设置资料」、雷达「已打 0 / 5 场」），不留空白页（2026-12-05 用户选的）
+function noProfileView(uid) {
+  return {
+    profile: { uid, name: '未设置资料', none: true }, level: { match: '待定级' }, stats: { wl: '暂无' },
+    style: PV.styleView([], uid, '', null, null, null), trend: null, heatmap: null, clutch: null, relations: null, partners: null,
+  };
+}
+
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
@@ -38,6 +48,11 @@ Page({
       ]);
       this.myId = myId || this.myId || '';
       this.freshProfiles = db.profilesOf(players) || {}; // 这次云端的最新资料（战报图的拍档、对手只认它）
+      // 先用本机缓存画的柱子还在升：等停了再更正。云端结果有一点不一样就要整页重画（含 371 格热力图），
+      //   和柱子同时进行时安卓上会顿一下（2026-12-05）；一样的话 render 本来就不重画
+      const wait = this.animUntil ? this.animUntil - Date.now() : 0;
+      if (wait > 0) await new Promise((res) => { this.holdTimer = setTimeout(res, wait); });
+      if (this.unloaded) return;
       this.render(db.profilesOf(players), players, matches);
     } catch (e) { console.error(e); }
     if (this.data.loading) this.setData({ loading: false });
@@ -45,16 +60,20 @@ Page({
 
   render(profiles, players, matches) {
     if (!this.uid) return;
-    const v = PV.playerView(profiles, players, matches, this.uid);
-    if (!v.profile) return;
     const isSelf = !!this.myId && this.myId === this.uid;
+    let v = PV.playerView(profiles, players, matches, this.uid);
+    if (!v.profile) {
+      if (!isSelf) return; // 别人没设资料：照旧显示「暂无球员数据」
+      v = noProfileView(this.uid);
+    }
     const year = (v.heatmap && v.heatmap.year) || String(new Date().getFullYear());
-    const annual = PV.annualView(v, matches, this.uid, v.profile.name, year, null); // 不带年度装备（2026-12-03 用户要求：战报页和战报图都不显示）
+    const annual = v.profile.none ? null : PV.annualView(v, matches, this.uid, v.profile.name, year, null); // 不带年度装备（2026-12-03 用户要求：战报页和战报图都不显示）
     this.annual = annual; // 完整年度摘要留给本机 Canvas 海报使用
     // 视图层只传 WXML 展示所需的精简字段，避免把 annual.style（重复雷达 SVG）再传一遍
     const annualShown = annual ? {
       year: annual.year, played: annual.played, rate: annual.rate,
       days: annual.days, bestStreak: annual.bestStreak,
+      hasPlay: annual.played > 0, // 今年还没打过：不放「生成战报图」（画出来全是 0）
     } : null;
     let topAxisIdx = -1;
     if (v.style && v.style.unlocked && v.style.axes && v.style.axes.length) {
@@ -75,12 +94,14 @@ Page({
       relations: v.relations,
       partners: v.partners,
     };
-    const title = `${v.profile.name} 的球风数据`;
+    // 标题只写「球风数据」：名字在下面的头卡里已经有了，「XX 的球风数据」在安卓上被右上角胶囊挤成「XX 的球…」（2026-12-05）
+    const title = '球风数据';
     if (title !== this.lastTitle) { this.lastTitle = title; wx.setNavigationBarTitle({ title }); }
     // 云端返回与本机缓存完全一致时跳过第二次全量 setData，避免 371 格热力图与柱状图重复重绘
     const sig = JSON.stringify([isSelf, annualShown, topAxisIdx, hasClutchMetrics, view]);
     if (sig === this.renderedSig) return;
     this.renderedSig = sig;
+    if (!this.animUntil && view.trend) this.animUntil = Date.now() + ANIM_MS; // 第一次画出柱子：入场从这时开始播
     this.setData({
       loading: false,
       isSelf,
@@ -93,7 +114,7 @@ Page({
   },
 
   hmTap(e) {
-    const { md, n, lv } = e.currentTarget.dataset;
+    const { md, n, lv } = (e.target && e.target.dataset) || {}; // 外层统一接点击：点到月份字、格子间隙时没有 md，不处理
     if (Number(lv) < 0 || !md) return;
     const cnt = Number(n) || 0;
     this.setData({ hmPick: cnt ? `${md} · 打了 ${cnt} 场` : `${md} · 无正式比赛` });
@@ -108,13 +129,15 @@ Page({
   },
 
   /* ---------- 纯本机 Canvas 生成年度战报长图并保存到相册 ---------- */
-  onUnload() { this.stopPosterTimer(); },
+  onUnload() { this.unloaded = true; if (this.holdTimer) clearTimeout(this.holdTimer); this.stopPosterTimer(); },
   stopPosterTimer() { if (this.posterTimer) { clearTimeout(this.posterTimer); this.posterTimer = null; } },
 
-  // 战报图会存进相册、转发出去：只画通过检测、正在公开的照片，检测中的新照片（P.ownSrc）不画
+  // 战报图会存进相册、转发出去：只画通过检测、正在公开的照片，检测中的新照片（P.ownSrc）不画。
+  //   照片只认这次云端读到的最新资料（freshProfiles，没同意公开展示的不带 photo）：本机缩略图 24 小时内确认过就先显示（utils/photo.js），
+  //   但外传的图不能用本机缓存的旧资料判断（2026-12-05）。还没读到就不画照片
   async resolvePosterAvatar() {
-    const name = (this.annual && this.annual.name) || '';
-    const fileID = P.fileOf(this.uid, name);
+    const prof = this.freshProfiles && this.freshProfiles[this.uid];
+    const fileID = (prof && prof.photo) || '';
     if (!fileID) return null;
     const src = P.peek(fileID) || await P.resolve(fileID).catch(() => '');
     return { src, fileID };
@@ -137,7 +160,7 @@ Page({
   },
 
   openPoster() {
-    if (!this.annual) return;
+    if (!this.annual || !(this.annual.played > 0)) return;
     if (!this.myId || this.myId !== this.uid) return; // 只有本人能生成
     haptic.light();
     this.stopPosterTimer();

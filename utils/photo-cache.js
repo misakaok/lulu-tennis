@@ -1,7 +1,7 @@
 // 球员照片缩略图的本机缓存（只给 utils/photo.js 用）
 //   只存云函数 photoUrls 标了 thumbs 的 320×320 缩略图，按 players.photo 的 fileID 存：
 //   照片每次上传都是新的 fileID、内容不会变，所以文件不用判断过期，换照片自然就是新文件。
-//   文件放在 wx.env.USER_DATA_PATH/pl/，索引在本机存储 photo_files：{ fileID: { f: 文件名, s: 字节数, t: 最近使用时间 } }。
+//   文件放在 wx.env.USER_DATA_PATH/pl/，索引在本机存储 photo_files：{ fileID: { f: 文件名, s: 字节数, t: 最近使用时间, ok: 最近一次确认还公开的时间 } }。
 //   照片不再公开（换了照片、关掉公开展示、管理员移除）就删掉（prune，由 photo.js 在拿到最新球员资料后调用）；
 //   超过 LIMIT 按最近使用时间删最旧的；退出成员身份时整个删掉（clearAll）。
 const KEY = 'photo_files';
@@ -48,6 +48,16 @@ function get(fileID) {
   return dir() + '/' + e.f;
 }
 const has = (fileID) => !!load()[fileID];
+// 云端最近确认过还公开（ok 在 ms 以内）：utils/photo.js 拿它决定启动时能不能先用本机文件（2026-12-05）
+const fresh = (fileID, ms) => { const e = load()[fileID]; return !!(e && e.ok && Date.now() - e.ok <= ms); };
+// 记下「刚确认过还公开」（云端 check、最新球员资料里还在）
+function mark(fileIDs) {
+  const now = Date.now();
+  let n = 0;
+  (fileIDs || []).forEach((k) => { const e = load()[k]; if (e) { e.ok = now; n++; } });
+  if (n) persist();
+}
+const ids = () => Object.keys(load()); // 本机存着的全部（启动时一次确认还公开，utils/photo.js 的 warm）
 
 // 后台下载并保存；wanted(fileID) 为 false（期间照片不再公开、被清空）就不留
 function save(fileID, url, wanted) {
@@ -72,7 +82,7 @@ function save(fileID, url, wanted) {
           if (gen !== generation || (wanted && !wanted(fileID))) return unlink(f);
           let s = 0;
           try { s = fs.statSync(dir() + '/' + f).size || 0; } catch (e) {}
-          load()[fileID] = { f, s, t: Date.now() };
+          load()[fileID] = { f, s, t: Date.now(), ok: Date.now() }; // 链接是 photoUrls 刚发的：发链接时就核对过还公开
           trim();
           persist();
         },
@@ -99,7 +109,8 @@ function trim() {
   }
 }
 
-// 只留 keep 里还在公开的照片；本次启动第一次调用时，顺便删掉目录里索引外的文件（索引丢了留下的）
+// 只留 keep 里还在公开的照片（留下的记为刚确认过）；本次启动第一次调用时，顺便删掉目录里索引外的文件（索引丢了留下的）。
+// 返回有没有删掉文件
 function prune(keep) {
   let changed = false;
   Object.keys(load()).forEach((k) => { if (!keep.has(k)) { unlink(idx[k].f); delete idx[k]; changed = true; } });
@@ -111,7 +122,9 @@ function prune(keep) {
     const known = new Set(Object.keys(idx).map((k) => idx[k].f));
     files.forEach((f) => { if (!known.has(f)) unlink(f); });
   }
+  mark(Object.keys(idx));
   if (changed) persist();
+  return changed;
 }
 
 // 退出成员身份 / 换账号：全部删掉
@@ -133,4 +146,4 @@ function _restart() {
   idx = null; broken = false; swept = false; busy.clear();
 }
 
-module.exports = { LIMIT, get, has, save, drop, prune, clearAll, _restart };
+module.exports = { LIMIT, get, has, fresh, mark, ids, save, drop, prune, clearAll, _restart };

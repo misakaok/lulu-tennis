@@ -369,7 +369,7 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   });
   const p = Object.assign({}, def, {
     data: JSON.parse(JSON.stringify(def.data)),
-    setData(o) { Object.assign(this.data, o); },
+    setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); },
   });
   const ms = ID.normalizeMatches([
     { _id: 'm1', date: '2026-11-25', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['u1'], bIds: ['u2'], winner: 'a', sets: [{ a: 6, b: 3 }] },
@@ -950,8 +950,9 @@ test('外传名字（pkg-tools/utils/mask.js）：存相册的图、复制的文
 
   // 5. 年度战报图只给本人生成；图里的拍档、对手按授权换
   const repXml = read('pkg-tools/report/report.wxml');
-  assert.ok(/wx:if="\{\{annual && isSelf\}\}"[^>]*bindtap="openPoster"/.test(repXml), '看别人的页面不显示「生成战报图」');
+  assert.ok(/wx:if="\{\{annual && annual\.hasPlay && isSelf\}\}"[^>]*bindtap="openPoster"/.test(repXml), '看别人的页面不显示「生成战报图」；今年还没打过也不显示（2026-12-05）');
   const repJs = read('pkg-tools/report/report.js');
+  assert.ok(/async resolvePosterAvatar\(\) \{\s*const prof = this\.freshProfiles && this\.freshProfiles\[this\.uid\];/.test(repJs), '战报图上的本人照片只认这次云端读到的资料，不用本机缓存的旧资料');
   assert.ok(/if \(!this\.myId \|\| this\.myId !== this\.uid\) return; \/\/ 只有本人能生成/.test(repJs));
   assert.ok(/const annual = this\.posterAnnual\(\);[\s\S]{0,120}Poster\.render\(node, annual,/.test(repJs), '生成用换过名字的年度摘要');
   const repReq = createRequire(path.join(root, 'pkg-tools/report/report.js'));
