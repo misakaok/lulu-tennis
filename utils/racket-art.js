@@ -30,6 +30,7 @@ const ART = {
     'Pure Drive': { f: '#1569C7', a: '#0E1F3D' },
     'Pure Strike': { f: '#D8D8DF', a: '#D62D2D' },
     'Evo Drive': { f: '#2C7BE5', a: '#F0F0F2' },
+    'Evo Aero': { f: '#F2D21B', a: '#F0F0F2' },
     Boost: { f: '#7B3FBF', a: '#F2D21B' },
   },
   yonex: {
@@ -45,6 +46,8 @@ const ART = {
     Tour: { f: '#2A2A2A', a: '#E94E1B' },
     Textreme: { f: '#1C3A6E', a: '#D6D6D6' },
     Ripstick: { f: '#1E1E22', a: '#2E7D32' },
+    Warrior: { f: '#1E1E22', a: '#2FB5E8' },
+    Beast: { f: '#1E1E22', a: '#F2C500' },
   },
   tecnifibre: {
     _: { f: '#1E1E22', a: '#E03C31' },
@@ -52,24 +55,43 @@ const ART = {
     TF40: { f: '#142A4F', a: '#F0F0F2' },
     Tempo: { f: '#D8D8DF', a: '#E88AA8', g: '#E4E4EA' },
     'TF-X1': { f: '#2B2B2B', a: '#2FB5E8' },
+    'T-Rebound': { f: '#1E1E22', a: '#7ED957' },
   },
   dunlop: {
     _: { f: '#1E1E22', a: '#D0202E' },
     CX: { f: '#1E1E22', a: '#D0202E' },
     SX: { f: '#F2C500', a: '#1E1E22' },
     FX: { f: '#1D4FA3', a: '#F0F0F2' },
+    LX: { f: '#D8D8DF', a: '#3AA0FF', g: '#E4E4EA' },
   },
   volkl: {
     _: { f: '#1E1E22', a: '#F28C28' },
     'V-Cell': { f: '#1E1E22', a: '#F28C28' },
     'V-Feel': { f: '#D3CCBD', a: '#1E1E22' },
     Vostra: { f: '#B0B0B0', a: '#E2232A' },
+    'C10 Pro': { f: '#1E1E22', a: '#E2232A' },
   },
   diadem: {
     _: { f: '#20232A', a: '#3AA0FF' },
     Nova: { f: '#20232A', a: '#3AA0FF' },
     Elevate: { f: '#1E1E22', a: '#7ED957' },
     Rise: { f: '#D8D8DF', a: '#3AA0FF' },
+  },
+  solinco: {
+    _: { f: '#1E1E22', a: '#E03C31' },
+    Whiteout: { f: '#ECECF0', a: '#1E1E22', g: '#E4E4EA' },
+    Blackout: { f: '#1E1E22', a: '#E03C31' },
+  },
+  prokennex: {
+    _: { f: '#1E1E22', a: '#2FB5E8' },
+    'Ki Q+': { f: '#1E1E22', a: '#2FB5E8' },
+    'Black Ace': { f: '#1E1E22', a: '#C6A94C' },
+  },
+  artengo: {
+    _: { f: '#1E5BD6', a: '#F0F0F2' },
+    TR960: { f: '#1E1E22', a: '#1E5BD6' },
+    TR990: { f: '#1E1E22', a: '#F28C28' },
+    TR930: { f: '#1E5BD6', a: '#C9E33A' },
   },
   other: { _: { f: '#6E6EA3', a: '#C9E33A' } },
 };
