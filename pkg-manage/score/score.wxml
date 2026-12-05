@@ -121,7 +121,7 @@
         </picker>
       </view>
       <view wx:if="{{scorerOk}}" class="sc-row">
-        <view class="sc-t">打球时可以用场边记分逐分记，打完自动填好局分</view>
+        <view class="sc-t">逐分记，打完自动填比分</view>
         <view class="btn-line mini" hover-class="tap-on" bindtap="openScorer">{{scorerResume ? '继续场边记分' : '场边记分'}}</view>
       </view>
       <view class="card-title top">局分<text class="sub">按本场规则自动设置：{{ruleText}}</text></view>
@@ -161,7 +161,6 @@
     <block wx:if="{{editing}}">
       <view class="btn-primary {{check.ok && !submitting ? '' : 'disabled'}}" hover-class="tap-on" bindtap="submit">{{submitting ? '保存中…' : (done ? '保存修改' : '提交比分')}}</view>
       <view wx:if="{{done}}" class="btn-line cancel" hover-class="tap-on" bindtap="cancelEdit">取消修改</view>
-      <view class="foot">提交后对阵表、积分榜、排行榜和水平分会自动更新</view>
     </block>
     <view wx:elif="{{done && canEdit}}" class="btn-line edit" hover-class="tap-on" bindtap="startEdit">比分录错了？修改比分</view>
     <match-social wx:if="{{done && !editing && recordId}}" match-id="{{recordId}}" revocable="{{revocable}}" bind:revoked="onRevoked" />
