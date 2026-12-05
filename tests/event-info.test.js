@@ -242,18 +242,18 @@ test('创建活动 / 记一场：本机记得身份就先显示、不等云端�
   assert.strictEqual(loaded, 1, '球员只读一次');
 });
 
-test('创建活动顶部概要：形式、签数 / 组数、参加方式，日期、时间、单双打、组别，选项一改就跟着变', () => {
+test('创建活动顶部概要：形式、签位数 / 组数、参加方式，日期、时间、单双打、组别，选项一改就跟着变', () => {
   const p = load('pkg-manage/draw-new/draw-new.js', { setStorageSync() {} }, 'Page');
   p.selected = []; p.seeds = []; p.players = [];
   const pick = (v) => ({ currentTarget: { dataset: { v } } });
   p.onInfo({ detail: { date: '2026-11-22', startTime: '' } });
-  assert.strictEqual(p.data.heroTop, '单淘汰 · 8 签 · 开放报名');
+  assert.strictEqual(p.data.heroTop, '单淘汰 · 8 签 · 公开报名');
   assert.strictEqual(p.data.heroSub, '11月22日 周日 · 时间待定 · 单打');
   p.setSize(pick('16')); p.setEntry(pick('pick'));
-  assert.strictEqual(p.data.heroTop, '单淘汰 · 16 签 · 我来选人');
+  assert.strictEqual(p.data.heroTop, '单淘汰 · 16 签 · 邀请球友');
   p.setMode(pick('groups')); p.setGroups(pick('1')); p.setType(pick('double')); p.setCategory(pick('mixed'));
   p.onInfo({ detail: { date: '2026-11-22', startTime: '14:00' } });
-  assert.strictEqual(p.data.heroTop, '分组循环 · 大循环 · 我来选人');
+  assert.strictEqual(p.data.heroTop, '分组循环 · 全员单循环 · 邀请球友');
   assert.strictEqual(p.data.heroSub, '11月22日 周日 · 14:00 · 双打 · 混双');
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/draw-new/draw-new.wxml'), 'utf8');
   assert.ok(/<image class="hero-art" src="\/images\/art-net\.png" mode="aspectFit" \/>/.test(xml) && /<view class="card-title">活动设置<\/view>/.test(xml));

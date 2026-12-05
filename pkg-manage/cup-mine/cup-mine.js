@@ -92,7 +92,7 @@ Page({
     }));
     this.setData(Object.assign({}, extra, {
       sum: { total: num(cur.total), stops: cur.stops, champions: cur.champions },
-      bestGroup: d.which !== 'encounter' && cur.stops ? C.pointGroupText(cur.pointGroup) : '',
+      bestGroup: d.which !== 'encounter' && cur.stops ? C.pointGroupText(cur.pointGroup) : '', // 遭遇赛不进年终榜，不写「年终计入」
       groupTotals: cur.groups.length > 1 ? cur.groups.map((g) => ({ name: C.pointGroupText(g.pointGroup), total: num(g.total) })) : [],
       items,
     }));

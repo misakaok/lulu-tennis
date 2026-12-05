@@ -293,7 +293,7 @@ Page({
     if (!this.data.ready || !this.data.canEditCup || this.data.cupKindBusy) return; // 只画了本机缓存时先不让改
     const cup = C.drawCupOf(this.d);
     if (!cup) return;
-    const choices = C.kindsForVersion(cup.scoreVersion).filter((k) => k.value !== cup.kind && !C.drawCupError(this.d, k.value));
+    const choices = C.KINDS.filter((k) => k.value !== cup.kind && !C.drawCupError(this.d, k.value));
     if (!choices.length) { wx.showToast({ title: '当前活动没有其他可选类别', icon: 'none' }); return; }
     this.setData({ cupKindBusy: true });
     try {
@@ -782,7 +782,7 @@ Page({
     if (!this.data.canEdit || !this.data.signing) return;
     if (this.data.signups.length < 2) { wx.showToast({ title: '报名的还不够', icon: 'none' }); return; }
     // 四人轮换：要报满 4 位（候补的不算）才能生成
-    if (this.data.isRot && this.data.signups.filter((s) => !s.waiting).length < E.ROTATION_SIZE) { wx.showToast({ title: '四人轮换双打要报满 4 位才能生成对阵', icon: 'none' }); return; }
+    if (this.data.isRot && this.data.signups.filter((s) => !s.waiting).length < E.ROTATION_SIZE) { wx.showToast({ title: '四人轮转双打要报满 4 位才能生成对阵', icon: 'none' }); return; }
     wx.navigateTo({ url: '/pkg-manage/draw-new/draw-new?id=' + encodeURIComponent(this.id) + (this.data.canPublish ? '' : '&manual=1') });
   },
   editDrawMatchups() {

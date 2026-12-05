@@ -43,12 +43,13 @@ function formatText(cfg) {
 //   规则 = { setGames: 4|6, noAd: 金球?, bestOf: 1|3 }；rounds 的键是这一轮的人数（2 = 决赛）
 // 旧活动没有 rules：所有场次都用顶层的 setGames / noAd / bestOf
 // 界面用语：分组循环 / 单淘汰 / 最后一轮 / 对阵表（不用小组赛、淘汰赛、决赛、签表这类赛事说法）
-const MODES = { bracket: '单淘汰', groups: '分组循环', groups_ko: '循环＋淘汰', rotation: '四人轮换双打' };
+const MODES = { bracket: '单淘汰', groups: '分组循环', groups_ko: '循环＋淘汰', rotation: '四人轮转双打' };
 // 旧比分记录里存的阶段名（「淘汰赛 · 半决赛」等）换成现在的叫法；只用于展示，数据库不动
 function stageText(s) {
   return typeof s === 'string' ? s.replace(/小组赛/g, '分组循环').replace(/淘汰赛/g, '单淘汰')
     .replace(/1\/4 决赛/g, '8 强').replace(/半决赛/g, '4 强').replace(/决赛/g, '最后一轮')
-    .replace(/三四名/g, '第 3、4 名') : s; // 2026-12-03 起界面写「第 3、4 名」，旧记录里存的「单淘汰 · 三四名」显示时换掉
+    .replace(/三四名/g, '第 3、4 名') // 2026-12-03 起界面写「第 3、4 名」，旧记录里存的「单淘汰 · 三四名」显示时换掉
+    .replace(/四人轮换/g, '四人轮转') : s; // 2026-12-05 起叫「四人轮转双打」，旧记录里存的「四人轮换双打 · 第 N 轮」显示时换掉
 }
 const hasGroups = (d) => !!d && (d.mode === 'groups' || d.mode === 'groups_ko');
 const hasKo = (d) => !!d && d.mode !== 'groups' && d.mode !== 'rotation';

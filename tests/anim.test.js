@@ -220,8 +220,8 @@ test('滑动胶囊：活动首页、排行（两处）、积分榜、战绩筛�
   const file = path.join(__dirname, '..', 'components/cup-board/cup-board.js');
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (/utils\/(cloud|db)$/.test(id) ? {} : Module.createRequire(file)(id)), Component: (d) => { def = d; }, console, setTimeout: () => 0, wx: {} });
   const c = Object.assign({}, def.methods, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); }, render() {} });
-  c.setWhich({ currentTarget: { dataset: { v: 'encounter' } } });
-  assert.strictEqual(c.data.whichIdx, c.data.boards.findIndex((b) => b.value === 'encounter'));
+  c.setWhich({ currentTarget: { dataset: { v: 'double' } } });
+  assert.strictEqual(c.data.whichIdx, c.data.boards.findIndex((b) => b.value === 'double'));
   c.setWhich({ currentTarget: { dataset: { v: 'single' } } });
   assert.strictEqual(c.data.whichIdx, 0);
 });
@@ -406,10 +406,10 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   // 2026-12-01 改版：人数挪到底部头像行（双打按人数算），标签里不再写
   assert.strictEqual(byId.d1, '单打 · 循环＋淘汰');
   assert.strictEqual(byId.d2, '混双 · 分组循环');
-  assert.strictEqual(byId.d3, '四人轮换双打');
+  assert.strictEqual(byId.d3, '四人轮转双打');
   assert.deepStrictEqual(['d1', 'd2', 'd3'].map((k) => dp.list.find((x) => x._id === k).sign.used), [8, 8, 4]);
   assert.strictEqual(byId.d4, '单打 · 循环＋淘汰', '2026-12-01 改版：建议水平只在详情页看');
-  assert.strictEqual(byId.d5, '四人轮换双打');
+  assert.strictEqual(byId.d5, '四人轮转双打');
   // 2. cup-edit 紧凑单行名次排版
   const ceXml = read('pkg-manage/cup-edit/cup-edit.wxml');
   const ceCss = read('pkg-manage/cup-edit/cup-edit.wxss');

@@ -63,7 +63,7 @@ function withdrawView(d, items, mineOf) {
     const w = wd[name], rot = w.stage === 'rotation', ko = w.stage !== 'group' && !rot;
     const inRow = (r) => r.a === name || r.b === name || E.membersOf(d, r.a).concat(E.membersOf(d, r.b)).indexOf(name) >= 0;
     return {
-      entrant: name, status: '已退赛', stage: rot ? '四人轮换' : ko ? '单淘汰阶段' : '分组循环阶段',
+      entrant: name, status: '已退赛', stage: rot ? '四人轮转' : ko ? '单淘汰阶段' : '分组循环阶段',
       policy: rot ? '已打的轮次保留，没打的轮次判 TA 这一方弃权负' : ko ? '下一场对手弃权胜，进入下一轮' : POLICY[w.policy] || POLICY.walkover,
       count: rows.filter(inRow).length,
       mine: !!(mineOf && mineOf(name)),

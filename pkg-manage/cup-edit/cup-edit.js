@@ -18,9 +18,9 @@ const emptyPlaces = (size) => ({ champion: blank(size), runnerUp: blank(size), s
 Page({
   data: {
     ok: false, authError: '', loading: true, busy: false, editing: false, published: false, fixes: 0,
-    date: '', today: '', kind: 'weekly', format: 'single', kinds: C.ACTIVE_KINDS, formats: [], scoreVersion: C.SCORE_VERSION,
+    date: '', today: '', kind: 'weekly', format: 'single', kinds: C.KINDS, formats: [],
     pointGroup: 'open', pointGroups: C.POINT_GROUPS, showPointGroup: false,
-    slots: [], hasFloor: true, preview: null, pointsNote: '',
+    slots: [], preview: null, pointsNote: '',
     sheet: null, // 选球员弹层（components/member-sheet）：{ title, sub, multi, list }
     from: null, // 从活动结算：{ title, notes, stale }
   },
@@ -107,12 +107,12 @@ Page({
       this.key = s.id;
       this.places = JSON.parse(JSON.stringify(s.places));
       while (this.places.semis.length < C.MAX_SEMI) this.places.semis.push(blank(C.sizeOf(s.format)));
-      this.setData({ editing: true, published: s.status === 'published', fixes: s.fixes || 0, date: s.date, kind: s.kind, format: s.format, pointGroup: s.pointGroup || '', scoreVersion: s.scoreVersion || 0 });
+      this.setData({ editing: true, published: s.status === 'published', fixes: s.fixes || 0, date: s.date, kind: s.kind, format: s.format, pointGroup: s.pointGroup || 'open' });
       if (!fd) wx.setNavigationBarTitle({ title: s.status === 'published' ? '更正积分' : '补录积分' });
     } else if (fd) {
       this.key = fd.key;
       this.fill(fd.fresh);
-      this.setData({ date: fd.fresh.date && fd.fresh.date <= t ? fd.fresh.date : t, kind: fd.fresh.kind, format: fd.fresh.format, pointGroup: fd.fresh.pointGroup || '', scoreVersion: fd.fresh.scoreVersion || 0 });
+      this.setData({ date: fd.fresh.date && fd.fresh.date <= t ? fd.fresh.date : t, kind: fd.fresh.kind, format: fd.fresh.format, pointGroup: fd.fresh.pointGroup || 'open' });
     } else {
       this.key = this.key || newKey(); // 先画时已经生成过：沿用（期间保存过草稿也还是同一站）
       this.places = emptyPlaces(1);
@@ -135,7 +135,7 @@ Page({
     wx.showToast({ title: '已按最新对阵带入', icon: 'none' });
   },
 
-  // 换类别 / 形式：每队人数变了就清空已选的名次；月赛没有参加保底。从活动结算的不能改
+  // 换类别 / 形式：每队人数变了就清空已选的名次。从活动结算的不能改
   setDate(e) { this.setData({ date: e.detail.value }); this.render(); },
   setKind(e) {
     if (this.drawId) return;
@@ -151,7 +151,6 @@ Page({
   },
   change(kind, format) {
     if (C.sizeOf(format) !== C.sizeOf(this.data.format)) this.places = emptyPlaces(C.sizeOf(format));
-    if (!C.hasFloor(kind, this.data.pointGroup, this.data.scoreVersion)) this.places.floor = [];
     this.setData({ kind, format });
     this.render();
   },
@@ -244,10 +243,9 @@ Page({
     return {
       date: this.data.date, kind: this.data.kind, format: this.data.format,
       pointGroup: C.pointGroupOf(this.data.kind, this.data.pointGroup),
-      scoreVersion: this.data.scoreVersion,
       places: {
         champion: p.champion, runnerUp: p.runnerUp,
-        semis: p.semis.filter(some), floor: C.hasFloor(this.data.kind, this.data.pointGroup, this.data.scoreVersion) ? p.floor.filter(some) : [],
+        semis: p.semis.filter(some), floor: p.floor.filter(some),
       },
       partial: p.semis.concat(p.floor).some((r) => some(r) && !full(r)),
     };
@@ -258,17 +256,15 @@ Page({
     const nm = (uid) => (uid && this.byUid[uid] ? this.byUid[uid].name : uid ? '已不是正式成员' : '');
     const cells = (row, slot, i) => row.map((uid, j) => ({ j, uid, name: nm(uid), slot, i }));
     const pointGroup = C.pointGroupOf(kind, this.data.pointGroup);
-    const current = this.data.scoreVersion === C.SCORE_VERSION;
-    const pt = C.pointsOf(kind, pointGroup, this.data.scoreVersion);
-    const hasFloor = C.hasFloor(kind, pointGroup, this.data.scoreVersion);
-    const eventBonus = current ? C.eventBonusOf(kind) : 0;
+    const pt = C.POINTS;
+    const eventBonus = C.eventBonusOf(kind);
     const p = this.places;
     const slots = [
       { id: 'c', slot: 'champion', i: 0, label: '冠军', pts: pt.champion, cells: cells(p.champion, 'champion', 0) },
       { id: 'r', slot: 'runnerUp', i: 0, label: '亚军', pts: pt.runnerUp, cells: cells(p.runnerUp, 'runnerUp', 0) },
     ].concat(p.semis.map((row, i) => ({ id: 's' + i, slot: 'semis', i, label: '四强', pts: pt.semi, cells: cells(row, 'semis', i) })))
-      .concat(hasFloor ? p.floor.map((row, i) => ({ id: 'f' + i, slot: 'floor', i, label: '参加保底', pts: pt.floor, cells: cells(row, 'floor', i), removable: true })) : []);
-    // 预览：和云函数同一套校验和计算；女生夺冠奖励按名单里的性别（发布时云端按球员资料重新算）
+      .concat(p.floor.map((row, i) => ({ id: 'f' + i, slot: 'floor', i, label: '参加保底', pts: pt.floor, cells: cells(row, 'floor', i), removable: true })));
+    // 预览：和云函数同一套校验和计算；3.5 组女生名次奖励按名单里的性别（发布时云端按球员资料重新算）
     const s = this.stop();
     const c = C.cleanStop(s, this.data.today);
     let preview;
@@ -280,16 +276,14 @@ Page({
         names: x.ids.map(nm).join(' / ') + (x.team ? `（和 ${x.team.filter((id) => x.ids.indexOf(id) < 0).map(nm).join(' / ')}）` : ''),
       }));
       const group = C.pointGroupText(c.rec.pointGroup) || '不分组';
-      preview = { lines, board: C.boardOfStop(c.rec) === 'encounter' ? '遭遇赛单独统计，不进年终榜' : `记入 ${c.rec.year} 年${C.formatText(c.rec.format)} · ${group}，年终取最高组` };
+      preview = { lines, board: C.boardOfStop(c.rec) === 'encounter' ? `记入 ${c.rec.year} 年遭遇赛积分 · ${group}，单独统计，不进年终榜` : `记入 ${c.rec.year} 年${C.formatText(c.rec.format)} · ${group}，年终取最高组` };
     }
-    const fem = this.data.format !== 'single' ? '' : current
-      ? (pointGroup === '3.5' ? '；3.5 组女生冠军 +5、亚军 +3、四强 +1' : '')
-      : (pt.femaleChampion ? `，女生夺冠额外 +${pt.femaleChampion}` : '');
+    const wb = C.WOMEN_35_BONUS;
+    const fem = this.data.format === 'single' && pointGroup === '3.5' ? `；3.5 组女生冠军 +${wb.champion}、亚军 +${wb.runnerUp}、四强 +${wb.semi}` : '';
     this.setData({
-      slots, preview, hasFloor, size, showPointGroup: !!pointGroup,
-      kinds: C.kindsForVersion(this.data.scoreVersion),
+      slots, preview, size, showPointGroup: !!pointGroup,
       formats: C.FORMATS,
-      pointsNote: `${C.kindText(kind)}：冠军 ${pt.champion} · 亚军 ${pt.runnerUp} · 四强 ${pt.semi}${hasFloor ? ` · 参加保底 ${pt.floor}` : ' · 没有参加保底分'}${fem}${this.data.format === 'double' ? '；双打两人平分基础分' : ''}${eventBonus ? `；每人额外加 ${eventBonus} 分` : ''}`,
+      pointsNote: `${C.kindText(kind)}：冠军 ${pt.champion} · 亚军 ${pt.runnerUp} · 四强 ${pt.semi} · 参加保底 ${pt.floor}${fem}${this.data.format === 'double' ? '；双打两人平分基础分' : ''}${eventBonus ? `；每人额外加 ${eventBonus} 分` : ''}`,
     });
   },
 

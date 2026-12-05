@@ -12,7 +12,7 @@ const cloud = require('../../utils/cloud');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const SIZES = [8, 12, 16, 24, 32];
-const GROUPS = [1, 2, 3, 4, 6, 8]; // 1 组 = 所有人一个小组大循环
+const GROUPS = [1, 2, 3, 4, 6, 8]; // 1 组 = 全员单循环（所有人在一组里互相打一场）
 // 分组循环的报名上限（单打按人、双打按队）；双打多一个「2 队」= 4 人，凑一场双打用
 const LIMITS = { single: [0, 6, 8, 12, 16, 24, 32], double: [0, 2, 6, 8, 12, 16, 24, 32] };
 const CFG_KEY = 'last_event_rules';
@@ -26,14 +26,14 @@ Page({
     canPublish: false, authError: '', title: '', mode: 'bracket', size: 8, groupCount: 4, entry: 'signup',
     type: 'single', advance: 2, byRound: false, koInfo: '',
     category: '', limit: 0, limits: LIMITS.single, waitInfo: '',
-    rules: { group: DEF_RULE, ko: DEF_RULE, rounds: {} }, koRoundList: [], rulesSum: [],
+    rules: { group: DEF_RULE, ko: DEF_RULE, rounds: {} }, koRoundList: [],
     sizes: SIZES, groupOpts: GROUPS,
     chips: [], seedChips: [], seedList: [], teamList: [],
     info: '', seedInfo: '', canDraw: false, preview: null, manualOpts: [], manualIndexes: [], manualLabels: [], saving: false,
     manualOnly: false, editingMatchups: false,
     pre: [], preSheet: null, // 开放报名时先加入的球友：[{ key, ids, who, playerId, partnerId, text, names }]；preSheet 是选人弹层
     recentPlaces: [], lastCopy: null, tplSaved: [], tplBuiltins: [], tplMax: TPL.MAX_TEMPLATES, tplOpen: false, formInit: null, heroTop: '', heroSub: '',
-    cupOn: false, cupKind: 'weekly', cupKinds: C.ACTIVE_KINDS, cupPointGroup: 'open', cupPointGroups: C.POINT_GROUPS, cupErr: '', cupNote: '', cupText: '',
+    cupOn: false, cupKind: 'weekly', cupKinds: C.KINDS, cupPointGroup: 'open', cupPointGroups: C.POINT_GROUPS, cupErr: '', cupNote: '', cupText: '',
     fromSignup: false, // 从「报名」进来：用报名名单抽签，赛制已锁定
     editingSettings: false, settingsLoading: false, fixedRotation: false,
   },
@@ -420,8 +420,8 @@ Page({
   setHero() {
     const { mode, size, groupCount, entry, type, category, fromSignup } = this.data;
     const i = this.info || {};
-    const top = mode === 'rotation' ? [E.MODES.rotation, '4 人', fromSignup ? '' : '开放报名']
-      : [E.MODES[mode], mode === 'bracket' ? `${size} 签` : (groupCount === 1 ? '大循环' : `${groupCount} 组`), fromSignup ? '' : (entry === 'signup' ? '开放报名' : '我来选人')];
+    const top = mode === 'rotation' ? [E.MODES.rotation, '4 人', fromSignup ? '' : '公开报名']
+      : [E.MODES[mode], mode === 'bracket' ? `${size} 签` : (groupCount === 1 ? '全员单循环' : `${groupCount} 组`), fromSignup ? '' : (entry === 'signup' ? '公开报名' : '邀请球友')];
     if (this.data.editingSettings && this.data.cupText) top.unshift(this.data.cupText);
     else if (this.data.cupOn && !fromSignup) top.unshift(C.drawCupText({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupPointGroup } }));
     const cat = { m: '男子', f: '女子', mixed: '混双' }[category] || '';
@@ -442,14 +442,11 @@ Page({
 
     let info = '', ok = false;
     const rot = this.isRot();
-    if (rot && entry === 'signup') { ok = true; info = '创建后发给球友，每人单独报名（不用选搭档）；报满 4 位后由你确认生成三轮对阵，之后报名的进候补'; }
+    // 公开报名不放提示（2026-12-05 用户要求去掉「创建后发给球友……」那张卡）
+    if (entry === 'signup') ok = true;
     else if (rot) {
       ok = n === E.ROTATION_SIZE;
-      info = ok ? '已选 4 位 · 三轮换搭档，每人和另外三位各搭档一次' : `已选 ${n} 位，四人轮换双打要正好 4 位`;
-    } else if (entry === 'signup') {
-      ok = true;
-      info = (mode === 'bracket' ? `创建后发给球友，球友点「我要报名」，最多 ${size} ${unit}` : (groupCount === 1 ? '创建后发给球友，球友点「我要报名」，报完所有人打一个大循环' : `创建后发给球友，球友点「我要报名」，报完再分 ${groupCount} 组`))
-        + (dbl ? '。报名时可以选搭档，没搭档的由你来配对' : '');
+      info = ok ? '已选 4 位 · 三轮换搭档，每人和另外三位各搭档一次' : `已选 ${n} 位，四人轮转双打要正好 4 位`;
     } else if (odd) info = `已选 ${this.selected.length} 人，双打还差 1 人才能凑成一队`;
     else if (mode === 'bracket') {
       const byes = D.nextPow2(size) - n;
@@ -460,7 +457,7 @@ Page({
     else {
       ok = true;
       const lo = Math.floor(n / groupCount), hi = Math.ceil(n / groupCount);
-      info = groupCount === 1 ? `已有 ${n} ${unit} · 大循环，每${unit}打 ${n - 1} 场` : `已有 ${n} ${unit} · 分 ${groupCount} 组，每组 ${lo === hi ? lo : lo + '~' + hi} ${unit}`;
+      info = groupCount === 1 ? `已有 ${n} ${unit} · 全员单循环，每${unit}打 ${n - 1} 场` : `已有 ${n} ${unit} · 分 ${groupCount} 组，每组 ${lo === hi ? lo : lo + '~' + hi} ${unit}`;
     }
     const su = this.seedUnit();
     const seedInfo = `建议选 ${this.recSeeds(n)} ${su}，最多 ${max} ${su}` + (this.isGroups() ? '（按蛇形分到各组）' : '（1、2 号种子分在上下半区）');
@@ -492,7 +489,6 @@ Page({
     const q = d.groupCount * d.advance;
     return {
       koRoundList: ko.map((r) => ({ players: r.players, name: r.name, custom: !!st.rounds[r.players], rule: st.rounds[r.players] || st.ko, text: E.ruleText(st.ko) })),
-      rulesSum: E.rulesSummary(d),
       koInfo: d.mode === 'groups_ko' ? `${d.groupCount} 组 × ${d.advance} 人 = ${q} 人进入单淘汰（${E.koSize(d)} 签${E.koSize(d) > q ? `，${E.koSize(d) - q} 个轮空给排名靠前的小组第一` : ''}）` : '',
     };
   },
@@ -779,7 +775,7 @@ Page({
     const title = this.inputTitle();
     if (!title || !this.levelOk() || !this.cupOk()) return;
     const info = this.infoFields();
-    if (info.date < this.date) { wx.showToast({ title: '开放报名请选择今天或之后', icon: 'none' }); return; }
+    if (info.date < this.date) { wx.showToast({ title: '公开报名请选择今天或之后', icon: 'none' }); return; }
     this.setData({ saving: true });
     try {
       const r = await db.addDraw(Object.assign(this.settings(), info, {

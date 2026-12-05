@@ -19,7 +19,6 @@
 .tpl-panel { margin-top: 16rpx; padding-top: 14rpx; border-top: 1rpx solid #EFEFF6; }
 .tpl-sec + .tpl-sec { margin-top: 18rpx; padding-top: 14rpx; border-top: 1rpx solid #F0F0F7; }
 .tpl-sec-t { font-size: 22rpx; font-weight: 600; color: #70708C; margin-bottom: 8rpx; }
-.tpl-empty { font-size: 22rpx; color: #70708C; line-height: 1.5; padding: 6rpx 0 8rpx; }
 .tpl-row { display: flex; align-items: center; padding: 14rpx 0; }
 .tpl-row + .tpl-row { border-top: 1rpx solid #EFEFF6; }
 .tpl-row:last-child { padding-bottom: 0; }
@@ -33,7 +32,7 @@
 .field .label { display: block; margin-bottom: 14rpx; }
 .title-in { height: 80rpx; background: #F6F6FB; border-radius: 18rpx; padding: 0 22rpx; font-size: 30rpx; font-weight: 600; }
 
-/* 选项按文字宽度排，放不下就换行（「1 组（大循环）」这类长文字不会被截断） */
+/* 选项按文字宽度排，放不下就换行（「全员单循环」这类长文字不会被截断） */
 .pills { display: flex; flex-wrap: wrap; margin: 0 -8rpx -16rpx; }
 .pill { flex: 1 0 auto; box-sizing: border-box; min-width: 110rpx; padding: 0 20rpx; white-space: nowrap; margin: 0 8rpx 16rpx; height: 72rpx; line-height: 72rpx; text-align: center; border-radius: 18rpx; background: #EFEFF6; font-size: 26rpx; color: #5C5C76; }
 /* 选中样式和上面的分段选择（.seg-item.on）一致：淡紫字、浅底，不用深紫实心块 */
@@ -93,13 +92,6 @@
 .round-n { font-size: 26rpx; font-weight: 700; width: 140rpx; flex: none; }
 .round-t { flex: 1; min-width: 0; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .round-sw { transform: scale(0.75); margin-right: -14rpx; }
-.sum { margin-top: 26rpx; background: #EFEFF6; border-radius: 16rpx; padding: 16rpx 20rpx; }
-.sum-h { font-size: 22rpx; color: #6E6EA3; font-weight: 600; margin-bottom: 6rpx; }
-.sum-row { display: flex; font-size: 24rpx; line-height: 1.8; color: #4F4F7D; }
-.sum-row.hl { font-weight: 700; }
-.sum-k { width: 230rpx; flex: none; color: #70708C; }
-.sum-row.hl .sum-k { color: #6E6EA3; }
-.sum-v { flex: 1; }
 .seg-item.off { color: #B5B5CA; }
 
 /* 计入 LULU 积分：类别说明 / 和活动形式不匹配的提示 */

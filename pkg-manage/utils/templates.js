@@ -11,7 +11,7 @@ const BUILTINS = [
   {
     id: 'builtin_rot',
     builtin: true,
-    name: '四人轮换双打 · 4局金球',
+    name: '四人轮转双打 · 4局金球',
     mode: 'rotation', size: 8, groupCount: 4, advance: 2,
     type: 'double', category: '', limit: 0,
     rules: { group: { setGames: 4, noAd: true, bestOf: 1 }, ko: { setGames: 4, noAd: true, bestOf: 1 }, rounds: {} },

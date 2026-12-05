@@ -452,7 +452,7 @@ async function signUp({ drawId, partnerId }, uid, addedBy, attempts = 0) {
   if (nameTaken(me.name, uid)) deny('报名名单里已经有同名的球友，请先改昵称');
 
   const double = E.cfgOf(draw).type === 'double';
-  if (E.isRotation(draw) && partnerId) deny('四人轮换双打每人单独报名，不用选搭档');
+  if (E.isRotation(draw) && partnerId) deny('四人轮转双打每人单独报名，不用选搭档');
   let partner = null;
   if (double && partnerId) {
     if (typeof partnerId !== 'string') deny('搭档不对');
@@ -1127,15 +1127,14 @@ async function createDraw({ draw }, uid) {
     const kind = plainObj(p.cup) ? p.cup.kind : '';
     const err = CUP.drawCupError(settings, kind);
     if (err) deny(err);
-    if (p.cup.scoreVersion === CUP.SCORE_VERSION && !CUP.usesPointGroup(kind)) deny('请选择当前的积分类别');
     const pointGroup = CUP.pointGroupOf(kind, p.cup.pointGroup);
     if (p.cup.pointGroup && !pointGroup) deny('积分组别不正确');
-    doc.cup = CUP.usesPointGroup(kind) ? { kind, pointGroup: pointGroup || 'open', scoreVersion: CUP.SCORE_VERSION } : { kind };
+    doc.cup = { kind, pointGroup: pointGroup || 'open', scoreVersion: CUP.SCORE_VERSION };
   }
   const [title, pl] = await Promise.all([checkedTitle(p.title, uid), checkedPlace(p.place, doc.location, uid)]);
   doc.title = title;
   doc.place = pl.place;
-  if (Array.isArray(p.entrants) && settings.mode === 'rotation') deny('四人轮换双打要先开放报名，满 4 人后再生成对阵');
+  if (Array.isArray(p.entrants) && settings.mode === 'rotation') deny('四人轮转双打要先公开报名，满 4 人后再生成对阵');
   if (Array.isArray(p.entrants)) {
     const s = await cleanStructure('', settings, p, uid);
     Object.assign(doc, s, { status: 'drawn', thirdPlace: hasThirdPlace(settings, s) });
@@ -1147,10 +1146,10 @@ async function createDraw({ draw }, uid) {
 // 四人轮换双打：正好 4 位不同的球员（单人，不带搭档），每位都要能对应到一个不同的成员账号（报名记录或本人资料证明）；
 // 三轮的搭档组合由 E.rotationPairs 按名单顺序固定算出，不接受前端传的分队 / 签位
 async function cleanRotation(drawId, ents, p, uid) {
-  if (ents.length !== E.ROTATION_SIZE || ents.some((e) => typeof e !== 'string' || !e || e.length > 20)) deny('四人轮换双打要正好 4 位球员');
+  if (ents.length !== E.ROTATION_SIZE || ents.some((e) => typeof e !== 'string' || !e || e.length > 20)) deny('四人轮转双打要正好 4 位球员');
   if (new Set(ents).size !== ents.length) deny('参加名单里有重复的名字');
   const s = await cleanStructure(drawId, { type: 'single', mode: 'groups' }, { entrants: ents, groups: [{ members: ents.map((name) => ({ name })) }], uidOf: p.uidOf, avatars: p.avatars }, uid);
-  if (ents.some((n) => !s.uidOf[n])) deny('四人轮换双打要 4 位不同的成员，名单里有人没有对应的成员账号');
+  if (ents.some((n) => !s.uidOf[n])) deny('四人轮转双打要 4 位不同的成员，名单里有人没有对应的成员账号');
   return { entrants: ents.slice(), seeds: [], teams: E.rotationTeams(ents), results: {}, avatars: s.avatars, uidOf: s.uidOf };
 }
 
@@ -1164,7 +1163,7 @@ async function generateDraw({ drawId, draw, manual }, uid) {
   const rosterVersion = d.rosterVersion || 0;
   if (p.rosterVersion !== undefined && p.rosterVersion !== rosterVersion) deny('名单已有更新，请重新打开页面再排对阵');
   if (manualDraw && (p.drawVersion || 0) !== (d.drawVersion || 0)) deny('对阵已有更新，请重新打开页面再排对阵');
-  if (manualDraw && E.isRotation(d)) deny('四人轮换双打使用固定对阵');
+  if (manualDraw && E.isRotation(d)) deny('四人轮转双打使用固定对阵');
   if (d.status === 'signup' && (p.settingsVersion || 0) !== version) deny('活动规则已有更新，请重新打开页面再排对阵');
   if (d.status !== 'signup') {
     if ((d.withdrawals || []).length) deny('已经登记过退赛，不能重新生成对阵表');
@@ -1202,7 +1201,7 @@ async function updateDrawSettings({ drawId, settings, settingsVersion }, uid) {
     if (d.endedAt) deny('这个活动已提前结束，不能修改规则');
     const version = d.settingsVersion || 0;
     if (settingsVersion !== version) deny('活动规则已有更新，请重新打开页面后修改');
-    if (E.isRotation(d) !== (input.mode === 'rotation')) deny('四人轮换双打的报名方式固定，不能与其他形式互换');
+    if (E.isRotation(d) !== (input.mode === 'rotation')) deny('四人轮转双打的报名方式固定，不能与其他形式互换');
     const next = cleanSettings(Object.assign({}, input, { type: d.type, category: d.category }));
     if (next.mode === 'bracket' && !next.size) deny('请选择签数');
     if (E.hasGroups(next) && (!next.groupCount || (next.limit && next.groupCount * 2 > next.limit))) {
@@ -2718,36 +2717,28 @@ async function updateDrawCupKind({ drawId, kind, fromKind }, uid) {
     if (!before) deny('这个活动没有设置计入 LULU 积分');
     if (kind === before.kind) { result = { cup: before, same: true }; return; }
     if (fromKind !== before.kind) deny('积分类别刚刚有变动，请刷新后再修改');
-    if (!CUP.kindsForVersion(before.scoreVersion).some((item) => item.value === kind)) deny('请选择有效积分类别');
+    if (!CUP.kindText(kind)) deny('请选择有效积分类别');
     const error = CUP.drawCupError(d, kind);
     if (error) deny(error);
     if (await readOptionalDoc(tx.collection(CUP_STOPS).doc(cupKeyOfDraw(drawId)))) {
       deny('这场活动已有积分结算记录，积分类别已锁定');
     }
-    const cup = Object.assign({}, d.cup, { kind });
+    const cup = Object.assign({}, before, { kind });
     await ref.update({ data: { cup: _.set(cup) } });
     await logAction({ type: 'editCupKind', drawId, by: uid, byAdmin: true, before: before.kind, after: kind }, tx);
     result = { cup: CUP.drawCupOf({ cup }) };
   });
   return result;
 }
-// 结算时用的活动：2026-11-23 前建的旧积分活动（cup 没有 scoreVersion）还没结算过的，第一次结算临时按现行规则（不分组），不改数据库里的活动；
-// 已有旧规则积分记录（草稿、已发布、已撤下）更正时仍按原规则，旧遭遇赛照旧。
-function settleDrawOf(d, stop) {
-  const cup = CUP.drawCupOf(d);
-  if (!cup || cup.scoreVersion || !CUP.kindsForVersion(CUP.SCORE_VERSION).some((k) => k.value === cup.kind)) return d;
-  if (stop && stop.scoreVersion !== CUP.SCORE_VERSION) return d;
-  return Object.assign({}, d, { cup: Object.assign({}, d.cup, { scoreVersion: CUP.SCORE_VERSION, pointGroup: 'open' }) });
-}
 // 积分活动：活动本身 + 从对阵推出来的名次（CUP.fromDraw）
-async function drawCupCtx(drawId, prefetched, stop) {
+async function drawCupCtx(drawId, prefetched) {
   if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
   const d = prefetched || await getDoc('draws', drawId);
   if (!d || d.deleted) deny('活动不存在，可能已被删除');
   if (!CUP.drawCupOf(d)) deny('这个活动没有设置计入 LULU 积分');
   d._id = drawId;
   const [matches, map] = await Promise.all([officialEventMatches(drawId), drawUidMap(drawId, {})]);
-  return { d, fresh: CUP.fromDraw(settleDrawOf(d, stop), matches, map) };
+  return { d, fresh: CUP.fromDraw(d, matches, map) };
 }
 // 结算 LULU 积分（管理员，只读）：返回固定编号、预填名次和提示；已经结算过就带回原来那一站，
 // 赛果改过、推出来的名次和已存的不一样时 stale = true（提示重新核对、发布更正，沿用原编号）；
@@ -2761,7 +2752,7 @@ async function cupFromDraw({ drawId }, uid, prefetched) {
   if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
   const key = cupKeyOfDraw(drawId);
   const old = await readOptionalDoc(db.collection(CUP_STOPS).doc(key));
-  const { d, fresh } = await drawCupCtx(drawId, prefetched, old);
+  const { d, fresh } = await drawCupCtx(drawId, prefetched);
   const live = old && !old.deleted ? old : null;
   let manual = null;
   const year = Number(String(fresh.date || '').slice(0, 4));
@@ -2807,8 +2798,8 @@ async function writeLinkedCup(linked, key, old, data) {
     const ref = stops.doc(key);
     const saved = await readOptionalDoc(ref);
     if (saved && saved.deleted) deny('这个活动的积分已经撤下，不能再结算；需要的话请补录一站');
-    const cup = CUP.drawCupOf(settleDrawOf(d, saved));
-    if (!cup || cup.kind !== linked.kind || cup.pointGroup !== linked.pointGroup || cup.scoreVersion !== linked.scoreVersion) {
+    const cup = CUP.drawCupOf(d);
+    if (!cup || cup.kind !== linked.kind || cup.pointGroup !== linked.pointGroup) {
       deny('活动的积分设置刚刚有变动，请重新打开结算页');
     }
     if (cupChanged(saved, old)) deny('这个活动的积分刚刚已由另一位管理员更新，请返回后重新打开');
@@ -2827,7 +2818,7 @@ async function updateManualCup(key, old, data) {
   });
 }
 
-// 录入的人：都必须是正式成员（管理员默认是成员），而且设置过资料；性别取本人资料（女生夺冠奖励用）
+// 录入的人：都必须是正式成员（管理员默认是成员），而且设置过资料；性别取本人资料（3.5 组女生名次奖励用）
 // keep：更正已发布的站时，这一站原来就有的人（后来被移出成员、资料没了也照样保留，不能因为 TA 挡住更正其他名次）；
 // 这些人的性别优先取现在的资料，没有资料时按原来的结算结果（拿过女生奖励就算女生），保证更正不会凭空改掉 TA 的分。
 // 返回 { 用户 ID: { gender } }
@@ -2864,13 +2855,13 @@ async function cupSave({ key, stop, publish, drawId }, uid) {
     if (typeof drawId !== 'string') deny('缺少活动');
     key = cupKeyOfDraw(drawId);
     old = await getDoc(CUP_STOPS, key);
-    const { fresh } = await drawCupCtx(drawId, null, old);
+    const { fresh } = await drawCupCtx(drawId, null);
     // 第一次结算要全部完赛；已经发布的站，活动后来有场次被撤销 / 重新打开也照样能更正（不然只能撤下）
     if (!fresh.done) {
       if (old && old.deleted) deny('这个活动的积分已经撤下，不能再结算；需要的话请补录一站');
       if (!old || old.status !== 'published') deny('这个活动还有场次没打完，全部结束后才能结算积分');
     }
-    linked = { drawId, kind: fresh.kind, format: fresh.format, pointGroup: fresh.pointGroup, scoreVersion: fresh.scoreVersion, playedKeys: fresh.playedKeys };
+    linked = { drawId, kind: fresh.kind, format: fresh.format, pointGroup: fresh.pointGroup, playedKeys: fresh.playedKeys };
   } else if (typeof key === 'string' && DRAW_CUP_KEY.test(key)) deny('这一站是从活动结算的，请在活动详情里打开');
   if (typeof key !== 'string' || !CUP_KEY.test(key)) deny('缺少这一站的编号，请返回后重新打开补录页');
   if (!linked) old = await getDoc(CUP_STOPS, key);
@@ -2878,14 +2869,10 @@ async function cupSave({ key, stop, publish, drawId }, uid) {
   if (old && old.drawId && !linked) deny('这一站是从活动结算的，请在活动详情里打开');
   const input = plainObj(stop) ? stop : {};
   const wasPub = !!old && old.status === 'published';
-  const scoreVersion = linked ? linked.scoreVersion : old ? old.scoreVersion : input.scoreVersion;
-  if (old && !scoreVersion && CUP.eventBonusOf(input.kind)) deny('这站沿用原积分规则，请补录新的一站');
-  if (scoreVersion === CUP.SCORE_VERSION && input.kind === 'encounter') deny('请选择当前的积分类别');
-  // 活动以创建时的组别为准；已发布的站和旧站继续按原计分，草稿可核对组别。
+  // 活动以创建时的组别为准；已发布的站组别固定，草稿可核对组别。
   let pointGroup = linked ? linked.pointGroup : old ? old.pointGroup : input.pointGroup;
   if (!linked && old && !wasPub && old.pointGroup && input.pointGroup) pointGroup = input.pointGroup;
-  if (!CUP.usesPointGroup(input.kind)) pointGroup = '';
-  const c = CUP.cleanStop(Object.assign({}, input, { pointGroup, scoreVersion }), today());
+  const c = CUP.cleanStop(Object.assign({}, input, { pointGroup }), today());
   if (!c.ok) deny(c.error);
   const rec = c.rec;
   if (linked && (rec.kind !== linked.kind || rec.format !== linked.format)) deny(`这个活动是${CUP.kindText(linked.kind)} · ${CUP.formatText(linked.format)}，类别和单打 / 双打不能改`);

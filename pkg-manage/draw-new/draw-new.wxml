@@ -42,7 +42,6 @@
           <text class="tpl-del" hover-class="tap-on" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="deleteTemplate">✕</text>
         </view>
       </view>
-      <view wx:else class="tpl-empty">填好下方活动名称、规则和场地后，点右上角「存为模板」即可保留常用配置（最多 {{tplMax}} 套）</view>
       <view class="tpl-sec">
         <view class="tpl-sec-t">快捷预设</view>
         <view wx:for="{{tplBuiltins}}" wx:key="id" class="tpl-row" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="applyTemplate">
@@ -66,8 +65,8 @@
     <view wx:if="{{!fromSignup && !editingSettings && mode !== 'rotation'}}" class="field">
       <text class="label">参加方式</text>
       <view class="seg">
-        <view class="seg-item {{entry === 'signup' ? 'on' : ''}}" data-v="signup" bindtap="setEntry">开放报名</view>
-        <view class="seg-item {{entry === 'pick' ? 'on' : ''}}" data-v="pick" bindtap="setEntry">我来选人</view>
+        <view class="seg-item {{entry === 'signup' ? 'on' : ''}}" data-v="signup" bindtap="setEntry">公开报名</view>
+        <view class="seg-item {{entry === 'pick' ? 'on' : ''}}" data-v="pick" bindtap="setEntry">邀请球友</view>
       </view>
     </view>
     <view class="field">
@@ -76,12 +75,12 @@
         <view class="seg-item {{mode === 'groups' ? 'on' : ''}}" data-v="groups" bindtap="setMode">分组循环</view>
         <view class="seg-item {{mode === 'bracket' ? 'on' : ''}}" data-v="bracket" bindtap="setMode">单淘汰</view>
         <view class="seg-item {{mode === 'groups_ko' ? 'on' : ''}}" data-v="groups_ko" bindtap="setMode">循环＋淘汰</view>
-        <view wx:if="{{!editingSettings}}" class="seg-item {{mode === 'rotation' ? 'on' : ''}}" data-v="rotation" bindtap="setMode">四人轮换</view>
+        <view wx:if="{{!editingSettings}}" class="seg-item {{mode === 'rotation' ? 'on' : ''}}" data-v="rotation" bindtap="setMode">四人轮转</view>
       </view>
       <view wx:if="{{mode === 'rotation'}}" class="muted small">固定 4 人双打，每人单独报名；三轮换搭档：A＋B 对 C＋D、A＋C 对 B＋D、A＋D 对 B＋C</view>
     </view>
     <view wx:if="{{mode === 'bracket'}}" class="field">
-      <text class="label">签数</text>
+      <text class="label">签位数</text>
       <view class="pills {{fromSignup ? 'locked' : ''}}">
         <view wx:for="{{sizes}}" wx:key="*this" class="pill {{size === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setSize">{{item}} 签</view>
       </view>
@@ -89,7 +88,7 @@
     <view wx:elif="{{mode !== 'rotation'}}" class="field">
       <text class="label">分几组</text>
       <view class="pills {{fromSignup ? 'locked' : ''}}">
-        <view wx:for="{{groupOpts}}" wx:key="*this" class="pill {{groupCount === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setGroups">{{item === 1 ? '1 组（大循环）' : item + ' 组'}}</view>
+        <view wx:for="{{groupOpts}}" wx:key="*this" class="pill {{groupCount === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setGroups">{{item === 1 ? '全员单循环' : item + ' 组'}}</view>
       </view>
     </view>
     <view wx:if="{{mode === 'groups_ko'}}" class="field">
@@ -114,13 +113,11 @@
         <view wx:for="{{cupKinds}}" wx:key="value" class="seg-item {{cupKind === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setCupKind">{{item.label}}</view>
       </view>
       <view class="small cup-n {{cupErr ? 'bad' : 'muted'}}">{{cupErr || cupNote}}</view>
-      <block wx:if="{{cupKind !== 'encounter'}}">
-        <text class="label cup-n">积分组别</text>
-        <view class="seg">
-          <view wx:for="{{cupPointGroups}}" wx:key="value" class="seg-item {{cupPointGroup === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setCupPointGroup">{{item.label}}</view>
-        </view>
-        <view class="small cup-n muted">3.5 组女子单打：冠军加 5 分，亚军加 3 分，四强加 1 分</view>
-      </block>
+      <text class="label cup-n">积分组别</text>
+      <view class="seg">
+        <view wx:for="{{cupPointGroups}}" wx:key="value" class="seg-item {{cupPointGroup === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setCupPointGroup">{{item.label}}</view>
+      </view>
+      <view class="small cup-n muted">3.5 组女子单打：冠军加 5 分，亚军加 3 分，四强加 1 分</view>
     </view>
     <view wx:if="{{(fromSignup || editingSettings) && cupText}}" class="field">
       <text class="label">LULU 积分</text>
@@ -131,13 +128,13 @@
 
   <!-- 时间地点（截止报名后不再显示，到活动详情里编辑） -->
   <view wx:if="{{!fromSignup && !editingSettings}}" class="card">
-    <view class="card-title">时间地点<text class="sub">创建后可以在活动详情里编辑</text></view>
+    <view class="card-title">时间地点</view>
     <event-form value="{{formInit}}" recent="{{recentPlaces}}" allow-past="{{entry === 'pick'}}" bind:change="onInfo" />
   </view>
 
   <!-- 比赛规则：录分时直接沿用，不用每场再选 -->
   <view class="card">
-    <view class="card-title">计分规则<text class="sub">{{fromSignup ? '按当前规则排对阵' : '录分时自动沿用'}}</text></view>
+    <view class="card-title">计分规则<text wx:if="{{fromSignup}}" class="sub">按当前规则排对阵</text></view>
     <view wx:if="{{!editingSettings}}" class="field first">
       <text class="label">单打 / 双打</text>
       <view class="seg {{fromSignup || mode === 'rotation' ? 'locked' : ''}}">
@@ -153,7 +150,7 @@
         <view class="pill {{category === 'f' ? 'on' : ''}}" data-v="f" bindtap="setCategory">女子</view>
         <view wx:if="{{type === 'double' && mode !== 'rotation'}}" class="pill {{category === 'mixed' ? 'on' : ''}}" data-v="mixed" bindtap="setCategory">混双</view>
       </view>
-      <view wx:if="{{category}}" class="muted small">{{category === 'mixed' ? '报名时搭档必须一男一女；没搭档的由你配对' : '报名时按个人资料里的性别限制'}}{{entry === 'pick' && !fromSignup ? '。「我来选人」不会自动检查性别，请自己把关' : ''}}</view>
+      <view wx:if="{{category && entry === 'pick' && !fromSignup}}" class="muted small">「邀请球友」不会自动检查性别，请自己把关</view>
     </view>
     <view wx:if="{{mode !== 'bracket' && mode !== 'rotation' && entry === 'signup' && !fromSignup}}" class="field">
       <text class="label">报名上限</text>
@@ -179,7 +176,6 @@
           <view class="seg-item {{byRound ? 'on' : ''}}" data-v="1" bindtap="setByRound">按轮次</view>
         </view>
       </view>
-      <view wx:if="{{byRound}}" class="muted small">下面是其他轮次的默认规则；需要不同规则的轮次（如最后一轮）打开「单独设置」</view>
       <rule-picker value="{{rules.ko}}" disabled="{{fromSignup}}" data-stage="ko" bind:change="onRule" />
       <block wx:if="{{byRound}}">
         <view wx:for="{{koRoundList}}" wx:key="players" class="round">
@@ -193,13 +189,7 @@
       </block>
     </view>
 
-    <view class="sum">
-      <view class="sum-h">规则一览（录分时按场次自动使用）</view>
-      <view wx:for="{{rulesSum}}" wx:key="stage" class="sum-row {{item.hl ? 'hl' : ''}}"><text class="sum-k">{{item.stage}}</text><text class="sum-v">{{item.text}}</text></view>
-    </view>
-
     <view wx:if="{{editingSettings}}" class="info">已报名的球友和搭档会保留，候补按新的名额和原报名顺序更新。</view>
-    <view wx:elif="{{entry === 'signup'}}" class="info ok">{{info}}</view>
   </view>
 
   <block wx:if="{{editingSettings}}">
@@ -290,13 +280,13 @@
   </block>
 
   <block wx:else>
-    <!-- 开放报名时先加入的球友（可选）：已经确定参加的，创建后由管理员代报名，其余名额照常开放 -->
+    <!-- 公开报名时先加入的球友（可选）：已经确定参加的，创建后由管理员代报名，其余名额照常开放 -->
     <!-- 选填项：不用大号卡片标题，做成和表单项一样大小的一行（2026-11-24 用户嫌标题太大） -->
     <view class="card pre-card">
       <view class="pre-head">
         <view class="pre-t">
           <view class="pre-h">先加入的球友<text class="pre-opt">{{pre.length ? '已选 ' + pre.length + (type === 'double' && mode !== 'rotation' ? ' 队' : ' 人') : '选填'}}</text></view>
-          <view class="pre-d">{{pre.length ? '创建后按顺序加进报名名单，其余名额开放报名' : '已确定参加的可以先加上，创建后在活动详情里也能加'}}</view>
+          <view class="pre-d">{{pre.length ? '创建后按顺序加进报名名单，其余名额公开报名' : '已确定参加的可以先加上，创建后在活动详情里也能加'}}</view>
         </view>
         <view class="btn-line mini" hover-class="tap-on" bindtap="openPre">＋ 添加</view>
       </view>

@@ -1,4 +1,4 @@
-// LULU 积分：海报规则的结算（utils/cup.js）+ 云函数 cupSave / cupList 的权限、去重和更正（在内存数据库里跑真实代码）
+// LULU 积分：计分规则的结算（utils/cup.js）+ 云函数 cupSave / cupList 的权限、去重和更正（在内存数据库里跑真实代码）
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -39,52 +39,36 @@ const save = (env, key, s, publish) => asAdmin(env, 'cupSave', { key, stop: s, p
 const listOf = async (env, uid) => ok(await env.call(uid || 'gus', 'cupList', {})).list;
 const totalOf = (list, year, which, key) => (C.board(list, year, which).find((r) => r.key === key) || { total: 0 }).total;
 
-test('海报规则：周赛女子单打冠军 30 + 10 = 40，男子冠军 30；亚军 20、四强 12、参加保底 5', () => {
-  const rs = settle(stop());
-  const ch = byTier(rs, 'champion')[0];
-  assert.deepStrictEqual([ch.base, ch.bonus, ch.total, ch.bonusText], [30, 10, 40, '女生夺冠奖励']);
-  assert.strictEqual(settle(stop({}, { champion: ['bob'], runnerUp: ['alice'] })).find((r) => r.tier === 'champion').total, 30);
-  assert.deepStrictEqual(byTier(rs, 'runnerUp').map((r) => r.total), [20]);
-  assert.deepStrictEqual(byTier(rs, 'semi').map((r) => [r.total, r.bonus]), [[12, 0], [12, 0]], '女生只有夺冠才有奖励（四强的 Dora 没有）');
-  assert.deepStrictEqual(byTier(rs, 'floor').map((r) => r.total), [5, 5], '参加保底的女生也没有奖励');
-  assert.strictEqual(rs.length, 6, '每条记录只取一个名次档位');
-});
-
-test('海报规则：月赛 60 / 40 / 24、女生夺冠 +20、没有参加保底；遭遇赛 40 / 28 / 16 / 保底 6、没有女生奖励', () => {
-  const m = settle(stop({ kind: 'monthly' }, { floor: [] }));
-  assert.deepStrictEqual(m.map((r) => [r.tier, r.total]), [['champion', 80], ['runnerUp', 40], ['semi', 24], ['semi', 24]]);
-  const bad = C.cleanStop(stop({ kind: 'monthly' }), TODAY);
-  assert.ok(!bad.ok); assert.match(bad.error, /月赛没有参加保底分/);
-  assert.strictEqual(C.POINTS.monthly.floor, null, '月赛不推算保底分');
-  const e = settle(stop({ kind: 'encounter' }));
-  assert.deepStrictEqual(e.map((r) => [r.tier, r.base, r.bonus]), [['champion', 40, 0], ['runnerUp', 28, 0], ['semi', 16, 0], ['semi', 16, 0], ['floor', 6, 0], ['floor', 6, 0]]);
-});
-
-test('新周赛、月赛：10／8／6／4；女子单打冠军按组别拿 10、15 或 20 分，双打仍平分', () => {
+test('只有一套规则：冠军 10、亚军 8、四强 6、参加保底 2；不分组、3.0 组没有女生奖励，3.5 组女子单打加 5 / 3 / 1', () => {
+  assert.deepStrictEqual(C.KINDS.map((k) => k.value), ['weekly', 'monthly', 'quarterly', 'halfYear', 'yearFinal', 'encounter'], '遭遇赛也是同一套规则');
+  assert.deepStrictEqual(C.POINTS, { champion: 10, runnerUp: 8, semi: 6, floor: 2 });
   for (const kind of ['weekly', 'monthly']) {
-    for (const [pointGroup, champion] of [['open', 10], ['3.0', 15], ['3.5', 20]]) {
+    for (const pointGroup of ['open', '3.0']) {
       const rs = settle(stop({ kind, pointGroup }));
-      assert.deepStrictEqual(rs.map((r) => r.total), [champion, 8, 6, 6, 4, 4]);
+      assert.deepStrictEqual(rs.map((r) => [r.tier, r.total, r.bonus]), [['champion', 10, 0], ['runnerUp', 8, 0], ['semi', 6, 0], ['semi', 6, 0], ['floor', 2, 0], ['floor', 2, 0]], '月赛也有参加保底');
     }
-    assert.strictEqual(settle(stop({ kind, pointGroup: '3.5' }, { champion: ['bob'], runnerUp: ['alice'] }))[0].total, 10);
+    assert.deepStrictEqual(settle(stop({ kind, pointGroup: '3.5' })).map((r) => r.total), [15, 8, 6, 7, 2, 2], '3.5 组女生冠军 +5、四强 +1，保底不加');
   }
+  assert.deepStrictEqual(settle(stop({})).map((r) => r.total), settle(stop({ pointGroup: 'open' })).map((r) => r.total), '没写组别按不分组');
   const doubles = settle(stop({ format: 'double', pointGroup: '3.5' }, { champion: ['alice', 'fay'], runnerUp: ['bob', 'carl'], semis: [['dora', 'eve']], floor: [['gus', 'hal']] }));
-  assert.deepStrictEqual(doubles.map((r) => r.total), [5, 5, 4, 4, 3, 3, 2, 2]);
+  assert.deepStrictEqual(doubles.map((r) => r.total), [5, 5, 4, 4, 3, 3, 1, 1], '双打平分，不加女生奖励');
   assert.match(C.cleanStop(stop({ pointGroup: '4.5' }), TODAY).error, /积分组别不正确/);
+  assert.deepStrictEqual(settle(stop({ kind: 'encounter', pointGroup: '3.5' })).map((r) => r.total), [15, 8, 6, 7, 2, 2], '遭遇赛：同一套分值，没有额外加分');
 });
 
-test('历史规则按组别结算，同天可以有不同组；发布后更正沿用原组别和记分规则', async () => {
+test('按组别结算，同天可以有不同组；发布后更正沿用原组别', async () => {
   const env = setup();
   const first = ok(await save(env, 'group301', stop({ pointGroup: '3.0' })));
   const second = ok(await save(env, 'group351', stop({ pointGroup: '3.5' })));
-  assert.deepStrictEqual([first.stop.results[0].total, second.stop.results[0].total], [15, 20]);
+  assert.deepStrictEqual([first.stop.results[0].total, second.stop.results[0].total], [10, 15]);
+  assert.deepStrictEqual([first.stop.scoreVersion, second.stop.scoreVersion], [C.SCORE_VERSION, C.SCORE_VERSION]);
   no(await save(env, 'group352', stop({ pointGroup: '3.5' })), /已经有一站/);
-  const old = ok(await save(env, 'oldRound1', stop({ date: '2026-11-21' })));
-  assert.strictEqual(old.stop.results[0].total, 40);
+  const open = ok(await save(env, 'openRnd1', stop({ date: '2026-11-21' })));
+  assert.deepStrictEqual([open.stop.pointGroup, open.stop.results[0].total], ['open', 10]);
   const fixed = ok(await save(env, 'group351', stop({ pointGroup: '3.0' }, { semis: [['carl']] })));
   assert.strictEqual(fixed.stop.pointGroup, '3.5');
-  assert.strictEqual(fixed.stop.results[0].total, 20);
-  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 40, '年终只取最高组');
+  assert.strictEqual(fixed.stop.results[0].total, 15);
+  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 15, '年终只取最高组');
 });
 
 test('现行规则：3.5 组女子前三个名次档加分，各种活动加分给到每位参赛者', () => {
@@ -124,23 +108,23 @@ test('年终单打、双打各取最高组；各组明细仍可查询，撤下�
   assert.deepStrictEqual([updated.pointGroup, updated.total], ['3.5', 17]);
 });
 
-test('双打：一队的名次分两人平分（保留小数，保底 5 分每人 2.5），不加女生奖励；搭档交换录入顺序结果一样；比赛形式只有单打、双打（海报上没有三人团队）', () => {
+test('双打：一队的名次分两人平分（保留小数），不加女生奖励；搭档交换录入顺序结果一样；比赛形式只有单打、双打（没有三人团队）', () => {
   const d = settle(stop({ format: 'double' }, { champion: ['alice', 'fay'], runnerUp: ['bob', 'carl'], semis: [['dora', 'eve']], floor: [['gus', 'hal']] }));
   assert.deepStrictEqual(d.map((r) => [r.tier, r.key, r.teamBase, r.base, r.bonus, r.total]), [
-    ['champion', 'alice', 30, 15, 0, 15], ['champion', 'fay', 30, 15, 0, 15],
-    ['runnerUp', 'bob', 20, 10, 0, 10], ['runnerUp', 'carl', 20, 10, 0, 10],
-    ['semi', 'dora', 12, 6, 0, 6], ['semi', 'eve', 12, 6, 0, 6],
-    ['floor', 'gus', 5, 2.5, 0, 2.5], ['floor', 'hal', 5, 2.5, 0, 2.5],
-  ], '女子双打冠军也没有女生奖励；保底 5 分平分成 2.5，不取整');
+    ['champion', 'alice', 10, 5, 0, 5], ['champion', 'fay', 10, 5, 0, 5],
+    ['runnerUp', 'bob', 8, 4, 0, 4], ['runnerUp', 'carl', 8, 4, 0, 4],
+    ['semi', 'dora', 6, 3, 0, 3], ['semi', 'eve', 6, 3, 0, 3],
+    ['floor', 'gus', 2, 1, 0, 1], ['floor', 'hal', 2, 1, 0, 1],
+  ], '女子双打冠军也没有女生奖励');
   assert.deepStrictEqual(d[0].team, ['alice', 'fay']);
-  assert.strictEqual(C.pointsText(d[0]), '30 ÷ 2');
-  const m = settle(stop({ kind: 'monthly', format: 'double' }, { champion: ['alice', 'fay'], runnerUp: ['bob', 'carl'], semis: [['dora', 'eve']], floor: [] }));
-  assert.deepStrictEqual(m.map((r) => r.total), [30, 30, 20, 20, 12, 12], '月赛双打 60 / 40 / 24 平分');
+  assert.strictEqual(C.pointsText(d[0]), '10 ÷ 2');
+  const q = settle(stop({ kind: 'quarterly', format: 'double' }, { champion: ['alice', 'fay'], runnerUp: ['bob', 'carl'], semis: [], floor: [] }));
+  assert.deepStrictEqual(q.map((r) => r.total), [7, 7, 6, 6], '季度赛加分在平分之后给到每个人');
   const swapped = settle(stop({ format: 'double' }, { champion: ['fay', 'alice'], runnerUp: ['carl', 'bob'], semis: [['eve', 'dora']], floor: [['hal', 'gus']] }));
   assert.deepStrictEqual(swapped, d, '搭档顺序互换，结算结果完全一样');
   assert.strictEqual(C.teamKey(['carl', 'bob']), C.teamKey(['bob', 'carl']));
   assert.deepStrictEqual(C.FORMATS.map((x) => x.value), ['single', 'double']);
-  assert.match(C.cleanStop(stop({ kind: 'encounter', format: 'team' }, { champion: ['alice', 'bob', 'carl'], runnerUp: ['dora', 'eve', 'fay'], semis: [], floor: [] }), TODAY).error, /请选择比赛形式/);
+  assert.match(C.cleanStop(stop({ format: 'team' }, { champion: ['alice', 'bob', 'carl'], runnerUp: ['dora', 'eve', 'fay'], semis: [], floor: [] }), TODAY).error, /请选择比赛形式/);
   assert.match(C.cleanStop(stop({ format: 'double' }, { champion: ['alice'] }), TODAY).error, /请选满 2 位球员/);
 });
 
@@ -154,7 +138,7 @@ test('录入校验：只能补录已结束的日期，冠军和亚军必填，�
   assert.match(C.cleanStop(stop({}, { semis: [['carl'], ['dora'], ['gus']] }), TODAY).error, /四强最多 2 个/);
   assert.ok(!C.cleanStop(stop({ kind: 'yearly' }), TODAY).ok);
   const c = C.cleanStop(Object.assign(stop(), { note: '自由文字', bonus: 99 }), TODAY);
-  assert.deepStrictEqual(Object.keys(c.rec).sort(), ['date', 'format', 'kind', 'places', 'year']);
+  assert.deepStrictEqual(Object.keys(c.rec).sort(), ['date', 'format', 'kind', 'places', 'pointGroup', 'scoreVersion', 'year']);
   assert.strictEqual(c.rec.year, 2026);
 });
 
@@ -170,10 +154,10 @@ test('昨天那站：管理员补录发布 → 成员看到、计入 2026 单打
   assert.strictEqual(p.status, 'published'); assert.strictEqual(p.how, 'publish');
   const list = await listOf(env);
   assert.strictEqual(list.length, 1);
-  assert.deepStrictEqual(list[0].results.find((r) => r.tier === 'champion'), { tier: 'champion', ids: ['alice'], key: 'alice', base: 30, bonus: 10, bonusText: '女生夺冠奖励', total: 40 });
+  assert.deepStrictEqual(list[0].results.find((r) => r.tier === 'champion'), { tier: 'champion', ids: ['alice'], key: 'alice', base: 10, bonus: 0, bonusText: '', total: 10 });
   const row = C.board(list, 2026, 'single')[0];
-  assert.deepStrictEqual([row.key, row.total, row.rank, row.stops], ['alice', 40, 1, 1]);
-  assert.deepStrictEqual(row.sources.map((s) => [s.stopId, s.date, s.tier, s.total]), [['stop20261122w', YESTERDAY, 'champion', 40]], '每条总分能查到来源场次');
+  assert.deepStrictEqual([row.key, row.total, row.rank, row.stops], ['alice', 10, 1, 1]);
+  assert.deepStrictEqual(row.sources.map((s) => [s.stopId, s.date, s.tier, s.total]), [['stop20261122w', YESTERDAY, 'champion', 10]], '每条总分能查到来源场次');
   assert.strictEqual(C.board(list, 2026, 'double').length, 0);
   assert.strictEqual(JSON.stringify(env.coll('matches')), before, '不写比赛记录（不影响战绩和水平分）');
   assert.ok(env.coll('cup_stops').stop20261122w, '存在单独的 cup_stops');
@@ -189,7 +173,7 @@ test('重复发布不加分：同一站再发一次什么都不变；同一天�
   no(await save(env, 'stopweekly02', stop()), /这一天已经有一站周赛 · 单打的积分，请在那一站里更正/);
   const list = await listOf(env);
   assert.strictEqual(list.length, 1);
-  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 40);
+  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 10);
   const logs = Object.values(env.coll('requests')).filter((x) => x.type === 'cup');
   assert.strictEqual(logs.length, 1, '没变化的重复发布不留档');
 });
@@ -199,15 +183,15 @@ test('更正名次：更新原站结算，年度榜总分跟着变；记更正�
   ok(await save(env, 'stop20261122w', stop()));
   ok(await save(env, 'stop20261115m', stop({ date: '2026-11-15', kind: 'monthly' }, { champion: ['bob'], runnerUp: ['carl'], semis: [['alice'], ['eve']], floor: [] })));
   let list = await listOf(env);
-  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 64, '周赛冠军 40 + 月赛四强 24');
-  assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 80, '周赛亚军 20 + 月赛冠军 60');
+  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 16, '周赛冠军 10 + 月赛四强 6');
+  assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 18, '周赛亚军 8 + 月赛冠军 10');
   // 昨天那站更正：冠军其实是 Bob，Alice 是亚军
   const fix = ok(await save(env, 'stop20261122w', stop({}, { champion: ['bob'], runnerUp: ['alice'] })));
   assert.strictEqual(fix.how, 'fix');
   list = await listOf(env);
   assert.strictEqual(list.length, 2, '还是两站，没有多出一站');
-  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 44, '亚军 20 + 月赛四强 24');
-  assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 90, '周赛冠军 30（男生没有奖励）+ 月赛冠军 60');
+  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 14, '亚军 8 + 月赛四强 6');
+  assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 20, '周赛冠军 10 + 月赛冠军 10');
   const s = list.find((x) => x.id === 'stop20261122w');
   assert.strictEqual(s.fixes, 1); assert.strictEqual(s.status, 'published');
   const log = Object.values(env.coll('requests')).filter((x) => x.type === 'cup' && x.how === 'fix');
@@ -220,25 +204,26 @@ test('更正名次：更新原站结算，年度榜总分跟着变；记更正�
 
 test('更正已发布的站：原来就有的人后来被移出成员、资料也没了，照样保留（性别奖励不变），能更正其他名次；新加进来的仍须是正式成员', async () => {
   const env = setup();
-  ok(await save(env, 'stop20261122w', stop()));
+  const g35 = { pointGroup: '3.5' };
+  ok(await save(env, 'stop20261122w', stop(g35)));
   const before = (await listOf(env)).find((x) => x.id === 'stop20261122w');
   const aliceBefore = before.results.find((r) => r.key === 'alice');
-  assert.strictEqual(aliceBefore.total, 40, '女生夺冠 30 + 10');
+  assert.strictEqual(aliceBefore.total, 15, '3.5 组女生冠军 10 + 5');
   // Alice 被移出成员、资料删掉；Eve 被移出但资料还在
   env.coll('members').alice.status = 'removed';
   delete env.coll('players').p_alice;
   env.coll('members').eve.status = 'removed';
   // 更正：亚军 / 四强对调，Alice、Eve 原地保留
-  const fix = ok(await save(env, 'stop20261122w', stop({}, { runnerUp: ['carl'], semis: [['bob'], ['dora']] })));
+  const fix = ok(await save(env, 'stop20261122w', stop(g35, { runnerUp: ['carl'], semis: [['bob'], ['dora']] })));
   assert.strictEqual(fix.how, 'fix');
   const st = env.coll('cup_stops').stop20261122w;
   assert.deepStrictEqual(st.places.champion, ['alice']);
-  assert.strictEqual(st.results.find((r) => r.key === 'alice').total, 40, '没有资料也按原来的结算认女生，奖励不变');
+  assert.strictEqual(st.results.find((r) => r.key === 'alice').total, 15, '没有资料也按原来的结算认女生，奖励不变');
   assert.strictEqual(st.results.find((r) => r.key === 'carl').tier, 'runnerUp');
   assert.ok(st.results.some((r) => r.key === 'eve'));
   // 把一位已移出、原来不在这一站的人加进来：拒绝
   env.coll('members').gus.status = 'removed';
-  no(await save(env, 'stop20261122w', stop({}, { runnerUp: ['carl'], semis: [['bob'], ['dora']], floor: [['eve'], ['gus']] })), /不是正式成员/);
+  no(await save(env, 'stop20261122w', stop(g35, { runnerUp: ['carl'], semis: [['bob'], ['dora']], floor: [['eve'], ['gus']] })), /不是正式成员/);
   // 草稿不算「原来就有」：草稿里有已移出的人，保存 / 发布都拒绝
   ok(await save(env, 'stop20261101w', stop({ date: '2026-11-01' }, { champion: ['hal'], runnerUp: ['bob'], floor: [] }), false));
   env.coll('members').hal.status = 'removed';
@@ -269,27 +254,27 @@ test('手动补录的站：读到之后、写入之前被另一位管理员改�
   ok(await save(env, 'stop20261101w', stop({ date: '2026-11-01' }, { champion: ['bob'], runnerUp: ['alice'] }), false));
 });
 
-test('单双打分别累计、遭遇赛不进年终榜、按实际日期归入年度；双打搭档顺序互换仍算同一队', async () => {
+test('单双打分别累计、按实际日期归入年度；双打搭档顺序互换仍算同一队；遭遇赛单独一个榜、不进年终榜', async () => {
   const env = setup();
   ok(await save(env, 'stopsingle01', stop()));
   ok(await save(env, 'stopdouble01', stop({ format: 'double' }, { champion: ['bob', 'carl'], runnerUp: ['alice', 'fay'], semis: [], floor: [['dora', 'eve']] })));
-  ok(await save(env, 'stopdouble02', stop({ date: '2026-11-08', kind: 'monthly', format: 'double' }, { champion: ['fay', 'alice'], runnerUp: ['carl', 'bob'], semis: [], floor: [] })));
+  ok(await save(env, 'stopdouble02', stop({ date: '2026-11-08', kind: 'monthly', format: 'double' }, { champion: ['fay', 'alice'], runnerUp: ['eve', 'dora'], semis: [], floor: [] })));
   ok(await save(env, 'stopencnt001', stop({ date: '2026-11-20', kind: 'encounter' }, { floor: [] })));
   ok(await save(env, 'stopencdbl01', stop({ date: '2026-11-21', kind: 'encounter', format: 'double' }, { champion: ['alice', 'bob'], runnerUp: ['dora', 'eve'], semis: [], floor: [] })));
   ok(await save(env, 'stop2025last', stop({ date: '2025-12-30' }, { floor: [] })));
   const list = await listOf(env);
-  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 40, '单打只有周赛那一站（遭遇赛、双打、去年的都不算）');
+  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 10, '单打只有周赛那一站（遭遇赛、双打、去年的都不算）');
   const dbl = C.board(list, 2026, 'double');
-  assert.deepStrictEqual(dbl.map((r) => [r.key, r.total, r.rank]), [['alice', 40, 1], ['fay', 40, 1], ['bob', 35, 3], ['carl', 35, 3], ['dora', 2.5, 5], ['eve', 2.5, 5]],
-    '双打按个人累计两人平分的分：周赛亚军 20 ÷ 2 + 月赛冠军 60 ÷ 2 = 40；周赛冠军 30 ÷ 2 + 月赛亚军 40 ÷ 2 = 35；保底 5 ÷ 2 = 2.5');
-  assert.deepStrictEqual(dbl[0].sources.map((s) => [s.stopId, s.total, s.team.join('|')]), [['stopdouble01', 10, 'alice|fay'], ['stopdouble02', 30, 'alice|fay']], '来源场次带着这一站的搭档');
+  assert.deepStrictEqual(dbl.map((r) => [r.key, r.total, r.rank]), [['alice', 9, 1], ['fay', 9, 1], ['bob', 5, 3], ['carl', 5, 3], ['dora', 5, 3], ['eve', 5, 3]],
+    '双打按个人累计两人平分的分：亚军 8 ÷ 2 + 冠军 10 ÷ 2 = 9；冠军 10 ÷ 2 = 5；保底 2 ÷ 2 + 亚军 8 ÷ 2 = 5');
+  assert.deepStrictEqual(dbl[0].sources.map((s) => [s.stopId, s.total, s.team.join('|')]), [['stopdouble01', 4, 'alice|fay'], ['stopdouble02', 5, 'alice|fay']], '来源场次带着这一站的搭档');
   // 换了搭档也累计到同一个人
   ok(await save(env, 'stopdouble03', stop({ date: '2026-11-01', format: 'double' }, { champion: ['alice', 'dora'], runnerUp: ['bob', 'eve'], semis: [], floor: [] })));
-  assert.strictEqual(totalOf(await listOf(env), 2026, 'double', 'alice'), 55);
+  assert.strictEqual(totalOf(await listOf(env), 2026, 'double', 'alice'), 14);
   const enc = C.board(list, 2026, 'encounter');
-  assert.deepStrictEqual(enc.map((r) => [r.key, r.total]), [['alice', 60], ['bob', 48], ['dora', 30], ['carl', 16], ['eve', 14]],
-    '遭遇赛单独统计，女生夺冠也没有奖励：单打 40 / 28 / 16 / 16 + 双打平分 20 / 20 / 14 / 14');
-  assert.strictEqual(totalOf(list, 2025, 'single', 'alice'), 40, '2025-12-30 那站归入 2025 年');
+  assert.deepStrictEqual(enc.map((r) => [r.key, r.total]), [['alice', 15], ['bob', 13], ['dora', 10], ['carl', 6], ['eve', 4]],
+    '遭遇赛单独一个榜，单打、双打都记在这里，同一套分值：单打 10 / 8 / 6 / 6 + 双打平分 5 / 5 / 4 / 4');
+  assert.strictEqual(totalOf(list, 2025, 'single', 'alice'), 10, '2025-12-30 那站归入 2025 年');
   assert.deepStrictEqual(C.years(list), [2026, 2025]);
 });
 
@@ -317,7 +302,7 @@ test('撤下一站：只有管理员、原因只能从固定选项选；撤下�
   const env = setup();
   ok(await save(env, 'stop20261122w', stop()));
   ok(await save(env, 'stop20261115m', stop({ date: '2026-11-15', kind: 'monthly' }, { champion: ['bob'], runnerUp: ['carl'], semis: [['alice'], ['eve']], floor: [] })));
-  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 64);
+  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 16);
   no(await env.call('alice', 'cupRemove', { id: 'stop20261122w', reason: '录错了这一站' }), /只有管理员可以操作/);
   no(await asAdmin(env, 'cupRemove', { id: 'stop20261122w' }), /请选择原因/);
   no(await asAdmin(env, 'cupRemove', { id: 'stop20261122w', reason: '我自己写的原因' }), /固定选项/);
@@ -328,7 +313,7 @@ test('撤下一站：只有管理员、原因只能从固定选项选；撤下�
   let list = await listOf(env);
   assert.deepStrictEqual(list.map((s) => s.id), ['stop20261115m'], '成员看不到撤下的站');
   assert.deepStrictEqual((await asAdmin(env, 'cupList', {})).list.map((s) => s.id), ['stop20261115m'], '管理员列表里也没有了');
-  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 24, '年度榜去掉这一站的 40 分');
+  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 6, '年度榜去掉这一站的 10 分');
   const doc = env.coll('cup_stops').stop20261122w;
   assert.ok(doc && doc.deleted === true && doc.deleteReason === '录错了这一站' && doc.deletedBy === ADMIN, '软删除，记录保留');
   assert.strictEqual(ok(await asAdmin(env, 'cupRemove', { id: 'stop20261122w', reason: '重复录入' })).same, true, '重复撤下不重复留档');
@@ -338,7 +323,7 @@ test('撤下一站：只有管理员、原因只能从固定选项选；撤下�
   no(await save(env, 'stop20261122w', stop()), /已经撤下/, '撤下的站不能再保存回来');
   ok(await save(env, 'stop20261122b', stop({}, { champion: ['bob'], runnerUp: ['alice'] })), '撤下后同一天同类同形式可以重新补录');
   list = await listOf(env);
-  assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 90);
+  assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 20);
   // 草稿也能删
   ok(await save(env, 'stopdraft001', stop({ format: 'double' }, { champion: ['alice', 'bob'], runnerUp: ['carl', 'dora'], semis: [], floor: [] }), false));
   ok(await asAdmin(env, 'cupRemove', { id: 'stopdraft001', reason: '比赛没有打' }));
@@ -544,7 +529,7 @@ test('补录页：只从正式成员里选，预览每条记录的基础分、�
   p.people.pop(); delete p.byUid.dora;
   p.places.floor = []; pick('semis', 0, 0, 2);
   p.setKind({ currentTarget: { dataset: { v: 'monthly' } } });
-  assert.strictEqual(p.data.hasFloor, true, '现行月赛有 2 分参加保底');
+  assert.match(p.data.pointsNote, /^月赛：冠军 10 · 亚军 8 · 四强 6 · 参加保底 2/, '月赛也有 2 分参加保底');
   assert.deepStrictEqual(p.data.formats.map((f) => f.value), ['single', 'double'], '只有单打、双打');
   p.setFormat({ currentTarget: { dataset: { v: 'double' } } });
   assert.match(p.data.preview.error, /冠军/, '换成双打：每队人数变了，名次清空');
@@ -578,7 +563,7 @@ test('补录页：只从正式成员里选，预览每条记录的基础分、�
   assert.strictEqual(q.data.ok, false); assert.strictEqual(q.data.authError, '只有管理员可以补录积分');
 });
 
-test('补录页：手动补录保存草稿后不会凭空出现「来自活动」卡片；参加保底的提示和按钮不同时出现', async () => {
+test('补录页：手动补录保存草稿后不会凭空出现「来自活动」卡片；参加保底按钮一直显示', async () => {
   // setData 按小程序的路径写法（'from.stale'）更新，才能看出把 null 写成 { stale: false } 的问题
   const setPath = function (o) {
     Object.keys(o).forEach((k) => {
@@ -604,29 +589,10 @@ test('补录页：手动补录保存草稿后不会凭空出现「来自活动�
   await p.submit(false);
   assert.deepStrictEqual(plain(p.data.from), { title: '周赛', notes: [], stale: false });
 
-  // 模板：「参加保底」那一块按 showPointGroup / hasFloor 各种组合，按钮和「月赛没有参加保底分」不同时出现
+  // 模板：只有一套规则，「添加参加保底」一直显示，不再有「月赛没有参加保底分」
   const wxml = read('pkg-manage/cup-edit/cup-edit.wxml');
-  const i = wxml.indexOf('bindtap="addFloor"');
-  const block = wxml.slice(wxml.lastIndexOf('<view wx:if="{{hasFloor}}"', i), wxml.indexOf('月赛没有参加保底分', i) + 40);
-  const nodes = [...block.matchAll(/<view (wx:if|wx:elif|wx:else)(?:="\{\{([^}]*)\}\}")?[^>]*>/g)].map((m) => ({ kind: m[1], cond: m[2], idx: m.index }));
-  assert.strictEqual(nodes.length, 2, block);
-  const evalIn = (st, c) => Function('hasFloor', 'showPointGroup', 'return (' + c + ');')(st.hasFloor, st.showPointGroup);
-  for (const hasFloor of [true, false]) {
-    for (const showPointGroup of [true, false]) {
-      const st = { hasFloor, showPointGroup };
-      const shown = []; let chain = false;
-      nodes.forEach((n) => {
-        if (n.kind === 'wx:if') { chain = evalIn(st, n.cond); if (chain) shown.push(n.idx); }
-        else if (n.kind === 'wx:elif') { if (!chain && evalIn(st, n.cond)) { chain = true; shown.push(n.idx); } }
-        else if (!chain) { chain = true; shown.push(n.idx); }
-      });
-      const text = shown.map((x) => block.slice(x, block.indexOf('</view>', x)));
-      const btn = text.some((t) => /addFloor/.test(t)), none = text.some((t) => /月赛没有参加保底分/.test(t));
-      assert.ok(!(btn && none), `hasFloor=${hasFloor} showPointGroup=${showPointGroup}：不能同时出现「添加参加保底」和「月赛没有参加保底分」`);
-      assert.strictEqual(btn, hasFloor);
-      if (!hasFloor && !showPointGroup) assert.ok(none, '没有保底的旧月赛照旧提示');
-    }
-  }
+  assert.match(wxml, /<view class="ce-add"><view class="btn-line mini" hover-class="tap-on" bindtap="addFloor">/);
+  assert.ok(!/没有参加保底分|hasFloor/.test(wxml));
 });
 
 test('补录页撤下：已发布的站「撤下这一站」、草稿「删除这份草稿」；先选固定原因再确认，取消任何一步都不调用云函数', async () => {
@@ -672,7 +638,7 @@ test('公开展示授权：普通成员的 cupList 里没同意的人换成匿�
   assert.strictEqual(single.results[0].key, token);
   assert.ok(dbl.results.some((r) => r.key === token) && dbl.places.runnerUp.indexOf(token) >= 0, '同一次返回里两站的编号一致');
   assert.notStrictEqual((await listOf(env, 'bob'))[0].places.champion[0], token, '每次调用换一个编号，没法拿来对人');
-  assert.strictEqual(C.board(forBob, 2026, 'single')[0].total, 40, '名次和分数不变');
+  assert.strictEqual(C.board(forBob, 2026, 'single')[0].total, 10, '名次和分数不变');
   assert.deepStrictEqual((await listOf(env, 'alice')).find((x) => x.id === 'stop20261122w').places.champion, ['alice'], '自己看自己照常');
   assert.deepStrictEqual((await asAdmin(env, 'cupList', {})).list.find((x) => x.id === 'stop20261122w').places.champion, ['alice'], '管理员核对、更正要用真实 ID');
 
@@ -690,19 +656,19 @@ test('公开展示授权：普通成员的 cupList 里没同意的人换成匿�
   };
   const row = (r) => [r.rank, r.people.map((x) => x.name).join(' / '), r.total];
   const c = await board('bob', forBob);
-  assert.deepStrictEqual(c.data.rows.map(row), [[1, '球友', 40], [2, 'Bob', 20], [3, 'Carl', 12], [3, 'Dora', 12], [5, 'Eve', 5], [5, 'Fay', 5]], '年度榜：没授权的显示「球友」，不从榜上去掉');
+  assert.deepStrictEqual(c.data.rows.map(row), [[1, '球友', 10], [2, 'Bob', 8], [3, 'Carl', 6], [3, 'Dora', 6], [5, 'Eve', 2], [5, 'Fay', 2]], '年度榜：没授权的显示「球友」，不从榜上去掉');
   assert.deepStrictEqual(plain(c.data.rows[0].people[0]), { key: token, uid: '', name: '球友', gender: '' }, '不带用户 ID（不显示照片）、不显示性别');
   assert.strictEqual(c.data.meHidden, false);
   assert.deepStrictEqual(c.data.stops[0].lines.map((l) => l.names), ['球友', 'Bob', 'Carl', 'Dora', 'Eve', 'Fay'], '各站明细');
-  assert.strictEqual(c.data.stops[0].lines[0].points, '30 + 10');
+  assert.strictEqual(c.data.stops[0].lines[0].points, '10');
   c.setWhich({ currentTarget: { dataset: { v: 'double' } } });
-  assert.deepStrictEqual(c.data.rows.map(row), [[1, 'Bob', 15], [1, 'Carl', 15], [3, 'Fay', 10], [3, '球友', 10]]);
+  assert.deepStrictEqual(c.data.rows.map(row), [[1, 'Bob', 5], [1, 'Carl', 5], [3, 'Fay', 4], [3, '球友', 4]]);
   assert.strictEqual(c.data.rows[2].sources[0].partner, '球友', '搭档明细也显示「球友」');
   assert.deepStrictEqual(c.data.stops[0].lines.map((l) => l.names), ['Bob（和 Carl 一队）', 'Carl（和 Bob 一队）', '球友（和 Fay 一队）', 'Fay（和 球友 一队）']);
   c.setWhich({ currentTarget: { dataset: { v: 'single' } } });
   c.toggleRow({ currentTarget: { dataset: { key: 'bob' } } });
   assert.strictEqual(c.data.open, 'bob');
-  assert.deepStrictEqual(plain(c.data.rows[1].sources.map((s) => [s.stopId, s.kind, s.tier, s.total])), [['stop20261122w', '周赛', '亚军', 20]]);
+  assert.deepStrictEqual(plain(c.data.rows[1].sources.map((s) => [s.stopId, s.kind, s.tier, s.total])), [['stop20261122w', '周赛', '亚军', 8]]);
   // 管理员的列表是真实 ID，组件照样按资料显示「球友」
   const ca = await board('carl', (await asAdmin(env, 'cupList', {})).list);
   assert.strictEqual(ca.data.rows[0].people[0].name, '球友');
@@ -743,29 +709,29 @@ const minePages = (env, me, list) => {
   return { deps, wx, nav };
 };
 
-test('我的积分（C.mine / myYears / latestOf）：按用户 ID 认自己；单打、双打分开，遭遇赛单独；按比赛日期归年度；草稿不算', () => {
+test('我的积分（C.mine / myYears / latestOf）：按用户 ID 认自己；单打、双打分开；按比赛日期归年度；草稿不算', () => {
   const st = (id, date, kind, format, champion, runnerUp, status) => {
     const c = C.cleanStop({ date, kind, format, places: { champion, runnerUp, semis: [], floor: [] } }, TODAY);
     assert.ok(c.ok, c.error);
     return Object.assign({ id, status: status || 'published' }, c.rec, { results: C.results(c.rec, (u) => g[u] || '') });
   };
   const list = [
-    st('s1', '2026-11-22', 'weekly', 'single', ['alice'], ['bob']),             // Alice 单打冠军 30 + 10
-    st('s2', '2026-11-15', 'monthly', 'double', ['alice', 'fay'], ['bob', 'carl']), // 双打冠军 60 ÷ 2 = 30
-    st('s3', '2026-11-08', 'encounter', 'single', ['bob'], ['alice']),          // 遭遇赛亚军 28：单独统计
+    st('s1', '2026-11-22', 'weekly', 'single', ['alice'], ['bob']),             // Alice 单打冠军 10
+    st('s2', '2026-11-15', 'monthly', 'double', ['alice', 'fay'], ['bob', 'carl']), // 双打冠军 10 ÷ 2 = 5
+    st('s3', '2026-11-08', 'quarterly', 'single', ['bob'], ['alice']),          // 季度赛亚军 8 + 2
     st('s4', '2025-12-30', 'weekly', 'single', ['bob'], ['alice']),             // 跨年：算 2025
     st('s5', '2026-11-23', 'weekly', 'double', ['alice', 'bob'], ['carl', 'dora'], 'draft'), // 草稿不算
   ];
   const m = C.mine(list, 'alice', 2026);
-  assert.deepStrictEqual([m.single.total, m.single.stops, m.single.champions], [40, 1, 1]);
-  assert.deepStrictEqual([m.double.total, m.double.stops], [30, 1], '双打按个人：一队名次分的一半');
-  assert.deepStrictEqual([m.encounter.total, m.encounter.stops], [28, 1], '遭遇赛单独，不进单打年终榜');
+  assert.deepStrictEqual([m.single.total, m.single.stops, m.single.champions], [20, 2, 1]);
+  assert.deepStrictEqual([m.double.total, m.double.stops], [5, 1], '双打按个人：一队名次分的一半');
+  assert.deepStrictEqual(Object.keys(m), ['single', 'double', 'encounter']);
   assert.deepStrictEqual(m.double.sources[0].team, ['alice', 'fay']);
-  assert.deepStrictEqual([C.mine(list, 'alice', 2025).single.total, C.mine(list, 'alice', 2025).single.stops], [20, 1], '2025-12-30 那站归 2025 年');
+  assert.deepStrictEqual([C.mine(list, 'alice', 2025).single.total, C.mine(list, 'alice', 2025).single.stops], [8, 1], '2025-12-30 那站归 2025 年');
   assert.deepStrictEqual(C.myYears(list, 'alice'), [2026, 2025]);
   assert.deepStrictEqual(C.myYears(list, 'gus'), []);
   const l = C.latestOf(list, 'alice');
-  assert.deepStrictEqual([l.stopId, l.date, l.tier, l.total, l.board], ['s1', '2026-11-22', 'champion', 40, 'single'], '最近一站不算草稿');
+  assert.deepStrictEqual([l.stopId, l.date, l.tier, l.total, l.board], ['s1', '2026-11-22', 'champion', 10, 'single'], '最近一站不算草稿');
   assert.strictEqual(C.latestOf(list, 'gus'), null);
   assert.strictEqual(C.mine(list, 'gus', 2026).single.total, 0);
   // 和年度榜同一套累计
@@ -774,7 +740,7 @@ test('我的积分（C.mine / myYears / latestOf）：按用户 ID 认自己；�
 
 test('我的积分：没开公开展示也能看到自己的总分和明细；双打搭档没授权显示「球友」；管理员更正、撤下后刷新看到新结果', async () => {
   const env = setup();
-  ok(await save(env, 'stop20261122w', stop()));                       // Alice 单打冠军 40
+  ok(await save(env, 'stop20261122w', stop({ pointGroup: '3.5' })));     // Alice 3.5 组单打冠军 10 + 5
   ok(await save(env, 'stopdouble01', stop({ format: 'double', date: '2026-11-15' }, { champion: ['alice', 'fay'], runnerUp: ['bob', 'carl'], semis: [], floor: [] })));
   ok(await save(env, 'stop20251230', stop({ date: '2025-12-30' }, { champion: ['bob'], runnerUp: ['alice'] })));
   env.coll('players').p_alice.shown = false; // Alice 自己没开公开展示
@@ -785,14 +751,14 @@ test('我的积分：没开公开展示也能看到自己的总分和明细；�
   const d = l0.find((x) => x.id === 'stopdouble01');
   assert.ok(d.results.some((r) => r.key === 'alice'), '自己照常');
   assert.ok(!JSON.stringify(l0).includes('"fay"'), '没授权的搭档拿不到用户 ID');
-  assert.deepStrictEqual([C.mine(l0, 'alice', 2026).single.total, C.mine(l0, 'alice', 2026).double.total, C.mine(l0, 'alice', 2025).single.total], [40, 15, 20]);
+  assert.deepStrictEqual([C.mine(l0, 'alice', 2026).single.total, C.mine(l0, 'alice', 2026).double.total, C.mine(l0, 'alice', 2025).single.total], [15, 5, 8]);
 
   // 「我的」页卡片
   let cur = l0;
   const { deps, wx, nav } = minePages(env, 'alice', () => cur);
   const me = loadPage('pages/me/me.js', Object.assign({ '../../utils/growth': require('../utils/growth') }, deps), wx);
   await me.loadCup();
-  assert.deepStrictEqual(plain(me.data.cup), { year: 2026, any: true, single: '40', double: '15', encounter: '', last: { date: '11-22', kind: '周赛', format: '单打', tier: '冠军', total: '40', which: 'single', year: 2026 } });
+  assert.deepStrictEqual(plain(me.data.cup), { year: 2026, any: true, single: '15', double: '5', encounter: '', last: { date: '11-22', kind: '周赛 · 3.5 组', format: '单打', tier: '冠军', total: '15', which: 'single', year: 2026 } });
   me.openCup();
   assert.strictEqual(nav.pop(), '/pkg-manage/cup-mine/cup-mine?year=2026&which=single');
 
@@ -801,26 +767,25 @@ test('我的积分：没开公开展示也能看到自己的总分和明细；�
   page.onLoad({ year: '2026', which: 'single' });
   await new Promise((r) => setTimeout(r, 0)); await page.load();
   assert.deepStrictEqual(plain(page.data.years), [2026, 2025]);
-  assert.deepStrictEqual(plain(page.data.sum), { total: '40', stops: 1, champions: 1 });
-  assert.deepStrictEqual(plain(page.data.items.map((x) => [x.date, x.kind, x.tier, x.base, x.bonus, x.bonusText, x.total])), [['11-22', '周赛', '冠军', '30', '10', '女生夺冠奖励', '40']]);
+  assert.deepStrictEqual(plain(page.data.sum), { total: '15', stops: 1, champions: 1 });
+  assert.deepStrictEqual(plain(page.data.items.map((x) => [x.date, x.kind, x.tier, x.base, x.bonus, x.bonusText, x.total])), [['11-22', '周赛 · 3.5 组', '冠军', '10', '5', '3.5 组女生名次奖励 +5', '15']]);
   assert.strictEqual(page.data.meHidden, true, '自己没开：提示积分榜上显示「球友」');
   page.setWhich({ currentTarget: { dataset: { v: 'double' } } });
-  assert.deepStrictEqual(plain(page.data.items.map((x) => [x.date, x.tier, x.partner, x.base, x.split, x.total])), [['11-15', '冠军', '球友', '15', '一队 30 分，两人平分', '15']], '搭档没授权：「球友」');
+  assert.deepStrictEqual(plain(page.data.items.map((x) => [x.date, x.tier, x.partner, x.base, x.split, x.total])), [['11-15', '冠军', '球友', '5', '一队 10 分，两人平分', '5']], '搭档没授权：「球友」');
   page.setYear({ currentTarget: { dataset: { v: 2025 } } });
   page.setWhich({ currentTarget: { dataset: { v: 'single' } } });
-  assert.deepStrictEqual(plain([page.data.sum.total, page.data.items[0].date, page.data.items[0].tier]), ['20', '12-30', '亚军'], '跨年：2025-12-30 在 2025 年');
-  page.setWhich({ currentTarget: { dataset: { v: 'encounter' } } });
-  assert.deepStrictEqual([page.data.sum.total, page.data.items.length], ['0', 0]);
+  assert.deepStrictEqual(plain([page.data.sum.total, page.data.items[0].date, page.data.items[0].tier]), ['8', '12-30', '亚军'], '跨年：2025-12-30 在 2025 年');
+  assert.deepStrictEqual(plain(page.data.tabs.map((t) => t.value)), ['single', 'double', 'encounter'], '遭遇赛单独一栏');
 
-  // 管理员更正：Alice 从冠军改成亚军 → 刷新后单打 20
-  ok(await save(env, 'stop20261122w', stop({}, { champion: ['bob'], runnerUp: ['alice'] })));
+  // 管理员更正：Alice 从冠军改成亚军 → 刷新后单打 8 + 3
+  ok(await save(env, 'stop20261122w', stop({ pointGroup: '3.5' }, { champion: ['bob'], runnerUp: ['alice'] })));
   cur = await forAlice();
   await me.loadCup();
-  assert.deepStrictEqual([me.data.cup.single, me.data.cup.last.tier, me.data.cup.last.total], ['20', '亚军', '20']);
+  assert.deepStrictEqual([me.data.cup.single, me.data.cup.last.tier, me.data.cup.last.total], ['11', '亚军', '11']);
   page.setYear({ currentTarget: { dataset: { v: 2026 } } });
   page.setWhich({ currentTarget: { dataset: { v: 'single' } } });
   page.onPullDownRefresh(); await new Promise((r) => setTimeout(r, 0)); await page.load();
-  assert.deepStrictEqual(plain([page.data.sum.total, page.data.items[0].tier]), ['20', '亚军']);
+  assert.deepStrictEqual(plain([page.data.sum.total, page.data.items[0].tier]), ['11', '亚军']);
   // 管理员撤下双打那站 → 双打 0；再撤下单打 → 今年暂无积分，最近一站是去年那站（写全日期）
   ok(await asAdmin(env, 'cupRemove', { id: 'stopdouble01', reason: '录错了这一站' }));
   ok(await asAdmin(env, 'cupRemove', { id: 'stop20261122w', reason: '录错了这一站' }));
@@ -882,7 +847,7 @@ const settleDraw = (env, id, fresh, o) => asAdmin(env, 'cupSave', Object.assign(
 const stopsOf = (env, id) => Object.values(env.coll('cup_stops')).filter((x) => x.drawId === id);
 const uidsOf = (names) => names.map((n) => n.toLowerCase());
 
-test('积分活动：创建时默认不计；周赛、月赛、遭遇赛都可以循环＋淘汰或单淘汰（签数不限），只有分组循环不行；只有管理员能建；普通活动编辑不接受积分设置', async () => {
+test('积分活动：创建时默认不计；各类别都可以循环＋淘汰或单淘汰（签数不限），只有分组循环不行；只有管理员能建；普通活动编辑不接受积分设置', async () => {
   const env = setup();
   const mk = (draw) => asAdmin(env, 'createDraw', { draw: Object.assign({ title: '周末内部赛', mode: 'bracket', size: 8, date: YESTERDAY }, draw) });
   const plainId = ok(await mk({})).id;
@@ -892,7 +857,8 @@ test('积分活动：创建时默认不计；周赛、月赛、遭遇赛都可�
   ok(await mk({ cup: { kind: 'monthly' }, type: 'double' }));
   const quarterId = ok(await mk({ size: 16, cup: { kind: 'quarterly', pointGroup: '3.5', scoreVersion: C.SCORE_VERSION } })).id;
   assert.deepStrictEqual(E.publicDraw(env.coll('draws')[quarterId]).cup, { kind: 'quarterly', pointGroup: '3.5', scoreVersion: C.SCORE_VERSION });
-  no(await mk({ cup: { kind: 'encounter', scoreVersion: C.SCORE_VERSION } }), /请选择当前的积分类别/);
+  const encId = ok(await mk({ cup: { kind: 'encounter', scoreVersion: C.SCORE_VERSION } })).id;
+  assert.deepStrictEqual(env.coll('draws')[encId].cup, { kind: 'encounter', pointGroup: 'open', scoreVersion: C.SCORE_VERSION });
   // 周赛（2026-11-24 用户要求放开）：单淘汰不限 8 签，也可以循环＋淘汰；只有分组循环（没有最后一轮）不行
   ok(await mk({ cup: { kind: 'weekly' }, size: 16 }));
   ok(await mk({ cup: { kind: 'weekly' }, size: 12 }));
@@ -903,9 +869,8 @@ test('积分活动：创建时默认不计；周赛、月赛、遭遇赛都可�
   ok(await mk({ cup: { kind: 'monthly' }, size: 16 }));
   ok(await mk({ cup: { kind: 'monthly' }, size: 4 }));
   ok(await mk({ cup: { kind: 'monthly' }, mode: 'groups_ko', groupCount: 2, advance: 2 }));
-  no(await mk({ cup: { kind: 'encounter' }, mode: 'groups', groupCount: 2 }), /最后一轮/);
+  no(await mk({ cup: { kind: 'encounter' }, mode: 'groups', groupCount: 2 }), /遭遇赛要有最后一轮/);
   ok(await mk({ cup: { kind: 'encounter' }, mode: 'groups_ko', groupCount: 2, advance: 2 }));
-  ok(await mk({ cup: { kind: 'encounter' }, size: 16 }));
   no(await mk({ cup: { kind: 'team' } }), /请选择有效积分类别/);
   no(await mk({ cup: 'weekly' }), /请选择有效积分类别/);
   ok(await mk({ cup: false })); ok(await mk({ cup: null }));
@@ -915,10 +880,10 @@ test('积分活动：创建时默认不计；周赛、月赛、遭遇赛都可�
   ok(await asAdmin(env, 'updateDrawInfo', { drawId: wid, info: { title: '改个名字', date: YESTERDAY, cup: null } }));
   assert.ok(!('cup' in env.coll('draws')[plainId]));
   assert.deepStrictEqual(env.coll('draws')[wid].cup, { kind: 'weekly', pointGroup: 'open', scoreVersion: C.SCORE_VERSION });
-  // 下发：只认三种类别；标签文字
+  // 下发：只认现有类别；标签文字
   assert.strictEqual(E.publicDraw({ cup: { kind: 'x' } }).cup, undefined);
   assert.strictEqual(E.publicDraw({}).cup, undefined);
-  assert.deepStrictEqual(E.publicDraw({ cup: { kind: 'weekly', extra: 1 } }).cup, { kind: 'weekly' });
+  assert.deepStrictEqual(E.publicDraw({ cup: { kind: 'weekly', extra: 1 } }).cup, { kind: 'weekly', pointGroup: 'open', scoreVersion: C.SCORE_VERSION }, '旧活动按不分组、现行规则下发');
   assert.strictEqual(C.drawCupText({}), '');
   assert.strictEqual(C.drawCupText({ cup: { kind: 'monthly' } }), 'LULU 积分 · 月赛');
   // 普通 / 旧活动：不能结算积分
@@ -944,15 +909,16 @@ test('管理员可从活动详情更正积分类别，保留报名、对阵、�
   assert.strictEqual(JSON.stringify(env.coll('draws').editCup.lines), lines);
   assert.strictEqual(ok(await asAdmin(env, 'updateDrawCupKind', change)).same, true);
   no(await asAdmin(env, 'updateDrawCupKind', Object.assign({}, change, { kind: 'quarterly' })), /刷新后再修改/);
-  no(await asAdmin(env, 'updateDrawCupKind', { drawId: 'editCup', fromKind: 'monthly', kind: 'encounter' }), /有效积分类别/);
+  no(await asAdmin(env, 'updateDrawCupKind', { drawId: 'editCup', fromKind: 'monthly', kind: 'team' }), /有效积分类别/);
   const audits = Object.values(env.coll('requests')).filter((r) => r.type === 'editCupKind');
   assert.deepStrictEqual(audits.map((r) => [r.before, r.after]), [['weekly', 'monthly']]);
 
+  // 旧积分活动（没有 scoreVersion）改类别：一起补上现行规则版本、按不分组
   cupDraw(env, 'legacyEdit');
-  ok(await asAdmin(env, 'updateDrawCupKind', { drawId: 'legacyEdit', fromKind: 'weekly', kind: 'encounter' }));
-  assert.deepStrictEqual(env.coll('draws').legacyEdit.cup, { kind: 'encounter' });
+  ok(await asAdmin(env, 'updateDrawCupKind', { drawId: 'legacyEdit', fromKind: 'weekly', kind: 'quarterly' }));
+  assert.deepStrictEqual(env.coll('draws').legacyEdit.cup, { kind: 'quarterly', pointGroup: 'open', scoreVersion: C.SCORE_VERSION });
   env.coll('draws').legacyEdit.size = 16;
-  ok(await asAdmin(env, 'updateDrawCupKind', { drawId: 'legacyEdit', fromKind: 'encounter', kind: 'weekly' }), '16 签单淘汰也能改成周赛');
+  ok(await asAdmin(env, 'updateDrawCupKind', { drawId: 'legacyEdit', fromKind: 'quarterly', kind: 'weekly' }), '16 签单淘汰也能改成周赛');
   assert.deepStrictEqual([env.coll('draws').legacyEdit.mode, env.coll('draws').legacyEdit.size], ['bracket', 16], '更正类别不改活动形式');
   env.coll('draws').legacyEdit.mode = 'groups';
   no(await asAdmin(env, 'updateDrawCupKind', { drawId: 'legacyEdit', fromKind: 'weekly', kind: 'monthly' }), /月赛要有最后一轮/);
@@ -994,7 +960,6 @@ test('积分活动「循环＋淘汰」：周赛、月赛各打一场，小组�
     assert.deepStrictEqual(f.places.runnerUp, uidsOf([fin.a.win ? fin.b.name : fin.a.name]));
     assert.deepStrictEqual(f.places.semis.map((x) => x[0]).sort(), uidsOf(semis).sort());
     const outInGroups = NAMES.filter((n) => !tops.flat().includes(n));
-    assert.ok(C.hasFloor(kind, 'open', C.SCORE_VERSION), '现行规则周赛、月赛都有参加保底');
     assert.deepStrictEqual(f.places.floor.map((x) => x[0]).sort(), uidsOf(outInGroups).sort(), '小组没出线、实际打过球的 4 位带入参加保底');
     // 管理员核对后发布：分值照现行规则
     ok(await settleDraw(env, id, f));
@@ -1204,7 +1169,7 @@ test('积分活动：双打两人平分进双打榜、单打榜不受影响；�
   const f = await fromDrawOf(env, 'dw3');
   assert.deepStrictEqual([f.fresh.format, f.fresh.kind, f.fresh.places.champion, f.fresh.places.floor], ['double', 'monthly', ['alice', 'bob'], []], '4 支队全进四强，没有其余参加保底');
   ok(await settleDraw(env, 'dw3', f.fresh));
-  ok(await save(env, 'cExternal01', stop({ date: '2026-11-20' }, { semis: [], floor: [] }))); // 外部平台：补录一站（Alice 单打冠军 40、Bob 亚军 20）
+  ok(await save(env, 'cExternal01', stop({ date: '2026-11-20' }, { semis: [], floor: [] }))); // 外部平台：补录一站（Alice 单打冠军 10、Bob 亚军 8）
   // 普通活动打完也不会有积分
   cupDraw(env, 'dw4');
   delete env.coll('draws').dw4.cup;
@@ -1212,11 +1177,11 @@ test('积分活动：双打两人平分进双打榜、单打榜不受影响；�
   const list = await listOf(env);
   assert.strictEqual(list.length, 2);
   assert.deepStrictEqual([totalOf(list, 2026, 'double', 'alice'), totalOf(list, 2026, 'double', 'bob')], [5, 5], '现行规则月赛双打冠军 10 两人平分');
-  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 40, '单打榜只有补录的那一站');
-  assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 20, '补录那站的亚军；双打的分不进单打榜');
+  assert.strictEqual(totalOf(list, 2026, 'single', 'alice'), 10, '单打榜只有补录的那一站');
+  assert.strictEqual(totalOf(list, 2026, 'single', 'bob'), 8, '补录那站的亚军；双打的分不进单打榜');
   f.fresh.places.runnerUp.concat(...f.fresh.places.semis).forEach((u) => assert.strictEqual(totalOf(list, 2026, 'single', u), 0, '双打的名次不进单打榜'));
   const m = C.mine(list, 'alice', 2026);
-  assert.deepStrictEqual([m.single.total, m.double.total], [40, 5]);
+  assert.deepStrictEqual([m.single.total, m.double.total], [10, 5]);
 });
 
 test('积分活动页面：创建页默认不计、开启 / 换类别不改已选的活动形式（推不出名次只提示）、不匹配不能创建；详情页只给管理员结算入口；结算页按活动预填、类别锁定、发布用云端编号', async () => {
@@ -1252,7 +1217,8 @@ test('积分活动页面：创建页默认不计、开启 / 换类别不改已�
   pg.changed({ mode: 'bracket', size: 12 });
   pg.setCupKind(tap('monthly')); pg.setCupKind(tap('weekly'));
   assert.deepStrictEqual([form(), pg.data.cupErr], [['bracket', 12, 3, 1], ''], '周赛单淘汰 12 签');
-  pg.setCupKind(tap('encounter'));
+  assert.deepStrictEqual(dn.data.cupKinds.map((k) => k.value), ['weekly', 'monthly', 'quarterly', 'halfYear', 'yearFinal', 'encounter'], '遭遇赛可选');
+  pg.setCupKind(tap('yearFinal'));
   assert.deepStrictEqual([pg.data.cupErr, pg.data.size], ['', 12]);
   pg.setCup(tap('0'));
   assert.deepStrictEqual([pg.data.cupOn, pg.data.cupErr, form()], [false, '', ['bracket', 12, 3, 1]]);
@@ -1370,7 +1336,7 @@ test('旧周赛活动第一次结算按现行规则（不分组）算分，不�
   const bases = (tier) => r.stop.results.filter((x) => x.tier === tier).map((x) => x.base);
   assert.deepStrictEqual([bases('champion'), bases('runnerUp'), bases('semi'), bases('floor')], [[10], [8], [6, 6], [2, 2, 2, 2]]);
   assert.deepStrictEqual(env.coll('draws').legacyV2.cup, { kind: 'weekly' }, '数据库里的活动 cup 不被改动');
-  // 首次结算后再次打开 / 旧月赛草稿转发布，仍保持现行规则（不会退回旧规则）
+  // 首次结算后再次打开 / 旧月赛草稿转发布，仍保持现行规则
   const fd2 = await fromDrawOf(env, 'legacyV2');
   assert.deepStrictEqual([fd2.fresh.scoreVersion, fd2.fresh.pointGroup], [C.SCORE_VERSION, 'open']);
   cupDraw(env, 'legacyMonthDraft', { kind: 'monthly' });
@@ -1383,44 +1349,20 @@ test('旧周赛活动第一次结算按现行规则（不分组）算分，不�
   assert.deepStrictEqual(pub.stop.results.filter((x) => x.tier === 'floor').map((x) => x.base), [2, 2, 2, 2]);
 });
 
-test('旧周赛活动已有旧规则的结算记录时，预填和更正仍沿用旧规则', async () => {
-  const crypto = require('crypto');
-  const drawKey = (id) => 'd' + crypto.createHash('md5').update('draw:' + id).digest('hex').slice(0, 24);
-  const env = setup();
-  cupDraw(env, 'legacyOld');
-  await playAll(env, 'legacyOld');
-  const key = drawKey('legacyOld');
-  const oldPlaces = { champion: ['alice'], runnerUp: ['hal'], semis: [['carl'], ['dora']], floor: [['eve'], ['fay']] };
-  const oldRec = { date: YESTERDAY, year: 2026, kind: 'weekly', format: 'single', places: oldPlaces };
-  env.put('cup_stops', Object.assign({ _id: key, drawId: 'legacyOld', status: 'published', fixes: 0 }, oldRec, {
-    results: C.results(oldRec, (u) => g[u] || ''),
-  }));
-  const fd = await fromDrawOf(env, 'legacyOld');
-  assert.strictEqual(fd.fresh.scoreVersion, undefined, '已有旧规则结算记录：fresh 不升级为现行版本');
-  assert.strictEqual(fd.fresh.pointGroup, undefined);
-  assert.strictEqual(fd.stop.id, key);
-  const r = ok(await settleDraw(env, 'legacyOld', fd.fresh));
-  assert.strictEqual(r.how, 'fix');
-  assert.strictEqual(r.stop.scoreVersion, 0);
-  assert.strictEqual(r.stop.results.find((x) => x.tier === 'champion').base, 30, '更正发布后仍按旧规则算（冠军基础分 30）');
-  assert.strictEqual(r.stop.results.find((x) => x.tier === 'champion').total, 40, '旧规则周赛女生夺冠 30 + 10');
-  assert.strictEqual(r.stop.results.find((x) => x.tier === 'runnerUp').base, 20);
-  assert.deepStrictEqual(env.coll('draws').legacyOld.cup, { kind: 'weekly' });
-});
-
-test('旧遭遇赛活动第一次结算仍按旧规则', async () => {
+test('遭遇赛活动按同一套规则结算（旧活动没有 scoreVersion 也一样），不另加分', async () => {
   const env = setup();
   cupDraw(env, 'legacyEnc', { kind: 'encounter' });
+  assert.strictEqual(C.drawCupText(env.coll('draws').legacyEnc), 'LULU 积分 · 遭遇赛');
   await playAll(env, 'legacyEnc');
   const fd = await fromDrawOf(env, 'legacyEnc');
-  assert.strictEqual(fd.fresh.scoreVersion, undefined);
-  assert.strictEqual(fd.fresh.pointGroup, undefined);
+  assert.deepStrictEqual([fd.fresh.kind, fd.fresh.pointGroup, fd.fresh.scoreVersion], ['encounter', 'open', C.SCORE_VERSION]);
   const r = ok(await settleDraw(env, 'legacyEnc', fd.fresh));
-  assert.strictEqual(r.stop.scoreVersion, 0);
+  assert.deepStrictEqual([r.stop.kind, r.stop.scoreVersion], ['encounter', C.SCORE_VERSION]);
   const bases = (tier) => r.stop.results.filter((x) => x.tier === tier).map((x) => x.base);
-  assert.deepStrictEqual([bases('champion'), bases('runnerUp'), bases('semi'), bases('floor')], [[40], [28], [16, 16], [6, 6, 6, 6]]);
-  assert.strictEqual(r.stop.results.find((x) => x.tier === 'champion').bonus, 0, '遭遇赛无女生夺冠奖励');
-  assert.deepStrictEqual(env.coll('draws').legacyEnc.cup, { kind: 'encounter' });
+  assert.deepStrictEqual([bases('champion'), bases('runnerUp'), bases('semi'), bases('floor')], [[10], [8], [6, 6], [2, 2, 2, 2]]);
+  assert.ok(r.stop.results.every((x) => x.bonus === 0), '不分组的遭遇赛没有加分');
+  const list = await listOf(env);
+  assert.deepStrictEqual([totalOf(list, 2026, 'encounter', 'alice'), totalOf(list, 2026, 'single', 'alice')], [10, 0], '进遭遇赛榜，不进单打年终榜');
 });
 
 test('已手动补录识别：同一年不同日期且已发布、冠亚军均一致也算已补录；仅冠军一致、草稿或不同年不算；撤下后恢复提示', async () => {

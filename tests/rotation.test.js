@@ -59,7 +59,7 @@ test('排法：第 1 轮 A＋B 对 C＋D，第 2 轮 A＋C 对 B＋D，第 3 轮
   assert.strictEqual(E.cfgOf(d).type, 'double');
   assert.strictEqual(E.hasKo(d) || E.hasGroups(d), false);
   assert.strictEqual(E.categoryOf(Object.assign({ category: 'mixed' }, d)), '', '没有混双');
-  assert.ok(C.drawCupError(d, 'weekly') && C.drawCupError(d, 'monthly') && C.drawCupError(d, 'encounter'), '不计 LULU 积分');
+  assert.ok(C.drawCupError(d, 'weekly') && C.drawCupError(d, 'monthly') && C.drawCupError(d, 'yearFinal'), '不计 LULU 积分');
   assert.deepStrictEqual(E.scheduleOf(Object.assign({ status: 'drawn', entrants: ['A', 'B', 'C'] }, d), []), [], '不是 4 人没有场次');
 });
 
@@ -69,8 +69,8 @@ test('创建和报名：只有管理员能建；固定双打 4 人、不能直�
   const id = await newRotation(env, { type: 'single', size: 16, limit: 8, groupCount: 3, category: 'mixed' });
   const d = env.coll('draws')[id];
   assert.deepStrictEqual([d.mode, d.type, d.size, d.status, 'limit' in d, 'groupCount' in d, 'category' in d], ['rotation', 'double', 4, 'signup', false, false, false]);
-  no(await asAdmin(env, 'createDraw', { draw: { title: '直接选人', mode: 'rotation', entrants: ['Alice', 'Bob', 'Carl', 'Dora'], uidOf: uidMap(['Alice', 'Bob', 'Carl', 'Dora']) } }), /先开放报名/);
-  no(await asAdmin(env, 'createDraw', { draw: { title: '计积分', mode: 'rotation', cup: { kind: 'encounter' } } }), /最后一轮/);
+  no(await asAdmin(env, 'createDraw', { draw: { title: '直接选人', mode: 'rotation', entrants: ['Alice', 'Bob', 'Carl', 'Dora'], uidOf: uidMap(['Alice', 'Bob', 'Carl', 'Dora']) } }), /先公开报名/);
+  no(await asAdmin(env, 'createDraw', { draw: { title: '计积分', mode: 'rotation', cup: { kind: 'yearFinal' } } }), /最后一轮/);
   no(await env.call('alice', 'signUp', { drawId: id, partnerId: 'bob' }), /单独报名/);
   await signAll(env, id, NAMES);
   const su = () => Object.values(env.coll('signups')).filter((s) => s.drawId === id);
@@ -100,9 +100,9 @@ test('生成对阵：少于 4 人、重名、没有成员账号的都不能生�
   assert.deepStrictEqual(d.uidOf, { Alice: 'alice', Bob: 'bob', Carl: 'carl', Dora: 'dora' });
   const s = schOf(env, id);
   assert.deepStrictEqual(s.map((x) => [x.key, x.stage, x.a, x.b, x.ready]), [
-    ['t0', '四人轮换双打 · 第 1 轮', 'Alice / Bob', 'Carl / Dora', true],
-    ['t1', '四人轮换双打 · 第 2 轮', 'Alice / Carl', 'Bob / Dora', true],
-    ['t2', '四人轮换双打 · 第 3 轮', 'Alice / Dora', 'Bob / Carl', true],
+    ['t0', '四人轮转双打 · 第 1 轮', 'Alice / Bob', 'Carl / Dora', true],
+    ['t1', '四人轮转双打 · 第 2 轮', 'Alice / Carl', 'Bob / Dora', true],
+    ['t2', '四人轮转双打 · 第 3 轮', 'Alice / Dora', 'Bob / Carl', true],
   ]);
   no(await env.call('alice', 'cancelSignup', { drawId: id }), /对阵表已经生成/);
   ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: 't0', sets: [{ a: 4, b: 2 }] }));
@@ -158,7 +158,7 @@ test('退赛：发起人登记后，已打的轮次保留，没打的轮次判 T
   assert.deepStrictEqual(s.map((x) => [x.key, x.done, x.outcome, x.winner]), [['t0', true, 'normal', 'a'], ['t1', true, 'walkover', 'a'], ['t2', true, 'walkover', 'b']], 'Dora 第 2 轮在 B 方、第 3 轮在 A 方：都判 Dora 这一方负');
   const WV = require('../utils/withdraw-view');
   const v = WV.withdrawView(E.publicDraw(Object.assign({ _id: id }, env.coll('draws')[id])), s, () => false);
-  assert.deepStrictEqual([v.entrants[0].entrant, v.entrants[0].stage, v.entrants[0].count], ['Dora', '四人轮换', 2]);
+  assert.deepStrictEqual([v.entrants[0].entrant, v.entrants[0].stage, v.entrants[0].count], ['Dora', '四人轮转', 2]);
   assert.match(v.entrants[0].policy, /没打的轮次判 TA 这一方弃权负/);
   assert.match(v.rows[0].impact, /这一轮记 Alice \/ Carl 胜（弃权）/);
   assert.deepStrictEqual(v.rows.map((x) => x.status), ['Dora 退赛，这一轮判 Bob / Dora 弃权', 'Dora 退赛，这一轮判 Alice / Dora 弃权'], '退赛的是 Dora 一个人，搭档不能写成退赛');
@@ -225,7 +225,7 @@ test('活动详情：按轮次显示我这轮的搭档、对手和状态；还�
   assert.ok(/!isRot && myName/.test(w), '四人轮换报名不选搭档');
 });
 
-test('创建页：选「四人轮换」后固定双打、开放报名，不显示签数 / 分组 / 报名上限 / LULU 积分；按报名名单正好 4 位才能排三轮', () => {
+test('创建页：选「四人轮转」后固定双打、公开报名，不显示签位数 / 分组 / 报名上限 / LULU 积分；按报名名单正好 4 位才能排三轮', () => {
   let stored = null;
   const def = loadDef('pkg-manage/draw-new/draw-new.js', { '../../utils/db': {}, '../utils/places': {} }, { setStorageSync: (k, v) => { stored = v; }, showToast() {}, vibrateShort() {}, pageScrollTo() {} });
   const p = Object.assign({}, def, { data: plain(def.data), setData(o) { Object.assign(this.data, plain(o)); } });
@@ -236,8 +236,8 @@ test('创建页：选「四人轮换」后固定双打、开放报名，不显�
   p.setType({ currentTarget: { dataset: { v: 'single' } } });
   p.setEntry({ currentTarget: { dataset: { v: 'pick' } } });
   assert.deepStrictEqual([p.data.type, p.data.entry], ['double', 'signup']);
-  assert.match(p.data.info, /每人单独报名/);
-  assert.match(p.data.heroTop, /四人轮换双打 · 4 人/);
+  assert.strictEqual(p.data.info, '', '公开报名不放提示');
+  assert.match(p.data.heroTop, /四人轮转双打 · 4 人/);
   assert.deepStrictEqual(p.settings().mode, 'rotation');
   assert.strictEqual(p.settings().cup, undefined);
   assert.ok(!stored || stored.type !== 'double', '选了四人轮换不改「上次的设置」（下次普通活动不会默认成双打）');
