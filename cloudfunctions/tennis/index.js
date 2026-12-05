@@ -2609,6 +2609,7 @@ const rlogView = (d) => ({
   id: d._id, racketId: d.racketId, kind: d.kind, date: d.date, item: d.item || '', main: d.main || null, cross: d.cross || null,
   mains: d.mains || 0, crosses: d.crosses || 0, cost: typeof d.cost === 'number' ? d.cost : null, feel: d.feel || 0, tags: d.tags || [],
   minutes: d.minutes || 0, createdAt: tsOf(d), // minutes：使用记录（kind: 'play'）的打球分钟数
+  color: d.color || '', crossColor: d.crossColor || '', // 手胶 / 底胶、竖线 / 横线的颜色（可选，以前的记录没有）
 });
 async function ownDoc(col, id, uid, what) {
   const d = typeof id === 'string' && id ? await getDoc(col, id) : null;
@@ -2651,8 +2652,10 @@ async function racketLogSave({ id, racketId, log }, uid) {
     const old = await ownDoc(RLOGS, id, uid, '记录');
     if (old.kind !== c.rec.kind) deny('记录类型不能修改');
     await ownDoc(RACKETS, old.racketId, uid, '球拍');
-    const data = c.rec.kind === 'play' ? Object.assign({}, c.rec, { updatedAt: db.serverDate() }) // 使用记录只有日期和分钟数
-      : Object.assign({}, c.rec, { main: _.set(c.rec.main), cross: c.rec.cross ? _.set(c.rec.cross) : null, updatedAt: db.serverDate() });
+    // 使用记录只有日期和分钟数；维护记录没有球线字段（以前也套了 _.set(undefined)，改维护记录会出错）；
+    //   没带的颜色字段（旧版小程序）不写，保留原值
+    const data = c.rec.kind === 'string' ? Object.assign({}, c.rec, { main: _.set(c.rec.main), cross: c.rec.cross ? _.set(c.rec.cross) : null, updatedAt: db.serverDate() })
+      : Object.assign({}, c.rec, { updatedAt: db.serverDate() });
     await db.collection(RLOGS).doc(id).update({ data });
     return { id };
   }

@@ -1,7 +1,8 @@
-// 记录 / 编辑一次穿线或维护（只有本人可见）。球线、维护项目、备注都从固定选项里选；磅数用选择器，费用只能填数字。
-//   新记穿线时，默认带上这支拍上一次的球线和磅数。
+// 记录 / 编辑一次穿线或维护（只有本人可见）。球线、维护项目、备注、颜色都从固定选项里选；磅数用选择器，费用只能填数字。
+//   新记穿线时，默认带上这支拍上一次的球线、磅数和颜色；新记手胶 / 底胶带上上一次的颜色。
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
+const A = require('../../utils/racket-art');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -10,6 +11,9 @@ const TENSIONS = [];
 for (let t = K.TENSION_MIN; t <= K.TENSION_MAX; t++) TENSIONS.push(t);
 const T_NAMES = TENSIONS.map((t) => t + ' 磅');
 const DEFAULT_T = 52;
+// 颜色选项（可选，画在球拍示意图上）：名称来自 utils/racket.js，色块用 utils/racket-art.js 的色值
+const S_COLORS = Object.keys(K.STRING_COLORS).map((k) => ({ k, n: K.STRING_COLORS[k], hex: A.STRING_HEX[k] }));
+const G_COLORS = Object.keys(K.GRIP_COLORS).map((k) => ({ k, n: K.GRIP_COLORS[k], hex: A.GRIP_HEX[k] }));
 
 // 球线选择 { brand, model } ⇄ 选择器下标
 const pickView = (p) => {
@@ -26,6 +30,7 @@ Page({
     ti: TENSIONS.indexOf(DEFAULT_T), ci: TENSIONS.indexOf(DEFAULT_T), cost: '', feel: 0, stars: [1, 2, 3, 4, 5],
     items: Object.keys(K.MAINT_ITEMS).map((k) => ({ k, n: K.MAINT_ITEMS[k] })), mitem: '',
     tagOpts: [], tags: [], maxTags: K.MAX_TAGS, saving: false, removing: false,
+    sColors: S_COLORS, gColors: G_COLORS, scolor: '', ccolor: '', gcolor: '', colorItems: K.COLOR_ITEMS,
   },
 
   onLoad(o) {
@@ -45,6 +50,7 @@ Page({
       const kind = log ? log.kind : this.data.kind;
       wx.setNavigationBarTitle({ title: `${log ? '编辑' : '记录'}${kind === 'string' ? '穿线' : '维护'}` });
       this.setData({ racketId: rid, kind, title: `${K.racketTitle(r)} · ${K.racketName(r)}` });
+      this.logs = logs; // 选手胶 / 底胶时带上这支拍上一次记的颜色
       // 新记穿线：沿用这支拍上一次的球线和磅数
       const prev = log || (kind === 'string' ? logs.filter((l) => l.racketId === rid && l.kind === 'string').sort((a, b) => b.date.localeCompare(a.date))[0] : null);
       if (prev && prev.kind === 'string') {
@@ -52,10 +58,12 @@ Page({
         this.setData({
           main: pickView(prev.main), hybrid, cross: pickView(hybrid ? prev.cross : null),
           ti: Math.max(0, TENSIONS.indexOf(prev.mains)), ci: Math.max(0, TENSIONS.indexOf(prev.crosses)),
+          scolor: K.STRING_COLORS[prev.color] ? prev.color : '', ccolor: hybrid && K.STRING_COLORS[prev.crossColor] ? prev.crossColor : '',
         });
       }
       if (log) {
         this.setData({ date: log.date, cost: typeof log.cost === 'number' ? String(log.cost) : '', feel: log.feel || 0, tags: log.tags || [], mitem: log.item || '' });
+        if (log.kind === 'maint') this.setData({ gcolor: K.GRIP_COLORS[log.color] ? log.color : '' });
       }
       this.setData({ ready: true });
       this.refreshTags();
@@ -86,7 +94,21 @@ Page({
   onCrosses(e) { this.setData({ ci: Number(e.detail.value) }); },
   onCost(e) { this.setData({ cost: e.detail.value }); },
   setFeel(e) { const v = Number(e.currentTarget.dataset.v); this.setData({ feel: this.data.feel === v ? 0 : v }); },
-  setItem(e) { this.setData({ mitem: e.currentTarget.dataset.k }); },
+  setItem(e) {
+    const k = e.currentTarget.dataset.k;
+    const patch = { mitem: k };
+    // 新记手胶 / 底胶：带上这支拍上一次同一项记的颜色（大多数人一直用同一种）
+    if (!this.data.id && K.COLOR_ITEMS[k] && k !== this.data.mitem) {
+      const prev = (this.logs || []).filter((l) => l.racketId === this.data.racketId && l.kind === 'maint' && l.item === k).sort((a, b) => b.date.localeCompare(a.date))[0];
+      patch.gcolor = prev && K.GRIP_COLORS[prev.color] ? prev.color : '';
+    }
+    this.setData(patch);
+  },
+  // 颜色：再点一次取消
+  setColor(e) {
+    const f = e.currentTarget.dataset.f, k = e.currentTarget.dataset.k;
+    this.setData({ [f]: this.data[f] === k ? '' : k });
+  },
   toggleTag(e) {
     const t = e.currentTarget.dataset.t, tags = this.data.tags.slice(), i = tags.indexOf(t);
     if (i >= 0) tags.splice(i, 1);
@@ -101,12 +123,15 @@ Page({
     const cost = String(d.cost || '').trim();
     if (cost && !/^\d+(\.\d{1,2})?$/.test(cost)) return { ok: false, msg: '费用只能填数字，最多两位小数' };
     const base = { kind: d.kind, date: d.date, cost: cost ? Number(cost) : null };
-    if (d.kind === 'maint') return K.cleanLog(Object.assign(base, { item: d.mitem }), d.today);
+    if (d.kind === 'maint') return K.cleanLog(Object.assign(base, { item: d.mitem, color: K.COLOR_ITEMS[d.mitem] ? d.gcolor || null : null }), d.today);
     const main = pickOf(d.main);
     if (!main) return { ok: false, msg: '请选择球线' };
     const cross = d.hybrid ? pickOf(d.cross) : null;
     if (d.hybrid && !cross) return { ok: false, msg: '请选择横线的球线' };
-    return K.cleanLog(Object.assign(base, { main, cross, mains: TENSIONS[d.ti], crosses: TENSIONS[d.ci], feel: d.feel, tags: d.tags }), d.today);
+    return K.cleanLog(Object.assign(base, {
+      main, cross, mains: TENSIONS[d.ti], crosses: TENSIONS[d.ci], feel: d.feel, tags: d.tags,
+      color: d.scolor || null, crossColor: d.hybrid ? d.ccolor || null : null,
+    }), d.today);
   },
 
   async save() {

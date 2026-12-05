@@ -37,6 +37,11 @@ const STRING_BRANDS = [
 ];
 const STATUS = { active: '在用', spare: '备用', retired: '已退役' };
 const MAINT_ITEMS = { overgrip: '手胶', grip: '底胶', grommet: '护线管', guard: '护框贴', damper: '避震器', weight: '配重调整', other: '其他维护' };
+// 颜色（可选，2026-12-05）：手胶 / 底胶记颜色，穿线记竖线、横线的颜色；球拍示意图按最近一次的颜色画手柄和拍线
+//   （画法用的色值在 utils/racket-art.js）。只从下面的固定选项里选
+const COLOR_ITEMS = { overgrip: 1, grip: 1 };
+const GRIP_COLORS = { white: '白色', black: '黑色', gray: '灰色', yellow: '黄色', blue: '蓝色', pink: '粉色', purple: '紫色', green: '绿色', orange: '橙色', red: '红色' };
+const STRING_COLORS = { natural: '本色', white: '白色', black: '黑色', gray: '银灰', yellow: '黄色', gold: '金色', green: '绿色', blue: '蓝色', red: '红色', orange: '橙色', purple: '紫色', pink: '粉色' };
 // 可以设提醒的项目：穿线 + 常换的维护项目
 const REMIND_ITEMS = { string: '穿线', overgrip: '手胶', grip: '底胶', grommet: '护线管', guard: '护框贴', damper: '避震器' };
 const REMIND_DAYS = [0, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365]; // 0 = 不提醒
@@ -121,6 +126,12 @@ function cleanCost(v) {
 }
 
 const isMinutes = (v) => Number.isInteger(v) && v >= PLAY_MIN && v <= PLAY_MAX; // 只认数字，不认 "90" 这样的字符串
+// 颜色字段：没带（旧版小程序）就不写，云端编辑时保留原值；null / '' = 没选；其余只认固定选项
+function cleanColor(v, opts) {
+  if (v === null || v === '') return { v: null };
+  if (typeof v !== 'string' || !opts[v]) return { msg: '颜色只能从选项里选' };
+  return { v };
+}
 
 /** 整理一条穿线 / 维护 / 使用记录（不含 racketId：由云端按归属校验后写入） */
 function cleanLog(input, today) {
@@ -136,7 +147,15 @@ function cleanLog(input, today) {
   if (c.msg) return { ok: false, msg: c.msg };
   if (x.kind === 'maint') {
     if (!MAINT_ITEMS[x.item]) return { ok: false, msg: '请选择维护项目' };
-    return { ok: true, rec: { kind: 'maint', date: x.date, item: x.item, cost: c.cost } };
+    const rec = { kind: 'maint', date: x.date, item: x.item, cost: c.cost };
+    // 只有手胶、底胶记颜色；别的项目一律清掉（旧版小程序把手胶改成避震器时不带颜色字段，也要清，不然留着旧颜色）
+    if (!COLOR_ITEMS[x.item]) rec.color = null;
+    else if (x.color !== undefined) {
+      const k = cleanColor(x.color, GRIP_COLORS);
+      if (k.msg) return { ok: false, msg: k.msg };
+      rec.color = k.v;
+    }
+    return { ok: true, rec };
   }
   const main = cleanPick(STRING_BRANDS, x.main);
   if (!main) return { ok: false, msg: '请选择球线' };
@@ -147,7 +166,15 @@ function cleanLog(input, today) {
   if (!Number.isInteger(feel) || feel < 0 || feel > 5) return { ok: false, msg: '手感评分是 1～5 分' };
   const t = cleanTags(x.tags, STRING_TAGS);
   if (t.msg) return { ok: false, msg: t.msg };
-  return { ok: true, rec: { kind: 'string', date: x.date, main, cross, mains: x.mains, crosses: x.crosses, cost: c.cost, feel, tags: t.tags } };
+  const rec = { kind: 'string', date: x.date, main, cross, mains: x.mains, crosses: x.crosses, cost: c.cost, feel, tags: t.tags };
+  for (const f of ['color', 'crossColor']) { // 竖线颜色；横线颜色只在混穿时记（不混穿时横线和竖线同色）
+    if (f === 'crossColor' && !cross) { rec[f] = null; continue; } // 不混穿一律清掉（旧版小程序改成不混穿时不带这个字段）
+    if (x[f] === undefined) continue;
+    const k = cleanColor(x[f], STRING_COLORS);
+    if (k.msg) return { ok: false, msg: k.msg };
+    rec[f] = k.v;
+  }
+  return { ok: true, rec };
 }
 
 /* ---------- 展示文字 ---------- */
@@ -165,6 +192,42 @@ function stringText(log) {
   const m = nameOf(STRING_BRANDS, log.main);
   if (!log.cross || (log.cross.brand === log.main.brand && log.cross.model === log.main.model)) return m;
   return `竖 ${m} / 横 ${nameOf(STRING_BRANDS, log.cross)}`;
+}
+// 记录的颜色：手胶「白色」；穿线「黄色」，混穿两种颜色写「竖 黄色 · 横 本色」；没记写空
+function colorText(log) {
+  if (!log || !log.color) return '';
+  if (log.kind === 'maint') return COLOR_ITEMS[log.item] ? GRIP_COLORS[log.color] || '' : '';
+  const m = STRING_COLORS[log.color] || '';
+  const c = log.cross && log.crossColor && log.crossColor !== log.color ? STRING_COLORS[log.crossColor] || '' : '';
+  return m && c ? `竖 ${m} · 横 ${c}` : m;
+}
+/**
+ * 示意图上画成这支拍现在的样子（2026-12-05 真机试过后定的）：
+ * - 手柄两层：手胶缠在底胶外面，手柄画最近一次手胶的颜色（grip），顶上露一圈底胶（under：最近一次底胶的颜色，
+ *   没记是 ''、按默认手柄色画）；底胶换得比手胶晚（日期更晚，同一天算手胶在外面）就当手胶已经拆了，
+ *   整个手柄画底胶的颜色，under 为 null（不画那一圈）。先记手胶红、后记底胶黑 → 红手柄、顶上一圈黑；只换底胶也看得出来。
+ * - 拍线用最近一次穿线记的颜色。
+ * 选中的那一次没记颜色就用默认画法（不拿更早的颜色顶替，免得画成已经换掉的）
+ */
+function lookOf(racket, logs) {
+  // 只扫一遍找最近的手胶、底胶、穿线，不排序（球拍页每支拍都算一次，记录多时整份排序太费）
+  let over = null, base = null, s = null;
+  const later = (x, y) => { // x 比 y 新：日期晚，同一天后记的（和 byDate 同一个顺序；日期是 YYYY-MM-DD，直接比字符串）
+    if (!y) return true;
+    const a = String(x.date), b = String(y.date);
+    return a !== b ? a > b : (x.createdAt || 0) > (y.createdAt || 0);
+  };
+  for (const l of logs || []) {
+    if (!racket || l.racketId !== racket.id) continue;
+    if (l.kind === 'string') { if (later(l, s)) s = l; } else if (l.kind === 'maint') {
+      if (l.item === 'overgrip') { if (later(l, over)) over = l; } else if (l.item === 'grip' && later(l, base)) base = l;
+    }
+  }
+  const gk = (l) => (l && GRIP_COLORS[l.color] ? l.color : '');
+  const onTop = !!over && (!base || String(over.date) >= String(base.date));
+  const look = { grip: gk(onTop ? over : base), under: onTop ? gk(base) : null, main: (s && STRING_COLORS[s.color] && s.color) || '', cross: '' };
+  if (look.main) look.cross = (s.cross && STRING_COLORS[s.crossColor] && s.crossColor) || look.main;
+  return look;
 }
 const tensionText = (log) => (log.mains === log.crosses ? `${log.mains} 磅` : `竖 ${log.mains} · 横 ${log.crosses} 磅`);
 const everyText = (d) => (!d ? '不提醒' : d % 30 === 0 ? `每 ${d / 30} 个月` : d % 7 === 0 ? `每 ${d / 7} 周` : `每 ${d} 天`);
@@ -397,9 +460,9 @@ function liveRackets(rackets) {
 }
 
 module.exports = {
-  OTHER, RACKET_BRANDS, STRING_BRANDS, STATUS, MAINT_ITEMS, REMIND_ITEMS, REMIND_DAYS, REMIND_HOURS, RACKET_TAGS, STRING_TAGS,
+  OTHER, RACKET_BRANDS, STRING_BRANDS, STATUS, MAINT_ITEMS, COLOR_ITEMS, GRIP_COLORS, STRING_COLORS, REMIND_ITEMS, REMIND_DAYS, REMIND_HOURS, RACKET_TAGS, STRING_TAGS,
   TENSION_MIN, TENSION_MAX, COST_MAX, MAX_TAGS, MAX_RACKETS, MAX_LOGS, SOON_DAYS, PLAY_MIN, PLAY_MAX, SOON_RATIO,
   validDate, addDays, daysBetween, modelsOf, cleanRacket, cleanLog,
-  racketName, racketTitle, stringText, tensionText, everyText, agoText, hoursText, minutesText, hoursEveryText, summary, overview, yearlyStats, tuneRacket,
+  racketName, racketTitle, stringText, colorText, lookOf, tensionText, everyText, agoText, hoursText, minutesText, hoursEveryText, summary, overview, yearlyStats, tuneRacket,
   estimateMatchMins, liveRackets,
 };

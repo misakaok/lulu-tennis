@@ -234,7 +234,7 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
     const x = rkStat[r.id];
     const gTot = x.gamesW + x.gamesL;
     return {
-      id: x.id, title: x.title, name: x.name, brand: x.brand, model: x.model, retired: x.retired,
+      id: x.id, title: x.title, name: x.name, brand: x.brand, model: x.model, look: K.lookOf(r, allLogs), retired: x.retired,
       played: x.played, win: x.win, lose: x.lose,
       rate: pct(x.win, x.played),
       rateText: x.played ? `${pct(x.win, x.played)}%` : '—',

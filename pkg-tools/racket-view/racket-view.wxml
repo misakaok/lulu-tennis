@@ -13,7 +13,7 @@
         <view class="hero-name">{{r.name}}</view>
         <view wx:if="{{r.bought || r.tags.length}}" class="hero-sub"><text wx:if="{{r.bought}}">{{r.bought}} 购入</text><text wx:for="{{r.tags}}" wx:key="*this" class="hero-tag">{{item}}</text></view>
       </view>
-      <rk-art class="hero-ph" brand="{{r.brand}}" model="{{r.model}}" />
+      <rk-art class="hero-ph" brand="{{r.brand}}" model="{{r.model}}" look="{{r.look}}" />
     </view>
     <view class="hero-row">
       <view class="hc"><view class="hc-n">{{s.stringCount}}</view><view class="hc-l">累计穿线</view></view>

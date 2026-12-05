@@ -2,10 +2,10 @@
 <view wx:elif="{{!ready}}" class="page"><view class="st-load"></view></view>
 <view wx:else class="page">
   <view class="card ph-card">
-    <rk-art class="pic" brand="{{bi >= 0 ? brandKeys[bi] : ''}}" model="{{mi >= 0 ? models[mi] : ''}}" />
+    <rk-art class="pic" brand="{{bi >= 0 ? brandKeys[bi] : ''}}" model="{{mi >= 0 ? models[mi] : ''}}" look="{{look}}" />
     <view class="ph-r">
       <view class="ph-t">{{pickName || '选好品牌和型号'}}</view>
-      <view class="ph-s">按系列配色的示意图，不是实物照片</view>
+      <view class="ph-s">{{look && (look.grip || look.main) ? '按系列配色和你记的手胶、球线颜色画的示意图' : '按系列配色的示意图，不是实物照片'}}</view>
     </view>
   </view>
 

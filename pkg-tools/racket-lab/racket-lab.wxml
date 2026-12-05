@@ -49,7 +49,7 @@
       </view>
       <view wx:if="{{!cross.racketRows.length && ready}}" class="muted">还没有球拍，添加球拍并记录打球时长后自动生成对比</view>
       <view wx:for="{{cross.racketRows}}" wx:key="id" class="rk-row {{item.retired ? 'off' : ''}}" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openRacket">
-        <rk-art class="rk-ico" brand="{{item.brand}}" model="{{item.model}}" />
+        <rk-art class="rk-ico" brand="{{item.brand}}" model="{{item.model}}" look="{{item.look}}" />
         <view class="rk-m">
           <view class="rk-t"><text class="rk-no">{{item.title}}</text><text class="rk-nm">{{item.name}}</text></view>
           <view class="rk-s">{{item.played ? item.win + '胜 ' + item.lose + '负 · 得局 ' + item.gameShare : '暂未关联正式比赛'}} · 累计 {{item.playHours}}</view>

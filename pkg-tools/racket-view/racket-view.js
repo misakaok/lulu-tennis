@@ -8,9 +8,9 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.g
 const money = (n) => (typeof n === 'number' ? '¥' + (Math.round(n * 100) / 100) : '');
 
 function rowOf(l) {
-  if (l.kind === 'maint') return { id: l.id, date: l.date, kind: 'maint', title: K.MAINT_ITEMS[l.item] || '维护', sub: '', cost: money(l.cost), tags: [] };
+  if (l.kind === 'maint') return { id: l.id, date: l.date, kind: 'maint', title: K.MAINT_ITEMS[l.item] || '维护', sub: K.colorText(l), cost: money(l.cost), tags: [] };
   return {
-    id: l.id, date: l.date, kind: 'string', title: K.stringText(l), sub: K.tensionText(l), cost: money(l.cost),
+    id: l.id, date: l.date, kind: 'string', title: K.stringText(l), sub: [K.tensionText(l), K.colorText(l)].filter(Boolean).join(' · '), cost: money(l.cost),
     feel: l.feel ? '★★★★★'.slice(0, l.feel) + '☆☆☆☆☆'.slice(0, 5 - l.feel) : '', tags: l.tags || [],
   };
 }
@@ -73,7 +73,7 @@ Page({
     }));
     setChanged(this, {
       loading: false, error: '',
-      r: { no: r.no, brand: r.brand, model: r.model, title: K.racketTitle(r), name: K.racketName(r), status: K.STATUS[r.status], retired: r.status === 'retired', bought: r.bought, tags: r.tags || [] },
+      r: { no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), status: K.STATUS[r.status], retired: r.status === 'retired', bought: r.bought, tags: r.tags || [] },
       s: { stringCount: s.stringCount, maintCount: s.maintCount, last: s.lastString, cost: s.cost ? money(s.cost) : '', reminders, hasRemind: Object.keys(r.remind || {}).length > 0 },
       p: playView(r, s),
       shown: this.filtered(this.data.filter), // 和上面一起设：分开设时中间一帧 shown 还是空的，有记录的球拍会先闪一下「还没有记录」

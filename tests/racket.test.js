@@ -38,7 +38,7 @@ test('校验：品牌、型号、球线、维护项目、备注只认固定选�
 
   const s = K.cleanLog(str({ racketId: 'x', owner: 'bob', note: '自由文字' }), TODAY);
   assert.ok(s.ok);
-  assert.deepStrictEqual(Object.keys(s.rec).sort(), ['cost', 'cross', 'crosses', 'date', 'feel', 'kind', 'main', 'mains', 'tags']);
+  assert.deepStrictEqual(Object.keys(s.rec).sort(), ['cost', 'cross', 'crossColor', 'crosses', 'date', 'feel', 'kind', 'main', 'mains', 'tags']);
   assert.ok(!K.cleanLog(str({ main: { brand: 'luxilon', model: 'RPM Blast' } }), TODAY).ok);
   assert.ok(K.cleanLog(str({ cross: { brand: 'babolat', model: 'VS Touch' } }), TODAY).ok, '混穿');
   assert.ok(!K.cleanLog(str({ cross: { brand: 'x', model: 'y' } }), TODAY).ok);
@@ -174,14 +174,231 @@ test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方
       assert.strictEqual(S.uriOf(Object.assign({}, c)), uri, '同一配色只生成一次');
     }
   }
-  // 18×20 比 16×19 多画拍线；哑光不画左侧高光
-  const lines = (svg) => (svg.match(/M[\d.]+ 5V53|M29 [\d.]+H71/g) || []).length;
-  assert.strictEqual(lines(S.svgOf(A.artOf('head', 'Prestige'))), 18 + 20);
-  assert.strictEqual(lines(S.svgOf(A.artOf('head', 'Speed'))), 16 + 19);
+  // 18×20 比 16×19 多画拍线（竖线是 V、横线是 H 线段）；哑光不画左侧高光
+  const lines = (svg) => [(svg.match(/M[\d.]+ [\d.]+V[\d.]+/g) || []).length, (svg.match(/M[\d.]+ [\d.]+H[\d.]+/g) || []).length];
+  assert.deepStrictEqual(lines(S.svgOf(A.artOf('head', 'Prestige'))), [18, 20]);
+  assert.deepStrictEqual(lines(S.svgOf(A.artOf('head', 'Speed'))), [16, 19]);
   assert.ok(/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Clash'))) && !/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Pro Staff'))), '哑光不画高光');
   ['a', 'ab', 'abc', 'abcd'].forEach((x) => assert.strictEqual(S.b64(x), Buffer.from(x).toString('base64')));
   const xml = fs.readFileSync(path.join(__dirname, '../components/rk-art/rk-art.wxml'), 'utf8');
   assert.ok(!/<image\b/.test(xml) && /background-image:url\(\{\{uri\}\}\)/.test(xml), '画成背景图，页面上不放图片标签');
+});
+
+test('球拍示意图按型号区分外形（2026-12-05）：拍面 95 / 98 / 100 / 105、拍框薄 / 中 / 厚都有效；拍面越大拍头越大，框越厚拍线区越小', () => {
+  const A = require('../utils/racket-art');
+  const S = require('../utils/racket-svg');
+  for (const b of K.RACKET_BRANDS) {
+    for (const m of K.modelsOf(K.RACKET_BRANDS, b.k)) {
+      const raw = A.ART[b.k][m] || A.ART[b.k]._;
+      assert.ok(raw.z === undefined || A.SIZES.indexOf(raw.z) >= 0, `${b.n} ${m} 拍面 ${raw.z}`);
+      assert.ok(raw.w === undefined || raw.w === 'thin' || raw.w === 'thick', `${b.n} ${m} 拍框 ${raw.w}`);
+      const c = A.artOf(b.k, m);
+      assert.ok(A.SIZES.indexOf(c.z) >= 0 && ['thin', 'mid', 'thick'].indexOf(c.w) >= 0);
+    }
+  }
+  assert.deepStrictEqual([A.artOf('wilson', 'Six.One').z, A.artOf('wilson', 'Six.One').w], [95, 'thin']);
+  assert.deepStrictEqual([A.artOf('babolat', 'Boost').z, A.artOf('babolat', 'Boost').w], [105, 'thick']);
+  assert.deepStrictEqual([A.artOf('head', 'Speed').z, A.artOf('head', 'Speed').w], [100, 'mid'], '没写的是 100、中等');
+  assert.deepStrictEqual([A.artOf('', '').z, A.artOf('', '').w], [100, 'mid']);
+  // 拍线区：拍面越大越宽越长；同样拍面，框越厚拍线区越小
+  const bed = (z, w) => S.geom(z, w).bed;
+  const size = (x) => x.hw * (x.yB - x.yT);
+  assert.ok(size(bed(95, 'mid')) < size(bed(98, 'mid')) && size(bed(98, 'mid')) < size(bed(100, 'mid')) && size(bed(100, 'mid')) < size(bed(105, 'mid')));
+  assert.ok(size(bed(100, 'thick')) < size(bed(100, 'mid')) && size(bed(100, 'mid')) < size(bed(100, 'thin')));
+  // 每种组合都画得出，拍头不超出画布（拍头最宽处 50 ± 23 × 1.05 以内，顶部从 3 开始）
+  for (const z of A.SIZES) for (const w of ['thin', 'mid', 'thick']) {
+    const g = S.geom(z, w);
+    assert.ok(g.bed.yT > 3 && g.bed.yB < 62 && g.bed.hw > 15 && g.bed.hw < 24.2, `${z} ${w}`);
+    assert.ok(/^M[\d. CZ]+$/.test(g.outer) && /^M[\d. CZ]+$/.test(g.inner) && /^M[\d. QLZ]+$/.test(g.hole));
+  }
+  // 形状不同的同一配色是两张图
+  const c = A.artOf('head', 'Speed');
+  assert.notStrictEqual(S.uriOf(c), S.uriOf(Object.assign({}, c, { z: 105 })));
+  assert.notStrictEqual(S.uriOf(c), S.uriOf(Object.assign({}, c, { w: 'thick' })));
+});
+
+test('球拍示意图画成本人的样子（2026-12-05）：手柄画手胶、顶上露一圈底胶（底胶换得比手胶晚就整个画底胶），拍线用最近一次穿线的颜色；选中的那次没记颜色用默认画法', () => {
+  const A = require('../utils/racket-art');
+  const S = require('../utils/racket-svg');
+  // 每个颜色选项都有色值
+  assert.deepStrictEqual(Object.keys(A.GRIP_HEX).sort(), Object.keys(K.GRIP_COLORS).sort());
+  assert.deepStrictEqual(Object.keys(A.STRING_HEX).sort(), Object.keys(K.STRING_COLORS).sort());
+  const r = { id: 'r1' };
+  const L = (o) => Object.assign({ racketId: 'r1', createdAt: 1 }, o);
+  assert.deepStrictEqual(K.lookOf(r, []), { grip: '', under: null, main: '', cross: '' });
+  // 手柄：手胶、底胶里最近的一次（同一天按记录先后）；别的维护项目、别的球拍不算
+  const logs = [
+    L({ kind: 'maint', item: 'overgrip', date: '2026-10-01', color: 'white' }),
+    L({ kind: 'maint', item: 'grip', date: '2026-10-20', color: 'black' }),
+    L({ kind: 'maint', item: 'damper', date: '2026-11-01', color: 'red' }),
+    L({ kind: 'maint', item: 'overgrip', date: '2026-11-05', color: 'pink', racketId: 'r2' }),
+    L({ kind: 'string', date: '2026-09-01', main: { brand: 'luxilon', model: '4G' }, cross: null, color: 'gold' }),
+    L({ kind: 'string', date: '2026-11-02', main: { brand: 'babolat', model: 'RPM Blast' }, cross: { brand: 'babolat', model: 'VS Touch' }, color: 'black', crossColor: 'natural' }),
+  ];
+  assert.deepStrictEqual(K.lookOf(r, logs), { grip: 'black', under: null, main: 'black', cross: 'natural' }, '底胶比手胶换得晚：整个手柄画底胶，不画那一圈');
+  // 最近一次没记颜色：不拿更早的颜色顶替
+  const later = logs.concat([L({ kind: 'maint', item: 'overgrip', date: '2026-11-10' }), L({ kind: 'string', date: '2026-11-11', main: { brand: 'luxilon', model: '4G' }, cross: null })]);
+  assert.deepStrictEqual(K.lookOf(r, later), { grip: '', under: 'black', main: '', cross: '' }, '手胶在外面但没记颜色：手柄默认色，顶上照样露底胶');
+  // 同一天：后记的算
+  const sameDay = [L({ kind: 'maint', item: 'overgrip', date: '2026-11-10', color: 'white', createdAt: 1 }), L({ kind: 'maint', item: 'overgrip', date: '2026-11-10', color: 'blue', createdAt: 2 })];
+  assert.strictEqual(K.lookOf(r, sameDay).grip, 'blue');
+  // 手胶在底胶外面：同一天两样都换了（不管先记哪个）用手胶的；底胶比手胶晚才用底胶的（真机 2026-12-05：先记手胶红、后记底胶黑）
+  const og = (date, color, createdAt) => L({ kind: 'maint', item: 'overgrip', date, color, createdAt });
+  const bg = (date, color, createdAt) => L({ kind: 'maint', item: 'grip', date, color, createdAt });
+  const gu = (ls) => { const x = K.lookOf(r, ls); return [x.grip, x.under]; };
+  assert.deepStrictEqual(gu([og('2026-12-05', 'red', 1), bg('2026-12-05', 'black', 2)]), ['red', 'black']);
+  assert.deepStrictEqual(gu([bg('2026-12-05', 'black', 1), og('2026-12-05', 'red', 2)]), ['red', 'black']);
+  assert.deepStrictEqual(gu([og('2026-11-01', 'red', 1), bg('2026-12-05', 'black', 2)]), ['black', null], '底胶换得晚：手胶当已经拆了');
+  assert.deepStrictEqual(gu([bg('2026-11-01', 'black', 2), og('2026-12-05', 'red', 1)]), ['red', 'black']);
+  assert.deepStrictEqual(gu([og('2026-12-05', null, 1), bg('2026-12-05', 'black', 2)]), ['', 'black'], '手胶在外面但没记颜色：手柄默认画法');
+  assert.deepStrictEqual(gu([bg('2026-12-05', 'black', 2)]), ['black', null], '只有底胶');
+  assert.deepStrictEqual(gu([og('2026-12-05', 'white', 1)]), ['white', ''], '只有手胶：顶上露默认色的底胶');
+  // 真机 2026-12-05：同一天手胶蓝，底胶先黄后粉 → 蓝手柄、顶上一圈粉（换底胶也看得出来）
+  assert.deepStrictEqual(gu([og('2026-12-05', 'blue', 1), bg('2026-12-05', 'yellow', 2), bg('2026-12-05', 'pink', 3)]), ['blue', 'pink']);
+  // 不混穿：横线和竖线同色；混穿没记横线颜色也和竖线同色
+  assert.deepStrictEqual(K.lookOf(r, [L({ kind: 'string', date: '2026-11-02', main: {}, cross: null, color: 'yellow', crossColor: 'red' })]), { grip: '', under: null, main: 'yellow', cross: 'yellow' });
+  assert.deepStrictEqual(K.lookOf(r, [L({ kind: 'string', date: '2026-11-02', main: {}, cross: {}, color: 'yellow' })]), { grip: '', under: null, main: 'yellow', cross: 'yellow' });
+  // 不认识的颜色（数据被改坏）按没记
+  assert.deepStrictEqual(K.lookOf(r, [L({ kind: 'maint', item: 'grip', date: '2026-11-02', color: 'rainbow' })]), { grip: '', under: null, main: '', cross: '' });
+  // 画出来：手柄、竖线、横线用对应色值；没记的照旧（淡灰拍线、品牌手柄色）
+  const base = A.artOf('wilson', 'Blade');
+  const c = A.artFor('wilson', 'Blade', { grip: 'pink', main: 'black', cross: 'natural' });
+  assert.deepStrictEqual([c.g, c.sm, c.sc], [A.GRIP_HEX.pink, A.STRING_HEX.black, A.STRING_HEX.natural]);
+  const svg = S.svgOf(c);
+  assert.ok(svg.indexOf(`fill="${A.GRIP_HEX.pink}"`) >= 0 && svg.indexOf(`stroke="${A.STRING_HEX.black}"`) >= 0 && svg.indexOf(`stroke="${A.STRING_HEX.natural}"`) >= 0);
+  assert.deepStrictEqual(A.artFor('wilson', 'Blade', null), base);
+  assert.deepStrictEqual(A.artFor('wilson', 'Blade', { grip: '', main: '', cross: '' }), base);
+  assert.ok(/stroke="#70708C" stroke-opacity="0\.5"/.test(S.svgOf(base)), '没记颜色：淡灰拍线');
+  // 白色、本色这类浅色拍线垫一道灰边，不然看不见
+  const white = S.svgOf(A.artFor('wilson', 'Blade', { main: 'white', cross: 'white' }));
+  assert.ok(/stroke="#70708C" stroke-opacity="0\.45" stroke-width="0\.62"\/><path [^>]*stroke="#FBFBFD"/.test(white));
+  assert.notStrictEqual(S.uriOf(c), S.uriOf(base), '颜色不同是两张图');
+  // 手柄顶上那圈底胶：记了用底胶色，没记用默认手柄色；和手柄同色、手胶没缠在外面（under: null）都不画
+  const band = (look) => A.artFor('wilson', 'Blade', look).gu;
+  assert.strictEqual(band({ grip: 'red', under: 'pink' }), A.GRIP_HEX.pink);
+  assert.strictEqual(band({ grip: 'red', under: '' }), base.g);
+  assert.strictEqual(band({ grip: 'pink', under: 'pink' }), undefined);
+  assert.strictEqual(band({ grip: '', under: '' }), undefined, '都没记颜色：和默认画法一样');
+  assert.strictEqual(band({ grip: 'pink', under: null }), undefined);
+  const banded = A.artFor('wilson', 'Blade', { grip: 'blue', under: 'pink' });
+  assert.ok(S.svgOf(banded).indexOf(`fill="${A.GRIP_HEX.pink}"`) >= 0 && S.svgOf(c).indexOf('M44 72.4H56V76.6L44 79.4Z') < 0);
+  assert.notStrictEqual(S.uriOf(banded), S.uriOf(A.artFor('wilson', 'Blade', { grip: 'blue', under: 'yellow' })), '只换底胶也是另一张图');
+  // 页面：本人的球拍都按记的颜色画（球拍页、详情、编辑、装备实验室）
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  ['pages/racket/racket.wxml', 'pkg-tools/racket-view/racket-view.wxml', 'pkg-tools/racket-edit/racket-edit.wxml', 'pkg-tools/racket-lab/racket-lab.wxml'].forEach((f) => {
+    (read(f).match(/<rk-art [\s\S]*?\/>/g) || []).filter((t) => !/cmp-art/.test(t)).forEach((t) => assert.ok(/look="\{\{[\w.]+\}\}"/.test(t), f + ' ' + t));
+  });
+  assert.ok(/look: K\.lookOf\(r, logs\)/.test(read('pages/racket/racket.js')) && /look: K\.lookOf\(r, logs\)/.test(read('pkg-tools/racket-view/racket-view.js')));
+  assert.ok(/look: K\.lookOf\(r, allLogs\)/.test(read('pkg-tools/utils/racket-lab.js')) && /look: K\.lookOf\(r, logs\)/.test(read('pkg-tools/racket-edit/racket-edit.js')));
+});
+
+test('记录的颜色（2026-12-05）：只认固定选项；手胶 / 底胶记颜色，别的维护项目清掉；穿线竖线、横线（只在混穿时）；没带字段不写（旧版小程序编辑保留）', () => {
+  const T0 = '2026-12-05';
+  // 维护
+  assert.strictEqual(K.cleanLog(maint({ color: 'white' }), T0).rec.color, 'white');
+  assert.strictEqual(K.cleanLog(maint({ item: 'grip', color: 'black' }), T0).rec.color, 'black');
+  assert.strictEqual(K.cleanLog(maint({ item: 'damper', color: 'white' }), T0).rec.color, null, '避震器不记颜色');
+  assert.strictEqual(K.cleanLog(maint({ color: null }), T0).rec.color, null);
+  assert.strictEqual(K.cleanLog(maint({ color: '' }), T0).rec.color, null);
+  assert.ok(!('color' in K.cleanLog(maint(), T0).rec), '没带字段不写');
+  for (const bad of ['rainbow', 'natural', 1, {}, ['white']]) assert.match(K.cleanLog(maint({ color: bad }), T0).msg, /颜色/, String(bad));
+  // 穿线
+  const s1 = K.cleanLog(str({ color: 'yellow', crossColor: 'natural' }), T0).rec;
+  assert.deepStrictEqual([s1.color, s1.crossColor], ['yellow', null], '不混穿：横线颜色不记');
+  const s2 = K.cleanLog(str({ cross: { brand: 'babolat', model: 'VS Touch' }, color: 'gray', crossColor: 'natural' }), T0).rec;
+  assert.deepStrictEqual([s2.color, s2.crossColor], ['gray', 'natural']);
+  const s3 = K.cleanLog(str(), T0).rec;
+  assert.ok(!('color' in s3) && s3.crossColor === null, '没带竖线颜色不写；不混穿横线颜色一律清掉');
+  const s4 = K.cleanLog(str({ cross: { brand: 'babolat', model: 'VS Touch' } }), T0).rec;
+  assert.ok(!('color' in s4) && !('crossColor' in s4), '混穿没带字段不写（旧版小程序编辑保留原值）');
+  assert.strictEqual(K.cleanLog(maint({ item: 'damper' }), T0).rec.color, null, '旧版把手胶改成避震器（不带颜色）：也清掉');
+  assert.match(K.cleanLog(str({ color: 'pinkish' }), T0).msg, /颜色/);
+  assert.match(K.cleanLog(str({ cross: { brand: 'babolat', model: 'VS Touch' }, crossColor: 'rainbow' }), T0).msg, /颜色/);
+  assert.match(K.cleanLog(maint({ color: 'gold' }), T0).msg, /颜色/, '金色只是球线的颜色');
+  // 使用记录不带颜色
+  assert.ok(!('color' in K.cleanLog(play({ color: 'white' }), T0).rec));
+  // 文字
+  assert.strictEqual(K.colorText({ kind: 'maint', item: 'overgrip', color: 'white' }), '白色');
+  assert.strictEqual(K.colorText({ kind: 'string', color: 'yellow' }), '黄色');
+  assert.strictEqual(K.colorText({ kind: 'string', cross: {}, color: 'gray', crossColor: 'natural' }), '竖 银灰 · 横 本色');
+  assert.strictEqual(K.colorText({ kind: 'string', cross: {}, color: 'gray', crossColor: 'gray' }), '银灰');
+  assert.strictEqual(K.colorText({ kind: 'string' }), '');
+  // 留着的旧数据也不显示：避震器带颜色、不混穿带横线颜色
+  assert.strictEqual(K.colorText({ kind: 'maint', item: 'damper', color: 'white' }), '');
+  assert.strictEqual(K.colorText({ kind: 'maint', item: 'grip', color: 'white' }), '白色');
+  assert.strictEqual(K.colorText({ kind: 'string', cross: null, color: 'gray', crossColor: 'natural' }), '银灰');
+});
+
+test('云函数：记录的颜色存取；旧版小程序编辑（不带颜色）保留原值，新版选「不记」清掉；不认识的颜色拒绝', async () => {
+  const env = setup();
+  const a = ok(await env.call('alice', 'racketSave', { racket: racket() })).id;
+  const gid = ok(await env.call('alice', 'racketLogSave', { racketId: a, log: maint({ color: 'white' }) })).id;
+  const sid = ok(await env.call('alice', 'racketLogSave', { racketId: a, log: str({ cross: { brand: 'babolat', model: 'VS Touch' }, color: 'black', crossColor: 'natural' }) })).id;
+  const l = ok(await env.call('alice', 'racketList')).logs;
+  const g = l.find((x) => x.id === gid), s = l.find((x) => x.id === sid);
+  assert.deepStrictEqual([g.color, s.color, s.crossColor], ['white', 'black', 'natural']);
+  assert.deepStrictEqual(K.lookOf({ id: a }, l), { grip: 'white', under: '', main: 'black', cross: 'natural' });
+  // 旧版小程序编辑：不带颜色字段，原值保留
+  ok(await env.call('alice', 'racketLogSave', { id: gid, log: maint({ cost: 20 }) }));
+  ok(await env.call('alice', 'racketLogSave', { id: sid, log: str({ cross: { brand: 'babolat', model: 'VS Touch' }, mains: 53 }) }));
+  assert.deepStrictEqual([env.coll('racket_logs')[gid].color, env.coll('racket_logs')[gid].cost], ['white', 20]);
+  assert.deepStrictEqual([env.coll('racket_logs')[sid].color, env.coll('racket_logs')[sid].crossColor, env.coll('racket_logs')[sid].mains], ['black', 'natural', 53]);
+  // 新版选「不记」：清掉；改成不混穿：横线颜色清掉
+  ok(await env.call('alice', 'racketLogSave', { id: gid, log: maint({ color: null }) }));
+  ok(await env.call('alice', 'racketLogSave', { id: sid, log: str({ color: 'yellow', crossColor: null }) }));
+  assert.deepStrictEqual([env.coll('racket_logs')[gid].color, env.coll('racket_logs')[sid].color, env.coll('racket_logs')[sid].crossColor], [null, 'yellow', null]);
+  const l2 = ok(await env.call('alice', 'racketList')).logs;
+  assert.deepStrictEqual([l2.find((x) => x.id === gid).color, l2.find((x) => x.id === sid).crossColor], ['', ''], '没记的下发空字符串');
+  // 不认识的颜色、别人的记录
+  no(await env.call('alice', 'racketLogSave', { racketId: a, log: maint({ color: 'rainbow' }) }), /颜色/);
+  no(await env.call('bob', 'racketLogSave', { id: gid, log: maint({ color: 'black' }) }), /不存在/);
+  assert.strictEqual(env.coll('racket_logs')[gid].color, null);
+});
+
+test('页面：记录穿线 / 维护可以选颜色（固定选项，再点一次取消）；新记穿线带上上一次的颜色，新记手胶带上上一次手胶的颜色；时间线写颜色', () => {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const xml = read('pkg-tools/racket-log/racket-log.wxml'), js = read('pkg-tools/racket-log/racket-log.js');
+  assert.ok(/wx:for="\{\{sColors\}\}"[^>]*data-f="scolor"/.test(xml) && /wx:for="\{\{sColors\}\}"[^>]*data-f="ccolor"/.test(xml) && /wx:for="\{\{gColors\}\}"[^>]*data-f="gcolor"/.test(xml));
+  assert.ok(/<block wx:if="\{\{colorItems\[mitem\]\}\}">/.test(xml), '只有手胶、底胶显示颜色');
+  assert.ok(/this\.data\[f\] === k \? '' : k/.test(js), '再点一次取消');
+  assert.ok(/color: d\.scolor \|\| null, crossColor: d\.hybrid \? d\.ccolor \|\| null : null/.test(js), '新版总是带上颜色字段（没选是 null）');
+  assert.ok(/scolor: K\.STRING_COLORS\[prev\.color\]/.test(js) && /patch\.gcolor = prev && K\.GRIP_COLORS\[prev\.color\]/.test(js));
+  assert.ok(!/<input\b(?![^>]*type="digit")/.test(xml), '颜色不加文字输入');
+  // 页面上跑一遍：选、取消、带上上一次的颜色
+  const pg = {};
+  global.Page = (o) => Object.assign(pg, o);
+  const sw = (k) => ({ currentTarget: { dataset: { f: 'scolor', k } } });
+  delete require.cache[require.resolve('../pkg-tools/racket-log/racket-log.js')];
+  const saved = global.wx;
+  global.wx = Object.assign({}, saved || {}, { hideShareMenu() {}, setNavigationBarTitle() {}, showToast() {} });
+  try {
+    require('../pkg-tools/racket-log/racket-log.js');
+    pg.data = JSON.parse(JSON.stringify(pg.data));
+    pg.setData = function (o) { Object.keys(o).forEach((k) => { this.data[k] = o[k]; }); };
+    Object.assign(pg.data, { kind: 'string', racketId: 'r1', id: '', today: '2026-12-05', date: '2026-12-05', main: { bi: 0, models: ['ALU Power'], mi: 0 } });
+    pg.setColor(sw('yellow'));
+    assert.strictEqual(pg.data.scolor, 'yellow');
+    pg.setColor(sw('yellow'));
+    assert.strictEqual(pg.data.scolor, '', '再点一次取消');
+    pg.setColor(sw('gold'));
+    const b = pg.build();
+    assert.ok(b.ok, JSON.stringify(b));
+    assert.deepStrictEqual([b.rec.color, b.rec.crossColor], ['gold', null]);
+    // 新记手胶：带上这支拍上一次手胶的颜色；底胶没记过就空着
+    pg.logs = [{ racketId: 'r1', kind: 'maint', item: 'overgrip', date: '2026-11-01', color: 'pink' }, { racketId: 'r2', kind: 'maint', item: 'overgrip', date: '2026-11-20', color: 'black' }];
+    Object.assign(pg.data, { kind: 'maint', mitem: '' });
+    pg.setItem({ currentTarget: { dataset: { k: 'overgrip' } } });
+    assert.strictEqual(pg.data.gcolor, 'pink');
+    pg.setItem({ currentTarget: { dataset: { k: 'grip' } } });
+    assert.strictEqual(pg.data.gcolor, '');
+    pg.setItem({ currentTarget: { dataset: { k: 'damper' } } });
+    assert.strictEqual(pg.build().rec.color, null, '避震器不记颜色');
+  } finally { global.wx = saved; delete global.Page; }
+  // 时间线：手胶写颜色，穿线写在磅数后面
+  const v = read('pkg-tools/racket-view/racket-view.js');
+  assert.ok(/sub: K\.colorText\(l\)/.test(v) && /\[K\.tensionText\(l\), K\.colorText\(l\)\]\.filter\(Boolean\)\.join\(' · '\)/.test(v));
 });
 
 test('球拍示意图：每个品牌、每个系列都有配色，「其他」用品牌默认配色，没选品牌用主题色；不再有照片上传', async () => {

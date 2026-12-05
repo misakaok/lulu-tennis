@@ -11,7 +11,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.g
 function cardOf(r, logs, t, hint) {
   const s = K.summary(r, logs, t);
   return {
-    id: r.id, no: r.no, brand: r.brand, model: r.model, title: K.racketTitle(r), name: K.racketName(r), retired: r.status === 'retired',
+    id: r.id, no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), retired: r.status === 'retired',
     status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), // 「在用」是默认状态不标，只标备用 / 已退役（2026-12-03）
     stringCount: s.stringCount, maintCount: s.maintCount,
     hasString: !!s.lastString,
