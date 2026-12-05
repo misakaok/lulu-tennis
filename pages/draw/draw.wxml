@@ -27,7 +27,13 @@
   </view>
   <view class="hero-in">
     <view class="hero-title">活动</view>
-    <view class="hero-sub"><view>报名参加 → 管理员出对阵</view><view>按场次录分 → 名次和战绩自动更新</view></view>
+    <!-- 流程四步（2026-12-05）：编号小圆点用细线连起来，下面写短词 -->
+    <view class="fl">
+      <view class="fl-s"><view class="fl-n num">1</view><view class="fl-t">报名</view></view>
+      <view class="fl-s"><view class="fl-n num">2</view><view class="fl-t">出对阵</view></view>
+      <view class="fl-s"><view class="fl-n num">3</view><view class="fl-t">录分</view></view>
+      <view class="fl-s"><view class="fl-n num">4</view><view class="fl-t">名次更新</view></view>
+    </view>
     <view wx:if="{{canPublish}}" class="hero-btn" hover-class="tap-on" bindtap="goNew">＋ 创建球友活动</view>
   </view>
 </view>
