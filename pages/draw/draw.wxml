@@ -27,7 +27,7 @@
   </view>
   <view class="hero-in">
     <view class="hero-title">活动</view>
-    <view class="hero-sub"><view>查看活动 → 报名参加</view><view>按场次录分 → 自动排名</view></view>
+    <view class="hero-sub"><view>报名参加 → 管理员出对阵</view><view>按场次录分 → 名次和战绩自动更新</view></view>
     <view wx:if="{{canPublish}}" class="hero-btn" hover-class="tap-on" bindtap="goNew">＋ 创建球友活动</view>
   </view>
 </view>
