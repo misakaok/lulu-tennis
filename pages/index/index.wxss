@@ -25,7 +25,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .mine-h { display: flex; align-items: center; }
 .mine-av { flex: none; width: 96rpx; height: 96rpx; border-radius: 50%; border: 5rpx solid rgba(255, 255, 255, 0.9); box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 40rpx; font-weight: 700; color: #2E2E4A; }
 .mine-who { flex: 1; min-width: 0; margin-left: 22rpx; }
-.mine-n { font-size: 34rpx; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mine-n { font-size: 32rpx; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mine-r { margin-top: 4rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.88); }
 .mine-lv { flex: none; text-align: right; }
 .mine-lvn { font-size: 64rpx; font-weight: 800; line-height: 1; letter-spacing: -0.03em; }
@@ -111,7 +111,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 /* 记分牌顶条：和下面的对阵分栏；单打 / 双打是极淡冷紫小胶囊 */
 .mc-meta { display: flex; align-items: center; font-size: 24rpx; color: #70708C; padding-bottom: 14rpx; border-bottom: 1rpx solid rgba(132, 132, 182, 0.11); }
 .mc-type { flex: none; margin-right: 12rpx; padding: 2rpx 12rpx; border-radius: 12rpx; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 600; }
-.mc-ev { flex: 1; min-width: 0; color: #6E6EA3; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-ev { flex: 1; min-width: 0; color: #6E6EA3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mc-ev.daily { color: #70708C; font-weight: 400; }
 .mc-pend { flex: none; margin-left: 10rpx; }
 .mc-tag { flex: none; margin-left: 8rpx; padding: 0 12rpx; font-size: 22rpx; }
@@ -131,9 +131,9 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 /* 胜方小圆点跟在名字后面（14rpx + 间距 8rpx）：另一侧补同样宽的空白，名字本身对准头像正中，圆点挂在右边（2026-12-05 用户要求） */
 .sd.w .sd-n:first-child { padding-left: 22rpx; }
 .sd.r.w .sd-n:first-child { padding-left: 0; padding-right: 22rpx; }
-.sd.w .sd-n:first-child::after { content: ''; display: inline-block; width: 14rpx; height: 14rpx; margin-left: 8rpx; border-radius: 50%; background: #B4CF22; vertical-align: 4rpx; box-shadow: 0 0 0 4rpx rgba(201, 227, 58, 0.26); }
+.sd.w .sd-n:first-child::after { content: ''; display: inline-block; width: 14rpx; height: 14rpx; margin-left: 8rpx; border-radius: 50%; background: #A4C41B; vertical-align: 4rpx; box-shadow: 0 0 0 4rpx rgba(201, 227, 58, 0.26); }
 .sd.r.w .sd-n:first-child::after { display: none; }
-.sd.r.w .sd-n:first-child::before { content: ''; display: inline-block; width: 14rpx; height: 14rpx; margin-right: 8rpx; border-radius: 50%; background: #B4CF22; vertical-align: 4rpx; box-shadow: 0 0 0 4rpx rgba(201, 227, 58, 0.26); }
+.sd.r.w .sd-n:first-child::before { content: ''; display: inline-block; width: 14rpx; height: 14rpx; margin-right: 8rpx; border-radius: 50%; background: #A4C41B; vertical-align: 4rpx; box-shadow: 0 0 0 4rpx rgba(201, 227, 58, 0.26); }
 .dl { display: inline-block; margin-top: 4rpx; padding: 0 10rpx; border-radius: 8rpx; font-size: 22rpx; font-weight: 600; }
 /* 等级涨跌：涨淡紫、跌淡砖红（和等级走势同一套，不用红绿；2026-12-03） */
 .dl.up { color: #6E6EA3; background: #EFEFF6; }

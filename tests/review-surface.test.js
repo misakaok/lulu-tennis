@@ -366,6 +366,16 @@ T.push({ name: '成长档案、训练打卡、球场地图底部弹层的关闭 
   });
 } });
 
+T.push({ name: '字重只用 400 / 600 / 700 / 800（2026-12-05 收回精修前留下的 500），不用 900', fn() {
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxss') ? [path.join(d, e.name)] : []));
+  const bad = [];
+  PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.wxss')]).forEach((f) => {
+    const s = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    (s.match(/font-weight\s*:\s*\d+/g) || []).forEach((w) => { if (!/(400|600|700|800)$/.test(w)) bad.push(path.relative(root, f) + ' ' + w); });
+  });
+  assert.deepStrictEqual(bad, []);
+} });
+
 T.push({ name: '样式里的颜色都在 app.wxss 开头的色板里；圆角不超过 40rpx（胶囊、圆和写明的例外除外）（2026-12-04 按实际在用的补全规格）', fn() {
   const app = fs.readFileSync(path.join(root, 'app.wxss'), 'utf8');
   const end = app.indexOf('*/');

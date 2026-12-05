@@ -33,7 +33,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .h-av { flex: none; width: 88rpx; height: 88rpx; border-radius: 50%; border: 3rpx solid rgba(255, 255, 255, 0.88); box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-size: 36rpx; font-weight: 700; color: #fff; } /* 没照片时首字居中（2026-12-05 真机上首字跑到左上角） */
 .h-av-none { background: #C5C5DA; } /* 本人还没设资料：和球员卡一样的灰色空头像 */
 .h-m { flex: 1; min-width: 0; margin: 0 16rpx 0 20rpx; }
-.h-n { font-size: 34rpx; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-n { font-size: 32rpx; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-s { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.88); white-space: nowrap; overflow: hidden; }
 .h-sn { font-size: 24rpx; font-weight: 600; color: #fff; }
 .h-lv { margin-left: 8rpx; }
@@ -66,7 +66,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .rad-lbl { position: absolute; display: flex; flex-direction: column; align-items: center; width: 124rpx; }
 .rl-k { font-size: 22rpx; font-weight: 600; color: rgba(255, 255, 255, 0.90); white-space: nowrap; }
 .rl-v { font-size: 26rpx; font-weight: 700; color: #fff; line-height: 1.1; margin-top: 2rpx; }
-.rl-v.top { color: #D9F252; }
+.rl-v.top { color: #E2F86A; }
 .rad-lbl.p0 { left: 50%; top: 4rpx; transform: translateX(-50%); }
 .rad-lbl.p1 { left: 466rpx; top: 136rpx; align-items: flex-start; } /* 左边缘离右顶点约 25rpx */
 .rad-lbl.p2 { right: 138rpx; bottom: 4rpx; }
@@ -149,10 +149,10 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .hm-c.hm-lv-1 { background: transparent; }
 .hm-c.hm-fut { background: #F6F6FB; opacity: 0.55; }
 .hm-lv0 { background: #EFEFF6; }
-.hm-lv1 { background: #E3F396; }
+.hm-lv1 { background: #E9F5BE; }
 .hm-lv2 { background: #C9E33A; }
-.hm-lv3 { background: #97BE1B; }
-.hm-lv4 { background: #5F8200; }
+.hm-lv3 { background: #A4C41B; }
+.hm-lv4 { background: #587400; }
 .hm-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12rpx; }
 .hm-info { flex: 1; min-width: 0; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 12rpx; }
 .hm-leg { flex: none; display: flex; align-items: center; }
@@ -174,7 +174,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .cl-k { width: 58rpx; flex: none; font-size: 22rpx; font-weight: 600; color: #5C5C76; }
 .cl-bar { flex: 1; height: 12rpx; border-radius: 6rpx; background: #EFEFF6; overflow: hidden; margin: 0 14rpx; }
 .cl-fill { height: 100%; border-radius: 6rpx; background: linear-gradient(90deg, #8484B6, #A3A3CB); }
-.cl-fill.cl-dbl { background: linear-gradient(90deg, #A3C61F, #C9E33A); }
+.cl-fill.cl-dbl { background: linear-gradient(90deg, #A4C41B, #C9E33A); }
 .cl-v { flex: none; min-width: 184rpx; text-align: right; font-size: 22rpx; font-weight: 600; color: #4F4F7D; white-space: nowrap; }
 .cl-none-bar {
   margin-top: 14rpx; padding: 10rpx 16rpx; border-radius: 14rpx; background: #F6F6FB;
@@ -189,7 +189,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .rl-av { width: 68rpx; height: 68rpx; margin: 10rpx 0 8rpx; border-radius: 50%; color: #fff; font-size: 30rpx; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .rl-av.none { background: #E9E9F4; color: #B5B5CA; }
 .rl-n { max-width: 100%; font-size: 24rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rl-n.none { color: #C5C5DA; font-weight: 500; }
+.rl-n.none { color: #C5C5DA; font-weight: 400; }
 .rl-r { margin-top: 2rpx; font-size: 22rpx; color: #70708C; }
 
 .pt-sec.pt-div { margin-top: 20rpx; padding-top: 18rpx; border-top: 1rpx solid #EFEFF6; }

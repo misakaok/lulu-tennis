@@ -20,7 +20,7 @@
 .pc-photo.init { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 76rpx; font-weight: 700; }
 .pc-main { flex: 1; min-width: 0; min-height: 180rpx; margin-left: 26rpx; display: flex; flex-direction: column; }
 .pc-head { display: flex; align-items: center; justify-content: space-between; }
-.pc-name { flex: 1; min-width: 0; margin-right: 16rpx; font-size: 44rpx; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-name { flex: 1; min-width: 0; margin-right: 16rpx; font-size: 40rpx; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc-tags { margin-top: 10rpx; display: flex; flex-wrap: wrap; }
 /* 性别、自评、定级中同一种半透明白标签（原来「定级中」是实心白，三个标签两种样子），重点的只加粗 */
 .pc-tag { font-size: 22rpx; background: rgba(255,255,255,0.2); border-radius: 12rpx; padding: 4rpx 14rpx; margin: 0 10rpx 8rpx 0; }
@@ -68,10 +68,10 @@
 .pc-self .b.none { font-size: 24rpx; font-weight: 600; opacity: 0.85; }
 .foot-note { text-align: center; font-size: 22rpx; color: #70708C; margin: -12rpx 0 20rpx; }
 /* 本人还没有照片：卡片下方一行淡紫小字，点了去资料页 */
-.photo-ask { text-align: center; font-size: 24rpx; font-weight: 500; color: #6E6EA3; margin: -12rpx auto 20rpx; padding: 6rpx 24rpx; width: fit-content; border-radius: 24rpx; }
+.photo-ask { text-align: center; font-size: 24rpx; font-weight: 600; color: #6E6EA3; margin: -12rpx auto 20rpx; padding: 6rpx 24rpx; width: fit-content; border-radius: 24rpx; }
 /* 近期比赛 */
 .row-t { display: flex; justify-content: space-between; align-items: center; }
-.more { font-size: 24rpx; color: #6E6EA3; font-weight: 500; }
+.more { font-size: 24rpx; color: #6E6EA3; font-weight: 600; }
 .muted { color: #70708C; font-size: 24rpx; }
 /* 每行三层：日期 + 名称 → 对手（左）和胜负、比分（右）同一行居中对齐 → 亮点标签 */
 .mr { padding: 20rpx 0; }
@@ -81,7 +81,7 @@
 .mr-main { display: flex; align-items: center; margin-top: 12rpx; }
 .mr-date { margin-right: 12rpx; }
 .mr-ev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-ev.ev { color: #6E6EA3; font-weight: 500; }
+.mr-ev.ev { color: #6E6EA3; }
 .mr-opp { flex: 1; min-width: 0; font-size: 28rpx; line-height: 40rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-pt { font-size: 22rpx; color: #70708C; font-weight: 400; }
 .mr-r { flex: none; display: flex; align-items: center; margin-left: 16rpx; }
@@ -94,7 +94,7 @@
 .mr-d { width: 28rpx; margin-left: 6rpx; text-align: center; font-size: 24rpx; line-height: 40rpx; color: #70708C; font-weight: 600; }
 .mr-d.up { color: #6E6EA3; } /* 涨淡紫、跌淡砖红，不用红绿 */
 .mr-d.down { color: #b34d4d; }
-.mr-res.wo { background: #fff8e6; color: #b7791f; }
+.mr-res.wo { background: #fff8e6; color: #9a6a00; }
 
 /* 生涯成就：标题 + 徽章进度条 → 1 行 3 格数字 → 4 列徽章 → 冠军 / 全部比赛 */
 .cr-head { display: flex; align-items: baseline; justify-content: space-between; }
@@ -109,7 +109,7 @@
 .cr-sum { display: flex; align-items: baseline; flex-wrap: wrap; margin-top: 18rpx; font-size: 24rpx; color: #70708C; } /* 生涯成就一行小字；不要和下面列表行 .cr-line 共用类名（共用时多出分隔线和 80rpx 高度） */
 .cr-dot { margin: 0 12rpx; color: #A5A5BA; }
 .cr-n { margin-left: 8rpx; font-size: 28rpx; font-weight: 700; color: #4F4F7D; }
-.cr-n.none { font-size: 24rpx; font-weight: 500; color: #A5A5BA; }
+.cr-n.none { font-size: 24rpx; font-weight: 400; color: #A5A5BA; }
 .cr-n.hot { padding: 0 14rpx; border-radius: 18rpx; background: #C9E33A; color: #2E3600; font-size: 24rpx; }
 .cr-sec { display: flex; align-items: center; justify-content: space-between; margin: 24rpx 0 12rpx; font-size: 28rpx; font-weight: 600; color: #2E2E4A; }
 .bd-grid { display: flex; flex-wrap: wrap; margin: 0 -6rpx; }
@@ -120,7 +120,7 @@
 .bd-img { display: block; width: 76rpx; height: 76rpx; }
 .bd.off .bd-img { opacity: 0.4; filter: grayscale(1); } /* 没达成：灰色变淡 */
 .bd-n { margin-top: 12rpx; font-size: 22rpx; line-height: 1.3; font-weight: 600; color: #4F4F7D; white-space: nowrap; }
-.bd.off .bd-n { color: #A5A5BA; font-weight: 500; }
+.bd.off .bd-n { color: #A5A5BA; font-weight: 400; }
 .bd-bar { width: 72%; height: 6rpx; margin-top: 10rpx; border-radius: 3rpx; background: #E9E9F4; overflow: hidden; }
 .bd-bar-in { height: 100%; border-radius: 3rpx; background: #B9B9DA; }
 .bd-p { margin-top: 4rpx; font-size: 22rpx; line-height: 1.3; color: #70708C; }
@@ -132,7 +132,7 @@
 .cr-line { display: flex; align-items: center; min-height: 80rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; line-height: 1.4; }
 /* 标签列固定宽度、左对齐：单打 / 首场比赛 / 全部比赛等每行的标签和内容上下对齐 */
 .cr-k { width: 160rpx; flex: none; text-align: left; color: #70708C; }
-.cr-v { flex: 1; min-width: 0; text-align: left; color: #2E2E4A; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cr-v { flex: 1; min-width: 0; text-align: left; color: #2E2E4A; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cr-d { flex: none; margin-left: 12rpx; font-size: 22rpx; color: #70708C; }
 .cr-line.cr-all .cr-v { color: #6E6EA3; }
 .cr-go { flex: none; margin-left: 12rpx; font-size: 32rpx; color: #C5C5DA; }
@@ -172,7 +172,7 @@
 .sim-res.sim-down .sim-res-t { color: #A64848; }
 .sim-res-tier { padding: 4rpx 14rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: rgba(132, 132, 182, 0.14); }
 .sim-res-tier.sim-tup { background: #C9E33A; color: #2E3600; }
-.sim-res-tier.sim-tdown { background: rgba(179, 77, 77, 0.14); color: #9E3D3D; }
+.sim-res-tier.sim-tdown { background: rgba(179, 77, 77, 0.14); color: #A64848; }
 .sim-res-s { margin-top: 8rpx; font-size: 24rpx; color: #4F4F7D; line-height: 1.5; }
 .sim-res-meta { margin-top: 6rpx; font-size: 22rpx; color: #70708C; }
 

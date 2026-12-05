@@ -39,7 +39,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
 .hero-note { margin-top: 14rpx; font-size: 22rpx; line-height: 1.5; color: rgba(255, 255, 255, 0.92); }
 
 .row-t { display: flex; align-items: baseline; justify-content: space-between; }
-.sub-t { font-size: 22rpx; color: #70708C; font-weight: 500; }
+.sub-t { font-size: 22rpx; color: #70708C; font-weight: 400; }
 .muted { padding: 24rpx 0; text-align: center; font-size: 24rpx; color: #70708C; }
 
 /* 1. 球线寿命窗口对比 */
@@ -87,7 +87,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
 .cmp-pair { display: flex; align-items: center; }
 .cmp-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .cmp-badge { padding: 3rpx 16rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 600; color: #fff; background: #8484B6; }
-.cmp-badge.b { background: #5E7A00; }
+.cmp-badge.b { background: #587400; }
 .cmp-art { width: 124rpx; height: 124rpx; margin: 12rpx 0 8rpx; border-radius: 24rpx; background: #F6F6FB; }
 .cmp-nm { max-width: 240rpx; font-size: 24rpx; font-weight: 600; color: #2E2E4A; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmp-ref { max-width: 240rpx; margin-top: 4rpx; font-size: 22rpx; color: #70708C; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 参数按哪一款（2026-12-05） */
@@ -101,7 +101,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
 .ct-row:last-child { padding-bottom: 0; }
 .ct-v { width: 140rpx; flex: none; font-size: 26rpx; font-weight: 700; color: #4F4F7D; }
 .ct-v.right { text-align: right; }
-.ct-v.hi { color: #4A6400; }
+.ct-v.hi { color: #587400; }
 .ct-mid { flex: 1; text-align: center; }
 .ct-k { display: block; font-size: 22rpx; font-weight: 600; color: #2E2E4A; }
 .ct-d { display: block; margin-top: 2rpx; font-size: 22rpx; color: #70708C; }

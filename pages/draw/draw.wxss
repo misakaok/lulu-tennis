@@ -90,7 +90,7 @@
 .nx-moved { margin-left: 12rpx; }
 .nx-when { display: flex; align-items: center; margin-top: 20rpx; }
 .nx-time { flex: none; font-size: 64rpx; font-weight: 800; line-height: 1; color: #6E6EA3; letter-spacing: -0.03em; }
-.nx-time.tbd { font-size: 44rpx; color: #70708C; }
+.nx-time.tbd { font-size: 40rpx; color: #70708C; }
 .nx-wd { flex: 1; min-width: 0; margin-left: 24rpx; display: flex; flex-direction: column; }
 .nx-date { font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
 .nx-court { margin-top: 4rpx; font-size: 26rpx; color: #70708C; }
@@ -98,7 +98,7 @@
 .nx-row { display: flex; align-items: center; margin-top: 18rpx; font-size: 28rpx; color: #2E2E4A; }
 .nx-k { flex: none; width: 72rpx; font-size: 24rpx; color: #70708C; }
 .nx-av { width: 44rpx; height: 44rpx; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22rpx; font-weight: 700; color: #2E2E4A; margin-right: 8rpx; }
-.nx-v { flex: 1; min-width: 0; margin-left: 4rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.nx-v { flex: 1; min-width: 0; margin-left: 4rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .nx-v.tbd { color: #70708C; font-weight: 400; }
 .nx-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 22rpx; }
 /* 整张卡点了就进详情，右下只写一行淡色「查看 ›」提示，不再做成按钮 */

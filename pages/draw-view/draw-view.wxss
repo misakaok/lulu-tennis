@@ -143,7 +143,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .btn-line.wd-btn { margin-top: 16rpx; }
 
 /* 单场安排 */
-.sch-slot { margin-top: 8rpx; font-size: 24rpx; color: #4F4F7D; font-weight: 500; }
+.sch-slot { margin-top: 8rpx; font-size: 24rpx; color: #4F4F7D; }
 .sch-foot { display: flex; align-items: center; justify-content: space-between; }
 .sch-plan { flex: none; margin: 8rpx 0 0 16rpx; font-size: 24rpx; font-weight: 600; color: #5E5E96; background: rgba(132, 132, 200, 0.16); border-radius: 24rpx; padding: 6rpx 20rpx; }
 .sheet-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }
@@ -158,11 +158,11 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .sheet-a { flex: 1; margin: 0 8rpx; height: 84rpx; border-radius: 42rpx; font-size: 28rpx; }
 .btn-primary.sheet-a { line-height: 84rpx; box-shadow: none; }
 
-.su-solo.su-wait { color: #b7791f; }
+.su-solo.su-wait { color: #9a6a00; }
 
 /* 分享封面画布：放在屏幕外，不显示 */
 .share-cv { position: fixed; left: -2000px; top: 0; width: 1000px; height: 800px; }
-.in-place { font-weight: 500; }
+.in-place { font-weight: 600; }
 .in-addr { margin-top: 4rpx; font-size: 26rpx; line-height: 1.45; color: #70708C; }
 
 /* 场次：全部 / 退赛／弃权 */
@@ -238,6 +238,6 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .cp-stage { font-size: 22rpx; font-weight: 600; color: #70708C; margin-bottom: 4rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-n { font-size: 26rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cp-b.done .cp-n { color: #70708C; }
-.cp-b.mine .cp-stage { color: #4A5600; }
+.cp-b.mine .cp-stage { color: #3F5B00; }
 .cp-b.mine .cp-n { color: #2E3600; }
 .cp-score { margin-top: 4rpx; font-size: 24rpx; font-weight: 600; color: #70708C; }

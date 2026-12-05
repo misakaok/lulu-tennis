@@ -63,7 +63,7 @@
 /* 名字长时换到第二行（最多两行），性别、「我」标签跟在名字后面一起折行 */
 /* 名字 + 性别 / 「我」标签：不用 -webkit-line-clamp。标签是 inline-block，iOS 上和行数截断一起用会算错行高，
    标签换到第二行时后面多出一个「…」（2026-11-25 用户看到）。昵称最多 10 个字，最多折成两行，不用截断 */
-.nm { flex: 1; min-width: 0; margin: 10rpx 0; font-weight: 500; line-height: 1.4; word-break: break-all; } /* 上下留一点：名字折成多行把这一行撑高时不贴分隔线 */
+.nm { flex: 1; min-width: 0; margin: 10rpx 0; font-weight: 600; line-height: 1.4; word-break: break-all; } /* 上下留一点：名字折成多行把这一行撑高时不贴分隔线 */
 .c-n { width: 120rpx; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .th .c-n { display: block; }
 .b { font-weight: 600; }

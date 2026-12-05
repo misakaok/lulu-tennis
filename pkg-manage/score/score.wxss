@@ -16,7 +16,7 @@
 .t-name { margin-top: 14rpx; font-size: 28rpx; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 8rpx; }
 .t-win { display: inline-block; margin-top: 8rpx; padding: 2rpx 18rpx; border-radius: 20rpx; background: #fff; color: #6E6EA3; font-size: 22rpx; font-weight: 600; }
 .team:not(.win) .t-name { opacity: 0.95; }
-.vs { width: 80rpx; font-size: 34rpx; font-weight: 700; font-style: italic; opacity: 0.9; }
+.vs { width: 80rpx; font-size: 32rpx; font-weight: 700; font-style: italic; opacity: 0.9; }
 .h-rules { margin-top: 24rpx; font-size: 22rpx; background: rgba(255, 255, 255, 0.18); border-radius: 14rpx; padding: 10rpx 16rpx; }
 
 .line { display: flex; justify-content: space-between; align-items: center; padding-bottom: 20rpx; border-bottom: 1rpx solid #EFEFF6; }
@@ -43,7 +43,7 @@
 .muted.small { font-size: 22rpx; margin-top: 14rpx; }
 .hr-k { font-size: 22rpx; opacity: 0.9; }
 .hr-v { font-size: 26rpx; font-weight: 700; margin-top: 4rpx; }
-.oc { margin-top: 12rpx; font-size: 26rpx; font-weight: 700; color: #b7791f; }
+.oc { margin-top: 12rpx; font-size: 26rpx; font-weight: 700; color: #9a6a00; }
 .oc-n { margin-top: 6rpx; font-size: 22rpx; font-weight: 400; color: #70708C; line-height: 1.5; }
 .ot-acts { display: flex; margin-top: 6rpx; }
 .ot-a { flex: 1; margin-right: 14rpx; height: 76rpx; border-radius: 38rpx; font-size: 26rpx; }
@@ -83,11 +83,11 @@
   font-size: 18rpx; font-weight: 600; margin-right: 4rpx; /* 近况小方块里的字，格子只有 26rpx，例外 */
 }
 .pre-fm.r .pre-dot { margin: 0 0 0 4rpx; }
-.pre-dot.w { background: #E9F6C4; color: #425B00; }
-.pre-dot.l { background: #F4ECEE; color: #A65A5A; }
+.pre-dot.w { background: #E9F5BE; color: #3F5B00; }
+.pre-dot.l { background: #F7E9E9; color: #A64848; }
 .pre-mid { flex: 1; min-width: 0; padding: 0 18rpx; }
 .pre-pcts { display: flex; align-items: baseline; justify-content: space-between; font-size: 24rpx; font-weight: 600; color: #4F4F7D; }
-.pre-pct-lbl { font-size: 22rpx; font-weight: 500; color: #70708C; }
+.pre-pct-lbl { font-size: 22rpx; font-weight: 400; color: #70708C; }
 .pre-bar { margin-top: 10rpx; height: 12rpx; border-radius: 6rpx; background: #DCDCEA; overflow: hidden; }
 .pre-fill { height: 100%; border-radius: 6rpx; background: linear-gradient(90deg, #8484B6, #A3A3CB); }
 .pre-out { margin-top: 18rpx; padding: 12rpx 18rpx; border-radius: 16rpx; background: #F6F6FB; font-size: 24rpx; color: #5C5C76; text-align: center; }
@@ -118,7 +118,7 @@
 .sim-res.down .sim-res-t { color: #A64848; }
 .sim-res-tier { padding: 4rpx 14rpx; border-radius: 14rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: rgba(132, 132, 182, 0.14); }
 .sim-res-tier.up { background: #C9E33A; color: #2E3600; }
-.sim-res-tier.down { background: rgba(179, 77, 77, 0.14); color: #9E3D3D; }
+.sim-res-tier.down { background: rgba(179, 77, 77, 0.14); color: #A64848; }
 .sim-res-s { margin-top: 8rpx; font-size: 24rpx; color: #4F4F7D; line-height: 1.5; }
 .sim-res-meta { margin-top: 6rpx; font-size: 22rpx; color: #70708C; }
 

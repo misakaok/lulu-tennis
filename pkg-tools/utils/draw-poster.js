@@ -426,7 +426,7 @@ function drawMatchCard(ctx, m, x, y, w, h, spotlight) {
       ctx.fillStyle = isWin ? '#E9F5BE' : '#FFF5DC';
       ctx.fill();
       ctx.textAlign = 'center';
-      ctx.fillStyle = isWin ? '#365C00' : '#9A6A00';
+      ctx.fillStyle = isWin ? '#3F5B00' : '#9A6A00';
       ctx.fillText(tag, rightEdge - tw / 2, midY + 0.5);
       rightEdge -= tw + 8;
       ctx.textAlign = 'left';
@@ -450,7 +450,7 @@ function drawMatchCard(ctx, m, x, y, w, h, spotlight) {
       ctx.fillStyle = isWin ? '#E9F5BE' : '#EFEFF8';
       ctx.fill();
       ctx.textAlign = 'center';
-      ctx.fillStyle = isWin ? '#365C00' : '#70708C';
+      ctx.fillStyle = isWin ? '#3F5B00' : '#70708C';
       ctx.fillText(rank, rightEdge - rw / 2, midY + 0.5);
       rightEdge -= rw + 8;
       ctx.textAlign = 'left';
@@ -715,7 +715,7 @@ function paintBody(ctx, model, genDate) {
         ctx.fillStyle = '#323252';
         ctx.font = `bold 24px ${NUM_FONT}`;
         ctx.fillText(`${r.win}-${r.lose}`, PAD + CARD_W - 116, midY + 0.5);
-        ctx.fillStyle = r.diffText.startsWith('+') ? '#477200' : '#84849E';
+        ctx.fillStyle = r.diffText.startsWith('+') ? '#587400' : '#84849E';
         ctx.font = `bold 22px ${NUM_FONT}`;
         ctx.fillText(r.diffText, PAD + CARD_W - 24, midY + 0.5);
         ctx.textAlign = 'left';

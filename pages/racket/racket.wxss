@@ -116,7 +116,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
   border-radius: 50%; box-sizing: border-box; border: 2.5rpx solid rgba(255, 255, 255, 0.94);
   background:
     url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIj48ZyB0cmFuc2Zvcm09InJvdGF0ZSgtMTggNjAgNjApIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0yMiA2QzQ0IDM2IDQ0IDg0IDIyIDExNE05OCA2Qzc2IDM2IDc2IDg0IDk4IDExNCIgc3Ryb2tlPSIjN0U5OTEyIiBzdHJva2Utb3BhY2l0eT0iMC4zNCIgc3Ryb2tlLXdpZHRoPSI4Ii8+PHBhdGggZD0iTTIyIDZDNDQgMzYgNDQgODQgMjIgMTE0TTk4IDZDNzYgMzYgNzYgODQgOTggMTE0IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS1vcGFjaXR5PSIwLjkiIHN0cm9rZS13aWR0aD0iNS4yIi8+PC9nPjwvc3ZnPg==") center / 100% 100% no-repeat,
-    radial-gradient(circle at 33% 26%, #F2FC85 0%, #CEE842 52%, #A5C11B 100%);
+    radial-gradient(circle at 33% 26%, #F2FC85 0%, #C9E33A 52%, #A4C41B 100%);
   box-shadow: inset 0 3rpx 5rpx rgba(255, 255, 255, 0.52), inset 0 -5rpx 8rpx rgba(92, 114, 0, 0.28), 0 4rpx 10rpx rgba(78, 76, 134, 0.2);
 }
 /* 球面左上角一颗柔润小高光点，让纯净网球更饱满 Q 弹 */

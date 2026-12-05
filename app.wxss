@@ -14,13 +14,14 @@
  *     例外（有意不并进色板）：渐变的亮端 #B1B1D8 / #B2B2D8 / #B3B3D6 / #B9B9DF（领奖台底座、进度条、大字计分板，靠它出立体感）；
  *       大字计分板深底 #22223A（比正文还深，远处看得清）；对阵表「去录分」小按钮 #8E8EA8
  *   红色：危险操作（撤销 / 作废 / 删除）和警示文字统一砖红 #b34d4d；未读数字角标 #D45B5B；下降、输、退赛用下面的淡砖红系；其他状态不用红
- *   状态色（2026-12-04 按实际在用的补进色板，界面没改）：只用在对应状态上；新写样式先用每组第一个，不要再加新的近似色
- *     黄绿系（胜、完成、达成、正向）：深字 #587400 · #5E7A00 · #5A7A00 · #4E6600 · #4A6400 · #477200 · #466600 · #4A5600 · #425B00 · #3F5B00 · #3A5400 · #385800 · #365C00
- *       浅底 #F4F9E3 · #F4F9E1 · #EEF7C7 · #E9F6C4 · #E9F5BE · #E3F396；填充 #A3C61F · #A4C41B · #A4BE18 · #A5C11B · #B4CF22 · #B8D42A · #97BE1B · #84B800 · #6A9000 · #5F8200
- *       紫色头卡上的亮字 #E2F86A · #E3F28A · #D9F252 · #DDF06B；球拍页网球的高光 #F2FC85 · #CEE842
- *     琥珀系（提醒、弃权、待处理）：字 #b7791f · #9a6a00 · #a86a00 · #b89a5a · #7a4d00 · #6B5200 · #5C4908；浅底 #fff8e6 · #FBF4D9 · #FBF0C8
- *       描边 #f1d58a · #E6D79E；填充 #E0B34A；排名金 #d79b00
- *     淡砖红系（下降、输、退赛）：字 #A64848 · #9E3D3D · #A65A5A；浅底 #f6eeee · #FBF2F2 · #F4ECEE · #F7E9E9；填充 #DDA9A9；紫色头卡上 #FFE8E8
+ *   状态色：只用在对应状态上，不要再加新的近似色
+ *     黄绿系（胜、完成、达成、正向）：字 #587400 白底上 · #3F5B00 浅黄绿底上（实心 #C9E33A 上用 #2E3600）
+ *       浅底 #F4F9E3 大块 · #E9F5BE 标签；填充 #C9E33A · #A4C41B 深一档（渐变暗端、描边、小圆点）
+ *       紫色头卡上的亮字 #E2F86A；球拍页网球的高光 #F2FC85
+ *     琥珀系（提醒、弃权、待处理）：字 #9a6a00 · #6B5200 标签和深字；浅底 #fff8e6 · #FBF0C8 标签
+ *       描边 #f1d58a；填充 #E0B34A；排名金 #d79b00
+ *     淡砖红系（下降、输、退赛）：字 #A64848；浅底 #FBF2F2 大块 · #F7E9E9 标签；填充 #DDA9A9；紫色头卡上 #FFE8E8
+ *     （2026-12-05 状态色收拢：每组只留上面这几个，原来 13 种黄绿深字、6 种浅底等相近色都已并入；热力图四档 #E9F5BE → #C9E33A → #A4C41B → #587400）
  *     性别角标（components/pl-av）：男 #6FA3E8 · 女 #EE8DB3
  *     白和近白：#fff · #ffffff · #FAFAFC · #F9F9FE
  *   样式里出现的颜色都要在上面列着（tests/review-surface.test.js 检查）
@@ -29,7 +30,7 @@
  *   字号（rpx）：22 最小说明 · 24 次要说明 · 26 辅助正文 · 28 正文 · 30 列表主文字 · 32 卡片标题 · 36 / 40 / 48 页面大标题；
  *     .num 大数字（比分、等级、名次）不受限。不用 22rpx 以下的字（户外看不清），个别排不下的数据格例外（写明原因）
  *   字重：400 正文 · 600 强调 / 列表标题 · 700 卡片标题、按钮 · 800 只给 .num 大数字；不用 900。层级靠字号和颜色，不靠到处加粗
- *     现有十几处 500、几处标题用 34 / 38 / 44rpx 是精修前留下的，2026-12-04 用户决定先不改；新写的照上面的档位
+ *     2026-12-05 已把精修前留下的 500 字重和文字的 34 / 38 / 44rpx 收回上面的档位（34 / 38 / 44 现在只剩大数字、输入框里的数字和头像首字）；新写的照档位
  *   圆角（rpx，2026-12-04 按实际在用的补全，界面没改；同一类元素用同一档）：3～10 进度条、细条、对阵表里的小标签 · 12～18 标签、选项、小块 ·
  *     20～26 卡片里的块、输入框、分段 · 28～32 卡片 · 34～40 紫色头卡、球员卡、底部弹层顶部 · 胶囊（999rpx 或高度一半）· 50% 圆；
  *     超过 40 的只有胶囊和这几处例外：页面顶部的弧形底（.page::before 椭圆）、活动详情的分享按钮 .share、场边记分的抛硬币卡 .toss-cap（tests/review-surface.test.js 检查）
@@ -162,8 +163,8 @@ page {
    .ani-fade 不加：头像照片到处都是，常驻成层太多 */
 .ani-in, .ani-grow-x, .ani-grow-y, .ani-pop, .ani-score { will-change: transform, opacity; }
 /* 呼吸光点：实心小圆 + 外圈放大淡出（用 <view class="pulse">，不用 <text>，避免小程序 wx-text 下空节点或 ::after 不显示） */
-.pulse { position: relative; flex: none; display: inline-block; width: 12rpx; height: 12rpx; margin-right: 8rpx; border-radius: 50%; background: #5E7A00; }
-.pulse::after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; background: #5E7A00; animation: ani-pulse 2.2s ease-out infinite; }
+.pulse { position: relative; flex: none; display: inline-block; width: 12rpx; height: 12rpx; margin-right: 8rpx; border-radius: 50%; background: #587400; }
+.pulse::after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 50%; background: #587400; animation: ani-pulse 2.2s ease-out infinite; }
 /* 上拉加载更多（排行榜、成员管理）：列表下面三个淡紫小点依次跳动，约 0.6 秒后出下一批（2026-12-03 用户嫌一下就出来）；
    不写「加载中」文字。用法：<view class="load-dots"><view></view><view></view><view></view></view> */
 @keyframes ani-dot { 0%, 80%, 100% { opacity: 0.3; transform: scale(0.7); } 40% { opacity: 1; transform: scale(1); } }

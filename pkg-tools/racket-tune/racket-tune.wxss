@@ -28,7 +28,7 @@
   position: absolute; padding: 4rpx 14rpx; border-radius: 14rpx; font-size: 22rpx; font-weight: 600;
   color: #70708C; background: #EFEFF6; border: 1rpx solid rgba(132, 132, 182, 0.22); white-space: nowrap;
 }
-.spot.on { background: #C9E33A; color: #2E3600; border-color: #A4BE18; box-shadow: 0 4rpx 12rpx rgba(164, 190, 24, 0.28); }
+.spot.on { background: #C9E33A; color: #2E3600; border-color: #A4C41B; box-shadow: 0 4rpx 12rpx rgba(164, 190, 24, 0.28); }
 .s-top { left: 26rpx; top: 84rpx; }
 .s-left { left: 176rpx; top: 8rpx; }
 .s-right { left: 162rpx; bottom: 8rpx; }

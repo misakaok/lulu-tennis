@@ -19,7 +19,7 @@
 .ce-x { flex: none; width: 44rpx; height: 60rpx; line-height: 60rpx; text-align: center; margin-left: 4rpx; font-size: 22rpx; color: #70708C; }
 .ce-rm { flex: none; margin-left: 10rpx; }
 .ce-add { margin-top: 14rpx; }
-.ce-err { font-size: 26rpx; color: #b7791f; line-height: 1.6; }
+.ce-err { font-size: 26rpx; color: #9a6a00; line-height: 1.6; }
 .ce-pv { display: flex; align-items: center; padding: 12rpx 0; font-size: 24rpx; color: #2E2E4A; }
 .ce-pv + .ce-pv { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间 */
 .ce-pv:last-child { padding-bottom: 0; }

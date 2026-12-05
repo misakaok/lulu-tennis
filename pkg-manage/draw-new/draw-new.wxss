@@ -1,7 +1,7 @@
 .hero { display: flex; align-items: center; margin-bottom: 24rpx; padding: 30rpx 0 30rpx 32rpx; border-radius: 36rpx; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); overflow: hidden; }
 .hero-main { flex: 1; min-width: 0; }
 .hero-k { font-size: 22rpx; opacity: 0.85; }
-.hero-t { margin-top: 8rpx; font-size: 34rpx; font-weight: 700; line-height: 1.35; }
+.hero-t { margin-top: 8rpx; font-size: 36rpx; font-weight: 700; line-height: 1.35; }
 .hero-s { margin-top: 8rpx; font-size: 24rpx; opacity: 0.92; }
 .hero-art { flex: none; width: 210rpx; height: 148rpx; margin: -10rpx -14rpx -10rpx 8rpx; }
 .dup-t { font-size: 26rpx; font-weight: 700; color: #2E2E4A; }
@@ -119,7 +119,7 @@
 .pre-head { display: flex; align-items: center; }
 .pre-t { flex: 1; min-width: 0; margin-right: 20rpx; }
 .pre-h { font-size: 28rpx; font-weight: 600; color: #2E2E4A; }
-.pre-opt { margin-left: 12rpx; padding: 2rpx 12rpx; border-radius: 16rpx; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 500; vertical-align: 2rpx; }
+.pre-opt { margin-left: 12rpx; padding: 2rpx 12rpx; border-radius: 16rpx; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 400; vertical-align: 2rpx; }
 .pre-d { margin-top: 8rpx; font-size: 22rpx; line-height: 1.5; color: #70708C; }
 .pre-list { margin-top: 18rpx; padding-top: 4rpx; border-top: 1rpx solid #EFEFF6; }
 .pre-row { display: flex; align-items: center; padding: 14rpx 0; font-size: 28rpx; color: #2E2E4A; }

@@ -7,7 +7,7 @@
 .top-seg { margin-bottom: 22rpx; }
 .live-dot {
   display: inline-block; width: 12rpx; height: 12rpx; border-radius: 50%;
-  background: #84B800; margin-left: 8rpx; vertical-align: middle;
+  background: #A4C41B; margin-left: 8rpx; vertical-align: middle;
 }
 
 .hero {
@@ -21,7 +21,7 @@
   padding: 6rpx 18rpx; border-radius: 20rpx; font-size: 22rpx; font-weight: 600;
   color: #fff; background: rgba(255, 255, 255, 0.22);
 }
-.hero-t { margin-top: 8rpx; font-size: 38rpx; font-weight: 700; }
+.hero-t { margin-top: 8rpx; font-size: 36rpx; font-weight: 700; }
 .row-inline { display: flex; align-items: center; }
 .hero-pill {
   margin-left: 14rpx; padding: 4rpx 14rpx; border-radius: 16rpx;
@@ -145,8 +145,8 @@
   flex: none; margin-left: 8rpx; padding: 1rpx 10rpx; border-radius: 12rpx;
   font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6;
 }
-.mv-tag.king { color: #2E3600; background: #DDF06B; }
-.mv-tag.up { color: #365C00; background: #E9F5BE; }
+.mv-tag.king { color: #2E3600; background: #C9E33A; }
+.mv-tag.up { color: #3F5B00; background: #E9F5BE; }
 .mv-tag.down { color: #70708C; background: #F0F0F7; }
 .mv-tag.rest { color: #5E5E96; background: #E9E9F4; }
 .mv-tag.stay { color: #70708C; background: #F6F6FB; }
@@ -174,14 +174,14 @@
 
 .tb-bar {
   margin-top: 16rpx; padding: 14rpx 16rpx; border-radius: 18rpx;
-  background: #FBF4D9; border: 1rpx solid rgba(178, 146, 36, 0.24);
+  background: #fff8e6; border: 1rpx solid rgba(178, 146, 36, 0.24);
 }
 .tb-tip { font-size: 22rpx; font-weight: 600; color: #6B5200; margin-bottom: 10rpx; }
 .tb-opts { display: flex; margin: 0 -6rpx; }
 .tb-btn {
   flex: 1; margin: 0 6rpx; padding: 10rpx 12rpx; border-radius: 14rpx; text-align: center;
-  font-size: 22rpx; font-weight: 600; color: #5C4908; background: #fff;
-  border: 2rpx solid #E6D79E; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 22rpx; font-weight: 600; color: #6B5200; background: #fff;
+  border: 2rpx solid #f1d58a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .tb-btn.on { background: #8484B6; color: #fff; border-color: #8484B6; }
 
@@ -229,7 +229,7 @@
 .rk-tw { margin-left: 8rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; }
 .rk-rec { font-size: 22rpx; color: #5C5C76; }
 .rk-diff { font-size: 24rpx; font-weight: 600; color: #70708C; }
-.rk-diff.pos { color: #477200; }
+.rk-diff.pos { color: #587400; }
 .rk-diff.neg { color: #A5A5BA; }
 .rk-pf { font-size: 28rpx; font-weight: 700; color: #2E2E4A; }
 
