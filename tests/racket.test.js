@@ -155,6 +155,35 @@ test('页面：我的球拍各页不能分享，没有文字输入框（费用�
   assert.ok(/racketList: 1/.test(cloud), 'racketList 是只读操作');
 });
 
+test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方式和线床密度有效、base64 正确、同一配色只生成一次；组件不用 <image>', () => {
+  const fs = require('fs'), path = require('path');
+  const A = require('../utils/racket-art');
+  const S = require('../utils/racket-svg');
+  const PAINTS = ['solid', 'band', 'split', 'fade', 'throat'];
+  for (const b of K.RACKET_BRANDS) {
+    for (const m of K.modelsOf(K.RACKET_BRANDS, b.k)) {
+      const raw = A.ART[b.k][m] || A.ART[b.k]._;
+      assert.ok(PAINTS.indexOf(raw.p) >= 0, `${b.n} ${m} 涂装方式 ${raw.p}`);
+      const c = A.artOf(b.k, m);
+      const svg = S.svgOf(c);
+      assert.ok(/^<svg [^>]*viewBox="0 0 100 100"/.test(svg) && svg.endsWith('</svg>'), `${b.k} ${m}`);
+      assert.ok(/^[\x20-\x7e]*$/.test(svg), 'SVG 只写 ASCII（base64 是按 ASCII 编的）');
+      assert.ok(svg.indexOf(c.f) >= 0 && svg.indexOf(c.g) >= 0, '用上了拍框和手柄的颜色');
+      const uri = S.uriOf(c);
+      assert.strictEqual(uri, 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'));
+      assert.strictEqual(S.uriOf(Object.assign({}, c)), uri, '同一配色只生成一次');
+    }
+  }
+  // 18×20 比 16×19 多画拍线；哑光不画左侧高光
+  const lines = (svg) => (svg.match(/M[\d.]+ 5V53|M29 [\d.]+H71/g) || []).length;
+  assert.strictEqual(lines(S.svgOf(A.artOf('head', 'Prestige'))), 18 + 20);
+  assert.strictEqual(lines(S.svgOf(A.artOf('head', 'Speed'))), 16 + 19);
+  assert.ok(/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Clash'))) && !/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Pro Staff'))), '哑光不画高光');
+  ['a', 'ab', 'abc', 'abcd'].forEach((x) => assert.strictEqual(S.b64(x), Buffer.from(x).toString('base64')));
+  const xml = fs.readFileSync(path.join(__dirname, '../components/rk-art/rk-art.wxml'), 'utf8');
+  assert.ok(!/<image\b/.test(xml) && /background-image:url\(\{\{uri\}\}\)/.test(xml), '画成背景图，页面上不放图片标签');
+});
+
 test('球拍示意图：每个品牌、每个系列都有配色，「其他」用品牌默认配色，没选品牌用主题色；不再有照片上传', async () => {
   const A = require('../utils/racket-art');
   const hex = /^#[0-9A-F]{6}$/i;
