@@ -1,6 +1,5 @@
 const E = require('../../utils/event');
 const R = require('../../utils/rating');
-const haptic = require('../../utils/haptic');
 const S = require('../../utils/stats');
 const db = require('../../utils/db');
 
@@ -117,7 +116,6 @@ Component({
     jumpRound(e) {
       const i = Number(e.currentTarget.dataset.i);
       if (!Number.isInteger(i) || i < 0 || i >= this.data.rounds.length) return;
-      haptic.light();
       this.setData({ activeRound: i, scrollInto: `rd-${i}` });
     },
     tapMatch(e) {

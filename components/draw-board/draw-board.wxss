@@ -26,7 +26,6 @@
 .rd-pill {
   flex: none; margin-right: 12rpx; padding: 8rpx 22rpx; border-radius: 20rpx;
   font-size: 24rpx; font-weight: 600; color: #5C5C76; background: #E9E9F4;
-  transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease;
 }
 .rd-pill.on { background: #6E6EA3; color: #fff; }
 .rd-pill:last-child { margin-right: 0; }
@@ -48,7 +47,6 @@
   width: 100%; background: #fff; border-radius: 18rpx; overflow: hidden;
   border: 1rpx solid rgba(132, 132, 182, 0.2);
   box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06);
-  transition: opacity 0.12s ease;
 }
 .match.tappable { border-color: rgba(132, 132, 182, 0.34); }
 .match.pending { border-color: #B9B9DA; border-style: dashed; }
@@ -165,5 +163,5 @@
 .otag { flex: none; margin-left: 6rpx; font-size: 20rpx; color: #9a6a00; background: #fff8e6; border-radius: 6rpx; padding: 0 6rpx; } /* 对阵树格子里的小标签，例外 20rpx */
 .otag.w { color: #2E3600; background: #C9E33A; } /* 弃权胜 / 对手退赛：正向状态用黄绿 */
 .wd-tag { flex: none; margin-left: 8rpx; font-size: 20rpx; color: #b34d4d; background: #F7E9E9; border-radius: 6rpx; padding: 0 6rpx; } /* 积分表名字旁的小标签，例外 20rpx */
-.tap-on { transform: scale(0.975); opacity: 0.88; }
-.tap-row-on { opacity: 0.55; transition: opacity 0.12s ease-out; }
+.tap-on { opacity: 0.88; }
+.tap-row-on { opacity: 0.55; }

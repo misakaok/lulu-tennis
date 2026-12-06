@@ -7,7 +7,7 @@
 //     那些地方不再另写「男 / 女」；积分榜没授权的人本来就不带性别，照旧不传
 //   平时显示 320 缩略图（本机有就用本机文件，见 utils/photo-cache.js），点开大图才取原图
 //   有照片、但链接还没拿到（冷启动时本机文件要等这次的最新球员资料才能用，一般一两秒）：先显示不带字的淡色圆（wait），
-//     照片到了淡入（ani-fade）；拿不到才显示首字。不再先出首字再跳成照片，看着像刷新了一下（2026-12-04 用户选的方案）
+//     照片到了直接显示（不淡入：2026-12-06 安卓上一屏十几个头像一起淡入会卡）；拿不到才显示首字。不再先出首字再跳成照片，看着像刷新了一下（2026-12-04 用户选的方案）
 const P = require('../../utils/photo');
 const R = require('../../utils/rules');
 
@@ -20,7 +20,7 @@ Component({
     preview: { type: Boolean, value: false },
     gender: { type: String, value: '', observer: 'setG' },
   },
-  data: { url: '', initial: '', color: '#C9C9DE', g: '', wait: false, fade: false },
+  data: { url: '', initial: '', color: '#C9C9DE', g: '', wait: false },
   lifetimes: {
     attached() { P.subs.add(this); this.setG(this.data.gender); this.refresh(); },
     detached() { P.subs.delete(this); },
@@ -37,14 +37,13 @@ Component({
       this.own = own;
       const d = { initial: name ? R.initialOf(name) : '', color: name ? R.colorOf(name) : '#C9C9DE', url: own || (fileID ? P.peek(fileID) : '') };
       d.wait = !!fileID && !d.url;
-      if (d.url) d.fade = false; // 马上就有的照片直接显示，不淡入（列表重画时不闪）
       if (fileID !== this.fileID) this.retried = false;
       this.fileID = fileID;
       if (d.url !== this.data.url || d.initial !== this.data.initial || d.color !== this.data.color || d.wait !== this.data.wait) this.setData(d);
       if (fileID && !d.url) {
         P.resolve(fileID).then((url) => {
           if (this.fileID !== fileID) return;
-          if (url && url !== this.data.url) this.setData({ url, wait: false, fade: true });
+          if (url && url !== this.data.url) this.setData({ url, wait: false });
           else if (!url && this.data.wait) this.setData({ wait: false }); // 拿不到链接：显示首字
         });
       }
@@ -63,7 +62,7 @@ Component({
       if (!fileID || this.retried) return;
       this.retried = true; // 链接可能过期了：重新取一次
       P.invalidate(fileID);
-      P.resolve(fileID).then((url) => { if (this.fileID === fileID && url) this.setData({ url, fade: true }); });
+      P.resolve(fileID).then((url) => { if (this.fileID === fileID && url) this.setData({ url }); });
     },
     // 点开看大图：列表里显示的是缩略图，这里取原图（本人检测中的照片直接用它；取不到原图就用现在这张）
     // 只在「preview 且有照片」时绑定（catchtap，见 wxml），点击不会再触发外面卡片的跳转

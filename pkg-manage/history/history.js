@@ -2,8 +2,7 @@
 const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
-const haptic = require('../../utils/haptic');
-const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const PAGE = 5;
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -53,21 +52,18 @@ Page({
   },
   setFilter(e) {
     const v = e.currentTarget.dataset.v;
-    if (v !== this.data.filter) haptic.light();
     this.page = 1;
     this.setData({ filter: v });
     this.apply();
   },
   toggleType(e) {
     const v = e.currentTarget.dataset.v;
-    haptic.light();
     this.page = 1;
     this.setData({ typeFilter: this.data.typeFilter === v ? 'all' : v });
     this.apply();
   },
   toggleRes(e) {
     const v = e.currentTarget.dataset.v;
-    haptic.light();
     this.page = 1;
     this.setData({ resFilter: this.data.resFilter === v ? 'all' : v });
     this.apply();
@@ -75,13 +71,11 @@ Page({
   onPickDate(e) {
     const d = e && e.detail && e.detail.value;
     if (!d) return;
-    haptic.light();
     this.page = 1;
     this.setData({ pickDate: d, pickShort: shortDate(d) });
     this.apply();
   },
   resetFilters() {
-    haptic.light();
     this.page = 1;
     this.setData({ filter: 'all', typeFilter: 'all', resFilter: 'all', pickDate: '', pickShort: '' });
     this.apply();
@@ -116,10 +110,9 @@ Page({
     const tp = this.data.totalPages || 1;
     const p = Math.min(Math.max(1, next), tp);
     if (p === (this.page || 1)) return;
-    haptic.light();
     this.page = p;
     this.apply();
-    if (typeof wx !== 'undefined' && wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 220 });
+    if (typeof wx !== 'undefined' && wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
   prevPage() { this.goPage((this.page || 1) - 1); },
   nextPage() { this.goPage((this.page || 1) + 1); },

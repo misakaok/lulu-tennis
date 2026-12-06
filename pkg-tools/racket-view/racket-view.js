@@ -1,7 +1,7 @@
 // 一支球拍（只有本人可见）：基本信息、统计、提醒和穿线 / 维护时间线
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
-const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };

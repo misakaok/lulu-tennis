@@ -134,7 +134,7 @@ test('活动详情：已生成对阵的活动先用本机战绩画出场次；�
 });
 
 test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / 改分 / 撤销、修改记录等云端读完（不让组件自己再调一次 matchState）', async () => {
-  const clock = require('./fake-clock')(); // 「比分状态」正式状态等「胜」弹完再换（HOLD_MS），用虚拟时间等
+  const clock = require('./fake-clock')(); // 虚拟时间
   await clock.run(async () => {
     const st = later();
     const rec = { _id: 'm1', date: '2026-11-20', a: ['我'], b: ['对手'], aIds: ['me'], bIds: ['op'], aKeys: ['me'], bKeys: ['op'], winner: 'a', sets: [{ a: 6, b: 3 }], type: 'single', status: 'official' };
@@ -157,13 +157,11 @@ test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / �
     st.ok({ match: rec, status: 'official', matchId: 'm1', changes: [{ who: '我', how: 'edit', from: '6-4', to: '6-3', at: 1 }] });
     await tick(); await tick();
     assert.strictEqual(p.data.changes.length, 1, '修改记录马上更新');
-    assert.strictEqual(p.data.ready, false, '「比分状态」预览还在：等「胜」弹完再换正式状态');
-    await clock.wait(1000);
-    assert.strictEqual(p.data.ready, true);
+    assert.strictEqual(p.data.ready, true, '「比分状态」马上换成正式状态（记分牌不做动画了，不用等，2026-12-06）');
     assert.strictEqual(JSON.stringify(p.data.why), why0, '云端读完水平分说明不变');
     assert.strictEqual(p.data.preset.matchId, 'm1');
     const xml = read('pkg-manage/match/match.wxml');
-    assert.ok(/<view wx:if="\{\{ready \|\| preset\}\}" class="\{\{previewSocial \? '' : 'late'\}\}"><match-social /.test(xml), "match-social：普通日常比赛先画预览、不淡入，其他等 ready 淡入");
+    assert.ok(/<view wx:if="\{\{ready \|\| preset\}\}"><match-social /.test(xml) && !/\blate\b|late-in/.test(xml + read('pkg-manage/match/match.wxss')), "match-social：普通日常比赛先画预览，其他等 ready；出来时都不淡入（2026-12-06 安卓卡）");
     assert.ok(!/正在读取/.test(xml), '比赛详情读云端期间不放「正在读取」占位文字');
     // 本机没有这一场：照旧等云端（页面先空着）
     const q = load('pkg-manage/match/match.js', { navigateTo() {} }, {
@@ -537,7 +535,7 @@ const dailyRec = (x) => Object.assign({ _id: 'm1', date: '2026-11-20', a: ['我'
 const cloudState = (x) => Object.assign({ matchId: 'm1', match: dailyRec(), status: 'official', changes: [], finished: true, daily: true, confirmed: false, drawId: '', drawKey: '', outcome: 'normal', sides: { a: '', b: '录入' }, mySide: 'a', canConfirm: false, unbound: false, request: null, canEdit: true, canRequestChange: false, canAdminFix: false }, x || {});
 
 test('比赛详情：普通日常比赛第一帧就按本机身份画出「比分状态」（预览），云端回来原样替换；管理员被撤销时按钮按云端收起', async () => {
-  const clock = require('./fake-clock')(); // 「比分状态」正式状态等「胜」弹完再换（HOLD_MS），用虚拟时间等
+  const clock = require('./fake-clock')(); // 虚拟时间
   await clock.run(async () => {
     const a = matchPage(dailyRec(), { admin: true });
     a.p.onLoad({ id: 'm1' });
@@ -551,12 +549,10 @@ test('比赛详情：普通日常比赛第一帧就按本机身份画出「比�
     // 云端：其实已经不是管理员了
     a.st.ok(cloudState({ canAdminFix: false }));
     for (let i = 0; i < 4; i++) await tick();
-    assert.strictEqual(a.p.data.preset.preview, true, '「胜」还没弹完：先留着预览（2026-12-05 安卓掉帧）');
-    await clock.wait(1000);
-    assert.strictEqual(a.p.data.ready, true);
+    assert.strictEqual(a.p.data.ready, true, '云端回来马上换（记分牌不做动画了，不用等，2026-12-06）');
     assert.strictEqual(a.p.data.preset.preview, undefined, '换成云端的正式状态');
     assert.deepStrictEqual([a.p.data.preset.canAdminFix, !!a.p.data.preset.canAdminRevoke], [false, false]);
-    assert.strictEqual(a.p.data.previewSocial, true, '卡片已经在了，不再淡入一次');
+    assert.strictEqual(a.p.data.previewSocial, true, '先画过预览的保持不变');
     assert.deepStrictEqual(a.used, ['playersShared'], '球员用共享版（不复制）');
     // 云端读完只传变了的字段：记分牌和本机缓存画的一样就不再整块传（2026-12-05 安卓上「胜」弹出会被拖住）
     const m0 = a.p.data.m;
@@ -575,7 +571,7 @@ test('比赛详情：普通日常比赛第一帧就按本机身份画出「比�
   });
 });
 
-test('比赛详情：活动比赛、待确认、弃权 / 退赛、管理员更正过的不猜「比分状态」，等云端 ready 再淡入', () => {
+test('比赛详情：活动比赛、待确认、弃权 / 退赛、管理员更正过的不猜「比分状态」，等云端 ready 再出来（不淡入）', () => {
   [{ drawId: 'd1', drawKey: '0-0' }, { status: 'pending' }, { outcome: 'walkover' }, { outcome: 'retired' }, { walkover: true }, { lastChange: { how: 'admin' } }].forEach((x) => {
     const a = matchPage(dailyRec(x), { admin: true });
     a.p.onLoad({ id: 'm1' });
@@ -583,7 +579,7 @@ test('比赛详情：活动比赛、待确认、弃权 / 退赛、管理员更�
     assert.deepStrictEqual([a.p.data.preset, a.p.data.previewSocial], [null, false], JSON.stringify(x));
   });
   const xml = read('pkg-manage/match/match.wxml');
-  const expr = xml.match(/<view wx:if="\{\{([^"]+)\}\}" class="[^"]*"><match-social /)[1];
+  const expr = xml.match(/<view wx:if="\{\{([^"]+)\}\}"><match-social /)[1];
   const show = new Function('ready', 'preset', 'return !!(' + expr + ')');
   assert.deepStrictEqual([show(false, null), show(true, null), show(false, { preview: true })], [false, true, true]);
 });

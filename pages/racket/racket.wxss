@@ -69,7 +69,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .rk-no { font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; border-radius: 10rpx; padding: 3rpx 12rpx; flex: none; }
 .rk-name { flex: 1; min-width: 0; margin: 0 12rpx; font-size: 30rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk-mid { display: flex; align-items: baseline; margin-top: 12rpx; }
-.rk-n { font-size: 42rpx; font-weight: 800; line-height: 1.05; color: #2E2E4A; }
+.rk-n { font-size: 42rpx; font-weight: 800; line-height: 1.05; color: #4F4F7D; }
 .rk-u { font-size: 22rpx; color: #70708C; margin: 0 26rpx 0 6rpx; }
 .rk-last { font-size: 22rpx; color: #5C5C76; margin-top: 10rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk-last.hint { color: #70708C; }
@@ -103,8 +103,8 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
   background: radial-gradient(ellipse, rgba(78, 76, 134, 0.16) 0%, rgba(78, 76, 134, 0.05) 56%, rgba(78, 76, 134, 0) 80%);
 }
 .ball-dock.tuck { transform: translateX(112rpx); opacity: 0.56; }
-.ball-add { position: relative; width: 196rpx; height: 186rpx; transition: transform 0.14s ease; }
-.ball-add.dock-tap { transform: scale(0.95); }
+.ball-add { position: relative; width: 196rpx; height: 186rpx; transition: opacity 0.14s ease; }
+.ball-add.dock-tap { opacity: 0.86; }
 .ball-rk { position: absolute; left: 0; bottom: 0; width: 196rpx; height: 186rpx; z-index: 0; transform-origin: 65% 88%; }
 .lulu-img { display: block; width: 100%; height: 100%; }
 .ball-sh {

@@ -2,7 +2,7 @@
 //   数据只经云函数按本人 OPENID 读写（utils/rackets.js），没有任何查看别人球拍、分享或交易的入口。
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
-const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };

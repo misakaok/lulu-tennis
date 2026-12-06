@@ -27,7 +27,6 @@
   margin-left: 14rpx; padding: 4rpx 14rpx; border-radius: 16rpx;
   font-size: 22rpx; font-weight: 600; color: #2E3600; background: #C9E33A;
 }
-.hero-s { margin-top: 8rpx; font-size: 24rpx; opacity: 0.92; line-height: 1.5; }
 .hero-lead {
   margin-top: 14rpx; padding: 10rpx 16rpx; border-radius: 16rpx;
   background: rgba(255, 255, 255, 0.16); font-size: 22rpx; font-weight: 600;
@@ -63,7 +62,7 @@
 .md-list { display: flex; flex-direction: column; }
 .md-item {
   padding: 20rpx 22rpx; border-radius: 22rpx; background: #F6F6FB;
-  border: 2rpx solid transparent; transition: background-color 0.2s ease, border-color 0.2s ease;
+  border: 2rpx solid transparent;
 }
 .md-item + .md-item { margin-top: 14rpx; }
 .md-item.on { background: #EFEFF6; border-color: #8484B6; }

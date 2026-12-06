@@ -7,7 +7,7 @@
 .ph-ring { padding: 6rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.45); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
 .photo { width: 168rpx; height: 168rpx; border-radius: 50%; display: block; background: #EFEFF6; border: 6rpx solid #fff; box-sizing: border-box; }
 .ph-stack { position: relative; overflow: hidden; }
-.ph-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.2s; }
+.ph-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; opacity: 0; }
 .ph-img.on { opacity: 1; }
 .photo.init { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 72rpx; font-weight: 800; }
 .ph-cam { position: absolute; right: 0; bottom: 0; width: 56rpx; height: 56rpx; border-radius: 50%; background: #fff; box-sizing: border-box; display: flex; align-items: center; justify-content: center; box-shadow: 0 4rpx 12rpx rgba(80, 80, 140, 0.3); }
@@ -29,7 +29,7 @@
 .name-row .label { width: 90rpx; }
 .name-in { flex: 1; height: 88rpx; font-size: 30rpx; font-weight: 600; }
 
-.lv { display: flex; align-items: center; padding: 20rpx 16rpx; border-radius: 16rpx; font-size: 28rpx; color: #2E2E4A; }
+.lv { display: flex; align-items: center; padding: 20rpx 16rpx; border-radius: 16rpx; font-size: 28rpx; color: #4F4F7D; }
 .lv + .lv { margin-top: 6rpx; }
 .lv.on { background: #EFEFF6; color: #4f4f7d; font-weight: 600; }
 .radio { width: 34rpx; height: 34rpx; border-radius: 50%; border: 3rpx solid #c5c5da; margin-right: 18rpx; display: flex; align-items: center; justify-content: center; flex: none; }
@@ -57,4 +57,3 @@
 .pf-save { flex: 1; }
 .btn-line.later { flex: none; width: 220rpx; height: 96rpx; line-height: 96rpx; margin-right: 16rpx; border-radius: 48rpx; text-align: center; font-size: 28rpx; } /* 刚加入时的「稍后再设置」 */
 
-.lv-hint { margin: -8rpx 0 18rpx; font-size: 24rpx; color: #70708C; line-height: 1.5; } /* 标题下单独一行（原来跟在标题后面，折行后挤在标题下面不整齐） */

@@ -510,7 +510,9 @@ test('分享封面：只画日期、时间和人数（不画活动名称、昵�
   assert.ok(!texts.some((t) => /用户填的名称|张三|小组赛|淘汰赛|赛事|参赛|圈/.test(t)));
   // 活动详情页：报名人数变了才重画，分享时没画好就等它（微信最多等 3 秒），否则用固定封面
   const view = fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.js'), 'utf8');
-  assert.ok(/imageUrl: this\.cover \|\| Card\.FALLBACK/.test(view) && /promise: this\.coverJob/.test(view));
+  assert.ok(/imageUrl: this\.cover \|\| Card\.FALLBACK/.test(view) && /promise: this\.drawCover\(\)/.test(view));
+  assert.ok(!/COVER_DELAY_MS|setTimeout\(r, COVER/.test(view), '进页面不在后台画封面（2026-12-06 安卓往上滑卡一下）');
+  assert.ok(/<canvas wx:if="\{\{cvOn\}\}" type="2d" id="share-cv"/.test(fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.wxml'), 'utf8')), '画布要画时才放上去');
   for (const p of ['pages/gate/gate.js', 'pkg-manage/members/members.js']) assert.ok(/imageUrl: SHARE_IMAGE/.test(fs.readFileSync(path.join(__dirname, '..', p), 'utf8')), p);
   assert.ok(fs.existsSync(path.join(__dirname, '..', Card.FALLBACK)));
   // 有底图（界面配图 share-bg）：先铺底图，不再画渐变和左上的小球，文字照旧
@@ -989,6 +991,70 @@ test('调整活动对阵：保留现有签位和双打搭档，手动交换后�
   assert.deepStrictEqual(plain(saved.data.lines), [{ bye: true }, { name: 'Ann / Ben' }, { name: 'Cat / Dan' }, { bye: true }]);
 });
 
+test('活动详情分享封面（2026-12-06 安卓往上滑卡一下）：进页面不画，点分享时才放上画布现画；同一份内容只画一次，人数变了重画', async () => {
+  let drawn = 0, queried = 0;
+  const wx = {
+    setNavigationBarTitle() {},
+    createSelectorQuery: () => { const q = { in: () => q, select: () => q, fields: () => q, exec: (cb) => { queried++; cb([{ node: { id: 'cv' } }]); } }; return q; },
+  };
+  const v = load('pages/draw-view/draw-view.js', wx, 'Page', {
+    '../../utils/share-card': { FALLBACK: '/fb.jpg', cardInfo: (d, c) => ({ n: (c || {}).entrants || 0 }), render: async (cv, info) => { drawn++; assert.strictEqual(cv.id, 'cv'); return '/tmp/cover-' + info.n + '.jpg'; } },
+  });
+  v.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb(); };
+  v.d = { status: 'playing' }; v.id = 'd1'; v.data.draw = { title: '周赛' };
+  v.shareCounts = { entrants: 8 };
+  v.makeCover();
+  await Promise.resolve();
+  assert.deepStrictEqual([drawn, !!v.data.cvOn], [0, false], '进页面不画、不放画布');
+  const r = v.onShareAppMessage();
+  assert.strictEqual(r.imageUrl, '/fb.jpg');
+  assert.strictEqual((await r.promise).imageUrl, '/tmp/cover-8.jpg');
+  assert.deepStrictEqual([drawn, v.data.cvOn], [1, true]);
+  assert.strictEqual(v.onShareAppMessage().imageUrl, '/tmp/cover-8.jpg', '画过就直接用');
+  v.makeCover(); // 内容没变
+  assert.strictEqual(v.onShareAppMessage().imageUrl, '/tmp/cover-8.jpg');
+  v.shareCounts = { entrants: 9 }; v.makeCover();
+  assert.strictEqual((await v.onShareAppMessage().promise).imageUrl, '/tmp/cover-9.jpg', '人数变了重画');
+  assert.deepStrictEqual([drawn, queried], [2, 1], '画布只取一次');
+});
+
+test('分享封面（审查修复）：画失败下次分享重画；画到一半人数变了，新的一张排在后面画，不会两次同时用一块画布', async () => {
+  let fail = true, active = 0, maxActive = 0, gate;
+  const wx = {
+    setNavigationBarTitle() {},
+    createSelectorQuery: () => { const q = { in: () => q, select: () => q, fields: () => q, exec: (cb) => cb([{ node: { id: 'cv' } }]) }; return q; },
+  };
+  const v = load('pages/draw-view/draw-view.js', wx, 'Page', {
+    '../../utils/share-card': {
+      FALLBACK: '/fb.jpg', cardInfo: (d, c) => ({ n: (c || {}).entrants || 0 }),
+      render: async (cv, info) => {
+        active++; maxActive = Math.max(maxActive, active);
+        try {
+          if (gate) await gate.p;
+          if (fail) throw new Error('画布还没好');
+          return '/tmp/cover-' + info.n + '.jpg';
+        } finally { active--; }
+      },
+    },
+  });
+  v.setData = function (o, cb) { Object.assign(this.data, o); if (cb) cb(); };
+  v.d = { status: 'playing' }; v.id = 'd1'; v.data.draw = { title: '周赛' };
+  v.shareCounts = { entrants: 8 }; v.makeCover();
+  assert.strictEqual((await v.onShareAppMessage().promise).imageUrl, '/fb.jpg', '画失败：这次用固定封面');
+  fail = false;
+  assert.strictEqual((await v.onShareAppMessage().promise).imageUrl, '/tmp/cover-8.jpg', '下次分享重画');
+  // 画到一半人数变了
+  v.shareCounts = { entrants: 9 }; v.makeCover();
+  let release; gate = { p: new Promise((r) => { release = r; }) };
+  const first = v.onShareAppMessage().promise;
+  v.shareCounts = { entrants: 10 }; v.makeCover();
+  const second = v.onShareAppMessage().promise;
+  release(); gate = null;
+  await first;
+  assert.strictEqual((await second).imageUrl, '/tmp/cover-10.jpg', '新内容的封面');
+  assert.strictEqual(maxActive, 1, '同一时间只在画布上画一张');
+});
+
 test('旧活动的种子名单：活动详情按「N 号种子」显示，单打叫种子选手、双打叫种子队伍；活动列表卡片精简不再显示种子数', async () => {
   const show = async (d) => {
     const deps = {
@@ -1218,7 +1284,7 @@ test('活动首页报名行（2026-12-01 改版）：叠放前 4 位头像 + 「
   assert.strictEqual(JSON.stringify(by.o.roleTags), '["已报名"]');
   assert.strictEqual(by.x.sign, null, '提前结束的不画报名行');
   const xml = require('fs').readFileSync(require('path').join(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8');
-  assert.ok(/<pl-av [^>]*class="d-av"/.test(xml) && /class="d-sign \{\{item\.st\}\}"/.test(xml) && !/item\.meta/.test(xml) && !/item\.progress\}/.test(xml));
+  assert.ok(/<pl-av [^>]*class="d-av"/.test(xml) && /class="d-sign \{\{item\.st\}\} /.test(xml) && !/item\.meta/.test(xml) && !/item\.progress\}/.test(xml));
   assert.strictEqual(by.m.sign.unit, '\u00a0人', '数字和「人」之间用不换行空格（普通空格会被吞掉）');
   assert.strictEqual(by.x.status.text, '提前结束', '提前结束写在右上角状态里，不再另起一行');;
 });

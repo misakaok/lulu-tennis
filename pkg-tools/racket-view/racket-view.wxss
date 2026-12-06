@@ -50,7 +50,7 @@
 .pl-head { display: flex; align-items: center; justify-content: space-between; }
 .pl-top { display: flex; align-items: flex-end; justify-content: space-between; }
 .pl-n { display: flex; align-items: baseline; }
-.pl-big { font-size: 56rpx; font-weight: 800; color: #2E2E4A; line-height: 1; }
+.pl-big { font-size: 56rpx; font-weight: 800; color: #4F4F7D; line-height: 1; }
 .pl-u { font-size: 24rpx; color: #5C5C76; margin-left: 8rpx; }
 .pl-goal { font-size: 24rpx; color: #70708C; margin-left: 12rpx; }
 .pl-bar { height: 14rpx; border-radius: 7rpx; background: #EFEFF6; margin-top: 18rpx; overflow: hidden; }

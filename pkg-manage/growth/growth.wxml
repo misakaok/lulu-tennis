@@ -10,7 +10,7 @@
   <block wx:else>
     <!-- 私人记录总览（本页唯一的渐变块） -->
     <!-- 背景：傍晚斜光的场地，右上角一个网球（images/bg-growth.jpg） -->
-    <view class="hero bg-host ani-in">
+    <view class="hero bg-host">
       <image class="bg-img" src="/pkg-manage/images/bg-growth.jpg" mode="aspectFill" />
       <view class="hero-k">私人比赛记录</view>
       <view class="hero-main">
@@ -58,7 +58,7 @@
         <view class="bars">
           <view wx:for="{{s.trend}}" wx:key="ym" class="bar-col">
             <text class="bar-n">{{item.played || ''}}</text>
-            <view class="bar-box"><view class="bar-clip"><view class="bar bar-in {{index === 5 ? 'now' : ''}}" style="height:{{item.played ? (item.h < 6 ? 6 : item.h) : 0}}%"></view></view></view>
+            <view class="bar-box"><view class="bar {{index === 5 ? 'now' : ''}}" style="height:{{item.played ? (item.h < 6 ? 6 : item.h) : 0}}%"></view></view>
             <text class="bar-l">{{item.label}}</text>
             <text class="bar-r">{{item.decided ? item.rate + '%' : ''}}</text> <!-- 没比赛的月份空着（柱子空着已经说明了），不写「—」 -->
           </view>
@@ -75,7 +75,7 @@
       <!-- 记录列表（按月） -->
       <view wx:for="{{groups}}" wx:key="ym" wx:for-item="g" wx:for-index="gi" class="card list">
         <view class="g-head"><text class="g-t">{{g.label}}</text><text class="g-s">{{g.sum}}</text></view>
-        <view wx:for="{{g.rows}}" wx:key="id" class="gr {{gi === 0 && index < 10 ? 'ani-in' : ''}}" style="animation-delay:{{gi === 0 && index < 10 ? index * 45 : 0}}ms" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="open">
+        <view wx:for="{{g.rows}}" wx:key="id" class="gr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="open">
           <text class="gr-date">{{item.md}}</text>
           <view class="gr-m">
             <view class="gr-top"><text class="ui-tag">{{item.type}}</text><text class="ui-tag {{item.formal ? 'solid' : ''}} gr-k">{{item.kind}}</text></view>

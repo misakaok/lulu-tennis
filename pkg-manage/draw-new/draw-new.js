@@ -744,7 +744,7 @@ Page({
         const manualOpts = positions.some((s) => s.bye) ? ents.concat('轮空') : ents;
         const manualIndexes = positions.map((s) => s.bye ? ents.length : ents.indexOf(s.name));
         this.setData({ preview: base, manualOpts, manualIndexes, manualLabels });
-        setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 300 }), 50);
+        setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 0 }), 50);
         return;
       }
       // 四人轮换：按名单顺序排三轮（云端按同一个公式重新算，不信任这里的预览）
@@ -753,8 +753,7 @@ Page({
         ? Object.assign(base, { lines: D.makeBracket(ents, this.seeds, this.data.size) })
         : Object.assign(base, { groups: D.makeGroups(ents, this.seeds, this.data.groupCount) });
       this.setData({ preview, manualOpts: [], manualIndexes: [] });
-      wx.vibrateShort({ type: 'medium' });
-      setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 300 }), 50);
+      setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 0 }), 50);
     } catch (err) {
       wx.showToast({ title: err.message, icon: 'none' });
     }

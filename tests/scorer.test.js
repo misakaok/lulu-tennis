@@ -250,18 +250,16 @@ test('记分页：选规则开始，逐分记分自动存本机；重开显示�
     assert.deepStrictEqual(Object.keys(store.scorer_draft).sort(), ['cfg', 'createdAt', 'id', 'points', 'updatedAt', 'v']); // 没有姓名、身份
     p.undo();
     assert.strictEqual(S.loadDraft().points, 'aaa');
-    // 触觉反馈：普通一分轻震，拿下一局重一点，撤销轻震（4 局制、一盘：A 方连得 4 分拿下第一局）
+    // 记分、撤销、完赛都不振动（2026-12-06 用户要求整个小程序不振动；4 局制、一盘：A 方连得 4 分拿下第一局）
     const buzz = [];
-    const h = load('pkg-manage/scorer/scorer.js', wx, Object.assign({ '../../utils/haptic': { light: () => buzz.push('l'), medium: () => buzz.push('m') } }, deps));
+    const h = load('pkg-manage/scorer/scorer.js', Object.assign({}, wx, { vibrateShort: () => buzz.push('v'), vibrateLong: () => buzz.push('v') }), deps);
     h.onLoad(); await h.onShow(); h.resume();
     h.point(tap({ side: 'a' }));
-    assert.deepStrictEqual(buzz, ['m'], '第 4 分拿下一局');
     h.point(tap({ side: 'b' }));
     h.undo();
-    assert.deepStrictEqual(buzz, ['m', 'l', 'l']);
     'aaaa'.split('').concat('aaaa'.split(''), 'aaaa'.split('')).forEach((side) => h.point(tap({ side })));
     assert.strictEqual(h.data.v.done, true);
-    assert.strictEqual(buzz[buzz.length - 1], 'm', '完赛那一分重一点');
+    assert.deepStrictEqual(buzz, [], '不振动');
     S.saveDraft(Object.assign({}, S.loadDraft(), { points: 'aaa' }));
 
     // 小程序重开：有草稿先问继续还是新一场
@@ -709,9 +707,9 @@ test('转球拍选发球 & 完赛顺手记入球拍打球时长', async () => {
       const p = load('pkg-manage/scorer/scorer.js', wx, deps, { setTimeout, clearTimeout });
       p.onLoad(); await p.onShow();
       p.openToss(); p.spinCap();
-      assert.strictEqual(p.data.tossSpin, true);
-      await clock.wait(800);
-      assert.ok(p.data.tossRes === 'up' || p.data.tossRes === 'down');
+      assert.ok(p.data.tossRes === 'up' || p.data.tossRes === 'down', '马上出结果，不做旋转动画（2026-12-06）');
+      p.spinCap();
+      assert.strictEqual(p.data.tossN, 2, '再转一次：结果一样也看得出转过');
       p.pickServe(tap({ side: 'b' }));
       assert.strictEqual(p.data.setupServe, 'b');
       p.startNew();
@@ -797,10 +795,9 @@ test('热身 / 换边倒计时（15 秒提醒 + 到点震动 + 暂停/关闭）�
   const buzz = [];
   const clock = require('./fake-clock')();
   await clock.run(async () => {
-    const wx = Object.assign(mockWx(store), { showModal: (o) => o.success({ confirm: true }), setKeepScreenOn() {}, vibrateShort() {} });
+    const wx = Object.assign(mockWx(store), { showModal: (o) => o.success({ confirm: true }), setKeepScreenOn() {}, vibrateShort: () => buzz.push('v'), vibrateLong: () => buzz.push('v') });
     const deps = {
       '../../utils/member': { statusCached: async () => ({ status: 'active' }) },
-      '../../utils/haptic': { light: () => buzz.push('l'), medium: () => buzz.push('m') },
     };
     await withWx(store, async () => {
       const p = load('pkg-manage/scorer/scorer.js', wx, deps, { setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, Date: clock.Date });
@@ -813,16 +810,17 @@ test('热身 / 换边倒计时（15 秒提醒 + 到点震动 + 暂停/关闭）�
       buzz.length = 0;
       p.startTimer(tap({ sec: '20', label: '换边倒计时' }));
       assert.deepStrictEqual([p.data.tmr.left, p.data.tmr.text, p.data.tmr.done], [20, '00:20', false]);
-      await clock.wait(5200); // 剩余 ~15s → 触发一次 15s 轻震
-      assert.ok(buzz.filter((x) => x === 'l').length >= 2);
+      await clock.wait(5200); // 剩余 ~15s
+      assert.deepStrictEqual(buzz, [], '计时不振动（2026-12-06 整个小程序不振动）');
       p.toggleTimerPause();
+      assert.deepStrictEqual(buzz, [], '暂停不振动');
       const pausedLeft = p.data.tmr.left;
       await clock.wait(3000);
       assert.strictEqual(p.data.tmr.left, pausedLeft, '暂停期间不倒数');
       p.toggleTimerPause();
       await clock.wait((pausedLeft + 1) * 1000);
       assert.deepStrictEqual([p.data.tmr.done, p.data.tmr.text], [true, '00:00']);
-      assert.strictEqual(buzz[buzz.length - 1], 'm', '到点中震提醒');
+      assert.deepStrictEqual(buzz, [], '到点不振动，只显示 00:00');
       p.stopTimer();
       assert.strictEqual(p.data.tmr, null);
     });

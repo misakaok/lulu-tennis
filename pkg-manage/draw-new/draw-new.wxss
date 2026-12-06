@@ -15,7 +15,7 @@
 .tpl-acts { display: flex; align-items: center; flex: none; }
 .tpl-sv { margin-left: 10rpx; }
 .tpl-chips { white-space: nowrap; margin-top: 14rpx; }
-.tpl-chip { display: inline-block; margin-right: 10rpx; padding: 8rpx 18rpx; border-radius: 18rpx; font-size: 22rpx; font-weight: 600; color: #4F4F7D; background: #EFEFF6; transition: transform 0.14s ease, opacity 0.14s ease; }
+.tpl-chip { display: inline-block; margin-right: 10rpx; padding: 8rpx 18rpx; border-radius: 18rpx; font-size: 22rpx; font-weight: 600; color: #4F4F7D; background: #EFEFF6; }
 .tpl-panel { margin-top: 16rpx; padding-top: 14rpx; border-top: 1rpx solid #EFEFF6; }
 .tpl-sec + .tpl-sec { margin-top: 18rpx; padding-top: 14rpx; border-top: 1rpx solid #F0F0F7; }
 .tpl-sec-t { font-size: 22rpx; font-weight: 600; color: #70708C; margin-bottom: 8rpx; }
@@ -43,7 +43,7 @@
 .links .btn-line { margin-left: 16rpx; }
 
 .chips { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }
-.chip { padding: 12rpx 24rpx; margin: 8rpx; border-radius: 30rpx; background: #EFEFF6; font-size: 26rpx; color: #2E2E4A; display: flex; align-items: center; }
+.chip { padding: 12rpx 24rpx; margin: 8rpx; border-radius: 30rpx; background: #EFEFF6; font-size: 26rpx; color: #4F4F7D; display: flex; align-items: center; }
 .chip.on { background: #6E6EA3; color: #fff; }
 .chip.seedable { background: #fff; border: 2rpx solid #E9E9F4; }
 .chip.seeded { background: #6E6EA3; border-color: #6E6EA3; color: #fff; font-weight: 700; }
@@ -112,7 +112,6 @@
 .pre-t { flex: 1; min-width: 0; margin-right: 20rpx; }
 .pre-h { font-size: 28rpx; font-weight: 600; color: #2E2E4A; }
 .pre-opt { margin-left: 12rpx; padding: 2rpx 12rpx; border-radius: 16rpx; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 400; vertical-align: 2rpx; }
-.pre-d { margin-top: 8rpx; font-size: 22rpx; line-height: 1.5; color: #70708C; }
 .pre-list { margin-top: 18rpx; padding-top: 4rpx; border-top: 1rpx solid #EFEFF6; }
 .pre-row { display: flex; align-items: center; padding: 14rpx 0; font-size: 28rpx; color: #2E2E4A; }
 .pre-row + .pre-row { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间 */

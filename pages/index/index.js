@@ -4,10 +4,9 @@ const { colorOf, initialOf, isNormal } = require('../../utils/rules');
 const S = require('../../utils/stats');
 const H = require('../../utils/highlight');
 const Anim = require('../../utils/anim');
-const haptic = require('../../utils/haptic');
 const A = require('../../utils/alerts');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
-const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const PAGE = 5;         // 每页显示 5 场
 const SEARCH_MS = 300;  // 搜索防抖
@@ -267,14 +266,11 @@ Page({
     const pageOpts = [];
     for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
     const daySummary = pickDate ? buildDaySummary(shown, dates, pickDate, this.myId, totalCount) : null;
-    // 顶部卡片的数字第一次显示时从 0 滚到实际值（滚动帧按路径改 data，所以 me / stat 传副本，不动 this.src 里那份）
-    const nums = me
-      ? { 'me.level': me.level, 'me.played': me.played, 'me.win': me.win, 'me.lose': me.lose, 'me.rate': me.rate }
-      : { 'stat.total': stat.total, 'stat.month': stat.month, 'stat.players': stat.players };
-    setChanged(this, Object.assign({
+    // 顶部卡片的数字直接显示，不再从 0 滚上去（2026-12-06 安卓卡顿：滚动每 28ms setData 一次）
+    setChanged(this, {
       groups, daySummary, page, totalPages, totalCount, pageOpts,
       stat: Object.assign({}, stat), me: me && Object.assign({}, me),
-    }, Anim.roll(this, nums)));
+    });
   },
 
   // 我的战绩卡：水平分、名次、场次、胜负、胜率、最近 6 场（只算正式战绩里正常完赛的）
@@ -295,13 +291,11 @@ Page({
 
   setFilter(e) {
     const v = e.currentTarget.dataset.v;
-    if (v !== this.data.filter) haptic.light();
     segSwitch(this, { filterSeg: v }, () => { this.page = 1; this.setData({ filter: v }); this.render(); });
   },
   onPickDate(e) {
     const d = e && e.detail && e.detail.value;
     if (!d) return;
-    haptic.light();
     this.page = 1;
     this.setData({ pickDate: d, pickShort: shortDate(d) });
     this.render();
@@ -309,14 +303,12 @@ Page({
   jumpDate(e) {
     const d = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.d;
     if (!d) return;
-    haptic.light();
     this.page = 1;
     this.setData({ pickDate: d, pickShort: shortDate(d) });
     this.render();
   },
   clearDate() {
     if (!this.data.pickDate) return;
-    haptic.light();
     this.page = 1;
     this.setData({ pickDate: '', pickShort: '', daySummary: null });
     this.render();
@@ -325,10 +317,9 @@ Page({
     const tp = this.data.totalPages || 1;
     const p = Math.min(Math.max(1, next), tp);
     if (p === (this.page || 1)) return;
-    haptic.light();
     this.page = p;
     this.render();
-    if (typeof wx !== 'undefined' && wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 220 });
+    if (typeof wx !== 'undefined' && wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
   prevPage() { this.goPage((this.page || 1) - 1); },
   nextPage() { this.goPage((this.page || 1) + 1); },
@@ -343,7 +334,7 @@ Page({
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => { this.page = 1; this.setData({ who: this.who }); this.render(); }, SEARCH_MS);
   },
-  onUnload() { clearTimeout(this.searchTimer); Anim.stop(this); A.viewMatches(false); }, // 只能有一个 onUnload（原来有两个，后面的把前面的盖掉了）
+  onUnload() { clearTimeout(this.searchTimer); A.viewMatches(false); }, // 只能有一个 onUnload（原来有两个，后面的把前面的盖掉了）
   goAdd() { if (!this.data.canRecordDaily) return; wx.navigateTo({ url: '/pkg-manage/add/add' }); }, // 记录日常比赛（次要入口；活动比赛在签表里录）
   // 点击比赛：详情页里可以确认赛果；活动比赛可以从详情页进入活动
   openMatch(e) { // 先发出比赛状态请求，利用页面切换动画的时间（比赛详情第一次读取接过去）

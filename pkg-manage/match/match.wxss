@@ -4,9 +4,6 @@
 
 /* 记分牌 */
 .hero { margin-bottom: 24rpx; padding: 30rpx 28rpx 32rpx; border-radius: 32rpx; color: #fff; background: #9A9AC6; box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
-/* 云端读完才出来的比分状态、修改记录：淡入，不是一下子冒出来（只动 opacity） */
-@keyframes late-in { from { opacity: 0; } to { opacity: 1; } }
-.late { animation: late-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
 /* 顶部 1rpx 内高光（背景图盖住了卡片自己的 inset 阴影，所以用 ::before 画） */
 .hero::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1rpx; background: rgba(255, 255, 255, 0.35); pointer-events: none; z-index: 1; }
 
@@ -33,13 +30,6 @@
 .hero-sub { margin-top: 14rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.78); }
 .hero-sets { display: flex; justify-content: center; margin-top: 32rpx; padding-top: 24rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.22); }
 .hset { flex: 1; max-width: 200rpx; margin: 0 8rpx; padding: 14rpx 0; border-radius: 18rpx; background: rgba(56, 54, 108, 0.16); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0)); text-align: center; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1rpx solid rgba(255, 255, 255, 0.24); box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.28), 0 8rpx 20rpx rgba(48, 46, 96, 0.16); } /* 烟熏冷紫毛玻璃，和球员卡数据条同款 */
-/* 每盘依次出现：毛玻璃块本身不动（安卓上带模糊的块一边移动 / 变透明，每帧都要重新模糊背后的照片，会卡；缩放还会闪），
-   只让块里的文字只平移、不缩放地滑入（2026-12-05） */
-/* 每盘比分：只淡入、不位移，0.28s，第 1 盘 0.2s 开始、每盘错开 0.05s（2026-12-05 用户嫌慢、掉帧：原来上滑 0.62s、0.32s 才开始） */
-@keyframes hset-in { from { opacity: 0; } to { opacity: 1; } }
-.hset-in { animation: hset-in 0.28s ease-out backwards; will-change: opacity; }
-/* 「胜」：只淡入，不缩放、不回弹（2026-12-05 用户要求取消弹出后的抖动缩放） */
-.hs-badge.hs-in { animation: hset-in 0.24s ease-out backwards; will-change: opacity; }
 .hset-v { margin-top: 4rpx; font-size: 34rpx; font-weight: 600; color: rgba(255, 255, 255, 0.7); }
 .hset-v .on { font-weight: 700; color: #fff; }
 .hset-c { margin: 0 8rpx; opacity: 0.6; }
@@ -95,4 +85,3 @@
 .cd-track.a { justify-content: flex-end; }
 .cd-fill { height: 100%; border-radius: 5rpx; background: #B9B9DA; }
 .cd-fill.hi { background: #8484B6; }
-.cd-foot { margin-top: 20rpx; font-size: 22rpx; color: #A5A5BA; }

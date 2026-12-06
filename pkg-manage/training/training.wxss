@@ -13,14 +13,14 @@
 .wk-t { font-size: 24rpx; font-weight: 600; color: #2E2E4A; flex: none; margin-right: 12rpx; }
 .wk-yl { font-size: 22rpx; color: #70708C; }
 .wk-ms { flex: 1; white-space: nowrap; text-align: right; }
-.wk-m { display: inline-block; margin-left: 8rpx; padding: 6rpx 16rpx; border-radius: 18rpx; font-size: 22rpx; color: #70708C; background: #EFEFF6; transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease; }
+.wk-m { display: inline-block; margin-left: 8rpx; padding: 6rpx 16rpx; border-radius: 18rpx; font-size: 22rpx; color: #70708C; background: #EFEFF6; }
 .wk-m.on { background: #8484B6; color: #fff; font-weight: 700; }
 .wk-none { font-size: 24rpx; color: #70708C; line-height: 1.5; padding: 6rpx 0; }
 .wk-row { display: flex; align-items: center; padding: 10rpx 0; }
 .wk-rk { width: 36rpx; height: 36rpx; line-height: 36rpx; text-align: center; border-radius: 50%; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 600; margin-right: 14rpx; flex: none; }
 .wk-mid { flex: 1; min-width: 0; margin-right: 14rpx; }
 .wk-top { display: flex; align-items: baseline; justify-content: space-between; }
-.wk-tag { font-size: 24rpx; font-weight: 600; color: #2E2E4A; }
+.wk-tag { font-size: 24rpx; font-weight: 600; color: #4F4F7D; }
 .wk-dr { font-size: 22rpx; color: #6E6EA3; }
 .wk-bar { height: 8rpx; border-radius: 4rpx; background: #EFEFF6; overflow: hidden; margin-top: 6rpx; }
 .wk-fill { height: 100%; border-radius: 4rpx; background: linear-gradient(90deg, #9A9AC6, #C9E33A); }
@@ -53,7 +53,7 @@
 .sh-sec { margin-top: 18rpx; }
 .sh-l { font-size: 24rpx; font-weight: 600; color: #5C5C76; margin-bottom: 10rpx; }
 .sh-pills { display: flex; flex-wrap: wrap; margin: 0 -6rpx -10rpx; }
-.sh-pill { margin: 0 6rpx 10rpx; padding: 12rpx 22rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #5C5C76; background: #F6F6FB; border: 2rpx solid transparent; transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
+.sh-pill { margin: 0 6rpx 10rpx; padding: 12rpx 22rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #5C5C76; background: #F6F6FB; border: 2rpx solid transparent; }
 .sh-pill.on { background: #8484B6; color: #fff; } /* 单选：选中实心淡紫（和双打排班一致），不描边 */
 .sh-ok { margin-top: 28rpx; }
 

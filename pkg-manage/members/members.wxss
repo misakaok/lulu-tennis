@@ -17,7 +17,7 @@
 .m-avw { flex: none; margin-right: 16rpx; }
 .avatar.m-av { width: 64rpx; height: 64rpx; font-size: 26rpx; }
 .m-tag { margin-left: 10rpx; font-size: 22rpx; color: #fff; background: #6E6EA3; border-radius: 8rpx; padding: 2rpx 10rpx; font-weight: 400; }
-.m-a { flex: none; margin-left: 10rpx; padding: 10rpx 20rpx; border-radius: 26rpx; background: rgba(132, 132, 200, 0.16); color: #5E5E96; font-size: 24rpx; font-weight: 600; transition: transform 0.14s ease, opacity 0.14s ease; }
+.m-a { flex: none; margin-left: 10rpx; padding: 10rpx 20rpx; border-radius: 26rpx; background: rgba(132, 132, 200, 0.16); color: #5E5E96; font-size: 24rpx; font-weight: 600; }
 .m-a.main { background: #6E6EA3; color: #fff; }
 .m-a.danger { color: #b34d4d; background: rgba(179, 77, 77, 0.1); }
 /* 成员行右边两列按钮固定宽度，没有的留同宽空位（上下对齐） */
@@ -32,7 +32,6 @@ button.m-share::after { border: none; }
 .m-g { margin-left: 10rpx; font-size: 22rpx; color: #5E5E96; background: #EFEFF6; border-radius: 12rpx; padding: 2rpx 12rpx; font-weight: 400; } /* 已选的性别：点了可以修改（带 ›） */
 .m-empty { padding: 24rpx 0 8rpx; text-align: center; }
 .m-empty-t { font-size: 28rpx; font-weight: 700; color: #2E2E4A; }
-.m-empty-s { margin-top: 8rpx; font-size: 24rpx; color: #70708C; line-height: 1.6; }
 .m-empty-b { margin-top: 24rpx; }
 .m-gd-tip { display: flex; align-items: center; }
 
@@ -83,7 +82,7 @@ button.m-share::after { border: none; }
 .tc-l { display: block; margin-top: 6rpx; font-size: 22rpx; color: #70708C; }
 
 .flt-row { white-space: nowrap; margin-bottom: 16rpx; }
-.flt { display: inline-block; margin-right: 12rpx; padding: 8rpx 22rpx; border-radius: 24rpx; font-size: 22rpx; color: #70708C; background: #E9E9F4; transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease; }
+.flt { display: inline-block; margin-right: 12rpx; padding: 8rpx 22rpx; border-radius: 24rpx; font-size: 22rpx; color: #70708C; background: #E9E9F4; }
 .flt.on { background: #8484B6; color: #fff; font-weight: 700; }
 
 .mr-row { display: flex; align-items: center; padding: 16rpx 0; }
@@ -98,8 +97,8 @@ button.m-share::after { border: none; }
 .mr-v2 { display: block; margin-top: 2rpx; font-size: 22rpx; color: #70708C; }
 
 .exp-btns { display: flex; margin: 0 -6rpx 16rpx; }
-.exp-b { flex: 1; margin: 0 6rpx; height: 64rpx; line-height: 64rpx; text-align: center; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #5C5C76; background: #EFEFF6; border: 2rpx solid transparent; transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
+.exp-b { flex: 1; margin: 0 6rpx; height: 64rpx; line-height: 64rpx; text-align: center; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #5C5C76; background: #EFEFF6; border: 2rpx solid transparent; }
 .exp-b.on { background: #EFEFF6; border-color: #A3A3CB; color: #4F4F7D; }
 .exp-box { max-height: 520rpx; overflow-y: auto; padding: 18rpx 20rpx; border-radius: 18rpx; background: #F6F6FB; border: 1rpx solid #E9E9F4; }
-.exp-txt { font-size: 22rpx; line-height: 1.65; color: #2E2E4A; white-space: pre-wrap; word-break: break-all; }
+.exp-txt { font-size: 22rpx; line-height: 1.65; color: #5C5C76; white-space: pre-wrap; word-break: break-all; }
 .exp-copy { margin-top: 22rpx; }

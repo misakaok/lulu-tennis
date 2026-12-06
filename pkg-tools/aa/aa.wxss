@@ -44,5 +44,5 @@
 
 .bill-box {
   padding: 20rpx 22rpx; border-radius: 18rpx; background: #F6F6FB;
-  font-size: 24rpx; line-height: 1.7; color: #2E2E4A; white-space: pre-wrap;
+  font-size: 24rpx; line-height: 1.7; color: #5C5C76; white-space: pre-wrap;
 }

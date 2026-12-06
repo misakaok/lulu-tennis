@@ -128,7 +128,6 @@
 .rk-hd { display: flex; align-items: center; justify-content: space-between; }
 .rk-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
 .rk-x { width: 52rpx; height: 52rpx; line-height: 52rpx; text-align: center; font-size: 28rpx; color: #70708C; }
-.rk-s { margin-top: 6rpx; font-size: 22rpx; color: #70708C; }
 .rk-lbl { margin: 22rpx 0 12rpx; font-size: 24rpx; font-weight: 600; color: #5C5C76; }
 .rk-list { display: flex; flex-wrap: wrap; margin: 0 -6rpx; }
 .rk-item { margin: 0 6rpx 12rpx; padding: 12rpx 20rpx; border-radius: 18rpx; background: #F6F6FB; border: 2rpx solid transparent; }

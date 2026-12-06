@@ -6,7 +6,6 @@
 const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
 const C = require('../../utils/cup');
-const haptic = require('../../utils/haptic');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const member = require('../../utils/member');
 const S = require('../../utils/stats');
@@ -123,11 +122,10 @@ Component({
     },
     setWhich(e) {
       const v = e.currentTarget.dataset.v;
-      if (v !== this.data.which) haptic.light();
       // whichIdx 只给分段的滑块和选中的字用：先动，这一帧画完再换榜单
       segSwitch(this, { whichIdx: Math.max(0, this.data.boards.findIndex((b) => b.value === v)) }, () => { this.setData({ which: v, open: '', openStop: '' }); this.render(); });
     },
-    setYear(e) { if (Number(e.currentTarget.dataset.v) !== this.data.year) haptic.light(); this.setData({ year: Number(e.currentTarget.dataset.v), open: '', openStop: '' }); this.render(); },
+    setYear(e) { this.setData({ year: Number(e.currentTarget.dataset.v), open: '', openStop: '' }); this.render(); },
     toggleRow(e) { const k = e.currentTarget.dataset.key; this.setData({ open: this.data.open === k ? '' : k }); },
     toggleStop(e) { const k = e.currentTarget.dataset.id; this.setData({ openStop: this.data.openStop === k ? '' : k }); },
     // 来源场次 → 展开那一站的名次
@@ -140,7 +138,7 @@ Component({
         q.selectViewport().scrollOffset();
         q.exec((res) => {
           const r = res && res[0], v = res && res[1];
-          if (r && v) wx.pageScrollTo({ scrollTop: Math.max(0, v.scrollTop + r.top - 24), duration: 300, fail() {} });
+          if (r && v) wx.pageScrollTo({ scrollTop: Math.max(0, v.scrollTop + r.top - 24), duration: 0, fail() {} });
         });
       });
     },

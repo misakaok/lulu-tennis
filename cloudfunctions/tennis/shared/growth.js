@@ -56,8 +56,6 @@ function checkRace(sets, to, by2, partial) {
   if (st === 'going') return { ok: false, going: true, msg: raceRule(to, by2) };
   return { ok: true, winner: s.a > s.b ? 'a' : 'b', sets: out };
 }
-// 旧接口：抢11分、先到即赢
-const checkPoints11 = (sets) => checkRace(sets, 11, false, false);
 
 const DONE_MSG = '比分已经打完了，请选「正常完赛」';
 const tbVal = (v) => (v === '' || v === undefined || v === null ? null
@@ -310,7 +308,7 @@ function cleanGoals(year, input, today) {
   return { ok: true, rec: { year: y, matches: pick(GOAL_MATCH_OPTS, x.matches), hours: pick(GOAL_HOUR_OPTS, x.hours), level: pick(GOAL_LEVEL_OPTS, x.level) } };
 }
 
-module.exports = { TYPES, KINDS, NOTE_TAGS, MAX_TAGS, MAX_RECORDS, clean, checkPoints11, summary, scoreText, lastMonths, validDate,
+module.exports = { TYPES, KINDS, NOTE_TAGS, MAX_TAGS, MAX_RECORDS, clean, summary, scoreText, lastMonths, validDate,
   RACE_TO, DECIDERS, FINISHES, REC_VER, needsNewClient, raceOf, raceState, checkRace, scoreOf, modeText, finishText,
   MAX_COURT_VISITS, NEAR_M, distM, cleanCourt,
   DRILLS, DURATIONS, RATINGS, WEAK_TAGS, GOAL_MATCH_OPTS, GOAL_HOUR_OPTS, GOAL_LEVEL_OPTS, MAX_TRAINING, cleanTraining, cleanGoals };

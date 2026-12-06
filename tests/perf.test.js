@@ -213,38 +213,27 @@ test('战绩页、比赛详情、排行榜共用同一次水平分和亮点计�
 
 module.exports = T;
 
-test('排行页：云端结果和本机缓存画的一样就不再 setData；变了且领奖台入场没播完，等播完再画；切筛选马上画（2026-12-05 安卓卡一下）', async () => {
-  const clock = require('./fake-clock')();
+test('排行页：云端结果和本机缓存画的一样就不再 setData，变了马上画（领奖台不做入场动画，2026-12-06）；切筛选马上画', async () => {
   const { players, matches } = fixture(40);
   const profiles = profilesOf(players);
   const filename = path.join(ROOT, 'pages/rank/rank.js');
   let def;
   vm.runInNewContext(read('pages/rank/rank.js'), {
     require: (id) => (id === '../../utils/db' ? { profilesOf: () => profiles } : createRequire(filename)(id)), wx: {}, console,
-    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, Date: clock.Date,
+    setTimeout, clearTimeout, Date,
     Page: (d) => { def = d; }, getCurrentPages: () => [],
   });
   const rank = host(def);
   const tops = () => (rank.sets || []).filter((o) => 'top' in o).length;
   rank.setSource(matches, players, 'alice'); rank.render();
   assert.strictEqual(tops(), 1, '本机缓存先画出来');
-  rank.setSource(matches.slice(), players, 'alice'); rank.render(true);
+  rank.setSource(matches.slice(), players, 'alice'); rank.render();
   assert.strictEqual(tops(), 1, '云端内容一样（换了数组）：不再 setData');
   const more = matches.concat(fixture(12).matches.map((m) => Object.assign({}, m, { _id: 'n' + m._id })));
-  rank.setSource(more, players, 'alice'); rank.render(true);
-  assert.strictEqual(tops(), 1, '内容变了但领奖台还在入场：先不画');
-  await clock.wait(500);
-  assert.strictEqual(tops(), 1);
-  await clock.wait(400);
-  assert.strictEqual(tops(), 2, '入场播完（0.8s，2026-12-05 加快）后画上云端结果');
-  // 入场期间用户切筛选：马上画，并作废还没画的云端更新
-  rank.animUntil = clock.now() + 1800;
-  rank.setSource(matches.slice(), players, 'alice'); rank.render(true);
-  const n = tops();
+  rank.setSource(more, players, 'alice'); rank.render();
+  assert.strictEqual(tops(), 2, '内容变了马上画');
   rank.data.sort = 'win'; rank.render();
-  assert.strictEqual(tops(), n + 1, '切筛选马上画');
-  await clock.wait(2000);
-  assert.strictEqual(tops(), n + 1, '作废的云端更新不会再盖上来');
+  assert.strictEqual(tops(), 3, '切筛选马上画');
 });
 
 test('setChanged：只把和页面上不一样的字段交给 setData；路径字段、同一个对象照传；全一样不调 setData 但照样回调（2026-12-05 安卓卡顿）', async () => {

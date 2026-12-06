@@ -473,7 +473,7 @@ test('活动首页「加到手机日历」：成功、取消、隐私拒绝、�
 
   // 9. WXML 绑定：用 catchtap 阻断冒泡（点按钮不进详情），仅在 next.cal 存在时显示，样式用全局 .btn-line mini
   const xml = fs.readFileSync(path.join(__dirname, '../pages/draw/draw.wxml'), 'utf8');
-  assert.ok(/class="card nx ani-in" bindtap="openNext"/.test(xml));
+  assert.ok(/class="card nx" bindtap="openNext"/.test(xml));
   assert.ok(/<view wx:if="\{\{next\.cal\}\}" class="btn-line mini nx-cal" hover-class="tap-on" data-from="next" catchtap="addCalendar">加到手机日历<\/view>/.test(xml));
   assert.ok(!/bindtap="addCalendar"/.test(xml), '必须用 catchtap，不能冒泡触发卡片的 openNext');
 });
@@ -715,7 +715,7 @@ test('活动首页「我报名的活动」：渲染、点卡片进详情、addCa
   assert.ok(!/对阵生成后，这里会显示你的具体场次/.test(xml) && !/>我报名的活动</.test(xml), '小字提示和小标题已删掉');
   assert.ok(/wx:if="\{\{!next && !signed\.length && !loading\}\}" class="empty"/.test(xml));
   assert.ok(/wx:if="\{\{nextStale && \(next \|\| signed\.length\)\}\}" class="nx-stale"/.test(xml));
-  assert.ok(/class="card sg ani-in"[^>]*bindtap="openSigned"/.test(xml));
+  assert.ok(/class="card sg"[^>]*bindtap="openSigned"/.test(xml));
   assert.ok(!/class="card sg[^"]*"[^>]*hover-class="tap-on"/.test(xml), '报名活动卡片不加按下缩放');
   assert.ok(/<view wx:if="\{\{item\.cal\}\}" class="btn-line mini sg-cal" hover-class="tap-on" data-from="signed" data-i="\{\{index\}\}" catchtap="addCalendar">加到手机日历<\/view>/.test(xml));
   assert.ok(/查看活动 ›/.test(xml) && /时间待定/.test(xml));

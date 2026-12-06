@@ -5,7 +5,6 @@
 const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
 const pick = require('../../utils/pick');
-const haptic = require('../../utils/haptic');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { copyFail } = require('../../utils/privacy'); // 剪切板是隐私接口：没同意隐私指引就停止这次复制
 const SHARE_IMAGE = require('../../utils/share-card').FALLBACK; // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
@@ -73,7 +72,6 @@ Page({
   setTab(e) {
     const v = e.currentTarget.dataset.v;
     const idx = MAIN_TABS.indexOf(v);
-    if (v !== this.data.tab) haptic.light();
     this.stopMore();
     // tabIdx 只给分段的滑块和选中的字用：先动，这一帧画完再换下面的内容
     segSwitch(this, { tabIdx: idx >= 0 ? idx : 0 }, () => {
@@ -148,14 +146,12 @@ Page({
     const v = e.currentTarget.dataset.v;
     const idx = OPS_TABS.findIndex((x) => x.value === v);
     if (idx < 0 || v === this.data.opsTab) return;
-    haptic.light();
     this.stopMore();
     segSwitch(this, { opsTabIdx: idx }, () => this.setData({ opsTab: v }, () => this.fillScreen()));
   },
   setOpsFilter(e) {
     const v = e.currentTarget.dataset.v || 'all';
     if (v === this.data.opsFilter) return;
-    haptic.light();
     this.stopMore();
     this.opsLimit = ACTIVE_PAGE;
     this.setData(Object.assign({ opsFilter: v }, this.opsView(undefined, v)), () => this.fillScreen());
@@ -163,13 +159,11 @@ Page({
   setOpsYear(e) {
     const y = Number(e.currentTarget.dataset.v);
     if (!y || y === this.data.opsYear) return;
-    haptic.light();
     this.computeOps(y);
   },
   setOpsExpKind(e) {
     const k = e.currentTarget.dataset.v || 'summary';
     if (k === this.data.opsExpKind) return;
-    haptic.light();
     this.setData({ opsExpKind: k, opsExpText: this.pickOpsExport(this.data.opsReport, k) });
   },
   copyOpsExport() {
@@ -177,7 +171,7 @@ Page({
     const text = this.pickOpsExport(this.data.opsReport, k);
     if (!text) { wx.showToast({ title: '暂无可复制数据', icon: 'none' }); return; }
     const label = k === 'members' ? '出勤表' : k === 'cup' ? '积分表' : '年度汇总'; // 带对勾的提示最多显示 7 个字
-    wx.setClipboardData({ data: text, fail: copyFail, success: () => { haptic.medium(); wx.showToast({ title: `已复制${label}`, icon: 'success' }); } });
+    wx.setClipboardData({ data: text, fail: copyFail, success: () => { wx.showToast({ title: `已复制${label}`, icon: 'success' }); } });
   },
 
   // 成员列表：没填性别的数一下（含还没设置资料、但加入时留了昵称的），可以只看他们。
@@ -200,7 +194,6 @@ Page({
     return '';
   },
   onReachBottom() { const k = this.pager(); if (k) this.loadMore(k); },
-  loadMoreActive(now) { this.loadMore('active', now); },
   // 上拉：先显示跳动的小点，MORE_MS 后出下一批；now 为 true（不满一屏自动补）时马上出
   loadMore(kind, now) {
     if (!this.data[kind + 'More'] || this.moreTimer) return; // 正在加载这一批：不重复触发

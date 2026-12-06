@@ -20,7 +20,7 @@ Page({
   data: {
     name: '', gender: '', level: R.DEFAULT_LEVEL, levels: R.SELF_LEVELS, isNew: true, saving: false, tip: '', fromGate: false,
     photoShow: '', photoNew: false,
-    photoBase: '', photoReady: false, // 进页面先显示的本人头像（本机缩略图），原图（photoShow）加载完再淡入盖上，不闪
+    photoBase: '', photoReady: false, // 进页面先显示的本人头像（本机缩略图），原图（photoShow）加载完再盖上，不闪
     hasPhoto: false, stateText: '', initial: '', color: '#C9C9DE',
     shown: false, // 公开展示授权（utils/consent.js）：不默认勾选
     shownOld: false, // 只同意过旧版说明（2026-11-26 更新）
@@ -50,7 +50,7 @@ Page({
       if (base && !this.data.photoBase && !this.photoTemp) this.setData({ photoBase: base });
     } catch (e) {}
   },
-  // 换显示的照片：换了地址就先藏起来，等加载完（photoLoaded）再淡入
+  // 换显示的照片：换了地址就先藏起来，等加载完（photoLoaded）再显示
   show(url, extra) {
     const d = Object.assign({ photoShow: url }, extra || {});
     if (url !== this.data.photoShow) d.photoReady = false;

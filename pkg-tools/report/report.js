@@ -7,9 +7,6 @@ const Poster = require('../utils/poster');
 const Mask = require('../utils/mask');
 const P = require('../../utils/photo');
 const PRV = require('../../utils/privacy');
-const haptic = require('../../utils/haptic');
-
-const ANIM_MS = 750; // 等级走势柱子入场播完的时间：0.15s 开始、0.7s 结束（report.wxss 的 .tr-grow）
 
 // 本人还没设资料：照样画出锁着的球风数据（灰色头像、「未设置资料」、雷达「已打 0 / 5 场」），不留空白页（2026-12-05 用户选的）
 function noProfileView(uid) {
@@ -48,10 +45,6 @@ Page({
       ]);
       this.myId = myId || this.myId || '';
       this.freshProfiles = db.profilesOf(players) || {}; // 这次云端的最新资料（战报图的拍档、对手只认它）
-      // 先用本机缓存画的柱子还在升：等停了再更正。云端结果有一点不一样就要整页重画（含 371 格热力图），
-      //   和柱子同时进行时安卓上会顿一下（2026-12-05）；一样的话 render 本来就不重画
-      const wait = this.animUntil ? this.animUntil - Date.now() : 0;
-      if (wait > 0) await new Promise((res) => { this.holdTimer = setTimeout(res, wait); });
       if (this.unloaded) return;
       this.render(db.profilesOf(players), players, matches);
     } catch (e) { console.error(e); }
@@ -101,7 +94,6 @@ Page({
     const sig = JSON.stringify([isSelf, annualShown, topAxisIdx, hasClutchMetrics, view]);
     if (sig === this.renderedSig) return;
     this.renderedSig = sig;
-    if (!this.animUntil && view.trend) this.animUntil = Date.now() + ANIM_MS; // 第一次画出柱子：入场从这时开始播
     this.setData({
       loading: false,
       isSelf,
@@ -129,7 +121,7 @@ Page({
   },
 
   /* ---------- 纯本机 Canvas 生成年度战报长图并保存到相册 ---------- */
-  onUnload() { this.unloaded = true; if (this.holdTimer) clearTimeout(this.holdTimer); this.stopPosterTimer(); },
+  onUnload() { this.unloaded = true; this.stopPosterTimer(); },
   stopPosterTimer() { if (this.posterTimer) { clearTimeout(this.posterTimer); this.posterTimer = null; } },
 
   // 战报图会存进相册、转发出去：只画通过检测、正在公开的照片，检测中的新照片（P.ownSrc）不画。
@@ -162,7 +154,6 @@ Page({
   openPoster() {
     if (!this.annual || !(this.annual.played > 0)) return;
     if (!this.myId || this.myId !== this.uid) return; // 只有本人能生成
-    haptic.light();
     this.stopPosterTimer();
     this.posterPath = '';
     const seq = this.posterSeq = (this.posterSeq || 0) + 1;
@@ -221,7 +212,6 @@ Page({
     wx.saveImageToPhotosAlbum({
       filePath: this.posterPath,
       success: () => {
-        haptic.medium();
         wx.showToast({ title: '已保存到相册', icon: 'success' });
       },
       fail: (err) => {

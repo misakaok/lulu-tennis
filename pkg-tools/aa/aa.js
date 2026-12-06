@@ -1,7 +1,6 @@
 // AA 算账：纯本地费用均摊计算器（场地费 + 用球费 + 其他，支持全勤与半场 0.5 份），一键复制群账单；不接支付、不存云端
 const AA = require('../utils/aa');
 const PV = require('../../utils/privacy');
-const haptic = require('../../utils/haptic');
 
 const BALL_CANS = [0, 1, 2, 3, 4];
 const BALL_UNIT = 40; // 每桶参考单价（可随时直接改金额）
@@ -48,7 +47,6 @@ Page({
     const c = Number(e.currentTarget.dataset.c) || 0;
     this.setData({ balls: c ? String(c * this.data.ballUnit) : '' });
     this.recalc();
-    haptic.light();
   },
   stepPeople(e) {
     const { k, d } = e.currentTarget.dataset;
@@ -56,7 +54,6 @@ Page({
     const next = Math.max(0, Math.min(64, (Number(this.data[k]) || 0) + Number(d)));
     this.setData({ [k]: next });
     this.recalc();
-    haptic.light();
   },
   onPeople(e) {
     const k = e.currentTarget.dataset.k;
@@ -68,13 +65,12 @@ Page({
   resetAll() {
     this.setData({ court: '', balls: '', extra: '', half: 0 });
     this.recalc();
-    haptic.light();
   },
   copyBill() {
     if (!this.data.bill) { wx.showToast({ title: '先填写费用和人数', icon: 'none' }); return; }
     wx.setClipboardData({
       data: this.data.bill,
-      success: () => { haptic.medium(); wx.showToast({ title: '已复制账单', icon: 'success' }); },
+      success: () => { wx.showToast({ title: '已复制账单', icon: 'success' }); },
       fail: (e) => PV.copyFail(e),
     });
   },

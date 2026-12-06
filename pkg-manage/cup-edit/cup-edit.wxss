@@ -1,6 +1,6 @@
 .ce-row { display: flex; align-items: center; justify-content: space-between; padding: 8rpx 0 16rpx; }
 .ce-lbl { margin: 14rpx 0 10rpx; font-size: 24rpx; color: #5C5C76; }
-.ce-pick { min-width: 160rpx; text-align: center; padding: 14rpx 20rpx; border-radius: 16rpx; background: #F6F6FB; font-size: 26rpx; color: #2E2E4A; }
+.ce-pick { min-width: 160rpx; text-align: center; padding: 14rpx 20rpx; border-radius: 16rpx; background: #F6F6FB; font-size: 26rpx; color: #4F4F7D; }
 .ce-pick.ph { color: #70708C; }
 .ce-note { margin-top: 14rpx; font-size: 22rpx; color: #70708C; line-height: 1.6; }
 .ce-slot { display: flex; align-items: center; min-height: 88rpx; padding: 14rpx 0; box-sizing: border-box; }
@@ -20,7 +20,7 @@
 .ce-rm { flex: none; margin-left: 10rpx; }
 .ce-add { margin-top: 14rpx; }
 .ce-err { font-size: 26rpx; color: #9a6a00; line-height: 1.6; }
-.ce-pv { display: flex; align-items: center; padding: 12rpx 0; font-size: 24rpx; color: #2E2E4A; }
+.ce-pv { display: flex; align-items: center; padding: 12rpx 0; font-size: 24rpx; color: #4F4F7D; }
 .ce-pv + .ce-pv { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间 */
 .ce-pv:last-child { padding-bottom: 0; }
 .ce-pv-h { color: #70708C; font-size: 22rpx; }

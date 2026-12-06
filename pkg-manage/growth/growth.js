@@ -9,8 +9,7 @@ const G = require('../../utils/growth');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const R = require('../../utils/rating');
-const haptic = require('../../utils/haptic');
-const { setChanged } = require('../../utils/set-changed'); // 只传变了的字段：读取时几路结果陆续回来，大多和画着的一样（安卓上不拖住柱子入场）
+const { setChanged } = require('../../utils/set-changed'); // 只传变了的字段：读取时几路结果陆续回来，大多和画着的一样（安卓上少重画）
 const TR = require('../utils/training');
 const CT = require('../utils/courts');
 
@@ -280,7 +279,6 @@ Page({
   closeGoalPanel() { this.setData({ goalPanel: false }); },
   openGoalSheet() {
     const cur = (this.data.goalView && this.data.goalView.goals) || { matches: 0, hours: 0, level: 0 };
-    haptic.light();
     this.setData({ goalPanel: false, goalSheet: true, goalForm: { matches: cur.matches, hours: cur.hours, level: cur.level } });
   },
   // 弹层内容拦住点击、什么都不做：catchtap 写空字符串拦不住，点里面的选项会冒泡到遮罩把弹层关掉
@@ -289,7 +287,6 @@ Page({
   setGoalField(e) {
     const { k, v } = e.currentTarget.dataset;
     if (k !== 'matches' && k !== 'hours' && k !== 'level') return;
-    haptic.light();
     this.setData({ [`goalForm.${k}`]: Number(v) });
   },
   saveGoal() {
@@ -303,7 +300,6 @@ Page({
         wx.hideLoading();
         this.trSeq = (this.trSeq || 0) + 1;
         this.td = td;
-        haptic.medium();
         this.setData({ goalSheet: false }, () => this.refreshLab(t));
         wx.showToast({ title: '赛季目标已更新', icon: 'success' });
       })

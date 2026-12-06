@@ -5,7 +5,6 @@
 // 活动场次：从活动录分页（pages/score）点「场边记分」进来（?go=1），规则是这一场的规则、不能改；完赛后「带入这一场录分」
 //   回到那一场的录分页预填局分，由本人核对后提交（录分页走原来的 recordEventMatch）。双方名字由录分页放在内存里（S.labelsOf）。
 const S = require('../utils/scorer');
-const haptic = require('../../utils/haptic');
 
 const SIDES = ['我在 A 方', '我在 B 方'];
 const RK_QUICK = [30, 60, 90, 120].map((m) => ({ m: String(m), t: m < 60 ? `${m} 分钟` : `${m / 60} 小时` }));
@@ -16,9 +15,6 @@ const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const fmtSec = (s) => `${pad2(Math.floor(Math.max(0, s) / 60))}:${pad2(Math.max(0, s) % 60)}`;
 
-// 这一分有没有拿下一局：各盘局数之和变多（盘打完时当前盘归 0、但打完的那盘多了一局），或刚好完赛
-const gamesOf = (v) => (v && v.cols ? v.cols.reduce((n, c) => n + (Number(c.a) || 0) + (Number(c.b) || 0), 0) : 0);
-const gameWon = (before, after) => !!after && ((after.done && !(before && before.done)) || gamesOf(after) > gamesOf(before));
 
 Page({
   data: {
@@ -29,7 +25,7 @@ Page({
     v: null, // S.view 的结果
     ev: false, names: { a: 'A 方', b: 'B 方' }, evTitle: '', // 活动场次：双方名字（没有就是 A 方 / B 方）
     // 转球拍选发球弹层
-    tossOpen: false, tossSpin: false, tossRes: '', // '' | 'up' | 'down'
+    tossOpen: false, tossRes: '', tossN: 0, // tossRes：'' | 'up' | 'down'；tossN：这次转了第几次（结果一样也看得出转过）
     // 可选极简技术统计 + 大字常亮计分板 + 热身/换边倒计时
     statOn: false, tagList: TAG_LIST, bigBoard: false,
     tmr: null, // { label, total, left, text, pct, paused, done }
@@ -60,12 +56,8 @@ Page({
       this.setData({ authError: r.status === 'active' ? '' : '成为正式成员后才能使用场边记分' });
     } catch (e) {}
   },
-  onHide() { this.keepOn(false); this.stopToss(); this.pauseTimerLoop(); },
-  onUnload() { this.keepOn(false); this.stopToss(); this.pauseTimerLoop(); },
-  stopToss() {
-    if (this.tossTimer) { clearTimeout(this.tossTimer); this.tossTimer = null; }
-    if (this.data.tossSpin) this.setData({ tossSpin: false });
-  },
+  onHide() { this.keepOn(false); this.pauseTimerLoop(); },
+  onUnload() { this.keepOn(false); this.pauseTimerLoop(); },
   keepOn(on) { try { wx.setKeepScreenOn({ keepScreenOn: on, fail() {} }); } catch (e) {} },
 
   /* ---------- 选规则 ---------- */
@@ -119,27 +111,19 @@ Page({
   /* ---------- 转球拍选发球权 ---------- */
   openToss() {
     if (this.data.authError) return;
-    this.setData({ tossOpen: true, tossSpin: false, tossRes: '' });
+    this.setData({ tossOpen: true, tossRes: '', tossN: 0 });
   },
   closeToss() {
-    this.stopToss();
     this.setData({ tossOpen: false });
   },
+  // 转球拍：马上出结果，不做旋转动画（2026-12-06 用户要求除了少数几处，其余页面都不做动画）
   spinCap() {
-    if (this.data.tossSpin) return;
-    haptic.light();
-    this.setData({ tossSpin: true, tossRes: '' });
-    this.tossTimer = setTimeout(() => {
-      this.tossTimer = null;
-      const res = Math.random() < 0.5 ? 'up' : 'down';
-      this.setData({ tossSpin: false, tossRes: res });
-      haptic.medium();
-    }, 760);
+    const res = Math.random() < 0.5 ? 'up' : 'down';
+    this.setData({ tossRes: res, tossN: (this.data.tossN || 0) + 1 });
   },
   pickServe(e) {
     const side = e.currentTarget.dataset.side;
     if (side !== 'a' && side !== 'b') return;
-    haptic.light();
     if (this.data.mode === 'live' && this.state) {
       this.state = S.setServe(this.state, side);
       S.saveDraft(this.state);
@@ -155,7 +139,6 @@ Page({
     this.state = S.setServe(this.state, next);
     S.saveDraft(this.state);
     this.render();
-    haptic.light();
   },
 
   /* ---------- 记分 ---------- */
@@ -177,14 +160,9 @@ Page({
     if (!this.state || this.data.authError) return;
     const next = S.addPoint(this.state, e.currentTarget.dataset.side);
     if (next === this.state) return; // 完赛后锁住
-    const before = this.data.v;
     this.state = next;
     S.saveDraft(next);
     this.render();
-    // 普通一分轻震；拿下一局 / 完赛 / 刚触发抢七换边重一点
-    const after = this.data.v;
-    const swapHit = !!(after && after.changeEnds && !(before && before.changeEnds));
-    if (gameWon(before, after) || swapHit) haptic.medium(); else haptic.light();
   },
 
   undo() {
@@ -192,12 +170,10 @@ Page({
     this.state = S.undo(this.state);
     S.saveDraft(this.state);
     this.render();
-    haptic.light();
   },
 
   /* ---------- 可选极简技术统计 & 大字常亮计分板 ---------- */
   toggleStat() {
-    haptic.light();
     this.setData({ statOn: !this.data.statOn });
   },
   tagPoint(e) {
@@ -206,14 +182,12 @@ Page({
     this.state = S.tagLast(this.state, code);
     S.saveDraft(this.state);
     this.render();
-    haptic.light();
   },
   toggleBig() {
     if (this.data.mode !== 'live' || !this.state) return;
     const on = !this.data.bigBoard;
     this.setData({ bigBoard: on });
     if (on) this.keepOn(true);
-    haptic.light();
   },
 
   /* ---------- 5 分钟热身 / 90 秒换边倒计时（纯本地，按时间戳防飘移） ---------- */
@@ -223,11 +197,9 @@ Page({
     const label = e.currentTarget.dataset.label || (sec >= 300 ? '热身倒计时' : '换边倒计时');
     this.pauseTimerLoop();
     this.tmrEnd = Date.now() + sec * 1000;
-    this.tmrWarned = sec <= 15;
     this.setData({ tmr: { label, total: sec, left: sec, text: fmtSec(sec), pct: 100, paused: false, done: false } });
     this.keepOn(true);
     this.runTimerLoop();
-    haptic.light();
   },
   toggleTimerPause() {
     const t = this.data.tmr;
@@ -240,7 +212,6 @@ Page({
       this.pauseTimerLoop();
       this.setData({ 'tmr.paused': true });
     }
-    haptic.light();
   },
   stopTimer() {
     this.pauseTimerLoop();
@@ -258,11 +229,9 @@ Page({
       if (!t || t.paused || t.done) { this.pauseTimerLoop(); return; }
       const left = Math.max(0, Math.ceil((this.tmrEnd - Date.now()) / 1000));
       const pct = t.total > 0 ? Math.min(100, Math.round((left / t.total) * 100)) : 0;
-      if (left <= 15 && left > 0 && !this.tmrWarned) { this.tmrWarned = true; haptic.light(); }
       if (left <= 0) {
         this.pauseTimerLoop();
         this.setData({ tmr: Object.assign({}, t, { left: 0, text: '00:00', pct: 0, done: true }) });
-        haptic.medium();
         return;
       }
       if (left !== t.left) this.setData({ tmr: Object.assign({}, t, { left, text: fmtSec(left), pct }) });
@@ -320,7 +289,6 @@ Page({
       this.rkLogMap = this.rkLogMap || {};
       this.rkLogMap[this.state.id] = info;
       this.setData({ rkOpen: false, rkBusy: false, rkLogged: info });
-      haptic.medium();
       wx.showToast({ title: '已记入球拍时长', icon: 'success' });
       API.refreshBadge();
     } catch (err) {

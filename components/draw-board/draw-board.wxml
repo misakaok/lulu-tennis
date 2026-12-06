@@ -48,7 +48,7 @@
     </view>
   </scroll-view>
 
-  <scroll-view scroll-x scroll-with-animation scroll-into-view="{{scrollInto}}" class="scroller" enhanced show-scrollbar="{{false}}">
+  <scroll-view scroll-x scroll-into-view="{{scrollInto}}" class="scroller" enhanced show-scrollbar="{{false}}">
     <view class="bracket">
       <view wx:for="{{rounds}}" wx:key="id" wx:for-item="rd" wx:for-index="r" id="{{rd.id}}" class="col {{isDouble ? 'dbl' : ''}}">
         <view class="col-title">{{rd.name}}</view>

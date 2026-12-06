@@ -5,9 +5,8 @@ const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const RT = require('../../utils/rating');
-const Anim = require('../../utils/anim');
 const P = require('../../utils/photo');
-const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const RECENT = 5;
 
@@ -23,7 +22,7 @@ Component({
     askPhoto: false, // 本人还没有照片：卡片下方提示添加
     simOpen: false, simGames: 6, simPresets: [], simIdx: 2, simRes: null, // 别人的主页：「如果和 TA 打一场」水平分模拟
   },
-  lifetimes: { attached() { if (this.data.uid) this.load(); }, detached() { Anim.stop(this); } },
+  lifetimes: { attached() { if (this.data.uid) this.load(); } },
   pageLifetimes: { show() { if (this.loadedOnce) this.load(); } }, // 编辑资料后回来刷新
 
   methods: {
@@ -70,8 +69,7 @@ Component({
         myId: this.myId, myName: me.name, oppId: uid, oppName: v.profile.name,
       } : null;
       const simPatch = this.simCtx ? this.buildSim(this.data.simGames, this.data.simIdx) : { simPresets: [], simRes: null };
-      // 球员卡上的比赛等级、场数、胜率第一次显示时从 0 滚到实际值（排名不滚）
-      const nums = v.profile ? { 'view.level.match': v.level.match, 'view.stats.matches': v.stats.matches, 'view.stats.rate': v.stats.rate } : {};
+      // 球员卡上的比赛等级、场数、胜率直接显示，不再从 0 滚上去（2026-12-06 安卓卡顿）
       // 渲染层只要最近 RECENT 场、总场数与报告入口摘要：全部比赛与深度图表（含等级走势）放在二级页 pages/report，减轻主页渲染体积
       const shown = Object.assign({}, v);
       delete shown.rows; delete shown.trend; delete shown.heatmap; delete shown.clutch; delete shown.relations; delete shown.partners; delete shown.style;
@@ -100,7 +98,7 @@ Component({
         h2h: me && v.profile ? PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf) : null,
         view: shown, report, isSelf, askPhoto,
         recent: v.rows.slice(0, RECENT), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
-      }, simPatch, Anim.roll(this, nums)));
+      }, simPatch));
       // 「我的」页：球风与年度数据的入口在页面的入口列表里（pages/me），把摘要交给页面；点了还是调这里的 openReport。
       //   等这一轮更新完再交：第一次画是在组件 attached 里、页面还在初次渲染，这时让页面 setData 会报
       //   「recursive update detected」（2026-12-04 真机调试日志）

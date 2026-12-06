@@ -3,7 +3,6 @@
 const db = require('../../utils/db');
 const racketsAPI = require('../../utils/rackets');
 const K = require('../../utils/racket');
-const haptic = require('../../utils/haptic');
 const Lab = require('../utils/racket-lab');
 
 const TABS = [
@@ -107,7 +106,6 @@ Page({
     const v = e.currentTarget.dataset.v;
     const idx = TABS.findIndex((x) => x.value === v);
     if (idx < 0 || v === this.data.tab) return;
-    haptic.light();
     this.setData({ tab: v, tabIdx: idx });
   },
 
@@ -119,7 +117,6 @@ Page({
     const side = e.currentTarget.dataset.side === 'b' ? 'sideB' : 'sideA';
     const item = this.data.myOptions[Number(e.detail.value)];
     if (!item) return;
-    haptic.light();
     this.setData({ [side]: Object.assign({ top: 0, side: 0, handle: 0 }, item) }, () => this.recalcCompare());
   },
 
@@ -127,7 +124,6 @@ Page({
     const side = e.currentTarget.dataset.side === 'b' ? 'sideB' : 'sideA';
     const p = this.data.presets[Number(e.detail.value)];
     if (!p) return;
-    haptic.light();
     this.setData({
       [side]: {
         name: p.label, brand: p.brand, model: p.model,
@@ -153,7 +149,6 @@ Page({
     if (k !== 'top' && k !== 'side' && k !== 'handle') return;
     const cur = Number(this.data[key][k]) || 0;
     const next = Math.max(0, Math.min(20, Math.round((cur + Number(d)) * 10) / 10));
-    haptic.light();
     this.setData({ [`${key}.${k}`]: next }, () => this.recalcCompare());
   },
 
@@ -180,7 +175,6 @@ Page({
     if (!k) return;
     const val = v;
     if (this.data.ten[k] === val) return;
-    haptic.light();
     this.setData({ [`ten.${k}`]: val }, () => this.recalcTension());
   },
 

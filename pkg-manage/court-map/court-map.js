@@ -5,7 +5,6 @@ const A = require('../../utils/archive');
 const db = require('../../utils/db');
 const G = require('../../utils/growth');
 const CT = require('../utils/courts');
-const haptic = require('../../utils/haptic');
 
 const ICON = '/pkg-manage/images/court-lit.png';
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -179,7 +178,6 @@ Page({
     wx.showLoading({ title: '保存中', mask: true });
     A.saveCourt(c.rec).then((r) => {
       wx.hideLoading();
-      haptic.medium();
       this.setData({ add: null, focus: '' });
       if (r && r.placeDropped) wx.showModal({ title: '已点亮', content: '地点名称没有通过内容检测，只保存了位置，地图上会显示为「' + CT.NAMELESS + '」。', showCancel: false });
       else wx.showToast({ title: add.near ? '又来打卡了' : '新球场已点亮', icon: 'success' });

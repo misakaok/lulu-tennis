@@ -5,7 +5,6 @@ const R = require('../../utils/rules');
 const ID = require('../../utils/ident');
 const S = require('../../utils/stats');
 const SC = require('../utils/scorer');
-const haptic = require('../../utils/haptic');
 const DB = require('../../utils/db');
 const { fetchPlayersFull, cachedPlayersFull, addMatch, getMyProfile, cachedProfile, myOpenid } = DB;
 
@@ -259,7 +258,6 @@ Page({
       if (this.data.bestOf === 3 && this.data.mtb) payload.mtb = true;
       if (payload.mtb && this.data.mtbTo === R.TB_TO) payload.mtbTo = R.TB_TO;
       const res = await addMatch(payload);
-      haptic.medium();
       const draftBefore = this.scorerId ? SC.loadDraft() : null;
       if (this.scorerId) { SC.clearDraft(this.scorerId); this.scorerId = ''; } // 正式提交成功才清掉对应的场边记分草稿
       const nextUrl = '/pkg-manage/match/match?id=' + res._id;
@@ -334,7 +332,6 @@ Page({
       await API.saveLog('', this.data.rkId, chk.rec);
       const url = this.afterRkUrl;
       this.setData({ rkOpen: false, rkBusy: false });
-      haptic.medium();
       wx.showToast({ title: '已记入球拍时长', icon: 'success' });
       if (API.refreshBadge) API.refreshBadge();
       if (url) setTimeout(() => wx.redirectTo({ url }), 600);

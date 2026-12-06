@@ -255,7 +255,16 @@ test('旧活动带第 3、4 名但没打（2026-12-06）：冠军决出就算结
   pg.myId = 'carl'; pg.draws = [d]; pg.matches = ms; pg.signups = [];
   pg.render();
   assert.deepStrictEqual([pg.data.shown[0].status.text, pg.data.shown[0].st, pg.data.shown[0].sign.mine], ['已结束', 'done', '参加过']);
-  assert.ok(!('champion' in pg.data.shown[0]), '卡片不显示冠军（2026-12-01 用户要求）');
+  assert.ok(!('champion' in pg.data.shown[0]) && !pg.data.shown[0].sign.champ, '普通活动卡片不显示冠军（2026-12-01 用户要求）');
+  // LULU 积分活动：底部一行最右边加「冠军 名字」（2026-12-06 用户要求：有仪式感），左边参加的人、「参加过」照旧
+  pg.draws = [Object.assign({}, d, { cup: { kind: 'weekly' } })];
+  pg.render();
+  assert.strictEqual(pg.data.shown[0].sign.champ, 'Alice');
+  assert.ok(pg.data.shown[0].sign.used > 0, '左边照旧是参加的人');
+  const dcss = require('fs').readFileSync(require('path').join(__dirname, '../pages/draw/draw.wxss'), 'utf8');
+  assert.ok(/\.d-cnt \{ flex: 1; min-width: 0;/.test(dcss) && /\n\.has-champ \.d-cnt \{ flex: 1 0 auto;/.test(dcss) && /\.d-champ \{ flex: 0 1 auto; min-width: 0; margin-left: 16rpx;/.test(dcss) && !/\.d-champ \{[^}]*max-width/.test(dcss), '有冠军小块的一行放不下时先缩冠军小块，人数不被挤没；其他行照旧');
+  assert.ok(/class="d-sign \{\{item\.st\}\} \{\{item\.sign\.champ \? 'has-champ' : ''\}\}"/.test(require('fs').readFileSync(require('path').join(__dirname, '../pages/draw/draw.wxml'), 'utf8')));
+  assert.strictEqual(pg.data.shown[0].sign.mine, '参加过');
 
   let dvDef;
   loadScript('pages/draw-view/draw-view.js', {

@@ -7,7 +7,6 @@ const Mask = require('../utils/mask');
 const db = require('../../utils/db');
 const R = require('../../utils/rating');
 const PV = require('../../utils/privacy');
-const haptic = require('../../utils/haptic');
 
 const ROUND_OPTS = [1, 3, 4, 5, 6];
 
@@ -107,7 +106,6 @@ Page({
     const v = e.currentTarget.dataset.v === 'ladder' ? 'ladder' : 'mix';
     if (v === this.data.modeTab) return;
     this.setData({ modeTab: v, modeTabIdx: v === 'ladder' ? 1 : 0 });
-    haptic.light();
   },
 
   buildList(players, matches) {
@@ -159,7 +157,6 @@ Page({
     const courts = picked.length >= 8 ? this.data.courts : 1;
     this.setData({ all, picked, courts, canTwo: picked.length >= 8 });
     this.compute(picked, this.data.rounds, courts, this.data.seed);
-    haptic.light();
   },
 
   // 临时约球免选人：直接用 4 / 6 / 8 位编号占位快速排轮换表
@@ -172,28 +169,24 @@ Page({
     const courts = n >= 8 ? 2 : 1;
     this.setData({ all, picked, courts, canTwo: n >= 8, seed: 0 });
     this.compute(picked, this.data.rounds, courts, 0);
-    haptic.light();
   },
 
   clearPick() {
     this.demoMode = false;
     const all = this.data.all.map((x) => Object.assign({}, x, { on: false }));
     this.setData({ all, picked: [], courts: 1, canTwo: false, res: null });
-    haptic.light();
   },
 
   setRounds(e) {
     const rounds = Number(e.currentTarget.dataset.v) || 4;
     this.setData({ rounds });
     this.compute(this.data.picked, rounds, this.data.courts, this.data.seed);
-    haptic.light();
   },
 
   setCourts(e) {
     const courts = Number(e.currentTarget.dataset.v) === 2 && this.data.picked.length >= 8 ? 2 : 1;
     this.setData({ courts });
     this.compute(this.data.picked, this.data.rounds, courts, this.data.seed);
-    haptic.light();
   },
 
   reroll() {
@@ -201,7 +194,6 @@ Page({
     const seed = this.data.seed + 1;
     this.setData({ seed });
     this.compute(this.data.picked, this.data.rounds, this.data.courts, seed);
-    haptic.medium();
   },
 
   compute(picked, rounds, courts, seed) {
@@ -215,7 +207,7 @@ Page({
     if (!text) return;
     wx.setClipboardData({
       data: text,
-      success: () => { haptic.medium(); wx.showToast({ title: '已复制排班表', icon: 'success' }); },
+      success: () => { wx.showToast({ title: '已复制排班表', icon: 'success' }); },
       fail: (e) => PV.copyFail(e),
     });
   },
@@ -274,7 +266,6 @@ Page({
       ldCourts: Math.floor(ldPicked.length / 4),
       ldRestCnt: ldPicked.length % 4,
     });
-    haptic.light();
   },
 
   quickLadder(e) {
@@ -291,26 +282,22 @@ Page({
       ldCourts: Math.floor(n / 4),
       ldRestCnt: n % 4,
     });
-    haptic.light();
   },
 
   clearLdPick() {
     this.ldDemoMode = false;
     const all = this.data.all.map((x) => Object.assign({}, x, { ldOn: false }));
     this.setData({ all, ldPicked: [], ldCourts: 0, ldRestCnt: 0 });
-    haptic.light();
   },
 
   setLdMode(e) {
     const v = e.currentTarget.dataset.v === 'points' ? 'points' : 'king';
     this.setData({ ldMode: v });
-    haptic.light();
   },
 
   setLdPreset(e) {
     const v = e.currentTarget.dataset.v || 'g4';
     this.setData({ ldPreset: v });
-    haptic.light();
   },
 
   startLadder() {
@@ -322,7 +309,6 @@ Page({
     if (!s) return;
     LD.saveSession(s);
     this.syncLadder(s, { resetHistoryOpen: true });
-    haptic.medium();
   },
 
   patchCourtMatch(next, court) {
@@ -354,7 +340,6 @@ Page({
     const next = LD.setTieBreak(cur, court, side);
     LD.saveSession(next, true);
     this.patchCourtMatch(next, court);
-    haptic.light();
   },
 
   nextLdRound() {
@@ -362,7 +347,6 @@ Page({
     if (!r.ok) { wx.showToast({ title: r.msg, icon: 'none' }); return; }
     LD.saveSession(r.session);
     this.syncLadder(r.session);
-    haptic.medium();
     wx.showToast({ title: `已生成第 ${r.session.current.round} 轮`, icon: 'success' });
   },
 
@@ -379,14 +363,12 @@ Page({
         if (!prev) return;
         LD.saveSession(prev);
         this.syncLadder(prev);
-        haptic.light();
       },
     });
   },
 
   toggleLdHistory() {
     this.setData({ ldHistoryOpen: !this.data.ldHistoryOpen });
-    haptic.light();
   },
 
   copyLdRound() {
@@ -395,7 +377,7 @@ Page({
     if (!text) return;
     wx.setClipboardData({
       data: text,
-      success: () => { haptic.medium(); wx.showToast({ title: '已复制本轮对阵', icon: 'success' }); },
+      success: () => { wx.showToast({ title: '已复制本轮对阵', icon: 'success' }); },
       fail: (e) => PV.copyFail(e),
     });
   },
@@ -406,7 +388,7 @@ Page({
     if (!text) return;
     wx.setClipboardData({
       data: text,
-      success: () => { haptic.medium(); wx.showToast({ title: '已复制实时战报', icon: 'success' }); },
+      success: () => { wx.showToast({ title: '已复制实时战报', icon: 'success' }); },
       fail: (e) => PV.copyFail(e),
     });
   },
@@ -421,7 +403,6 @@ Page({
         if (!res.confirm) return;
         LD.saveSession(null);
         this.syncLadder(null);
-        haptic.medium();
       },
     });
   },

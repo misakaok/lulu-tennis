@@ -31,12 +31,12 @@
   <view wx:if="{{top.length}}" class="card stage">
   <view class="stage-court"></view>
   <view class="podium {{top.length >= 3 ? '' : 'few'}}">
-    <view wx:for="{{top}}" wx:key="key" class="pod r{{item.rank}} pod-in" style="animation-delay:{{item.rank === 1 ? 120 : item.rank === 2 ? 60 : 0}}ms" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapPlayer">
-      <image class="medal-img medal-in" style="animation-delay:{{item.rank === 1 ? 420 : item.rank === 2 ? 360 : 300}}ms" src="/images/medal-{{item.rank}}.png" mode="aspectFit" />
+    <view wx:for="{{top}}" wx:key="key" class="pod r{{item.rank}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapPlayer">
+      <image class="medal-img" src="/images/medal-{{item.rank}}.png" mode="aspectFit" />
       <view class="pod-av"><pl-av class="avatar big" uid="{{item.uid}}" name="{{item.name}}" /></view>
       <view class="pod-name">{{item.name}}</view>
       <view class="pod-rec">{{item.win}} 胜 {{item.lose}} 负</view>
-      <view class="pod-base base-in" style="animation-delay:{{item.rank === 1 ? 120 : item.rank === 2 ? 60 : 0}}ms">
+      <view class="pod-base">
         <text class="pod-rate num {{board ? 'sm' : ''}}">{{item.mainText}}</text>
         <text class="pod-lbl cap on-dark">{{item.mainLbl}}</text>
       </view>

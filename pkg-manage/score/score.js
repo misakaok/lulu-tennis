@@ -10,7 +10,6 @@ const cloud = require('../../utils/cloud');
 const pick = require('../../utils/pick');
 const ID = require('../../utils/ident');
 const S = require('../../utils/stats');
-const haptic = require('../../utils/haptic');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -268,7 +267,6 @@ Page({
       if (!res) return;
       const draftBefore = this.scorerId ? SC.loadDraft() : null;
       if (this.scorerId) { SC.clearDraft(this.scorerId); this.scorerId = ''; } // 正式提交成功才清掉场边记分草稿
-      haptic.medium();
       if (!f.done && this.inMatch && this.openRkPrompt(r.sets, this.data.date || today(), draftBefore)) return;
       wx.showToast({ title: f.done ? '比分已更新' : '比分已保存', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 700);
@@ -330,7 +328,6 @@ Page({
     try {
       await API.saveLog('', this.data.rkId, chk.rec);
       this.setData({ rkOpen: false, rkBusy: false });
-      haptic.medium();
       wx.showToast({ title: '已记入球拍时长', icon: 'success' });
       if (API.refreshBadge) API.refreshBadge();
       setTimeout(() => wx.navigateBack(), 600);

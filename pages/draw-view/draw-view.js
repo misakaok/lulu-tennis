@@ -10,10 +10,8 @@ const SC = require('../../utils/slot-conflict');
 const CP = require('../../utils/court-plan'); // 「场地」：按场地 × 开打时间看某一天的场次（只是换一种排法，不存数据）
 const WV = require('../../utils/withdraw-view'); // 「退赛／弃权」筛选：只整理现有的赛程和退赛名单
 const Card = require('../../utils/share-card'); // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
-const COVER_DELAY_MS = 800; // 进页面后等一会儿再画封面；这期间分享会等它画完（微信最多等 3 秒）
 const S = require('../../utils/stats');
 const SP = require('../../utils/sign-picks');
-const haptic = require('../../utils/haptic');
 const Nudge = require('../../utils/photo-nudge'); // 报名成功后提醒加照片（只提醒、有次数限制）
 const { colorOf, initialOf } = require('../../utils/rules');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
@@ -491,7 +489,6 @@ Page({
   },
   openPoster() {
     if (!this.d || this.d.status === 'signup') return;
-    haptic.light();
     wx.navigateTo({ url: '/pkg-tools/draw-poster/draw-poster?id=' + encodeURIComponent(this.id) });
   },
   openPlayer(e) {
@@ -789,7 +786,6 @@ Page({
         partner = { name: pick.name, uid: pick.uid };
       }
       const res = await db.signUp(this.id, partner);
-      haptic.medium();
       wx.showToast(res && res.waiting ? { title: '名额已满，已排进候补', icon: 'none' } : { title: '报名成功', icon: 'success' });
       const toastAt = Date.now();
       await this.loadSignups(this.d, this.allMatches);
@@ -944,7 +940,7 @@ Page({
     this.focusKey = '';
     if (!found) return;
     this.setData({ focus: key });
-    setTimeout(() => { if (!this.gone) wx.pageScrollTo({ selector: '#sch-' + key, offsetTop: -24, duration: 300, fail() {} }); }, 50); // 等这次渲染完再滚
+    setTimeout(() => { if (!this.gone) wx.pageScrollTo({ selector: '#sch-' + key, offsetTop: -24, duration: 0, fail() {} }); }, 50); // 等这次渲染完再滚
     this.focusTimer = setTimeout(() => { if (!this.gone) this.setData({ focus: '' }); }, 2400); // 高亮一会儿就恢复
   },
 
@@ -995,21 +991,18 @@ Page({
 
   setTab(e) {
     const v = e.currentTarget.dataset.v;
-    if (v !== this.data.tab) haptic.light();
     segSwitch(this, { tabSeg: v }, () => this.setData({ tab: v }));
   },
   // 场地：活动跨几天时切换日期
   setCourtDay(e) {
     const day = e.currentTarget.dataset.d;
     if (day === this.data.courtDay) return;
-    haptic.light();
     this.setData({ courtDay: day });
     this.renderSchedule();
   },
-  toggleMine() { haptic.light(); this.setData({ onlyMine: !this.data.onlyMine }); this.renderSchedule(); },
+  toggleMine() { this.setData({ onlyMine: !this.data.onlyMine }); this.renderSchedule(); },
   setSchFilter(e) {
     const v = e.currentTarget.dataset.v === 'wd' ? 'wd' : 'all';
-    if (v !== this.data.schFilter) haptic.light();
     segSwitch(this, { schSeg: v }, () => this.setData({ schFilter: v }));
   },
   // 退赛／弃权里的场次：能打开的（有对阵的）进录分页查看；成绩取消的场次没有可看的比分
@@ -1047,7 +1040,6 @@ Page({
     this.setData({ closeBusy: true });
     try {
       await db.closeDraw(this.id, true, reason);
-      haptic.medium();
       wx.showToast({ title: '活动已结束', icon: 'success' });
       await this.load();
     } catch (e) {
@@ -1068,7 +1060,6 @@ Page({
     this.setData({ closeBusy: true });
     try {
       await db.closeDraw(this.id, false);
-      haptic.medium();
       wx.showToast({ title: '活动已恢复', icon: 'success' });
       await this.load();
     } catch (e) {
@@ -1136,29 +1127,45 @@ Page({
   goHome() { wx.switchTab({ url: '/pages/draw/draw' }); },
 
   /* ---------- 分享封面 ---------- */
-  // 内容（日期、人数）变了才重画；画好之前分享用固定封面，或等它画完（微信最多等 3 秒）
+  // 只记下封面要画的内容（日期、人数），点分享时才画（2026-12-06：原来进页面 0.8 秒后就在后台画，
+  //   安卓上画图、压成 JPG 要占一阵，正好赶上刚开始往上滑，会卡一下；苹果没事）。内容没变就用上次画好的
   makeCover() {
     const info = Card.cardInfo(this.d, this.shareCounts);
     const key = JSON.stringify(info);
     if (key === this.coverKey) return;
     this.coverKey = key;
+    this.coverInfo = info;
     this.cover = '';
-    this.coverJob = (this.coverJob || Promise.resolve()).then(async () => {
-      await new Promise((r) => setTimeout(r, COVER_DELAY_MS)); // 等页面先渲染完，不和首屏抢时间
-      if (key !== this.coverKey || this.gone) return; // 又变了交给后面那次画；页面已关闭就不画
-      const path = await Card.render(await this.shareCanvas(), info);
-      if (key === this.coverKey) this.cover = path;
-    }).catch((e) => console.warn('[分享封面] 生成失败，用固定封面', e));
+    this.coverJob = null; // 上一份内容还在画的话照样画完，新的排在它后面（见 drawCover）
   },
+  // 分享时画封面：同一份内容只画一次；画不出来这次用固定封面，下次分享再画。
+  //   只有一块画布：每次都排在上一次后面画（coverChain），不会两次同时在一块画布上画、导出串了内容
+  drawCover() {
+    if (this.coverJob) return this.coverJob;
+    const key = this.coverKey, info = this.coverInfo;
+    const job = (this.coverChain || Promise.resolve())
+      .then(() => this.shareCanvas())
+      .then((cv) => Card.render(cv, info))
+      .then((path) => { if (key === this.coverKey) this.cover = path; })
+      .catch((e) => {
+        console.warn('[分享封面] 生成失败，这次用固定封面', e);
+        if (this.coverJob === job) this.coverJob = null; // 失败不留着：下次分享重画
+      });
+    this.coverJob = job;
+    this.coverChain = job;
+    return job;
+  },
+  // 画布平时不放在页面上（安卓上一块画布也要单独占一层），要画时才放上去
   shareCanvas() {
     if (this.cv) return Promise.resolve(this.cv);
     return new Promise((ok, bad) => {
-      wx.createSelectorQuery().in(this).select('#share-cv').fields({ node: true }).exec((r) => {
+      const query = () => wx.createSelectorQuery().in(this).select('#share-cv').fields({ node: true }).exec((r) => {
         const node = r && r[0] && r[0].node;
         if (!node) return bad(new Error('取不到画布'));
         this.cv = node;
         ok(node);
       });
+      if (this.data.cvOn) query(); else this.setData({ cvOn: true }, query);
     });
   },
 
@@ -1170,7 +1177,8 @@ Page({
       path: `/pages/draw-view/draw-view?id=${this.id}`,
       imageUrl: this.cover || Card.FALLBACK,
     };
-    if (this.cover || !this.coverJob) return base;
-    return Object.assign({}, base, { promise: this.coverJob.then(() => Object.assign({}, base, { imageUrl: this.cover || Card.FALLBACK })) });
+    if (this.cover || !this.coverInfo) return base;
+    // 还没画：现画，微信最多等 3 秒，超时或画不出来用固定封面
+    return Object.assign({}, base, { promise: this.drawCover().then(() => Object.assign({}, base, { imageUrl: this.cover || Card.FALLBACK })) });
   },
 });

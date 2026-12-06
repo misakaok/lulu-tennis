@@ -1,7 +1,6 @@
 // 球拍贴铅片配重计算器（纯前端物理公式：平衡点按重量加权平均，挥重增量 = 克数/1000 ×（离拍底 cm − 10）²，
 //   和 Tennis Warehouse 等网站的配重计算器同一套行业通用公式；无文字输入、无图片、不读写数据库）
 const K = require('../../utils/racket');
-const haptic = require('../../utils/haptic');
 
 const PRESETS = [
   { id: '285', label: '轻拍 285g', weight: 285, balance: 330 },
@@ -40,7 +39,6 @@ Page({
     if (!p) return;
     this.setData({ presetId: p.id, weight: String(p.weight), balance: String(p.balance) });
     this.recalc();
-    haptic.light();
   },
   onBase(e) {
     const k = e.currentTarget.dataset.k;
@@ -56,11 +54,9 @@ Page({
     const next = Math.max(0, Math.min(40, Math.round((cur + Number(d)) * 10) / 10));
     this.setData({ [k]: next });
     this.recalc();
-    haptic.light();
   },
   resetLead() {
     this.setData({ top: 0, side: 0, throat: 0, handle: 0 });
     this.recalc();
-    haptic.light();
   },
 });

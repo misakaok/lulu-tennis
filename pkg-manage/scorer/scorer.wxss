@@ -7,7 +7,6 @@
 .label-note { font-size: 22rpx; color: #70708C; }
 .seg.tri .seg-item { font-size: 22rpx; padding: 14rpx 6rpx; line-height: 1.35; display: flex; align-items: center; justify-content: center; }
 .seg-item.dis { color: #B5B5CA; opacity: 0.55; }
-.note { margin-top: 20rpx; text-align: center; font-size: 22rpx; color: #70708C; }
 .gap { margin-top: 20rpx; }
 
 .hero { display: flex; align-items: center; margin-bottom: 20rpx; padding: 28rpx 0 28rpx 32rpx; border-radius: 36rpx; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.35); overflow: hidden; }
@@ -154,7 +153,6 @@
 .big-half {
   flex: 1; border-radius: 34rpx; padding: 30rpx 34rpx; box-sizing: border-box;
   display: flex; align-items: center; justify-content: space-between;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
 }
 .big-half.a { background: linear-gradient(148deg, #9A9AC6, #6E6EA3); }
 .big-half.b { background: #2E2E4A; border: 2rpx solid rgba(255, 255, 255, 0.14); }
@@ -183,8 +181,7 @@
 .pts { display: flex; margin: 0 -10rpx 24rpx; }
 .pt { flex: 1; margin: 0 10rpx; height: 300rpx; border-radius: 36rpx; background: #fff; border: 3rpx solid #DCDCEA; box-shadow: 0 4rpx 16rpx rgba(80, 80, 140, 0.06); display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .pt.b { background: #F6F6FB; }
-/* 两个大得分键：按下缩小、松手回弹都有过渡。常驻成层（2026-12-05）：每按一分安卓不用临时成层、松手再并回页面重画；按下时阴影不变，不做阴影过渡 */
-.pt { transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease; will-change: transform, opacity; }
+/* 两个大得分键：按下变淡（不缩小、不渐变，2026-12-06），阴影不变 */
 .pt.dis { opacity: 0.45; }
 .pt-k { font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
 .pt-n { margin-top: 12rpx; font-size: 76rpx; font-weight: 800; color: #6E6EA3; letter-spacing: -0.03em; }
@@ -227,10 +224,8 @@
   background: linear-gradient(148deg, #B2B2D8 0%, #8484B6 55%, #6E6EA3 100%);
   border: 6rpx solid rgba(255, 255, 255, 0.88);
   box-shadow: inset 0 6rpx 12rpx rgba(255, 255, 255, 0.38), inset 0 -8rpx 16rpx rgba(46, 44, 92, 0.34), 0 6rpx 18rpx rgba(110, 110, 163, 0.2);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .toss-cap.flip { transform: rotate(180deg); }
-.toss-cap.spinning { animation: ani-spin-cap 0.76s cubic-bezier(0.2, 0.9, 0.25, 1); }
 .toss-mark {
   width: 112rpx; height: 112rpx; border-radius: 28rpx; box-sizing: border-box;
   border: 3rpx solid rgba(255, 255, 255, 0.32); background: rgba(46, 44, 92, 0.24);
@@ -256,7 +251,7 @@
 }
 .rk-chip.on { background: #EFEFF6; border-color: #8484B6; }
 .rk-cn { font-size: 24rpx; font-weight: 600; color: #6E6EA3; margin-right: 8rpx; }
-.rk-cm { font-size: 24rpx; color: #2E2E4A; }
+.rk-cm { font-size: 24rpx; color: #4F4F7D; }
 .rk-row { display: flex; align-items: center; justify-content: space-between; margin-top: 14rpx; padding: 18rpx 0 12rpx; border-top: 1rpx solid #EFEFF6; }
 .rk-in-r { display: flex; align-items: center; }
 .rk-in { width: 150rpx; height: 64rpx; text-align: center; background: #F6F6FB; border-radius: 14rpx; font-size: 30rpx; font-weight: 700; color: #2E2E4A; }

@@ -10,12 +10,7 @@ const H = require('../../utils/highlight');
 const member = require('../../utils/member');
 const { outcomeOf } = require('../../utils/rules');
 const MC = require('../../utils/match-compare'); // 双方数据
-const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
-
-// 先画了「比分状态」预览时，云端的正式状态等「胜」弹完再换上（2026-12-05 安卓掉帧）：
-//   「胜」0.18s 开始淡入、0.24s 出完（2026-12-05 改成只淡入，不再弹）；每盘比分 0.2s 开始、最多到 0.58s 左右出完；
-//   云端多半 0.2～0.5s 回来，这时换卡片正好压在入场上。预览里按钮本来就不动作，多等半秒多；比分、修改记录、双方数据照常马上更新
-const HOLD_MS = 600;
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 // 「这场为什么涨分 / 掉分」：只给本人看自己参加的正式比赛（按统计身份认人，不看昵称）。
 //   数据来自这一场实际参与计算的值（R.computeRatings 的 explain，和排行榜同一套正式战绩、同一个起始水平），不按今天的等级倒推。
@@ -113,7 +108,7 @@ Page({
   },
   // 先用本机战绩里的这一场画记分牌（2026-11-24 用户嫌打开慢），云端 matchState 读完再更正；
   // 亮点标签和「这场的水平分」也先用本机战绩算好（2026-11-25 用户嫌读完又闪一下：记分牌变高、卡片插进来），
-  // 修改记录等云端读完（ready）才显示，出现时淡入；确认 / 改分 / 撤销（match-social）普通日常比赛第一帧就画（见 previewSocial），
+  // 修改记录等云端读完（ready）才显示，直接出来、不淡入（2026-12-06 安卓卡）；确认 / 改分 / 撤销（match-social）普通日常比赛第一帧就画（见 previewSocial），
   // 其他比赛也等 ready
   preview() {
     try {
@@ -131,15 +126,6 @@ Page({
       const social = previewSocial(m, myId, member.knownActive() && member.isAdminLocal());
       if (social) Object.assign(extra, { preset: social.preset, revocable: social.revocable, previewSocial: true });
       this.setData(Object.assign({ loading: false, m: board, status: m.status === 'pending' ? 'pending' : 'official' }, extra));
-      if (social) {
-        this.holding = true;
-        this.holdTimer = setTimeout(() => {
-          this.holding = false; this.holdTimer = null;
-          const held = this.heldSocial;
-          this.heldSocial = null;
-          if (held) setChanged(this, held);
-        }, HOLD_MS);
-      }
     } catch (e) { console.warn('[比赛详情] 本机缓存画不出来，等云端', e); }
   },
   onShow() { if (this.shown) this.load(); this.shown = true; }, // 从改分页回来：比分和修改记录要刷新
@@ -184,15 +170,10 @@ Page({
       const next = {
         loading: false, ready: true, changes, tags, why, cmp,
         revocable,
-        status, preset, // 先画过预览的 previewSocial 保持不变：卡片已经在了，不再淡入一次（云端没给状态时组件自己读，读完再替换）
+        status, preset, // 先画过预览的 previewSocial 保持不变（云端没给状态时组件自己读，读完再替换）
         m: boardOf(m, players),
       };
-      // 预览卡片还在、「胜」还没弹完：卡片的正式状态先留着，弹完再换（见 HOLD_MS）
-      if (this.holding && this.data.previewSocial) {
-        this.heldSocial = { ready: next.ready, preset: next.preset, revocable: next.revocable };
-        delete next.ready; delete next.preset; delete next.revocable;
-      }
-      // 云端读完多半正赶上「胜」弹出、大比分落位：记分牌、双方数据和本机缓存画的一样就不再整块传一遍
+      // 记分牌、双方数据和本机缓存画的一样就不再整块传一遍
       setChanged(this, next);
     } catch (e) {
       if (seq !== this.loadSeq) return;
@@ -211,5 +192,4 @@ Page({
     nav.go('/pages/player/player?uid=' + encodeURIComponent(uid));
   },
   onRevoked() { setTimeout(() => wx.navigateBack(), 600); },
-  onUnload() { if (this.holdTimer) { clearTimeout(this.holdTimer); this.holdTimer = null; } },
 });

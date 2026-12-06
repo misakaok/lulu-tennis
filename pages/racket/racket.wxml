@@ -27,7 +27,7 @@
     <!-- 还没有球拍：和有球拍时同一个样子（列表标题「0 支」、装备统计照常显示），列表位置放一张薄卡，点了添加（2026-12-05 用户要求） -->
     <view class="sec-hd"><text class="sec-t">球拍列表</text><text class="sec-c">{{cards.length}} 支</text></view>
     <view wx:if="{{!cards.length}}" class="card rk-none" hover-class="tap-on" bindtap="add">还没有球拍，点击添加</view>
-      <view wx:for="{{cards}}" wx:key="id" class="card rk {{item.retired ? 'off' : ''}} {{index < 10 ? 'ani-in' : ''}}" style="animation-delay:{{index < 10 ? index * 62 : 0}}ms" data-id="{{item.id}}" bindtap="open">
+      <view wx:for="{{cards}}" wx:key="id" class="card rk {{item.retired ? 'off' : ''}}" data-id="{{item.id}}" bindtap="open">
         <view class="rk-main">
           <rk-art class="rk-ph" brand="{{item.brand}}" model="{{item.model}}" look="{{item.look}}" />
           <view class="rk-body">

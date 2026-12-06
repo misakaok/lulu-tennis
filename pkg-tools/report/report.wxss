@@ -45,7 +45,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
   flex: none; height: 54rpx; line-height: 52rpx; padding: 0 22rpx; border-radius: 27rpx; box-sizing: border-box;
   font-size: 22rpx; font-weight: 600; color: #fff;
   background: rgba(255, 255, 255, 0.20); border: 1rpx solid rgba(255, 255, 255, 0.36);
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
 }
 
 /* 紫卡内五维球风雷达区 */
@@ -84,7 +83,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 
 /* 紫卡底栏：烟熏冷紫 4 格数据条（与球员卡 .pc-stats / 战绩页 .ms 同款底色）。
    这页和上面的「生成战报图」胶囊不加背景模糊：后面只是平滑渐变，模糊了看不出区别，
-   安卓上每一帧动画都要重算模糊，等级走势柱子长出来时会卡（2026-12-05） */
+   安卓上每一帧都要重算模糊（2026-12-05） */
 .h-stats {
   display: flex; margin-top: 20rpx; padding: 16rpx 0; border-radius: 22rpx;
   background: rgba(56, 54, 108, 0.16);
@@ -110,17 +109,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .tr-grid.base { border-top: 2rpx solid #E9E9F4; }
 .tr-tick { position: absolute; left: -60rpx; top: -16rpx; line-height: 32rpx; font-size: 22rpx; color: #70708C; }
 .tr-bars { position: absolute; left: 60rpx; right: 0; top: 0; bottom: 0; display: flex; }
-/* 整排从底线升上来，底线以下由 .tr-clip 裁掉（直角裁剪，不费事） */
-.tr-clip { position: absolute; left: 60rpx; right: 0; top: 0; bottom: 0; overflow: hidden; }
-.tr-clip .tr-bars { left: 0; }
-/* 柱子入场（2026-12-05 安卓快长完时顿一下）：
-   - 只平移、不放大（放大播完安卓要按最终大小重画一层）；底线以下由外层直角裁剪裁掉；
-   - 0.15s 开始（让开页面刚打开的那一下重排），普通减速（二次方）：最后几帧每帧还能挪一两个像素，
-     不再像三次方那样拖着一小段「每帧不到一个像素」的尾巴（安卓上一顿一顿像掉帧）；
-   - 80% 时已经停稳，剩下一小段原地不动再结束：动画结束时的收尾（并层、重画）落在静止的时候，看不出来
-   （试过整块淡入、不长高，2026-12-05 用户要回这一版） */
-@keyframes tr-grow { from { transform: translateY(100%); } 80% { transform: translateY(0); } to { transform: translateY(0); } }
-.tr-grow { animation: tr-grow 0.55s cubic-bezier(0.5, 1, 0.89, 1) 0.15s backwards; will-change: transform; }
 .tr-col { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
 .tr-bar { width: 62%; max-width: 22rpx; min-height: 6rpx; border-radius: 6rpx 6rpx 0 0; background: #DCDCEA; }
 .tr-bars.few .tr-bar { width: 44%; max-width: 40rpx; border-radius: 8rpx 8rpx 0 0; }
@@ -132,7 +120,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .tr-dot { flex: none; width: 16rpx; height: 16rpx; border-radius: 4rpx; margin-right: 6rpx; }
 .tr-dot.up { background: #9A9AC6; }
 .tr-dot.down { background: #DDA9A9; margin-left: 18rpx; }
-.tr-sep { margin: 0 10rpx; }
 
 /* 年度打球黄绿热力图（收紧单元尺寸与留白）；刻度字 20rpx 是例外：格子一行只有 22rpx（原来 17rpx，户外看不清，2026-12-03 放大） */
 .hm-wrap { display: flex; align-items: flex-start; margin-top: 4rpx; }
@@ -194,7 +181,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 
 .pt-sec.pt-div { margin-top: 20rpx; padding-top: 18rpx; border-top: 1rpx solid #EFEFF6; }
 .pt-hd { margin-bottom: 10rpx; }
-.ss-row { display: flex; align-items: center; height: 62rpx; font-size: 24rpx; color: #2E2E4A; }
+.ss-row { display: flex; align-items: center; height: 62rpx; font-size: 24rpx; color: #4F4F7D; }
 .ss-row + .ss-row { border-top: 1rpx solid #EFEFF6; }
 .ss-row.ss-head { height: 42rpx; font-size: 22rpx; color: #70708C; }
 .ss-s { flex: 1.6; display: flex; align-items: center; }

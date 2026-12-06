@@ -17,21 +17,21 @@
         <view class="hs {{m.winner === 'a' ? 'w' : 'l'}}">
           <view class="hs-avs"><view wx:for="{{m.a}}" wx:key="name" wx:for-item="p" class="hs-av-w" data-uid="{{p.uid}}" bindtap="openPlayer"><pl-av class="hs-av" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" /></view></view>
           <view wx:for="{{m.a}}" wx:key="name" wx:for-item="p" class="hs-n" data-uid="{{p.uid}}" bindtap="openPlayer">{{p.name}}</view>
-          <view class="hs-badge {{m.winner === 'a' ? 'win hs-in' : ''}}" style="animation-delay:180ms">{{m.winner === 'a' ? '胜' : m.loseText}}</view>
+          <view class="hs-badge {{m.winner === 'a' ? 'win' : ''}}">{{m.winner === 'a' ? '胜' : m.loseText}}</view>
         </view>
         <view class="hero-mid">
-          <view class="hero-big num ani-score" style="animation-delay:240ms"><text class="{{m.winner === 'a' ? '' : 'dim'}}">{{m.bigA}}</text><text class="colon">:</text><text class="{{m.winner === 'b' ? '' : 'dim'}}">{{m.bigB}}</text></view>
+          <view class="hero-big num"><text class="{{m.winner === 'a' ? '' : 'dim'}}">{{m.bigA}}</text><text class="colon">:</text><text class="{{m.winner === 'b' ? '' : 'dim'}}">{{m.bigB}}</text></view>
           <view class="hero-sub">{{m.bigLbl}}</view>
         </view>
         <view class="hs {{m.winner === 'b' ? 'w' : 'l'}}">
           <view class="hs-avs"><view wx:for="{{m.b}}" wx:key="name" wx:for-item="p" class="hs-av-w" data-uid="{{p.uid}}" bindtap="openPlayer"><pl-av class="hs-av" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" /></view></view>
           <view wx:for="{{m.b}}" wx:key="name" wx:for-item="p" class="hs-n" data-uid="{{p.uid}}" bindtap="openPlayer">{{p.name}}</view>
-          <view class="hs-badge {{m.winner === 'b' ? 'win hs-in' : ''}}" style="animation-delay:180ms">{{m.winner === 'b' ? '胜' : m.loseText}}</view>
+          <view class="hs-badge {{m.winner === 'b' ? 'win' : ''}}">{{m.winner === 'b' ? '胜' : m.loseText}}</view>
         </view>
       </view>
-      <!-- 每盘比分：毛玻璃方块打开时就在原位不动，只有里面的「第 N 盘」和比分依次滑入（2026-12-05：方块边移动边模糊，安卓上每帧重算模糊会卡） -->
+      <!-- 每盘比分：直接显示，不做动画（2026-12-06） -->
       <view wx:if="{{m.showSets}}" class="hero-sets">
-        <view wx:for="{{m.sets}}" wx:key="index" wx:for-item="s" class="hset"><view class="hset-in" style="animation-delay:{{200 + index * 50}}ms">
+        <view wx:for="{{m.sets}}" wx:key="index" wx:for-item="s" class="hset"><view>
           <view class="hset-l cap on-dark">{{s.mtb ? m.mtbLbl : '第 ' + (index + 1) + ' 盘'}}</view>
           <view wx:if="{{s.mtb}}" class="hset-v num"><text class="{{s.aw ? 'on' : ''}}">{{s.tbA}}</text><text class="hset-c">-</text><text class="{{s.bw ? 'on' : ''}}">{{s.tbB}}</text></view>
           <view wx:else class="hset-v num"><text class="{{s.aw ? 'on' : ''}}">{{s.a}}</text><text wx:if="{{s.tbA !== ''}}" class="tb">{{s.tbA}}</text><text class="hset-c">-</text><text class="{{s.bw ? 'on' : ''}}">{{s.b}}</text><text wx:if="{{s.tbB !== ''}}" class="tb">{{s.tbB}}</text></view>
@@ -81,12 +81,12 @@
       
     </view>
 
-    <!-- 普通日常比赛：第一帧就用本机身份画好「比分状态」（previewSocial，不淡入），云端 matchState 回来原样替换；
-         其他比赛（活动、弃权 / 退赛、管理员更正过的）等云端读完再出来、淡入，免得组件自己再调一次 matchState；
-         读的期间不放占位文字（2026-11-25 用户要求） -->
-    <view wx:if="{{ready || preset}}" class="{{previewSocial ? '' : 'late'}}"><match-social match-id="{{m._id}}" preset="{{preset}}" revocable="{{revocable}}" bind:revoked="onRevoked" /></view>
+    <!-- 普通日常比赛：第一帧就用本机身份画好「比分状态」（previewSocial），云端 matchState 回来原样替换；
+         其他比赛（活动、弃权 / 退赛、管理员更正过的）等云端读完再出来，免得组件自己再调一次 matchState；
+         出来时直接显示、不淡入（2026-12-06 安卓上淡入会卡一下）；读的期间不放占位文字（2026-11-25 用户要求） -->
+    <view wx:if="{{ready || preset}}"><match-social match-id="{{m._id}}" preset="{{preset}}" revocable="{{revocable}}" bind:revoked="onRevoked" /></view>
 
-    <view wx:if="{{changes.length}}" class="card late">
+    <view wx:if="{{changes.length}}" class="card">
       <view class="card-title">比分修改记录<text class="sub">{{changes.length}} 次</text></view>
       <view wx:for="{{changes}}" wx:key="i" class="chg">
         <view class="chg-dot"></view>

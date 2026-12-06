@@ -27,13 +27,8 @@
   </view>
   <view class="hero-in">
     <view class="hero-title">活动</view>
-    <!-- 流程四步（2026-12-05）：编号小圆点用细线连起来，下面写短词 -->
-    <view class="fl">
-      <view class="fl-s"><view class="fl-n num">1</view><view class="fl-t">报名</view></view>
-      <view class="fl-s"><view class="fl-n num">2</view><view class="fl-t">出对阵</view></view>
-      <view class="fl-s"><view class="fl-n num">3</view><view class="fl-t">录分</view></view>
-      <view class="fl-s"><view class="fl-n num">4</view><view class="fl-t">名次更新</view></view>
-    </view>
+    <!-- 流程说明两行字（2026-12-06 用户觉得编号圆点四步不如原来好看，换回原来的两行） -->
+    <view class="hero-sub"><view>报名参加 → 管理员出对阵</view><view>按场次录分 → 名次和战绩自动更新</view></view>
     <view wx:if="{{canPublish}}" class="hero-btn" hover-class="tap-on" bindtap="goNew">＋ 创建球友活动</view>
   </view>
 </view>
@@ -47,7 +42,7 @@
   </view>
 
   <!-- 刚删除的活动：5 分钟内可以撤回 -->
-  <view wx:if="{{undo}}" class="card undo-bar ani-in">
+  <view wx:if="{{undo}}" class="card undo-bar">
     <view class="undo-t">已删除{{undo.title ? '「' + undo.title + '」' : '活动'}}</view>
     <view class="btn-line mini" hover-class="tap-on" bindtap="undoRemove">撤回</view>
     <view class="undo-x" hover-class="tap-on" bindtap="closeUndo">✕</view>
@@ -56,7 +51,7 @@
   <!-- 我的下一场：上方是已排出的下一场，下方是我报名的活动（报名中、未生成对阵） -->
   <block wx:if="{{tab === 'next'}}">
     <view wx:if="{{nextStale && (next || signed.length)}}" class="nx-stale">网络异常，下拉刷新重试</view>
-    <view wx:if="{{next}}" class="card nx ani-in" bindtap="openNext">
+    <view wx:if="{{next}}" class="card nx" bindtap="openNext">
       <view class="nx-head">
         <text class="nx-title">{{next.title}}</text>
         <text class="nx-stage">{{next.stage}}</text>
@@ -86,7 +81,7 @@
       </view>
     </view>
     <block wx:if="{{signed.length}}">
-      <view wx:for="{{signed}}" wx:key="drawId" class="card sg ani-in" style="animation-delay:{{index * 62}}ms" data-id="{{item.drawId}}" bindtap="openSigned">
+      <view wx:for="{{signed}}" wx:key="drawId" class="card sg" data-id="{{item.drawId}}" bindtap="openSigned">
         <view class="sg-top">
           <text class="sg-title">{{item.title}}</text>
           <text class="ui-tag {{item.waiting ? 'warn' : 'lime'}} sg-tag">{{item.waiting ? '候补' : '已报名'}}</text>
@@ -117,7 +112,7 @@
     <view wx:if="{{tab === 'mine'}}" class="btn-line small" hover-class="tap-on" data-v="all" bindtap="setTab">去看看全部活动</view>
   </view>
 
-  <view wx:for="{{shown}}" wx:key="_id" class="card draw {{item.st}} {{index < 8 ? 'ani-in' : ''}}" style="animation-delay:{{index < 8 ? index * 62 : 0}}ms" data-id="{{item._id}}" bindtap="open">
+  <view wx:for="{{shown}}" wx:key="_id" class="card draw {{item.st}}" data-id="{{item._id}}" bindtap="open">
     <!-- 上：左日期块、右名称 + 状态 / 标签 / 时间地点 / 我的关系和进度；下：报名中的报名行（叠放头像 + 人数） -->
     <view class="d-main">
     <view class="d-date {{item.st}} {{item.day.m ? '' : 'tbd'}}">
@@ -140,13 +135,13 @@
           <text wx:for="{{item.roleTags}}" wx:key="*this" wx:for-item="t" class="d-role">{{t}}</text>
         </view>
         <view wx:if="{{item.progressShort}}" class="d-pb">
-          <view class="d-pb-track"><view class="d-pb-fill {{index < 8 ? 'ani-grow-x' : ''}}" style="width:{{item.progressPct}}%"></view></view>
+          <view class="d-pb-track"><view class="d-pb-fill" style="width:{{item.progressPct}}%"></view></view>
           <text class="d-pb-t num">{{item.progressShort}}</text>
         </view>
       </view>
     </view>
     </view>
-    <view wx:if="{{item.sign}}" class="d-sign {{item.st}}">
+    <view wx:if="{{item.sign}}" class="d-sign {{item.st}} {{item.sign.champ ? 'has-champ' : ''}}">
       <view class="d-avs">
         <block wx:if="{{item.sign.empty}}"><view class="d-av d-av-ph"></view><view class="d-av d-av-ph"></view></block>
         <block wx:else><pl-av wx:for="{{item.sign.avs}}" wx:key="k" wx:for-item="p" class="d-av" uid="{{p.uid}}" name="{{p.name}}" /></block> <!-- wx:else 不能和 wx:for 写在同一个元素上 -->
@@ -154,6 +149,7 @@
       <view class="d-cnt"><text class="d-cnt-n num">{{item.sign.used}}</text><text class="d-cnt-c num">{{item.sign.cap}}</text><text class="d-cnt-u">{{item.sign.unit}}</text></view>
       <text wx:if="{{item.sign.mine}}" class="d-mine">{{item.sign.mine}}</text>
       <text wx:elif="{{item.sign.wait}}" class="ui-tag warn d-wait">{{item.sign.wait}}</text>
+      <view wx:if="{{item.sign.champ}}" class="d-champ"><text class="d-champ-l">冠军</text><text class="d-champ-n">{{item.sign.champ}}</text></view>
     </view>
   </view>
   <!-- 翻页条（超过 1 页时显示；点击中间页码可直达任意页） -->

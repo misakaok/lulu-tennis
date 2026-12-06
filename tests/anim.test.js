@@ -1,55 +1,14 @@
-// 数字滚动 utils/anim.js（纯展示：只影响显示过程，最后一帧必须是原值）
+// 页面动画：全局入场类、各页接入（数字滚动 2026-12-06 已删除）
 const assert = require('assert');
 const Anim = require('../utils/anim');
 
 const T = [];
-const clock = require('./fake-clock')(); // 虚拟时间：动画照常一帧帧走，不用真的等它放完
-const test = (name, fn) => T.push({ name, fn: () => clock.run(fn) });
-const wait = clock.wait;
-// 模拟页面：setData 支持 'a.b' 路径
-const page = (data) => ({
-  data, frames: 0,
-  setData(o, cb) {
-    this.frames++;
-    Object.keys(o).forEach((k) => { const ks = k.split('.'); let t = this.data; while (ks.length > 1) t = t[ks.shift()]; t[ks[0]] = o[k]; });
-    if (cb) setTimeout(cb, 16); // 渲染完成后回调（下一帧）
-  },
-});
+const test = (name, fn) => T.push({ name, fn });
 
-test('rollText：文字里的数字按进度缩小，小数位数和其他文字不变', () => {
-  assert.strictEqual(Anim.rollText('12胜 5负', 0.5), '6胜 3负');
-  assert.strictEqual(Anim.rollText('3.52', 0.5), '1.76');
-  assert.strictEqual(Anim.rollText('62%', 0), '0%');
-  assert.strictEqual(Anim.rollText(40, 1), '40');
-  assert.strictEqual(Anim.rollText('暂无', 0.3), '暂无');
-});
-
-test('roll：起始帧从 0 开始，结束后是原值（类型不变）；每个页面只滚一次', async () => {
-  const p = page({ me: { played: 12, rate: 58, level: '3.52' } });
-  const first = Anim.roll(p, { 'me.played': 12, 'me.rate': 58, 'me.level': '3.52' });
-  assert.deepStrictEqual(first, { 'me.played': '0', 'me.rate': '0', 'me.level': '0.00' });
-  await wait(Anim.MS + 150);
-  assert.deepStrictEqual(p.data.me, { played: 12, rate: 58, level: '3.52' });
-  assert.ok(p.frames > 3);
-  assert.deepStrictEqual(Anim.roll(p, { 'me.played': 13 }), {});
-});
-
-test('roll：没有数据（0、暂无）时不滚，等有数据再滚；滚动中重新渲染（缓存画完云端又画）接着滚到新值，不跳到终点', async () => {
-  const p = page({ s: { n: 0, t: '暂无' } });
-  assert.deepStrictEqual(Anim.roll(p, { 's.n': 0, 's.t': '暂无' }), {});
-  assert.deepStrictEqual(Anim.roll(p, { 's.n': 20, 's.t': '暂无' }), { 's.n': '0' }); // 没有数字的字段不参与
-  await wait(80);
-  const mid = Anim.roll(p, { 's.n': 40 }); // 新的渲染：放当前进度的一帧，不是终值
-  const v = Number(mid['s.n']);
-  assert.ok(v > 0 && v < 40, '接着滚，不跳到 40：' + mid['s.n']);
-  p.setData(mid);
-  const seen = [];
-  const set = p.setData.bind(p);
-  p.setData = (o) => { if (o['s.n'] !== undefined) seen.push(Number(o['s.n'])); set(o); };
-  await wait(Anim.MS + 150);
-  assert.strictEqual(p.data.s.n, 40);
-  assert.ok(seen.every((x, i) => i === 0 || x >= seen[i - 1]) && seen[0] >= v, '只往上走，不回头');
-  assert.deepStrictEqual(Anim.roll(p, { 's.n': 41 }), {}, '滚完以后不再滚');
+test('数字不滚动（2026-12-06 安卓卡顿）：Anim 不再有 roll，战绩页、球员卡都直接显示', () => {
+  ['roll', 'rollText', 'stop', 'ease', 'MS'].forEach((k) => assert.strictEqual(Anim[k], undefined, 'Anim.' + k + ' 已删除'));
+  const fs = require('fs'), path = require('path');
+  ['pages/index/index.js', 'components/player-home/player-home.js'].forEach((f) => assert.ok(!/Anim\.roll|Anim\.stop/.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f));
 });
 
 test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 play / ani-wait，不调 leave / enter），入场动画类固定', () => {
@@ -65,29 +24,28 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   });
   const idx = fs.readFileSync(path.join(__dirname, '..', 'pages', 'index', 'index.wxml'), 'utf8');
   assert.ok(/wx:if="\{\{me\}\}" class="mine bg-host"/.test(idx) && !/ani-sheen/.test(idx), '「我的战绩」卡已去掉高光扫过');
-  // 战绩页顶部和比赛详情同一个节奏（2026-12-05）：胜负球只淡入（0.2s 起、错开 0.05s、0.28s），数字 0.6s 滚完
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  assert.ok(/class="mf \{\{item\.w \? 'w' : ''\}\} mf-in" style="animation-delay:\{\{200 \+ index \* 50\}\}ms"/.test(idx), '战绩页最近几场胜负球只淡入');
-  assert.ok(/\.mf-in \{ animation: mf-in 0\.28s/.test(read('pages/index/index.wxss')) && /@keyframes mf-in \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/.test(read('pages/index/index.wxss')));
-  // 数字滚动所有页面统一 0.6s（战绩页、「我的」、球员主页）；走势图最后的等级小标签也只淡入（2026-12-05）
-  assert.strictEqual(Anim.MS, 600);
+  assert.ok(/class="mf \{\{item\.w \? 'w' : ''\}\}">/.test(idx), '战绩页最近几场胜负球直接显示（2026-12-06）');
   const rx = read('pkg-tools/report/report.wxml'), rc = read('pkg-tools/report/report.wxss');
   assert.ok(!/tr-now|tr-in/.test(rx.replace(/<!--[\s\S]*?-->/g, '') + rc), '最后一根柱子上不再标当前等级（2026-12-05 用户要求去掉）');
-  // 成长档案最近 6 个月柱子：同时长、同一个节奏，槽不再圆角裁剪（2026-12-05）
+  // 成长档案：顶部卡片、最近 6 个月柱子、记录列表都不做动画（2026-12-06）
   const gx = read('pkg-manage/growth/growth.wxml'), gc = read('pkg-manage/growth/growth.wxss');
-  assert.ok(/class="bar bar-in /.test(gx) && !/class="bar ani-grow-y|animation-delay:\{\{index \* 62\}\}|bars-fade/.test(gx + gc) && /\.bar-in \{ animation: bar-in 0\.55s cubic-bezier\(0\.5, 1, 0\.89, 1\) 0\.15s backwards/.test(gc) && /@keyframes bar-in \{ from \{ transform: translateY\(100%\); \} 80% \{ transform: translateY\(0\); \}/.test(gc) && /class="bar-clip"><view class="bar bar-in /.test(gx) && /\.bar-clip \{[^}]*overflow: hidden/.test(gc) && !/\.bar-box \{[^}]*overflow: hidden/.test(gc));
-  // 等级走势：整排柱子一层一起长（2026-12-05 安卓快长完时一顿一顿），每根柱子不再各自做动画
-  assert.ok(/class="tr-bars tr-grow /.test(rx) && !/tr-bar ani-grow-y|tr-bar [^"]*ani-|tr-fade/.test(rx + rc) && /\.tr-grow \{ animation: tr-grow 0\.55s cubic-bezier\(0\.5, 1, 0\.89, 1\) 0\.15s backwards/.test(rc) && /@keyframes tr-grow \{ from \{ transform: translateY\(100%\); \} 80% \{ transform: translateY\(0\); \}/.test(rc) && /class="tr-clip">/.test(rx), '只平移不放大（安卓放大播完要重画一层）');
-  // 2026-12-05 柱子快长完时还是顿：二次方减速（不拖「每帧不到一个像素」的尾巴）、80% 时停稳再结束、0.15s 开始；
-  //   球风数据页柱子还在升时，云端更正等停了再画；成长档案连着几次刷新格子只传变了的（试过整块淡入，用户要回这一版）
+  assert.ok(/class="bar \{\{index === 5/.test(gx) && !/ani-|animation|bar-in|bar-clip/.test(gx + gc), '成长档案不做动画（2026-12-06 用户要求取消）');
+  // 球风数据的等级走势：柱子直接画出来，不做入场动画，云端更正也不用等（2026-12-06 用户要求去掉）
   const rj = read('pkg-tools/report/report.js'), gj = read('pkg-manage/growth/growth.js');
-  assert.ok(/const ANIM_MS = 750;/.test(rj) && /this\.animUntil - Date\.now\(\)/.test(rj) && /if \(this\.unloaded\) return;/.test(rj));
+  assert.ok(/class="tr-bars /.test(rx) && !/tr-grow|tr-clip|animation|ani-|tr-fade/.test(rx.replace(/<!--[\s\S]*?-->/g, '') + rc), '等级走势柱子不做动画');
+  assert.ok(!/ANIM_MS|animUntil|holdTimer/.test(rj) && /if \(this\.unloaded\) return;/.test(rj));
   assert.ok(/setChanged\(this, patch\);/.test(gj));
   // 比赛卡片列表不做入场动画也不做按下缩放回弹（2026-11-25 用户要求取消）
   assert.ok(/class="mc win-\{\{item\.winner\}\}" data-id/.test(idx) && !/class="mc [^"]*"[^>]*hover-class="tap-on"/.test(idx), '战绩页比赛卡片不要入场动画和按下缩放');
-  // 排行榜领奖台入场动画类固定（只在首次出现时播一次）；表格（名次行、胜率条）不做动画（2026-11-25 用户要求取消）
+  // 排行页不做动画（2026-12-06 用户要求去掉领奖台入场）；表格（名次行、胜率条）也不做（2026-11-25 用户要求取消）
   const rkw = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxml'), 'utf8');
-  assert.ok(/class="pod r\{\{item\.rank\}\} pod-in"/.test(rkw) && /class="medal-img medal-in"/.test(rkw) && /class="pod-base base-in"/.test(rkw), '排行榜领奖台使用固定入场动画类（不再带高光）');
+  assert.ok(/class="pod r\{\{item\.rank\}\}"/.test(rkw) && /class="medal-img" src/.test(rkw) && /class="pod-base">/.test(rkw) && !/animation-delay|pod-in|medal-in|base-in|ani-/.test(rkw), '排行榜领奖台不做入场动画');
+  // 球拍页的球拍卡片不做入场动画（2026-12-06 用户要求去掉）；右下角小狗颠球照旧
+  // 球拍详情也不做动画（2026-12-06 用户要求：点进去不要动画）
+  assert.ok(!/ani-|animation/.test(read('pkg-tools/racket-view/racket-view.wxml') + read('pkg-tools/racket-view/racket-view.wxss')), '球拍详情不做动画');
+  const rkx = read('pages/racket/racket.wxml');
+  assert.ok(!/ani-|animation-delay/.test(rkx) && /animation: rk-idle-ball/.test(read('pages/racket/racket.wxss')), '球拍卡片不做入场动画，小狗照旧颠球');
   assert.ok(/class="tr \{\{item\.key === myKey \? 'me' : ''\}\}" hover-class/.test(rkw), '排行榜表格行不要入场动画');
   assert.ok(/class="rate-fill" style/.test(rkw), '胜率条不要生长动画');
   assert.ok(!/\.rate-fill \{[^}]*transition/.test(fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8')), '胜率条不要宽度过渡');
@@ -99,76 +57,52 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   assert.ok(!/ani-wait/.test(fs.readFileSync(path.join(__dirname, '..', 'app.wxss'), 'utf8')), 'app.wxss 不再有 .ani-wait*');
 });
 
-test('缓动：4 次方减速（快起慢刹），两端是 0 和 1、全程单调不回头；滚动约 28ms 一帧', async () => {
-  assert.strictEqual(Anim.ease(0), 0);
-  assert.strictEqual(Anim.ease(1), 1);
-  assert.ok(Math.abs(Anim.ease(0.5) - (1 - Math.pow(0.5, 4))) < 1e-12);
-  assert.ok(Anim.ease(0.25) > 0.68, '前四分之一就走完大半');
-  let prev = 0;
-  for (let i = 1; i <= 100; i++) { const v = Anim.ease(i / 100); assert.ok(v >= prev && v <= 1); prev = v; }
-  const p = page({ n: 0 });
-  Anim.roll(p, { n: 40 });
-  await wait(Anim.MS + 100);
-  assert.strictEqual(p.data.n, 40);
-  assert.ok(p.frames >= Math.floor(Anim.MS / 28) - 2 && p.frames <= Math.ceil(Anim.MS / 28) + 2, '帧数按 28ms 一帧');
-});
-
-test('全局动效类：只动 transform / opacity、已去掉高光扫过；排行领奖台按名次错峰（第 3 → 2 → 1）', () => {
+test('只留三处动画（2026-12-06 用户要求）：活动首页顶部轮播、「报名中」呼吸光点、球拍页小狗颠球；其余页面不做动画和过渡、不平滑滚动', () => {
   const fs = require('fs');
   const path = require('path');
-  const css = fs.readFileSync(path.join(__dirname, '..', 'app.wxss'), 'utf8');
-  ['ani-pop', 'ani-score'].forEach((k) => assert.ok(new RegExp('@keyframes ' + k + ' ').test(css), k));
-  assert.ok(!/ani-sheen/.test(css), 'app.wxss 已去掉 .ani-sheen 和 @keyframes ani-sheen');
-  assert.ok(/\.ani-in \{ animation: ani-in [^;]*cubic-bezier\(0\.22, 1, 0\.36, 1\)/.test(css));
+  const root = path.join(__dirname, '..');
+  const walk = (d) => fs.readdirSync(d).flatMap((f) => { const p = path.join(d, f); return fs.statSync(p).isDirectory() ? walk(p) : [p]; });
+  const files = ['app.wxss'].map((f) => path.join(root, f)).concat(['pages', 'components', 'pkg-manage', 'pkg-tools'].flatMap((d) => walk(path.join(root, d))));
+  const strip = (x) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
+  files.filter((f) => f.endsWith('.wxss')).forEach((f) => {
+    const rel = path.relative(root, f), css = strip(fs.readFileSync(f, 'utf8'));
+    const lines = css.split('\n').filter((l) => /animation|@keyframes|transition|will-change/.test(l));
+    const allowed = rel === 'app.wxss' ? /ani-pulse/ : rel === path.join('pages', 'draw', 'draw.wxss') ? /hero-slide|hero-dot-i/ : rel === path.join('pages', 'racket', 'racket.wxss') ? /rk-idle|ball-|transition: transform 0\.28s|^\s*transition:/ : null;
+    lines.forEach((l) => assert.ok(allowed && allowed.test(l), rel + ' 不应有动画：' + l.trim()));
+  });
+  files.filter((f) => f.endsWith('.wxml')).forEach((f) => {
+    const x = strip(fs.readFileSync(f, 'utf8'));
+    assert.ok(!/\bani-[a-z]|animation-delay|-in\b" style="animation/.test(x), path.relative(root, f) + ' 不应有入场动画类');
+    assert.ok(!/scroll-with-animation/.test(x), path.relative(root, f) + ' 滚动区不平滑滚动');
+  });
+  files.filter((f) => f.endsWith('.js')).forEach((f) => {
+    const x = fs.readFileSync(f, 'utf8');
+    (x.replace(/\/\/[^\n]*/g, "").match(/pageScrollTo\(\{[^}]*\}/g) || []).forEach((c) => assert.ok(/duration: 0\b/.test(c), path.relative(root, f) + ' 滚动不做动画：' + c));
+  });
+  const css = fs.readFileSync(path.join(root, 'app.wxss'), 'utf8');
+  assert.match(css, /@keyframes ani-pulse \{ 0% \{ opacity: 0\.7; transform: scale\(1\); \} 100% \{ opacity: 0; transform: scale\(2\.2\); \} \}/);
+  assert.match(css, /\.pulse::after \{[^}]*animation: ani-pulse 2\.2s ease-out infinite; \}/);
+  assert.match(fs.readFileSync(path.join(root, 'pages/draw/draw.wxml'), 'utf8'), /<view wx:if="\{\{item\.st === 'sign' && !\(item\.sign && item\.sign\.full\)\}\}" class="pulse"><\/view>\{\{item\.status\.text\}\}/);
+  assert.match(fs.readFileSync(path.join(root, 'pages/draw/draw.wxss'), 'utf8'), /\.hero-slide\.on \{[^}]*transition: opacity 0\.6s ease; \}/, '首页轮播照旧');
+  assert.match(fs.readFileSync(path.join(root, 'pages/racket/racket.wxss'), 'utf8'), /\.ball-add \.ball-btn \{ animation: rk-idle-ball/, '小狗照旧颠球');
+  assert.match(css, /\n\.tap-on \{ opacity: 0\.86; \}/, '按下立刻变淡，不渐变');
   assert.match(css, /\.num \{ font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif;/);
-  // 毛玻璃块：半透明底不低于 0.16（不支持模糊的老机型照样看得清），入场 / 按压都不缩放。
+  // 毛玻璃块：半透明底不低于 0.16（不支持模糊的老机型照样看得清）。
   // 底色是半透白（.hero-tag）或烟熏冷紫 rgba(56, 54, 108, …)（球员卡数据条、战绩页 .ms、比赛详情 .hset，2026-11-25 统一）
   [['pkg-manage/match/match.wxss', ['hset', 'hero-tag']], ['pages/index/index.wxss', ['ms']], ['components/player-home/player-home.wxss', ['pc-stats']]].forEach(([f, ks]) => {
-    const x = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const x = fs.readFileSync(path.join(root, f), 'utf8');
     ks.forEach((k) => {
       const rule = x.match(new RegExp('\\n\\.' + k + ' \\{([^}]*)\\}'))[1];
-      if (k !== 'hero-tag') assert.ok(/background: rgba\(56, 54, 108, 0\.16\)/.test(rule), k + ' 是烟熏冷紫底（三张紫色头卡的数据块统一；0.22 偏沉，2026-11-25 调浅到 0.16）');
+      if (k !== 'hero-tag') assert.ok(/background: rgba\(56, 54, 108, 0\.16\)/.test(rule), k + ' 是烟熏冷紫底');
       assert.ok(/backdrop-filter: blur/.test(rule), k);
       const bg = rule.match(/background: rgba\((?:255, ?255, ?255|56, ?54, ?108), ?([\d.]+)\)/);
       assert.ok(bg && Number(bg[1]) >= 0.16, k);
     });
   });
-  assert.ok(!/scale/.test(fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/match/match.wxss'), 'utf8').match(/@keyframes hset-in [^\n]*/)[0]));
-  // 入场类常驻成层（2026-12-05 安卓上动画播完并回页面时顿一下：柱子快长完、「胜」弹完）；头像淡入不加
-  assert.match(css, /\n\.ani-in, \.ani-grow-x, \.ani-grow-y, \.ani-pop, \.ani-score \{ will-change: transform, opacity; \}/);
-  assert.ok(!/will-change/.test(css.match(/\n\.ani-fade \{[^}]*\}/)[0]) && !/\n[^\n{]*\.ani-fade[^\n{]*\{ will-change/.test(css), '头像照片到处都是，不常驻成层');
-  // 每盘比分的毛玻璃块本身不做入场动画，只动块里的文字（2026-12-05：安卓上带模糊的块边动边模糊会卡）
-  const mw = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/match/match.wxml'), 'utf8');
-  assert.ok(/class="hset"><view class="hset-in" style="animation-delay:\{\{200 \+ index \* 50\}\}ms">/.test(mw) && !/class="hset [^"]*ani-/.test(mw), '每盘比分的毛玻璃块不动，只有里面的文字淡入');
-  // 2026-12-05 用户：「胜」弹出后的抖动缩放取消、每盘比分出得太慢 → 都只淡入、不位移不缩放，更早更短
-  const mcss = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/match/match.wxss'), 'utf8');
-  assert.ok(/@keyframes hset-in \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/.test(mcss) && /\.hset-in \{ animation: hset-in 0\.28s/.test(mcss) && /\.hs-badge\.hs-in \{ animation: hset-in 0\.24s/.test(mcss));
-  assert.ok(!/ani-pop/.test(mw) && (mw.match(/'win hs-in'/g) || []).length === 2, '「胜」不再用会回弹的 ani-pop');
-  // 动画只动 transform / opacity
-  (css.match(/@keyframes [^\n]*/g) || []).forEach((k) => {
-    const props = (k.match(/[{;]\s*([a-z-]+):/g) || []).map((x) => x.replace(/[{;\s:]/g, ''));
-    props.forEach((x) => assert.ok(x === 'transform' || x === 'opacity', k));
-  });
-  const rank = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxml'), 'utf8');
-  // 2026-12-05 加快：和比赛详情同一个节奏，第 3 → 2 → 1 名错开 0.06s，底座只平移，奖牌只淡入
-  const D = "\\{\\{item\\.rank === 1 \\? 120 : item\\.rank === 2 \\? 60 : 0\\}\\}ms";
-  assert.match(rank, new RegExp('class="pod r\\{\\{item\\.rank\\}\\} pod-in" style="animation-delay:' + D + '"'));
-  assert.match(rank, new RegExp('class="pod-base base-in" style="animation-delay:' + D + '"'));
-  const rkcss = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8');
-  assert.ok(/@keyframes base-in \{ from \{ transform: translateY\(100%\); \}/.test(rkcss) && /\.pod-in \{ animation: pod-in 0\.45s/.test(rkcss) && /\.medal-in \{ animation: medal-in 0\.28s/.test(rkcss) && !/animation-duration/.test(rkcss));
-  assert.match(rank, /class="medal-img medal-in" style="animation-delay:\{\{item\.rank === 1 \? 420 : item\.rank === 2 \? 360 : 300\}\}ms"/);
-  // 领奖台底座不再有高光扫过
-  const rcss = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8');
-  assert.ok(!/ani-sheen|\.pod-base::after/.test(rcss), 'rank.wxss 已去掉底座高光');
-  // 入场时长统一放慢约 25%（2026-11-25 用户觉得稍快），在全局类里改，页面不再单独覆盖
-  [['ani-in', '0.62s'], ['ani-grow-x', '0.94s'], ['ani-grow-y', '0.78s'], ['ani-pop', '0.52s'], ['ani-score', '0.55s']].forEach(([k, d]) =>
-    assert.ok(new RegExp('\\.' + k + ' \\{[^}]*animation: ' + k + ' ' + d.replace('.', '\\.')).test(css), k + ' 应为 ' + d));
-  // 呼吸光点：外圈放大淡出，只动 transform / opacity（上面的 keyframes 检查也覆盖）
-  assert.match(css, /@keyframes ani-pulse \{ 0% \{ opacity: 0\.7; transform: scale\(1\); \} 100% \{ opacity: 0; transform: scale\(2\.2\); \} \}/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'pages', 'draw', 'draw.wxml'), 'utf8'), /<view wx:if="\{\{item\.st === 'sign' && !\(item\.sign && item\.sign\.full\)\}\}" class="pulse"><\/view>\{\{item\.status\.text\}\}/);
-  // .bg-host 卡片的第一个子元素仍是 .bg-img（高光不插子元素）
+  assert.ok(!/ani-sheen|\.pod-base::after/.test(fs.readFileSync(path.join(root, 'pages/rank/rank.wxss'), 'utf8')), '领奖台底座没有高光扫过');
+  // .bg-host 卡片的第一个子元素仍是 .bg-img
   ['pages/index/index.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml'].forEach((f) => {
-    const x = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const x = fs.readFileSync(path.join(root, f), 'utf8');
     const re = /<view [^>]*class="[^"]*\bbg-host\b[^"]*"[^>]*>\s*(<[^>]*>)/g;
     let m, n = 0;
     while ((m = re.exec(x))) { n++; assert.ok(/^<image class="bg-img"/.test(m[1]), f + '：' + m[1]); }
@@ -176,30 +110,24 @@ test('全局动效类：只动 transform / opacity、已去掉高光扫过；排
   });
 });
 
-test('触觉反馈 utils/haptic.js：没有 wx、没有 vibrateShort、调用抛错都不报错；有就按轻 / 中震', () => {
-  const H = require('../utils/haptic');
-  const had = Object.prototype.hasOwnProperty.call(global, 'wx'), old = global.wx;
-  try {
-    delete global.wx;
-    H.light(); H.medium();
-    global.wx = {};
-    H.light(); H.medium();
-    global.wx = { vibrateShort() { throw new Error('不支持'); } };
-    H.light(); H.medium();
-    const got = [];
-    global.wx = { vibrateShort: (o) => { got.push(o.type); assert.strictEqual(typeof o.fail, 'function'); } };
-    H.light(); H.medium();
-    assert.deepStrictEqual(got, ['light', 'medium']);
-  } finally { if (had) global.wx = old; else delete global.wx; }
+test('整个小程序不振动（2026-12-06 用户要求全部去掉，含场边记分和操作成功）：没有 utils/haptic.js，也不直接调 wx.vibrate*', () => {
+  const fs = require('fs'), path = require('path');
+  const walk = (d) => fs.readdirSync(d).flatMap((f) => { const p = path.join(d, f); return fs.statSync(p).isDirectory() ? walk(p) : [p]; });
+  const root = path.join(__dirname, '..');
+  assert.ok(!fs.existsSync(path.join(root, 'utils/haptic.js')), 'utils/haptic.js 已删除');
+  ['pages', 'components', 'pkg-manage', 'pkg-tools', 'utils'].flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.js')]).filter((f) => f.endsWith('.js')).forEach((f) => {
+    const x = fs.readFileSync(f, 'utf8');
+    assert.ok(!/wx\.vibrate(Short|Long)|haptic/.test(x), path.relative(root, f) + ' 不振动');
+  });
 });
 
-test('滑动胶囊：活动首页、排行（两处）、积分榜、战绩筛选都用同一个滑块，宽度按项数等分、按选中项平移；滑块只过渡 transform', () => {
+test('分段胶囊：活动首页、排行（两处）、积分榜、战绩筛选都用同一个滑块，宽度按项数等分、按选中项摆放；不做滑动动画', () => {
   const fs = require('fs');
   const path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const css = read('app.wxss');
   const thumb = css.match(/\n\.seg-thumb \{([^}]*)\}/)[1];
-  assert.ok(/transition: transform 0\.42s cubic-bezier\(0\.34, 1\.24, 0\.64, 1\);/.test(thumb) && !/transition:[^;]*(left|width|background)/.test(thumb));
+  assert.ok(!/transition/.test(thumb), '滑块直接摆到选中项，不做滑动动画（2026-12-06）');
   assert.ok(/\.seg\.has-thumb \.seg-item \{[^}]*background: transparent;/.test(css), '选中项本身不再画白底');
   const want = [
     // 滑块只看分段专用的字段（tabSeg / viewSeg / filterSeg / whichIdx）：点了先动，这一帧画完再换内容（utils/seg.js，2026-12-05 安卓卡顿）
@@ -444,20 +372,18 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
 
 module.exports = T;
 
-test('安卓卡顿（2026-12-05）：轮播图、按下缩小的大块、场边记分得分键常驻成层；得分键不做阴影过渡', () => {
+test('安卓卡顿（2026-12-05）：轮播图常驻成层；按下变淡的大块和得分键不再常驻成层（不渐变了，2026-12-06）', () => {
   const fs = require('fs');
   const path = require('path');
   const rule = (f, sel) => {
     const css = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-    const all = css.match(new RegExp('\\n\\' + sel + ' \\{[^}]*\\}', 'g')) || []; // 同一个选择器可能分几段写
-    assert.ok(all.length, f + ' ' + sel);
+    const all = css.match(new RegExp('\\n\\' + sel + ' \\{[^}]*\\}', 'g')) || [];
     return all.join('\n');
   };
   assert.match(rule('pages/draw/draw.wxss', '.hero-slide'), /will-change: opacity/, '活动首页轮播图');
   [['pages/me/me.wxss', '.me-tile'], ['pkg-manage/growth/growth.wxss', '.tile'], ['components/player-home/player-home.wxss', '.rp-card'],
     ['pages/draw-view/draw-view.wxss', '.rot-r'], ['pkg-manage/scorer/scorer.wxss', '.pt']].forEach(([f, sel]) => {
-    assert.ok(/will-change: transform/.test(rule(f, sel)), f + ' ' + sel + ' 常驻成层');
+    assert.ok(!/will-change/.test(rule(f, sel)), f + ' ' + sel);
   });
-  const css = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/scorer/scorer.wxss'), 'utf8');
-  assert.ok(!/\n\.pt \{ transition:[^}]*box-shadow/.test(css), '得分键按下阴影不变，不做阴影过渡');
+  ['components/draw-board/draw-board.wxss', 'pages/racket/racket.wxss'].forEach((f) => assert.ok(!/(tap-on|dock-tap) \{[^}]*scale/.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f));
 });

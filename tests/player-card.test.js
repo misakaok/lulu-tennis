@@ -171,6 +171,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   const xml = read('components/player-home/player-home.wxml'), css = read('components/player-home/player-home.wxss');
   assert.ok(/<image class="bd-img" src="\/images\/badges\/\{\{item\.id\}\}\.png" mode="aspectFit" \/>/.test(xml) && !/\{\{item\.icon\}\}/.test(xml));
   assert.ok(/\.bd\.off \.bd-img \{[^}]*grayscale/.test(css));
+  assert.ok(/class="bd \{\{item\.got \? 'got' : 'off'\}\}" hover-class/.test(xml) && !/class="bd [^"]*ani-/.test(xml), '徽章不做入场动画（2026-12-06 安卓卡）');
   // 还没有正式比赛：「我的」照样摆出徽章（都没达成），默认只露前 8 个，告诉本人第一个怎么拿；别人的主页不显示
   assert.ok(/wx:if="\{\{mine && \(loaded \|\| cached\) && !view\.career\.has\}\}"/.test(xml) && /index < 8 \|\| allBadges/.test(xml));
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
@@ -285,21 +286,20 @@ test('头像照片晚到（冷启动等最新球员资料）：先显示不带�
   let release;
   const late = mk(Object.assign({}, base, { peek: () => '', resolve: () => new Promise((r) => { release = r; }) }));
   late.refresh();
-  assert.deepStrictEqual([late.data.wait, late.data.url, late.data.fade], [true, '', false], '等照片：淡色圆、不写字');
+  assert.deepStrictEqual([late.data.wait, late.data.url], [true, ''], '等照片：淡色圆、不写字');
   release('wxfile://f1.jpg'); await new Promise((r) => setTimeout(r, 0));
-  assert.deepStrictEqual([late.data.wait, late.data.url, late.data.fade], [false, 'wxfile://f1.jpg', true], '照片到了淡入');
+  assert.deepStrictEqual([late.data.wait, late.data.url], [false, 'wxfile://f1.jpg'], '照片到了直接显示');
   const none = mk(Object.assign({}, base, { peek: () => '', resolve: async () => '' }));
   none.refresh(); await new Promise((r) => setTimeout(r, 0));
   assert.deepStrictEqual([none.data.wait, none.data.url, none.data.initial], [false, '', '何'], '拿不到链接：显示首字');
   const now = mk(Object.assign({}, base, { peek: () => 'wxfile://f1.jpg', resolve: async () => 'x' }));
   now.refresh();
-  assert.deepStrictEqual([now.data.wait, now.data.url, now.data.fade], [false, 'wxfile://f1.jpg', false], '马上就有：直接显示、不淡入');
+  assert.deepStrictEqual([now.data.wait, now.data.url], [false, 'wxfile://f1.jpg'], '马上就有：直接显示');
   const nophoto = mk(Object.assign({}, base, { fileOf: () => '', peek: () => '', resolve: async () => '' }));
   nophoto.refresh();
   assert.deepStrictEqual([nophoto.data.wait, nophoto.data.initial], [false, '何'], '没照片的人：照旧首字圆');
   const wxml = read('components/pl-av/pl-av.wxml');
-  assert.ok(/background:\{\{wait \? '#EFEFF6' : color\}\}/.test(wxml) && /<text wx:if="\{\{!url && !wait\}\}">/.test(wxml) && /ani-fade/.test(wxml));
-  assert.ok(/\.ani-fade \{ animation: ani-fade /.test(read('app.wxss')), '淡入是 app.wxss 的全局类');
+  assert.ok(/background:\{\{wait \? '#EFEFF6' : color\}\}/.test(wxml) && /<text wx:if="\{\{!url && !wait\}\}">/.test(wxml) && !/fade/.test(wxml + read('components/pl-av/pl-av.js').replace(/\/\/[^\n]*/g, '')), '照片到了直接显示、不淡入（2026-12-06 安卓卡）');
 });
 
 test('「我的」生涯成就空卡：本机有比赛缓存时马上显示（cached），不等云端；没有缓存（第一次打开）才等云端读完', async () => {
@@ -369,7 +369,7 @@ test('年度打球黄绿热力格（PV.heatmapView）：按当年每天场数着
   assert.ok(/打球热力图/.test(rpt) && /bindtap="hmTap"/.test(rpt) && /五维球风/.test(rpt));
 });
 
-test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）先出跳动的小点、0.6 秒后再加载其余人，切筛选重置回 10 人', async () => {
+test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）先出小点、0.6 秒后再加载其余人，切筛选重置回 10 人', async () => {
   const clock = require('./fake-clock')();
   const ps = [];
   const pfs = {};
@@ -407,7 +407,7 @@ test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）
   assert.deepStrictEqual([page.data.ranked.length, page.data.moreLoading], [10, false], '加载中切筛选：那一批不要了');
   const wxml = read('pages/rank/rank.wxml');
   assert.ok(/wx:if="\{\{more && moreLoading\}\}" class="load-dots"/.test(wxml) && /wx:elif="\{\{more\}\}" class="more-bar"/.test(wxml), '加载中把「上拉加载更多」换成小点');
-  assert.match(read('app.wxss'), /@keyframes ani-dot \{[^\n]*\}/);
+  assert.ok(/\.load-dots view \{[^}]*\}/.test(read('app.wxss')) && !/ani-dot/.test(read('app.wxss')), '小点静止不跳（2026-12-06 只留三处动画）');
 });
 
 test('比赛列表右边三列对齐：胜负标签同宽、比分列按最长的比分留宽、箭头没有也占位（2026-11-30）', () => {

@@ -6,7 +6,6 @@ const P = require('../../utils/photo');
 const E = require('../../utils/event');
 const ID = require('../../utils/ident');
 const PRV = require('../../utils/privacy');
-const haptic = require('../../utils/haptic');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -168,7 +167,6 @@ Page({
   setCompact(e) {
     const v = e.currentTarget.dataset.v === '1';
     if (v === this.data.compact) return;
-    haptic.light();
     // 旧版留在上面照常显示，新版在下面那块画好再换上来（drawNow）
     this.setData({ compact: v }, () => this.drawNow(true));
   },
@@ -266,7 +264,6 @@ Page({
 
   previewPoster() {
     if (!this.posterPath || this.notChecked()) return;
-    haptic.light();
     wx.previewImage({ urls: [this.posterPath], current: this.posterPath });
   },
 
@@ -276,7 +273,6 @@ Page({
     wx.saveImageToPhotosAlbum({
       filePath: this.posterPath,
       success: () => {
-        haptic.medium();
         wx.showToast({ title: '已保存到相册', icon: 'success' });
       },
       fail: (err) => {

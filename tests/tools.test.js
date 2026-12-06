@@ -974,7 +974,7 @@ test('外传名字（pkg-tools/utils/mask.js）：存相册的图、复制的文
   const repReq = createRequire(path.join(root, 'pkg-tools/report/report.js'));
   let page = null;
   vm.runInNewContext(repJs, {
-    require: (id) => (id === '../../utils/db' ? {} : id === '../../utils/photo' || id === '../../utils/privacy' || id === '../../utils/haptic' ? {} : repReq(id)),
+    require: (id) => (id === '../../utils/db' ? {} : id === '../../utils/photo' || id === '../../utils/privacy' ? {} : repReq(id)),
     Page: (o) => { page = o; }, console, wx: {},
   });
   const ctxp = Object.assign(Object.create(page), {

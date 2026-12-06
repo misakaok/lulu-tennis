@@ -4,11 +4,10 @@ const C = require('../../utils/cup');
 const NX = require('../../utils/next-match');
 const TL = require('../../utils/timeline');
 const M = require('../../utils/member');
-const haptic = require('../../utils/haptic');
 const A = require('../../utils/alerts');
 const PV = require('../../utils/privacy');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
-const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上不拖住入场动画）
+const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 const PAGE = 5; // 活动列表每页显示 5 场（和战绩页统一翻页节奏）
 
 // 我和这个活动的关系（按用户 ID）：我发起 / 已报名 / 参赛中 / 已结束
@@ -86,6 +85,9 @@ function toView(d, matches, myId, signed, now) {
       empty: !people.length, used: people.length, cap: '', unit: '\u00a0人',
       mine: role && role.entrant ? (finished ? '参加过' : '参加中') : '', wait: '',
     };
+    // LULU 积分活动决出冠军后，这一行最右边加黄绿小块「冠军 名字」（2026-12-06 用户要求：有仪式感；不放冠军头像、奖牌，
+    //   左边照旧是参加的人；普通活动照旧不显示冠军）
+    if (cupTag && champion) sign.champ = champion;
     roleTags.length = 0;
   }
   return {
@@ -97,7 +99,7 @@ function toView(d, matches, myId, signed, now) {
     status: early ? { text: '提前结束', cls: '' } : ended ? { text: '已结束', cls: '' } : signing ? (sign && sign.full ? { text: '已满', cls: '' } : { text: '报名中', cls: 'lime' }) : finished ? { text: '已结束', cls: '' } : upcoming ? { text: '未开始', cls: '' } : { text: '进行中', cls: 'solid' },
     st: ended ? 'done' : signing ? 'sign' : finished ? 'done' : 'play', // 日期块色带：报名中黄绿 / 进行中淡紫 / 已结束灰
     flipAt, // 未开始的活动几点变成进行中（render 记下最早的一个，到点后切回首页时重画）
-    progressPct, progressShort, isG, // 冠军不再显示在卡片上（2026-12-01 用户要求），只用来判断是否已结束
+    progressPct, progressShort, isG, // 普通活动卡片不显示冠军（2026-12-01 用户要求）；LULU 积分活动的冠军放在 sign.champ
   };
 }
 
@@ -234,7 +236,6 @@ Page({
   },
   setTab(e) {
     const v = e.currentTarget.dataset.v;
-    if (v !== this.data.tab) haptic.light();
     segSwitch(this, { tabSeg: v }, () => { this.page = 1; this.setData({ tab: v }); this.apply(); }); // tabSeg 只给分段的滑块和选中的字用（先动）
   },
   goPage(next) {
@@ -242,10 +243,9 @@ Page({
     const tp = this.data.totalPages || 1;
     const p = Math.min(Math.max(1, next), tp);
     if (p === (this.page || 1)) return;
-    haptic.light();
     this.page = p;
     this.apply();
-    if (typeof wx !== 'undefined' && wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 220 });
+    if (typeof wx !== 'undefined' && wx.pageScrollTo) wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
   prevPage() { this.goPage((this.page || 1) - 1); },
   nextPage() { this.goPage((this.page || 1) + 1); },

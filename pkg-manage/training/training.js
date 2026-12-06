@@ -4,7 +4,6 @@
 //   2026-12-03 从成长档案页搬过来（成长档案只留入口格子）。
 const A = require('../../utils/archive');
 const db = require('../../utils/db');
-const haptic = require('../../utils/haptic');
 const TR = require('../utils/training');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -54,7 +53,6 @@ Page({
   pickWeakMonth(e) {
     const ym = e.currentTarget.dataset.ym;
     if (!ym || ym === this.data.weakYm) return;
-    haptic.light();
     this.setData({ weakYm: ym }, () => this.refresh());
   },
   openTrainSheet() {
