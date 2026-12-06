@@ -42,15 +42,15 @@ function gendersOf(d, uidOf, gOf) {
 function cupStateOf(d, items, r) {
   const list = items || [];
   const ended = !!(d && d.endedAt);
-  const wait = { note: ended ? '活动已提前结束（未打满全部场次）；如需记入积分，可先恢复活动补完或到排行页手动补录一站' : '全部场次结束后，可以在这里结算积分', btn: '' };
+  const wait = { note: ended ? '活动已提前结束，没有打满全部场次' : '全部场次结束后结算', btn: '' };
   const done = (r && r.fresh && typeof r.fresh.done === 'boolean') ? r.fresh.done : (list.length > 0 && list.every((x) => x.done));
   const s = r && r.stop;
   if (r && !s && r.manual) return { cupBox: null, canEditCup: false };
   if (r && r.removed) return { cupBox: { note: '这个活动的积分已经撤下', btn: '' }, canEditCup: false };
   // 已经发布过、后来又有场次被撤销 / 重新打开：积分照旧有效，留着入口好更正
-  if (!done) return { cupBox: s && s.status === 'published' ? { note: '有场次撤销或重新打开了，已发布的积分照旧有效；需要时打开核对更正', warn: true, btn: '查看积分', primary: false } : wait, canEditCup: !s };
-  if (!s) return { cupBox: { note: '名次按对阵自动带入，核对后再发布', btn: '结算 LULU 积分', primary: true }, canEditCup: true };
-  if (r.stale) return { cupBox: { note: '赛果改过，名次和' + (s.status === 'published' ? '已发布的积分' : '草稿') + '对不上，请重新核对' + (s.status === 'published' ? '并发布更正' : ''), warn: true, btn: '重新核对积分', primary: true }, canEditCup: false };
+  if (!done) return { cupBox: s && s.status === 'published' ? { note: '有场次撤销或重新打开，已发布的积分照旧有效', warn: true, btn: '查看积分', primary: false } : wait, canEditCup: !s };
+  if (!s) return { cupBox: { note: '全部场次已结束', btn: '结算 LULU 积分', primary: true }, canEditCup: true };
+  if (r.stale) return { cupBox: { note: '赛果改过，名次和' + (s.status === 'published' ? '已发布的积分' : '草稿') + '对不上', warn: true, btn: '重新核对积分', primary: true }, canEditCup: false };
   if (s.status !== 'published') return { cupBox: { note: '已保存草稿，成员还看不到', btn: '继续结算', primary: true }, canEditCup: false };
   return { cupBox: { note: '已发布' + (s.fixes ? ` · 更正过 ${s.fixes} 次` : ''), btn: '查看积分', primary: false }, canEditCup: false };
 }

@@ -25,8 +25,8 @@
         </block>
         <view wx:if="{{canEdit}}" class="h-pin {{draw.pinnedAt ? 'on' : ''}} {{pinBusy ? 'busy' : ''}}" hover-class="tap-on" bindtap="togglePin">{{draw.pinnedAt ? '已置顶' : '置顶'}}</view>
       </view>
-      <view wx:if="{{ended}}" class="h-ended">已提前结束{{endReason ? '（' + endReason + '）' : ''}} · 已录比分照常保留，未打场次不再继续</view>
-      <view wx:if="{{levelText}}" class="h-level">建议水平 {{levelText}}<text class="h-level-s">仅供参考，不限制报名</text></view>
+      <view wx:if="{{ended}}" class="h-ended">已提前结束{{endReason ? '（' + endReason + '）' : ''}}</view>
+      <view wx:if="{{levelText}}" class="h-level">建议水平 {{levelText}}</view>
       <view class="h-rules">
         <view class="hr-title">
           <text>规则 · {{formatText}}</text>
@@ -66,7 +66,7 @@
         <view wx:if="{{info.venue}}" class="in-row"><text class="in-k">场地</text><text class="in-v">{{info.venue}}</text></view>
         <view wx:if="{{info.canNav}}" class="nav-btn" hover-class="tap-on" bindtap="openMap">打开地图导航</view>
       </block>
-      <view wx:else class="muted">{{canEdit ? '还没有填写场地，点右上角「编辑」补充' : '发起人还没有填写场地'}}</view>
+      <view wx:else class="muted">还没有填写场地</view>
     </view>
 
     <!-- 报名中 -->
@@ -78,7 +78,7 @@
         </view>
         <!-- 本机已有该活动名单缓存（signupsKnown）或云端已读完（ready）且为 0 人时首帧直接显示空提示；完全没读过名单时先预留单行占位高度避免跳动 -->
         <view wx:if="{{!ready && !signupsKnown && !signups.length}}" class="muted muted-ph"></view>
-        <view wx:elif="{{(ready || signupsKnown) && !signups.length}}" class="muted">还没有人报名，把它分享到群里吧</view>
+        <view wx:elif="{{(ready || signupsKnown) && !signups.length}}" class="muted">还没有人报名</view>
 
         <view wx:for="{{signups}}" wx:key="_id" class="su-team">
           <view wx:for="{{item.members}}" wx:key="name" wx:for-item="p" class="su-row" hover-class="tap-row-on" data-uid="{{p.uid}}" bindtap="openPlayer">
@@ -94,8 +94,8 @@
             <view class="su-lv2 {{p.level === '暂无' ? 'none' : ''}}"><view class="su-lv-n num">{{p.lvNum}}</view><view wx:if="{{p.lvNote}}" class="su-lv-t">{{p.lvNote}}</view></view>
             <text class="su-go">›</text>
           </view>
-          <view wx:if="{{item.waiting}}" class="su-solo su-wait">候补中：前面有人取消就自动递补</view>
-          <view wx:elif="{{isDouble && !isRot && item.solo}}" class="su-solo">找搭档中，由发起人配对</view>
+          <view wx:if="{{item.waiting}}" class="su-solo su-wait">候补中</view>
+          <view wx:elif="{{isDouble && !isRot && item.solo}}" class="su-solo">找搭档中</view>
         </view>
         <block wx:if="{{!ended}}"><view wx:if="{{canEdit && (ready || btnReady)}}" class="su-add"><view class="btn-line mini {{adminBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="openAdminSignup">{{adminBusy ? '读取成员…' : '＋ 添加报名'}}</view><view wx:if="{{signups.length}}" class="btn-danger mini su-rm {{adminBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="openAdminRemove">移除报名</view></view></block>
       </view>
@@ -108,7 +108,6 @@
         <view class="joined-ic">✓</view>
         <view class="joined-main">
           <view class="joined-t">{{myWaiting ? '你在候补名单里' : '你已报名'}}</view>
-          <view class="joined-s">{{ended ? '活动已提前结束' : (isDouble && !isRot ? '截止报名前可以取消，会连同搭档一起取消' : '截止报名前可以随时取消')}}</view>
         </view>
         <view wx:if="{{!ended}}" class="btn-line mini quit" hover-class="tap-on" bindtap="quit">取消报名</view>
       </view>
@@ -130,7 +129,7 @@
           <view wx:for="{{plan.days}}" wx:key="date" class="cp-day {{item.on ? 'on' : ''}}" data-d="{{item.date}}" bindtap="setCourtDay">{{item.text}}</view>
         </view>
         <view class="cp-bar">
-          <text class="muted">{{plan.courts.length}} 片场地 · 点场次录入或查看比分</text>
+          <text class="muted">{{plan.courts.length}} 片场地</text>
           <view class="cp-legend"><text class="cp-key mine"></text><text>有我</text><text class="cp-key done"></text><text>已完赛</text></view>
         </view>
         <view class="card cp-card">
@@ -155,8 +154,8 @@
             </view>
           </scroll-view>
         </view>
-        <view wx:if="{{plan.missing}}" class="muted center">还有 {{plan.missing}} 场没安排场地，在「场次」里看</view>
-        <view wx:else class="muted center">没单独排场地的沿用活动场地；安排在「场次」里由发起人修改</view>
+        <view wx:if="{{plan.missing}}" class="muted center">还有 {{plan.missing}} 场没安排场地</view>
+        
       </view>
 
       <!-- 四人轮换：每轮的搭档、对手和状态（不排总名次）；还没录分的轮次可以直接场边记分 -->
@@ -176,11 +175,11 @@
           <view wx:if="{{item.me}}" class="rot-me">{{item.me}}</view>
           <view wx:if="{{item.canScore}}" class="rot-acts"><view class="btn-line mini" hover-class="tap-on" data-key="{{item.key}}" catchtap="openRotScorer">场边记分</view></view>
         </view>
-        <view class="muted center">三轮换搭档，每人和另外三位各搭档一次；不排总名次</view>
+        
       </view>
       <block wx:elif="{{tab === 'board'}}">
-        <view wx:if="{{(ready || btnReady) && canFill}}" class="btn-line matchup-edit {{fillBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="toggleFill">{{fillBtn}}</view>
         <view wx:if="{{(ready || btnReady) && canEditMatchups}}" class="btn-line matchup-edit" hover-class="tap-on" bindtap="editDrawMatchups">手动调整对阵</view>
+        <view wx:if="{{(ready || btnReady) && canFill}}" class="btn-line matchup-edit {{fillBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="toggleFill">{{fillBtn}}</view>
         <draw-board draw="{{draw}}" matches="{{matches}}" genders="{{genders}}" me="{{myName}}" editable="{{true}}" bind:open="onOpen" />
       </block>
 
@@ -191,7 +190,7 @@
           <view class="seg-item {{schSeg === 'wd' ? 'on' : ''}}" data-v="wd" bindtap="setSchFilter">退赛／弃权{{wdCount ? ' ' + wdCount : ''}}</view>
         </view>
         <view class="sch-bar">
-          <text class="muted">{{schFilter === 'wd' ? '只显示参加状态和对场次的影响' : isOwner ? '点击场次录分；可以给每一场安排时间和场地' : '点击场次录入或查看比分'}}</text>
+          <text class="muted"></text>
           <text class="mine-tg {{onlyMine ? 'on' : ''}}" bindtap="toggleMine">{{onlyMine ? '✓ ' : ''}}只看我的</text>
         </view>
 
@@ -262,7 +261,7 @@
 
     <!-- 退赛 -->
     <view wx:if="{{!signing && (withdrawn.length || wdOwner || canWithdraw || myWd)}}" class="card wd">
-      <view class="card-title">退赛<text class="sub">对阵生成后由发起人处理，不直接删除参加者</text></view>
+      <view class="card-title">退赛</view>
       <view wx:for="{{withdrawn}}" wx:key="entrant" class="wd-row"><text class="wd-n">{{item.entrant}}</text><text class="wd-t">已退赛 · {{item.text}}</text></view>
       <block wx:if="{{wdOwner}}">
         <view wx:for="{{wdPending}}" wx:key="id" class="wd-row">
@@ -298,7 +297,7 @@
         <text class="label">场地编号</text>
         <picker range="{{courts}}" value="{{slotEdit.courtIndex}}" bindchange="slotCourt"><view class="sheet-pick {{slotEdit.court ? '' : 'ph'}}">{{courts[slotEdit.courtIndex]}} ›</view></picker>
       </view>
-      <view class="sheet-note">没有安排的场次，沿用活动的日期、时间和场地。</view>
+      
       <view class="sheet-acts">
         <view wx:if="{{slotEdit.had}}" class="btn-line sheet-a" hover-class="tap-on" bindtap="slotClear">清除安排</view>
         <view class="btn-line sheet-a" hover-class="tap-on" bindtap="slotCancel">取消</view>

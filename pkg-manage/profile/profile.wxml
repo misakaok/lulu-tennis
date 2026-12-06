@@ -60,7 +60,7 @@
   <!-- 网球等级（2026-12-04 试过改成一排数字格，用户要求还原成逐行单选） -->
   <view class="card">
     <view class="card-title">网球等级（自评）</view>
-    <view class="lv-hint">作为起始等级；打完比赛后，卡片上显示按比赛算出的等级</view>
+    
     <view wx:for="{{levels}}" wx:key="v" class="lv {{level === item.v ? 'on' : ''}}" data-v="{{item.v}}" bindtap="pickLevel">
       <view class="radio"><view wx:if="{{level === item.v}}" class="dot"></view></view>
       <text>{{item.t}}</text>

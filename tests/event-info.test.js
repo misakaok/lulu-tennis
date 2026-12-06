@@ -561,7 +561,7 @@ test('种子选手（单打手选）：点选、取消、上移调整顺序，1�
   p.toggleSeed(tap({ name: 'C' })); // 取消后后面的顺延
   assert.deepStrictEqual(plain(p.data.seedList.map((x) => [x.seed, x.name])), [[1, 'A'], [2, 'E']]);
   assert.strictEqual(p.data.seedChips.find((x) => x.name === 'E').seed, 2);
-  assert.match(p.data.seedInfo, /^建议选 2 位，最多 4 位（1、2 号种子分在上下半区）$/);
+  assert.match(p.data.seedInfo, /^建议选 2 位，最多 4 位$/);
   assert.match(p.data.info, /首轮 2 个轮空（种子优先轮空）/);
   p.toggleSeed(tap({ name: 'B' })); p.toggleSeed(tap({ name: 'D' })); p.toggleSeed(tap({ name: 'F' })); // 8 签最多 4 个
   assert.strictEqual(p.seeds.length, 4); assert.strictEqual(toasts.pop(), '最多选 4 位种子选手');
@@ -627,7 +627,7 @@ test('种子队伍（双打按队设置）：按队伍点选和推荐，分组�
   assert.deepStrictEqual(plain(p.data.seedChips.map((x) => x.name)), teams, '种子按队伍选，不按个人');
   p.toggleSeed(tap({ name: 'G / H' })); p.toggleSeed(tap({ name: 'C / D' }));
   assert.deepStrictEqual(plain(p.data.seedList.map((x) => [x.seed, x.name])), [[1, 'G / H'], [2, 'C / D']]);
-  assert.match(p.data.seedInfo, /^建议选 2 支，最多 4 支（按蛇形分到各组）$/);
+  assert.match(p.data.seedInfo, /^建议选 2 支，最多 4 支$/);
   p.toggleSeed(tap({ name: 'A / B' }));
   p.doDraw();
   const pv = p.data.preview;
@@ -1120,7 +1120,7 @@ test('双打报名上限：多一个「2 队」（4 人），组数跟着减到�
   p.setType(pick('single'));
   assert.ok(p.data.limits.indexOf(2) < 0); assert.strictEqual(p.data.limit, 0, '切回单打，2 队的上限作废');
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/draw-new/draw-new.wxml'), 'utf8');
-  assert.ok(/2 队 = 4 人/.test(xml));
+  assert.ok(!/满了之后还能报名/.test(xml), '报名上限下面不放解释文字（2026-12-06）');
 });
 
 test('活动详情和列表：显示建议水平和报名情况（还差 / 已满 / 候补），没设置建议水平整行不显示', async () => {

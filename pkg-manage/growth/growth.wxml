@@ -101,7 +101,7 @@
           <text class="gl-v num {{item.done ? 'done' : ''}}">{{item.valText}}</text>
         </view>
         <view class="gl-bar"><view class="gl-fill {{item.done ? 'done' : ''}}" style="width:{{item.pct}}%"></view></view>
-        <view class="gl-sub">{{item.sub}}</view>
+        <view wx:if="{{item.sub}}" class="gl-sub">{{item.sub}}</view>
       </view>
       <view class="btn-line sh-ok" hover-class="tap-on" bindtap="openGoalSheet">调整目标</view>
     </view>

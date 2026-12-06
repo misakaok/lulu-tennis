@@ -24,7 +24,7 @@
 
   <!-- 年度榜：点一行展开来源场次 -->
   <view wx:if="{{rows.length}}" class="card cup-board">
-    <view class="card-title">{{year}} 年{{which === 'encounter' ? '遭遇赛积分' : which === 'double' ? '双打年终榜' : '单打年终榜'}}<text wx:if="{{which === 'encounter'}}" class="sub">单独统计</text></view>
+    <view class="card-title">{{year}} 年{{which === 'encounter' ? '遭遇赛积分' : which === 'double' ? '双打年终榜' : '单打年终榜'}}</view>
     <view wx:for="{{rows}}" wx:key="key" class="cup-r {{item.mine ? 'me' : ''}}">
       <view class="cup-main" hover-class="tap-row-on" data-key="{{item.key}}" bindtap="toggleRow">
         <text class="cup-rank num {{item.rank <= 3 ? 'top' : ''}}">{{item.rank}}</text>
@@ -61,7 +61,7 @@
 
   <!-- 草稿（只有管理员看得到，不进榜） -->
   <view wx:if="{{drafts.length}}" class="card cup-stops">
-    <view class="card-title">草稿<text class="sub">还没发布，成员看不到</text></view>
+    <view class="card-title">草稿</view>
     <view wx:for="{{drafts}}" wx:key="id" class="cup-st">
       <view class="cup-st-h" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="fixStop">
         <text class="cup-st-d">{{item.date}}</text><text class="cup-st-k">{{item.kind}} · {{item.format}}</text><text class="cup-go">›</text>
@@ -69,5 +69,5 @@
     </view>
   </view>
 
-  <view wx:if="{{rows.length || stops.length}}" class="cup-foot">积分由管理员按最终名次录入，不计入比赛战绩和水平分 · 没开启公开展示的球员显示为「球友」</view>
+  
 </view>

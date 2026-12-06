@@ -22,7 +22,7 @@
       </scroll-view>
       <text wx:else class="wk-yl">{{weak.ymLabel}}</text>
     </view>
-    <view wx:if="{{!weak.top3.length}}" class="wk-none">这个月还没有短板标签，训练打卡或记私人比赛时勾选就会汇总</view>
+    <view wx:if="{{!weak.top3.length}}" class="wk-none">这个月还没有短板标签</view>
     <view wx:for="{{weak.top3}}" wx:key="tag" class="wk-row">
       <text class="wk-rk num">{{index + 1}}</text>
       <view class="wk-mid">

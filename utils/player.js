@@ -516,7 +516,7 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
     racket: rk,
     headline: played
       ? `${year} 年出勤 ${days} 天 · 完赛 ${played} 场 · 赢下 ${gamesWon} 局`
-      : `${year} 球场记录已就绪 · 期待下一场正式对局`,
+      : `${year} 年还没有正式比赛`,
   };
 }
 

@@ -7,15 +7,14 @@ const { setChanged } = require('../../utils/set-changed'); // 云端读完只传
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
-// hint：还没记过任何东西时，只在第一张卡上教一句怎么记，其余写「还没有穿线记录」（2026-12-03：三张卡写同一句太重复）
-function cardOf(r, logs, t, hint) {
+function cardOf(r, logs, t) {
   const s = K.summary(r, logs, t);
   return {
     id: r.id, no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), retired: r.status === 'retired',
     status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), // 「在用」是默认状态不标，只标备用 / 已退役（2026-12-03）
     stringCount: s.stringCount, maintCount: s.maintCount,
     hasString: !!s.lastString,
-    last: s.lastString ? `上次穿线 ${s.lastString.ago} · ${s.lastString.tension}` : hint ? '点击记录穿线、换手胶或打球时长 ›' : '还没有穿线记录',
+    last: s.lastString ? `上次穿线 ${s.lastString.ago} · ${s.lastString.tension}` : '还没有穿线记录',
     alerts: s.reminders.filter((x) => x.state === 'over' || x.state === 'soon').slice(0, 3).map((x) => ({ k: x.item, t: `${x.label} · ${x.state === 'over' ? '已到期' : '快到了'}`, cls: x.state === 'over' ? 'bad' : 'warn' })),
   };
 }
@@ -100,7 +99,7 @@ Page({
     const list = rackets.slice().sort((a, b) => (a.status === 'retired') - (b.status === 'retired') || a.no - b.no);
     this.drawn = true;
     // 顶部卡片不做动画（2026-11-25 用户觉得动画太多）：数字直接显示，不滚
-    const cards = list.map((r, i) => cardOf(r, logs, t, i === 0 && !logs.length));
+    const cards = list.map((r) => cardOf(r, logs, t));
     setChanged(this, { loading: false, error: '', cards, o: K.overview(rackets, logs, t), st: statsView(rackets, logs, t) });
   },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },

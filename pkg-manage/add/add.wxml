@@ -10,7 +10,7 @@
     </view>
     <image class="hero-art" src="/images/art-ball.png" mode="aspectFit" />
   </view>
-  <view class="event-tip" hover-class="tap-on" bindtap="goEvents">提交后直接计入战绩，参加者可在比赛详情里修改。活动里的比赛请到「活动」按场次录分 ›</view>
+  <view class="event-tip" hover-class="tap-on" bindtap="goEvents">活动里的比赛请到「活动」录分 ›</view>
   <!-- 场边工具（12-03 起不放「我的」）：两个并排的小格，图标 + 名称 + 一行说明，整格可点 -->
   <view wx:if="{{!fromScorer}}" class="sc-row">
     <view class="sc-it" hover-class="tap-on" bindtap="openScorer">
@@ -28,7 +28,7 @@
       </view>
     </view>
   </view>
-  <view wx:if="{{fromScorer}}" class="scorer-tip">已带入场边记分的规则和比分：选好搭档和对手、核对比分后再保存。返回不会保存，记分还留在本机</view>
+  <view wx:if="{{fromScorer}}" class="scorer-tip">已带入场边记分，核对后保存</view>
   <view wx:if="{{noProfile}}" class="card np" hover-class="tap-on" bindtap="goProfile">先设置自己的昵称，才能记录比赛 ›</view>
   <!-- 基本信息 -->
   <view class="card">
@@ -103,7 +103,7 @@
       <view wx:for="{{chips}}" wx:key="name" class="chip {{item.used ? 'used' : ''}}" data-name="{{item.name}}" bindtap="pickPlayer">
         {{item.name}}<text wx:if="{{item.gender}}" class="chip-g">{{item.gender}}</text>
       </view>
-      <view wx:if="{{!chips.length}}" class="chips-empty">还没有其他已注册的球员。请球友先在「我的」里设置资料</view>
+      <view wx:if="{{!chips.length}}" class="chips-empty">还没有其他球员</view>
     </view>
   </view>
 
@@ -124,7 +124,6 @@
       <text class="rk-t">比分已保存 · 顺手记入球拍时长？</text>
       <text class="rk-x" bindtap="skipRkLog">✕</text>
     </view>
-    <view class="rk-s">自动累计到所选球拍本次球线的打球时长（{{rkDate}}）</view>
     <view class="rk-lbl">选择球拍</view>
     <view class="rk-list">
       <view wx:for="{{rkList}}" wx:key="id" class="rk-item {{rkId === item.id ? 'on' : ''}}" data-id="{{item.id}}" bindtap="pickRk">

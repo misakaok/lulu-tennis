@@ -86,7 +86,7 @@ test('装备实验室：球拍/球线 × 战绩交叉分析（按拍对比、0~8
   const logs2 = logs.concat(more, [15, 16, 17, 18].map((d) => ({ id: 'pz' + d, racketId: 'r1', kind: 'play', date: '2026-10-' + d, minutes: 30 })));
   const res2 = Lab.crossAnalyze(rackets, logs2, ms2, 'me', '2026-11-26');
   assert.ok(res2.fresh.played >= Lab.MIN_N && res2.worn.played >= Lab.MIN_N, JSON.stringify([res2.fresh, res2.worn]));
-  assert.match(res2.decayNote, /^穿线 8h 内胜率 \d+%，8h 后 \d+%；胜负还和对手有关，仅供参考$/);
+  assert.match(res2.decayNote, /^穿线 8h 内胜率 \d+%，8h 后 \d+%$/);
   assert.ok(!/明显|偏爱|容错/.test(res2.decayNote));
   // 球线寿命与断线统计
   const alu = res.stringRows.find((s) => /ALU Power/.test(s.name));
@@ -121,7 +121,7 @@ test('装备实验室：双拍参数配重对比器 & 穿线磅数经验参考�
   assert.ok(coldPoly.mainRec < hotMulti.mainRec, '低温聚酯护手的磅数低于高温多丝控球');
   // 拍面大小不再加减（2026-12-05）；写明是经验参考
   assert.strictEqual(Lab.recommendTension({ head: 97 }).mainRec, Lab.recommendTension({ head: 105 }).mainRec);
-  assert.ok(coldPoly.notes.some((n) => /经验估算，不是标准/.test(n)) && !('headDeltaText' in coldPoly));
+  assert.ok(coldPoly.notes.some((n) => /按常见经验估算/.test(n)) && !('headDeltaText' in coldPoly));
   assert.ok(!/拍面大小|headDeltaText|ten\.head/.test(read('pkg-tools/racket-lab/racket-lab.wxml')), '磅数参考不再选拍面');
   assert.ok(coldPoly.mainRec >= 40 && hotMulti.mainRec <= 60);
   assert.match(coldPoly.tempDeltaText, /-2\.5/);

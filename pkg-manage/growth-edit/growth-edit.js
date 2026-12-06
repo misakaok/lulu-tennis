@@ -121,7 +121,7 @@ Page({
     if (!res.ok) { this.setData({ check: { ok: false, msg: res.msg } }); return; }
     const f = this.data.finish;
     const sets = !this.data.race && res.won ? `盘分 ${res.won.a}:${res.won.b}，` : '';
-    const msg = f === 'unfinished' ? '未打完：算进场次，不算胜负和胜率'
+    const msg = f === 'unfinished' ? '未打完'
       : f === 'retiredMe' ? '我方退赛，记为我输了'
         : f === 'retiredOpp' ? '对方退赛，记为我赢了'
           : sets + (res.result === 'win' ? '我赢了' : '我输了');

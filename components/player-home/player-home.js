@@ -84,14 +84,14 @@ Component({
         if (v.clutch && v.clutch.tb.played) bits.push(`抢七 ${v.clutch.tb.rate}`);
         if (v.partners && v.partners.best) bits.push(`最佳拍档 ${v.partners.best.name}`);
         report = {
-          sub: bits.length ? bits.join(' · ') : '五维球风、等级走势、热力图与关键分',
+          sub: bits.join(' · '),
           tag: v.style && v.style.unlocked && v.style.tags[0] ? v.style.tags[0]
             : (v.style ? `${v.style.played}/${v.style.need} 场解锁球风` : ''),
           unlocked: !!(v.style && v.style.unlocked),
         };
       } else if (this.data.mine) {
         // 「我的」页：还没资料、还没比赛也显示球风数据入口，点进去是锁着的雷达（2026-12-05 用户选的）；看别人的主页照旧有数据才显示
-        report = { sub: '五维球风、等级走势、热力图与关键分', tag: `${v.style ? v.style.played : 0}/${PV.STYLE_MIN} 场解锁球风`, unlocked: false };
+        report = { sub: '', tag: `${v.style ? v.style.played : 0}/${PV.STYLE_MIN} 场解锁球风`, unlocked: false };
       }
       const form = (v.rows || []).filter((r) => r.outcome === 'normal').slice(0, RECENT).map((r, i) => ({ i, w: r.win }));
       const isSelf = !!this.myId && this.myId === uid;

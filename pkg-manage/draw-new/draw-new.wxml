@@ -22,7 +22,7 @@
       <text class="btn-line mini tpl-ar">{{tplOpen ? '收起' : '展开'}}</text>
     </view>
     <view class="tpl-bar">
-      <view class="dup-s">{{lastCopy ? '上次：' + lastCopy.title + ' · ' + lastCopy.meta : '保存常用形式、规则与场地，下次一键套用'}}</view>
+      <view class="dup-s">{{lastCopy ? '上次：' + lastCopy.title + ' · ' + lastCopy.meta : ''}}</view>
       <view class="tpl-acts">
         <view wx:if="{{lastCopy}}" class="btn-line mini" hover-class="tap-on" bindtap="copyLastDraw">复刻上次</view>
         <view class="btn-line mini tpl-sv" hover-class="tap-on" bindtap="saveCurrentAsTemplate">存为模板</view>
@@ -33,7 +33,7 @@
     </scroll-view>
     <view wx:if="{{tplOpen}}" class="tpl-panel">
       <view wx:if="{{tplSaved.length}}" class="tpl-sec">
-        <view class="tpl-sec-t">我的常用模板（点击一键套用）</view>
+        <view class="tpl-sec-t">我的常用模板</view>
         <view wx:for="{{tplSaved}}" wx:key="id" class="tpl-row">
           <view class="tpl-rm" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="applyTemplate">
             <view class="tpl-rn">{{item.name}}</view>
@@ -77,7 +77,7 @@
         <view class="seg-item {{mode === 'groups_ko' ? 'on' : ''}}" data-v="groups_ko" bindtap="setMode">循环＋淘汰</view>
         <view wx:if="{{!editingSettings}}" class="seg-item {{mode === 'rotation' ? 'on' : ''}}" data-v="rotation" bindtap="setMode">四人轮转</view>
       </view>
-      <view wx:if="{{mode === 'rotation'}}" class="muted small">固定 4 人双打，每人单独报名；三轮换搭档：A＋B 对 C＋D、A＋C 对 B＋D、A＋D 对 B＋C</view>
+      
     </view>
     <view wx:if="{{mode === 'bracket'}}" class="field">
       <text class="label">签位数</text>
@@ -124,7 +124,7 @@
       <view class="seg">
         <view wx:for="{{cupPointGroups}}" wx:key="value" class="seg-item {{cupPointGroup === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setCupPointGroup">{{item.label}}</view>
       </view>
-      <view class="small cup-n muted">3.5 组女子单打：冠军加 5 分，亚军加 3 分，四强加 1 分</view>
+      
     </view>
     <view wx:if="{{(fromSignup || editingSettings) && cupText}}" class="field">
       <text class="label">LULU 积分</text>
@@ -141,7 +141,7 @@
 
   <!-- 比赛规则：录分时直接沿用，不用每场再选 -->
   <view class="card">
-    <view class="card-title">计分规则<text wx:if="{{fromSignup}}" class="sub">按当前规则排对阵</text></view>
+    <view class="card-title">计分规则</view>
     <view wx:if="{{!editingSettings}}" class="field first">
       <text class="label">单打 / 双打</text>
       <view class="seg {{fromSignup || mode === 'rotation' ? 'locked' : ''}}">
@@ -164,13 +164,13 @@
       <view class="pills">
         <view wx:for="{{limits}}" wx:key="*this" class="pill {{limit === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setLimit">{{item ? item + (type === 'double' ? ' 队' : ' 人') : '不限'}}</view>
       </view>
-      <view class="muted small">{{type === 'double' ? '按队算，1 队 2 人（2 队 = 4 人，凑一场双打）；单人报名占 1 个名额。' : ''}}满了之后还能报名，排进候补；前面有人取消就自动递补</view>
+      
     </view>
     <view wx:if="{{waitInfo}}" class="muted small">{{waitInfo}}</view>
 
     <!-- 小组赛规则 -->
     <view wx:if="{{mode !== 'bracket'}}" class="stage">
-      <view class="stage-h">{{mode === 'rotation' ? '每轮的规则（三轮相同）' : '分组循环的规则'}}</view>
+      <view class="stage-h">{{mode === 'rotation' ? '每轮的规则' : '分组循环的规则'}}</view>
       <rule-picker value="{{rules.group}}" disabled="{{fromSignup}}" data-stage="group" bind:change="onRule" />
     </view>
 
@@ -196,7 +196,7 @@
       </block>
     </view>
 
-    <view wx:if="{{editingSettings}}" class="info">已报名的球友和搭档会保留，候补按新的名额和原报名顺序更新。</view>
+    
   </view>
 
   <block wx:if="{{editingSettings}}">
@@ -214,7 +214,7 @@
           <text wx:if="{{item.team}}" class="team-no">{{item.team}}队</text>
           <text>{{item.name}}</text><text wx:if="{{item.level}}" class="chip-lv">{{item.level}}</text>
         </view>
-        <view wx:if="{{!chips.length}}" class="muted">还没有球员。球友加入小程序并填好资料后，会出现在这里</view>
+        <view wx:if="{{!chips.length}}" class="muted">还没有球员</view>
       </view>
       <view class="info {{canDraw ? 'ok' : ''}}">{{info}}</view>
     </view>
@@ -225,7 +225,7 @@
         <text>双打配对</text>
         <view class="btn-line mini" hover-class="tap-on" bindtap="shufflePairs">随机配对</view>
       </view>
-      <view class="muted small top">按点选顺序每 2 人一队；想换搭档，取消后再按顺序点选</view>
+      <view class="muted small top">按点选顺序每 2 人一队</view>
       <view wx:for="{{teamList}}" wx:key="no" class="team-line">
         <text class="tl-no">{{item.no}} 队</text>
         <text class="tl-name">{{item.name}}</text>
@@ -239,7 +239,7 @@
         <text>{{type === 'double' ? '种子队伍' : '种子选手'}}</text>
         <view class="btn-line mini" hover-class="tap-on" bindtap="autoSeeds">按水平推荐</view>
       </view>
-      <view class="muted small top">选出水平靠前的{{type === 'double' ? '队伍作为种子队伍' : '球员作为种子选手'}}，排对阵时把他们分开。按顺序点选：第一个点的是 1 号种子，可以上移调整顺序</view>
+      <view class="muted small top">按点选顺序排种子号</view>
       <view class="chips">
         <view wx:for="{{seedChips}}" wx:key="name" class="chip seedable {{item.seed ? 'seeded' : ''}}" data-name="{{item.name}}" bindtap="toggleSeed">
           <text wx:if="{{item.seed}}" class="badge">{{item.seed}}</text>
@@ -264,7 +264,7 @@
     <view wx:if="{{preview}}" id="preview" class="preview">
       <view wx:if="{{manualOpts.length}}" class="card">
         <view class="card-title">{{mode === 'bracket' ? '手动排对阵' : '手动分组'}}</view>
-        <view class="muted small top">按实际对阵核对。选中其他位置的球员或队伍，会交换两边的位置。</view>
+        <view class="muted small top">点两个位置互换</view>
         <picker wx:for="{{manualLabels}}" wx:key="*this" range="{{manualOpts}}" value="{{manualIndexes[index]}}" data-i="{{index}}" bindchange="setManualSlot">
           <view class="manual-row">
             <text class="manual-no">{{item}}</text>
@@ -276,7 +276,7 @@
       <view class="preview-title">对阵预览</view>
       <view wx:if="{{preview.rotRounds}}" class="rot-pv">
         <view wx:for="{{preview.rotRounds}}" wx:key="*this" class="rot-pv-r"><text class="rot-pv-n">第 {{index + 1}} 轮</text><text class="rot-pv-t">{{item}}</text></view>
-        <view class="muted small">按名单顺序排：每人和另外三位各搭档一次</view>
+        
       </view>
       <draw-board wx:else draw="{{preview}}" />
       <view class="actions">
@@ -293,7 +293,6 @@
       <view class="pre-head">
         <view class="pre-t">
           <view class="pre-h">先加入的球友<text class="pre-opt">{{pre.length ? '已选 ' + pre.length + (type === 'double' && mode !== 'rotation' ? ' 队' : ' 人') : '选填'}}</text></view>
-          <view class="pre-d">{{pre.length ? '创建后按顺序加进报名名单，其余名额公开报名' : '已确定参加的可以先加上，创建后在活动详情里也能加'}}</view>
         </view>
         <view class="btn-line mini" hover-class="tap-on" bindtap="openPre">＋ 添加</view>
       </view>

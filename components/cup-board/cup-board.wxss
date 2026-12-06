@@ -44,4 +44,3 @@
 .cup-l-n { flex: 1; min-width: 0; color: #2E2E4A; }
 .cup-l-p { flex: none; color: #5C5C76; margin-left: 12rpx; }
 .cup-fix { display: flex; justify-content: flex-end; padding: 8rpx 0 14rpx; }
-.cup-foot { margin: 20rpx 0 8rpx; text-align: center; font-size: 22rpx; color: #70708C; line-height: 1.6; }

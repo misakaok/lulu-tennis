@@ -46,7 +46,6 @@
 .cn { font-size: 24rpx; font-weight: 600; color: #2E2E4A; }
 .cl { margin-left: 8rpx; font-size: 22rpx; font-weight: 600; color: #70708C; }
 .chip.on .cl { color: #6E6EA3; }
-.empty-s { font-size: 24rpx; color: #70708C; }
 
 .ld-pick-bar {
   margin-top: 18rpx; padding: 12rpx 18rpx; border-radius: 18rpx;

@@ -5,21 +5,21 @@
   <block wx:elif="{{st}}">
     <view wx:if="{{st.finished && st.daily && !st.confirmed}}" class="ms-banner ok">
       <view class="ms-ic">✓</view>
-      <view class="ms-bt"><view class="ms-b1">比分已生效</view><view class="ms-b2">已计入战绩，日常比赛不需要对方确认</view></view>
+      <view class="ms-bt"><view class="ms-b1">比分已生效</view></view>
     </view>
     <block wx:elif="{{st.finished}}">
       <view class="ms-banner {{st.confirmed ? 'ok' : ''}}">
         <view class="ms-ic">✓</view>
         <view class="ms-bt">
           <view class="ms-b1">{{st.confirmed ? '比分已锁定' : '比分已生效'}}</view>
-          <view class="ms-b2">{{st.confirmed ? '修改需要对方同意' : '双方各有一人认可后锁定，录入的一方自动算认可'}}</view>
+          <view wx:if="{{st.confirmed}}" class="ms-b2">修改需要对方同意</view>
         </view>
       </view>
       <view class="ms-sides">
         <view class="ms-side {{st.sides.a ? 'ok' : ''}}"><view class="ms-sl">A 方</view><view class="ms-sv">{{st.sideA}}</view></view>
         <view class="ms-side {{st.sides.b ? 'ok' : ''}}"><view class="ms-sl">B 方</view><view class="ms-sv">{{st.sideB}}</view></view>
       </view>
-      <view wx:if="{{st.unbound}}" class="ms-muted">这场有球员没有绑定账号（旧记录或手动添加的球员），这些位置不能确认。</view>
+      <view wx:if="{{st.unbound}}" class="ms-muted">有球员没有绑定账号，这些位置不能确认</view>
       <view wx:if="{{st.canConfirm}}" class="btn-primary ms-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="confirm">比分无误，确认</view>
     </block>
     <view wx:else class="ms-muted">{{st.reason}}</view>
@@ -31,7 +31,7 @@
       <view class="ms-req-t">{{st.request.mine ? '你' : st.request.requester}}申请修改比分</view>
       <view class="ms-req-s">{{st.request.from}} → <text class="b">{{st.request.to}}</text></view>
       <view wx:if="{{st.request.reason && (st.mySide || st.request.mine || st.request.canRule)}}" class="ms-req-r">原因：{{st.request.reason}}</view>
-      <view class="ms-req-n">处理之前，正式战绩、排名和后面的对阵都按原比分</view>
+      
       <view class="ms-req-acts">
         <block wx:if="{{st.request.canRespond}}">
           <view class="ms-a" data-v="0" bindtap="respond">拒绝</view>
@@ -43,7 +43,7 @@
         </block>
         <view wx:if="{{st.request.canCancel}}" class="ms-a" bindtap="cancelRequest">撤回申请</view>
       </view>
-      <view wx:if="{{st.request.daily && !st.request.canRespond && !st.request.mine}}" class="ms-req-n">日常比赛没有活动发起人，只能由对方同意或拒绝</view>
+      
     </view>
   </block>
 

@@ -610,7 +610,7 @@ test('记分页（活动场次）：直接进入记分、显示双方名字；�
 test('活动录分页：「场边记分」入口在录分卡片里，按钮用小号 .btn-line mini；带入后有提示', () => {
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/score/score.wxml'), 'utf8');
   assert.ok(/wx:if="\{\{scorerOk\}\}"[\s\S]*class="btn-line mini"[^>]*bindtap="openScorer"/.test(xml));
-  assert.ok(/wx:if="\{\{fromScorer\}\}"[^>]*>已带入场边记分的局分，核对后点「提交比分」才会保存/.test(xml));
+  assert.ok(/wx:if="\{\{fromScorer\}\}"[^>]*>已带入场边记分，核对后提交/.test(xml));
   const sxml = fs.readFileSync(path.join(__dirname, '../pkg-manage/scorer/scorer.wxml'), 'utf8');
   assert.ok(/带入这一场录分/.test(sxml));
 });

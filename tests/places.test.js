@@ -208,7 +208,7 @@ test('只有坐标的历史位置：提示可以在地图上补名称；地图�
   assert.deepStrictEqual(value.place, { name: '老地方网球场', address: '某区某路 9 号' });
   assert.strictEqual(c.data.locText, '老地方网球场');
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/components/event-form/event-form.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{v\.location && !v\.place\}\}"[^>]*>这个位置以前只存了坐标，没有名称/.test(xml));
+  assert.ok(/wx:if="\{\{v\.location && !v\.place\}\}"[^>]*>这个位置没有名称，点上面一行补上/.test(xml));
 });
 
 module.exports = T;

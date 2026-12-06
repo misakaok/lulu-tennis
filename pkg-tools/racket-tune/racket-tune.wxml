@@ -19,7 +19,7 @@
         <view class="hg-l">预估挥重增量</view>
       </view>
     </view>
-    <view class="hero-feel">{{r.feel}}</view>
+    <view wx:if="{{r.feel}}" class="hero-feel">{{r.feel}}</view>
   </view>
 
   <!-- 球拍配重位置示意图（纯 CSS/SVG 矢量，加铅片处高亮黄绿） -->

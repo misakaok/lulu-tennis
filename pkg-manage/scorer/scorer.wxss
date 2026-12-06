@@ -7,7 +7,6 @@
 .label-note { font-size: 22rpx; color: #70708C; }
 .seg.tri .seg-item { font-size: 22rpx; padding: 14rpx 6rpx; line-height: 1.35; display: flex; align-items: center; justify-content: center; }
 .seg-item.dis { color: #B5B5CA; opacity: 0.55; }
-.rules-tip { margin-top: 20rpx; font-size: 22rpx; color: #6E6EA3; background: #EFEFF6; border-radius: 12rpx; padding: 12rpx 18rpx; line-height: 1.6; }
 .note { margin-top: 20rpx; text-align: center; font-size: 22rpx; color: #70708C; }
 .gap { margin-top: 20rpx; }
 
@@ -217,7 +216,6 @@
   box-shadow: 0 -12rpx 36rpx rgba(48, 46, 96, 0.16);
 }
 .sheet-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; text-align: center; }
-.sheet-s { margin-top: 8rpx; font-size: 24rpx; color: #70708C; text-align: center; }
 
 /* 转球拍底盖 */
 .toss-stage { display: flex; justify-content: center; margin: 34rpx 0 22rpx; }

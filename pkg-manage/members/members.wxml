@@ -13,7 +13,7 @@
     <view wx:if="{{!d.pending.length}}" class="m-empty">
       <image class="empty-art" src="/images/art-ball.png" mode="aspectFit" />
       <view class="m-empty-t">没有待审核的申请</view>
-      <view class="m-empty-s">有人提交申请时会显示在这里，「我的」上也会出现红点</view>
+      
       <view class="btn-line mini m-empty-b" hover-class="tap-on" data-v="invite" bindtap="setTab">去邀请球友</view>
     </view>
     <!-- 点名字一栏弹菜单「复制用户 ID」（设管理员时粘贴到 ADMIN_OPENIDS；不常用，不再每行放按钮，2026-12-04） -->
@@ -27,7 +27,7 @@
     <!-- 没填性别的球友：提示人数，可以只看他们，逐个点「设置性别」（2026-11-24 用户要求入口明显一点）。
          说明只留一行（2026-12-04）；替还没资料的人建资料，在点「设置性别」时的弹窗里说明 -->
     <view wx:if="{{noGender}}" class="card m-gd-tip">
-      <view class="m-main"><view class="m-n">还有 {{noGender}} 位球友没填性别</view><view class="m-s">报名分男女组、积分女生奖励都要用到</view></view>
+      <view class="m-main"><view class="m-n">还有 {{noGender}} 位球友没填性别</view></view>
       <text class="m-a {{onlyNoGender ? '' : 'main'}}" hover-class="tap-on" bindtap="toggleNoGender">{{onlyNoGender ? '看全部' : '只看他们'}}</text>
     </view>
     <view class="card">
@@ -145,7 +145,7 @@
         </scroll-view>
 
         <view class="card">
-          <view class="card-title row-t"><text>{{opsYear}} 年结构化报表导出</text><text class="ops-sub-t">一键复制粘贴到文档 / 表格</text></view>
+          <view class="card-title row-t"><text>{{opsYear}} 年结构化报表导出</text></view>
           <view class="exp-btns">
             <view class="exp-b {{opsExpKind === 'summary' ? 'on' : ''}}" hover-class="tap-on" data-v="summary" bindtap="setOpsExpKind">年度总结文本</view>
             <view class="exp-b {{opsExpKind === 'members' ? 'on' : ''}}" hover-class="tap-on" data-v="members" bindtap="setOpsExpKind">出勤 CSV</view>

@@ -360,7 +360,7 @@ Page({
     this.selected = names.slice();
     this.setData({
       category: E.categoryOf(draw), limit: draw.limit || 0, cupText: C.drawCupText(draw),
-      waitInfo: !editingMatchups && waiting.length ? `有 ${waiting.length} 条报名在候补，没有默认选上；需要的话可以在下面的名单里点选` : '',
+      waitInfo: !editingMatchups && waiting.length ? `有 ${waiting.length} 条候补报名没有选上` : '',
       editingMatchups,
       title: draw.title, mode: draw.mode, size: draw.size || 8, groupCount: draw.groupCount || 4, advance: draw.advance === 1 ? 1 : 2, fillByes: draw.fillByes === true,
       type: cfg.type, limits: LIMITS[cfg.type === 'double' ? 'double' : 'single'], rules: st, byRound: Object.keys(st.rounds).length > 0,
@@ -449,12 +449,12 @@ Page({
     if (entry === 'signup') ok = true;
     else if (rot) {
       ok = n === E.ROTATION_SIZE;
-      info = ok ? '已选 4 位 · 三轮换搭档，每人和另外三位各搭档一次' : `已选 ${n} 位，四人轮转双打要正好 4 位`;
+      info = ok ? '已选 4 位' : `已选 ${n} 位，四人轮转双打要正好 4 位`;
     } else if (odd) info = `已选 ${this.selected.length} 人，双打还差 1 人才能凑成一队`;
     else if (mode === 'bracket') {
       const byes = D.nextPow2(size) - n;
-      if (n < 2) info = dbl ? `按顺序点选球员，每 2 人组成一队（${size} 签最多 ${size} 队）` : `请选择参加的球员（${size} 签最多 ${size} 人）`;
-      else if (n > size) info = `已有 ${n} ${unit}，超过了 ${size} 签，请减少 ${n - size} ${unit}或选更大的签`;
+      if (n < 2) info = dbl ? `最多 ${size} 队` : `最多 ${size} 人`;
+      else if (n > size) info = `已有 ${n} ${unit}，超过 ${size} 个签位`;
       else { ok = true; info = `已有 ${n} / ${size} ${unit}` + (byes ? ` · 首轮 ${byes} 个轮空` + (this.seeds.length ? '（种子优先轮空）' : '') : ''); }
     } else if (n < groupCount * 2) info = `分 ${groupCount} 组至少需要 ${groupCount * 2} ${unit}，现在 ${n} ${unit}`;
     else {
@@ -463,7 +463,7 @@ Page({
       info = groupCount === 1 ? `已有 ${n} ${unit} · 全员单循环，每${unit}打 ${n - 1} 场` : `已有 ${n} ${unit} · 分 ${groupCount} 组，每组 ${lo === hi ? lo : lo + '~' + hi} ${unit}`;
     }
     const su = this.seedUnit();
-    const seedInfo = `建议选 ${this.recSeeds(n)} ${su}，最多 ${max} ${su}` + (this.isGroups() ? '（按蛇形分到各组）' : '（1、2 号种子分在上下半区）');
+    const seedInfo = `建议选 ${this.recSeeds(n)} ${su}，最多 ${max} ${su}`;
     const lv = (x) => (this.ratings ? R.fmt(x) : '');
     const chip = (ent) => ({
       name: ent, level: lv(this.levelOfEnt(ent)),

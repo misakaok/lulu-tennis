@@ -74,11 +74,10 @@
           <view class="seg-item {{cfg.mtb && cfg.mtbTo !== 7 ? 'on' : ''}}" data-k="mtb" data-v="10" bindtap="setOpt">抢十</view>
         </view>
       </view>
-      <view class="rules-tip">{{cfg.deuce === 'gold' ? '局内金球：40:40 下一分定局' : '局内占先：40:40 后要连赢 2 分'}}；{{cfg.noAd ? '抢七先到 7 分即赢（7:6 结束）' : '抢七先到 7 分且领先 2 分'}}{{cfg.setGames === 6 ? '；6 局制可以 7:5' : cfg.setGames === 8 ? '；8 局制可以 9:7' : ''}}{{cfg.mtb ? '；决胜盘 1:1 后' + (cfg.mtbTo === 7 ? '抢七（先到 7 分' : '抢十（先到 10 分') + (cfg.noAd ? '即赢）' : '且领先 2 分）') : ''}}</view>
       <view class="toss-entry">
         <view class="te-m">
           <view class="te-t">赛前准备<text wx:if="{{setupServe}}" class="te-v">{{setupServe === 'a' ? 'A 方先发' : 'B 方先发'}}</text></view>
-          <view class="te-s">转球拍底盖选发球权，或开 5 分钟热身计时</view>
+          <view class="te-s">选发球权 · 热身计时</view>
         </view>
         <view class="te-acts">
           <view class="btn-line mini" hover-class="tap-on" bindtap="openToss">转球拍</view>
@@ -98,7 +97,7 @@
       </view>
     </view>
     <view class="btn-primary" hover-class="tap-on" bindtap="startNew">开始记分</view>
-    <view class="note">球员在带入日常录分时再选，这里只记 A、B 双方</view>
+    
   </block>
 
   <!-- 有草稿：继续还是新一场 -->
@@ -148,7 +147,7 @@
         <view class="srv-info">
           <view class="srv-dot {{v.server ? 'on' : ''}}"></view>
           <text wx:if="{{v.server}}">{{v.server === 'a' ? names.a : names.b}} 正在发球</text>
-          <text wx:else class="srv-muted">可设先发球方，自动标发球权与破发点</text>
+          <text wx:else class="srv-muted">未设发球方</text>
         </view>
         <view class="srv-btn" hover-class="tap-on" bindtap="toggleBig">大字板</view>
       </view>
@@ -175,8 +174,8 @@
     <!-- 可选极简技术统计：开启后每记一分可顺手补记上一分标签 -->
     <view wx:if="{{statOn && !v.done}}" class="card tag-bar">
       <view class="tag-hd">
-        <text wx:if="{{v.count}}">上一分（{{v.lastSide === 'a' ? names.a : names.b}}得分）顺手记一下：</text>
-        <text wx:else>记完一分后，可顺手点选 ACE / 双误 / 制胜分 / 非受迫失误</text>
+        <text wx:if="{{v.count}}">上一分（{{v.lastSide === 'a' ? names.a : names.b}}得分）：</text>
+        <text wx:else>记完一分后可以标记</text>
       </view>
       <view wx:if="{{v.count}}" class="tag-chips">
         <view wx:for="{{tagList}}" wx:key="c" class="tag-chip {{v.lastTag === item.c ? 'on' : ''}}" hover-class="tap-on" data-c="{{item.c}}" bindtap="tagPoint">{{item.t}}</view>
@@ -198,8 +197,7 @@
         </view>
         <view class="btn-line mini" hover-class="tap-on" bindtap="openRkLog">记时长</view>
       </view>
-      <view wx:if="{{ev}}" class="fin-n">回到这一场的录分页，局分已经填好，核对后点「提交比分」才会保存。点错了可以先撤销上一分</view>
-      <view wx:else class="fin-n">带入后选好球员、核对比分再保存；日常比赛只能由参加的正式成员记录，在录分页里你固定在 A 方。点错了可以先撤销上一分</view>
+      <view class="fin-n">点错了可以先撤销上一分</view>
     </view>
 
     <!-- 本场技术统计卡（完赛自动呈现，或开启技术统计后实时可见；只存本机） -->
@@ -289,7 +287,7 @@
   <view wx:if="{{tossOpen}}" class="sheet-mask" bindtap="closeToss"></view>
   <view wx:if="{{tossOpen}}" class="sheet toss-sheet">
     <view class="sheet-t">转球拍选发球</view>
-    <view class="sheet-s">先猜「正」或「反」，轻点拍柄底盖开始旋转</view>
+    
     <view class="toss-stage" bindtap="spinCap">
       <view class="toss-cap {{tossSpin ? 'spinning' : ''}} {{tossRes === 'down' ? 'flip' : ''}}">
         <view class="toss-mark">L</view>
@@ -297,7 +295,7 @@
     </view>
     <view wx:if="{{tossSpin}}" class="toss-res">正在旋转…</view>
     <view wx:elif="{{tossRes}}" class="toss-res hi">{{tossRes === 'up' ? '结果：正（L 朝上）' : '结果：反（L 倒立）'}}</view>
-    <view wx:else class="toss-res">轻点上面底盖或下方按钮旋转</view>
+    <view wx:else class="toss-res">先猜正反，再转球拍</view>
     <view class="btn-primary toss-go {{tossSpin ? 'disabled' : ''}}" hover-class="tap-on" bindtap="spinCap">{{tossRes ? '再转一次' : '转一下球拍'}}</view>
     <view class="toss-pick-t">选择先发球的一方</view>
     <view class="toss-picks">
@@ -310,7 +308,7 @@
   <view wx:if="{{rkOpen}}" class="sheet-mask" bindtap="closeRkLog"></view>
   <view wx:if="{{rkOpen}}" class="sheet rk-sheet">
     <view class="sheet-t">顺手记入球拍时长</view>
-    <view class="sheet-s">只保存在你自己的球拍档案里，用于累计球线使用时长</view>
+    
     <view wx:if="{{rkLoading}}" class="rk-empty"></view>
     <view wx:elif="{{!rkList.length}}" class="rk-empty">
       <view class="rk-et">还没有添加球拍</view>

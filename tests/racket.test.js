@@ -770,7 +770,7 @@ test('球拍页：还没有球拍时和有球拍时同一个样子（2026-12-05�
   const xml = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxss'), 'utf8');
   assert.ok(/<view class="hero-foot">/.test(xml) && /'暂无穿线记录'/.test(xml), '没有球拍也显示底下那行');
-  assert.ok(/<view wx:if="\{\{!cards\.length\}\}" class="card rk-none" hover-class="tap-on" bindtap="add">还没有球拍，点击右下角巧乐兹添加<\/view>/.test(xml));
+  assert.ok(/<view wx:if="\{\{!cards\.length\}\}" class="card rk-none" hover-class="tap-on" bindtap="add">还没有球拍，点击添加<\/view>/.test(xml));
   assert.ok(xml.indexOf('class="sec-hd"') < xml.indexOf('rk-none') && !/wx:if="\{\{[^}]*cards[^}]*\}\}" class="sec-hd"/.test(xml) && /<view wx:if="\{\{st\}\}" class="card eq-card">/.test(xml), '列表标题和装备统计没有球拍也显示');
   assert.ok(!/empty-card|art-ball/.test(xml), '不再放大插画空卡');
   assert.ok(!/clearAll|清除全部球拍|danger-zone/.test(xml + css), '球拍列表页不放清除全部按钮，在每支球拍详情里按拍删除');
@@ -845,7 +845,7 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
     // 「在用」不标；还没记过任何东西时只有第一张卡教一句怎么记（2026-12-03）
     const rk = { id: 'r1', no: 1, brand: 'wilson', model: 'Clash', status: 'active' };
     p.show({ rackets: [rk, Object.assign({}, rk, { id: 'r2', no: 2, status: 'spare' })], logs: [] });
-    assert.deepStrictEqual(p.data.cards.map((c) => [c.status, c.last]), [['', '点击记录穿线、换手胶或打球时长 ›'], ['备用', '还没有穿线记录']]);
+    assert.deepStrictEqual(p.data.cards.map((c) => [c.status, c.last]), [['', '还没有穿线记录'], ['备用', '还没有穿线记录']]);
     p.show({ rackets: [rk], logs: [{ id: 'l1', racketId: 'r1', kind: 'play', date: '2026-11-01', minutes: 60 }] });
     assert.strictEqual(p.data.cards[0].last, '还没有穿线记录', '记过别的（会用了）就不再教');
     // 切走 Tab 暂停循环动画，切回恢复

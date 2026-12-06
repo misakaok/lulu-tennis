@@ -40,7 +40,7 @@
 
     <!-- 颜色可选：球拍示意图按最近一次穿线记的颜色画拍线 -->
     <view class="card">
-      <view class="card-title">球线颜色<text class="sub">可选，再点一次取消</text></view>
+      <view class="card-title">球线颜色<text class="sub">可选</text></view>
       <view wx:if="{{hybrid}}" class="sub-t cl">竖线</view>
       <view class="tags">
         <view wx:for="{{sColors}}" wx:key="k" class="tag {{item.k === scolor ? 'on' : ''}}" hover-class="tap-on" data-f="scolor" data-k="{{item.k}}" bindtap="setColor"><text class="cdot" style="background:{{item.hex}}"></text>{{item.n}}</view>
@@ -64,7 +64,7 @@
     </view>
 
     <view class="card">
-      <view class="card-title">手感<text class="sub">可选，再点一次取消</text></view>
+      <view class="card-title">手感<text class="sub">可选</text></view>
       <view class="stars">
         <text wx:for="{{stars}}" wx:key="*this" class="star {{item <= feel ? 'on' : ''}}" data-v="{{item}}" bindtap="setFeel">★</text>
         <text class="star-t">{{feel ? feel + ' 分' : '未评分'}}</text>
@@ -83,7 +83,7 @@
     </view>
     <!-- 手胶、底胶可以记颜色：球拍示意图的手柄按最近一次记的颜色画 -->
     <block wx:if="{{colorItems[mitem]}}">
-      <view class="card-title tags-t">颜色<text class="sub">可选，再点一次取消</text></view>
+      <view class="card-title tags-t">颜色<text class="sub">可选</text></view>
       <view class="tags">
         <view wx:for="{{gColors}}" wx:key="k" class="tag {{item.k === gcolor ? 'on' : ''}}" hover-class="tap-on" data-f="gcolor" data-k="{{item.k}}" bindtap="setColor"><text class="cdot" style="background:{{item.hex}}"></text>{{item.n}}</view>
       </view>

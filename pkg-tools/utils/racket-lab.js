@@ -267,7 +267,7 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
     const diff = freshView.rate - wornView.rate;
     decayNote = Math.abs(diff) < 8
       ? `穿线 ${FRESH_HOURS}h 内和 ${FRESH_HOURS}h 后胜率接近（${freshView.rateText} / ${wornView.rateText}）`
-      : `穿线 ${FRESH_HOURS}h 内胜率 ${freshView.rateText}，${FRESH_HOURS}h 后 ${wornView.rateText}；胜负还和对手有关，仅供参考`;
+      : `穿线 ${FRESH_HOURS}h 内胜率 ${freshView.rateText}，${FRESH_HOURS}h 后 ${wornView.rateText}`;
   } else if (fresh.played > 0 || worn.played > 0) {
     decayNote = `已关联 ${fresh.played + worn.played} 场带线龄的比赛（${fresh.played} / ${worn.played}），两边各满 ${MIN_N} 场再对比`;
   }
@@ -391,7 +391,7 @@ function recommendTension(input) {
 
   const notes = [temp.tip, mat.life];
   if (arm.id === 'sensitive') notes.push('手臂容易酸痛：已降 2 磅；也可以考虑多丝线或软一点的聚酯线');
-  notes.push('按常见经验估算，不是标准；以球拍上标的磅数范围为准，按手感微调');
+  notes.push('按常见经验估算，以球拍上标的磅数范围为准');
 
   return {
     rangeText: `${lo} – ${hi}`,

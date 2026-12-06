@@ -317,7 +317,7 @@ test('编辑页：计分方式四选一、抢分可选获胜条件；三盘两�
   p.setFinish(tapV('unfinished'));
   assert.strictEqual(p.data.check.ok, false, '12:10 已经打完');
   p.onPoints({ currentTarget: { dataset: { side: 'a' } }, detail: { value: '9' } });
-  assert.deepStrictEqual([p.data.check.ok, p.data.check.tone, p.data.check.msg], [true, '', '未打完：算进场次，不算胜负和胜率']);
+  assert.deepStrictEqual([p.data.check.ok, p.data.check.tone, p.data.check.msg], [true, '', '未打完']);
   await p.save();
   assert.deepStrictEqual([saved[0].race, saved[0].by2, saved[0].finish, saved[0].result, saved[0].sets], [10, true, 'unfinished', 'unfinished', [{ a: 9, b: 10 }]]);
   // 正式比赛没有抢分；三盘两胜 + 抢7决胜：记分组件的第三盘变成抢七

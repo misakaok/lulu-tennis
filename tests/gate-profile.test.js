@@ -303,7 +303,7 @@ test('资料页：第一次建资料、开了公开展示、没选照片，保�
 test('「我的」球员卡：本人开了公开展示、没有照片（检测中的也算有）才显示「添加照片」提示；看别人、没开展示都不显示', () => {
   const src = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.js'), 'utf8');
   const xml = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{askPhoto\}\}"[^>]*bindtap="edit">添加照片，让球友认出你 ›</.test(xml));
+  assert.ok(/wx:if="\{\{askPhoto\}\}"[^>]*bindtap="edit">添加照片 ›</.test(xml));
   let has = false;
   const P = { hasOwnPhoto: () => has };
   let def;

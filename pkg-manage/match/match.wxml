@@ -62,7 +62,7 @@
           <view class="why-row"><text class="why-k">实际得局率</text><text class="why-v">{{why.shareText}}</text></view>
           <view class="why-row"><text class="why-k">赛前预期得局率</text><text class="why-v">{{why.expectedText}}</text></view>
           <view class="why-row"><text class="why-k">{{why.double ? '赛前队伍水平（两人平均）' : '赛前水平'}}</text><text class="why-v">{{why.double ? '你们' : '你'}} {{why.mineLv}} · 对方 {{why.oppLv}}</text></view>
-          <view class="why-foot">实际得局率高于预期就上升，低于预期就下降。赛前水平按 0.5 档显示，预期按精确的水平分计算。{{why.provNote}}</view>
+          <view wx:if="{{why.provNote}}" class="why-foot">{{why.provNote}}</view>
         </view>
       </block>
     </view>
@@ -78,7 +78,7 @@
           <view class="cd-track"><view class="cd-fill {{item.better === 'b' ? 'hi' : ''}}" style="width:{{item.wb}}%"></view></view>
         </view>
       </view>
-      <view class="cd-foot">生涯数据，截至今天</view>
+      
     </view>
 
     <!-- 普通日常比赛：第一帧就用本机身份画好「比分状态」（previewSocial，不淡入），云端 matchState 回来原样替换；

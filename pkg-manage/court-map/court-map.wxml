@@ -61,7 +61,7 @@
       <view class="sh-hd"><text class="sh-t">点亮这个球场</text><text class="sh-x" hover-class="tap-on" bindtap="closeAdd">✕</text></view>
       <view class="ad-n">{{add.name}}</view>
       <view wx:if="{{add.address}}" class="sh-addr">{{add.address}}</view>
-      <view wx:if="{{add.unnamed}}" class="ad-near">地图上没有选中具体地点，请看下面的位置对不对；不对就关掉重新选</view>
+      <view wx:if="{{add.unnamed}}" class="ad-near">没有选中具体地点，请核对位置</view>
       <map class="ad-map" latitude="{{add.loc.latitude}}" longitude="{{add.loc.longitude}}" scale="16" markers="{{add.markers}}" enable-zoom="{{false}}" enable-scroll="{{false}}" show-compass="{{false}}"></map>
       <view wx:if="{{add.near}}" class="ad-near">这里已经点亮过（{{add.near}}），会记成又来了一次</view>
       <picker mode="date" value="{{add.date}}" start="2000-01-01" end="{{today}}" bindchange="onAddDate">

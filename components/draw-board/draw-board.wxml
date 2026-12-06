@@ -34,7 +34,7 @@
 
 <!-- 单淘汰对阵表（TNNS Live × Playtomic 风格：轮次快切 + 小头像 + 逐盘记分格 + 路线连线） -->
 <view wx:if="{{rounds.length}}">
-  <view wx:if="{{both}}" class="stage-title">单淘汰<text class="stage-sub">{{koPending ? '分组循环全部结束后，按排名自动生成对阵' : '按小组排名生成'}}</text></view>
+  <view wx:if="{{both}}" class="stage-title">单淘汰</view>
   <view wx:if="{{champion}}" class="champ">
     <view class="champ-in">
       <image class="champ-cup" src="/images/art-trophy.png" mode="aspectFit" />
@@ -91,8 +91,7 @@
     <view class="third-head">
       <text class="third-title">第 3、4 名</text>
       <text wx:if="{{third.done}}" class="third-sub">已决出</text>
-      <text wx:elif="{{third.ready}}" class="third-sub">{{editable ? '点击录入比分' : '待赛'}}</text>
-      <text wx:else class="third-sub">4 强两场负者对阵</text>
+      <text wx:elif="{{third.ready}}" class="third-sub">待赛</text>
     </view>
     <view class="match {{editable ? 'tappable' : ''}} {{third.ready && !third.done ? 'pending' : ''}}" hover-class="{{editable ? 'tap-row-on' : ''}}" bindtap="tapThird">
       <view class="pl {{third.a.win ? 'win' : ''}} {{third.a.lose ? 'lose' : ''}} {{third.a.mine ? 'mine' : ''}}">
@@ -123,5 +122,4 @@
       </view>
     </view>
   </view>
-  <view class="hint">左右滑动或点上方轮次定位{{editable ? ' · 点击对阵录入比分' : ''}}</view>
 </view>

@@ -158,7 +158,7 @@ Page({
         tbA: s.tbA === undefined ? '' : s.tbA, tbB: s.tbB === undefined ? '' : s.tbB,
       })),
       canEdit, recordId: f.done ? f.recordId || '' : '', revocable,
-      reason: canEdit ? '' : (endedUnplayed ? '这个活动已提前结束，未打场次不再录分（如需继续可由发起人或管理员在活动详情恢复）' : (myName ? '只有这场的球员或活动发起人可以录分' : '设置昵称后，这场的球员才能录分')),
+      reason: canEdit ? '' : (endedUnplayed ? '活动已提前结束，未打场次不再录分' : (myName ? '只有这场的球员或活动发起人可以录分' : '设置昵称后，这场的球员才能录分')),
       editing: !f.done && canEdit,
       init: [],
       pre, simSide, simSideLabel, simIdx, simRes, simCanSwitch,

@@ -39,7 +39,7 @@
           <view class="wb-sub">{{cross.worn.played ? cross.worn.win + '胜 ' + cross.worn.lose + '负 · 得局 ' + cross.worn.gameShare : '暂未匹配到场次'}}</view>
         </view>
       </view>
-      <view class="tip-line">按比赛当日及之前该条球线累计打球时长自动归类（需先记穿线与打球时长）</view>
+      
     </view>
 
     <!-- 各球拍实战胜率对比 -->
@@ -47,7 +47,7 @@
       <view class="card-title">
         <text>各球拍实战表现</text>
       </view>
-      <view wx:if="{{!cross.racketRows.length && ready}}" class="muted">还没有球拍，添加球拍并记录打球时长后自动生成对比</view>
+      <view wx:if="{{!cross.racketRows.length && ready}}" class="muted">还没有球拍</view>
       <view wx:for="{{cross.racketRows}}" wx:key="id" class="rk-row {{item.retired ? 'off' : ''}}" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openRacket">
         <rk-art class="rk-ico" brand="{{item.brand}}" model="{{item.model}}" look="{{item.look}}" />
         <view class="rk-m">
@@ -65,7 +65,7 @@
 
     <!-- 球线寿命与实战表 -->
     <view wx:if="{{cross.stringRows.length}}" class="card">
-      <view class="card-title row-t"><text>球线寿命与胜率</text><text class="sub-t">按常用球线聚合</text></view>
+      <view class="card-title row-t"><text>球线寿命与胜率</text></view>
       <view wx:for="{{cross.stringRows}}" wx:key="name" class="st-row">
         <view class="st-m">
           <view class="st-nm">{{item.name}}</view>

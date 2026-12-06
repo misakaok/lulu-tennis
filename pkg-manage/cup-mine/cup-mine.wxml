@@ -32,7 +32,7 @@
           <text class="cm-total">+{{item.total}}</text>
         </view>
         <view wx:if="{{item.partner}}" class="cm-sub">和 {{item.partner}} 一队</view>
-        <view wx:if="{{!item.counted}}" class="cm-sub">已记入该组，本年度未计入最高组总分</view>
+        <view wx:if="{{!item.counted}}" class="cm-sub">未计入年度总分</view>
         <view class="cm-pts">
           <text>基础 {{item.base}}</text>
           <text wx:if="{{item.split}}">（{{item.split}}）</text>

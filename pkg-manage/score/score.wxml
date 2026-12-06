@@ -124,23 +124,23 @@
         <view class="sc-t">逐分记，打完自动填比分</view>
         <view class="btn-line mini" hover-class="tap-on" bindtap="openScorer">{{scorerResume ? '继续场边记分' : '场边记分'}}</view>
       </view>
-      <view class="card-title top">局分<text class="sub">按本场规则自动设置：{{ruleText}}</text></view>
-      <view wx:if="{{fromScorer}}" class="sc-from">已带入场边记分的局分，核对后点「提交比分」才会保存</view>
+      <view class="card-title top">局分</view>
+      <view wx:if="{{fromScorer}}" class="sc-from">已带入场边记分，核对后提交</view>
       <score-sets set-games="{{setGames}}" no-ad="{{noAd}}" best-of="{{bestOf}}" a-label="{{aLabel}}" b-label="{{bLabel}}" init="{{init}}" bind:change="onSets" />
       <view class="result {{check.ok ? 'ok' : ''}}">{{check.msg}}</view>
     </view>
 
     <!-- 发起人：赛前弃权 / 中途退赛 -->
     <view wx:if="{{isOwner && !retire}}" class="card owner-tools">
-      <view class="card-title">发起人处理<text class="sub">必须选择原因，会留档</text></view>
+      <view class="card-title">发起人处理<text class="sub">原因必选</text></view>
       <view class="ot-acts">
         <view class="btn-line ot-a {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="walkover">判赛前弃权</view>
         <view class="btn-line ot-a {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="retireStart">记录中途退赛</view>
       </view>
-      <view class="muted small">弃权不填局分，另一方进入下一轮，标「弃权胜 / 弃权负」；中途退赛保留实际已打的局分。</view>
+      
     </view>
     <view wx:if="{{retire}}" class="card">
-      <view class="card-title">{{retire.name}} 中途退赛<text class="sub">填实际已打的局分（{{aLabel}} : {{bLabel}}）</text></view>
+      <view class="card-title">{{retire.name}} 中途退赛<text class="sub">已打的局分（{{aLabel}} : {{bLabel}}）</text></view>
       <view wx:for="{{retire.sets}}" wx:key="index" class="rt-row">
         <text class="rt-n">第 {{index + 1}} 盘</text>
         <input class="rt-in" type="number" maxlength="2" value="{{item.a}}" data-i="{{index}}" data-k="a" bindinput="retireInput" />
@@ -162,7 +162,7 @@
       <view class="btn-primary {{check.ok && !submitting ? '' : 'disabled'}}" hover-class="tap-on" bindtap="submit">{{submitting ? '保存中…' : (done ? '保存修改' : '提交比分')}}</view>
       <view wx:if="{{done}}" class="btn-line cancel" hover-class="tap-on" bindtap="cancelEdit">取消修改</view>
     </block>
-    <view wx:elif="{{done && canEdit}}" class="btn-line edit" hover-class="tap-on" bindtap="startEdit">比分录错了？修改比分</view>
+    <view wx:elif="{{done && canEdit}}" class="btn-line edit" hover-class="tap-on" bindtap="startEdit">修改比分</view>
     <match-social wx:if="{{done && !editing && recordId}}" match-id="{{recordId}}" revocable="{{revocable}}" bind:revoked="onRevoked" />
     <view wx:if="{{reason}}" class="foot">{{reason}}</view>
   </block>
@@ -175,7 +175,6 @@
       <text class="rk-t">比分已保存 · 顺手记入球拍时长？</text>
       <text class="rk-x" bindtap="skipRkLog">✕</text>
     </view>
-    <view class="rk-s">自动累计到所选球拍本次球线的打球时长（{{rkDate}}）</view>
     <view class="rk-lbl">选择球拍</view>
     <view class="rk-list">
       <view wx:for="{{rkList}}" wx:key="id" class="rk-item {{rkId === item.id ? 'on' : ''}}" data-id="{{item.id}}" bindtap="pickRk">

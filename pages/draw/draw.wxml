@@ -55,7 +55,7 @@
 
   <!-- 我的下一场：上方是已排出的下一场，下方是我报名的活动（报名中、未生成对阵） -->
   <block wx:if="{{tab === 'next'}}">
-    <view wx:if="{{nextStale && (next || signed.length)}}" class="nx-stale">网络异常，下面可能不是最新的安排，下拉刷新重试</view>
+    <view wx:if="{{nextStale && (next || signed.length)}}" class="nx-stale">网络异常，下拉刷新重试</view>
     <view wx:if="{{next}}" class="card nx ani-in" bindtap="openNext">
       <view class="nx-head">
         <text class="nx-title">{{next.title}}</text>

@@ -18,7 +18,7 @@
         <input class="g-in" value="{{name}}" maxlength="10" placeholder="你的昵称" bindinput="onName" />
       </view>
       <view class="btn-primary {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="accept">{{busy ? '验证中…' : '验证并进入'}}</view>
-      <view wx:if="{{!invite}}" class="btn-line g-switch" hover-class="tap-on" data-mode="{{status === 'pending' ? 'wait' : 'apply'}}" bindtap="switchMode">{{status === 'pending' ? '没有邀请码，继续等待审核' : '没有邀请码？提交申请，等管理员审核'}}</view>
+      <view wx:if="{{!invite}}" class="btn-line g-switch" hover-class="tap-on" data-mode="{{status === 'pending' ? 'wait' : 'apply'}}" bindtap="switchMode">{{status === 'pending' ? '没有邀请码，继续等待审核' : '没有邀请码？提交申请'}}</view>
     </block>
 
     <!-- 没有邀请码：提交申请，管理员审核通过后才能使用 -->

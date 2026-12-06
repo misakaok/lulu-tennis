@@ -5,7 +5,7 @@
       <view class="card-title">来自活动<text class="sub">{{from.title}}</text></view>
       <view wx:if="{{from.stale}}" class="ce-err">赛果改过，下面的名次和最新对阵对不上</view>
       <view wx:for="{{from.notes}}" wx:key="*this" class="ce-note">· {{item}}</view>
-      <view wx:if="{{!from.stale && !from.notes.length}}" class="ce-note">名次已按对阵带入，请核对后发布</view>
+      <view wx:if="{{!from.stale && !from.notes.length}}" class="ce-note">名次已按对阵带入</view>
       <view wx:if="{{from.stale}}" class="ce-add"><view class="btn-line mini" hover-class="tap-on" bindtap="refill">按最新对阵重新带入</view></view>
     </view>
     <view class="card">
@@ -22,11 +22,10 @@
         <view class="ce-lbl">积分组别</view>
         <view class="seg {{from || published ? 'locked' : ''}}"><view wx:for="{{pointGroups}}" wx:key="value" class="seg-item {{pointGroup === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setPointGroup">{{item.label}}</view></view>
       </block>
-      <view class="ce-note">{{pointsNote}}</view>
     </view>
 
     <view class="card">
-      <view class="card-title">名次<text class="sub">从正式成员名单里选{{size === 2 ? '，两人一队' : ''}}</text></view>
+      <view class="card-title">名次</view>
       <!-- 紧凑单行排版：左边名次与分值，右边选人框与清除；双打一队两人右侧叠两行避免拥挤 -->
       <view class="ce-slots">
         <view wx:for="{{slots}}" wx:key="id" class="ce-slot">
@@ -42,7 +41,7 @@
           </view>
         </view>
       </view>
-      <view class="ce-add"><view class="btn-line mini" hover-class="tap-on" bindtap="addFloor">{{size === 1 ? '＋ 选择参加保底（可多选）' : '＋ 添加参加保底'}}</view></view>
+      <view class="ce-add"><view class="btn-line mini" hover-class="tap-on" bindtap="addFloor">{{size === 1 ? '＋ 选择参加保底' : '＋ 添加参加保底'}}</view></view>
     </view>
 
     <view class="card">

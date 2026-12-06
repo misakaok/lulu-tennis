@@ -20,7 +20,7 @@ Page({
     ok: false, authError: '', loading: true, busy: false, editing: false, published: false, fixes: 0,
     date: '', today: '', kind: 'weekly', format: 'single', kinds: C.KINDS, formats: [],
     pointGroup: 'open', pointGroups: C.POINT_GROUPS, showPointGroup: false,
-    slots: [], preview: null, pointsNote: '',
+    slots: [], preview: null,
     sheet: null, // 选球员弹层（components/member-sheet）：{ title, sub, multi, list }
     from: null, // 从活动结算：{ title, notes, stale }
   },
@@ -257,7 +257,6 @@ Page({
     const cells = (row, slot, i) => row.map((uid, j) => ({ j, uid, name: nm(uid), slot, i }));
     const pointGroup = C.pointGroupOf(kind, this.data.pointGroup);
     const pt = C.POINTS;
-    const eventBonus = C.eventBonusOf(kind);
     const p = this.places;
     const slots = [
       { id: 'c', slot: 'champion', i: 0, label: '冠军', pts: pt.champion, cells: cells(p.champion, 'champion', 0) },
@@ -276,14 +275,11 @@ Page({
         names: x.ids.map(nm).join(' / ') + (x.team ? `（和 ${x.team.filter((id) => x.ids.indexOf(id) < 0).map(nm).join(' / ')}）` : ''),
       }));
       const group = C.pointGroupText(c.rec.pointGroup) || '不分组';
-      preview = { lines, board: C.boardOfStop(c.rec) === 'encounter' ? `记入 ${c.rec.year} 年遭遇赛积分 · ${group}，单独统计，不进年终榜` : `记入 ${c.rec.year} 年${C.formatText(c.rec.format)} · ${group}，年终取最高组` };
+      preview = { lines, board: C.boardOfStop(c.rec) === 'encounter' ? `记入 ${c.rec.year} 年遭遇赛积分 · ${group}` : `记入 ${c.rec.year} 年${C.formatText(c.rec.format)} · ${group}` };
     }
-    const wb = C.WOMEN_35_BONUS;
-    const fem = this.data.format === 'single' && pointGroup === '3.5' ? `；3.5 组女生冠军 +${wb.champion}、亚军 +${wb.runnerUp}、四强 +${wb.semi}` : '';
     this.setData({
       slots, preview, size, showPointGroup: !!pointGroup,
       formats: C.FORMATS,
-      pointsNote: `${C.kindText(kind)}：冠军 ${pt.champion} · 亚军 ${pt.runnerUp} · 四强 ${pt.semi} · 参加保底 ${pt.floor}${fem}${this.data.format === 'double' ? '；双打两人平分基础分' : ''}${eventBonus ? `；每人额外加 ${eventBonus} 分` : ''}`,
     });
   },
 

@@ -12,9 +12,9 @@
   <!-- ════ 玩法一：4～8 人双打均衡排班 ════ -->
   <block wx:if="{{modeTab === 'mix'}}">
     <view class="hero">
-      <view class="hero-k">4～8 人现场工具 · 不建正式活动</view>
+      <view class="hero-k">4～8 人</view>
       <view class="hero-t">双打均衡排班</view>
-      <view class="hero-s">按当前水平自动把两队实力拉平，多轮尽量不重复搭档、轮休均衡</view>
+      
     </view>
 
     <!-- 选到场球友 -->
@@ -24,7 +24,7 @@
         <view wx:if="{{picked.length}}" class="btn-line mini" hover-class="tap-on" bindtap="clearPick">清空</view>
       </view>
       <view class="qk-row">
-        <text class="qk-l">免选人按编号速排：</text>
+        <text class="qk-l">按编号速排：</text>
         <view class="qk-btn" hover-class="tap-on" data-n="4" bindtap="quickDemo">4 人</view>
         <view class="qk-btn" hover-class="tap-on" data-n="6" bindtap="quickDemo">6 人</view>
         <view class="qk-btn" hover-class="tap-on" data-n="8" bindtap="quickDemo">8 人</view>
@@ -34,7 +34,7 @@
           <text class="cn">{{item.name}}</text><text class="cl">{{item.lvText}}</text>
         </view>
       </view>
-      <view wx:else class="empty-s">点上面「4 人 / 6 人 / 8 人」可以直接按编号排班</view>
+      
     </view>
 
     <!-- 轮数与场地数 -->
@@ -86,7 +86,7 @@
       </view>
       <view class="btn-primary" hover-class="tap-on" bindtap="copyPlan">复制排班表发到群里</view>
     </block>
-    <view wx:else class="need-tip">至少选满 4 位球友（或点上面快捷人数）即可自动生成双打排班</view>
+    <view wx:else class="need-tip">至少选 4 位球友</view>
   </block>
 
   <!-- ════ 玩法二：4～16 人实时升降级冲场 ════ -->
@@ -94,9 +94,9 @@
     <!-- 未开局：选人与玩法配置 -->
     <block wx:if="{{!ldSession}}">
       <view class="hero">
-        <view class="hero-k">4～16 人 · 1～4 片场实时动态球局</view>
+        <view class="hero-k">4～16 人 · 1～4 片场</view>
         <view class="hero-t">升降级冲场</view>
-        <view class="hero-s">打完一轮直接填比分：胜者升场冲 1 号擂台，负者降场，每轮自动拆搭档并统计个人总榜</view>
+        
       </view>
 
       <!-- 选球友（最多 16 人） -->
@@ -116,7 +116,7 @@
             <text class="cn">{{item.name}}</text><text class="cl">{{item.lvText}}</text>
           </view>
         </view>
-        <view wx:else class="empty-s">点上面「8 人 / 12 人 / 16 人」可直接按编号开局</view>
+        
         <view wx:if="{{ldPicked.length >= 4}}" class="ld-pick-bar">
           已选 {{ldPicked.length}} 人 · 同时开 {{ldCourts}} 片场<text wx:if="{{ldRestCnt}}"> · 每轮轮休 {{ldRestCnt}} 人</text>
         </view>
@@ -145,7 +145,7 @@
       </view>
 
       <view class="btn-primary {{ldPicked.length < 4 ? 'disabled' : ''}}" hover-class="tap-on" bindtap="startLadder">
-        <text wx:if="{{ldPicked.length < 4}}">至少选满 4 位球友开启冲场</text>
+        <text wx:if="{{ldPicked.length < 4}}">至少选 4 位球友</text>
         <text wx:else>开启冲场 · {{ldPicked.length}} 人 {{ldCourts}} 片场</text>
       </view>
     </block>
@@ -162,7 +162,7 @@
           <text class="hero-pill">{{ldPresetLabel}}</text>
         </view>
         <view wx:if="{{ldLeader}}" class="hero-lead">当前领跑：{{ldLeader.name}}（{{ldLeader.recordText}} · 净胜 {{ldLeader.diffText}}）</view>
-        <view wx:else class="hero-s">首轮按水平均衡起手，填完本轮各场比分后点下方按钮自动升降级</view>
+        
       </view>
 
       <!-- 当前轮对阵区 -->
@@ -220,7 +220,7 @@
 
         <!-- 冲 1 号场平局金球定胜负 -->
         <view wx:if="{{m.needTieBreak}}" class="tb-bar">
-          <view class="tb-tip">本场平局，请点选金球胜方（决定升降场）：</view>
+          <view class="tb-tip">平局，请选金球胜方：</view>
           <view class="tb-opts">
             <view class="tb-btn {{m.tieBreak === 'a' ? 'on' : ''}}" hover-class="tap-on" data-court="{{m.court}}" data-side="a" bindtap="pickLdTieBreak">{{m.aText}}</view>
             <view class="tb-btn {{m.tieBreak === 'b' ? 'on' : ''}}" hover-class="tap-on" data-court="{{m.court}}" data-side="b" bindtap="pickLdTieBreak">{{m.bText}}</view>

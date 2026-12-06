@@ -172,7 +172,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.ok(/<image class="bd-img" src="\/images\/badges\/\{\{item\.id\}\}\.png" mode="aspectFit" \/>/.test(xml) && !/\{\{item\.icon\}\}/.test(xml));
   assert.ok(/\.bd\.off \.bd-img \{[^}]*grayscale/.test(css));
   // 还没有正式比赛：「我的」照样摆出徽章（都没达成），默认只露前 8 个，告诉本人第一个怎么拿；别人的主页不显示
-  assert.ok(/wx:if="\{\{mine && \(loaded \|\| cached\) && !view\.career\.has\}\}"/.test(xml) && /index < 8 \|\| allBadges/.test(xml) && /就能拿到「初登场」/.test(xml));
+  assert.ok(/wx:if="\{\{mine && \(loaded \|\| cached\) && !view\.career\.has\}\}"/.test(xml) && /index < 8 \|\| allBadges/.test(xml));
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
   // 「我的」入口格子（12-03 改版）：图标是 wxss 里的单色线条图（和「记一场」页的场边工具同一套），不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');

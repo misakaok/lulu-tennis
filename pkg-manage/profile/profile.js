@@ -33,8 +33,8 @@ Page({
     this.fromPhoto = options && options.from === 'photo'; // 报名成功后的「加一张照片？」点了「添加照片」
     const p = db.cachedProfile();
     if (p) this.fill(p);
-    if (this.fromSignup) this.setData({ tip: '报名前请先设置昵称，大家在报名名单里会看到' });
-    if (this.fromGate) this.setData({ fromGate: true, tip: '欢迎加入！先设置你的昵称、性别和网球等级，报名活动时会用到' });
+    if (this.fromSignup) this.setData({ tip: '报名前请先设置昵称' });
+    if (this.fromGate) this.setData({ fromGate: true, tip: '欢迎加入！先设置昵称、性别和网球等级' });
     db.getMyProfile().then((x) => { if (x) this.fill(x); else this.prefill(); }).catch((e) => console.error(e));
     this.quickPhoto();
     this.loadPhoto();

@@ -30,7 +30,7 @@
   <view class="card">
     <view class="card-title">提醒</view>
     <view wx:if="{{r.retired}}" class="none">已退役的球拍不提醒</view>
-    <view wx:elif="{{!s.reminders.length}}" class="none">还没有设置提醒，可以在「编辑球拍」里按自己的习惯设置间隔</view>
+    <view wx:elif="{{!s.reminders.length}}" class="none">还没有设置提醒</view>
     <view wx:for="{{s.reminders}}" wx:key="item" class="rm">
       <text class="rm-l">{{item.label}}</text>
       <text class="rm-e">{{item.everyText}}</text>
@@ -48,8 +48,8 @@
     </view>
     <view wx:if="{{p.target}}" class="pl-bar"><view class="pl-fill ani-grow-x {{p.state}}" style="width:{{p.pct}}%"></view></view>
     <view wx:if="{{p.sessions}}" class="pl-s">{{p.since}} · {{p.sessions}} 次</view>
-    <view class="pl-s">{{p.target ? '穿线当天记的时长算在新球线上' : '没有设置按时长换线的提醒，可以在「编辑球拍」里设'}}</view>
-    <view wx:if="{{!p.rows.length}}" class="none">还没有使用记录，打完球记一下实际打了多少分钟</view>
+    <view wx:if="{{!p.target}}" class="pl-s">没有设置按时长换线的提醒</view>
+    <view wx:if="{{!p.rows.length}}" class="none">还没有使用记录</view>
     <view class="pl-list">
       <block wx:for="{{p.rows}}" wx:key="id">
         <view wx:if="{{item.cur || showOld}}" class="pl-i {{item.cur ? '' : 'old'}}" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="playOpen">
@@ -61,13 +61,13 @@
   </view>
 
   <view class="card">
-    <view class="card-title">时间线<text wx:if="{{s.cost}}" class="sub">记录的费用合计 {{s.cost}}</text></view>
+    <view class="card-title">时间线<text wx:if="{{s.cost}}" class="sub">费用合计 {{s.cost}}</text></view>
     <view wx:if="{{shown.length || filter !== 'all'}}" class="seg tl-seg">
       <view class="seg-item {{filter === 'all' ? 'on' : ''}}" data-v="all" bindtap="setFilter">全部</view>
       <view class="seg-item {{filter === 'string' ? 'on' : ''}}" data-v="string" bindtap="setFilter">穿线</view>
       <view class="seg-item {{filter === 'maint' ? 'on' : ''}}" data-v="maint" bindtap="setFilter">维护</view>
     </view>
-    <view wx:if="{{!shown.length}}" class="none">{{filter === 'maint' ? '还没有维护记录' : filter === 'string' ? '还没有穿线记录' : '还没有穿线和维护记录，点上面「记录穿线」「记录维护」添加'}}</view>
+    <view wx:if="{{!shown.length}}" class="none">{{filter === 'maint' ? '还没有维护记录' : filter === 'string' ? '还没有穿线记录' : '还没有穿线和维护记录'}}</view>
     <view class="tl">
       <view wx:for="{{shown}}" wx:key="id" class="tl-i {{index < 10 ? 'ani-in' : ''}}" style="animation-delay:{{index < 10 ? index * 45 : 0}}ms" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openLog">
         <view class="tl-dot {{item.kind}}"></view>
@@ -86,7 +86,7 @@
   <view wx:if="{{pe}}" class="sheet-mask" bindtap="playCancel"></view>
   <view wx:if="{{pe}}" class="sheet">
     <view class="sheet-t">{{pe.id ? '修改打球记录' : '记一次打球'}}</view>
-    <view class="sheet-s">{{r.title}} · 填实际打球的分钟数</view>
+    <view class="sheet-s">{{r.title}}</view>
     <view class="sheet-row">
       <text class="label">日期</text>
       <picker mode="date" value="{{pe.date}}" start="2000-01-01" end="{{today}}" bindchange="playDate"><view class="sheet-pick">{{pe.date}} ›</view></picker>

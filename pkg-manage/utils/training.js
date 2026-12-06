@@ -207,7 +207,7 @@ function goalsProgress(goals, stats) {
       valText: `${curText} → ${targetText}`,
       pct,
       done,
-      sub: curLevel === null ? '完成正式比赛后显示当前比赛等级' : (done ? '已达到目标档位 ✓' : '继续保持状态向目标档位迈进'),
+      sub: curLevel === null ? '还没有比赛等级' : (done ? '已达到目标档位 ✓' : ''),
     });
   }
 

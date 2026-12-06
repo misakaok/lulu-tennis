@@ -106,7 +106,6 @@
 .link.done { border-color: #A3A3CB; }
 .cell.has-in.lit::before { border-top-color: #A3A3CB; }
 
-.hint { text-align: center; font-size: 22rpx; color: #70708C; margin-top: 12rpx; }
 
 /* 三四名独立区块：紧接单淘汰对阵表下方，复用 .match / .pl / .gms */
 /* 标题两头和下面的对阵卡片左右对齐（2026-12-03：原来左边缩进、右边贴边） */

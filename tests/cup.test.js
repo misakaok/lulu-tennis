@@ -529,7 +529,9 @@ test('补录页：只从正式成员里选，预览每条记录的基础分、�
   p.people.pop(); delete p.byUid.dora;
   p.places.floor = []; pick('semis', 0, 0, 2);
   p.setKind({ currentTarget: { dataset: { v: 'monthly' } } });
-  assert.match(p.data.pointsNote, /^月赛：冠军 10 · 亚军 8 · 四强 6 · 参加保底 2/, '月赛也有 2 分参加保底');
+  p.places.floor = [['x9']]; p.byUid.x9 = { uid: 'x9', name: 'Zed', gender: 'm' }; p.render();
+  assert.deepStrictEqual(plain(p.data.slots.filter((x) => x.slot === 'floor').map((x) => x.pts)), [2], '月赛也有 2 分参加保底');
+  p.places.floor = []; delete p.byUid.x9; p.render();
   assert.deepStrictEqual(p.data.formats.map((f) => f.value), ['single', 'double'], '只有单打、双打');
   p.setFormat({ currentTarget: { dataset: { v: 'double' } } });
   assert.match(p.data.preview.error, /冠军/, '换成双打：每队人数变了，名次清空');
@@ -542,7 +544,6 @@ test('补录页：只从正式成员里选，预览每条记录的基础分、�
   assert.deepStrictEqual(p.data.preview.lines.map((l) => [l.names, l.base, l.bonus, l.total]), [
     ['Alice（和 Bob）', '10 ÷ 2', 0, 5], ['Bob（和 Alice）', '10 ÷ 2', 0, 5], ['Carl（和 Xia）', '8 ÷ 2', 0, 4], ['Xia（和 Carl）', '8 ÷ 2', 0, 4],
   ], '双打预览：每人一行，两人平分，女生不加分');
-  assert.match(p.data.pointsNote, /双打两人平分/);
   p.setKind({ currentTarget: { dataset: { v: 'monthly' } } });
   p.setFormat({ currentTarget: { dataset: { v: 'single' } } });
   pick('champion', 0, 0, 0); pick('runnerUp', 0, 0, 1);
@@ -1232,7 +1233,7 @@ test('积分活动页面：创建页默认不计、开启 / 换类别不改已�
   assert.strictEqual(view.data.cupBox, null, '普通成员看不到');
   assert.ok(!view.data.canEditCup);
   await view.loadCupBox(true);
-  assert.deepStrictEqual([view.data.cupBox.btn, /全部场次结束后/.test(view.data.cupBox.note)], ['', true], '没打完：只有说明');
+  assert.deepStrictEqual([view.data.cupBox.btn, /全部场次结束后结算/.test(view.data.cupBox.note)], ['', true], '没打完：只有说明');
   await playAll(env, 'dw5');
   view.items = schOf(env, 'dw5');
   await view.loadCupBox(true);

@@ -20,7 +20,7 @@
     </view>
     <view class="hero-foot">
       <text wx:if="{{r && r.ready}}">总计 ¥{{r.totalText}} · 共 {{r.people}} 人（{{r.shares}} 份）</text>
-      <text wx:else>填好场地费或用球费，自动算出每人应付</text>
+      <text wx:else>填好费用后自动计算</text>
     </view>
   </view>
 

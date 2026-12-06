@@ -2,7 +2,7 @@
   <view wx:if="{{loading && !view}}" class="empty-wait"></view>
   <view wx:elif="{{!view}}" class="card empty-box">
     <view class="empty-t">暂无球员数据</view>
-    <view class="empty-s">完善资料并完成正式比赛后，这里会自动生成球风与年度统计</view>
+    <view class="empty-s">打完正式比赛后自动生成</view>
   </view>
 
   <block wx:else>
@@ -67,7 +67,7 @@
         </view>
       </view>
       <view class="tr-x {{view.trend.sameDay ? 'one' : ''}}"><text>{{view.trend.from}}</text><text wx:if="{{!view.trend.sameDay}}">{{view.trend.to}}</text></view>
-      <view class="tr-legend"><view class="tr-dot up"></view>涨<view class="tr-dot down"></view>跌<text class="tr-sep">·</text>每根柱子是一场比赛后的等级</view>
+      <view class="tr-legend"><view class="tr-dot up"></view>涨<view class="tr-dot down"></view>跌</view>
     </view>
 
     <!-- 年度打球黄绿热力图 -->
@@ -133,14 +133,14 @@
         </view>
       </view>
       <view wx:if="{{!hasClutchMetrics}}" class="cl-none-bar">
-        <text class="cl-none-t">暂无抢七、胶着盘或丢首盘逆转记录，打出后自动统计</text>
+        <text class="cl-none-t">暂无抢七、胶着盘或逆转记录</text>
       </view>
     </view>
 
     <!-- 对手与拍档 + 双打搭档（合并为一张紧凑关系卡） -->
     <view wx:if="{{view.relations || view.partners}}" class="card compact">
       <block wx:if="{{view.relations}}">
-        <view class="card-title row-t"><text>对手与拍档</text><text class="sum-t">按正式战绩计算</text></view>
+        <view class="card-title row-t"><text>对手与拍档</text></view>
         <view class="rl-row">
           <view wx:for="{{view.relations}}" wx:key="l" class="rl" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="openPlayer">
             <text class="rl-l">{{item.l}}</text>
@@ -157,7 +157,7 @@
         <view wx:for="{{view.partners.list}}" wx:key="key" class="ss-row">
           <text class="ss-s pt-n">{{item.name}}</text><text class="ss-c num">{{item.played}}</text><text class="ss-c b num">{{item.win}}-{{item.lose}}</text><text class="ss-c num">{{item.rate}}%</text>
         </view>
-        <view class="pt-more">{{view.partners.total > view.partners.list.length ? '只显示场数最多的 ' + view.partners.list.length + ' 位 · ' : ''}}最佳搭档从一起打满 {{view.partners.min}} 场的里面选</view>
+        <view class="pt-more">{{view.partners.total > view.partners.list.length ? '只显示场数最多的 ' + view.partners.list.length + ' 位' : ''}}</view>
       </view>
     </view>
   </block>

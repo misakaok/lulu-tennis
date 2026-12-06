@@ -428,7 +428,7 @@ function tuneRacket(input) {
   const swDelta = r1(swOf(top, TUNE_POS.top) + swOf(side, TUNE_POS.side) + swOf(throat, TUNE_POS.throat) + swOf(handle, TUNE_POS.handle));
 
   let feel;
-  if (added === 0) feel = '调节下方 4 个位置的铅片克数，实时看总重、平衡点和挥重变化';
+  if (added === 0) feel = '';
   else {
     const notes = [];
     if (balDiff >= 3) notes.push('明显偏向头重，发力更穿透');
