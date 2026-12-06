@@ -51,6 +51,28 @@ test('E.koSpare / canFillByes / koFill / koEntryText：只有空位不超过组�
   assert.strictEqual(E.koEntryText(Object.assign(t(3, 1), { fillByes: true })), '每组前 1 名和 1 个最佳第 2 名进入单淘汰');
 });
 
+test('各组人数不够补：按实际分组算能补几个，标题和创建页跟着变', () => {
+  // 6 人分 3 组（每组 2 人）：没有第 3 名，开了也照样轮空，标题不写补位
+  const two = [0, 1, 2].map((g) => ({ name: 'ABC'[g] + ' 组', members: NAMES.slice(g * 4, g * 4 + 2).map((name) => ({ name })) }));
+  const d6 = base({ fillByes: true, entrants: two.flatMap((g) => g.members.map((m) => m.name)), groups: two });
+  assert.strictEqual(E.canFillByes(d6), false);
+  assert.strictEqual(E.koFill(d6), 0);
+  assert.strictEqual(E.koEntryText(d6), '每组前 2 名进入单淘汰');
+  assert.deepStrictEqual(firstRound(E.knockoutFor(d6, [])).filter((x) => /轮空/.test(x)).length, 2);
+  // 3 / 2 / 2：只有 A 组有第 3 名，补 1 个（对 B1），A1 照旧轮空
+  const uneven = [{ name: 'A 组', members: ['a1', 'a2', 'a3'].map((name) => ({ name })) }].concat(two.slice(1));
+  const d7 = base({ fillByes: true, groups: uneven });
+  assert.strictEqual(E.koFill(d7), 1);
+  assert.strictEqual(E.koEntryText(d7), '每组前 2 名和 1 个最佳第 3 名进入单淘汰');
+  assert.deepStrictEqual(firstRound(E.knockoutFor(d7, [])), ['A 组第 1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '最佳第 3 名 vs B 组第 1']);
+  // 退赛的不算人数
+  assert.strictEqual(E.koFill(base({ fillByes: true, withdrawals: [{ entrant: 'a4', policy: 'walkover' }, { entrant: 'b4', policy: 'walkover' }] })), 2);
+  assert.strictEqual(E.koFill(base({ fillByes: true, groups: uneven, withdrawals: [{ entrant: 'a3', policy: 'walkover' }] })), 0);
+  // 还没分组：按人数平均分组估算（创建页已选好人时）；不知道人数按空位数
+  const cfg = { mode: 'groups_ko', groupCount: 3, advance: 2, fillByes: true };
+  assert.deepStrictEqual([0, 6, 7, 8, 9, 12].map((n) => E.koFill(cfg, n)), [2, 0, 1, 2, 2, 2]);
+});
+
 test('没开补位：对阵和原来完全一样（A1、B1 轮空）；开了、分组循环没打完：对着 A1、B1 写「最佳第 3 名」', () => {
   const off = E.knockoutFor(base(), []);
   assert.deepStrictEqual(firstRound(off), ['A 组第 1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '轮空 vs B 组第 1']);
@@ -148,9 +170,13 @@ test('云端：创建时选了补位才存 fillByes；没有空位的形式不�
   assert.ok(!('fillByes' in env.coll('draws')[br]));
 
   ok(await asAdmin(env, 'updateDrawSettings', { drawId: on, settingsVersion: 0, settings: { mode: 'groups_ko', groupCount: 3, advance: 2 } }));
-  assert.ok(!('fillByes' in env.coll('draws')[on]), '改规则时没选补位就去掉');
-  ok(await asAdmin(env, 'updateDrawSettings', { drawId: on, settingsVersion: 1, settings: { mode: 'groups_ko', groupCount: 3, advance: 2, fillByes: true } }));
+  assert.strictEqual(env.coll('draws')[on].fillByes, true, '旧版小程序不带 fillByes：保留原来的选择');
+  ok(await asAdmin(env, 'updateDrawSettings', { drawId: on, settingsVersion: 1, settings: { mode: 'groups_ko', groupCount: 3, advance: 2, fillByes: false } }));
+  assert.ok(!('fillByes' in env.coll('draws')[on]), '改规则时选了轮空就去掉');
+  ok(await asAdmin(env, 'updateDrawSettings', { drawId: on, settingsVersion: 2, settings: { mode: 'groups_ko', groupCount: 3, advance: 2, fillByes: true } }));
   assert.strictEqual(env.coll('draws')[on].fillByes, true);
+  ok(await asAdmin(env, 'updateDrawSettings', { drawId: on, settingsVersion: 3, settings: { mode: 'groups_ko', groupCount: 2, advance: 2 } }));
+  assert.ok(!('fillByes' in env.coll('draws')[on]), '改成没有空位的形式：不保留');
 });
 
 test('云端：已出对阵的活动管理员可以切换补位（留档、对阵版本加一），单淘汰录分后不能再改；补上的场次能正常录分', async () => {
@@ -196,6 +222,17 @@ test('云端：已出对阵的活动管理员可以切换补位（留档、对�
   assert.ok(!no.ok && /已经开始录分/.test(no.error), JSON.stringify(no));
 });
 
+test('云端：各组人数不够补时不能打开，已经打开的照样能关掉', async () => {
+  const env = setup();
+  const id = await makeEvent(env);
+  ok(await asAdmin(env, 'setFillByes', { drawId: id, on: true }));
+  // 假装每组只剩 2 人（第 3、4 名都退赛了）
+  env.coll('draws')[id].withdrawals = ['a3', 'a4', 'b3', 'b4', 'c3', 'c4'].map((entrant) => ({ entrant, stage: 'group', policy: 'walkover' }));
+  ok(await asAdmin(env, 'setFillByes', { drawId: id, on: false }));
+  const r = await asAdmin(env, 'setFillByes', { drawId: id, on: true });
+  assert.ok(!r.ok && /人数不够/.test(r.error), JSON.stringify(r));
+});
+
 test('云端：报名中、单淘汰活动、没有空位的不能切换', async () => {
   const env = setup();
   const signing = ok(await asAdmin(env, 'createDraw', { draw: { title: '报名中', mode: 'groups_ko', groupCount: 3, advance: 2, date: DAY } })).id;
@@ -239,8 +276,14 @@ test('对阵表组件：标题写「每组前 2 名和 2 个最佳第 3 名」�
 
 test('管理员入口：活动详情有切换按钮、创建页有「单淘汰空位」选项，都在共享函数上判断', () => {
   const view = read('pages/draw-view/draw-view.js');
-  assert.ok(/canFill = isAdmin && !signing && !ended && d\.mode === 'groups_ko' && E\.canFillByes\(d\) && !koStarted/.test(view));
+  assert.ok(/canFill = isAdmin && !signing && !ended && d\.mode === 'groups_ko' && \(E\.canFillByes\(d\) \|\| d\.fillByes === true\) && !koStarted/.test(view));
   assert.ok(/db\.setFillByes\(this\.id, on\)/.test(view));
+  // 改好之后刷新失败不能说成「修改失败」：两步分开处理
+  const tf = view.slice(view.indexOf('async toggleFill()'), view.indexOf('editDrawMatchups()'));
+  assert.ok(tf.indexOf("try {\n      await db.setFillByes(this.id, on);\n    } catch") >= 0, '设置失败单独处理');
+  assert.ok(/try \{ await this\.load\(\); \} catch \(e\) \{ wx\.showToast/.test(tf), '刷新失败只轻提示');
+  // 创建页：总是带上 true / false（旧版不带时云端保留原值）
+  assert.ok(/extra\.fillByes = E\.koFill\(d, this\.knownCount\(\)\) > 0/.test(read('pkg-manage/draw-new/draw-new.js')));
   assert.ok(/bindtap="toggleFill"/.test(read('pages/draw-view/draw-view.wxml')));
   const nw = read('pkg-manage/draw-new/draw-new.wxml');
   assert.ok(/单淘汰空位/.test(nw) && /bindtap="setFill"/.test(nw));

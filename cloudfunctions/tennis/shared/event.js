@@ -499,9 +499,24 @@ function koSpare(d) {
   if (!d || d.mode !== 'groups_ko') return 0;
   return Math.max(0, koSize(d) - (d.groupCount || 2) * advOf(d));
 }
-const canFillByes = (d) => { const b = koSpare(d); return b > 0 && b <= (d.groupCount || 2); };
+// 实际能补几个：空位不超过组数才能补；已分组的再看各组（去掉退赛的）够不够 advance + 1 人，
+// 还没分组时按 count 位参加者平均分组估算（创建页已选好人时），都没有就按空位数（报名中还不知道人数）
+function fillRoom(d, count) {
+  const spare = koSpare(d), G = (d && d.groupCount) || 2, need = advOf(d) + 1;
+  if (!spare || spare > G) return 0;
+  if (Array.isArray(d.groups) && d.groups.length) {
+    const wd = withdrawalsOf(d);
+    return Math.min(spare, d.groups.filter((g) => (g.members || []).filter((m) => m && !wd[m.name]).length >= need).length);
+  }
+  if (count > 0) {
+    const lo = Math.floor(count / G);
+    return Math.min(spare, lo >= need ? G : lo + 1 >= need ? count % G : 0);
+  }
+  return spare;
+}
+const canFillByes = (d, count) => fillRoom(d, count) > 0;
 // 这个活动要补几个空位（没开、或不能补是 0）
-const koFill = (d) => (d && d.fillByes === true && canFillByes(d) ? koSpare(d) : 0);
+const koFill = (d, count) => (d && d.fillByes === true ? fillRoom(d, count) : 0);
 // 「每组前 2 名和 2 个最佳第 3 名进入单淘汰」
 function koEntryText(d) {
   const adv = advOf(d), b = koFill(d);

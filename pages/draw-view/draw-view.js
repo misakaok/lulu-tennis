@@ -211,7 +211,7 @@ Page({
       !Object.keys(d.results || {}).length && !(d.withdrawals || []).length;
     // 循环＋淘汰的单淘汰有空位：管理员可以改成由最佳第 N 名补上 / 改回轮空，单淘汰录分前都能改（2026-12-06，云端 setFillByes 再核对）
     const koStarted = matches.some((m) => /^k/.test(m.drawKey || '')) || Object.keys(d.results || {}).some((k) => /^k/.test(k));
-    const canFill = isAdmin && !signing && !ended && d.mode === 'groups_ko' && E.canFillByes(d) && !koStarted;
+    const canFill = isAdmin && !signing && !ended && d.mode === 'groups_ko' && (E.canFillByes(d) || d.fillByes === true) && !koStarted;
     const fillOn = E.koFill(d) > 0;
     const fillBtn = fillOn ? '单淘汰空位改回轮空' : `单淘汰空位由最佳第 ${(d.advance === 1 ? 1 : 2) + 1} 名补上`;
     // 积分标签能不能点（管理员更正类别）：报名中一定还没结算，第一帧就定下来；已生成对阵的由 loadCupBox 按云端结果更正，
@@ -807,11 +807,15 @@ Page({
     this.setData({ fillBusy: true });
     try {
       await db.setFillByes(this.id, on);
-      wx.showToast({ title: on ? '空位已改由第 ' + r + ' 名补上' : '已改回轮空', icon: 'none' });
-      await this.load();
     } catch (e) {
+      this.setData({ fillBusy: false });
       wx.showModal({ title: '修改失败', content: e.message || '请稍后再试', showCancel: false });
-    } finally { this.setData({ fillBusy: false }); }
+      return;
+    }
+    wx.showToast({ title: on ? '空位已改由第 ' + r + ' 名补上' : '已改回轮空', icon: 'none' });
+    // 已经改好了：刷新失败只轻提示，不当成修改失败（再点一次会被当成没变化）
+    try { await this.load(); } catch (e) { wx.showToast({ title: '已修改，刷新失败，请下拉刷新', icon: 'none' }); }
+    this.setData({ fillBusy: false });
   },
   editDrawMatchups() {
     if (this.data.canEdit && this.data.canEditMatchups) wx.navigateTo({ url: '/pkg-manage/draw-new/draw-new?id=' + encodeURIComponent(this.id) + '&manual=1' });

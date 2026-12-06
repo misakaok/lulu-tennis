@@ -1204,6 +1204,8 @@ async function updateDrawSettings({ drawId, settings, settingsVersion }, uid) {
     if (settingsVersion !== version) deny('活动规则已有更新，请重新打开页面后修改');
     if (E.isRotation(d) !== (input.mode === 'rotation')) deny('四人轮转双打的报名方式固定，不能与其他形式互换');
     const next = cleanSettings(Object.assign({}, input, { type: d.type, category: d.category }));
+    // 旧版小程序不带 fillByes：保留原来的选择（新版总会带 true / false）
+    if (input.fillByes === undefined && d.fillByes === true && E.canFillByes(next)) next.fillByes = true;
     if (next.mode === 'bracket' && !next.size) deny('请选择签数');
     if (E.hasGroups(next) && (!next.groupCount || (next.limit && next.groupCount * 2 > next.limit))) {
       deny('每组至少需要 2 位球员或 2 支队伍，请调整组数或报名上限');
@@ -1226,10 +1228,14 @@ async function updateDrawSettings({ drawId, settings, settingsVersion }, uid) {
 async function setFillByes({ drawId, on }, uid) {
   const { d } = await manageDraw(drawId, uid);
   if (d.status === 'signup') deny('报名中请在修改规则里设置');
-  if (d.mode !== 'groups_ko' || !E.canFillByes(d)) deny('这个活动的单淘汰没有空位');
+  if (d.mode !== 'groups_ko') deny('这个活动的单淘汰没有空位');
   if (d.endedAt) deny('这个活动已提前结束');
   const want = on === true;
   if ((d.fillByes === true) === want) return { fillByes: want };
+  // 打开要真有人能补（空位不超过组数、有的组够 advance + 1 人）；关掉随时可以
+  if (want && !E.canFillByes(d)) {
+    deny(E.canFillByes(Object.assign({}, d, { groups: null })) ? `各组人数不够，没有第 ${(d.advance === 1 ? 1 : 2) + 1} 名可以补` : '这个活动的单淘汰没有空位');
+  }
   const started = (await officialEventMatches(drawId)).some((m) => /^k/.test(m.drawKey || '')) ||
     Object.keys(d.results || {}).some((k) => /^k/.test(k));
   if (started) deny('单淘汰已经开始录分，不能再改');

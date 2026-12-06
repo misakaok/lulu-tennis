@@ -489,14 +489,19 @@ Page({
   ruleView() {
     const d = this.draft(), st = E.stageRules(d);
     const ko = E.hasKo(d) ? E.koRounds(d) : [];
-    const q = d.groupCount * d.advance, spare = E.koSpare(d), fill = E.koFill(d);
+    const n = this.knownCount(), q = d.groupCount * d.advance, spare = E.koSpare(d), fill = E.koFill(d, n);
     const koInfo = d.mode !== 'groups_ko' ? ''
       : fill ? `${d.groupCount} 组 × ${d.advance} 人 + ${fill} 个最佳第 ${d.advance + 1} 名 = ${q + fill} 人进入单淘汰（${E.koSize(d)} 签）`
       : `${d.groupCount} 组 × ${d.advance} 人 = ${q} 人进入单淘汰（${E.koSize(d)} 签${spare ? `，${spare} 个轮空给排名靠前的小组第一` : ''}）`;
     return {
       koRoundList: ko.map((r) => ({ players: r.players, name: r.name, custom: !!st.rounds[r.players], rule: st.rounds[r.players] || st.ko, text: E.ruleText(st.ko) })),
-      koInfo, canFill: E.canFillByes(d),
+      koInfo, canFill: E.canFillByes(d, n),
     };
+  },
+  // 已选好的参加人数（双打按队）：用来判断各组够不够人补空位；公开报名还不知道人数是 0
+  knownCount() {
+    if (this.data.entry === 'signup' && !this.data.fromSignup) return 0;
+    try { return this.entrants().length; } catch (e) { return 0; }
   },
   // 首个阶段的规则也写在顶层（旧版本页面和战绩列表用）
   cfg() {
@@ -687,7 +692,7 @@ Page({
     if (!this.data.fromSignup && !this.data.editingSettings && this.data.cupOn) {
       extra.cup = C.drawCupOf({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupPointGroup, scoreVersion: C.SCORE_VERSION } });
     }
-    if (d.mode === 'groups_ko' && E.koFill(d)) extra.fillByes = true;
+    if (d.mode === 'groups_ko') extra.fillByes = E.koFill(d, this.knownCount()) > 0; // 总是带上：没带的（旧版）云端保留原来的选择
     return Object.assign({ mode: d.mode, size: d.size, groupCount: d.groupCount, advance: d.advance, rules }, extra, this.cfg());
   },
 
