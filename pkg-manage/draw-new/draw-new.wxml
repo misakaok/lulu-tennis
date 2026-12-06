@@ -99,6 +99,13 @@
       </view>
       <view class="muted small">{{koInfo}}</view>
     </view>
+    <view wx:if="{{mode === 'groups_ko' && canFill}}" class="field">
+      <text class="label">单淘汰空位</text>
+      <view class="seg {{fromSignup ? 'locked' : ''}}">
+        <view class="seg-item {{fillByes ? '' : 'on'}}" data-v="0" bindtap="setFill">轮空</view>
+        <view class="seg-item {{fillByes ? 'on' : ''}}" data-v="1" bindtap="setFill">最佳第 {{advance + 1}} 名补上</view>
+      </view>
+    </view>
     <!-- LULU 积分（默认不计）：开启后选类别；活动形式由管理员选（循环＋淘汰或单淘汰），开启 / 换类别不改已选的形式 -->
     <view wx:if="{{!fromSignup && !editingSettings && mode !== 'rotation'}}" class="field">
       <text class="label">计入 LULU 积分</text>

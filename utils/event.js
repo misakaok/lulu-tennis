@@ -489,21 +489,68 @@ function groupsFor(d, matches) {
 // 小组第二交叉对阵（A1 对 B2、B1 对 A2…），同组的两人分在上下半区。
 // 小组赛没全部打完之前，签表显示「A 组第 1」这样的占位，不能录分。
 // 小组赛改了比分导致排名变化，签表跟着变；对不上的淘汰赛旧比分自动不算（和淘汰赛改分规则一致）。
+//
+// 空位补人（draws.fillByes，2026-12-06 用户要求）：各组前 advance 名凑不满签数时（如 3 组 × 2 人 = 6 人打 8 签），
+// 空位默认轮空；开了 fillByes 就由各组下一名（前 2 名进入时是第 3 名）里成绩最好的几位补上，对阵原来轮空的小组第一：
+// 成绩较差的对排名靠前的小组第一，首轮不碰同组。只在空位不超过组数时能开（各组下一名够补），见 canFillByes。
+const advOf = (d) => (d && d.advance === 1 ? 1 : 2);
+// 单淘汰的空位数：签数减去各组前 advance 名
+function koSpare(d) {
+  if (!d || d.mode !== 'groups_ko') return 0;
+  return Math.max(0, koSize(d) - (d.groupCount || 2) * advOf(d));
+}
+const canFillByes = (d) => { const b = koSpare(d); return b > 0 && b <= (d.groupCount || 2); };
+// 这个活动要补几个空位（没开、或不能补是 0）
+const koFill = (d) => (d && d.fillByes === true && canFillByes(d) ? koSpare(d) : 0);
+// 「每组前 2 名和 2 个最佳第 3 名进入单淘汰」
+function koEntryText(d) {
+  const adv = advOf(d), b = koFill(d);
+  return `每组前 ${adv} 名` + (b ? `和 ${b} 个最佳第 ${adv + 1} 名` : '') + '进入单淘汰';
+}
+// 各组同一名次之间比成绩：胜率 → 场均净胜盘 → 场均净胜局 → 小组顺序（按场均比，人多的组多打一场不占便宜）
+function crossCmp(x, y) {
+  const per = (k) => y.row[k] * (x.row.played || 1) - x.row[k] * (y.row.played || 1);
+  return per('win') || per('setDiff') || per('gameDiff') || x.gi - y.gi;
+}
+
 function koLines(d, groups) {
-  const G = groups.length, adv = d.advance === 1 ? 1 : 2;
+  const G = groups.length, adv = advOf(d);
   const complete = G > 0 && groups.every((g) => g.fixtures.length > 0 && g.done === g.fixtures.length);
   const n = koSize(d), order = D.bracketOrder(n), lines = new Array(n).fill(null);
   const letter = (gi) => String(groups[gi].name).replace(/\s*组$/, '');
+  const rowAt = (gi, rank) => groups[gi].table.filter((r) => !r.withdrawn)[rank - 1]; // 退赛的不能出线，由下一名递补
   const q = (gi, rank) => {
-    const row = groups[gi].table.filter((r) => !r.withdrawn)[rank - 1]; // 退赛的不能出线，由下一名递补
+    const row = rowAt(gi, rank);
     if (!row) return { bye: true };
     return complete ? { name: row.name, from: `${letter(gi)}${rank}` } : { tbd: true, label: `${letter(gi)} 组第 ${rank}` };
   };
   const pos = (seed) => order.indexOf(seed);
   for (let gi = 0; gi < G; gi++) lines[pos(gi + 1)] = q(gi, 1);
+  // 空位都对着 1 号、2 号…小组第一（B 个）
+  const B = Math.max(0, n - G * adv), wild = [], wildPos = [];
+  if (B > 0 && B <= G && koFill(d)) {
+    const cands = [];
+    for (let gi = 0; gi < G; gi++) { const row = rowAt(gi, adv + 1); if (row) cands.push({ gi, row }); }
+    const k = Math.min(B, cands.length);
+    // 人不够补（有的组没有第 adv+1 名）时，排名靠前的小组第一照旧轮空：补的是对着 B-k+1 … B 号的空位
+    const seats = [];
+    for (let s = B - k + 1; s <= B; s++) seats.push(s);
+    const pick = (complete ? cands.sort(crossCmp) : cands).slice(0, k).reverse(); // 成绩最差的对排名最靠前的
+    const clash = (i, j) => pick[j].gi === seats[i] - 1; // 第 j 位补到 seats[i] 会碰上自己小组第一
+    for (let i = 0; i < k; i++) {
+      if (!clash(i, i)) continue;
+      for (let j = 0; j < k; j++) {
+        if (j !== i && !clash(i, j) && !clash(j, i)) { const t = pick[i]; pick[i] = pick[j]; pick[j] = t; break; }
+      }
+    }
+    seats.forEach((s, i) => {
+      const c = pick[i];
+      if (complete) { wild.push(c.row.name); wildPos.push(pos(s) ^ 1); }
+      lines[pos(s) ^ 1] = complete ? { name: c.row.name, from: `${letter(c.gi)}${adv + 1}` } : { tbd: true, label: `最佳第 ${adv + 1} 名` };
+    });
+  }
   if (adv === 2) {
-    const B = n - G * 2;
-    for (let s = 1; s <= B; s++) lines[pos(s) ^ 1] = { bye: true };
+    for (let s = 1; s <= B; s++) if (!lines[pos(s) ^ 1]) lines[pos(s) ^ 1] = { bye: true };
     const placed = {};
     for (let gi = 0; gi < G; gi++) {
       const p = pos(gi + 1) ^ 1;
@@ -526,14 +573,24 @@ function koLines(d, groups) {
     }
   }
   for (let i = 0; i < n; i++) if (!lines[i]) lines[i] = { bye: true };
-  return { lines, complete };
+  // 只补 1 个空位、补上的正好和对面的小组第一同组（如 3 组各取第 1 名、补 1 个最佳第 2 名是 A2）：没法在补位的人之间换，
+  // 就和别的首轮位置对调，两边都不碰同组、不对轮空
+  const grp = (x) => (x && x.from ? x.from[0] : '');
+  wildPos.forEach((p) => {
+    if (grp(lines[p]) !== grp(lines[p ^ 1])) return;
+    for (let x = 0; x < n; x++) {
+      if (x === p || x === (p ^ 1) || !lines[x].name || !lines[x ^ 1].name) continue;
+      if (grp(lines[x]) !== grp(lines[p ^ 1]) && grp(lines[p]) !== grp(lines[x ^ 1])) { const t = lines[x]; lines[x] = lines[p]; lines[p] = t; break; }
+    }
+  });
+  return { lines, complete, wild };
 }
 
 function knockoutFor(d, matches, groups) {
   const idx = indexFor(matches, d._id);
-  const { lines, complete } = koLines(d, groups || groupsFor(d, matches));
+  const { lines, complete, wild } = koLines(d, groups || groupsFor(d, matches));
   const v = D.bracketView(lines, {}, koLookup(d, idx), 'k', { third: !!d.thirdPlace });
-  return Object.assign(v, { complete });
+  return Object.assign(v, { complete, wild });
 }
 
 /* ---------- 赛程（所有场次的列表） ---------- */
@@ -655,5 +712,5 @@ module.exports = {
   TEAM_SEP, cfgOf, formatText, mtbText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,
   bracketFor, roundRobin, standings, groupsFor, scheduleOf, findFixture, progressOf,
   isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
-  withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor,
+  withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, koSpare, canFillByes, koFill, koEntryText,
 };

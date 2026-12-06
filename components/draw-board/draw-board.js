@@ -68,13 +68,16 @@ Component({
       const isDouble = E.cfgOf(d).type === 'double';
       let groups = [], rounds = [], champion = null, third = null, colH = 0, koPending = false;
       const raw = E.hasGroups(d) ? E.groupsFor(d, matches || []) : [];
+      // 循环＋淘汰：先排出单淘汰，补空位的最佳第 N 名在积分榜上也标「进入下一轮」
+      const v = E.hasKo(d) ? (d.mode === 'groups_ko' ? E.knockoutFor(d, matches || [], raw) : E.bracketFor(d, matches || [])) : null;
+      const wild = (v && v.wild) || [];
       if (E.hasGroups(d)) {
         const adv = d.mode === 'groups_ko' ? (d.advance === 1 ? 1 : 2) : 0;
         groups = raw.map((g) => {
           const table = g.table.map((r) => Object.assign({}, r, {
             avs: avatarsOf(d, r.name),
             mine: isMe(r.name),
-            q: adv && r.rank && r.rank <= adv,
+            q: !!(adv && r.rank && (r.rank <= adv || wild.indexOf(r.name) >= 0)),
             wdText: r.withdrawn === 'void' ? '退赛·成绩取消' : r.withdrawn ? '退赛' : '',
           }));
           return {
@@ -85,8 +88,7 @@ Component({
           };
         });
       }
-      if (E.hasKo(d)) {
-        const v = d.mode === 'groups_ko' ? E.knockoutFor(d, matches || [], raw) : E.bracketFor(d, matches || []);
+      if (v) {
         koPending = d.mode === 'groups_ko' && !v.complete;
         v.rounds.forEach((rd, rIdx) => {
           rd.id = `rd-${rIdx}`;
@@ -103,7 +105,7 @@ Component({
       const activeRound = this.data.activeRound < rounds.length ? this.data.activeRound : 0;
       const next = {
         groups, rounds, champion, third, colH, isDouble, activeRound,
-        both: d.mode === 'groups_ko', koPending, advance: d.advance === 1 ? 1 : 2,
+        both: d.mode === 'groups_ko', koPending, entryText: d.mode === 'groups_ko' ? E.koEntryText(d) : '',
       };
       const sig = JSON.stringify(next);
       if (sig === this._boardSig) return;

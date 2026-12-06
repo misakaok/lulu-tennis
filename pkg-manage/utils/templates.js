@@ -90,6 +90,7 @@ function buildTemplate(input) {
     size: Number(x.size) || 8,
     groupCount: Number(x.groupCount) || 4,
     advance: x.advance === 1 ? 1 : 2,
+    fillByes: mode === 'groups_ko' && x.fillByes === true, // 单淘汰空位由最佳第 N 名补上（没有空位时不生效，见 E.koFill）
     type,
     category: isRot && x.category === 'mixed' ? '' : (x.category || ''),
     limit: isRot || mode === 'bracket' ? 0 : (Number(x.limit) || 0),

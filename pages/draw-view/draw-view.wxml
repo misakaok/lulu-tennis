@@ -179,6 +179,7 @@
         <view class="muted center">三轮换搭档，每人和另外三位各搭档一次；不排总名次</view>
       </view>
       <block wx:elif="{{tab === 'board'}}">
+        <view wx:if="{{(ready || btnReady) && canFill}}" class="btn-line matchup-edit {{fillBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="toggleFill">{{fillBtn}}</view>
         <view wx:if="{{(ready || btnReady) && canEditMatchups}}" class="btn-line matchup-edit" hover-class="tap-on" bindtap="editDrawMatchups">手动调整对阵</view>
         <draw-board draw="{{draw}}" matches="{{matches}}" genders="{{genders}}" me="{{myName}}" editable="{{true}}" bind:open="onOpen" />
       </block>

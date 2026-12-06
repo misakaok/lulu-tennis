@@ -209,6 +209,11 @@ Page({
     const canReopen = canManage && ended;
     const canEditMatchups = isAdmin && !signing && !ended && !E.isRotation(d) && !matches.length &&
       !Object.keys(d.results || {}).length && !(d.withdrawals || []).length;
+    // 循环＋淘汰的单淘汰有空位：管理员可以改成由最佳第 N 名补上 / 改回轮空，单淘汰录分前都能改（2026-12-06，云端 setFillByes 再核对）
+    const koStarted = matches.some((m) => /^k/.test(m.drawKey || '')) || Object.keys(d.results || {}).some((k) => /^k/.test(k));
+    const canFill = isAdmin && !signing && !ended && d.mode === 'groups_ko' && E.canFillByes(d) && !koStarted;
+    const fillOn = E.koFill(d) > 0;
+    const fillBtn = fillOn ? '单淘汰空位改回轮空' : `单淘汰空位由最佳第 ${(d.advance === 1 ? 1 : 2) + 1} 名补上`;
     // 积分标签能不能点（管理员更正类别）：报名中一定还没结算，第一帧就定下来；已生成对阵的由 loadCupBox 按云端结果更正，
     // 这里不先清成 false（否则每次回到这页标签都会先变样再变回来）。顶部所有内容一次 setData，不分几帧蹦出来
     const cupOn = isAdmin && !!C.drawCupOf(d);
@@ -216,7 +221,7 @@ Page({
     const top = {
       draw: d, meta, metaSign, levelText: E.levelRangeText(d), cupTag: C.drawCupText(d), seedLabel, seedRows, error: '', signing, ended, endReason, myName: (me && me.name) || '', myId,
       formatText: cfg.type === 'double' ? '双打' : '单打', rulesSum: E.rulesSummary(d), isDouble: cfg.type === 'double', isRot: E.isRotation(d), matches,
-      isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, posterBtnText, info: this.infoOf(d),
+      isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, canFill, fillOn, fillBtn, posterBtnText, info: this.infoOf(d),
     };
     // 性别角标：按这次读到的球员算，不在画的时候读本机存储（超过 24 小时没校验成员资格、或第一次打开时本机缓存读不到，角标会缺）；
     //   本机缓存画的预览没有球员，沿用这页上次读到的
@@ -784,6 +789,29 @@ Page({
     // 四人轮换：要报满 4 位（候补的不算）才能生成
     if (this.data.isRot && this.data.signups.filter((s) => !s.waiting).length < E.ROTATION_SIZE) { wx.showToast({ title: '四人轮转双打要报满 4 位才能生成对阵', icon: 'none' }); return; }
     wx.navigateTo({ url: '/pkg-manage/draw-new/draw-new?id=' + encodeURIComponent(this.id) + (this.data.canPublish ? '' : '&manual=1') });
+  },
+  // 单淘汰空位：轮空 ↔ 由最佳第 N 名补上（管理员，单淘汰还没录分时）
+  async toggleFill() {
+    if (!this.data.canFill || this.data.fillBusy || !this.d) return;
+    const on = !this.data.fillOn, n = E.koSpare(this.d), r = (this.d.advance === 1 ? 1 : 2) + 1;
+    const go = await new Promise((done) => wx.showModal({
+      title: on ? `空位由最佳第 ${r} 名补上？` : '空位改回轮空？',
+      content: on
+        ? `单淘汰的 ${n} 个空位不再轮空，由各组第 ${r} 名里成绩最好的 ${n} 位补上（依次比胜率、场均净胜盘、场均净胜局），对阵原来轮空的小组第一，首轮不碰同组。单淘汰开始录分后就不能再改。`
+        : `单淘汰的 ${n} 个空位改回轮空，排名靠前的小组第一直接进入下一轮。`,
+      confirmText: on ? '确认补上' : '改回轮空',
+      success: (x) => done(x.confirm),
+      fail: () => done(false),
+    }));
+    if (!go) return;
+    this.setData({ fillBusy: true });
+    try {
+      await db.setFillByes(this.id, on);
+      wx.showToast({ title: on ? '空位已改由第 ' + r + ' 名补上' : '已改回轮空', icon: 'none' });
+      await this.load();
+    } catch (e) {
+      wx.showModal({ title: '修改失败', content: e.message || '请稍后再试', showCancel: false });
+    } finally { this.setData({ fillBusy: false }); }
   },
   editDrawMatchups() {
     if (this.data.canEdit && this.data.canEditMatchups) wx.navigateTo({ url: '/pkg-manage/draw-new/draw-new?id=' + encodeURIComponent(this.id) + '&manual=1' });

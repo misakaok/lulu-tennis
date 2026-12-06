@@ -580,6 +580,8 @@ function recentRemoved() {
 function dismissRemoved() { lastRemoved = null; }
 // 置顶 / 取消置顶（管理员）
 async function pinDraw(id, pinned) { await cloudCall('pinDraw', { drawId: id, pinned: !!pinned }); }
+// 循环＋淘汰已出对阵：单淘汰空位轮空 / 由最佳第 N 名补上（管理员，单淘汰还没录分时）
+async function setFillByes(id, on) { await cloudCall('setFillByes', { drawId: id, on: !!on }); }
 // 提前结束 / 恢复活动（发起人或管理员）
 async function closeDraw(id, closed, reason) { return cloudCall('closeDraw', { drawId: id, closed: !!closed, reason: reason || '' }); }
 // 撤回删除：成功后不再从列表里去掉它，重新读取就能看到
@@ -650,7 +652,7 @@ module.exports = {
   fetchMatches, cachedMatches, cachedMatchesOrNull, fetchMatchesAll, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, addMatch, removeMatch, getMatch,
   fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
-  fetchDraws, cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot,
+  fetchDraws, cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,
   _setCachePartBytes,
 };

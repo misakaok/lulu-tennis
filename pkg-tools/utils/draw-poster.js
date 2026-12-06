@@ -123,12 +123,15 @@ function buildModel(draw, matches, opts) {
   } else {
     const rawGroups = E.hasGroups(d) ? E.groupsFor(d, ms) : [];
     const adv = d.mode === 'groups_ko' ? (d.advance === 1 ? 1 : 2) : 0;
+    const koView = E.hasKo(d) ? (d.mode === 'groups_ko' ? E.knockoutFor(d, ms, rawGroups) : E.bracketFor(d, ms)) : null;
+    const wild = (koView && koView.wild) || []; // 补单淘汰空位的最佳第 N 名，积分榜上也标进入下一轮
     if (E.hasGroups(d)) {
       groups = rawGroups.map((g) => ({
         name: g.name,
         done: g.done,
         total: g.fixtures.length,
         advance: adv,
+        advText: adv ? E.koEntryText(d).replace(/^每组/, '') : '',
         table: g.table.map((r) => ({
           rank: r.rank,
           name: ent(r.name),
@@ -136,7 +139,7 @@ function buildModel(draw, matches, opts) {
           win: r.win,
           lose: r.lose,
           diffText: r.gameDiff > 0 ? `+${r.gameDiff}` : `${r.gameDiff}`,
-          q: !!(adv && r.rank && r.rank <= adv),
+          q: !!(adv && r.rank && (r.rank <= adv || wild.indexOf(r.name) >= 0)),
           withdrawn: r.withdrawn || '',
         })),
         fixtures: compact ? [] : g.fixtures.map((f) => ({
@@ -159,7 +162,7 @@ function buildModel(draw, matches, opts) {
       }));
     }
     if (E.hasKo(d)) {
-      const v = d.mode === 'groups_ko' ? E.knockoutFor(d, ms, rawGroups) : E.bracketFor(d, ms);
+      const v = koView;
       const koItem = (m, label) => {
         const aName = m.a.bye ? '轮空' : (m.a.name ? ent(m.a.name) : (m.a.label || '待定'));
         const bName = m.b.bye ? '轮空' : (m.b.name ? ent(m.b.name) : (m.b.label || '待定'));
@@ -652,7 +655,7 @@ function paintBody(ctx, model, genDate) {
       ctx.textAlign = 'left';
       ctx.fillStyle = '#70708C';
       ctx.font = `21px ${FONT}`;
-      ctx.fillText(`积分榜${g.advance ? ` · 前 ${g.advance} 名进入单淘汰` : ''}`, PAD + 118, y + 37);
+      ctx.fillText(`积分榜${g.advText ? ` · ${g.advText}` : ''}`, PAD + 118, y + 37);
 
       ctx.textAlign = 'right';
       ctx.fillStyle = '#84849E';

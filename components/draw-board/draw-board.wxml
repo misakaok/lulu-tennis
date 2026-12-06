@@ -1,6 +1,6 @@
 <!-- 分组循环：只放积分榜（组内每一场在「场次」里看、录分，2026-12-02 用户觉得和「场次」重复，去掉了组内对阵） -->
 <view wx:if="{{groups.length}}" class="groups">
-  <view wx:if="{{both}}" class="stage-title">分组循环<text class="stage-sub">每组前 {{advance}} 名进入单淘汰</text></view>
+  <view wx:if="{{both}}" class="stage-title">分组循环<text class="stage-sub">{{entryText}}</text></view>
   <view wx:for="{{groups}}" wx:key="name" wx:for-item="g" class="group">
     <view class="g-head">
       <text class="g-name">{{g.name}}</text>

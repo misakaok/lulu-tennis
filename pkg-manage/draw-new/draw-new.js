@@ -24,7 +24,7 @@ const PLACE_DROPPED = { title: '已创建。地点名称没通过安全检测，
 Page({
   data: {
     canPublish: false, authError: '', title: '', mode: 'bracket', size: 8, groupCount: 4, entry: 'signup',
-    type: 'single', advance: 2, byRound: false, koInfo: '',
+    type: 'single', advance: 2, fillByes: false, canFill: false, byRound: false, koInfo: '',
     category: '', limit: 0, limits: LIMITS.single, waitInfo: '',
     rules: { group: DEF_RULE, ko: DEF_RULE, rounds: {} }, koRoundList: [],
     sizes: SIZES, groupOpts: GROUPS,
@@ -97,7 +97,7 @@ Page({
     const { type } = E.cfgOf(d);
     const rules = E.stageRules(d), cup = C.drawCupOf(d);
     const view = {
-      title: d.title, mode: d.mode, size: d.size || 8, groupCount: d.groupCount || 4, advance: d.advance === 1 ? 1 : 2,
+      title: d.title, mode: d.mode, size: d.size || 8, groupCount: d.groupCount || 4, advance: d.advance === 1 ? 1 : 2, fillByes: d.fillByes === true,
       type, category: E.categoryOf(d), rules, byRound: Object.keys(rules.rounds).length > 0,
       limit: d.limit || 0, limits: LIMITS[type], fixedRotation: E.isRotation(d),
       cupOn: !!cup, cupKind: cup ? cup.kind : 'weekly', cupText: C.drawCupText(d),
@@ -166,6 +166,7 @@ Page({
       size: SIZES.indexOf(d.size) >= 0 ? d.size : 8,
       groupCount: GROUPS.indexOf(d.groupCount) >= 0 ? d.groupCount : 4,
       advance: d.advance === 1 ? 1 : 2,
+      fillByes: d.fillByes === true,
       type,
       category: isRot && E.categoryOf(d) === 'mixed' ? '' : E.categoryOf(d),
       limit: isRot || d.mode === 'bracket' ? 0 : limit,
@@ -195,6 +196,7 @@ Page({
       size: d.size,
       groupCount: d.groupCount,
       advance: d.advance,
+      fillByes: d.fillByes,
       type: d.type,
       category: d.category,
       limit: d.limit,
@@ -236,6 +238,7 @@ Page({
       size: SIZES.indexOf(t.size) >= 0 ? t.size : 8,
       groupCount: GROUPS.indexOf(t.groupCount) >= 0 ? t.groupCount : 4,
       advance: t.advance === 1 ? 1 : 2,
+      fillByes: t.fillByes === true,
       type,
       category: isRot && t.category === 'mixed' ? '' : (t.category || ''),
       limit: isRot || t.mode === 'bracket' ? 0 : limit,
@@ -359,7 +362,7 @@ Page({
       category: E.categoryOf(draw), limit: draw.limit || 0, cupText: C.drawCupText(draw),
       waitInfo: !editingMatchups && waiting.length ? `有 ${waiting.length} 条报名在候补，没有默认选上；需要的话可以在下面的名单里点选` : '',
       editingMatchups,
-      title: draw.title, mode: draw.mode, size: draw.size || 8, groupCount: draw.groupCount || 4, advance: draw.advance === 1 ? 1 : 2,
+      title: draw.title, mode: draw.mode, size: draw.size || 8, groupCount: draw.groupCount || 4, advance: draw.advance === 1 ? 1 : 2, fillByes: draw.fillByes === true,
       type: cfg.type, limits: LIMITS[cfg.type === 'double' ? 'double' : 'single'], rules: st, byRound: Object.keys(st.rounds).length > 0,
     });
     if (editingMatchups) {
@@ -480,16 +483,19 @@ Page({
 
   // 当前设置组成的「草稿活动」，用来计算淘汰赛轮次和赛制一览
   draft() {
-    const { mode, size, groupCount, advance, type, rules, byRound } = this.data;
-    return { mode, size, groupCount, advance, type, rules: { group: rules.group, ko: rules.ko, rounds: byRound ? rules.rounds : {} } };
+    const { mode, size, groupCount, advance, fillByes, type, rules, byRound } = this.data;
+    return { mode, size, groupCount, advance, fillByes, type, rules: { group: rules.group, ko: rules.ko, rounds: byRound ? rules.rounds : {} } };
   },
   ruleView() {
     const d = this.draft(), st = E.stageRules(d);
     const ko = E.hasKo(d) ? E.koRounds(d) : [];
-    const q = d.groupCount * d.advance;
+    const q = d.groupCount * d.advance, spare = E.koSpare(d), fill = E.koFill(d);
+    const koInfo = d.mode !== 'groups_ko' ? ''
+      : fill ? `${d.groupCount} 组 × ${d.advance} 人 + ${fill} 个最佳第 ${d.advance + 1} 名 = ${q + fill} 人进入单淘汰（${E.koSize(d)} 签）`
+      : `${d.groupCount} 组 × ${d.advance} 人 = ${q} 人进入单淘汰（${E.koSize(d)} 签${spare ? `，${spare} 个轮空给排名靠前的小组第一` : ''}）`;
     return {
       koRoundList: ko.map((r) => ({ players: r.players, name: r.name, custom: !!st.rounds[r.players], rule: st.rounds[r.players] || st.ko, text: E.ruleText(st.ko) })),
-      koInfo: d.mode === 'groups_ko' ? `${d.groupCount} 组 × ${d.advance} 人 = ${q} 人进入单淘汰（${E.koSize(d)} 签${E.koSize(d) > q ? `，${E.koSize(d) - q} 个轮空给排名靠前的小组第一` : ''}）` : '',
+      koInfo, canFill: E.canFillByes(d),
     };
   },
   // 首个阶段的规则也写在顶层（旧版本页面和战绩列表用）
@@ -602,6 +608,8 @@ Page({
     this.changed(next);
   },
   setAdvance(e) { if (this.data.groupCount !== 1) this.changed({ advance: Number(e.currentTarget.dataset.v) }); },
+  // 单淘汰空位：轮空 / 由最佳第 N 名补上（2026-12-06）；组数、进入人数改了没有空位时这一项藏起来、不再生效（E.koFill）
+  setFill(e) { this.changed({ fillByes: e.currentTarget.dataset.v === '1' }); },
   // 某个阶段 / 轮次的规则变了：stage = 'group' | 'ko' | 轮次人数（'2' = 决赛）
   onRule(e) {
     const stage = String(e.currentTarget.dataset.stage);
@@ -679,6 +687,7 @@ Page({
     if (!this.data.fromSignup && !this.data.editingSettings && this.data.cupOn) {
       extra.cup = C.drawCupOf({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupPointGroup, scoreVersion: C.SCORE_VERSION } });
     }
+    if (d.mode === 'groups_ko' && E.koFill(d)) extra.fillByes = true;
     return Object.assign({ mode: d.mode, size: d.size, groupCount: d.groupCount, advance: d.advance, rules }, extra, this.cfg());
   },
 

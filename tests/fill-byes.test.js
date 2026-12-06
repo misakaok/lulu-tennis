@@ -1,0 +1,250 @@
+// 循环＋淘汰：单淘汰空位由最佳第 N 名补上（draws.fillByes，2026-12-06 用户要求）
+// 3 组 × 前 2 名 = 6 人打 8 签：两个空位原来给 A1、B1 轮空；开了以后由成绩最好的两个第 3 名补上，分别对阵 A1、B1
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { createRequire } = require('module');
+const createEnv = require('./mock-cloud');
+const E = require('../utils/event');
+
+const T = [];
+const test = (name, fn) => T.push({ name, fn });
+const root = path.resolve(__dirname, '..');
+const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+const ok = (r) => { assert.ok(r && r.ok, JSON.stringify(r)); return r; };
+const plain = (v) => JSON.parse(JSON.stringify(v));
+
+const ADMIN = 'admin';
+const DAY = '2026-12-06';
+const NAMES = ['a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4', 'c1', 'c2', 'c3', 'c4'];
+const uidOf = (n) => 'u_' + n;
+const groups3 = () => [0, 1, 2].map((g) => ({ name: 'ABC'[g] + ' 组', members: NAMES.slice(g * 4, g * 4 + 4).map((name) => ({ name })) }));
+const base = (extra) => Object.assign({ _id: 'x', mode: 'groups_ko', groupCount: 3, advance: 2, status: 'drawn', type: 'single', thirdPlace: true, entrants: NAMES, groups: groups3() }, extra);
+
+// 每组按名单顺序排名（排在前面的都赢）；third：各组第 3 名赢第 4 名的比分（用来分出第 3 名之间的高低）
+function groupMatches(d, third) {
+  const out = [];
+  (d.groups || []).forEach((g, gi) => {
+    const mem = g.members.map((x) => x.name);
+    for (let i = 0; i < mem.length; i++) {
+      for (let j = i + 1; j < mem.length; j++) {
+        const s = (third && third[mem[i]]) || [6, 3];
+        out.push({ _id: `m-${gi}-${i}-${j}`, drawId: d._id, drawKey: `g${gi}-${i}-${j}`, ea: mem[i], eb: mem[j], winner: 'a', sets: [{ a: s[0], b: s[1] }], outcome: 'normal' });
+      }
+    }
+  });
+  return out;
+}
+const firstRound = (v) => v.rounds[0].matches.map((m) => [m.a, m.b].map((x) => x.name || x.label || (x.bye ? '轮空' : '?')).join(' vs '));
+
+test('E.koSpare / canFillByes / koFill / koEntryText：只有空位不超过组数时能补', () => {
+  const t = (gc, adv) => ({ mode: 'groups_ko', groupCount: gc, advance: adv });
+  assert.deepStrictEqual([[3, 2], [3, 1], [6, 2], [6, 1], [2, 2], [4, 2], [8, 2], [5, 2], [1, 2]].map(([g, a]) => [E.koSpare(t(g, a)), E.canFillByes(t(g, a))]),
+    [[2, true], [1, true], [4, true], [2, true], [0, false], [0, false], [0, false], [6, false], [0, false]]);
+  assert.strictEqual(E.koSpare({ mode: 'bracket', size: 6 }), 0, '单淘汰活动没有这一项');
+  assert.strictEqual(E.koFill(t(3, 2)), 0, '没开就不补');
+  assert.strictEqual(E.koFill(Object.assign(t(3, 2), { fillByes: true })), 2);
+  assert.strictEqual(E.koFill(Object.assign(t(5, 2), { fillByes: true })), 0, '空位比组数多（第 3 名不够补）不生效');
+  assert.strictEqual(E.koEntryText(t(3, 2)), '每组前 2 名进入单淘汰');
+  assert.strictEqual(E.koEntryText(Object.assign(t(3, 2), { fillByes: true })), '每组前 2 名和 2 个最佳第 3 名进入单淘汰');
+  assert.strictEqual(E.koEntryText(Object.assign(t(3, 1), { fillByes: true })), '每组前 1 名和 1 个最佳第 2 名进入单淘汰');
+});
+
+test('没开补位：对阵和原来完全一样（A1、B1 轮空）；开了、分组循环没打完：对着 A1、B1 写「最佳第 3 名」', () => {
+  const off = E.knockoutFor(base(), []);
+  assert.deepStrictEqual(firstRound(off), ['A 组第 1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '轮空 vs B 组第 1']);
+  assert.deepStrictEqual(off.wild, []);
+  const on = E.knockoutFor(base({ fillByes: true }), []);
+  assert.deepStrictEqual(firstRound(on), ['A 组第 1 vs 最佳第 3 名', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '最佳第 3 名 vs B 组第 1']);
+  assert.ok(on.rounds[0].matches.every((m) => !m.hasBye && !m.ready), '8 强四场都要打，等分组循环打完');
+  // 场次里也多了这两场（轮空不算场次）
+  const ko = E.scheduleOf(base({ fillByes: true }), []).filter((x) => /^k0-/.test(x.key));
+  assert.strictEqual(ko.length, 4);
+  assert.strictEqual(E.scheduleOf(base(), []).filter((x) => /^k0-/.test(x.key)).length, 2);
+});
+
+test('分组循环打完：取成绩最好的两个第 3 名，较差的对 A1，首轮不碰同组', () => {
+  // 第 3 名都是 1 胜 2 负、净胜盘 -1，比净胜局：b3 赢 6:1 最好、c3 6:2 其次、a3 6:4 最差
+  const d = base({ fillByes: true });
+  const ms = groupMatches(d, { a3: [6, 4], b3: [6, 1], c3: [6, 2] });
+  const v = E.knockoutFor(d, ms);
+  assert.strictEqual(v.complete, true);
+  assert.deepStrictEqual(v.wild.slice().sort(), ['b3', 'c3']);
+  // 按成绩 c3 该对 A1、b3 对 B1，但 b3 不能首轮碰 B1：换成 A1 对 b3、B1 对 c3
+  assert.deepStrictEqual(firstRound(v), ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'c3 vs b1']);
+
+  // a3、b3 最好：较差的 b3 对 A1，a3 对 B1（都不同组，不用换）
+  const v2 = E.knockoutFor(d, groupMatches(d, { a3: [6, 1], b3: [6, 2], c3: [6, 4] }));
+  assert.deepStrictEqual(firstRound(v2), ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']);
+  // a3、c3 最好：较差的 a3 碰上 A1，换成 A1 对 c3、B1 对 a3
+  const v3 = E.knockoutFor(d, groupMatches(d, { a3: [6, 2], b3: [6, 4], c3: [6, 1] }));
+  assert.deepStrictEqual(firstRound(v3), ['a1 vs c3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']);
+  // 全部一样：按小组顺序，a3、b3
+  const v4 = E.knockoutFor(d, groupMatches(d));
+  assert.deepStrictEqual(v4.wild.slice().sort(), ['a3', 'b3']);
+});
+
+test('各组人数不一样按场均比；只取第 1 名时补的是最佳第 2 名', () => {
+  // A 组 5 人：a3 赢 2 场（共 4 场，胜率 50%）；B、C 组 4 人：第 3 名赢 1 场（共 3 场，33%）→ a3 一定进
+  const five = ['a1', 'a2', 'a3', 'a4', 'a5'];
+  const d = base({ fillByes: true, entrants: NAMES.concat('a5'), groups: [{ name: 'A 组', members: five.map((name) => ({ name })) }].concat(groups3().slice(1)) });
+  const v = E.knockoutFor(d, groupMatches(d, { b3: [6, 0], c3: [6, 0] }));
+  assert.ok(v.wild.indexOf('a3') >= 0, JSON.stringify(v.wild));
+
+  // 3 组各取第 1 名（4 签）：1 个空位，由最佳第 2 名补上，对阵 A1
+  const d1 = base({ fillByes: true, advance: 1 });
+  const v1 = E.knockoutFor(d1, groupMatches(d1, { a2: [6, 4], b2: [6, 0], c2: [6, 4] }));
+  assert.deepStrictEqual(firstRound(v1), ['a1 vs b2', 'c1 vs b1']);
+  // 最佳第 2 名是 a2：不能首轮再碰 a1，和别的位置对调
+  const v1b = E.knockoutFor(d1, groupMatches(d1, { a2: [6, 0], b2: [6, 4], c2: [6, 4] }));
+  assert.deepStrictEqual(v1b.wild, ['a2']);
+  assert.deepStrictEqual(firstRound(v1b), ['a1 vs c1', 'a2 vs b1'], 'a2 成绩最好照样进，换到对 b1');
+  assert.deepStrictEqual(firstRound(E.knockoutFor(base({ advance: 1 }), groupMatches(d1))), ['a1 vs 轮空', 'c1 vs b1']);
+});
+
+test('第 3 名退赛了不能补位：由同组下一名递补', () => {
+  const d = base({ fillByes: true, withdrawals: [{ entrant: 'b3', stage: 'group', policy: 'walkover' }] });
+  const v = E.knockoutFor(d, groupMatches(d, { a3: [6, 4], b3: [6, 0], c3: [6, 2] }));
+  assert.ok(v.wild.indexOf('b3') < 0, '退赛的不能进入单淘汰');
+});
+
+/* ---------- 云函数 ---------- */
+function setup() {
+  const env = createEnv();
+  env.load();
+  env.members([[ADMIN, '管理员'], ['owner2', '发起人']].concat(NAMES.map((n) => [uidOf(n), n])));
+  return env;
+}
+async function asAdmin(env, action, data, uid) {
+  const old = process.env.ADMIN_OPENIDS;
+  process.env.ADMIN_OPENIDS = uid || ADMIN;
+  try { return await env.call(uid || ADMIN, action, data); }
+  finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
+}
+const drawDoc = (env, id) => Object.assign({ _id: id }, env.coll('draws')[id]);
+const drawMatches = (env, id) => Object.values(env.coll('matches')).filter((m) => m.drawId === id);
+const schOf = (env, id) => E.scheduleOf(drawDoc(env, id), drawMatches(env, id));
+
+async function makeEvent(env, extra) {
+  const id = ok(await asAdmin(env, 'createDraw', { draw: Object.assign({ title: '第1站 周赛', mode: 'groups_ko', groupCount: 3, advance: 2, date: DAY }, extra) })).id;
+  for (const n of NAMES) ok(await env.call(uidOf(n), 'signUp', { drawId: id }));
+  const d = env.coll('draws')[id];
+  const uidMap = {};
+  NAMES.forEach((n) => { uidMap[n] = uidOf(n); });
+  ok(await asAdmin(env, 'generateDraw', { drawId: id, draw: { entrants: NAMES, groups: groups3(), uidOf: uidMap, settingsVersion: d.settingsVersion || 0, rosterVersion: d.rosterVersion || 0 } }));
+  return id;
+}
+
+test('云端：创建时选了补位才存 fillByes；没有空位的形式不存；报名中改规则可以关掉', async () => {
+  const env = setup();
+  const on = ok(await asAdmin(env, 'createDraw', { draw: { title: '补位', mode: 'groups_ko', groupCount: 3, advance: 2, fillByes: true, date: DAY } })).id;
+  assert.strictEqual(env.coll('draws')[on].fillByes, true);
+  const off = ok(await asAdmin(env, 'createDraw', { draw: { title: '不补', mode: 'groups_ko', groupCount: 3, advance: 2, date: DAY } })).id;
+  assert.ok(!('fillByes' in env.coll('draws')[off]));
+  const none = ok(await asAdmin(env, 'createDraw', { draw: { title: '没空位', mode: 'groups_ko', groupCount: 2, advance: 2, fillByes: true, date: DAY } })).id;
+  assert.ok(!('fillByes' in env.coll('draws')[none]), '2 组 × 2 人正好 4 签，没有空位');
+  const br = ok(await asAdmin(env, 'createDraw', { draw: { title: '单淘汰', mode: 'bracket', size: 8, fillByes: true, date: DAY } })).id;
+  assert.ok(!('fillByes' in env.coll('draws')[br]));
+
+  ok(await asAdmin(env, 'updateDrawSettings', { drawId: on, settingsVersion: 0, settings: { mode: 'groups_ko', groupCount: 3, advance: 2 } }));
+  assert.ok(!('fillByes' in env.coll('draws')[on]), '改规则时没选补位就去掉');
+  ok(await asAdmin(env, 'updateDrawSettings', { drawId: on, settingsVersion: 1, settings: { mode: 'groups_ko', groupCount: 3, advance: 2, fillByes: true } }));
+  assert.strictEqual(env.coll('draws')[on].fillByes, true);
+});
+
+test('云端：已出对阵的活动管理员可以切换补位（留档、对阵版本加一），单淘汰录分后不能再改；补上的场次能正常录分', async () => {
+  const env = setup();
+  const id = await makeEvent(env);
+  const v0 = env.coll('draws')[id].drawVersion || 0;
+
+  // 普通成员不能改
+  const denied = await env.call(uidOf('a1'), 'setFillByes', { drawId: id, on: true });
+  assert.ok(!denied.ok && /管理员/.test(denied.error));
+
+  ok(await asAdmin(env, 'setFillByes', { drawId: id, on: true }));
+  assert.strictEqual(env.coll('draws')[id].fillByes, true);
+  assert.strictEqual(env.coll('draws')[id].drawVersion, v0 + 1);
+  const logs = Object.values(env.coll('requests')).filter((r) => r.type === 'fillByes' && r.drawId === id);
+  assert.deepStrictEqual(logs.map((r) => [r.on, r.by, r.byAdmin]), [[true, ADMIN, true]]);
+  ok(await asAdmin(env, 'setFillByes', { drawId: id, on: true })); // 没变化：不再留档、不加版本
+  assert.strictEqual(env.coll('draws')[id].drawVersion, v0 + 1);
+
+  // 每组排在前面的赢 4:1；a3 赢 a4 只是 4:2，第 3 名里 a3 最差，b3、c3 一样（按小组顺序 b3 在前）
+  const setOf = (x) => (x.a === 'a3' && x.b === 'a4' ? { a: 4, b: 2 } : x.a < x.b ? { a: 4, b: 1 } : { a: 1, b: 4 });
+  // 分组循环录分期间照样能改回去、再改回来
+  for (const x of schOf(env, id).filter((y) => y.key[0] === 'g').slice(0, 3)) {
+    ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: x.key, date: DAY, sets: [setOf(x)] }));
+  }
+  ok(await asAdmin(env, 'setFillByes', { drawId: id, on: false }));
+  assert.ok(!('fillByes' in env.coll('draws')[id]));
+  ok(await asAdmin(env, 'setFillByes', { drawId: id, on: true }));
+
+  for (const x of schOf(env, id).filter((y) => y.key[0] === 'g' && !y.done)) {
+    ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: x.key, date: DAY, sets: [setOf(x)] }));
+  }
+  // 成绩较差的 c3 本该对 A1、b3 对 B1；b3 不能首轮碰 B1，换过来
+  const ko = schOf(env, id).filter((x) => /^k0-/.test(x.key));
+  assert.deepStrictEqual(ko.map((x) => [x.key, x.a, x.b, x.ready]),
+    [['k0-0', 'a1', 'b3', true], ['k0-1', 'b2', 'c2', true], ['k0-2', 'c1', 'a2', true], ['k0-3', 'c3', 'b1', true]]);
+
+  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'k0-0', date: DAY, sets: [{ a: 2, b: 4 }] }));
+  const after = schOf(env, id).find((x) => x.key === 'k0-0');
+  assert.strictEqual(after.done, true);
+  assert.strictEqual(after.winner, 'b', '第 3 名补位赢了 A1');
+  const no = await asAdmin(env, 'setFillByes', { drawId: id, on: false });
+  assert.ok(!no.ok && /已经开始录分/.test(no.error), JSON.stringify(no));
+});
+
+test('云端：报名中、单淘汰活动、没有空位的不能切换', async () => {
+  const env = setup();
+  const signing = ok(await asAdmin(env, 'createDraw', { draw: { title: '报名中', mode: 'groups_ko', groupCount: 3, advance: 2, date: DAY } })).id;
+  const r1 = await asAdmin(env, 'setFillByes', { drawId: signing, on: true });
+  assert.ok(!r1.ok && /报名中/.test(r1.error));
+  const env2 = setup();
+  const id = await makeEvent(env2, { groupCount: 3 });
+  env2.coll('draws')[id].groupCount = 2; // 假装成没有空位的形式
+  const r2 = await asAdmin(env2, 'setFillByes', { drawId: id, on: true });
+  assert.ok(!r2.ok && /没有空位/.test(r2.error));
+});
+
+/* ---------- 界面 ---------- */
+function loadScript(relPath, mocks, wxMock, hook) {
+  const file = path.join(root, relPath);
+  const req = createRequire(file);
+  const ctx = {
+    require: (id) => (mocks && Object.prototype.hasOwnProperty.call(mocks, id) ? mocks[id] : req(id)),
+    wx: wxMock || { hideShareMenu() {}, showToast() {}, setNavigationBarTitle() {}, showModal() {} },
+    console, Date, setTimeout, clearTimeout,
+  };
+  Object.assign(ctx, hook);
+  vm.runInNewContext(read(relPath), ctx);
+}
+
+test('对阵表组件：标题写「每组前 2 名和 2 个最佳第 3 名」，补上的第 3 名在积分榜上标进入下一轮', () => {
+  let def;
+  loadScript('components/draw-board/draw-board.js', {}, null, { Component: (x) => { def = x; } });
+  const comp = Object.assign({ data: plain(def.data), setData(o) { Object.assign(this.data, o); } }, def.methods);
+  const obs = def.observers['draw, matches, me, genders'];
+  const d = base({ fillByes: true });
+  obs.call(comp, d, groupMatches(d, { a3: [6, 4], b3: [6, 1], c3: [6, 2] }), '');
+  assert.strictEqual(comp.data.entryText, '每组前 2 名和 2 个最佳第 3 名进入单淘汰');
+  const q = {};
+  comp.data.groups.forEach((g) => g.table.forEach((r) => { if (r.q) q[r.name] = 1; }));
+  assert.deepStrictEqual(Object.keys(q).sort(), ['a1', 'a2', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3']);
+  obs.call(comp, base(), groupMatches(d), '');
+  assert.strictEqual(comp.data.entryText, '每组前 2 名进入单淘汰');
+  assert.ok(read('components/draw-board/draw-board.wxml').indexOf('{{entryText}}') >= 0);
+});
+
+test('管理员入口：活动详情有切换按钮、创建页有「单淘汰空位」选项，都在共享函数上判断', () => {
+  const view = read('pages/draw-view/draw-view.js');
+  assert.ok(/canFill = isAdmin && !signing && !ended && d\.mode === 'groups_ko' && E\.canFillByes\(d\) && !koStarted/.test(view));
+  assert.ok(/db\.setFillByes\(this\.id, on\)/.test(view));
+  assert.ok(/bindtap="toggleFill"/.test(read('pages/draw-view/draw-view.wxml')));
+  const nw = read('pkg-manage/draw-new/draw-new.wxml');
+  assert.ok(/单淘汰空位/.test(nw) && /bindtap="setFill"/.test(nw));
+  assert.ok(/setFillByes: 1/.test(read('cloudfunctions/tennis/index.js').match(/const ADMIN_ONLY = \{[^}]*\}/)[0]), '只给管理员');
+});
+
+module.exports = T;

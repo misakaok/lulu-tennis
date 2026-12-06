@@ -1005,6 +1005,7 @@ function cleanSettings(s) {
   if (gc !== undefined) out.groupCount = gc;
   if (adv !== undefined) out.advance = adv;
   if (out.mode === 'groups_ko' && out.groupCount === 1) out.advance = 2; // 只分 1 组：前 2 名打决赛
+  if (s.fillByes === true && E.canFillByes(out)) out.fillByes = true; // 单淘汰空位由最佳第 N 名补上（见 E.koLines）
   if (out.mode === 'rotation') { out.size = E.ROTATION_SIZE; delete out.groupCount; delete out.advance; } // 四人轮换：固定 4 人
   // 组别（按性别限制报名）和报名上限（小组赛用；淘汰赛的上限就是签数）
   if (s.category === 'm' || s.category === 'f' || (s.category === 'mixed' && out.type === 'double' && out.mode !== 'rotation')) out.category = s.category;
@@ -1211,13 +1212,38 @@ async function updateDrawSettings({ drawId, settings, settingsVersion }, uid) {
     const error = cup && CUP.drawCupError(next, cup.kind);
     if (error) deny(error);
     const data = Object.assign({}, next, {
-      rules: _.set(next.rules), limit: next.limit || _.remove(), settingsVersion: version + 1,
+      rules: _.set(next.rules), limit: next.limit || _.remove(), fillByes: next.fillByes || _.remove(), settingsVersion: version + 1,
       updatedAt: db.serverDate(), updatedBy: uid,
     });
     await ref.update({ data });
     await logAction({ type: 'editDrawSettings', drawId, by: uid, byAdmin: true, before: cleanSettings(d), after: next }, tx);
   });
   return {};
+}
+
+// 循环＋淘汰已出对阵：改「单淘汰空位轮空 / 由最佳第 N 名补上」（管理员，2026-12-06 用户要求）。
+// 单淘汰阶段还没有录分、还没结算积分才能改；改了递增 drawVersion（开着的旧录分页要重新打开），留档
+async function setFillByes({ drawId, on }, uid) {
+  const { d } = await manageDraw(drawId, uid);
+  if (d.status === 'signup') deny('报名中请在修改规则里设置');
+  if (d.mode !== 'groups_ko' || !E.canFillByes(d)) deny('这个活动的单淘汰没有空位');
+  if (d.endedAt) deny('这个活动已提前结束');
+  const want = on === true;
+  if ((d.fillByes === true) === want) return { fillByes: want };
+  const started = (await officialEventMatches(drawId)).some((m) => /^k/.test(m.drawKey || '')) ||
+    Object.keys(d.results || {}).some((k) => /^k/.test(k));
+  if (started) deny('单淘汰已经开始录分，不能再改');
+  await db.runTransaction(async (tx) => {
+    const ref = tx.collection('draws').doc(drawId);
+    const cur = await readOptionalDoc(ref);
+    // 期间有人录了分（fixtureVersion 变了）就重来：可能正好是单淘汰的第一场
+    if (!cur || cur.deleted || cur.endedAt || (cur.drawVersion || 0) !== (d.drawVersion || 0) ||
+        (cur.fixtureVersion || 0) !== (d.fixtureVersion || 0)) deny('活动刚有更新，请刷新后再试');
+    if (CUP.drawCupOf(cur) && await readOptionalDoc(tx.collection(CUP_STOPS).doc(cupKeyOfDraw(drawId)))) deny('已有关联的积分结算，不能调整对阵');
+    await ref.update({ data: { fillByes: want ? true : _.remove(), drawVersion: (cur.drawVersion || 0) + 1, updatedAt: db.serverDate(), updatedBy: uid } });
+    await logAction({ type: 'fillByes', drawId, by: uid, byAdmin: true, on: want }, tx);
+  });
+  return { fillByes: want };
 }
 
 async function updateDrawInfo({ drawId, info }, uid) {
@@ -2142,7 +2168,7 @@ async function createMemberProfile(target, gender, uid) {
   return { ok: true, created: true };
 }
 
-const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, createInvite: 1, revokeInvite: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, pinDraw: 1 };
+const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, createInvite: 1, revokeInvite: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, pinDraw: 1, setFillByes: 1 };
 
 async function memberStatus(_d, uid) {
   const m = await memberOf(uid);
@@ -2946,7 +2972,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；
