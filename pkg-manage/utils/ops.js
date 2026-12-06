@@ -239,15 +239,13 @@ function opsReport(input) {
   if (singleBoard.length) {
     lines.push('', `三、${year} 单打年终积分榜 Top10`);
     singleBoard.slice(0, 10).forEach((r) => {
-      const grp = r.pointGroup !== 'open' ? ` [${C.pointGroupText(r.pointGroup)}]` : '';
-      lines.push(`${r.rank}. ${r.ids.map(nameOf).join(' / ')}${grp} — ${C.numText(r.total)} 分（${r.stops} 站，${r.champions} 冠）`);
+      lines.push(`${r.rank}. ${r.ids.map(nameOf).join(' / ')} — ${C.numText(r.total)} 分（${r.stops} 站，${r.champions} 冠）`);
     });
   }
   if (doubleBoard.length) {
     lines.push('', `四、${year} 双打年终积分榜 Top10`);
     doubleBoard.slice(0, 10).forEach((r) => {
-      const grp = r.pointGroup !== 'open' ? ` [${C.pointGroupText(r.pointGroup)}]` : '';
-      lines.push(`${r.rank}. ${r.ids.map(nameOf).join(' / ')}${grp} — ${C.numText(r.total)} 分（${r.stops} 站，${r.champions} 冠）`);
+      lines.push(`${r.rank}. ${r.ids.map(nameOf).join(' / ')} — ${C.numText(r.total)} 分（${r.stops} 站，${r.champions} 冠）`);
     });
   }
   if (bySlot.length) {
@@ -263,10 +261,10 @@ function opsReport(input) {
   const cupCsvRows = [];
   [['单打年终榜', singleBoard], ['双打年终榜', doubleBoard]].forEach(([label, board]) => {
     board.forEach((r) => {
-      cupCsvRows.push([label, r.rank, r.ids.map(nameOf).join(' / '), C.pointGroupText(r.pointGroup) || '不分组', C.numText(r.total), r.stops, r.champions]);
+      cupCsvRows.push([label, r.rank, r.ids.map(nameOf).join(' / '), C.numText(r.total), r.stops, r.champions]);
     });
   });
-  const cupCsv = buildCsv(['榜别', '名次', '姓名', '积分组别', '总分', '站数', '冠军数'], cupCsvRows);
+  const cupCsv = buildCsv(['榜别', '名次', '姓名', '总分', '站数', '冠军数'], cupCsvRows);
 
   return {
     today,

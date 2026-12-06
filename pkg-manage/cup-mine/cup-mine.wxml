@@ -15,15 +15,11 @@
       <view class="cm-sum-l">{{year}} 年{{whichText}}积分{{which === 'encounter' ? '（单独统计）' : ''}}</view>
       <view class="cm-sum-n">{{sum.total}}</view>
       <view class="cm-sum-s">计入 {{sum.stops}} 站<text wx:if="{{sum.champions}}"> · 冠军 {{sum.champions}} 次</text></view>
-      <view wx:if="{{bestGroup}}" class="cm-sum-s">年终计入：{{bestGroup}}</view>
     </view>
 
     <view wx:if="{{meHidden}}" class="cm-hint" bindtap="openShown">你没有开启公开展示，积分榜上显示为「球友」 ›</view>
 
     <view wx:if="{{items.length}}" class="card cm-list">
-      <view wx:if="{{groupTotals.length}}" class="cm-sub">
-        <text wx:for="{{groupTotals}}" wx:key="name">{{index ? ' · ' : ''}}{{item.name}} {{item.total}} 分</text>
-      </view>
       <view wx:for="{{items}}" wx:key="i" class="cm-row">
         <view class="cm-top">
           <text class="cm-date">{{item.date}}</text>
@@ -32,7 +28,6 @@
           <text class="cm-total">+{{item.total}}</text>
         </view>
         <view wx:if="{{item.partner}}" class="cm-sub">和 {{item.partner}} 一队</view>
-        <view wx:if="{{!item.counted}}" class="cm-sub">未计入年度总分</view>
         <view class="cm-pts">
           <text>基础 {{item.base}}</text>
           <text wx:if="{{item.split}}">（{{item.split}}）</text>

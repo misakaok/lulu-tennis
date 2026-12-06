@@ -100,8 +100,9 @@ function buildTemplate(input) {
     location: E.locationOf(x.location),
     place: x.location ? E.placeOf(x.place) : null,
     level: E.levelRangeOf(x.level),
-    cupOn: !isRot && !!x.cupOn && !C.drawCupError({ mode }, x.cupKind),
+    cupOn: !isRot && !!x.cupOn && !C.drawCupError({ mode }, x.cupKind, x.cupFloor === true),
     cupKind: C.kindText(x.cupKind) ? x.cupKind : 'weekly',
+    cupFloor: x.cupFloor === true,
     cupPointGroup: C.pointGroupText(x.cupPointGroup) ? x.cupPointGroup : 'open',
     savedAt: Date.now(),
   };

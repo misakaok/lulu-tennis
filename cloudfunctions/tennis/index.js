@@ -1114,7 +1114,7 @@ async function manageDraw(drawId, uid) {
 }
 
 // 新生成的对阵是否带三四名（2026-11-29 用户要求）：单淘汰和循环＋淘汰，只要淘汰阶段有 4 强那一轮（签数 >= 4）
-const hasThirdPlace = (settings, s) => E.hasKo(settings) && E.koSize(settings) >= 4 && (!s.lines || s.lines.length >= 4);
+// 第 3、4 名：2026-12-06 起新对阵不再生成（用户要求），旧活动的见 E.thirdOn
 
 // 创建球友活动：只有设置（开放报名），或连同签表一起（直接生成）
 async function createDraw({ draw }, uid) {
@@ -1126,11 +1126,13 @@ async function createDraw({ draw }, uid) {
   // 计入 LULU 积分（默认不计）：活动形式要有最后一轮（循环＋淘汰或单淘汰，签数不限），见 CUP.drawCupError
   if (p.cup !== undefined && p.cup !== null && p.cup !== false) {
     const kind = plainObj(p.cup) ? p.cup.kind : '';
-    const err = CUP.drawCupError(settings, kind);
+    const floorOnly = plainObj(p.cup) && p.cup.floorOnly === true; // 只记参加保底（2026-12-06）：不用推名次
+    const err = CUP.drawCupError(settings, kind, floorOnly);
     if (err) deny(err);
     const pointGroup = CUP.pointGroupOf(kind, p.cup.pointGroup);
     if (p.cup.pointGroup && !pointGroup) deny('积分组别不正确');
-    doc.cup = { kind, pointGroup: pointGroup || 'open', scoreVersion: CUP.SCORE_VERSION };
+    // 只记参加保底不分组别（组别不影响分数）
+    doc.cup = Object.assign({ kind, pointGroup: (!floorOnly && pointGroup) || 'open', scoreVersion: CUP.SCORE_VERSION }, floorOnly ? { floorOnly: true } : {});
   }
   const [title, pl] = await Promise.all([checkedTitle(p.title, uid), checkedPlace(p.place, doc.location, uid)]);
   doc.title = title;
@@ -1138,7 +1140,7 @@ async function createDraw({ draw }, uid) {
   if (Array.isArray(p.entrants) && settings.mode === 'rotation') deny('四人轮转双打要先公开报名，满 4 人后再生成对阵');
   if (Array.isArray(p.entrants)) {
     const s = await cleanStructure('', settings, p, uid);
-    Object.assign(doc, s, { status: 'drawn', thirdPlace: hasThirdPlace(settings, s) });
+    Object.assign(doc, s, { status: 'drawn' });
   } else doc.status = 'signup';
   const r = await db.collection('draws').add({ data: Object.assign(doc, { _openid: uid, createdAt: db.serverDate() }) });
   return { id: r._id, placeDropped: !!pl.placeDropped };
@@ -1172,7 +1174,7 @@ async function generateDraw({ drawId, draw, manual }, uid) {
   }
   const settings = cleanSettings(d);
   const s = await cleanStructure(drawId, settings, p, uid, manualDraw ? d.uidOf || {} : {});
-  const data = Object.assign({}, s, { status: 'drawn', thirdPlace: hasThirdPlace(settings, s), results: _.set({}), teams: _.set(s.teams), avatars: _.set(s.avatars), uidOf: _.set(s.uidOf), drawVersion: (d.drawVersion || 0) + 1 });
+  const data = Object.assign({}, s, { status: 'drawn', thirdPlace: false, results: _.set({}), teams: _.set(s.teams), avatars: _.set(s.avatars), uidOf: _.set(s.uidOf), drawVersion: (d.drawVersion || 0) + 1 });
   if (!manualDraw || d.status === 'signup') data.slots = _.set({});
   if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); } // 四人轮换：没有签位和分组
   await db.runTransaction(async (tx) => {
@@ -1211,7 +1213,7 @@ async function updateDrawSettings({ drawId, settings, settingsVersion }, uid) {
       deny('每组至少需要 2 位球员或 2 支队伍，请调整组数或报名上限');
     }
     const cup = CUP.drawCupOf(d);
-    const error = cup && CUP.drawCupError(next, cup.kind);
+    const error = cup && CUP.drawCupError(next, cup.kind, !!cup.floorOnly);
     if (error) deny(error);
     const data = Object.assign({}, next, {
       rules: _.set(next.rules), limit: next.limit || _.remove(), fillByes: next.fillByes || _.remove(), settingsVersion: version + 1,
@@ -2174,7 +2176,7 @@ async function createMemberProfile(target, gender, uid) {
   return { ok: true, created: true };
 }
 
-const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, createInvite: 1, revokeInvite: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, pinDraw: 1, setFillByes: 1 };
+const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, createInvite: 1, revokeInvite: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, setDrawCup: 1, pinDraw: 1, setFillByes: 1 };
 
 async function memberStatus(_d, uid) {
   const m = await memberOf(uid);
@@ -2722,7 +2724,7 @@ const cupView = (d) => ({
   id: d._id, date: d.date, year: d.year, kind: d.kind, format: d.format, places: d.places, results: d.results || [],
   status: d.status, fixes: d.fixes || 0, updatedAt: tsOf({ createdAt: d.updatedAt }) || tsOf(d), drawId: d.drawId || '',
   pointGroup: CUP.pointGroupOf(d.kind, d.pointGroup),
-  scoreVersion: d.scoreVersion || 0,
+  scoreVersion: d.scoreVersion || 0, floorOnly: d.floorOnly === true,
 });
 // 活动结算的那一站：编号由活动 ID 固定算出（重复点、几位管理员同时结算都落到同一条，数据库按编号只能新增一次）
 const cupKeyOfDraw = (drawId) => 'd' + md5('draw:' + drawId).slice(0, 24);
@@ -2737,6 +2739,30 @@ async function readOptionalDoc(ref) {
 }
 
 // 管理员只更正已标记积分的活动类别。和活动结算在同一组文档上做事务校验。
+// 建活动时忘了选「计入 LULU 积分」：管理员在活动详情补选（2026-12-06 用户要求）。只能从不计改成计入，计入后改类别走 updateDrawCupKind；
+// 撤下过积分的活动不能再补；留档。已经手动补录过同一天同类别的站，cupFromDraw 照旧认出来，不会重复结算
+async function setDrawCup({ drawId, cup }, uid) {
+  if (!isAdmin(uid)) deny('只有管理员可以操作');
+  if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
+  const c = plainObj(cup) ? cup : {};
+  const kind = c.kind, floorOnly = c.floorOnly === true;
+  if (!CUP.kindText(kind)) deny('请选择有效积分类别');
+  const pointGroup = CUP.pointGroupOf(kind, c.pointGroup);
+  if (c.pointGroup && !pointGroup) deny('积分组别不正确');
+  const next = Object.assign({ kind, pointGroup: (!floorOnly && pointGroup) || 'open', scoreVersion: CUP.SCORE_VERSION }, floorOnly ? { floorOnly: true } : {}); // 只记保底不分组别
+  await db.runTransaction(async (tx) => {
+    const ref = tx.collection('draws').doc(drawId);
+    const d = await readOptionalDoc(ref);
+    if (!d || d.deleted) deny('活动不存在，可能已被删除');
+    if (CUP.drawCupOf(d)) deny('这个活动已经计入 LULU 积分，请刷新后再看');
+    const error = CUP.drawCupError(d, kind, floorOnly);
+    if (error) deny(error);
+    if (await readOptionalDoc(tx.collection(CUP_STOPS).doc(cupKeyOfDraw(drawId)))) deny('这个活动的积分撤下过，不能再计入；需要的话请补录一站');
+    await ref.update({ data: { cup: _.set(next), updatedAt: db.serverDate(), updatedBy: uid } });
+    await logAction({ type: 'addDrawCup', drawId, by: uid, byAdmin: true, cup: next }, tx);
+  });
+  return { cup: CUP.drawCupOf({ cup: next }) };
+}
 async function updateDrawCupKind({ drawId, kind, fromKind }, uid) {
   if (!isAdmin(uid)) deny('只有管理员可以操作');
   if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
@@ -2814,10 +2840,10 @@ async function cupFromDraw({ drawId }, uid, prefetched) {
 const cupCanon = (d) => {
   const p = d.places || {};
   const t = (x) => (Array.isArray(x) ? x.slice() : []);
-  return JSON.stringify([d.date, d.kind, d.format, d.scoreVersion || 0, CUP.pointGroupOf(d.kind, d.pointGroup), t(p.champion), t(p.runnerUp), (p.semis || []).map(t), (p.floor || []).map(t),
+  return JSON.stringify([d.date, d.kind, d.format, d.scoreVersion || 0, CUP.pointGroupOf(d.kind, d.pointGroup), d.floorOnly === true, t(p.champion), t(p.runnerUp), (p.semis || []).map(t), (p.floor || []).map(t),
     (d.results || []).map((r) => [r.tier, r.key, r.base, r.bonus, r.total])]);
 };
-const cupSummary = (d) => (d ? { date: d.date, kind: d.kind, format: d.format, pointGroup: d.pointGroup || '', scoreVersion: d.scoreVersion || 0, places: d.places, results: (d.results || []).map((r) => ({ tier: r.tier, ids: r.ids, total: r.total })) } : null);
+const cupSummary = (d) => (d ? { date: d.date, kind: d.kind, format: d.format, pointGroup: d.pointGroup || '', scoreVersion: d.scoreVersion || 0, floorOnly: d.floorOnly === true, places: d.places, results: (d.results || []).map((r) => ({ tier: r.tier, ids: r.ids, total: r.total })) } : null);
 
 // 读到的那一份（old）在写入前有没有被别人改过：状态、更正次数、名次和结算结果任何一项变了都算
 const cupChanged = (saved, old) => Boolean(saved) !== Boolean(old) ||
@@ -2831,7 +2857,7 @@ async function writeLinkedCup(linked, key, old, data) {
     const saved = await readOptionalDoc(ref);
     if (saved && saved.deleted) deny('这个活动的积分已经撤下，不能再结算；需要的话请补录一站');
     const cup = CUP.drawCupOf(d);
-    if (!cup || cup.kind !== linked.kind || cup.pointGroup !== linked.pointGroup) {
+    if (!cup || cup.kind !== linked.kind || cup.pointGroup !== linked.pointGroup || !!cup.floorOnly !== linked.floorOnly) {
       deny('活动的积分设置刚刚有变动，请重新打开结算页');
     }
     if (cupChanged(saved, old)) deny('这个活动的积分刚刚已由另一位管理员更新，请返回后重新打开');
@@ -2893,7 +2919,7 @@ async function cupSave({ key, stop, publish, drawId }, uid) {
       if (old && old.deleted) deny('这个活动的积分已经撤下，不能再结算；需要的话请补录一站');
       if (!old || old.status !== 'published') deny('这个活动还有场次没打完，全部结束后才能结算积分');
     }
-    linked = { drawId, kind: fresh.kind, format: fresh.format, pointGroup: fresh.pointGroup, playedKeys: fresh.playedKeys };
+    linked = { drawId, kind: fresh.kind, format: fresh.format, pointGroup: fresh.pointGroup, floorOnly: !!fresh.floorOnly, playedKeys: fresh.playedKeys };
   } else if (typeof key === 'string' && DRAW_CUP_KEY.test(key)) deny('这一站是从活动结算的，请在活动详情里打开');
   if (typeof key !== 'string' || !CUP_KEY.test(key)) deny('缺少这一站的编号，请返回后重新打开补录页');
   if (!linked) old = await getDoc(CUP_STOPS, key);
@@ -2904,7 +2930,11 @@ async function cupSave({ key, stop, publish, drawId }, uid) {
   // 活动以创建时的组别为准；已发布的站组别固定，草稿可核对组别。
   let pointGroup = linked ? linked.pointGroup : old ? old.pointGroup : input.pointGroup;
   if (!linked && old && !wasPub && old.pointGroup && input.pointGroup) pointGroup = input.pointGroup;
-  const c = CUP.cleanStop(Object.assign({}, input, { pointGroup }), today());
+  // 只记参加保底：活动结算的跟活动走；手动补录的按这次选的（更正时也能改）
+  const floorOnly = linked ? linked.floorOnly : input.floorOnly === true;
+  // 手动补录的只记保底不分组别（组别不影响分数）；已发布的照旧固定原组别
+  if (!linked && !wasPub && floorOnly) pointGroup = 'open';
+  const c = CUP.cleanStop(Object.assign({}, input, { pointGroup, floorOnly }), today());
   if (!c.ok) deny(c.error);
   const rec = c.rec;
   if (linked && (rec.kind !== linked.kind || rec.format !== linked.format)) deny(`这个活动是${CUP.kindText(linked.kind)} · ${CUP.formatText(linked.format)}，类别和单打 / 双打不能改`);
@@ -2925,6 +2955,7 @@ async function cupSave({ key, stop, publish, drawId }, uid) {
   const how = !old ? (status === 'published' ? 'publish' : 'draft') : wasPub ? 'fix' : status === 'published' ? 'publish' : 'draft';
   const data = Object.assign({}, rec, { status, updatedBy: uid, updatedAt: db.serverDate() }, linked ? { drawId: linked.drawId } : {});
   if (old && old.pointGroup && !rec.pointGroup) data.pointGroup = '';
+  if (old && old.floorOnly === true && !rec.floorOnly) data.floorOnly = false; // 改回按名次（update 不会自己去掉旧字段）
   if (how === 'fix') data.fixes = (old.fixes || 0) + 1;
   if (status === 'published' && !wasPub) data.publishedAt = db.serverDate();
   if (linked) await writeLinkedCup(linked, key, old, data);
@@ -2978,7 +3009,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

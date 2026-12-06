@@ -160,7 +160,9 @@
 .big-half.b { background: #2E2E4A; border: 2rpx solid rgba(255, 255, 255, 0.14); }
 .big-half.dis { opacity: 0.6; }
 .big-info { flex: 1; min-width: 0; margin-right: 20rpx; }
-.big-name-row { display: flex; align-items: center; }
+.big-name-row { position: relative; display: flex; align-items: center; }
+/* 发球圆点挂在名字左边的留白里、不占位：名字和下面的局数左边对齐 */
+.big-name-row .bd-srv { position: absolute; left: -22rpx; top: 50%; margin: -7rpx 0 0; }
 .big-name { font-size: 40rpx; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .big-pt { margin-left: 14rpx; padding: 2rpx 14rpx; border-radius: 14rpx; font-size: 22rpx; font-weight: 600; background: #C9E33A; color: #2E3600; }
 .big-sets { margin-top: 22rpx; display: flex; align-items: baseline; }

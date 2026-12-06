@@ -99,7 +99,6 @@ Component({
       const all = C.board(list, year, which);
       const rows = all.map((r) => ({
         key: r.key, rank: r.rank, total: r.total, stops: r.stops, champions: r.champions,
-        pointGroup: r.pointGroup !== 'open' ? C.pointGroupText(r.pointGroup) : '',
         people: this.people(r.ids), mine: r.ids.indexOf(this.myId) >= 0,
         sources: r.sources.map((s, i) => ({
           i, stopId: s.stopId, date: s.date.slice(5), kind: C.stopKindText(s), tier: C.tierText(s.tier),

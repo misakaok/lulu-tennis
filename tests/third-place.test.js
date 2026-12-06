@@ -1,4 +1,4 @@
-// 淘汰阶段三四名（2026-11-29 用户要求）：D.bracketView、E.scheduleOf/ruleFor/progressOf/impactOf、
+// 淘汰阶段三四名（2026-11-29 用户要求；2026-12-06 起新对阵不再生成，旧活动只有打过的才显示、计入，见 E.thirdOn）：D.bracketView、E.scheduleOf/ruleFor/progressOf/impactOf、
 // 真实云函数完整流程（单淘汰、循环＋淘汰、改 4 强比分影响、4 强负者退赛、LULU 积分）、对阵表组件、活动列表/详情与长图
 const assert = require('assert');
 const fs = require('fs');
@@ -66,6 +66,21 @@ async function createAndGenerateBracket(env, extra) {
   return id;
 }
 
+// 旧活动打过的第 3、4 名：2026-12-06 起录分入口没了（没打的不显示），测试直接放一条和 recordEventMatch 写的一样的比分
+function legacyP3(env, id, a, b, sets, key) {
+  key = key || 'p3';
+  const d = env.coll('draws')[id];
+  d.thirdPlace = true;
+  const w = sets[0].a > sets[0].b ? 'a' : 'b';
+  const _id = 'ev_' + key + '_' + id;
+  env.put('matches', {
+    _id, type: 'single', a: [a], b: [b], aIds: [uidOf(a)], bIds: [uidOf(b)], drawId: id, drawKey: key, ea: a, eb: b, drawTitle: d.title,
+    stage: key === 'kp3' ? '单淘汰 · 第 3、4 名' : '第 3、4 名', date: DAY, bestOf: 1, setGames: 4, noAd: true, sets, winner: w,
+    setsWon: { a: w === 'a' ? 1 : 0, b: w === 'b' ? 1 : 0 }, outcome: 'normal', recordedBy: ADMIN, rev: 1, createdAt: Date.now(),
+  });
+  return _id;
+}
+
 function loadScript(relPath, mocks, wxMock, hook) {
   const file = path.join(root, relPath);
   const req = createRequire(file);
@@ -125,10 +140,12 @@ test('D.bracketView：8 人带 opts.third 时 rounds 不变，4 强打完生成 
   assert.strictEqual(D.bracketView([{ name: 'Alice' }, { name: 'Bob' }], {}, null, '', { third: true }).third, null);
 });
 
-test('E.scheduleOf：8 签单淘汰共 8 场、三四名在 4 强后最后一轮前；循环＋淘汰多 kp3；旧活动与 2 签不变', () => {
+test('E.scheduleOf：旧活动带第 3、4 名的，没打不显示；打过的在 4 强后最后一轮前；循环＋淘汰的 kp3 一样；2 签不变', () => {
   const lines8 = NAMES.map((name) => ({ name }));
   const dNew = { _id: 'd1', mode: 'bracket', size: 8, status: 'drawn', thirdPlace: true, entrants: NAMES, lines: lines8 };
-  const sch = E.scheduleOf(dNew, []);
+  assert.deepStrictEqual(E.scheduleOf(dNew, []).map((x) => x.key), ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1', '2-0'], '没打：不显示、不算待赛（2026-12-06）');
+  const rec = (id, key) => ({ _id: 'r' + key, drawId: id, drawKey: key, ea: 'x', eb: 'y', winner: 'a', sets: [{ a: 4, b: 1 }], outcome: 'normal' });
+  const sch = E.scheduleOf(dNew, [rec('d1', 'p3')]);
   assert.strictEqual(sch.length, 8);
   assert.deepStrictEqual(sch.map((x) => x.key), ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1', 'p3', '2-0']);
   assert.strictEqual(sch[6].stage, '第 3、4 名');
@@ -145,7 +162,8 @@ test('E.scheduleOf：8 签单淘汰共 8 场、三四名在 4 强后最后一轮
     { name: 'B 组', members: [{ name: 'Dora' }, { name: 'Eve' }, { name: 'Fay' }] },
   ];
   const dGk = { _id: 'gk1', mode: 'groups_ko', groupCount: 2, advance: 2, status: 'drawn', thirdPlace: true, entrants: NAMES.slice(0, 6), groups: groups2 };
-  const koKeys = E.scheduleOf(dGk, []).filter((x) => x.key[0] === 'k').map((x) => [x.key, x.stage]);
+  assert.ok(!E.scheduleOf(dGk, []).some((x) => x.key === 'kp3'));
+  const koKeys = E.scheduleOf(dGk, [rec('gk1', 'kp3')]).filter((x) => x.key[0] === 'k').map((x) => [x.key, x.stage]);
   assert.deepStrictEqual(koKeys, [
     ['k0-0', '单淘汰 · 4 强'],
     ['k0-1', '单淘汰 · 4 强'],
@@ -155,7 +173,7 @@ test('E.scheduleOf：8 签单淘汰共 8 场、三四名在 4 强后最后一轮
 
   // 淘汰签数只有 2（2 组各出 1 名）：不生成三四名
   const dGk2 = { _id: 'gk2', mode: 'groups_ko', groupCount: 2, advance: 1, status: 'drawn', thirdPlace: true, entrants: NAMES.slice(0, 6), groups: groups2 };
-  assert.deepStrictEqual(E.scheduleOf(dGk2, []).filter((x) => x.key[0] === 'k').map((x) => x.key), ['k0-0']);
+  assert.deepStrictEqual(E.scheduleOf(dGk2, [rec('gk2', 'kp3')]).filter((x) => x.key[0] === 'k').map((x) => x.key), ['k0-0']);
 });
 
 test('E.ruleFor：p3 / kp3 沿用 4 强规则（含单独设置 rules.rounds[4]），stage 为「单淘汰 · 三四名」', () => {
@@ -178,98 +196,55 @@ test('E.ruleFor：p3 / kp3 沿用 4 强规则（含单独设置 rules.rounds[4]�
   assert.deepStrictEqual([r2.setGames, r2.noAd, r2.bestOf], [6, false, 1]);
 });
 
-test('云端完整流程（8 签单淘汰）：generateDraw 写 thirdPlace、全部录分、不算最后一轮、计入正式战绩与水平分', async () => {
+test('新对阵不再有第 3、4 名（2026-12-06）：generateDraw / createDraw 不写 thirdPlace，冠军决出就打完；旧活动打过的第 3、4 名照常计入正式战绩与水平分', async () => {
   const env = setup();
   const id = await createAndGenerateBracket(env);
-  const rawDraw = env.coll('draws')[id];
-  assert.strictEqual(rawDraw.thirdPlace, true);
-  assert.strictEqual(E.publicDraw(rawDraw).thirdPlace, true);
-
-  // 单场安排支持 p3
-  const slotRes = ok(await asAdmin(env, 'setFixtureSlot', { drawId: id, key: 'p3', slot: { date: DAY, time: '16:30', court: '2 号场' } }));
-  assert.strictEqual(slotRes.slot.court, '2 号场');
-
-  // 打完 8 强和 4 强（每次 A 胜：0-0 Alice、0-1 Carl、0-2 Eve、0-3 Gus；1-0 Alice、1-1 Eve）
+  assert.ok(!env.coll('draws')[id].thirdPlace);
   for (const key of ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1']) {
     ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key, date: DAY, sets: [{ a: 4, b: 1 }] }));
   }
-  const p3 = schOf(env, id).find((x) => x.key === 'p3');
-  assert.ok(p3 && p3.ready && !p3.done);
-  assert.deepStrictEqual([p3.a, p3.b, p3.stage, p3.slot.court], ['Carl', 'Gus', '第 3、4 名', '2 号场']);
-
-  // 「我的下一场」：4 强落败的 Carl 在三四名没打前，下一场指向 p3
-  const nx = NX.nextMatch([drawDoc(env, id)], drawMatches(env, id), 'carl', [], DAY);
-  assert.ok(nx && nx.key === 'p3' && nx.stage === '第 3、4 名' && nx.opponent === 'Gus' && nx.court === '2 号场');
-
-  // 打完最后一轮（2-0 Alice 胜 Eve）和三四名（p3 Carl 胜 Gus，由参赛者 Carl 自己录分）
+  assert.ok(!schOf(env, id).some((x) => x.key === 'p3'));
+  const r = await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'p3', date: DAY, sets: [{ a: 4, b: 1 }] });
+  assert.strictEqual(r.ok, false, '没有这一场，不能录');
+  // 「我的下一场」：4 强落败的 Carl 没有下一场
+  assert.strictEqual(NX.nextMatch([drawDoc(env, id)], drawMatches(env, id), 'carl', [], DAY), null);
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '2-0', date: DAY, sets: [{ a: 4, b: 2 }] }));
-  const p3Saved = ok(await env.call('carl', 'recordEventMatch', { drawId: id, key: 'p3', date: DAY, sets: [{ a: 4, b: 2 }] }));
-
-  // 管理员更正三四名比分与撤销后再重录同样生效（发起人撤销已锁定比分须带固定原因）
-  ok(await asAdmin(env, 'adminFixScore', { matchId: p3Saved.matchId, sets: [{ a: 4, b: 1 }] }));
-  assert.strictEqual(schOf(env, id).find((x) => x.key === 'p3').sets[0].b, 1);
-  assert.strictEqual(ok(await asAdmin(env, 'revokeMatch', { matchId: p3Saved.matchId })).needReason, true);
-  ok(await asAdmin(env, 'revokeMatch', { matchId: p3Saved.matchId, reason: '比分录错了' }));
-  assert.strictEqual(schOf(env, id).find((x) => x.key === 'p3').done, false);
-  ok(await env.call('carl', 'recordEventMatch', { drawId: id, key: 'p3', date: DAY, sets: [{ a: 4, b: 2 }] }));
-
-  const prog = E.progressOf(drawDoc(env, id), drawMatches(env, id));
-  assert.deepStrictEqual(prog, { done: 8, total: 8, champion: 'Alice', thirdPending: false });
-
-  // 正式战绩、生涯冠军与水平分校验
-  const players = Object.values(env.coll('players')).map((p) => ({ uid: p._openid, name: p.name, level: p.level, gender: p.gender, shown: true }));
-  const ms = ID.normalizeMatches(drawMatches(env, id), players);
-  const p3Rec = ms.find((m) => m.drawKey === 'p3');
-  assert.ok(p3Rec);
-  assert.strictEqual(p3Rec.stage, '第 3、4 名');
-  assert.strictEqual(CR.isFinal(p3Rec), false, '三四名不是最后一轮');
-  assert.strictEqual(CR.isFinal({ drawId: id, stage: '单淘汰 · 三四名' }), false, '循环＋淘汰的三四名也不是最后一轮');
-  assert.strictEqual(CR.isFinal(ms.find((m) => m.drawKey === '2-0')), true);
-
-  // Alice 拿冠军，Carl 赢了三四名不算冠军也不算闯到最后
-  const cAlice = CR.career(ms, 'alice', 'Alice');
-  const cCarl = CR.career(ms, 'carl', 'Carl');
-  const cGus = CR.career(ms, 'gus', 'Gus');
-  assert.deepStrictEqual([cAlice.titles.length, cAlice.finals, cAlice.played, cAlice.win], [1, 1, 3, 3]);
-  assert.deepStrictEqual([cCarl.titles.length, cCarl.finals, cCarl.played, cCarl.win], [0, 0, 3, 2], 'Carl：8 强胜 + 4 强负 + 三四名胜 = 3 场 2 胜 0 冠');
-  assert.deepStrictEqual([cGus.titles.length, cGus.finals, cGus.played, cGus.win], [0, 0, 3, 1], 'Gus：8 强胜 + 4 强负 + 三四名负 = 3 场 1 胜');
-
-  // 排行榜统计和水平分同样计入三四名
-  const rank = RUL.computeRank(ms, 'all');
-  const rCarl = rank.find((x) => x.key === 'carl');
-  const rGus = rank.find((x) => x.key === 'gus');
-  assert.deepStrictEqual([rCarl.played, rCarl.win], [3, 2]);
-  assert.deepStrictEqual([rGus.played, rGus.win], [3, 1]);
-  const ps = S.playerStats(ms, players);
-  assert.deepStrictEqual([ps.map.carl.played, ps.map.carl.win, ps.map.gus.played, ps.map.gus.win], [3, 2, 3, 1]);
-  const rt = R.computeRatings(ms, R.startLevelsFrom(players));
-  assert.strictEqual(rt.players.carl.played, 3);
-  assert.strictEqual(rt.players.gus.played, 3);
-  assert.ok(rt.explain[p3Rec._id] && rt.explain[p3Rec._id].carl && rt.explain[p3Rec._id].gus, '三四名参与水平分计算');
-
-  // 直接选人创建的 4 签单淘汰也写 thirdPlace = true，分组循环写 false
+  assert.deepStrictEqual(E.progressOf(drawDoc(env, id), drawMatches(env, id)), { done: 7, total: 7, champion: 'Alice', thirdPending: false });
   const directId = ok(await asAdmin(env, 'createDraw', {
     draw: { title: '直建四强', mode: 'bracket', size: 4, date: DAY, entrants: NAMES.slice(0, 4), lines: NAMES.slice(0, 4).map((name) => ({ name })) },
   })).id;
-  assert.strictEqual(env.coll('draws')[directId].thirdPlace, true);
-  const groupId = ok(await asAdmin(env, 'createDraw', {
-    draw: { title: '直建循环', mode: 'groups', groupCount: 1, date: DAY, entrants: NAMES.slice(0, 4), groups: [{ name: 'A 组', members: NAMES.slice(0, 4).map((name) => ({ name })) }] },
-  })).id;
-  assert.strictEqual(env.coll('draws')[groupId].thirdPlace, false);
+  assert.ok(!env.coll('draws')[directId].thirdPlace);
+
+  // 旧活动打过的第 3、4 名（Carl 胜 Gus）：显示在 4 强后，计入战绩、水平分，不算最后一轮、不算冠军
+  legacyP3(env, id, 'Carl', 'Gus', [{ a: 4, b: 2 }]);
+  const p3 = schOf(env, id).find((x) => x.key === 'p3');
+  assert.deepStrictEqual([p3.a, p3.b, p3.done, p3.stage], ['Carl', 'Gus', true, '第 3、4 名']);
+  assert.deepStrictEqual(E.progressOf(drawDoc(env, id), drawMatches(env, id)), { done: 8, total: 8, champion: 'Alice', thirdPending: false });
+  const players = Object.values(env.coll('players')).map((p) => ({ uid: p._openid, name: p.name, level: p.level, gender: p.gender, shown: true }));
+  const ms = ID.normalizeMatches(drawMatches(env, id), players);
+  const p3Rec = ms.find((m) => m.drawKey === 'p3');
+  assert.strictEqual(CR.isFinal(p3Rec), false, '三四名不是最后一轮');
+  assert.strictEqual(CR.isFinal({ drawId: id, stage: '单淘汰 · 三四名' }), false, '循环＋淘汰的三四名也不是最后一轮');
+  assert.strictEqual(CR.isFinal(ms.find((m) => m.drawKey === '2-0')), true);
+  const cCarl = CR.career(ms, 'carl', 'Carl');
+  assert.deepStrictEqual([cCarl.titles.length, cCarl.finals, cCarl.played, cCarl.win], [0, 0, 3, 2], 'Carl：8 强胜 + 4 强负 + 三四名胜');
+  const rank = RUL.computeRank(ms, 'all');
+  assert.deepStrictEqual([rank.find((x) => x.key === 'carl').played, rank.find((x) => x.key === 'gus').win], [3, 1]);
+  const rt = R.computeRatings(ms, R.startLevelsFrom(players));
+  assert.ok(rt.explain[p3Rec._id] && rt.explain[p3Rec._id].carl && rt.explain[p3Rec._id].gus, '三四名参与水平分计算');
 });
 
-test('冠军已出但三四名没打：progressOf.thirdPending 为 true，活动列表 toView 和活动详情都不算已结束', async () => {
+test('旧活动带第 3、4 名但没打（2026-12-06）：冠军决出就算结束，活动首页卡片、活动详情都不再写「第 3、4 名待打」', async () => {
   const env = setup();
   const id = await createAndGenerateBracket(env);
+  env.coll('draws')[id].thirdPlace = true; // 旧活动
   for (const key of ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1', '2-0']) {
     ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key, date: DAY, sets: [{ a: 4, b: 1 }] }));
   }
   const d = drawDoc(env, id);
   const ms = drawMatches(env, id);
-  const prog = E.progressOf(d, ms);
-  assert.deepStrictEqual(prog, { done: 7, total: 8, champion: 'Alice', thirdPending: true });
+  assert.deepStrictEqual(E.progressOf(d, ms), { done: 7, total: 7, champion: 'Alice', thirdPending: false });
 
-  // 加载真实的活动首页 pages/draw/draw.js 检查列表项状态
   let pageDef;
   loadScript('pages/draw/draw.js', {
     '../../utils/db': { cachedOpenid: () => 'carl', cachedMySignups: () => [], cachedDraws: () => [d], cachedMatches: () => ms, withoutRemoved: (x) => x, recentRemoved: () => null },
@@ -279,11 +254,9 @@ test('冠军已出但三四名没打：progressOf.thirdPending 为 true，活动
   const pg = Object.assign({}, pageDef, { data: plain(pageDef.data), setData(o) { Object.assign(this.data, o); } });
   pg.myId = 'carl'; pg.draws = [d]; pg.matches = ms; pg.signups = [];
   pg.render();
-  assert.strictEqual(pg.data.shown[0].status.text, '进行中', '冠军已出、三四名未打时仍为进行中');
-  assert.strictEqual(pg.data.shown[0].st, 'play');
-  assert.strictEqual(pg.data.shown[0].sign.mine, '参加中'); // 2026-12-01 改版：「参加中」在底部头像行右边
+  assert.deepStrictEqual([pg.data.shown[0].status.text, pg.data.shown[0].st, pg.data.shown[0].sign.mine], ['已结束', 'done', '参加过']);
+  assert.ok(!('champion' in pg.data.shown[0]), '卡片不显示冠军（2026-12-01 用户要求）');
 
-  // 活动详情：三四名未打时 canClose 为 true、按钮为「生成对阵图」
   let dvDef;
   loadScript('pages/draw-view/draw-view.js', {
     '../../utils/db': { cachedPlayersFull: () => [] },
@@ -294,25 +267,10 @@ test('冠军已出但三四名没打：progressOf.thirdPending 为 true，活动
   }, null, { Page: (def) => { dvDef = def; } });
   const dv = Object.assign({}, dvDef, { id, data: plain(dvDef.data), setData(o) { Object.assign(this.data, o); } });
   await dv.show(d, ms, { name: '管理员' }, ADMIN, null, null, { btnReady: true });
-  assert.strictEqual(dv.data.canClose, true, '三四名未打完前还可以提前结束');
-  assert.strictEqual(dv.data.posterBtnText, '生成对阵图');
-  assert.match(dv.data.progress, /第 3、4 名待打/);
-
-  // 打完三四名后：活动列表和详情都变为已结束
-  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'p3', date: DAY, sets: [{ a: 4, b: 1 }] }));
-  const msDone = drawMatches(env, id);
-  pg.matches = msDone;
-  pg.render();
-  assert.strictEqual(pg.data.shown[0].status.text, '已结束');
-  assert.strictEqual(pg.data.shown[0].st, 'done');
-  assert.strictEqual(pg.data.shown[0].sign.mine, '参加过');
-  assert.ok(!('champion' in pg.data.shown[0]), '卡片不显示冠军（2026-12-01 用户要求）');
-
-  await dv.show(d, msDone, { name: '管理员' }, ADMIN, null, null, { btnReady: true });
-  assert.strictEqual(dv.data.canClose, false);
-  assert.strictEqual(dv.data.posterBtnText, '生成战果图');
-  assert.strictEqual(dv.data.progress, '冠军：Alice');
+  assert.deepStrictEqual([dv.data.canClose, dv.data.posterBtnText, dv.data.progress], [false, '生成战果图', '冠军：Alice']);
+  assert.ok(!/去掉第 3、4 名|toggleThird/.test(read('pages/draw-view/draw-view.wxml')), '不放「去掉第 3、4 名」按钮');
 });
+
 test('活动首页卡片：对阵已出、还没到开始时间、一场没录的写「未开始」；到点或录过一场写「进行中」；没填开始时间按当天零点（2026-12-03 用户要求）', async () => {
   const env = setup();
   const id = await createAndGenerateBracket(env);
@@ -354,12 +312,13 @@ test('活动首页卡片：对阵已出、还没到开始时间、一场没录�
   assert.ok(/this\.flipAt && nowKey\(\) >= this\.flipAt/.test(src));
 });
 
-test('改 4 强比分（换胜者）：三四名已录分时云端要求确认影响，清单包含 p3', async () => {
+test('旧活动改 4 强比分（换胜者）：第 3、4 名已录分时云端要求确认影响，清单包含 p3；作废后这一场不再显示', async () => {
   const env = setup();
   const id = await createAndGenerateBracket(env);
-  for (const key of ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1', 'p3']) {
+  for (const key of ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1']) {
     ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key, date: DAY, sets: [{ a: 4, b: 1 }] }));
   }
+  legacyP3(env, id, 'Carl', 'Gus', [{ a: 4, b: 1 }]);
   // 改 1-0（原来 Alice 胜 Carl → 改成 Carl 胜 Alice），三四名对阵变成 Alice vs Gus
   const r1 = ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '1-0', date: DAY, sets: [{ a: 1, b: 4 }] }));
   assert.strictEqual(r1.needConfirm, true);
@@ -370,73 +329,41 @@ test('改 4 强比分（换胜者）：三四名已录分时云端要求确认�
     drawId: id, key: '1-0', date: DAY, sets: [{ a: 1, b: 4 }], confirmImpact: true, reason: '比分录反了',
   }));
   assert.ok(r2.voided.some((x) => x.drawKey === 'p3'));
-  const p3New = schOf(env, id).find((x) => x.key === 'p3');
-  assert.deepStrictEqual([p3New.a, p3New.b, p3New.done, p3New.ready], ['Alice', 'Gus', false, true]);
-  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'p3', date: DAY, sets: [{ a: 4, b: 2 }] }));
-  assert.strictEqual(schOf(env, id).find((x) => x.key === 'p3').winner, 'a');
+  assert.ok(!schOf(env, id).some((x) => x.key === 'p3'), '旧的第 3、4 名作废后没有比分：不再显示');
 });
 
-test('4 强负者淘汰阶段退赛：三四名自动判对手弃权胜（虚拟结果），活动可全部完赛，withdrawView 文案正确', async () => {
+test('4 强负者淘汰阶段退赛：没有第 3、4 名，不生成弃权场次，活动打完最后一轮就结束', async () => {
   const env = setup();
   const id = await createAndGenerateBracket(env);
-  // 打完 8 强和第一场 4 强（1-0 Alice 胜 Carl，Carl 进入三四名）
   for (const key of ['0-0', '0-1', '0-2', '0-3', '1-0']) {
     ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key, date: DAY, sets: [{ a: 4, b: 1 }] }));
   }
-  // 输掉 4 强的 Carl 申请退赛 → 发起人按 ko 阶段审批
   const req = ok(await env.call('carl', 'requestWithdraw', { drawId: id, reason: '身体不适' }));
   const wd = ok(await asAdmin(env, 'handleWithdraw', { drawId: id, requestId: req.requestId, approve: true, reason: '身体不适' }));
   assert.strictEqual(wd.stage, 'ko');
-
-  // 另一场 4 强（1-1 Eve 胜 Gus）和最后一轮（2-0 Alice 胜 Eve）打完
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '1-1', date: DAY, sets: [{ a: 4, b: 1 }] }));
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '2-0', date: DAY, sets: [{ a: 4, b: 2 }] }));
-
-  // 三四名对手确定后自动判 Gus 弃权胜（虚拟结果），活动全部完赛
-  const d = drawDoc(env, id);
-  const ms = drawMatches(env, id);
-  const sch = E.scheduleOf(d, ms);
-  const p3 = sch.find((x) => x.key === 'p3');
-  assert.deepStrictEqual([p3.a, p3.b, p3.done, p3.winner, p3.outcome, p3.virtual], ['Carl', 'Gus', true, 'b', 'walkover', true]);
-  assert.deepStrictEqual(E.progressOf(d, ms), { done: 8, total: 8, champion: 'Alice', thirdPending: false });
-
-  // withdrawView 对三四名弃权的说明合理且不含禁用词
-  const wv = WV.withdrawView(E.publicDraw(d), sch, () => false);
-  const row = wv.rows.find((x) => x.key === 'p3');
-  assert.ok(row);
-  assert.strictEqual(row.status, 'Carl 退赛，判弃权');
-  assert.strictEqual(row.impact, 'Carl 弃权，Gus 获得第 3 名');
-  assert.ok(!/最后一轮|季军|决赛|半决赛/.test(row.impact));
+  const d = drawDoc(env, id), ms = drawMatches(env, id), sch = E.scheduleOf(d, ms);
+  assert.ok(!sch.some((x) => x.key === 'p3'));
+  assert.deepStrictEqual(E.progressOf(d, ms), { done: 7, total: 7, champion: 'Alice', thirdPending: false });
+  assert.ok(!WV.withdrawView(E.publicDraw(d), sch, () => false).rows.some((x) => x.key === 'p3'));
 });
 
-test('LULU 积分活动（现行周赛 8 签）：三四名未打时 fresh.done === false，打完后四强仍是两 4 强负者各得 6 分', async () => {
+test('LULU 积分活动（周赛 8 签）：没有第 3、4 名，最后一轮打完就能结算，两位 4 强负者各得四强 6 分', async () => {
   const env = setup();
-  const id = await createAndGenerateBracket(env, { cup: { kind: 'weekly', pointGroup: 'open', scoreVersion: C.SCORE_VERSION } });
-  // 打完除 p3 外的全部 7 场（冠军 Alice、亚军 Eve）
-  for (const key of ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1', '2-0']) {
+  const id = await createAndGenerateBracket(env, { cup: { kind: 'weekly', pointGroup: '3.0', scoreVersion: C.SCORE_VERSION } });
+  for (const key of ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1']) {
     ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key, date: DAY, sets: [{ a: 4, b: 1 }] }));
   }
-  const fBefore = ok(await asAdmin(env, 'cupFromDraw', { drawId: id })).fresh;
-  assert.strictEqual(fBefore.done, false, '三四名没打完时不能结算');
-
-  // 打完三四名（Carl 胜 Gus）
-  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'p3', date: DAY, sets: [{ a: 4, b: 2 }] }));
-  const fAfter = ok(await asAdmin(env, 'cupFromDraw', { drawId: id })).fresh;
-  assert.strictEqual(fAfter.done, true);
-  assert.deepStrictEqual(fAfter.places.champion, ['alice']);
-  assert.deepStrictEqual(fAfter.places.runnerUp, ['eve']);
-  assert.deepStrictEqual(fAfter.places.semis.map((x) => x[0]).sort(), ['carl', 'gus']);
-
-  const saved = ok(await asAdmin(env, 'cupSave', {
-    key: 'cIgnored99', drawId: id, publish: true,
-    stop: { date: fAfter.date, kind: fAfter.kind, format: fAfter.format, places: fAfter.places },
-  }));
-  const semis = saved.stop.results.filter((r) => r.tier === 'semi');
-  assert.strictEqual(semis.length, 2);
-  assert.deepStrictEqual(semis.map((r) => r.base), [6, 6], '第 3、4 名都是四强 6 分');
+  assert.strictEqual(ok(await asAdmin(env, 'cupFromDraw', { drawId: id })).fresh.done, false, '最后一轮没打不能结算');
+  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '2-0', date: DAY, sets: [{ a: 4, b: 1 }] }));
+  const f = ok(await asAdmin(env, 'cupFromDraw', { drawId: id })).fresh;
+  assert.deepStrictEqual([f.done, f.places.champion, f.places.runnerUp, f.places.semis.map((x) => x[0]).sort()], [true, ['alice'], ['eve'], ['carl', 'gus']]);
+  const saved = ok(await asAdmin(env, 'cupSave', { key: 'cIgnored99', drawId: id, publish: true, stop: { date: f.date, kind: f.kind, format: f.format, places: f.places } }));
+  assert.deepStrictEqual(saved.stop.results.filter((r) => r.tier === 'semi').map((r) => r.base), [6, 6]);
 });
 
-test('循环＋淘汰关键路径：2 组各前 2 名生成 kp3 并可录分；2 组各 1 名不生成三四名', async () => {
+test('循环＋淘汰关键路径：2 组各前 2 名不再生成 kp3（2026-12-06），打完最后一轮就结束；2 组各 1 名也没有', async () => {
   const env = setup();
   const id = ok(await asAdmin(env, 'createDraw', {
     draw: { title: '周日循环加淘汰', mode: 'groups_ko', groupCount: 2, advance: 2, date: DAY },
@@ -452,7 +379,7 @@ test('循环＋淘汰关键路径：2 组各前 2 名生成 kp3 并可录分；2
   ok(await asAdmin(env, 'generateDraw', {
     drawId: id, draw: { entrants: NAMES, groups, uidOf: uidMap, settingsVersion: d.settingsVersion || 0, rosterVersion: d.rosterVersion || 0 },
   }));
-  assert.strictEqual(env.coll('draws')[id].thirdPlace, true);
+  assert.ok(!env.coll('draws')[id].thirdPlace);
 
   // 打完所有小组赛
   for (const x of schOf(env, id).filter((y) => y.key[0] === 'g')) {
@@ -462,10 +389,7 @@ test('循环＋淘汰关键路径：2 组各前 2 名生成 kp3 并可录分；2
   for (const key of ['k0-0', 'k0-1']) {
     ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key, date: DAY, sets: [{ a: 4, b: 1 }] }));
   }
-  const kp3 = schOf(env, id).find((x) => x.key === 'kp3');
-  assert.ok(kp3 && kp3.ready && !kp3.done);
-  assert.strictEqual(kp3.stage, '单淘汰 · 第 3、4 名');
-  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'kp3', date: DAY, sets: [{ a: 4, b: 3, tbA: 7, tbB: 4 }] }));
+  assert.ok(!schOf(env, id).some((x) => x.key === 'kp3'));
   ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: 'k1-0', date: DAY, sets: [{ a: 4, b: 2 }] }));
   const prog = E.progressOf(drawDoc(env, id), drawMatches(env, id));
   assert.strictEqual(prog.done, prog.total);
@@ -489,11 +413,11 @@ test('循环＋淘汰关键路径：2 组各前 2 名生成 kp3 并可录分；2
       settingsVersion: d2.settingsVersion || 0, rosterVersion: d2.rosterVersion || 0,
     },
   }));
-  assert.strictEqual(env.coll('draws')[id2].thirdPlace, false);
+  assert.ok(!env.coll('draws')[id2].thirdPlace);
   assert.ok(!schOf(env, id2).some((x) => x.key === 'kp3'));
 });
 
-test('对阵表组件与长图导出：显示三四名、第 3/4 名标签、授权换名、高度计算准确且不含「季军」', () => {
+test('对阵表组件与长图导出：旧活动第 3、4 名没打不显示，打过的显示第 3/4 名标签、授权换名、高度计算准确且不含「季军」', () => {
   // 1. draw-board 组件
   let compDef;
   loadScript('components/draw-board/draw-board.js', {}, null, { Component: (def) => { compDef = def; } });
@@ -517,14 +441,13 @@ test('对阵表组件与长图导出：显示三四名、第 3/4 名标签、授
   ];
   const obs = compDef.observers['draw, matches, me, genders'];
   obs.call(comp, d4, mSemi, '阿哲');
-  assert.ok(comp.data.third && comp.data.third.key === 'p3' && comp.data.third.ready && !comp.data.third.done);
-  assert.deepStrictEqual([comp.data.third.a.name, comp.data.third.b.name, comp.data.third.a.mine], ['阿哲', '大维', true]);
-  comp.tapThird();
-  assert.deepStrictEqual(plain(events), [{ name: 'open', detail: { key: 'p3', ready: true } }]);
+  assert.strictEqual(comp.data.third, null, '没打的第 3、4 名不显示（2026-12-06）');
 
   const mAll = mSemi.concat([{ _id: 'm4', drawId: 'bd1', drawKey: 'p3', ea: '阿哲', eb: '大维', winner: 'b', sets: [{ a: 2, b: 4 }], outcome: 'normal' }]);
   obs.call(comp, d4, mAll, '阿哲');
-  assert.deepStrictEqual([comp.data.third.done, comp.data.third.a.rankTag, comp.data.third.b.rankTag], [true, '第 4 名', '第 3 名']);
+  assert.deepStrictEqual([comp.data.third.done, comp.data.third.a.name, comp.data.third.a.mine, comp.data.third.a.rankTag, comp.data.third.b.rankTag], [true, '阿哲', true, '第 4 名', '第 3 名']);
+  comp.tapThird();
+  assert.deepStrictEqual(plain(events), [{ name: 'open', detail: { key: 'p3', ready: true } }]);
 
   // 旧活动无 thirdPlace：comp.data.third 为 null
   obs.call(comp, Object.assign({}, d4, { thirdPlace: false }), mAll, '');
@@ -532,13 +455,12 @@ test('对阵表组件与长图导出：显示三四名、第 3/4 名标签、授
 
   // 2. 长图导出 draw-poster.js：状态、高度、授权换名、isFinal 不被干扰、绘制无报错
   const modPending = DP.buildModel(d4, mSemi);
-  assert.strictEqual(modPending.statusText, '进行中 · 3/4 场', '冠军已出但三四名没打完不算最终战果');
-  assert.strictEqual(modPending.statusLime, false);
+  assert.deepStrictEqual([modPending.statusText, modPending.third], ['最终战果', null], '第 3、4 名没打：冠军决出就是最终战果');
 
   const profiles = { u1: { shown: true, shownVer: 2 }, u2: { shown: false, shownVer: 0 }, u3: { shown: true, shownVer: 2 }, u4: { shown: true, shownVer: 2 } };
   const mask = Mask.masker(d4.entrants.map((n) => ({ id: n, uid: d4.uidOf[n], name: n })), profiles, 'u1');
   const modDone = DP.buildModel(d4, mAll, { nameOf: mask });
-  const modOld = DP.buildModel(Object.assign({}, d4, { thirdPlace: false }), mSemi, { nameOf: mask });
+  const modOld = DP.buildModel(d4, mSemi, { nameOf: mask });
   assert.deepStrictEqual([modDone.statusText, modDone.statusLime, modDone.rounds.length], ['最终战果', true, 2]);
   assert.strictEqual(modDone.third.aName, '球友', '没同意授权的人在三四名里同样换成「球友」');
   assert.strictEqual(modDone.third.bName, '大维');

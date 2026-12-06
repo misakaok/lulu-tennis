@@ -185,7 +185,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .h-pin { margin-left: auto; flex: none; height: 48rpx; line-height: 48rpx; padding: 0 24rpx; border-radius: 24rpx; box-sizing: border-box;
   font-size: 24rpx; font-weight: 600; color: #fff; background: rgba(255, 255, 255, 0.22); }
 .h-pin.on { color: #6E6EA3; background: #fff; }
-.h-pin.busy { opacity: 0.5; }
+.h-pin.busy, .h-cup-action.busy { opacity: 0.5; }
 /* 积分标签能点和不能点一样高（不能点的没有 ›）：权限确认前后顶部卡片不跳 */
 .h-cup .ui-tag { display: inline-flex; align-items: center; min-height: 48rpx; box-sizing: border-box; }
 .h-cup-action { display: inline-flex; align-items: center; min-height: 48rpx; }

@@ -33,7 +33,7 @@ Page({
     manualOnly: false, editingMatchups: false,
     pre: [], preSheet: null, // 开放报名时先加入的球友：[{ key, ids, who, playerId, partnerId, text, names }]；preSheet 是选人弹层
     recentPlaces: [], lastCopy: null, tplSaved: [], tplBuiltins: [], tplMax: TPL.MAX_TEMPLATES, tplOpen: false, formInit: null, heroTop: '', heroSub: '',
-    cupOn: false, cupKind: 'weekly', cupKinds: C.KINDS, cupPointGroup: 'open', cupPointGroups: C.POINT_GROUPS, cupErr: '', cupNote: '', cupText: '',
+    cupOn: false, cupKind: 'weekly', cupKinds: C.KINDS, cupFloor: false, cupPointGroup: 'open', cupPointGroups: C.POINT_GROUPS, cupErr: '', cupNote: '', cupText: '',
     fromSignup: false, // 从「报名」进来：用报名名单抽签，赛制已锁定
     editingSettings: false, settingsLoading: false, fixedRotation: false,
   },
@@ -100,7 +100,7 @@ Page({
       title: d.title, mode: d.mode, size: d.size || 8, groupCount: d.groupCount || 4, advance: d.advance === 1 ? 1 : 2, fillByes: d.fillByes === true,
       type, category: E.categoryOf(d), rules, byRound: Object.keys(rules.rounds).length > 0,
       limit: d.limit || 0, limits: LIMITS[type], fixedRotation: E.isRotation(d),
-      cupOn: !!cup, cupKind: cup ? cup.kind : 'weekly', cupText: C.drawCupText(d),
+      cupOn: !!cup, cupKind: cup ? cup.kind : 'weekly', cupFloor: !!(cup && cup.floorOnly), cupText: C.drawCupText(d),
     };
     const sig = JSON.stringify([d.settingsVersion || 0, view]);
     if (sig === this.settingsSig) return;
@@ -173,7 +173,7 @@ Page({
       limits,
       rules,
       byRound: Object.keys(rules.rounds || {}).length > 0,
-      cupOn: false, // 积分默认不计，不沿用上次的积分设置
+      cupOn: false, cupFloor: false, // 积分默认不计，不沿用上次的积分设置
       formInit,
     });
     this.refresh();
@@ -208,6 +208,7 @@ Page({
       level: i.level || null,
       cupOn: d.cupOn,
       cupKind: d.cupKind,
+      cupFloor: d.cupFloor,
       cupPointGroup: d.cupPointGroup,
     });
     if (!res.ok) { wx.showToast({ title: res.msg || '保存失败', icon: 'none' }); return; }
@@ -245,8 +246,9 @@ Page({
       limits,
       rules,
       byRound: Object.keys(rules.rounds || {}).length > 0,
-      cupOn: !isRot && !!t.cupOn && !C.drawCupError({ mode: t.mode }, t.cupKind),
+      cupOn: !isRot && !!t.cupOn && !C.drawCupError({ mode: t.mode }, t.cupKind, !!t.cupFloor),
       cupKind: C.kindText(t.cupKind) ? t.cupKind : 'weekly',
+      cupFloor: !!t.cupFloor,
       cupPointGroup: C.pointGroupText(t.cupPointGroup) ? t.cupPointGroup : 'open',
       formInit,
       tplOpen: false,
@@ -426,7 +428,7 @@ Page({
     const top = mode === 'rotation' ? [E.MODES.rotation, '4 人', fromSignup ? '' : '公开报名']
       : [E.MODES[mode], mode === 'bracket' ? `${size} 签` : (groupCount === 1 ? '全员单循环' : `${groupCount} 组`), fromSignup ? '' : (entry === 'signup' ? '公开报名' : '邀请球友')];
     if (this.data.editingSettings && this.data.cupText) top.unshift(this.data.cupText);
-    else if (this.data.cupOn && !fromSignup) top.unshift(C.drawCupText({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupPointGroup } }));
+    else if (this.data.cupOn && !fromSignup) top.unshift(C.drawCupText({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupFloor ? 'open' : this.data.cupPointGroup, floorOnly: this.data.cupFloor } }));
     const cat = { m: '男子', f: '女子', mixed: '混双' }[category] || '';
     const sub = (fromSignup ? [] : [E.dayText(i.date) || '日期待定', i.startTime || '时间待定']).concat([type === 'double' ? '双打' : '单打', cat]);
     const heroTop = top.filter(Boolean).join(' · '), heroSub = sub.filter(Boolean).join(' · ');
@@ -554,19 +556,21 @@ Page({
     this.refresh();
   },
   setCupKind(e) { this.setData({ cupKind: e.currentTarget.dataset.v }); this.refresh(); },
+  // 积分方式：按名次 / 只记参加保底（2026-12-06：没按名次打的活动，打过球的人每人 2 分；分组循环也能计）
+  setCupFloor(e) { this.setData({ cupFloor: e.currentTarget.dataset.v === '1' }); this.refresh(); },
   setCupPointGroup(e) {
     const group = C.pointGroupOf(this.data.cupKind, e.currentTarget.dataset.v);
     if (group) this.changed({ cupPointGroup: group });
   },
   checkCup() {
     const { cupOn, cupKind } = this.data;
-    const cupErr = cupOn ? C.drawCupError(this.data, cupKind) : '';
-    const cupNote = cupOn ? C.drawCupNote(cupKind) : '';
+    const cupErr = cupOn ? C.drawCupError(this.data, cupKind, !!this.data.cupFloor) : '';
+    const cupNote = cupOn ? C.drawCupNote(cupKind, !!this.data.cupFloor) : '';
     if (cupErr !== this.data.cupErr || cupNote !== this.data.cupNote) this.setData({ cupErr, cupNote });
   },
   cupOk() {
     if (this.data.fromSignup || !this.data.cupOn) return true;
-    const err = C.drawCupError(this.data, this.data.cupKind);
+    const err = C.drawCupError(this.data, this.data.cupKind, !!this.data.cupFloor);
     if (err) wx.showToast({ title: err, icon: 'none' });
     return !err;
   },
@@ -690,7 +694,7 @@ Page({
     if (this.data.category && (this.data.category !== 'mixed' || this.isDouble())) extra.category = this.data.category;
     if (this.data.limit && d.mode !== 'bracket' && this.data.entry === 'signup') extra.limit = this.data.limit;
     if (!this.data.fromSignup && !this.data.editingSettings && this.data.cupOn) {
-      extra.cup = C.drawCupOf({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupPointGroup, scoreVersion: C.SCORE_VERSION } });
+      extra.cup = C.drawCupOf({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupFloor ? 'open' : this.data.cupPointGroup, floorOnly: this.data.cupFloor, scoreVersion: C.SCORE_VERSION } }); // 只记保底不分组别
     }
     if (d.mode === 'groups_ko') extra.fillByes = E.koFill(d, this.knownCount()) > 0; // 总是带上：没带的（旧版）云端保留原来的选择
     return Object.assign({ mode: d.mode, size: d.size, groupCount: d.groupCount, advance: d.advance, rules }, extra, this.cfg());
@@ -739,7 +743,6 @@ Page({
         }
         const manualOpts = positions.some((s) => s.bye) ? ents.concat('轮空') : ents;
         const manualIndexes = positions.map((s) => s.bye ? ents.length : ents.indexOf(s.name));
-        if (E.hasKo(base) && E.koSize(base) >= 4 && (!base.lines || base.lines.length >= 4)) base.thirdPlace = true;
         this.setData({ preview: base, manualOpts, manualIndexes, manualLabels });
         setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 300 }), 50);
         return;
@@ -749,7 +752,6 @@ Page({
         : !this.isGroups()
         ? Object.assign(base, { lines: D.makeBracket(ents, this.seeds, this.data.size) })
         : Object.assign(base, { groups: D.makeGroups(ents, this.seeds, this.data.groupCount) });
-      if (E.hasKo(preview) && E.koSize(preview) >= 4 && (!preview.lines || preview.lines.length >= 4)) preview.thirdPlace = true;
       this.setData({ preview, manualOpts: [], manualIndexes: [] });
       wx.vibrateShort({ type: 'medium' });
       setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 300 }), 50);

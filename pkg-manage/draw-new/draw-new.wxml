@@ -119,11 +119,18 @@
       <view class="seg cup-kinds">
         <view wx:for="{{cupKinds}}" wx:key="value" class="seg-item {{cupKind === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setCupKind">{{item.label}}</view>
       </view>
-      <view class="small cup-n {{cupErr ? 'bad' : 'muted'}}">{{cupErr || cupNote}}</view>
-      <text class="label cup-n">积分组别</text>
+      <text class="label cup-n">积分方式</text>
       <view class="seg">
-        <view wx:for="{{cupPointGroups}}" wx:key="value" class="seg-item {{cupPointGroup === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setCupPointGroup">{{item.label}}</view>
+        <view class="seg-item {{cupFloor ? '' : 'on'}}" data-v="0" bindtap="setCupFloor">按名次</view>
+        <view class="seg-item {{cupFloor ? 'on' : ''}}" data-v="1" bindtap="setCupFloor">只记参加保底</view>
       </view>
+      <view class="small cup-n {{cupErr ? 'bad' : 'muted'}}">{{cupErr || cupNote}}</view>
+      <block wx:if="{{!cupFloor}}">
+        <text class="label cup-n">积分组别</text>
+        <view class="seg">
+          <view wx:for="{{cupPointGroups}}" wx:key="value" class="seg-item {{cupPointGroup === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setCupPointGroup">{{item.label}}</view>
+        </view>
+      </block>
       
     </view>
     <view wx:if="{{(fromSignup || editingSettings) && cupText}}" class="field">

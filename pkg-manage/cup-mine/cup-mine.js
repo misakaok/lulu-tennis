@@ -82,18 +82,15 @@ Page({
     const cache = this.mineOf || (this.mineOf = {});
     const m = cache[d.year] || (cache[d.year] = C.mine(this.list || [], this.myId, d.year));
     const cur = m[d.which];
-    const sources = cur.groups.flatMap((g) => g.sources).sort((a, b) => b.date.localeCompare(a.date));
-    const items = sources.map((s, i) => ({
+    const items = cur.sources.map((s, i) => ({
       i, stopId: s.stopId, date: s.date.slice(5), kind: C.stopKindText(s), format: C.formatText(s.format), tier: C.tierText(s.tier),
-      champion: s.tier === 'champion', counted: (s.pointGroup || 'open') === cur.pointGroup,
+      champion: s.tier === 'champion',
       partner: s.team ? s.team.filter((id) => id !== this.myId).map((id) => this.nameOf(id)).join(' / ') : '',
       base: num(s.base), bonus: s.bonus ? num(s.bonus) : '', bonusText: s.bonusText, total: num(s.total),
       split: s.split ? `一队 ${num(s.teamBase)} 分，两人平分` : '',
     }));
     this.setData(Object.assign({}, extra, {
       sum: { total: num(cur.total), stops: cur.stops, champions: cur.champions },
-      bestGroup: d.which !== 'encounter' && cur.stops ? C.pointGroupText(cur.pointGroup) : '', // 遭遇赛不进年终榜，不写「年终计入」
-      groupTotals: cur.groups.length > 1 ? cur.groups.map((g) => ({ name: C.pointGroupText(g.pointGroup), total: num(g.total) })) : [],
       items,
     }));
   },

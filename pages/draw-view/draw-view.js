@@ -43,13 +43,16 @@ function cupStateOf(d, items, r) {
   const list = items || [];
   const ended = !!(d && d.endedAt);
   const wait = { note: ended ? '活动已提前结束，没有打满全部场次' : '全部场次结束后结算', btn: '' };
-  const done = (r && r.fresh && typeof r.fresh.done === 'boolean') ? r.fresh.done : (list.length > 0 && list.every((x) => x.done));
+  const cup = C.drawCupOf(d);
+  // 云端结果没到时按本页场次先判断，口径同 C.fromDraw：只记参加保底的提前结束也算可以结算
+  const done = (r && r.fresh && typeof r.fresh.done === 'boolean') ? r.fresh.done : (list.length > 0 && list.every((x) => x.done)) || (ended && !!(cup && cup.floorOnly));
   const s = r && r.stop;
   if (r && !s && r.manual) return { cupBox: null, canEditCup: false };
   if (r && r.removed) return { cupBox: { note: '这个活动的积分已经撤下', btn: '' }, canEditCup: false };
   // 已经发布过、后来又有场次被撤销 / 重新打开：积分照旧有效，留着入口好更正
   if (!done) return { cupBox: s && s.status === 'published' ? { note: '有场次撤销或重新打开，已发布的积分照旧有效', warn: true, btn: '查看积分', primary: false } : wait, canEditCup: !s };
-  if (!s) return { cupBox: { note: '全部场次已结束', btn: '结算 LULU 积分', primary: true }, canEditCup: true };
+  // 只记参加保底的活动提前结束了也能结算（C.fromDraw）
+  if (!s) return { cupBox: { note: ended ? '活动已结束' : '全部场次已结束', btn: '结算 LULU 积分', primary: true }, canEditCup: true };
   if (r.stale) return { cupBox: { note: '赛果改过，名次和' + (s.status === 'published' ? '已发布的积分' : '草稿') + '对不上', warn: true, btn: '重新核对积分', primary: true }, canEditCup: false };
   if (s.status !== 'published') return { cupBox: { note: '已保存草稿，成员还看不到', btn: '继续结算', primary: true }, canEditCup: false };
   return { cupBox: { note: '已发布' + (s.fixes ? ` · 更正过 ${s.fixes} 次` : ''), btn: '查看积分', primary: false }, canEditCup: false };
@@ -217,11 +220,13 @@ Page({
     // 积分标签能不能点（管理员更正类别）：报名中一定还没结算，第一帧就定下来；已生成对阵的由 loadCupBox 按云端结果更正，
     // 这里不先清成 false（否则每次回到这页标签都会先变样再变回来）。顶部所有内容一次 setData，不分几帧蹦出来
     const cupOn = isAdmin && !!C.drawCupOf(d);
+    // 建活动时忘了选积分：管理员补选（2026-12-06，云端 setDrawCup 再核对；四人轮转双打不计积分）
+    const canAddCup = isAdmin && !C.drawCupOf(d) && !E.isRotation(d);
     const posterBtnText = naturallyDone ? '生成战果图' : '生成对阵图';
     const top = {
       draw: d, meta, metaSign, levelText: E.levelRangeText(d), cupTag: C.drawCupText(d), seedLabel, seedRows, error: '', signing, ended, endReason, myName: (me && me.name) || '', myId,
       formatText: cfg.type === 'double' ? '双打' : '单打', rulesSum: E.rulesSummary(d), isDouble: cfg.type === 'double', isRot: E.isRotation(d), matches,
-      isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, canFill, fillOn, fillBtn, posterBtnText, info: this.infoOf(d),
+      isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, canFill, fillOn, fillBtn, canAddCup, posterBtnText, info: this.infoOf(d),
     };
     // 性别角标：按这次读到的球员算，不在画的时候读本机存储（超过 24 小时没校验成员资格、或第一次打开时本机缓存读不到，角标会缺）；
     //   本机缓存画的预览没有球员，沿用这页上次读到的
@@ -291,6 +296,48 @@ Page({
     } catch (e) {
       console.warn(e.message);
       set({ note: '暂时读不到积分结算情况，下拉刷新重试', btn: '' });
+    }
+  },
+  // 补选计入 LULU 积分：选类别 → 积分方式（推不出名次的形式只能只记参加保底）→ 按名次的再选组别 → 确认
+  async addCup() {
+    if (!this.data.ready || !this.data.canAddCup || this.data.cupKindBusy || !this.d) return;
+    const d = this.d;
+    const sheet = (itemList) => new Promise((resolve) => wx.showActionSheet({ itemList, success: (r) => resolve(r.tapIndex), fail: () => resolve(-1) }));
+    const ki = await sheet(C.KINDS.map((k) => k.label));
+    const kind = C.KINDS[ki];
+    if (!kind) return;
+    const ranked = !C.drawCupError(d, kind.value, false);
+    let floorOnly = true;
+    if (ranked) {
+      const mi = await sheet(['按名次', '只记参加保底']);
+      if (mi < 0) return;
+      floorOnly = mi === 1;
+    }
+    let group = C.POINT_GROUPS[0];
+    if (!floorOnly) {
+      group = C.POINT_GROUPS[await sheet(C.POINT_GROUPS.map((g) => g.label))];
+      if (!group) return;
+    }
+    const tag = C.drawCupText({ cup: { kind: kind.value, pointGroup: group.value } });
+    const ok = await new Promise((resolve) => wx.showModal({
+      title: '计入 LULU 积分？',
+      content: `标为「${tag}」${floorOnly ? '，只记参加保底（打过球的人每人 2 分）' : '，按名次结算'}。已经补录过这一天${kind.label}积分的，不会重复结算。`,
+      confirmText: '计入',
+      success: (r) => resolve(r.confirm),
+      fail: () => resolve(false),
+    }));
+    if (!ok) return;
+    this.setData({ cupKindBusy: true });
+    try {
+      const r = await cloud.call('setDrawCup', { drawId: this.id, cup: { kind: kind.value, pointGroup: group.value, floorOnly } });
+      this.d = Object.assign({}, this.d, { cup: r.cup });
+      this.setData({ draw: this.d, cupTag: C.drawCupText(this.d), canAddCup: false });
+      wx.showToast({ title: '已计入积分', icon: 'success' });
+      this.loadCupBox(true);
+    } catch (e) {
+      wx.showModal({ title: '没有计入', content: e.message || '请刷新后重试', showCancel: false });
+    } finally {
+      this.setData({ cupKindBusy: false });
     }
   },
   openCupSettle() { wx.navigateTo({ url: '/pkg-manage/cup-edit/cup-edit?drawId=' + encodeURIComponent(this.id) }); },

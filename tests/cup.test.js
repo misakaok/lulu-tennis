@@ -68,7 +68,7 @@ test('按组别结算，同天可以有不同组；发布后更正沿用原组�
   const fixed = ok(await save(env, 'group351', stop({ pointGroup: '3.0' }, { semis: [['carl']] })));
   assert.strictEqual(fixed.stop.pointGroup, '3.5');
   assert.strictEqual(fixed.stop.results[0].total, 15);
-  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 15, '年终只取最高组');
+  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 10 + 15 + 10, '年终不分组别，各站直接累计（2026-12-06）');
 });
 
 test('现行规则：3.5 组女子前三个名次档加分，各种活动加分给到每位参赛者', () => {
@@ -88,7 +88,7 @@ test('现行规则：3.5 组女子前三个名次档加分，各种活动加分�
   assert.strictEqual(C.pointsText(d[0]), '10 ÷ 2 + 5');
 });
 
-test('年终单打、双打各取最高组；各组明细仍可查询，撤下一站后重选最高组', async () => {
+test('年终单打、双打各自累计，不分组别：3.0 组、3.5 组、不分组（含只记保底）的站直接相加；撤下一站后减掉', async () => {
   const env = setup();
   const rs = (kind, pointGroup, more) => stop(Object.assign({ kind, pointGroup, scoreVersion: C.SCORE_VERSION }, more || {}));
   ok(await save(env, 'cupNew351', rs('quarterly', '3.5')));
@@ -98,14 +98,17 @@ test('年终单打、双打各取最高组；各组明细仍可查询，撤下�
     champion: ['alice', 'fay'], runnerUp: ['bob', 'carl'], floor: [], semis: [],
   })));
   const row = C.mine(await listOf(env, 'alice'), 'alice', 2026).single;
-  assert.deepStrictEqual([row.pointGroup, row.total], ['3.0', 20]);
-  assert.deepStrictEqual(row.groups.map((g) => [g.pointGroup, g.total]), [['3.0', 20], ['3.5', 17]]);
-  assert.deepStrictEqual(row.sources.map((s) => s.stopId).sort(), ['cupNew301', 'cupNew302']);
-  const double = C.mine(await listOf(env, 'alice'), 'alice', 2026).double;
-  assert.deepStrictEqual([double.pointGroup, double.total], ['3.5', 15]);
+  assert.deepStrictEqual([row.total, row.stops], [17 + 10 + 10, 3]);
+  assert.deepStrictEqual(row.sources.map((x) => x.stopId).sort(), ['cupNew301', 'cupNew302', 'cupNew351']);
+  assert.strictEqual(C.mine(await listOf(env, 'alice'), 'alice', 2026).double.total, 15);
   ok(await asAdmin(env, 'cupRemove', { id: 'cupNew302', reason: '录错了这一站' }));
-  const updated = C.mine(await listOf(env, 'alice'), 'alice', 2026).single;
-  assert.deepStrictEqual([updated.pointGroup, updated.total], ['3.5', 17]);
+  assert.strictEqual(C.mine(await listOf(env, 'alice'), 'alice', 2026).single.total, 27);
+  // 不分组、只记保底的一站（2026-12-06 那站）：每人 2 分直接加到原来的分上
+  ok(await save(env, 'cupFloor1', stop({ date: '2026-11-21', pointGroup: 'open', floorOnly: true }, { champion: [], runnerUp: [], semis: [], floor: [['alice'], ['gus']] })));
+  const list = await listOf(env);
+  assert.deepStrictEqual([totalOf(list, 2026, 'single', 'alice'), totalOf(list, 2026, 'single', 'gus')], [29, 2]);
+  const top = C.board(list, 2026, 'single')[0];
+  assert.deepStrictEqual([top.key, top.total, top.stops, top.rank, 'pointGroup' in top, 'groups' in top], ['alice', 29, 3, 1, false, false]);
 });
 
 test('双打：一队的名次分两人平分（保留小数），不加女生奖励；搭档交换录入顺序结果一样；比赛形式只有单打、双打（没有三人团队）', () => {
@@ -797,6 +800,16 @@ test('我的积分：没开公开展示也能看到自己的总分和明细；�
   assert.strictEqual(nav.pop(), '/pkg-manage/cup-mine/cup-mine?year=2025&which=single', '今年没有：打开最近一站那一年');
   const wxml = read('pages/me/me.wxml');
   assert.ok(!/今年暂无积分|cup\.single|cup\.double/.test(wxml) && /wx:if="\{\{cup\}\}"/.test(wxml)); // 12-04 格子只写名称，不写「单打 N · 双打 N」
+  // 不分组别直接累计（2026-12-06）：3.5 组、3.0 组、只记保底的站都算进总分
+  ok(await save(env, 'stopMine35a', stop({ date: '2026-11-10', pointGroup: '3.5' }, { champion: ['alice'], runnerUp: ['bob'] })));
+  ok(await save(env, 'stopMine30a', stop({ date: '2026-11-11', pointGroup: '3.0' }, { champion: ['bob'], runnerUp: ['alice'] })));
+  ok(await save(env, 'stopMineOpen', stop({ date: '2026-11-12', pointGroup: 'open', floorOnly: true }, { champion: [], runnerUp: [], semis: [], floor: [['alice']] })));
+  cur = await forAlice();
+  page.setYear({ currentTarget: { dataset: { v: 2026 } } });
+  page.onPullDownRefresh(); await new Promise((r) => setTimeout(r, 0)); await page.load();
+  assert.deepStrictEqual(plain([page.data.sum.total, page.data.sum.stops]), ['25', 3], '3.5 组冠军 15 + 3.0 组亚军 8 + 只记保底 2');
+  assert.deepStrictEqual(plain(page.data.items.map((x) => [x.stopId, x.total])), [['stopMineOpen', '2'], ['stopMine30a', '8'], ['stopMine35a', '15']]);
+  assert.ok(!/未计入年度总分|年终计入|groupTotals/.test(read('pkg-manage/cup-mine/cup-mine.wxml')));
 });
 
 test('我的积分：页面只读 cupList、不能分享、只在「我的」进入；没有自由文字', () => {
@@ -828,7 +841,7 @@ function cupDraw(env, id, o) {
   const ents = dbl ? ['Alice / Bob', 'Carl / Dora', 'Eve / Fay', 'Gus / Hal'] : NAMES;
   const teams = {};
   if (dbl) ents.forEach((t) => { teams[t] = t.split(' / '); });
-  env.put('draws', Object.assign({ _id: id, _openid: ADMIN, title: '周末内部赛', status: 'drawn', type: dbl ? 'double' : 'single', mode: 'bracket', size: 8, date: YESTERDAY, entrants: ents, teams, lines: D.makeBracket(ents, [], 8), cup: { kind: o.kind || 'weekly' } }));
+  env.put('draws', Object.assign({ _id: id, _openid: ADMIN, title: '周末内部赛', status: 'drawn', type: dbl ? 'double' : 'single', mode: 'bracket', size: 8, date: YESTERDAY, entrants: ents, teams, lines: D.makeBracket(ents, [], 8), cup: o.cup || { kind: o.kind || 'weekly' } }));
   ents.forEach((t, i) => {
     const [n, partner] = t.split(' / ');
     env.put('signups', Object.assign({ _id: `su_${id}_${i}`, _openid: n.toLowerCase(), drawId: id, name: n }, partner ? { partner, partnerId: partner.toLowerCase() } : {}));
@@ -1418,6 +1431,148 @@ test('已手动补录识别：同一年不同日期且已发布、冠亚军均�
   ok(await save(env, 'manDiffDbl1', { date: '2026-11-20', kind: 'weekly', format: 'double', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: c2, runnerUp: r2, semis: [], floor: [] } }));
   const fdD2 = await fromDrawOf(env, 'dwm2d');
   assert.ok(fdD2.manual && fdD2.manual.id === 'manDiffDbl1', '双打搭档顺序互换也能按 teamKey 匹配');
+});
+
+// 只记参加保底（2026-12-06 用户要求：没按名次打的活动，参加的人每人 2 分）
+const FLOOR6 = { champion: [], runnerUp: [], semis: [], floor: [['alice'], ['bob'], ['carl'], ['dora'], ['eve'], ['fay']] };
+test('只记参加保底：不录冠军、亚军、四强，每人 2 分，不加活动加分和女生奖励；和积分组别无关；双打也是每人 2 分（不平分）', async () => {
+  for (const [kind, pointGroup] of [['weekly', 'open'], ['quarterly', 'open'], ['yearFinal', '3.5'], ['encounter', '3.0']]) {
+    const rs = settle(stop({ kind, pointGroup, floorOnly: true }, FLOOR6));
+    assert.deepStrictEqual(rs.map((r) => [r.tier, r.total, r.bonus]), FLOOR6.floor.map(() => ['floor', 2, 0]), kind);
+  }
+  assert.match(C.cleanStop(stop({ floorOnly: true }), TODAY).error, /只记参加保底，不选冠军、亚军、四强/);
+  assert.match(C.cleanStop(stop({ floorOnly: true }, { champion: [''], runnerUp: [''], semis: [], floor: [] }), TODAY).error, /请选择参加的球员/);
+  assert.match(C.cleanStop(stop({}, FLOOR6), TODAY).error, /冠军/, '按名次的照旧要冠军');
+  const dbl = settle(stop({ kind: 'halfYear', format: 'double', floorOnly: true }, { champion: [], runnerUp: [], semis: [], floor: [['alice', 'fay'], ['bob', 'carl']] }));
+  assert.deepStrictEqual(dbl.map((r) => [r.key, r.total, r.split || 0]), [['alice', 2, 0], ['fay', 2, 0], ['bob', 2, 0], ['carl', 2, 0]]);
+  assert.deepStrictEqual([dbl[0].team, C.pointsText(dbl[0])], [['alice', 'fay'], '2'], '记着搭档，分数不写「÷ 2」');
+  // 按名次的双打保底照旧平分
+  assert.deepStrictEqual(settle(stop({ format: 'double' }, { champion: ['alice', 'fay'], runnerUp: ['bob', 'carl'], semis: [], floor: [['dora', 'eve']] })).filter((r) => r.tier === 'floor').map((r) => r.total), [1, 1]);
+  assert.strictEqual(C.stopKindText({ kind: 'weekly', pointGroup: 'open', floorOnly: true }), '周赛 · 只记保底');
+  // 补录：发布进年度榜；更正时可以改回按名次
+  const env = setup();
+  const r = ok(await save(env, 'floorDay1', stop({ kind: 'quarterly', floorOnly: true }, FLOOR6)));
+  assert.deepStrictEqual([r.stop.floorOnly, r.stop.results.map((x) => x.total)], [true, [2, 2, 2, 2, 2, 2]]);
+  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), 2);
+  assert.strictEqual((await save(env, 'floorDay1', stop({ kind: 'quarterly', floorOnly: true }, FLOOR6))).same, true, '原样再发不算更正');
+  const fixed = ok(await save(env, 'floorDay1', stop({ kind: 'quarterly' })));
+  assert.deepStrictEqual([fixed.how, fixed.stop.floorOnly, fixed.stop.results[0].total], ['fix', false, 12]);
+  assert.strictEqual(env.coll('cup_stops').floorDay1.floorOnly, false);
+});
+
+test('只记参加保底的积分活动：分组循环也能建（四人轮转双打不行）；提前结束也能结算，打过球的人都进参加保底', async () => {
+  const env = setup();
+  const mk = (draw) => asAdmin(env, 'createDraw', { draw: Object.assign({ title: '周末内部赛', date: YESTERDAY }, draw) });
+  no(await mk({ mode: 'groups', groupCount: 2, cup: { kind: 'weekly' } }), /要有最后一轮/);
+  const gid = ok(await mk({ mode: 'groups', groupCount: 2, cup: { kind: 'weekly', floorOnly: true } })).id;
+  assert.deepStrictEqual(env.coll('draws')[gid].cup, { kind: 'weekly', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, floorOnly: true });
+  assert.strictEqual(C.drawCupText(env.coll('draws')[gid]), 'LULU 积分 · 周赛', '活动标签不写「只记保底」，和别的积分活动一样');
+  no(await mk({ mode: 'rotation', cup: { kind: 'weekly', floorOnly: true } }), /四人轮转双打不计 LULU 积分/);
+  assert.match(C.drawCupNote('weekly', true), /只记参加保底：不排名次/);
+  // 8 人单淘汰只打了第一轮的 2 场就提前结束：没打满也能结算，打过球的 4 人每人 2 分
+  cupDraw(env, 'flo1', { cup: { kind: 'quarterly', floorOnly: true, scoreVersion: C.SCORE_VERSION } });
+  let n = 0;
+  await playAll(env, 'flo1', () => n++ < 2);
+  assert.strictEqual((await fromDrawOf(env, 'flo1')).fresh.done, false, '没结束、没打完：不能结算');
+  ok(await asAdmin(env, 'closeDraw', { drawId: 'flo1', closed: true, reason: '时间到了' }));
+  const fd = await fromDrawOf(env, 'flo1');
+  assert.deepStrictEqual([fd.fresh.done, fd.fresh.floorOnly, fd.fresh.places.champion, fd.fresh.places.floor.length], [true, true, [], 4]);
+  no(await settleDraw(env, 'flo1', fd.fresh, { stop: { date: fd.fresh.date, kind: 'quarterly', format: 'single', places: { champion: ['alice'], runnerUp: ['bob'], semis: [], floor: [] } } }), /只记参加保底/);
+  const r = ok(await settleDraw(env, 'flo1', fd.fresh));
+  assert.deepStrictEqual([r.stop.floorOnly, r.stop.results.map((x) => [x.tier, x.total])], [true, Array(4).fill(['floor', 2])], '季度赛只记保底也不加季度加分');
+  // 普通（按名次的）积分活动提前结束：照旧不能结算
+  cupDraw(env, 'flo2', { cup: { kind: 'weekly', scoreVersion: C.SCORE_VERSION } });
+  n = 0;
+  await playAll(env, 'flo2', () => n++ < 2);
+  ok(await asAdmin(env, 'closeDraw', { drawId: 'flo2', closed: true, reason: '时间到了' }));
+  assert.strictEqual((await fromDrawOf(env, 'flo2')).fresh.done, false);
+});
+
+test('只记参加保底的页面：补录页切换积分方式（已选名次并进参加保底），创建页选积分方式、分组循环不报错，模板带上', async () => {
+  const people = [{ uid: 'alice', nickname: 'Alice', gender: 'f' }, { uid: 'bob', nickname: 'Bob', gender: 'm' }];
+  const def = loadDef('pkg-manage/cup-edit/cup-edit.js', {
+    '../../utils/member': { status: async () => ({ status: 'active', isAdmin: true }) },
+    '../../utils/cloud': viaCall({ call: async (action) => (action === 'listMembers' ? { active: people } : { status: 'published', how: 'publish' }) }),
+  }, { hideShareMenu() {}, setNavigationBarTitle() {}, showToast() {} });
+  const p = Object.assign({}, def, { data: plain(def.data), setData(o) { Object.assign(this.data, o); } });
+  await p.onLoad({});
+  p.places.champion = ['alice']; p.places.runnerUp = ['bob']; p.render();
+  assert.deepStrictEqual(plain(p.data.slots.map((x) => x.label)), ['冠军', '亚军', '四强', '四强']);
+  p.setData({ pointGroup: '3.0' }); p.render();
+  assert.deepStrictEqual([p.data.showPointGroup, p.stop().pointGroup], [true, '3.0']);
+  p.setFloorOnly({ currentTarget: { dataset: { v: '1' } } });
+  assert.deepStrictEqual(plain([p.data.floorOnly, p.data.slots.map((x) => x.label), p.places.floor]), [true, ['参加保底', '参加保底'], [['alice'], ['bob']]]);
+  assert.deepStrictEqual([p.data.showPointGroup, p.stop().pointGroup, p.data.preview.board], [false, 'open', `记入 ${p.data.date.slice(0, 4)} 年单打积分`], '只记保底不选组别、存不分组；榜单不分组别，预览不写组别');
+  assert.deepStrictEqual(plain(p.data.preview.lines.map((l) => [l.tier, l.names, l.total])), [['参加保底', 'Alice', 2], ['参加保底', 'Bob', 2]]);
+  assert.deepStrictEqual(plain(p.stop()).floorOnly, true);
+  p.setFloorOnly({ currentTarget: { dataset: { v: '0' } } });
+  assert.match(p.data.preview.error, /冠军/);
+  assert.deepStrictEqual([p.data.showPointGroup, p.stop().pointGroup], [true, '3.0'], '改回按名次：组别还是原来选的');
+  // 更正一站已发布的只记保底（存的冠军、亚军是空数组）：改回按名次时冠军、亚军格子照样有
+  const saved = { id: 'stopFloorFix1', status: 'published', date: '2026-12-06', kind: 'weekly', format: 'double', pointGroup: 'open', floorOnly: true,
+    places: { champion: [], runnerUp: [], semis: [], floor: [['alice', 'bob']] } };
+  const def3 = loadDef('pkg-manage/cup-edit/cup-edit.js', {
+    '../../utils/member': { status: async () => ({ status: 'active', isAdmin: true }) },
+    '../../utils/cloud': viaCall({ call: async (action) => (action === 'listMembers' ? { active: people } : action === 'cupList' ? { list: [saved] } : {}) }),
+  }, { hideShareMenu() {}, setNavigationBarTitle() {}, showToast() {} });
+  const p3 = Object.assign({}, def3, { data: plain(def3.data), setData(o) { Object.assign(this.data, o); } });
+  await p3.onLoad({ id: 'stopFloorFix1' });
+  assert.deepStrictEqual(plain([p3.data.floorOnly, p3.data.slots.map((x) => x.label)]), [true, ['参加保底']]);
+  p3.setFloorOnly({ currentTarget: { dataset: { v: '0' } } });
+  assert.deepStrictEqual(plain(p3.data.slots.map((x) => x.label)), ['冠军', '亚军', '四强', '四强', '参加保底']);
+  assert.deepStrictEqual(plain([p3.places.champion, p3.places.runnerUp]), [['', ''], ['', '']]);
+  assert.match(read('pkg-manage/cup-edit/cup-edit.wxml'), /bindtap="setFloorOnly">只记参加保底/);
+  // 创建页
+  const dn = loadDef('pkg-manage/draw-new/draw-new.js', { '../../utils/db': {}, '../utils/places': {} }, { showToast() {} });
+  const pg = { data: { mode: 'groups', size: 16, groupCount: 2, cupOn: true, cupKind: 'weekly', cupFloor: false, fromSignup: false, cupErr: '', cupNote: '' }, setData(o) { Object.assign(this.data, o); }, refresh() { this.checkCup(); } };
+  ['setCupFloor', 'checkCup', 'cupOk'].forEach((k) => { pg[k] = dn[k]; });
+  pg.checkCup();
+  assert.match(pg.data.cupErr, /要有最后一轮/);
+  pg.setCupFloor({ currentTarget: { dataset: { v: '1' } } });
+  assert.deepStrictEqual([pg.data.cupErr, pg.cupOk()], ['', true]);
+  assert.match(pg.data.cupNote, /只记参加保底/);
+  assert.match(read('pkg-manage/draw-new/draw-new.wxml'), /bindtap="setCupFloor">只记参加保底/);
+  assert.match(read('pkg-manage/draw-new/draw-new.js'), /pointGroup: this\.data\.cupFloor \? 'open' : this\.data\.cupPointGroup, floorOnly: this\.data\.cupFloor/);
+  assert.match(read('pkg-manage/draw-new/draw-new.wxml'), /<block wx:if="{{!cupFloor}}">\s*<text class="label cup-n">积分组别/);
+  // 云端：手动补录的只记保底传了组别也存不分组；建活动同样
+  const env = setup();
+  assert.strictEqual(ok(await save(env, 'floorGrp30', stop({ pointGroup: '3.0', floorOnly: true }, { champion: [], runnerUp: [], semis: [], floor: [['alice']] }))).stop.pointGroup, 'open');
+  const did = ok(await asAdmin(env, 'createDraw', { draw: { title: '周末内部赛', mode: 'groups', groupCount: 2, date: YESTERDAY, cup: { kind: 'weekly', pointGroup: '3.5', floorOnly: true } } })).id;
+  assert.deepStrictEqual(env.coll('draws')[did].cup, { kind: 'weekly', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, floorOnly: true });
+});
+
+test('建活动时忘了选积分：管理员在活动详情补选计入 LULU 积分（setDrawCup），标签变成「LULU 积分 · 周赛」；已手动补录的那站不重复结算', async () => {
+  const env = setup();
+  cupDraw(env, 'late1', { cup: null });
+  delete env.coll('draws').late1.cup;
+  Object.assign(env.coll('draws').late1, { mode: 'groups', groupCount: 2 });
+  const set = (cup, uid) => asAdmin(env, 'setDrawCup', { drawId: 'late1', cup }, uid);
+  no(await env.call('alice', 'setDrawCup', { drawId: 'late1', cup: { kind: 'weekly', floorOnly: true } }), /管理员/);
+  no(await set({ kind: 'weekly' }), /要有最后一轮/, '分组循环推不出名次：只能只记参加保底');
+  no(await set({ kind: 'team', floorOnly: true }), /有效积分类别/);
+  // 先手动补录过这一天的周赛（只记保底）
+  ok(await save(env, 'manLate1', stop({ pointGroup: 'open', floorOnly: true }, { champion: [], runnerUp: [], semis: [], floor: [['alice'], ['bob']] })));
+  const r = ok(await set({ kind: 'weekly', pointGroup: '3.0', floorOnly: true }));
+  assert.deepStrictEqual(r.cup, { kind: 'weekly', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, floorOnly: true }, '只记保底不分组别：传了组别也存不分组');
+  assert.strictEqual(C.drawCupText(env.coll('draws').late1), 'LULU 积分 · 周赛');
+  no(await set({ kind: 'monthly', floorOnly: true }), /已经计入/, '补选只能一次，改类别走 updateDrawCupKind');
+  assert.deepStrictEqual(Object.values(env.coll('requests')).filter((x) => x.type === 'addDrawCup').map((x) => x.cup.kind), ['weekly'], '留档');
+  const fd = await fromDrawOf(env, 'late1');
+  assert.strictEqual(fd.manual && fd.manual.id, 'manLate1', '已手动补录的认出来，活动详情不再提示结算');
+  // 撤下过积分的活动、四人轮转双打不能补
+  cupDraw(env, 'late2', { cup: null });
+  delete env.coll('draws').late2.cup;
+  env.put('cup_stops', { _id: require('crypto').createHash('md5').update('draw:late2').digest('hex').slice(0, 24).replace(/^/, 'd'), deleted: true });
+  no(await asAdmin(env, 'setDrawCup', { drawId: 'late2', cup: { kind: 'weekly', floorOnly: true } }), /撤下过/);
+  cupDraw(env, 'late3', { cup: null });
+  Object.assign(env.coll('draws').late3, { mode: 'rotation' });
+  delete env.coll('draws').late3.cup;
+  no(await asAdmin(env, 'setDrawCup', { drawId: 'late3', cup: { kind: 'weekly', floorOnly: true } }), /四人轮转双打不计/);
+  // 页面：只给管理员、没有积分标签时显示入口
+  const w = read('pages/draw-view/draw-view.wxml');
+  assert.match(w, /wx:if="{{!cupTag && canAddCup && ready}}"[\s\S]*?bindtap="addCup"><text>计入 LULU 积分<\/text>/);
+  assert.match(read('pages/draw-view/draw-view.js'), /const canAddCup = isAdmin && !C\.drawCupOf\(d\) && !E\.isRotation\(d\);/);
+  assert.match(read('utils/cloud.js'), /setDrawCup: \['draws', 'requests'\]/);
 });
 
 module.exports = T;

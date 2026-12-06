@@ -23,6 +23,7 @@ Page({
     slots: [], preview: null,
     sheet: null, // 选球员弹层（components/member-sheet）：{ title, sub, multi, list }
     from: null, // 从活动结算：{ title, notes, stale }
+    floorOnly: false, // 只记参加保底（2026-12-06）：不排名次，参加的人每人 2 分，不加活动加分
   },
 
   async onLoad(options) {
@@ -106,13 +107,13 @@ Page({
     if (s) {
       this.key = s.id;
       this.places = JSON.parse(JSON.stringify(s.places));
-      while (this.places.semis.length < C.MAX_SEMI) this.places.semis.push(blank(C.sizeOf(s.format)));
-      this.setData({ editing: true, published: s.status === 'published', fixes: s.fixes || 0, date: s.date, kind: s.kind, format: s.format, pointGroup: s.pointGroup || 'open' });
+      this.padPlaces(C.sizeOf(s.format)); // 只记保底的一站存的冠军、亚军是空的：补上空位，改回按名次时才有得选
+      this.setData({ editing: true, published: s.status === 'published', fixes: s.fixes || 0, date: s.date, kind: s.kind, format: s.format, pointGroup: s.pointGroup || 'open', floorOnly: s.floorOnly === true });
       if (!fd) wx.setNavigationBarTitle({ title: s.status === 'published' ? '更正积分' : '补录积分' });
     } else if (fd) {
       this.key = fd.key;
       this.fill(fd.fresh);
-      this.setData({ date: fd.fresh.date && fd.fresh.date <= t ? fd.fresh.date : t, kind: fd.fresh.kind, format: fd.fresh.format, pointGroup: fd.fresh.pointGroup || 'open' });
+      this.setData({ date: fd.fresh.date && fd.fresh.date <= t ? fd.fresh.date : t, kind: fd.fresh.kind, format: fd.fresh.format, pointGroup: fd.fresh.pointGroup || 'open', floorOnly: !!fd.fresh.floorOnly });
     } else {
       this.key = this.key || newKey(); // 先画时已经生成过：沿用（期间保存过草稿也还是同一站）
       this.places = emptyPlaces(1);
@@ -124,7 +125,14 @@ Page({
   // 按对阵推出来的名次填进来（四强补足空位，方便手动补选）
   fill(fresh) {
     this.places = JSON.parse(JSON.stringify(fresh.places));
-    while (this.places.semis.length < C.MAX_SEMI) this.places.semis.push(blank(C.sizeOf(fresh.format)));
+    this.padPlaces(C.sizeOf(fresh.format)); // 只记保底的活动带回来冠军、亚军是空的
+  },
+  // 冠军、亚军空着就补一组空位，四强补满 MAX_SEMI 组（名次格子按这些画）
+  padPlaces(size) {
+    const p = this.places;
+    ['champion', 'runnerUp'].forEach((k) => { if (!p[k] || !p[k].length) p[k] = blank(size); });
+    p.semis = p.semis || [];
+    while (p.semis.length < C.MAX_SEMI) p.semis.push(blank(size));
   },
   // 赛果改过：按最新对阵重新带入（参加保底也重新带入，请再核对一遍）
   refill() {
@@ -147,6 +155,20 @@ Page({
     const pointGroup = C.pointGroupOf(this.data.kind, e.currentTarget.dataset.v);
     if (!pointGroup) return;
     this.setData({ pointGroup });
+    this.render();
+  },
+  // 积分方式：按名次 / 只记参加保底。改成只记保底时，已选的冠军、亚军、四强并进参加保底（不丢人）；从活动结算的跟活动走
+  setFloorOnly(e) {
+    if (this.drawId) return;
+    const on = e.currentTarget.dataset.v === '1';
+    if (on === this.data.floorOnly) return;
+    if (on) {
+      const p = this.places, size = this.data.size;
+      const moved = [p.champion, p.runnerUp].concat(p.semis).filter((r) => r && r.some(Boolean)).map((r) => r.slice());
+      p.floor = moved.concat(p.floor);
+      p.champion = blank(size); p.runnerUp = blank(size); p.semis = [blank(size), blank(size)];
+    } else this.padPlaces(C.sizeOf(this.data.format));
+    this.setData({ floorOnly: on });
     this.render();
   },
   change(kind, format) {
@@ -239,16 +261,16 @@ Page({
   stop() {
     const full = (r) => r.every(Boolean);
     const some = (r) => r.some(Boolean);
-    const p = this.places;
-    return {
+    const p = this.places, floorOnly = this.data.floorOnly;
+    return Object.assign({
       date: this.data.date, kind: this.data.kind, format: this.data.format,
-      pointGroup: C.pointGroupOf(this.data.kind, this.data.pointGroup),
-      places: {
+      pointGroup: floorOnly && !this.data.published ? 'open' : C.pointGroupOf(this.data.kind, this.data.pointGroup), // 只记保底不分组别（已发布的云端固定原组别）
+      places: floorOnly ? { champion: [], runnerUp: [], semis: [], floor: p.floor.filter(some) } : {
         champion: p.champion, runnerUp: p.runnerUp,
         semis: p.semis.filter(some), floor: p.floor.filter(some),
       },
-      partial: p.semis.concat(p.floor).some((r) => some(r) && !full(r)),
-    };
+      partial: (floorOnly ? p.floor : p.semis.concat(p.floor)).some((r) => some(r) && !full(r)),
+    }, floorOnly ? { floorOnly: true } : {});
   },
 
   render() {
@@ -258,11 +280,11 @@ Page({
     const pointGroup = C.pointGroupOf(kind, this.data.pointGroup);
     const pt = C.POINTS;
     const p = this.places;
-    const slots = [
+    const ranked = this.data.floorOnly ? [] : [
       { id: 'c', slot: 'champion', i: 0, label: '冠军', pts: pt.champion, cells: cells(p.champion, 'champion', 0) },
       { id: 'r', slot: 'runnerUp', i: 0, label: '亚军', pts: pt.runnerUp, cells: cells(p.runnerUp, 'runnerUp', 0) },
-    ].concat(p.semis.map((row, i) => ({ id: 's' + i, slot: 'semis', i, label: '四强', pts: pt.semi, cells: cells(row, 'semis', i) })))
-      .concat(p.floor.map((row, i) => ({ id: 'f' + i, slot: 'floor', i, label: '参加保底', pts: pt.floor, cells: cells(row, 'floor', i), removable: true })));
+    ].concat(p.semis.map((row, i) => ({ id: 's' + i, slot: 'semis', i, label: '四强', pts: pt.semi, cells: cells(row, 'semis', i) })));
+    const slots = ranked.concat(p.floor.map((row, i) => ({ id: 'f' + i, slot: 'floor', i, label: '参加保底', pts: pt.floor, cells: cells(row, 'floor', i), removable: true })));
     // 预览：和云函数同一套校验和计算；3.5 组女生名次奖励按名单里的性别（发布时云端按球员资料重新算）
     const s = this.stop();
     const c = C.cleanStop(s, this.data.today);
@@ -274,11 +296,11 @@ Page({
         k, tier: C.tierText(x.tier), base: x.split ? C.basePointsText(x) : x.base, bonus: x.bonus, bonusText: x.bonusText, total: x.total,
         names: x.ids.map(nm).join(' / ') + (x.team ? `（和 ${x.team.filter((id) => x.ids.indexOf(id) < 0).map(nm).join(' / ')}）` : ''),
       }));
-      const group = C.pointGroupText(c.rec.pointGroup) || '不分组';
-      preview = { lines, board: C.boardOfStop(c.rec) === 'encounter' ? `记入 ${c.rec.year} 年遭遇赛积分 · ${group}` : `记入 ${c.rec.year} 年${C.formatText(c.rec.format)} · ${group}` };
+      // 榜单不分组别（2026-12-06），这里只写记进哪一榜
+      preview = { lines, board: C.boardOfStop(c.rec) === 'encounter' ? `记入 ${c.rec.year} 年遭遇赛积分` : `记入 ${c.rec.year} 年${C.formatText(c.rec.format)}积分` };
     }
     this.setData({
-      slots, preview, size, showPointGroup: !!pointGroup,
+      slots, preview, size, showPointGroup: !!pointGroup && !this.data.floorOnly, // 只记保底不选组别
       formats: C.FORMATS,
     });
   },

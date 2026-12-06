@@ -25,6 +25,9 @@
         </block>
         <view wx:if="{{canEdit}}" class="h-pin {{draw.pinnedAt ? 'on' : ''}} {{pinBusy ? 'busy' : ''}}" hover-class="tap-on" bindtap="togglePin">{{draw.pinnedAt ? '已置顶' : '置顶'}}</view>
       </view>
+      <view wx:if="{{!cupTag && canAddCup && ready}}" class="h-cup">
+        <view class="ui-tag solid h-cup-action {{cupKindBusy ? 'busy' : ''}}" hover-class="tap-on" bindtap="addCup"><text>计入 LULU 积分</text><text class="h-cup-edit">›</text></view>
+      </view>
       <view wx:if="{{ended}}" class="h-ended">已提前结束{{endReason ? '（' + endReason + '）' : ''}}</view>
       <view wx:if="{{levelText}}" class="h-level">建议水平 {{levelText}}</view>
       <view class="h-rules">

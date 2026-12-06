@@ -4,6 +4,8 @@
 //   只有一套规则（2026-12-05 用户确认，旧海报规则「周赛冠军 30」等都去掉，线上没有按旧规则存的站；遭遇赛也用这一套）：
 //   冠军 10、亚军 8、四强 6、参加保底 2；3.5 组女子单打另加 5 / 3 / 1；季度、半年、年终每人另加 2 / 5 / 10；
 //   每站只取一个名次档位；双打一队的名次分两人平分（保留小数），活动加分平分后给到每个人；比赛形式只有单打、双打。
+//   只记参加保底（floorOnly，2026-12-06 用户要求）：没按名次打的一站，不录冠军、亚军、四强，参加的人都只记保底 2 分，
+//   不加季度 / 半年 / 年终加分，双打也是每人 2 分（不平分）；和积分组别无关。补录一站、积分活动创建时都可以选。
 
 const KINDS = [
   { value: 'weekly', label: '周赛' },
@@ -28,6 +30,7 @@ const TIERS = [
   { value: 'floor', label: '参加保底' },
 ];
 const POINTS = { champion: 10, runnerUp: 8, semi: 6, floor: 2 };
+const FLOOR_ONLY_TEXT = '只记保底';
 const POINT_GROUPS = [
   { value: 'open', label: '不分组' },
   { value: '3.0', label: '3.0 组' },
@@ -36,7 +39,7 @@ const POINT_GROUPS = [
 const WOMEN_35_BONUS = { champion: 5, runnerUp: 3, semi: 1 };
 const MAX_SEMI = 2;
 const MAX_FLOOR = 64;
-// 年终榜按单打、双打分开，每人各取最高组；遭遇赛单独一个榜（单打、双打都记在这里，2026-12-05 用户要求）。
+// 年终榜按单打、双打分开，每人所有站的分直接累计、不分组别（2026-12-06）；遭遇赛单独一个榜（单打、双打都记在这里，2026-12-05 用户要求）。
 const BOARDS = [
   { value: 'single', label: '单打年终榜' },
   { value: 'double', label: '双打年终榜' },
@@ -50,7 +53,7 @@ const tierText = (v) => labelOf(TIERS, v);
 const sizeOf = (format) => (FORMATS.find((x) => x.value === format) || {}).size || 0;
 const pointGroupText = (v) => labelOf(POINT_GROUPS, v);
 const pointGroupOf = (kind, group) => kindText(kind) && pointGroupText(group) ? group : '';
-const stopKindText = (s) => [kindText(s.kind), s.pointGroup !== 'open' && pointGroupText(s.pointGroup)].filter(Boolean).join(' · ');
+const stopKindText = (s) => [kindText(s.kind), s.pointGroup !== 'open' && pointGroupText(s.pointGroup), s.floorOnly === true && FLOOR_ONLY_TEXT].filter(Boolean).join(' · ');
 // 一队 / 一人：用户 ID 排序后拼起来，双打搭档交换录入顺序仍是同一队
 const teamKey = (ids) => ids.slice().sort().join('|');
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -92,12 +95,20 @@ function cleanStop(stop, today) {
   if (!Array.isArray(list(p.semis)) || !Array.isArray(list(p.floor))) return bad('名次格式不对');
   if (list(p.semis).length > MAX_SEMI) return bad(`四强最多 ${MAX_SEMI} 个`);
   if (list(p.floor).length > MAX_FLOOR) return bad(`参加保底最多 ${MAX_FLOOR} 个`);
-  const c = entry(p.champion, '冠军');
-  if (c.error) return bad(c.error);
-  const r = entry(p.runnerUp, '亚军');
-  if (r.error) return bad(r.error);
+  const floorOnly = s.floorOnly === true;
+  const picked = (v) => (Array.isArray(v) ? v.some((x) => (Array.isArray(x) ? x.some(Boolean) : !!x)) : !!v);
+  let c = { ids: [] }, r = { ids: [] };
   const semis = [], floor = [];
-  for (const x of list(p.semis)) { const e = entry(x, '四强'); if (e.error) return bad(e.error); semis.push(e.ids); }
+  if (floorOnly) { // 只记参加保底：不排名次
+    if (picked(p.champion) || picked(p.runnerUp) || picked(list(p.semis))) return bad('只记参加保底，不选冠军、亚军、四强');
+    if (!list(p.floor).length) return bad('请选择参加的球员');
+  } else {
+    c = entry(p.champion, '冠军');
+    if (c.error) return bad(c.error);
+    r = entry(p.runnerUp, '亚军');
+    if (r.error) return bad(r.error);
+    for (const x of list(p.semis)) { const e = entry(x, '四强'); if (e.error) return bad(e.error); semis.push(e.ids); }
+  }
   for (const x of list(p.floor)) { const e = entry(x, '参加保底'); if (e.error) return bad(e.error); floor.push(e.ids); }
   // 四强、参加保底不分先后：按队排好序，换了录入顺序也是同一份结果（重复发布不会被当成更正）
   const byKey = (x, y) => (teamKey(x) < teamKey(y) ? -1 : teamKey(x) > teamKey(y) ? 1 : 0);
@@ -105,7 +116,7 @@ function cleanStop(stop, today) {
   return {
     ok: true,
     rec: Object.assign({ date: s.date, year: Number(s.date.slice(0, 4)), kind: s.kind, format: s.format, places: { champion: c.ids, runnerUp: r.ids, semis, floor } },
-      { scoreVersion: SCORE_VERSION, pointGroup: pointGroup || 'open' }),
+      { scoreVersion: SCORE_VERSION, pointGroup: pointGroup || 'open' }, floorOnly ? { floorOnly: true } : {}),
   };
 }
 
@@ -117,11 +128,17 @@ function cleanStop(stop, today) {
  */
 function results(rec, genderOf) {
   const pt = POINTS;
-  const eventBonus = eventBonusOf(rec.kind);
+  const floorOnly = rec.floorOnly === true; // 只记参加保底：没有名次档，也不加活动加分
+  const eventBonus = floorOnly ? 0 : eventBonusOf(rec.kind);
   const eventBonusText = eventBonus ? `${kindText(rec.kind)}加分 +${eventBonus}` : '';
   const out = [];
   const add = (tier, ids) => {
     const base = pt[tier];
+    if (rec.format === 'double' && floorOnly) { // 只记参加保底的双打：每人 2 分，不平分（2026-12-06 用户要求）
+      const team = ids.slice().sort();
+      team.forEach((id) => out.push({ tier, ids: [id], key: id, team, base, bonus: 0, bonusText: '', total: base }));
+      return;
+    }
     if (rec.format === 'double') { // 两人平分（保留小数），女生名次奖励只在单打
       const half = base / 2, team = ids.slice().sort();
       team.forEach((id) => out.push({ tier, ids: [id], key: id, team, teamBase: base, split: 2, base: half, bonus: eventBonus, bonusText: eventBonusText, total: half + eventBonus }));
@@ -137,9 +154,11 @@ function results(rec, genderOf) {
     out.push({ tier, ids: ids.slice(), key: teamKey(ids), base, bonus, bonusText, total: base + bonus });
   };
   const p = rec.places;
-  add('champion', p.champion);
-  add('runnerUp', p.runnerUp);
-  (p.semis || []).forEach((ids) => add('semi', ids));
+  if (!floorOnly) {
+    add('champion', p.champion);
+    add('runnerUp', p.runnerUp);
+    (p.semis || []).forEach((ids) => add('semi', ids));
+  }
   (p.floor || []).forEach((ids) => add('floor', ids));
   return out;
 }
@@ -152,29 +171,24 @@ function boardOfStop(stop) {
 
 /**
  * 年度榜：只算已发布的站（status === 'published'），按比赛实际日期归入年度；每站用发布时存下的结算结果（results），
- * 同一站重发 / 更正只是更新这一站，不会重复加分。每个账号取累计最高的组，groups 保留全部组的个人明细。
+ * 同一站重发 / 更正只是更新这一站，不会重复加分。
+ * 不分组别（2026-12-06 用户确认）：每个账号这一榜所有站的分直接累计（3.0 组、3.5 组、不分组都加在一起）；组别只影响这一站怎么算分。
  * 同分并列（名次相同），排序：总分 → 冠军次数 → 用户 ID（稳定）
  */
 function board(stops, year, which) {
   const players = Object.create(null);
   (stops || []).forEach((s) => {
     if (!s || s.deleted || s.status !== 'published' || Number(s.year) !== Number(year) || boardOfStop(s) !== which) return;
-    const pointGroup = pointGroupOf(s.kind, s.pointGroup) || 'open';
     (s.results || []).forEach((r) => {
-      const groups = players[r.key] || (players[r.key] = {});
-      const row = groups[pointGroup] || (groups[pointGroup] = { key: r.key, ids: r.ids.slice(), pointGroup, total: 0, stops: 0, champions: 0, sources: [] });
+      const row = players[r.key] || (players[r.key] = { key: r.key, ids: r.ids.slice(), total: 0, stops: 0, champions: 0, sources: [] });
       row.total += r.total;
       row.stops += 1;
       if (r.tier === 'champion') row.champions += 1;
-      row.sources.push({ stopId: s.id || s._id, date: s.date, kind: s.kind, pointGroup: s.pointGroup, format: s.format, tier: r.tier, base: r.base, bonus: r.bonus, bonusText: r.bonusText || '', total: r.total, team: r.team || null, teamBase: r.teamBase, split: r.split || 0 });
+      row.sources.push({ stopId: s.id || s._id, date: s.date, kind: s.kind, pointGroup: s.pointGroup, floorOnly: s.floorOnly === true, format: s.format, tier: r.tier, base: r.base, bonus: r.bonus, bonusText: r.bonusText || '', total: r.total, team: r.team || null, teamBase: r.teamBase, split: r.split || 0 });
     });
   });
-  const list = Object.values(players).map((byGroup) => {
-    const groups = Object.values(byGroup);
-    groups.forEach((g) => g.sources.sort((a, b) => b.date.localeCompare(a.date)));
-    groups.sort((a, b) => b.total - a.total || b.champions - a.champions || a.pointGroup.localeCompare(b.pointGroup));
-    return Object.assign({}, groups[0], { groups });
-  });
+  const list = Object.values(players);
+  list.forEach((r) => { r.total = Math.round(r.total * 100) / 100; r.sources.sort((a, b) => b.date.localeCompare(a.date)); }); // 双打平分有 .5，累加不留浮点尾巴
   list.sort((a, b) => b.total - a.total || b.champions - a.champions || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   list.forEach((r, i) => { r.rank = i && list[i - 1].total === r.total ? list[i - 1].rank : i + 1; });
   return list;
@@ -197,7 +211,7 @@ function mine(stops, uid, year) {
   const out = {};
   BOARDS.forEach((b) => {
     const r = uid ? board(stops, year, b.value).find((x) => x.key === uid) : null;
-    out[b.value] = r || { total: 0, stops: 0, champions: 0, sources: [], groups: [] };
+    out[b.value] = r || { total: 0, stops: 0, champions: 0, sources: [] };
   });
   return out;
 }
@@ -232,19 +246,24 @@ function drawCupOf(d) {
   const kind = cup && cup.kind;
   if (!kindText(kind)) return null;
   const group = cup.scoreVersion === SCORE_VERSION ? pointGroupOf(kind, cup.pointGroup) : '';
-  return { kind, pointGroup: group || 'open', scoreVersion: SCORE_VERSION };
+  return Object.assign({ kind, pointGroup: group || 'open', scoreVersion: SCORE_VERSION }, cup.floorOnly === true ? { floorOnly: true } : {});
 }
+// 活动标签只写类别（和组别），不写「只记保底」（2026-12-06 用户要求和其他积分活动一样显示「LULU 积分 · 周赛」）
 const drawCupText = (d) => {
   const c = drawCupOf(d);
-  return c ? 'LULU 积分 · ' + stopKindText(c) : '';
+  return c ? 'LULU 积分 · ' + stopKindText({ kind: c.kind, pointGroup: c.pointGroup }) : '';
 };
-// 活动设置 s = { mode, size } 能不能计这一类积分：返回错误文字，'' = 可以
-function drawCupError(s, kind) {
+// 活动设置 s = { mode, size } 能不能计这一类积分：返回错误文字，'' = 可以。
+// floorOnly（只记参加保底）不用推名次：分组循环也行，四人轮转双打照旧不计积分；没传时看 s.cup
+function drawCupError(s, kind, floorOnly) {
   s = s || {};
   if (!kindText(kind)) return '请选择有效积分类别';
+  if (floorOnly === undefined) floorOnly = !!(s.cup && s.cup.floorOnly === true);
+  if (floorOnly) return s.mode === 'rotation' ? '四人轮转双打不计 LULU 积分' : '';
   return s.mode === 'bracket' || s.mode === 'groups_ko' ? '' : `${kindText(kind)}要有最后一轮，请把活动形式改成「循环＋淘汰」或「单淘汰」`;
 }
-const drawCupNote = (kind) => {
+const drawCupNote = (kind, floorOnly) => {
+  if (floorOnly) return `${kindText(kind)} · 只记参加保底：不排名次，打过球的人每人 ${POINTS.floor} 分，结束后由管理员结算`;
   const bonus = eventBonusOf(kind);
   return `${kindText(kind)}：循环＋淘汰或单淘汰${bonus ? ` · 每人每站额外加 ${bonus} 分` : ''} · 名次从淘汰阶段带入，结束后由管理员结算`;
 };
@@ -254,7 +273,7 @@ const drawCupNote = (kind) => {
  * 返回 { date, kind, format, done, places: { champion, runnerUp, semis, floor }, notes }：
  *   done：已生成对阵、所有场次都有结果（没打完不能结算）；
  *   冠军 = 最后一轮胜者，亚军 = 最后一轮负者，四强 = 4 强那一轮的负者（轮空的不算）；
- *   参加保底只带入实际打过球的人。
+ *   参加保底只带入实际打过球的人；只记参加保底的活动不推名次，打过球的人都进参加保底。
  *   没有账号的名字留空（管理员手动选）；有弃权、退赛、留空或推不出的名次，都写进 notes 提示核对
  */
 function fromDraw(d, matches, uidOf) {
@@ -264,10 +283,11 @@ function fromDraw(d, matches, uidOf) {
   const size = sizeOf(format);
   const blank = () => Array.from({ length: size }, () => '');
   const out = { date: (d && d.date) || '', kind: c.kind || '', format, done: false, places: { champion: blank(), runnerUp: blank(), semis: [], floor: [] }, notes: [] };
-  if (c.kind) Object.assign(out, { pointGroup: c.pointGroup, scoreVersion: c.scoreVersion });
+  if (c.kind) Object.assign(out, { pointGroup: c.pointGroup, scoreVersion: c.scoreVersion }, c.floorOnly ? { floorOnly: true } : {});
   if (!d || d.status === 'signup') return out;
   const sch = E.scheduleOf(d, matches || []);
-  out.done = sch.length > 0 && sch.every((x) => x.done);
+  // 只记参加保底的活动提前结束了也能结算（不用推名次）
+  out.done = sch.length > 0 && (sch.every((x) => x.done) || (!!c.floorOnly && !!d.endedAt));
   if (!out.done) return out;
   const notes = out.notes;
   const missing = [];
@@ -277,12 +297,13 @@ function fromDraw(d, matches, uidOf) {
     ms.forEach((n, i) => { if (!ids[i]) missing.push(n); });
     return ids.length === size ? ids : blank();
   };
-  const view = d.mode === 'groups_ko' ? E.knockoutFor(d, matches || []) : d.mode === 'bracket' ? E.bracketFor(d, matches || []) : null;
+  const view = c.floorOnly ? null : d.mode === 'groups_ko' ? E.knockoutFor(d, matches || []) : d.mode === 'bracket' ? E.bracketFor(d, matches || []) : null;
   const placed = {};
   const take = (name) => { placed[name] = 1; return idsOf(name); };
   const rounds = (view && view.rounds) || [];
   const fin = rounds.length ? rounds[rounds.length - 1].matches[0] : null;
-  if (fin && view.champion && fin.ready && (fin.a.win || fin.b.win)) {
+  if (c.floorOnly) Object.assign(out.places, { champion: [], runnerUp: [] }); // 只记参加保底：打过球的人都进参加保底
+  else if (fin && view.champion && fin.ready && (fin.a.win || fin.b.win)) {
     out.places.champion = take(view.champion.name);
     out.places.runnerUp = take(fin.a.win ? fin.b.name : fin.a.name);
   } else notes.push('推不出冠军、亚军，请按实际结果选择');
@@ -332,7 +353,7 @@ const thisYear = () => new Date().getFullYear();
 
 module.exports = {
   KINDS, SCORE_VERSION, FORMATS, TIERS, POINTS, WOMEN_35_BONUS, POINT_GROUPS, BOARDS, MAX_SEMI, MAX_FLOOR,
-  pointGroupOf, pointGroupText, stopKindText, eventBonusOf,
+  pointGroupOf, pointGroupText, stopKindText, eventBonusOf, FLOOR_ONLY_TEXT,
   kindText, formatText, tierText, sizeOf, teamKey, cleanStop, results, boardOfStop, board, years, mine, myYears, latestOf, pointsText, basePointsText, numText, thisYear,
   drawCupOf, drawCupText, drawCupError, drawCupNote, fromDraw, placesDiffer,
 };

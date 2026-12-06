@@ -374,6 +374,12 @@ function withdrawalsOf(d) {
   return out;
 }
 // 淘汰赛：一方已退赛且这场还没有记录 → 对手弃权胜（虚拟结果，不是比赛记录）
+// 第 3、4 名（2026-12-06 用户要求：活动不需要决出第 3、4 名）：新对阵不再生成；旧对阵带着的，只有真打过（有比分记录）才显示、
+// 计入，没打的不显示、不算待赛
+function thirdOn(d, idx) {
+  const res = (d && d.results) || {};
+  return !!(d && d.thirdPlace) && !!(idx.p3 || idx.kp3 || res.p3 || res.kp3);
+}
 function koLookup(d, idx) {
   const wd = withdrawalsOf(d);
   return (key, a, b) => {
@@ -389,7 +395,7 @@ function koLookup(d, idx) {
 /* ---------- 淘汰赛 ---------- */
 function bracketFor(d, matches) {
   const idx = indexFor(matches, d._id);
-  return D.bracketView(d.lines || [], d.results || {}, koLookup(d, idx), '', { third: !!d.thirdPlace });
+  return D.bracketView(d.lines || [], d.results || {}, koLookup(d, idx), '', { third: thirdOn(d, idx) });
 }
 
 /* ---------- 小组赛 ---------- */
@@ -604,7 +610,7 @@ function koLines(d, groups) {
 function knockoutFor(d, matches, groups) {
   const idx = indexFor(matches, d._id);
   const { lines, complete, wild } = koLines(d, groups || groupsFor(d, matches));
-  const v = D.bracketView(lines, {}, koLookup(d, idx), 'k', { third: !!d.thirdPlace });
+  const v = D.bracketView(lines, {}, koLookup(d, idx), 'k', { third: thirdOn(d, idx) });
   return Object.assign(v, { complete, wild });
 }
 
@@ -727,5 +733,5 @@ module.exports = {
   TEAM_SEP, cfgOf, formatText, mtbText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,
   bracketFor, roundRobin, standings, groupsFor, scheduleOf, findFixture, progressOf,
   isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
-  withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, koSpare, canFillByes, koFill, koEntryText,
+  withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, thirdOn, koSpare, canFillByes, koFill, koEntryText,
 };

@@ -18,6 +18,11 @@
       <view class="seg cup-kinds {{from ? 'locked' : ''}}"><view wx:for="{{kinds}}" wx:key="value" class="seg-item {{kind === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setKind">{{item.label}}</view></view>
       <view class="ce-lbl">比赛形式</view>
       <view class="seg {{from ? 'locked' : ''}}"><view wx:for="{{formats}}" wx:key="value" class="seg-item {{format === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setFormat">{{item.label}}</view></view>
+      <view class="ce-lbl">积分方式</view>
+      <view class="seg {{from ? 'locked' : ''}}">
+        <view class="seg-item {{floorOnly ? '' : 'on'}}" data-v="0" bindtap="setFloorOnly">按名次</view>
+        <view class="seg-item {{floorOnly ? 'on' : ''}}" data-v="1" bindtap="setFloorOnly">只记参加保底</view>
+      </view>
       <block wx:if="{{showPointGroup}}">
         <view class="ce-lbl">积分组别</view>
         <view class="seg {{from || published ? 'locked' : ''}}"><view wx:for="{{pointGroups}}" wx:key="value" class="seg-item {{pointGroup === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setPointGroup">{{item.label}}</view></view>
@@ -25,7 +30,8 @@
     </view>
 
     <view class="card">
-      <view class="card-title">名次</view>
+      <view class="card-title">{{floorOnly ? '参加的人' : '名次'}}</view>
+      <view wx:if="{{floorOnly}}" class="ce-note">不排名次，参加的人每人 2 分，不加活动加分</view>
       <!-- 紧凑单行排版：左边名次与分值，右边选人框与清除；双打一队两人右侧叠两行避免拥挤 -->
       <view class="ce-slots">
         <view wx:for="{{slots}}" wx:key="id" class="ce-slot">
