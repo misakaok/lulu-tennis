@@ -17,12 +17,12 @@
   border-top: 1rpx solid rgba(255, 255, 255, 0.24); /* 紫色头卡里不套半透明框，用细分隔线分段 */
 }
 
-/* 纯矢量俯视球拍配重示意图 */
+/* 纯矢量俯视球拍配重示意图（手柄约占全拍 29%，和球拍示意图 utils/racket-svg.js 同一比例） */
 .diag-card { padding: 24rpx; }
 .diag-wrap { position: relative; height: 210rpx; }
 .diag-rk {
   position: absolute; left: 50%; top: 50%; width: 420rpx; height: 140rpx; margin: -70rpx 0 0 -210rpx;
-  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MjAgMTQwIj48ZWxsaXBzZSBjeD0iMTIwIiBjeT0iNzAiIHJ4PSIxMDQiIHJ5PSI1NiIgZmlsbD0iI0Y2RjZGRSIgc3Ryb2tlPSIjOUE5QUM4IiBzdHJva2Utd2lkdGg9IjciLz48cGF0aCBkPSJNMjIwIDQ0TDI5NSA2M0wyOTUgNzdMMjIwIDk2IiBmaWxsPSJub25lIiBzdHJva2U9IiM5QTlBQzgiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxyZWN0IHg9IjI5NSIgeT0iNTkiIHdpZHRoPSIxMDYiIGhlaWdodD0iMjIiIHJ4PSI4IiBmaWxsPSIjNTQ1NDc1Ii8+PGxpbmUgeDE9IjI5OCIgeTE9IjU5IiB4Mj0iMjk4IiB5Mj0iODEiIHN0cm9rZT0iI0M5RTMzQSIgc3Ryb2tlLXdpZHRoPSI1Ii8+PC9zdmc+") center / 100% 100% no-repeat;
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MjAgMTQwIj48ZWxsaXBzZSBjeD0iMTIwIiBjeT0iNzAiIHJ4PSIxMDQiIHJ5PSI1NiIgZmlsbD0iI0Y2RjZGRSIgc3Ryb2tlPSIjOUE5QUM4IiBzdHJva2Utd2lkdGg9IjciLz48cGF0aCBkPSJNMjIwIDQ0TDI5NSA2M0wyOTUgNzdMMjIwIDk2IiBmaWxsPSJub25lIiBzdHJva2U9IiM5QTlBQzgiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxyZWN0IHg9IjI5NSIgeT0iNTkiIHdpZHRoPSIxMTUiIGhlaWdodD0iMjIiIHJ4PSI4IiBmaWxsPSIjNTQ1NDc1Ii8+PGxpbmUgeDE9IjI5OCIgeTE9IjU5IiB4Mj0iMjk4IiB5Mj0iODEiIHN0cm9rZT0iI0M5RTMzQSIgc3Ryb2tlLXdpZHRoPSI1Ii8+PC9zdmc+") center / 100% 100% no-repeat;
 }
 .spot {
   position: absolute; padding: 4rpx 14rpx; border-radius: 14rpx; font-size: 22rpx; font-weight: 600;

@@ -9,6 +9,8 @@ const P = require('../../utils/photo');
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const RECENT = 5;
+// 交手记录的行和近期比赛一样：亮点标签和对手同一行，最多 2 个（h2hView 每次返回新对象，可以直接改）
+const h2hOf = (h) => { if (h) h.rows = PV.inlineTags(h.rows); return h; };
 
 Component({
   options: { addGlobalClass: true },
@@ -18,6 +20,7 @@ Component({
   },
   data: {
     loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null,
+    statsKnown: false, // 比赛数据真的读到了（本机有缓存或云端读完）：才能断定「没打过正式比赛」，收起球员卡的数据框
     report: null, // 球风与年度数据二级页入口摘要
     askPhoto: false, // 本人还没有照片：卡片下方提示添加
     simOpen: false, simGames: 6, simPresets: [], simIdx: 2, simRes: null, // 别人的主页：「如果和 TA 打一场」水平分模拟
@@ -35,7 +38,7 @@ Component({
       // 没有缓存（第一次打开）才等云端读完，免得有比赛的人先闪一下空卡
       if (this.viewUid !== uid) {
         const cm = db.cachedMatchesOrNull();
-        this.render(db.cachedProfiles(), db.cachedPlayersFull(), cm || [], uid);
+        this.render(db.cachedProfiles(), db.cachedPlayersFull(), cm || [], uid, !!cm);
         if (cm && !this.data.cached) this.setData({ cached: true });
       }
       try {
@@ -44,12 +47,12 @@ Component({
           db.playersShared(), db.matchesShared(), db.myOpenid().catch(() => ''),
         ]);
         this.myId = myId;
-        this.render(db.profilesOf(players), players, matches, uid);
+        this.render(db.profilesOf(players), players, matches, uid, true);
       } catch (e) { console.error(e); }
       this.setData({ loaded: true });
     },
 
-    render(profiles, players, matches, uid) {
+    render(profiles, players, matches, uid, known) {
       // 数据和上次一样（切换 tab、从子页面返回）就不重算、不重新渲染：比较引用，不把全部数据序列化一遍
       const src = this.srcRef, myId = this.myId || '';
       if (src && src.pf === profiles && src.p === players && src.m === matches && src.uid === uid && src.me === myId) {
@@ -95,9 +98,9 @@ Component({
       const isSelf = !!this.myId && this.myId === uid;
       const askPhoto = this.photoAsk(profiles, uid, v);
       setChanged(this, Object.assign({
-        h2h: me && v.profile ? PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf) : null,
-        view: shown, report, isSelf, askPhoto,
-        recent: v.rows.slice(0, RECENT), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
+        h2h: me && v.profile ? h2hOf(PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf)) : null,
+        view: shown, report, isSelf, askPhoto, statsKnown: !!known,
+        recent: PV.inlineTags(v.rows.slice(0, RECENT)), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
       }, simPatch));
       // 「我的」页：球风与年度数据的入口在页面的入口列表里（pages/me），把摘要交给页面；点了还是调这里的 openReport。
       //   等这一轮更新完再交：第一次画是在组件 attached 里、页面还在初次渲染，这时让页面 setData 会报

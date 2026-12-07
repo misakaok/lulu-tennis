@@ -234,8 +234,10 @@ Page({
     const presetObj = LD.SCORE_PRESETS.find((x) => x.id === session.preset) || LD.SCORE_PRESETS[0];
     const rows = LD.standings(session);
     const done = (session.history || []).length;
+    const cur = session.current || {};
     const patch = {
-      ldSession: session,
+      // 界面只用这几样：整份 session（名单、每轮历史）留在 this.ldSession，不随每一轮整份传给界面（轮数多了越传越大）
+      ldSession: { mode: session.mode, courts: session.courts, players: (session.roster || []).length, done, current: { round: cur.round, restText: cur.restText || '' } },
       ldMatches: decorateMatches(session),
       ldStandings: rows,
       ldCanNext: LD.canAdvance(session),
@@ -323,7 +325,7 @@ Page({
   },
 
   onLdScore(e) {
-    const cur = this.ldSession || this.data.ldSession;
+    const cur = this.ldSession;
     if (!cur) return;
     const court = Number(e.currentTarget.dataset.court);
     const side = e.currentTarget.dataset.side;
@@ -333,7 +335,7 @@ Page({
   },
 
   pickLdTieBreak(e) {
-    const cur = this.ldSession || this.data.ldSession;
+    const cur = this.ldSession;
     if (!cur) return;
     const court = Number(e.currentTarget.dataset.court);
     const side = e.currentTarget.dataset.side;
@@ -343,7 +345,7 @@ Page({
   },
 
   nextLdRound() {
-    const r = LD.advanceRound(this.ldSession || this.data.ldSession);
+    const r = LD.advanceRound(this.ldSession);
     if (!r.ok) { wx.showToast({ title: r.msg, icon: 'none' }); return; }
     LD.saveSession(r.session);
     this.syncLadder(r.session);
@@ -351,7 +353,7 @@ Page({
   },
 
   undoLdRound() {
-    const s = this.ldSession || this.data.ldSession;
+    const s = this.ldSession;
     if (!s || !s.history || !s.history.length) return;
     wx.showModal({
       title: '撤回上一轮结算？',
@@ -359,7 +361,7 @@ Page({
       confirmText: '撤回',
       success: (res) => {
         if (!res.confirm) return;
-        const prev = LD.undoRound(this.ldSession || this.data.ldSession);
+        const prev = LD.undoRound(this.ldSession);
         if (!prev) return;
         LD.saveSession(prev);
         this.syncLadder(prev);
@@ -372,7 +374,7 @@ Page({
   },
 
   copyLdRound() {
-    const s = this.ldSession || this.data.ldSession;
+    const s = this.ldSession;
     const text = LD.formatCurrentRound(s, this.outNameOf(s && s.roster));
     if (!text) return;
     wx.setClipboardData({
@@ -383,7 +385,7 @@ Page({
   },
 
   copyLdReport() {
-    const s = this.ldSession || this.data.ldSession;
+    const s = this.ldSession;
     const text = LD.formatFinalReport(s, this.outNameOf(s && s.roster));
     if (!text) return;
     wx.setClipboardData({

@@ -9,6 +9,7 @@ const RU = require('../../utils/rules');
 const P = require('../../utils/photo');
 const Nudge = require('../../utils/photo-nudge');
 const C = require('../../utils/consent');
+const nav = require('../../utils/nav');
 
 const STATE_TEXT = {
   checking: '你已经能看到新照片了；检测通过后其他球友也能看到（一般几分钟内）',
@@ -233,14 +234,14 @@ Page({
     const home = '/pages/draw/draw';
     wx.reLaunch({ url: to || home, fail: () => { if (to) wx.reLaunch({ url: home }); } });
   },
-  later() { if (!this.data.saving) this.goOn(); },
+  later() { if (!this.data.saving && !this.leaving) this.goOn(); }, // 保存好了正要离开：不再跳第二次
 
   async save() {
     const name = (this.data.name || '').trim();
     if (!name) { wx.showToast({ title: '请填写昵称', icon: 'none' }); return; }
     if (name.length > 10) { wx.showToast({ title: '昵称最多 10 个字', icon: 'none' }); return; }
     if (this.data.gender !== 'm' && this.data.gender !== 'f') { wx.showToast({ title: '请选择性别', icon: 'none' }); return; }
-    if (this.data.saving) return;
+    if (this.data.saving || this.leaving) return; // 保存好了、等着离开：再点不重复保存
     this.setData({ saving: true }); // 先上锁：连点「完成」不会弹两个询问框
     let step = '资料', askPhoto = false;
     try {
@@ -271,11 +272,15 @@ Page({
         askPhoto = await new Promise((done) => wx.showModal({ title: '资料已保存', content: '加一张照片，球友在报名名单、对阵表里更容易认出你。以后也可以在这里添加。', confirmText: '添加照片', cancelText: '以后再说', success: (x) => done(!!(x && x.confirm)), fail: () => done(false) }));
       } else wx.showToast({ title: '已保存', icon: 'success' });
       // 选了「添加照片」：留在资料页选照片（选好直接上传，之后照常点「保存修改」/ 返回），不跳走
-      if (!askPhoto) setTimeout(() => {
-        if (this.fromGate) this.goOn();
-        else if (getCurrentPages().length > 1) wx.navigateBack();
-        else wx.switchTab({ url: '/pages/me/me' });
-      }, withPhoto ? 0 : 600);
+      if (!askPhoto) {
+        this.leaving = true; // 等着离开的这段时间再点「完成」不重复保存
+        setTimeout(() => {
+          if (!nav.stillHere(this)) return; // 这期间自己先返回了：不再多退一层
+          if (this.fromGate) this.goOn();
+          else if (getCurrentPages().length > 1) wx.navigateBack();
+          else wx.switchTab({ url: '/pages/me/me' });
+        }, withPhoto ? 0 : 600);
+      }
     } catch (e) {
       wx.hideLoading();
       console.error(e);

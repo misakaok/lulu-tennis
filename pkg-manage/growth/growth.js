@@ -106,7 +106,6 @@ Page({
     this.growthList = [];
     const c = readTiles(this.myId, today().slice(0, 7));
     if (c) this.setData({ court: c.court, tr: c.tr, goalTile: c.goalTile });
-    this.refreshLab(today());
   },
   // 三个格子都是云端（和正式战绩）算出来的真数时才记下；没变不写
   saveTiles() {

@@ -27,7 +27,7 @@
 .slot.active { border: 2rpx solid #8484B6; box-shadow: 0 0 0 6rpx rgba(133, 133, 184, 0.1); color: #6E6EA3; } /* 正在选的位置：细描边 + 淡光圈（原来 3rpx 深紫边太重） */
 
 .chips { display: flex; flex-wrap: wrap; margin: 26rpx -8rpx 0; }
-.chip { padding: 12rpx 26rpx; margin: 8rpx; border-radius: 30rpx; background: #EFEFF6; font-size: 26rpx; color: #4F4F7D; }
+.chip { display: flex; align-items: center; padding: 12rpx 26rpx; margin: 8rpx; border-radius: 30rpx; background: #EFEFF6; font-size: 26rpx; color: #4F4F7D; }
 .chip.used { background: #8484B6; color: #fff; }
 .chips-empty { color: #70708C; font-size: 24rpx; padding: 8rpx; }
 
@@ -47,7 +47,6 @@
 .hero-s { margin-top: 8rpx; font-size: 24rpx; opacity: 0.92; }
 .hero-art { flex: none; width: 150rpx; height: 150rpx; margin: -12rpx 18rpx -12rpx 12rpx; }
 .card.np { color: #6E6EA3; font-weight: 700; font-size: 28rpx; text-align: center; }
-.chip { display: flex; align-items: center; }
 
 .chip-g { margin-left: 12rpx; font-size: 22rpx; opacity: 0.65; }
 .scorer-tip { margin-bottom: 20rpx; padding: 18rpx 24rpx; border-radius: 20rpx; background: #EFEFF6; color: #4F4F7D; font-size: 24rpx; line-height: 1.6; }

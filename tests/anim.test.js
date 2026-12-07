@@ -57,7 +57,7 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   assert.ok(!/ani-wait/.test(fs.readFileSync(path.join(__dirname, '..', 'app.wxss'), 'utf8')), 'app.wxss 不再有 .ani-wait*');
 });
 
-test('只留三处动画（2026-12-06 用户要求）：活动首页顶部轮播、「报名中」呼吸光点、球拍页小狗颠球；其余页面不做动画和过渡、不平滑滚动', () => {
+test('只留四处动画（2026-12-06 用户要求）：活动首页顶部轮播、「报名中」呼吸光点、球拍页小狗颠球、场边记分转球拍（12-07 恢复）；其余页面不做动画和过渡、不平滑滚动', () => {
   const fs = require('fs');
   const path = require('path');
   const root = path.join(__dirname, '..');
@@ -67,7 +67,8 @@ test('只留三处动画（2026-12-06 用户要求）：活动首页顶部轮播
   files.filter((f) => f.endsWith('.wxss')).forEach((f) => {
     const rel = path.relative(root, f), css = strip(fs.readFileSync(f, 'utf8'));
     const lines = css.split('\n').filter((l) => /animation|@keyframes|transition|will-change/.test(l));
-    const allowed = rel === 'app.wxss' ? /ani-pulse/ : rel === path.join('pages', 'draw', 'draw.wxss') ? /hero-slide|hero-dot-i/ : rel === path.join('pages', 'racket', 'racket.wxss') ? /rk-idle|ball-|transition: transform 0\.28s|^\s*transition:/ : null;
+    const allowed = rel === 'app.wxss' ? /ani-pulse/ : rel === path.join('pages', 'draw', 'draw.wxss') ? /hero-slide|hero-dot-i/ : rel === path.join('pages', 'racket', 'racket.wxss') ? /rk-idle|ball-|transition: transform 0\.28s|^\s*transition:/
+      : rel === path.join('pkg-manage', 'scorer', 'scorer.wxss') ? /toss-spin|^\.tmr-fill \{[^}]*transition: transform 1s linear; \}/ : null; // 场边记分转球拍、倒计时进度条（2026-12-07）
     lines.forEach((l) => assert.ok(allowed && allowed.test(l), rel + ' 不应有动画：' + l.trim()));
   });
   files.filter((f) => f.endsWith('.wxml')).forEach((f) => {
@@ -121,7 +122,7 @@ test('整个小程序不振动（2026-12-06 用户要求全部去掉，含场边
   });
 });
 
-test('分段胶囊：活动首页、排行（两处）、积分榜、战绩筛选都用同一个滑块，宽度按项数等分、按选中项摆放；不做滑动动画', () => {
+test('分段胶囊：活动首页、排行、积分榜、战绩筛选都用同一个滑块，宽度按项数等分、按选中项摆放；不做滑动动画', () => {
   const fs = require('fs');
   const path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -132,8 +133,7 @@ test('分段胶囊：活动首页、排行（两处）、积分榜、战绩筛�
   const want = [
     // 滑块只看分段专用的字段（tabSeg / viewSeg / filterSeg / whichIdx）：点了先动，这一帧画完再换内容（utils/seg.js，2026-12-05 安卓卡顿）
     ['pages/draw/draw.wxml', "width:33.3333%;transform:translateX({{(tabSeg === 'all' ? 0 : tabSeg === 'mine' ? 1 : 2) * 100}}%)"],
-    ['pages/rank/rank.wxml', "width:50%;transform:translateX({{viewSeg === 'cup' ? 100 : 0}}%)"],
-    ['pages/rank/rank.wxml', "width:33.3333%;transform:translateX({{(filterSeg === 'single' ? 1 : filterSeg === 'double' ? 2 : 0) * 100}}%)"],
+    ['pages/rank/rank.wxml', "width:33.3333%;transform:translateX({{(viewSeg === 'egg' ? 1 : viewSeg === 'cup' ? 2 : 0) * 100}}%)"],
     ['components/cup-board/cup-board.wxml', 'width:{{100 / boards.length}}%;transform:translateX({{whichIdx * 100}}%)'],
     ['pages/index/index.wxml', "width:33.3333%;transform:translateX({{(filterSeg === 'single' ? 1 : filterSeg === 'double' ? 2 : 0) * 100}}%)"],
   ];
@@ -204,10 +204,12 @@ test('排行榜领奖台包在「舞台卡」里（2026-11-25）：透视网球�
   // 2026-11-29 克制改版：第 1 名头像水纹光环（ani-ring / ani-ring-sub）已去掉，保留领奖台、奖牌和透视球场线
   assert.ok(!/\.r1 \.pod-av::(before|after)/.test(css), 'rank.wxss 已去掉第 1 名头像水纹光环');
   assert.ok(!/ani-ring/.test(css) && !/ani-ring/.test(read('app.wxss')), 'rank.wxss 和 app.wxss 不再有 ani-ring / ani-ring-sub');
-  // 2026-11-29：生涯 / 赛季、排序、性别收进「筛选」弹层，领奖台前只剩两行分段 + 一个筛选按钮；底座名次水印（pod-wm）已去掉
+  // 生涯 / 赛季、排序、性别收进「筛选」弹层；领奖台前只有两行控件：「水平排行 / 吃蛋 · 送蛋 / LULU 积分」分段，下面一行左边「全部 / 单打 / 双打」、右边筛选（2026-12-07）；底座名次水印（pod-wm）已去掉
   const rkw = read('pages/rank/rank.wxml');
-  assert.ok(!/sort-row|season-row|pod-wm/.test(rkw + css) && (css.match(/\.top-seg \{/g) || []).length === 1);
-  assert.ok(/bindtap="openFlt"[^>]*>[\s\S]*?\{\{fltText\}\}/.test(rkw) && /wx:if="\{\{fltOpen\}\}"/.test(rkw), '筛选按钮写着当前选择，点开是底部弹层');
+  assert.ok(!/sort-row|season-row|pod-wm|top-seg/.test(rkw + css));
+  assert.ok(/<view class="flt-row">\s*<view class="type-chips">[\s\S]*?bindtap="setFilter"[\s\S]*?<\/view>\s*<view class="flt-btn"/.test(rkw), '全部 / 单打 / 双打和筛选在同一行');
+  assert.strictEqual((rkw.match(/class="seg /g) || []).length, 1, '只剩最上面一条分段');
+  assert.ok(/bindtap="openFlt"[^>]*>[\s\S]*?\{\{view === 'egg' \? eggFlt : fltText\}\}/.test(rkw) && /wx:if="\{\{fltOpen\}\}"/.test(rkw), '筛选按钮写着当前选择，点开是底部弹层');
 });
 
 test('战绩页背景与记分牌（2026-11-25）：顶部淡紫柔幕、我的战绩卡对角柔光且内容盖在上面、比赛卡纯 CSS 球场暗纹；不加图片、不加入场动画', () => {

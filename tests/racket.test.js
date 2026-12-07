@@ -644,6 +644,27 @@ const R2 = { id: 'r2', no: 2, brand: 'wilson', model: 'Blade', status: 'active',
 const tickR = () => new Promise((r) => setImmediate(r));
 const plainR = (x) => JSON.parse(JSON.stringify(x));
 
+test('球拍列表卡片右边一栏：这条线（从最近一次穿线算起）打了多少小时，没穿过线算全部；设了按时长提醒、没退役的才画进度条', () => {
+  const k = rackKit({ store: { my_openid: 'alice' } });
+  const p = k.page();
+  const d = (n) => { const x = new Date(Date.now() - n * 86400000); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const rackets = [Object.assign({}, R1, { hours: 10 }), R2, Object.assign({}, R1, { id: 'r3', no: 3, hours: 10, status: 'retired' })];
+  const logs = [
+    { id: 'p0', racketId: 'r1', kind: 'play', date: d(20), minutes: 120 }, // 上一条线打的，不算
+    Object.assign(str({ id: 's1', date: d(10) }), { racketId: 'r1' }),
+    { id: 'p1', racketId: 'r1', kind: 'play', date: d(5), minutes: 90 }, { id: 'p2', racketId: 'r1', kind: 'play', date: d(1), minutes: 120 },
+    { id: 'p3', racketId: 'r2', kind: 'play', date: d(3), minutes: 45 },
+    { id: 'p4', racketId: 'r3', kind: 'play', date: d(3), minutes: 600 },
+  ];
+  p.show({ rackets, logs });
+  const pl = (id) => plainR(p.data.cards.find((c) => c.id === id).pl);
+  assert.deepStrictEqual(pl('r1'), { label: '这条线', hours: '3.5', pct: 35, state: 'ok' });
+  assert.deepStrictEqual(pl('r2'), { label: '已打', hours: '0.8', pct: -1, state: '' }, '没穿过线：算全部打球时长；没设时长提醒不画进度条');
+  assert.strictEqual(pl('r3').pct, -1, '已退役不画进度条');
+  const xml = require('fs').readFileSync(require('path').join(__dirname, '../pages/racket/racket.wxml'), 'utf8');
+  assert.ok(/class="rk-pl"/.test(xml) && /wx:if="\{\{item\.pl\.pct >= 0\}\}" class="rk-pl-bar"/.test(xml));
+});
+
 test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }，只认同一账号；内容没变不重复写；读的期间有过作废不写；清除全部时删掉；退出成员身份时清掉', async () => {
   const k = rackKit({ store: { my_openid: 'alice' } });
   k.state.reply = { rackets: [R1], logs: [] };
@@ -805,7 +826,12 @@ test('装备年度花费与换线 / 断线周期统计（K.yearlyStats）：拆�
   assert.deepStrictEqual([st.brokenYear, st.brokenAll], [2, 2]);
   // r1 两次相邻间隔：2025-12-20 → 2026-01-10 (21 天)、2026-01-10 → 2026-02-10 (31 天) → 平均 26 天；期间时长只有第二段有 300 分钟 = 5h
   assert.deepStrictEqual([st.avgDays, st.avgHours], [26, '5']);
-  assert.deepStrictEqual(st.topString, { name: 'Luxilon ALU Power', count: 2 });
+  assert.deepStrictEqual(st.topString, { name: 'Luxilon ALU Power', short: 'ALU Power', count: 2 });
+  assert.deepStrictEqual([
+    K.stringShort({ main: { brand: 'wilson', model: 'Champion\'s Choice' } }),
+    K.stringShort({ main: { brand: 'luxilon', model: K.OTHER } }),
+    K.stringShort({ main: { brand: 'luxilon', model: 'ALU Power' }, cross: { brand: 'babolat', model: 'VS Touch' } }),
+  ], ['Champion\'s Choice', 'Luxilon', '竖 ALU Power / 横 VS Touch'], '常用球线只写型号，没型号写品牌');
   assert.strictEqual(st.hasData, true);
   // 空记录
   const empty = K.yearlyStats(rs, [], '2026-11-25');
@@ -845,9 +871,17 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
     // 「在用」不标；还没记过任何东西时只有第一张卡教一句怎么记（2026-12-03）
     const rk = { id: 'r1', no: 1, brand: 'wilson', model: 'Clash', status: 'active' };
     p.show({ rackets: [rk, Object.assign({}, rk, { id: 'r2', no: 2, status: 'spare' })], logs: [] });
-    assert.deepStrictEqual(p.data.cards.map((c) => [c.status, c.last]), [['', '还没有穿线记录'], ['备用', '还没有穿线记录']]);
-    p.show({ rackets: [rk], logs: [{ id: 'l1', racketId: 'r1', kind: 'play', date: '2026-11-01', minutes: 60 }] });
-    assert.strictEqual(p.data.cards[0].last, '还没有穿线记录', '记过别的（会用了）就不再教');
+    assert.deepStrictEqual(p.data.cards.map((c) => [c.status, c.last, c.hint]), [['', '还没有记录', true], ['备用', '还没有记录', true]], '上面已有「0 次穿线」，不再写「还没有穿线记录」');
+    const ymd = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    p.show({ rackets: [rk], logs: [{ id: 'l1', racketId: 'r1', kind: 'play', date: ymd(3), minutes: 90 }] });
+    assert.deepStrictEqual([p.data.cards[0].last, p.data.cards[0].hint], ['上次打球 3 天前 · 1 小时 30 分钟', false], '没穿线、没维护：写最近一次打球');
+    p.show({ rackets: [rk], logs: [{ id: 'l1', racketId: 'r1', kind: 'play', date: ymd(3), minutes: 90 }, { id: 'l2', racketId: 'r1', kind: 'maint', item: 'overgrip', date: ymd(1) }] });
+    assert.strictEqual(p.data.cards[0].last, '上次维护 昨天 · 手胶', '没穿线：写最近一次维护');
+    p.show({ rackets: [rk], logs: [{ id: 'l3', racketId: 'r1', kind: 'string', date: ymd(1), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }] });
+    assert.deepStrictEqual([p.data.cards[0].last, p.data.o.lastAgo], ['上次穿线 昨天 · 52 磅', '昨天'], '头卡和球拍卡都写「昨天 / N 天前」');
+    assert.ok(!p.data.st.chips.some((c) => c.indexOf('常用') >= 0), '只穿过 1 次不算常用');
+    p.show({ rackets: [rk], logs: [{ id: 'l3', racketId: 'r1', kind: 'string', date: ymd(1), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }, { id: 'l4', racketId: 'r1', kind: 'string', date: ymd(20), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }] });
+    assert.ok(p.data.st.chips.indexOf('常用球线 NXT · 2 次') >= 0, '至少 2 次才显示，只写型号');
     // 切走 Tab 暂停循环动画，切回恢复
     p.onHide();
     assert.strictEqual(p.data.paused, true, 'onHide 暂停后台无限循环动画');

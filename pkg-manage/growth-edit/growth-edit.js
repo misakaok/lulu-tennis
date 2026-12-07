@@ -6,6 +6,7 @@
 const A = require('../../utils/archive');
 const G = require('../../utils/growth');
 const R = require('../../utils/rules');
+const nav = require('../../utils/nav');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -28,7 +29,6 @@ Page({
     wx.hideShareMenu();
     const id = decodeURIComponent((o && o.id) || '');
     const t = today();
-    this.res = { ok: false, msg: '请填写比分' };
     if (!id) {
       let last = {};
       try { last = wx.getStorageSync(CFG_KEY) || {}; } catch (e) {}
@@ -148,7 +148,7 @@ Page({
       await A.save(d.id, c.rec);
       try { wx.setStorageSync(CFG_KEY, Object.assign({ decider: d.decider }, d.rule)); } catch (e) {}
       wx.showToast({ title: '已保存', icon: 'success' });
-      setTimeout(() => wx.navigateBack(), 500);
+      setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 500); // 这期间自己先返回了就不再多退一层
     } catch (e) {
       wx.showToast({ title: e.message || '保存失败', icon: 'none' });
       this.setData({ saving: false });
@@ -164,7 +164,7 @@ Page({
         this.setData({ removing: true });
         A.remove(this.data.id).then(() => {
           wx.showToast({ title: '已删除', icon: 'success' });
-          setTimeout(() => wx.navigateBack(), 500);
+          setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 500);
         }).catch((e) => { wx.showToast({ title: e.message || '删除失败', icon: 'none' }); this.setData({ removing: false }); });
       },
     });

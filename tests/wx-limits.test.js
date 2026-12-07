@@ -60,6 +60,23 @@ test('nav.go：页面栈没满用 navigateTo（失败退回 redirectTo），快�
   delete global.wx;
 });
 
+test('nav.stillHere：保存后延时返回 / 跳转前看这一页还在不在最上面；不在了（自己先返回了、又打开了别的页）就不动，并解开 leaving', () => {
+  const nav = require('../utils/nav');
+  const page = { leaving: true }, other = {};
+  delete global.getCurrentPages;
+  assert.strictEqual(nav.stillHere(page), true, '拿不到页面栈：照常执行');
+  global.getCurrentPages = () => [];
+  assert.strictEqual(nav.stillHere(page), true);
+  global.getCurrentPages = () => [other, page];
+  assert.deepStrictEqual([nav.stillHere(page), page.leaving], [true, true], '还在最上面：照常返回');
+  global.getCurrentPages = () => [other];
+  assert.deepStrictEqual([nav.stillHere(page), page.leaving], [false, false], '自己先返回了：不再多退一层');
+  page.leaving = true;
+  global.getCurrentPages = () => [page, other];
+  assert.deepStrictEqual([nav.stillHere(page), page.leaving], [false, false], '上面又开了一页：不动，回来还能接着用');
+  delete global.getCurrentPages;
+});
+
 test('会循环的链接（比赛详情、球员主页、活动详情、全部比赛、战报页）都经 nav.go 打开', () => {
   const want = {
     'pages/draw-view/draw-view.js': ['/pages/player/player'],

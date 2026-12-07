@@ -1290,7 +1290,7 @@ async function setFixtureSlot({ drawId, key, slot }, uid) {
   return { slot: has ? clean : null };
 }
 
-// 删除活动：软删除（签表从所有列表消失，已录比分照常保留在战绩里，参赛名 → ID 的对应也还在，确认不受影响）。
+// 删除活动：软删除（签表从所有列表消失；已录比分的记录不删，但 dataset 不再下发，不计入战绩，撤回删除后照常计入）。
 // 还没处理的申请作废；留档。管理员删除别人的活动必须填原因（留档）。
 // 旧的联系人 / 相册集合（event_contacts、event_photos）2026-11-23 已整个删除，这里不再访问
 async function removeDraw({ drawId, reason }, uid) {
@@ -2054,12 +2054,15 @@ async function dataset({ have, chunked, part, hash: want }) {
     if (part >= kept.cuts.length) deny('参数不对');
     return { hash: kept.hash, part, parts: kept.cuts.length, matches: kept.cuts[part] };
   }
-  const [matches, players, verified, members] = await Promise.all([allDocs('matches'), allDocs('players'), allDocs('verified').catch(() => null), allDocs('members')]);
+  const [matches, players, verified, members, gone] = await Promise.all([allDocs('matches'), allDocs('players'), allDocs('verified').catch(() => null), allDocs('members'), allDocs('draws', { deleted: true })]);
   const active = await activeSet(players.map((p) => p._openid).filter(Boolean), members);
   const vmap = {};
   (verified || []).forEach((v) => { if (v._id !== OF.META_ID) vmap[v._id] = v; });
+  // 已删除活动的比赛不下发（2026-12-07 用户要求：删掉的活动不再算进胜负、水平分、排行和生涯）；比分记录不删，撤回删除后照常计入
+  const deleted = new Set(gone.map((d) => d._id));
   const tagged = [];
   matches.forEach((m) => {
+    if (m.drawId && deleted.has(m.drawId)) return;
     const status = verified ? OF.statusOf(m, vmap) : 'official';
     if (status !== 'invalid') tagged.push(Object.assign(m, { status }));
   });

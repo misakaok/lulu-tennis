@@ -194,6 +194,23 @@ test('趣味榜单：本月活跃、当前连胜、本月进步；只算正常�
   assert.deepStrictEqual(S.boards(ms, rt, 'double', '2026-11').active, {});
   assert.deepStrictEqual(S.boards(ms, rt, 'all', '2026-12').active, {});
 });
+test('冠军榜、送蛋榜、吃蛋榜：冠军看活动最后一轮（弃权胜也算），送蛋 / 吃蛋按盘数、只算正常完赛；双打两人各记', () => {
+  const players = ['ann', 'bob', 'cat', 'dan'].map((u) => ({ name: u, uid: u, self: true, level: 3 }));
+  const raw = [
+    Object.assign(m('c1', ['ann'], ['bob'], ['ann'], ['bob'], 'a', 6, 0, '2026-11-01'), { type: 'single', sets: [{ a: 6, b: 0 }, { a: 4, b: 6 }, { a: 6, b: 0 }] }),
+    Object.assign(m('c2', ['ann'], ['bob'], ['ann'], ['bob'], 'b', 0, 4, '2026-11-02'), { type: 'single', drawId: 'd1', stage: '单淘汰 · 最后一轮' }),
+    Object.assign(m('c3', ['cat'], ['ann'], ['cat'], ['ann'], 'a', 0, 0, '2026-11-03'), { type: 'single', drawId: 'd2', stage: '决赛', sets: [], outcome: 'walkover' }),
+    Object.assign(m('c4', ['ann', 'cat'], ['bob', 'dan'], ['ann', 'cat'], ['bob', 'dan'], 'a', 6, 0, '2026-11-04'), { type: 'double', drawId: 'd3', stage: '第 1 轮' }),
+    Object.assign(m('c5', ['dan'], ['cat'], ['dan'], ['cat'], 'a', 3, 0, '2026-11-05'), { type: 'single' }), // 3-0 不算蛋
+  ];
+  const ms = ID.normalizeMatches(raw, players);
+  const t = S.tally(ms, 'all');
+  assert.deepStrictEqual(t.champ, { bob: 1, cat: 1 });
+  assert.deepStrictEqual(t.bagel, { ann: 3, bob: 1, cat: 1 });
+  assert.deepStrictEqual(t.egg, { bob: 3, ann: 1, dan: 1 });
+  const d = S.tally(ms, 'double');
+  assert.deepStrictEqual([d.champ, d.bagel, d.egg], [{}, { ann: 1, cat: 1 }, { bob: 1, dan: 1 }]);
+});
 test('性别查找：有用户 ID 按 ID，没有按名字；同名多个账号按名字找不到', () => {
   const g = S.genderFinder([{ name: 'Ann', uid: 'ann', gender: 'f' }, { name: 'Bob', uid: 'bob', gender: 'm' }, { name: 'Sam', uid: '', ambiguous: true, gender: 'm' }, { name: 'Zed', uid: 'zed', gender: '' }]);
   assert.deepStrictEqual([g('Ann', 'ann'), g('改过名', 'bob'), g('Ann'), g('Sam'), g('Zed', 'zed'), g('Ann', 'nobody')], ['女', '男', '女', '', '', '']);

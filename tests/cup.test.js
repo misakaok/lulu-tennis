@@ -664,10 +664,11 @@ test('公开展示授权：普通成员的 cupList 里没同意的人换成匿�
   assert.deepStrictEqual(plain(c.data.rows[0].people[0]), { key: token, uid: '', name: '球友', gender: '' }, '不带用户 ID（不显示照片）、不显示性别');
   assert.strictEqual(c.data.meHidden, false);
   assert.deepStrictEqual(c.data.stops[0].lines.map((l) => l.names), ['球友', 'Bob', 'Carl', 'Dora', 'Eve', 'Fay'], '各站明细');
-  assert.strictEqual(c.data.stops[0].lines[0].points, '10');
+  assert.deepStrictEqual([c.data.stops[0].lines[0].points, c.data.stops[0].lines[0].total], ['', 10], '只有基础分不写算式（不显示「10 = 10」）');
   c.setWhich({ currentTarget: { dataset: { v: 'double' } } });
   assert.deepStrictEqual(c.data.rows.map(row), [[1, 'Bob', 5], [1, 'Carl', 5], [3, 'Fay', 4], [3, '球友', 4]]);
   assert.strictEqual(c.data.rows[2].sources[0].partner, '球友', '搭档明细也显示「球友」');
+  assert.deepStrictEqual([c.data.stops[0].lines[0].points, c.data.rows[0].sources[0].points], ['10 ÷ 2', '10 ÷ 2'], '双打平分才写算式');
   assert.deepStrictEqual(c.data.stops[0].lines.map((l) => l.names), ['Bob（和 Carl 一队）', 'Carl（和 Bob 一队）', '球友（和 Fay 一队）', 'Fay（和 球友 一队）']);
   c.setWhich({ currentTarget: { dataset: { v: 'single' } } });
   c.toggleRow({ currentTarget: { dataset: { key: 'bob' } } });

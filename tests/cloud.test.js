@@ -1374,6 +1374,20 @@ test('活动：删除是软删除，列表不再返回，申请作废；不再�
   no(await env.call('alice', 'signUp', { drawId: 'd1' }), /删除/);
 });
 
+test('删除活动后它的比赛不再计入战绩（dataset 不下发），比分记录不删；撤回删除后照常计入', async () => {
+  const env = setup();
+  // 云函数写的活动比分（没有 _openid）和一场日常比赛
+  env.put('matches', { _id: 'em1', drawId: 'd1', drawKey: 'k0-0', type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 6, b: 0 }], date: '2026-12-01', createdAt: 1 });
+  env.put('matches', { _id: 'dm1', _openid: 'alice', type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'b', sets: [{ a: 2, b: 6 }], date: '2026-12-02', createdAt: 2 });
+  const ids = async () => ok(await env.call('alice', 'dataset', {})).matches.map((m) => m._id).sort();
+  assert.deepStrictEqual(await ids(), ['dm1', 'em1']);
+  ok(await env.call('owner', 'removeDraw', { drawId: 'd1' }));
+  assert.deepStrictEqual(await ids(), ['dm1'], '删掉的活动的比赛不下发，日常比赛照常');
+  assert.ok(env.coll('matches').em1, '比分记录还在');
+  ok(await env.call('owner', 'restoreDraw', { drawId: 'd1' }));
+  assert.deepStrictEqual(await ids(), ['dm1', 'em1'], '撤回删除后照常计入');
+});
+
 /* ---------- 成员管理 ---------- */
 test('成员管理：环境变量里的管理员总在「成员」里（即使以前申请过 / 被移除过）', async () => {
   const env = setup();

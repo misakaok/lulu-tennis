@@ -30,7 +30,7 @@ function playView(r, s) {
 
 Page({
   data: {
-    id: '', loading: true, error: '', r: null, s: null, rows: [], filter: 'all', shown: [],
+    id: '', loading: true, error: '', r: null, s: null, filter: 'all', shown: [],
     p: null, showOld: false, pe: null, quick: QUICK, today: '', playBusy: false, // pe：正在新增 / 修改的使用记录
   },
 

@@ -130,7 +130,7 @@ test('新徽章：抢七之王、铁人、全勤、社交达人、复仇、巨�
   assert.ok(got(CA.career(rv, 'ua', 'A', []), 'revenge'));
   assert.ok(!got(CA.career(rv, 'ub', 'B', []), 'revenge'));
   assert.ok(!got(CA.career(rv.slice(1), 'ua', 'A', []), 'revenge')); // 只连输 2 场
-  // 巨人杀手：赛前等级比对手低 0.3 以上还赢了（等级由水平分算法带出）
+  // 巨人杀手：赛前等级比对手低 0.5 以上还赢了（等级由水平分算法带出）
   const R = require('../utils/rating');
   // 定级期（前 5 场）的比赛不算：等级还不准
   const first = [mk('2026-08-01', 'a')];
@@ -142,7 +142,16 @@ test('新徽章：抢七之王、铁人、全勤、社交达人、复仇、巨�
   assert.strictEqual(rt.pre[up[up.length - 1]._id].prov, false);
   assert.ok(got(CA.career(up, 'ue', 'E', [], rt.pre), 'giant'));
   assert.ok(!got(CA.career(up, 'uf', 'F', [], rt.pre), 'giant'));
-  assert.ok(!got(CA.career(up, 'ue', 'E', [], R.computeRatings(up, { ue: 2.5, ug: 2.5, uf: 2.6, uh: 2.6 }).pre), 'giant')); // 差距不到 0.3
+  assert.ok(!got(CA.career(up, 'ue', 'E', [], R.computeRatings(up, { ue: 2.5, ug: 2.5, uf: 2.6, uh: 2.6 }).pre), 'giant')); // 差距不到 0.5
+  const near = R.computeRatings(up, { ue: 2.5, ug: 2.5, uf: 2.9, uh: 2.9 }); // 差 0.4：超过旧门槛 0.3，现在不算
+  const np = near.pre[up[up.length - 1]._id];
+  assert.ok(np.b - np.a > 0.3 && np.b - np.a < 0.5, '差距在 0.3～0.5 之间');
+  assert.ok(!got(CA.career(up, 'ue', 'E', [], near.pre), 'giant'));
+  assert.strictEqual(require('../utils/highlight').matchTags(up, near)[up[up.length - 1]._id], undefined);
+  const r5 = R.computeRatings(up, { ue: 2.5, ug: 2.5, uf: 3.0, uh: 3.0 }); // 正好差 0.5：算
+  const p5 = r5.pre[up[up.length - 1]._id];
+  assert.strictEqual(Math.round((p5.b - p5.a) * 100), 50);
+  assert.ok(got(CA.career(up, 'ue', 'E', [], r5.pre), 'giant'));
 });
 
 test('苦主 / 福星 / 最佳拍档：苦主负多于胜，福星胜多于负，都至少 2 场；对方有账号才能点进主页', () => {

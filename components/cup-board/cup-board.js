@@ -15,6 +15,8 @@ const memo = require('../../utils/memo');
 //   { uid, r }（只认同一账号；普通成员拿到的本来就是匿名过的，管理员的带草稿）。打开先用它画，云端读完再更正；
 //   退出成员身份时随 clearProtected 清掉（不在保留名单里）。只是显示，补录 / 更正照旧在补录页读云端
 const BOARD_KEY = 'cache_cup_board';
+// 积分算式：只有双打平分或有加分时才写「10 ÷ 2 + 5 = 10」，只有基础分的只写分数（不写「2 = 2」）
+const formula = (r) => (r.split || r.bonus ? C.pointsText(r) : '');
 let savedJson = ''; // 上次写进本机的内容：没变就不再写
 function keepBoard(uid, r, since) {
   if (!uid || !r || since !== memo.epoch()) return; // 不知道是谁，或读的期间有过作废（写操作、下拉刷新、清除受保护缓存）
@@ -101,7 +103,7 @@ Component({
         people: this.people(r.ids), mine: r.ids.indexOf(this.myId) >= 0,
         sources: r.sources.map((s, i) => ({
           i, stopId: s.stopId, date: s.date.slice(5), kind: C.stopKindText(s), tier: C.tierText(s.tier),
-          points: C.pointsText(s), total: s.total, bonusText: s.bonusText,
+          points: formula(s), total: s.total, bonusText: s.bonusText,
           partner: s.team ? s.team.filter((id) => r.ids.indexOf(id) < 0).map((id) => this.nameOf(id)).join(' / ') : '', // 双打：这一站的搭档
         })),
       }));
@@ -110,7 +112,7 @@ Component({
         id: s.id, date: s.date, kind: C.stopKindText(s), format: C.formatText(s.format), draft: s.status !== 'published', fixes: s.fixes || 0,
         // 双打一队两条（两人各拿一半）：名字写「Alice（和 Fay 一队）」
         lines: (s.results || []).map((x, i) => ({
-          i, tier: C.tierText(x.tier), points: C.pointsText(x), total: x.total, bonusText: x.bonusText || '',
+          i, tier: C.tierText(x.tier), points: formula(x), total: x.total, bonusText: x.bonusText || '',
           names: this.teamText(x.ids) + (x.team ? `（和 ${x.team.filter((id) => x.ids.indexOf(id) < 0).map((id) => this.nameOf(id)).join(' / ')} 一队）` : ''),
         })),
       });

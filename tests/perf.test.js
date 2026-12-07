@@ -144,14 +144,133 @@ test('共享的统计结果只读：球员主页、报名名单、排行榜都�
   const rank = host(def);
   rank.setSource(matches, players, 'alice');
   assert.strictEqual(rank.ratings, st.ratings, '排行榜和球员主页共用同一次水平分计算');
-  ['level', 'win', 'active', 'streak', 'gain'].forEach((sort) => { rank.data.sort = sort; rank.render(); });
-  // 「筛选」按钮上的文字（2026-11-29）：趣味榜单不分赛季不写范围；性别不限时不写
-  const flt = (sort, season, gender) => { Object.assign(rank.data, { sort, season, gender }); rank.render(); return rank.data.fltText; };
-  assert.strictEqual(flt('level', 'all', 'all'), '生涯 · 按水平');
-  assert.strictEqual(flt('win', '2026', '女'), '2026 赛季 · 按胜场 · 女');
-  assert.strictEqual(flt('streak', '2026', 'all'), '连胜');
+  ['level', 'win', 'champ', 'active', 'streak', 'gain'].forEach((sort) => { rank.data.sort = sort; rank.render(); });
+  // 「筛选」按钮上的文字（2026-11-29）：趣味榜单不分赛季不写范围；性别不限时不写；
+  //   只有一个赛季（比赛全在今年，范围只有生涯）也不写范围，吃蛋 · 送蛋什么都没选时按钮上只有「筛选」（2026-12-08）
+  const SE = require('../utils/season'), yr = SE.current(), last = String(Number(yr) - 1);
+  const thisYear = matches.map((m) => Object.assign({}, m, { date: yr + m.date.slice(4) }));
+  const flt = (r, sort, season, gender, view) => { Object.assign(r.data, { sort, season, gender, view: view || 'level' }); r.render(); return view ? r.data.eggFlt : r.data.fltText; };
+  const one = host(def); one.setSource(thisYear, players, 'alice');
+  assert.strictEqual(flt(one, 'level', 'all', 'all'), '按水平', '只有一个赛季：不写「生涯」');
+  assert.strictEqual(flt(one, 'win', 'all', '女'), '按胜场 · 女');
+  assert.strictEqual(flt(one, 'level', 'all', 'all', 'egg'), '', '吃蛋 · 送蛋什么都没选：只有「筛选」');
+  assert.strictEqual(flt(one, 'level', 'all', '男', 'egg'), '男');
+  const two = host(def); two.setSource(thisYear.concat([Object.assign({}, thisYear[0], { _id: 'old', date: last + '-06-01' })]), players, 'alice');
+  assert.strictEqual(flt(two, 'level', 'all', 'all'), '生涯 · 按水平');
+  assert.strictEqual(flt(two, 'win', yr, '女'), yr + ' 赛季 · 按胜场 · 女');
+  assert.strictEqual(flt(two, 'streak', yr, 'all'), '连胜');
+  assert.strictEqual(flt(two, 'champ', yr, 'all'), yr + ' 赛季 · 冠军', '冠军分赛季');
+  assert.strictEqual(flt(two, 'level', 'all', 'all', 'egg'), '生涯');
+  assert.ok(/<text wx:if="\{\{view === 'egg' \? eggFlt : fltText\}\}" class="flt-v">/.test(read('pages/rank/rank.wxml')), '没写选择时不留空的字块');
+  // 吃蛋 · 送蛋（中间那一栏）：盘数一样的同一档，档从多到少；每档一张称号表情蛋 + 还差几个升级（大家都看得到）；筛选按钮不写排序
+  Object.assign(rank.data, { view: 'egg', sort: 'level', season: 'all', gender: 'all' }); rank.render();
+  const [take, give] = rank.data.eggBoards;
+  assert.deepStrictEqual([take.t, give.t, take.k, give.k], ['吃蛋榜', '送蛋榜', 'take', 'give']);
+  const t = S.tally(matches, 'all');
+  const faces = rank.data.eggFaces;
+  [[take, t.egg], [give, t.bagel]].forEach(([bd, val]) => {
+    assert.strictEqual(bd.groups.reduce((s, g) => s + g.people.length, 0), bd.n);
+    bd.groups.forEach((g, i) => {
+      assert.ok(g.people.every((p) => val[p.key] === g.n));
+      const min = g.n >= 4 ? 4 : g.n >= 2 ? 2 : 1;
+      assert.strictEqual(g.tt, (bd.k === 'take' ? (g.n >= 4 ? '蛋王' : g.n >= 2 ? '常客' : '尝鲜') : (g.n >= 4 ? '蛋农大户' : g.n >= 2 ? '养鸡场' : '开张')), '档位称号');
+      assert.ok(g.face === bd.k + min && /^data:image\/svg\+xml;base64,/.test(faces[g.face]), '每档一张称号表情蛋');
+      const verb = bd.k === 'take' ? '吃' : '送';
+      assert.strictEqual(g.hint, min === 4 ? '已经是最高称号' : min === 2 ? `再${verb} ${4 - g.n} 个${bd.k === 'take' ? '封「蛋王」' : '升「蛋农大户」'}` : `再${verb} 1 个升「${bd.k === 'take' ? '常客' : '养鸡场'}」`);
+      if (i) assert.ok(g.n < bd.groups[i - 1].n);
+    });
+    // 称号图鉴：三档从低到高，门槛 1 个 / 2～3 个 / 4 个以上；这张榜上有人拿到的才点亮
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(bd.legend.map((x) => [x.face, x.range, x.got]))), [1, 2, 4].map((m, j) => [bd.k + m, ['1 个', '2～3 个', '4 个以上'][j], bd.groups.some((g) => g.face === bd.k + m)]));
+  });
+  assert.deepStrictEqual(Object.keys(faces).sort(), ['even', 'give1', 'give2', 'give4', 'minus', 'none', 'plus', 'take1', 'take2', 'take4']);
+  // 我的蛋账：本人的送出 / 吃下 / 蛋差，和榜单同一份统计
+  const me = rank.data.eggMe, mg = t.bagel.alice || 0, mt = t.egg.alice || 0;
+  assert.deepStrictEqual([me.give, me.take, me.diff], [mg, mt, mg - mt > 0 ? '+' + (mg - mt) : String(mg - mt)]);
+  assert.ok(mg + mt > 0, '这组数据里本人有蛋');
+  rank.data.view = 'level';
   assert.strictEqual(JSON.stringify(st), snap, '缓存的结果没被改动');
   assert.strictEqual(JSON.stringify(PV.playerView(profiles, players, matches, 'alice')), v1);
+});
+
+test('吃蛋 · 送蛋：我的蛋账（只给本人）按蛋差写一句话、换表情、标轴上的位置；表情蛋只用色板颜色、只写 ASCII（2026-12-08 合成版）', () => {
+  const { players, matches } = fixture(30);
+  const profiles = profilesOf(players);
+  let fake = { champ: {}, bagel: {}, egg: {} };
+  const def = loadDef('pages/rank/rank.js', { '../../utils/db': { profilesOf: () => profiles }, '../../utils/stats': Object.assign({}, S, { tally: () => fake }) });
+  const rank = host(def);
+  rank.setSource(matches, players, 'alice');
+  rank.render();
+  assert.strictEqual(rank.data.eggFaces, null, '只看水平排行：表情蛋图不传');
+  rank.data.view = 'egg';
+  const me = (give, take) => { fake = { champ: {}, bagel: { alice: give }, egg: { alice: take } }; rank.render(); const m = rank.data.eggMe; return [m.head, m.line, m.face, m.pos, m.fillL, m.fillW]; };
+  assert.deepStrictEqual(me(2, 3), ['净吃 1 个蛋', '离「蛋王」还差 1 个，稳住', 'minus', 40, 40, 10]);
+  assert.deepStrictEqual(me(2, 0), ['净送 2 个蛋', '再送 2 个，升级「蛋农大户」', 'plus', 70, 50, 20]);
+  assert.deepStrictEqual(me(1, 1), ['蛋差打平', '送一个，吃一个，收支平衡', 'even', 50, 50, 0]);
+  assert.deepStrictEqual(me(0, 0), ['还没碰过蛋', '干干净净，继续保持', 'none', 50, 50, 0]);
+  assert.deepStrictEqual(me(9, 1), ['净送 8 个蛋', '已经是「蛋农大户」了', 'plus', 100, 50, 50], '超过 5 个停在轴的头上');
+  assert.deepStrictEqual(me(0, 1), ['净吃 1 个蛋', '离「常客」还差 1 个，稳住', 'minus', 40, 40, 10]);
+  // 榜上每档的「还差几个」：蛋王那一档写最高称号
+  fake = { champ: {}, bagel: { bob: 1 }, egg: { alice: 5, carl: 3 } }; rank.render();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(rank.data.eggBoards[0].groups.map((g) => [g.tt, g.face, g.hint]))), [['蛋王', 'take4', '已经是最高称号'], ['常客', 'take2', '再吃 1 个封「蛋王」']]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(rank.data.eggBoards[1].groups.map((g) => [g.tt, g.face, g.hint]))), [['开张', 'give1', '再送 1 个升「养鸡场」']]);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(rank.data.eggBoards[0].legend.map((x) => x.got))), [false, true, true], '图鉴：吃蛋榜还没人「尝鲜」');
+  // 表情蛋的 SVG：颜色都在 app.wxss 开头的色板里，只有 ASCII（base64 自己编）
+  const EF = require('../utils/egg-face');
+  const app = read('app.wxss');
+  const pal = new Set((app.slice(0, app.indexOf('*/')).match(/#[0-9a-fA-F]{6}\b/g) || []).map((c) => c.toLowerCase()));
+  Object.keys(EF.FACES).forEach((k) => {
+    const svg = EF.svgOf(k);
+    assert.ok(/^<svg [^>]*viewBox="0 -14 60 92"/.test(svg) && /^[\x20-\x7e]*$/.test(svg), k);
+    // 同一个标签里属性不能重复（重复了整张图不显示：尝鲜那张脸出过）
+    (svg.match(/<[a-zA-Z][^>]*>/g) || []).forEach((tag) => {
+      const names = (tag.match(/\s([a-zA-Z:-]+)=/g) || []).map((x) => x.trim());
+      assert.strictEqual(new Set(names).size, names.length, k + ' ' + tag);
+    });
+    (svg.match(/#[0-9a-fA-F]{6}\b/g) || []).forEach((c) => assert.ok(pal.has(c.toLowerCase()), k + ' ' + c));
+  });
+  assert.strictEqual(EF.uris(), EF.uris(), '只生成一次');
+  assert.strictEqual(rank.sets.filter((o) => 'eggFaces' in o).length, 1, '表情蛋图只在第一次进这一栏时传一次');
+  // 头带、王冠跟着榜走：黄绿只给送蛋 / 净送（正向），吃蛋 / 净吃淡砖红，打平 / 没碰过淡紫
+  const band = { take1: 'DDA9A9', take2: 'DDA9A9', take4: 'DDA9A9', minus: 'DDA9A9', give1: 'C9E33A', give2: 'C9E33A', give4: 'C9E33A', plus: 'C9E33A', even: 'B9B9DA', none: 'B9B9DA' };
+  Object.keys(band).forEach((k) => {
+    const svg = EF.svgOf(k);
+    assert.ok(svg.includes('#' + band[k]), k);
+    assert.strictEqual(/#C9E33A/i.test(svg), band[k] === 'C9E33A', k + '：黄绿只给正向');
+  });
+  assert.ok(/fill="#DDA9A9" stroke="#A64848"/.test(EF.svgOf('take4')), '蛋王的王冠淡砖红');
+});
+
+test('排行页：只有一个赛季（比赛全在今年）时不列年份、筛选里不显示「范围」；有第二个年份才列出来，选过的赛季没了回到生涯', () => {
+  const { players, matches } = fixture(30);
+  const profiles = profilesOf(players);
+  const def = loadDef('pages/rank/rank.js', { '../../utils/db': { profilesOf: () => profiles } });
+  const rank = host(def);
+  const SE = require('../utils/season');
+  const one = matches.map((m) => Object.assign({}, m, { date: SE.current() + m.date.slice(4) }));
+  rank.setSource(one, players, 'alice');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(rank.data.seasons)), [{ label: '生涯', value: 'all' }], '只有今年：和生涯一样，不列');
+  const old = one.concat([Object.assign({}, one[0], { _id: 'old', date: (Number(SE.current()) - 1) + '-06-01' })]);
+  rank.setSource(old, players, 'alice');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(rank.data.seasons.map((x) => x.value))), ['all', SE.current(), String(Number(SE.current()) - 1)]);
+  rank.data.season = String(Number(SE.current()) - 1);
+  rank.setSource(one, players, 'alice');
+  assert.strictEqual(rank.data.season, 'all', '选过的赛季没了：回到生涯');
+  assert.ok(/wx:if="\{\{\(view === 'egg' \|\| !seasonless\) && seasons\.length > 1\}\}"[\s\S]*?<view class="fs-k">范围<\/view>/.test(read('pages/rank/rank.wxml')), '只有一个赛季时不显示「范围」');
+});
+
+test('吃蛋 · 送蛋：本机没有比赛缓存时，比赛数据读到前不画「我的蛋账」（免得先写「还没碰过蛋」），读到后马上画', async () => {
+  const { players, matches } = fixture(30);
+  const profiles = profilesOf(players);
+  const def = loadDef('pages/rank/rank.js', {
+    '../../utils/db': { cachedMatchesOrNull: () => null, cachedPlayersFull: () => players, cachedProfile: () => ({ _openid: 'alice' }), profilesOf: () => profiles, matchesShared: async () => matches, playersShared: async () => players, myOpenid: async () => 'alice' },
+  }, { hideShareMenu() {} });
+  const rank = host(def);
+  rank.onLoad();
+  rank.data.view = 'egg'; rank.render();
+  assert.strictEqual(rank.data.eggMe, null, '还不知道有没有比赛：先不画');
+  await rank.load();
+  const t = S.tally(matches, 'all');
+  assert.ok(rank.data.eggMe && rank.data.eggMe.give === (t.bagel.alice || 0) && rank.data.eggMe.take === (t.egg.alice || 0), '读到后画出来');
 });
 
 test('亮点标签：H.tagsOf 按数组引用只算一次（核对水平分结果和条数），结果和 matchTags 一样、不改动输入', () => {
@@ -174,7 +293,7 @@ test('亮点标签：H.tagsOf 按数组引用只算一次（核对水平分结�
   assert.deepStrictEqual(b, H.matchTags(mut, ratings));
 });
 
-test('战绩页、比赛详情、排行榜共用同一次水平分和亮点计算（传的都是共享的正式战绩数组）', async () => {
+test('战绩页、比赛详情、排行榜共用同一次水平分计算，战绩页亮点同一次（传的都是共享的正式战绩数组）；比赛详情不再算亮点', async () => {
   const H = require('../utils/highlight');
   const { players, matches } = fixture(60);
   const pending = [Object.assign({}, matches[0], { _id: 'p1', status: 'pending' })];
@@ -194,7 +313,7 @@ test('战绩页、比赛详情、排行榜共用同一次水平分和亮点计�
   ih2.setSource(all, players, 'alice');
   assert.deepStrictEqual(ih2.src.tags, tags);
   assert.ok(/db\.matchesShared \? db\.matchesShared\(\) : null/.test(read('pages/index/index.js')), 'load 里取共享的正式战绩');
-  // 比赛详情：同样的共享数组 → 同一次计算
+  // 比赛详情：同样的共享数组照常读完；头卡不放亮点标签（2026-12-07），不再算
   const id = Object.keys(tags)[0];
   const rec = matches.find((m) => m._id === id);
   const md = loadDef('pkg-manage/match/match.js', {
@@ -208,7 +327,8 @@ test('战绩页、比赛详情、排行榜共用同一次水平分和亮点计�
   const mh = host(md);
   mh.id = id;
   await mh.load();
-  assert.strictEqual(mh.data.tags, tags[id], '比赛详情的亮点就是战绩页那一份');
+  assert.ok(mh.data.ready && mh.data.m, '照常读完');
+  assert.ok(!('tags' in mh.data), '比赛详情不放亮点标签');
 });
 
 module.exports = T;
@@ -269,9 +389,11 @@ test('分段切换（utils/seg.js）：先只改滑块和选中的字，这一�
   assert.strictEqual(page.data.tab, 'c', '只换最后一次');
   assert.strictEqual(page.sets.filter((o) => 'tab' in o).length, 1);
   // 分段的滑块和选中的字只看分段专用的字段，不看内容字段
-  [['pages/index/index.wxml', 'filterSeg'], ['pages/draw/draw.wxml', 'tabSeg'], ['pages/rank/rank.wxml', 'viewSeg'], ['pages/rank/rank.wxml', 'filterSeg'],
+  [['pages/index/index.wxml', 'filterSeg'], ['pages/draw/draw.wxml', 'tabSeg'], ['pages/rank/rank.wxml', 'viewSeg'],
     ['pages/draw-view/draw-view.wxml', 'tabSeg'], ['pages/draw-view/draw-view.wxml', 'schSeg'], ['components/cup-board/cup-board.wxml', 'whichIdx'],
     ['pkg-manage/members/members.wxml', 'tabIdx'], ['pkg-manage/members/members.wxml', 'opsTabIdx']].forEach(([f, k]) => {
     assert.ok(new RegExp('class="seg-item[^"]*\\{\\{' + k + ' ===').test(read(f)), f + ' ' + k);
   });
+  // 排行页「全部 / 单打 / 双打」是轻选项（不是分段），选中的样子同样只看 filterSeg
+  assert.ok(/class="type-chip \{\{filterSeg === item\.value/.test(read('pages/rank/rank.wxml')));
 });

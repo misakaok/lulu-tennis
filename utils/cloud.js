@@ -42,10 +42,10 @@ const WRITES = {
   updateDrawSettings: ['draws', 'requests'],
   updateDrawCupKind: ['draws', 'requests'],
   setDrawCup: ['draws', 'requests'], // 补选计入 LULU 积分：只改活动的 cup
-  removeDraw: ['draws', 'signups', 'requests'], // 软删除活动、作废申请；比分照常保留在战绩里
+  removeDraw: ['draws', 'signups', 'requests', 'matches'], // 软删除活动、作废申请；这个活动的比赛不再计入战绩，战绩要重新拉
   pinDraw: ['draws', 'requests'], // 置顶 / 取消置顶：只改活动的 pinnedAt
   closeDraw: ['draws', 'requests'], // 提前结束 / 恢复活动：只改 endedAt / endReason 与挂起的退赛申请
-  restoreDraw: ['draws', 'signups', 'requests'], // 撤回删除：活动和被作废的申请恢复
+  restoreDraw: ['draws', 'signups', 'requests', 'matches'], // 撤回删除：活动、被作废的申请和这个活动的战绩恢复
 };
 function invalidateAfter(action, data) {
   const memo = require('./memo');

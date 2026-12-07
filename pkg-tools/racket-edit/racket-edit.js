@@ -3,6 +3,7 @@
 // 顶部是按品牌 / 系列配色的球拍示意图（组件 rk-art），选完品牌、型号马上变；没有照片上传。
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
+const nav = require('../../utils/nav');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -13,7 +14,7 @@ const HOUR_NAMES = K.REMIND_HOURS.map(K.hoursEveryText);
 
 Page({
   data: {
-    id: '', title: '', ready: false, error: '', today: '', look: null,
+    id: '', ready: false, error: '', today: '', look: null,
     brandNames: BRAND_NAMES, brandKeys: BRAND_KEYS, bi: -1, models: [], mi: -1, pickName: '',
     bought: '', status: 'active', STATUS: K.STATUS, tagOpts: [], tags: [], maxTags: K.MAX_TAGS,
     dayNames: DAY_NAMES, reminds: [], hourNames: HOUR_NAMES, hi: 0, saving: false, removing: false,
@@ -28,7 +29,7 @@ Page({
     const open = ({ rackets, logs }) => {
       const r = rackets.find((x) => x.id === id);
       if (!r) { this.setData({ error: '球拍不存在，可能已被删除' }); return; }
-      this.setData({ title: K.racketTitle(r), look: K.lookOf(r, logs) }); // 示意图按这支拍记的手胶、球线颜色画，换品牌型号时照旧
+      this.setData({ look: K.lookOf(r, logs) }); // 示意图按这支拍记的手胶、球线颜色画，换品牌型号时照旧
       this.fill(r);
     };
     // 从球拍详情点进来：60 秒内存里刚读过的（API.peekList，不读本机存的旧结果）有这支拍就直接填好，不等云端
@@ -94,6 +95,7 @@ Page({
       const id = await API.saveRacket(d.id, c.rec);
       wx.showToast({ title: '已保存', icon: 'success' });
       setTimeout(() => {
+        if (!nav.stillHere(this)) return; // 这期间自己先返回了：不再多退一层、不替换别的页面
         if (d.id) wx.navigateBack();
         else wx.redirectTo({ url: '/pkg-tools/racket-view/racket-view?id=' + encodeURIComponent(id) });
       }, 500);
@@ -113,7 +115,7 @@ Page({
         this.setData({ removing: true });
         API.removeRacket(this.data.id).then(() => {
           wx.showToast({ title: '已删除', icon: 'success' });
-          setTimeout(() => wx.navigateBack({ delta: 2 }), 500); // 回到球拍列表（跳过已删除球拍的详情页）
+          setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack({ delta: 2 }); }, 500); // 回到球拍列表（跳过已删除球拍的详情页）
         }).catch((e) => { wx.showToast({ title: e.message || '删除失败', icon: 'none' }); this.setData({ removing: false }); });
       },
     });

@@ -4,7 +4,8 @@
 const { isNormal } = require('./rules');
 const { tsOf } = require('./event');
 
-const UPSET_GAP = 0.3;   // 爆冷：赛前比赛等级比对手低 0.3 以上还赢了（有人还在定级期的比赛不算，等级还不准）
+const UPSET_GAP = 0.5;   // 爆冷：赛前比赛等级（内部两位小数）比对手低 0.5 以上还赢了，也就是一档；不按显示档位比（四舍五入会让只差 0.02 的人算爆冷）。
+                         // 2026-12-07 由 0.3 提到 0.5：差 0.5 以上显示一定至少差一档，不会出现两个同档的人之间标爆冷。有人还在定级期的比赛不算，等级还不准
 const STOP_MIN = 3;      // 终结连胜：对手赛前至少 3 连胜
 
 const other = (side) => (side === 'a' ? 'b' : 'a');
@@ -15,7 +16,10 @@ const hasMtb = (s) => hasTb(s) && s.mtb === true;
 // side 这一方赢下的抢七盘数
 const tbWins = (m, side) => (m.sets || []).filter((s) => hasTb(s) && s[side] > s[other(side)]).length;
 // side 这一方有没有送蛋（一盘没让对手拿到一局）
-const bagelBy = (m, side) => (m.sets || []).some((s) => s[side] > s[other(side)] && s[other(side)] === 0 && s[side] >= 4);
+const isBagel = (s, side) => s[side] > s[other(side)] && s[other(side)] === 0 && s[side] >= 4;
+const bagelBy = (m, side) => (m.sets || []).some((s) => isBagel(s, side));
+// side 这一方送了几个蛋（几盘没让对手拿到一局）；对方吃蛋数就是 bagelSets(m, 对方)
+const bagelSets = (m, side) => (m.sets || []).filter((s) => isBagel(s, side)).length;
 // side 这一方是不是逆转获胜（先丢一盘后赢下比赛）
 const comebackBy = (m, side) => {
   const sets = m.sets || [];
@@ -70,4 +74,4 @@ function tagsOf(matches, ratings) {
   return tags;
 }
 
-module.exports = { matchTags, tagsOf, tbWins, bagelBy, comebackBy, upsetBy, byTime, UPSET_GAP, STOP_MIN };
+module.exports = { matchTags, tagsOf, tbWins, bagelBy, bagelSets, comebackBy, upsetBy, byTime, UPSET_GAP, STOP_MIN };

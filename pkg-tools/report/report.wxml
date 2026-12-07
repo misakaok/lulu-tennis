@@ -76,14 +76,8 @@
           <view class="hm-dm"></view>
           <view class="hm-dl">一</view><view class="hm-dl"></view><view class="hm-dl">三</view><view class="hm-dl"></view><view class="hm-dl">五</view><view class="hm-dl"></view><view class="hm-dl">日</view>
         </view>
-        <scroll-view class="hm-scroll" scroll-x="true" scroll-into-view="{{view.heatmap.focusId}}">
-          <view class="hm-grid" bindtap="hmTap"> <!-- 点格子由外层统一接（e.target），不给 371 个格子各绑一次 -->
-            <view wx:for="{{view.heatmap.weeks}}" wx:key="i" id="{{item.id}}" class="hm-col">
-              <view class="hm-m">{{item.m}}</view>
-              <view wx:for="{{item.cells}}" wx:key="d" wx:for-item="c" class="hm-c hm-lv{{c.lv}} {{c.fut ? 'hm-fut' : ''}}" data-md="{{c.md}}" data-n="{{c.n}}" data-lv="{{c.lv}}"></view>
-            </view>
-          </view>
-        </scroll-view>
+        <!-- 一年 371 格画在一块画布上（原来是 371 个格子，安卓上一次要排很久）；左右拖动、点哪一格都在 report.js 里按位置算 -->
+        <canvas type="2d" id="hm-cv" class="hm-cv" bindtouchstart="hmStart" bindtouchmove="hmMove" bindtouchend="hmEnd"></canvas>
       </view>
       <view class="hm-foot">
         <text class="hm-info">{{hmPick || (view.heatmap.bestMonth ? '最活跃 ' + view.heatmap.bestMonth + (view.heatmap.streakWeeks >= 2 ? ' · 连续 ' + view.heatmap.streakWeeks + ' 周' : '') : '轻点格子查看日期')}}</text>

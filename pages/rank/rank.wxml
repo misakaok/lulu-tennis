@@ -1,26 +1,90 @@
 <view class="page">
-  <!-- 水平排行（正式战绩）/ LULU 积分（管理员按最终名次补录，单独存储，见 components/cup-board） -->
+  <!-- 水平排行（正式战绩）/ 吃蛋 · 送蛋（正式战绩里 6-0、4-0 的盘数）/ LULU 积分（管理员按最终名次补录，单独存储，见 components/cup-board） -->
   <view class="seg view-seg has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{viewSeg === 'cup' ? 100 : 0}}%)"></view></view>
+    <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(viewSeg === 'egg' ? 1 : viewSeg === 'cup' ? 2 : 0) * 100}}%)"></view></view>
     <view class="seg-item {{viewSeg === 'level' ? 'on' : ''}}" data-v="level" bindtap="setView">水平排行</view>
+    <view class="seg-item {{viewSeg === 'egg' ? 'on' : ''}}" data-v="egg" bindtap="setView">吃蛋 · 送蛋</view>
     <view class="seg-item {{viewSeg === 'cup' ? 'on' : ''}}" data-v="cup" bindtap="setView">LULU 积分</view>
   </view>
   <cup-board wx:if="{{view === 'cup'}}" tick="{{cupTick}}" bind:shown="openShown" bind:loaded="onCupLoaded" />
   <block wx:else>
-  <view class="seg top-seg has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(filterSeg === 'single' ? 1 : filterSeg === 'double' ? 2 : 0) * 100}}%)"></view></view>
-    <view wx:for="{{types}}" wx:key="value" class="seg-item {{filterSeg === item.value ? 'on' : ''}}"
-      data-v="{{item.value}}" bindtap="setFilter">{{item.label}}</view>
-  </view>
-  <!-- 生涯 / 赛季、排序、性别收进「筛选」弹层（2026-11-29 用户要的高级感：领奖台前只露两行控件），按钮上写着当前选了什么 -->
+  <!-- 第二行：左边「全部 / 单打 / 双打」（没有灰槽的轻选项，比上面切换整个榜单的分段轻一级），右边「筛选」；
+       生涯 / 赛季、排序、性别收在筛选弹层里，按钮上写着当前选了什么。领奖台前只有两行控件 -->
   <view class="flt-row">
-    <view class="flt-btn" hover-class="tap-on" bindtap="openFlt"><text class="flt-k">筛选</text><text class="flt-v">{{fltText}}</text><text class="flt-ar">›</text></view>
+    <view class="type-chips">
+      <view wx:for="{{types}}" wx:key="value" class="type-chip {{filterSeg === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setFilter">{{item.label}}</view>
+    </view>
+    <view class="flt-btn" hover-class="tap-on" bindtap="openFlt"><text class="flt-k">筛选</text><text wx:if="{{view === 'egg' ? eggFlt : fltText}}" class="flt-v">{{view === 'egg' ? eggFlt : fltText}}</text><text class="flt-ar">›</text></view>
   </view>
 
   <view wx:if="{{meHidden}}" class="hide-note" hover-class="tap-on" bindtap="openShown">
     <text class="hn-t">你没有开启公开展示，排行榜里不显示你</text><text class="hn-b">开启</text>
   </view>
 
+  <!-- 吃蛋榜、送蛋榜：两张名单卡，盘数一样的同一档，不用领奖台、奖牌；表情蛋、称号、还差几个升级大家都看得到（2026-12-08 合成版） -->
+  <block wx:if="{{view === 'egg'}}">
+    <!-- 我的蛋账：只给本人看。一句话 + 表情蛋，下面「吃下 ←→ 送出」的轴，白蛋停在蛋差的位置 -->
+    <view wx:if="{{eggMe}}" class="egg-me">
+      <view class="em-top"><text class="em-k">我的蛋账</text><text>只有你看得到</text></view>
+      <view class="em-main">
+        <view class="em-txt">
+          <view class="em-head">{{eggMe.head}}</view>
+          <view class="em-line">{{eggMe.line}}</view>
+        </view>
+        <view class="em-face" style="background-image:url({{eggFaces[eggMe.face]}})"></view>
+      </view>
+      <view class="em-axis">
+        <view class="em-end"><text class="num em-n take">{{eggMe.take}}</text><text class="em-l">吃下</text></view>
+        <view class="em-track">
+          <view class="em-rail"></view>
+          <view wx:if="{{eggMe.fillW}}" class="em-fill {{eggMe.cls}}" style="left:{{eggMe.fillL}}%;width:{{eggMe.fillW}}%"></view>
+          <view wx:for="{{eggTicks}}" wx:key="*this" class="em-tick {{item === 50 ? 'zero' : ''}}" style="left:{{item}}%"></view>
+          <view class="em-egg" style="left:{{eggMe.pos}}%"></view>
+        </view>
+        <view class="em-end r"><text class="num em-n give">{{eggMe.give}}</text><text class="em-l">送出</text></view>
+      </view>
+    </view>
+    <view wx:if="{{eggNone && !loading}}" class="empty">
+      <image class="empty-art" src="/images/art-trophy.png" mode="aspectFit" />
+      <view>{{season === 'all' ? '' : '这个赛季'}}还没有人吃过蛋</view>
+    </view>
+    <block wx:else>
+      <view wx:for="{{eggBoards}}" wx:key="t" wx:for-item="bd" class="card egg-card {{bd.k}}">
+        <view class="egg-h">
+          <text class="egg-t">{{bd.t}}</text>
+          <text wx:if="{{bd.n}}" class="egg-cnt">{{bd.n}} 人</text>
+        </view>
+        <view wx:if="{{!bd.groups.length}}" class="egg-none">{{bd.none}}</view>
+        <block wx:else>
+          <!-- 称号图鉴：三张脸 + 门槛；这张榜上还没人拿到的淡着 -->
+          <view class="eg-legend">
+            <view wx:for="{{bd.legend}}" wx:key="t" class="lg {{item.got ? 'got' : ''}}">
+              <view class="lg-face" style="background-image:url({{eggFaces[item.face]}})"></view>
+              <text class="lg-t">{{item.t}}</text>
+              <text class="lg-r">{{item.range}}{{item.got ? '' : ' · 还没人'}}</text>
+            </view>
+          </view>
+          <!-- 每一档：表情蛋、称号、还差几个升级、大数字，下面名字胶囊（点了进球员主页） -->
+          <view wx:for="{{bd.groups}}" wx:key="n" wx:for-item="g" class="eg">
+            <view class="eg-top">
+              <view class="eg-face" style="background-image:url({{eggFaces[g.face]}})"></view>
+              <view class="eg-info">
+                <view class="eg-row"><text class="eg-tt">{{g.tt}}</text><text class="num eg-n">{{g.n}}</text><text class="eg-u">个蛋</text></view>
+                <view class="eg-hint">{{g.hint}}</view>
+              </view>
+            </view>
+            <view class="eg-ppl">
+              <view wx:for="{{g.people}}" wx:key="key" class="eg-p {{item.key === myKey ? 'me' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapPlayer">
+                <pl-av class="avatar sm" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" />
+                <text class="eg-nm">{{item.name}}</text>
+              </view>
+            </view>
+          </view>
+        </block>
+      </view>
+    </block>
+  </block>
+  <block wx:else>
   <view wx:if="{{none && !loading}}" class="empty">
     <image class="empty-art" src="/images/art-trophy.png" mode="aspectFit" />
     <view>{{emptyText}}</view>
@@ -66,6 +130,7 @@
 
   <view wx:if="{{more && moreLoading}}" class="load-dots"><view></view><view></view><view></view></view>
   <view wx:elif="{{more}}" class="more-bar" hover-class="tap-on" bindtap="loadMore">上拉加载更多（已显示 {{ranked.length}} / {{totalCount}} 人）</view>
+  </block>
 
   
   </block>
@@ -74,12 +139,15 @@
     <view class="fs-mask" bindtap="closeFlt" catchtouchmove="noop"></view>
     <view class="fs" catchtouchmove="noop">
       <view class="fs-h"><text class="fs-t">筛选</text></view>
-      <block wx:if="{{!board}}">
+      <!-- 只有一个赛季时它和生涯一样，不显示这一行 -->
+      <block wx:if="{{(view === 'egg' || !seasonless) && seasons.length > 1}}">
         <view class="fs-k">范围</view>
         <view class="fs-chips"><text wx:for="{{seasons}}" wx:key="value" class="fs-chip {{season === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setSeason">{{item.label}}{{item.value === 'all' ? '' : ' 赛季'}}</text></view>
       </block>
-      <view class="fs-k">排序</view>
-      <view class="fs-chips"><text wx:for="{{sorts}}" wx:key="value" class="fs-chip {{sort === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setSort">{{item.label}}</text></view>
+      <block wx:if="{{view !== 'egg'}}">
+        <view class="fs-k">排序</view>
+        <view class="fs-chips"><text wx:for="{{sorts}}" wx:key="value" class="fs-chip {{sort === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setSort">{{item.label}}</text></view>
+      </block>
       <view class="fs-k">性别</view>
       <view class="fs-chips"><text wx:for="{{genders}}" wx:key="value" class="fs-chip {{gender === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setGender">{{item.label}}</text></view>
       <view class="btn-primary fs-done" hover-class="tap-on" bindtap="closeFlt">完成</view>

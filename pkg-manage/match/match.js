@@ -6,7 +6,6 @@ const ID = require('../../utils/ident');
 const OF = require('../../utils/official');
 const E = require('../../utils/event');
 const R = require('../../utils/rating');
-const H = require('../../utils/highlight');
 const member = require('../../utils/member');
 const { outcomeOf } = require('../../utils/rules');
 const MC = require('../../utils/match-compare'); // 双方数据
@@ -44,6 +43,10 @@ function boardOf(m, players) {
   let big = ['-', '-'], bigLbl = oc === 'walkover' ? '弃权' : '';
   if (sets.length === 1) { big = [sets[0].a, sets[0].b]; bigLbl = oc === 'retired' ? '中途退赛' : '局分'; }
   else if (sets.length) { big = [sets.filter((s) => s.aw).length, sets.filter((s) => s.bw).length]; bigLbl = oc === 'retired' ? '中途退赛' : '盘分'; }
+  // 只打一盘、这盘打了抢七：大比分已经是局分，下面不再放只有一格的「第 1 盘」，抢七分数写进大比分下面那行（2026-12-07）
+  //   抢七只录了一边的旧记录照旧显示那一格（写不出完整的抢七比分）
+  const oneTb = sets.length === 1 && !sets[0].mtb && sets[0].tbA !== '' && sets[0].tbB !== '';
+  if (oneTb) bigLbl += ` · 抢七 ${sets[0].tbA}-${sets[0].tbB}`;
   const event = m.drawTitle ? `${m.drawTitle}${m.stage ? ' · ' + m.stage : ''}` : '';
   // 活动名称里已经写了同一天（默认名称「11月25日 内部赛」）时，下面一行不再重复写日期
   const ymd = /^\d{4}-(\d{2})-(\d{2})$/.exec(m.date || '');
@@ -53,7 +56,7 @@ function boardOf(m, players) {
     format: E.formatText(E.cfgOf(m)), mtbLbl: E.mtbText(E.cfgOf(m)),
     a: side('a'), b: side('b'),
     sets, typeText: m.type === 'double' ? '双打' : '单打',
-    bigA: big[0], bigB: big[1], bigLbl, showSets: sets.length > 1 || hasTb,
+    bigA: big[0], bigB: big[1], bigLbl, showSets: sets.length > 1 || (hasTb && !oneTb),
     loseText: oc === 'walkover' ? '弃权' : oc === 'retired' ? '退赛' : '负',
   };
 }
@@ -90,17 +93,18 @@ function cmpView(all, players, m) {
   };
 }
 
-// 亮点标签和「这场的水平分」：都在正式战绩上算（和战绩列表同一套），水平分只算一次
+// 「这场的水平分」和双方数据：在正式战绩上算（和战绩列表同一套），水平分只算一次。
+// 亮点标签（爆冷、终结连胜…）只在列表里显示，比赛详情头卡不放（2026-12-07：头卡比分上面行数太多，抢七盘分角标已能看出）
 function extrasOf(all, players, m, myId) {
-  // 共享数组（db.matchesShared / playersShared）时和战绩页、排行榜共用同一次水平分和亮点计算（按引用缓存，结果只读）
+  // 共享数组（db.matchesShared / playersShared）时和战绩页、排行榜共用同一次水平分计算（按引用缓存，结果只读）
   const ratings = R.ratingsOf ? R.ratingsOf(all, players) : R.computeRatings(all || [], R.startLevelsFrom(players || []));
   let cmp = null;
   try { cmp = cmpView(all, players, m); } catch (e) { console.warn('[比赛详情] 双方数据算不出来', e); }
-  return { tags: (H.tagsOf || H.matchTags)(all || [], ratings)[m._id] || [], why: whyView(all, ratings, m, myId), cmp };
+  return { why: whyView(all, ratings, m, myId), cmp };
 }
 
 Page({
-  data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, previewSocial: false, changes: [], tags: [], why: null, whyOpen: false, cmp: null },
+  data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, changes: [], why: null, whyOpen: false, cmp: null },
   onLoad(o) {
     this.id = o.id;
     this.preview();
@@ -124,7 +128,7 @@ Page({
         extra = extrasOf(list.filter((x) => x && x.status !== 'pending'), players, board, myId);
       } catch (e) { console.warn('[比赛详情] 本机战绩算不出亮点 / 水平分，等云端', e); }
       const social = previewSocial(m, myId, member.knownActive() && member.isAdminLocal());
-      if (social) Object.assign(extra, { preset: social.preset, revocable: social.revocable, previewSocial: true });
+      if (social) Object.assign(extra, { preset: social.preset, revocable: social.revocable });
       this.setData(Object.assign({ loading: false, m: board, status: m.status === 'pending' ? 'pending' : 'official' }, extra));
     } catch (e) { console.warn('[比赛详情] 本机缓存画不出来，等云端', e); }
   },
@@ -154,7 +158,7 @@ Page({
         raw = r; status = raw ? OF.statusOf(raw, ver ? { [this.id]: ver } : {}) : '';
       }
       const m = raw ? ID.normalizeMatches([E.publicMatch(raw)], players)[0] : null; // 有 ID 的位置显示当前昵称
-      if (!m) throw new Error('比赛记录不存在，可能已被撤销');
+      if (!m) { const gone = new Error('比赛记录不存在，可能已被撤销'); gone.gone = true; throw gone; }
       // 录入人可以撤销；日常比赛的参加者也可以；活动发起人由 match-social 按云函数 matchState 返回的 isOwner 判断（不用再读一次活动）
       const inDaily = !m.drawId && (m.aIds || []).concat(m.bIds || []).indexOf(myId) >= 0;
       const revocable = !!myId && ((m._openid || m.recordedBy) === myId || inDaily);
@@ -165,12 +169,12 @@ Page({
         const d = c.at ? new Date(c.at) : null;
         return { i, when: d ? `${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}` : '', text: `${c.who}${HOW[c.how] || '修改了比分'}`, from: c.from, to: c.to };
       });
-      // 亮点标签（爆冷、逆转、终结连胜…）：和战绩列表同一套算法；水平分只算一次，「为什么涨分 / 掉分」也用这一份
-      const { tags, why, cmp } = extrasOf(all, players, m, myId);
+      // 水平分只算一次，「为什么涨分 / 掉分」也用这一份
+      const { why, cmp } = extrasOf(all, players, m, myId);
       const next = {
-        loading: false, ready: true, changes, tags, why, cmp,
+        loading: false, ready: true, changes, why, cmp,
         revocable,
-        status, preset, // 先画过预览的 previewSocial 保持不变（云端没给状态时组件自己读，读完再替换）
+        status, preset, // 云端没给状态时 preset 是 null：match-social 自己读，读完替换先画的预览
         m: boardOf(m, players),
       };
       // 记分牌、双方数据和本机缓存画的一样就不再整块传一遍
@@ -178,6 +182,9 @@ Page({
     } catch (e) {
       if (seq !== this.loadSeq) return;
       console.error(e);
+      // 画过记分牌（本机预览或上一次读到的）后刷新失败（比如从改分页回来时网络不好）：保留画面，只轻提示；
+      //   比赛已被撤销、或者从来没画出来过才整页显示读取失败
+      if (this.data.m && !(e && e.gone)) { if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是之前读到的比分', icon: 'none' }); return; }
       this.setData({ loading: false, ready: false, m: null, error: e.message || '加载失败' });
     }
   },
@@ -191,5 +198,5 @@ Page({
     if (me && uid === me) { wx.switchTab({ url: '/pages/me/me' }); return; }
     nav.go('/pages/player/player?uid=' + encodeURIComponent(uid));
   },
-  onRevoked() { setTimeout(() => wx.navigateBack(), 600); },
+  onRevoked() { setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 600); }, // 这期间自己先返回了就不再多退一层
 });

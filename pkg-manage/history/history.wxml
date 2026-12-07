@@ -28,7 +28,7 @@
   </view>
 
   <view wx:if="{{hasFilter}}" class="h-bar">
-    <text class="h-bar-t">共 {{totalCount}} 场{{fltWin || fltLose ? ' · ' + fltWin + '胜 ' + fltLose + '负' : ''}}{{pickDate ? ' · ' + pickDate : ''}}</text>
+    <text class="h-bar-t">共 {{totalCount}} 条{{fltWin || fltLose ? ' · ' + fltWin + '胜 ' + fltLose + '负' : ''}}{{pickDate ? ' · ' + pickDate : ''}}</text>
     <view class="btn-line mini h-bar-rst" hover-class="tap-on" bindtap="resetFilters">重置筛选</view>
   </view>
 
@@ -37,25 +37,27 @@
     <view wx:for="{{shown}}" wx:key="id" class="mr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
       <view class="mr-top"><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.date}}</text><text class="mr-ev {{item.isEvent ? 'ev' : ''}}">{{item.event}}</text></view>
       <view class="mr-main">
-        <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
+        <view class="mr-l">
+          <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
+          <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text>
+        </view>
         <view class="mr-r">
           <text wx:if="{{item.outcomeTag}}" class="mr-res wo" style="width:{{cols.tag}}rpx">{{item.outcomeTag}}</text>
           <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}" style="width:{{cols.tag}}rpx">{{item.win ? '胜' : '负'}}</text>
           <text class="mr-sc" style="min-width:{{cols.sc}}rpx">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
         </view>
       </view>
-      <view wx:if="{{item.tags.length}}" class="mr-tags"><text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text></view>
     </view>
   </view>
 
-  <!-- 翻页条（超过 1 页时显示） -->
+  <!-- 翻页条（超过 1 页时显示）；写「条记录」不写「场」：弃权、轮空也在列表里，但不算进顶部「场数」 -->
   <view wx:if="{{totalPages > 1}}" class="pager">
     <view class="pg-btn {{page <= 1 ? 'off' : ''}}" hover-class="{{page > 1 ? 'tap-on' : ''}}" bindtap="prevPage">‹ 上一页</view>
     <picker class="pg-mid" mode="selector" range="{{pageOpts}}" value="{{page - 1}}" bindchange="pickPage">
       <view class="pg-cur num">
         <text>第 {{page}} / {{totalPages}} 页</text><text class="pg-caret">▾</text>
       </view>
-      <view class="pg-tot">共 {{totalCount}} 场</view>
+      <view class="pg-tot">共 {{totalCount}} 条记录</view>
     </picker>
     <view class="pg-btn {{page >= totalPages ? 'off' : ''}}" hover-class="{{page < totalPages ? 'tap-on' : ''}}" bindtap="nextPage">下一页 ›</view>
   </view>

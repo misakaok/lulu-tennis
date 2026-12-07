@@ -18,10 +18,8 @@
         <view class="hm-val num"><text class="hm-y">¥</text>{{r ? r.totalText : '0'}}</view>
       </view>
     </view>
-    <view class="hero-foot">
-      <text wx:if="{{r && r.ready}}">总计 ¥{{r.totalText}} · 共 {{r.people}} 人（{{r.shares}} 份）</text>
-      <text wx:else>填好费用后自动计算</text>
-    </view>
+    <!-- 合计这一行一直在（没填费用时是 ¥0），填费用时头卡高度不跳；不放「填好费用后自动计算」之类的提示（2026-12-07） -->
+    <view wx:if="{{r}}" class="hero-foot">总计 ¥{{r.totalText}} · 共 {{r.people}} 人（{{r.shares}} 份）</view>
   </view>
 
   <!-- 费用输入（全数字键盘） -->

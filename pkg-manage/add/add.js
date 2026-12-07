@@ -6,6 +6,7 @@ const ID = require('../../utils/ident');
 const S = require('../../utils/stats');
 const SC = require('../utils/scorer');
 const DB = require('../../utils/db');
+const nav = require('../../utils/nav');
 const { fetchPlayersFull, cachedPlayersFull, addMatch, getMyProfile, cachedProfile, myOpenid } = DB;
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -16,7 +17,7 @@ const dayOf = (d) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d || ''); return
 Page({
   data: {
     canRecordDaily: false, authError: '', date: '', today: '', type: 'single', bestOf: 3, setGames: 4, noAd: true, mtb: false, mtbTo: 10,
-    slotsA: [], slotsB: [], chips: [], me: '', noProfile: false,
+    slotsA: [], slotsB: [], chips: [], noProfile: false,
     aLabel: 'A 方', bLabel: 'B 方',
     check: { ok: false, msg: '' }, submitting: false, rulesText: '', dayText: '',
     fromScorer: false, initSets: [], scorerResume: false, // 从场边记分带过来的规则和盘分（只预填，仍要选球员、核对后提交）
@@ -46,7 +47,7 @@ Page({
     if (myName0) {
       this.slots.a[0] = myName0;
       this.active = this.order(init.type).find((k) => !this.slots[k[0]][+k[1]]) || null;
-      Object.assign(init, { me: myName0, noProfile: false });
+      init.noProfile = false;
     }
     this.setData(init);
     this.refresh();
@@ -114,7 +115,7 @@ Page({
       const myName = me && ID.uidByName(full)[me.name] === myId ? me.name : '';
       this.slots.a[0] = myName; // 自己固定在 A 方
       if (this.active === 'a0') this.active = this.order().find((k) => !this.slots[k[0]][+k[1]]) || null;
-      this.setData({ me: myName, noProfile: !myName });
+      this.setData({ noProfile: !myName });
       this.refresh();
     } catch (e) { console.error(e); }
   },
@@ -242,7 +243,7 @@ Page({
   /* ---------- 保存 ---------- */
   async submit() {
     if (!this.data.canRecordDaily) return;
-    if (this.data.submitting) return;
+    if (this.data.submitting || this.leaving) return; // 已经录上、等着去比赛详情：再点不重复提交
     const r = this.result;
     if (!r) { wx.showToast({ title: this.data.check.msg || '请完善比分', icon: 'none' }); return; }
     const aIds = ID.idsFor(r.a, this.uidOf), bIds = ID.idsFor(r.b, this.uidOf);
@@ -258,6 +259,7 @@ Page({
       if (this.data.bestOf === 3 && this.data.mtb) payload.mtb = true;
       if (payload.mtb && this.data.mtbTo === R.TB_TO) payload.mtbTo = R.TB_TO;
       const res = await addMatch(payload);
+      this.leaving = true;
       const draftBefore = this.scorerId ? SC.loadDraft() : null;
       if (this.scorerId) { SC.clearDraft(this.scorerId); this.scorerId = ''; } // 正式提交成功才清掉对应的场边记分草稿
       const nextUrl = '/pkg-manage/match/match?id=' + res._id;
@@ -265,8 +267,8 @@ Page({
       this.resetSets();
       if (this.openRkPrompt(r.sets, playDate, draftBefore, nextUrl)) return;
       wx.showToast({ title: '已计入战绩', icon: 'success' });
-      // 去比赛详情：录错了可以在那里直接改
-      setTimeout(() => wx.redirectTo({ url: nextUrl }), 700);
+      // 去比赛详情：录错了可以在那里直接改（这期间自己先返回了就不再跳）
+      setTimeout(() => { if (nav.stillHere(this)) wx.redirectTo({ url: nextUrl }); }, 700);
     } catch (e) {
       console.error(e);
       wx.showModal({
@@ -334,7 +336,7 @@ Page({
       this.setData({ rkOpen: false, rkBusy: false });
       wx.showToast({ title: '已记入球拍时长', icon: 'success' });
       if (API.refreshBadge) API.refreshBadge();
-      if (url) setTimeout(() => wx.redirectTo({ url }), 600);
+      if (url) setTimeout(() => { if (nav.stillHere(this)) wx.redirectTo({ url }); }, 600);
     } catch (err) {
       this.setData({ rkBusy: false });
       wx.showToast({ title: (err && err.message) || '保存失败', icon: 'none' });

@@ -90,7 +90,7 @@
         <view class="tmr-l"><view class="tmr-dot {{tmr.done ? 'done' : ''}}"></view><text>{{tmr.done ? tmr.label + '结束 · 回到场上' : tmr.label}}</text></view>
         <view class="tmr-time num">{{tmr.text}}</view>
       </view>
-      <view class="tmr-prog"><view class="tmr-fill" style="width:{{tmr.pct}}%"></view></view>
+      <view class="tmr-prog"><view wx:for="{{[tmr.id]}}" wx:key="*this" class="tmr-fill" style="transform:scaleX({{tmr.scale}})"></view></view>
       <view class="tmr-acts">
         <view wx:if="{{!tmr.done}}" class="tmr-act" bindtap="toggleTimerPause">{{tmr.paused ? '继续' : '暂停'}}</view>
         <view class="tmr-act" bindtap="stopTimer">关闭</view>
@@ -129,13 +129,13 @@
       <view wx:if="{{v.tb && !v.done}}" class="sb-tip">{{v.tbServeText ? v.tbServeText + ' · ' : ''}}{{v.tbText}}</view>
     </view>
 
-    <!-- 倒计时条（5 分钟热身 / 90 秒换边） -->
+    <!-- 倒计时条（5 分钟热身 / 90 秒换边）。进度条用只有一项的 wx:for、按 tmr.id 重建：重新开始计时时是一根新的满条，不从上一次的位置用 1 秒涨回去 -->
     <view wx:if="{{tmr}}" class="card tmr-card {{tmr.done ? 'done' : ''}}">
       <view class="tmr-top">
         <view class="tmr-l"><view class="tmr-dot {{tmr.done ? 'done' : ''}}"></view><text>{{tmr.done ? tmr.label + '结束 · 回到场上' : tmr.label}}</text></view>
         <view class="tmr-time num">{{tmr.text}}</view>
       </view>
-      <view class="tmr-prog"><view class="tmr-fill" style="width:{{tmr.pct}}%"></view></view>
+      <view class="tmr-prog"><view wx:for="{{[tmr.id]}}" wx:key="*this" class="tmr-fill" style="transform:scaleX({{tmr.scale}})"></view></view>
       <view class="tmr-acts">
         <view wx:if="{{!tmr.done}}" class="tmr-act" bindtap="toggleTimerPause">{{tmr.paused ? '继续' : '暂停'}}</view>
         <view class="tmr-act" bindtap="stopTimer">关闭</view>
@@ -289,13 +289,17 @@
     <view class="sheet-t">转球拍选发球</view>
     
     <view class="toss-stage" bindtap="spinCap">
-      <view class="toss-cap {{tossRes === 'down' ? 'flip' : ''}}">
-        <view class="toss-mark">L</view>
+      <!-- 外层只管停下时的朝向（反 = 倒立），里层转圈：转完一起换掉，画面接得上 -->
+      <view class="toss-turn {{tossFace === 'down' ? 'flip' : ''}}">
+        <view class="toss-cap {{tossSpin ? 'spinning' : ''}} {{tossHalf ? 'half' : ''}}">
+          <view class="toss-mark">L</view>
+        </view>
       </view>
     </view>
-    <view wx:if="{{tossRes}}" class="toss-res hi">{{tossN > 1 ? '第 ' + tossN + ' 次 · ' : ''}}{{tossRes === 'up' ? '结果：正（L 朝上）' : '结果：反（L 倒立）'}}</view>
+    <view wx:if="{{tossSpin}}" class="toss-res">正在旋转…</view>
+    <view wx:elif="{{tossRes}}" class="toss-res hi">{{tossRes === 'up' ? '结果：正（L 朝上）' : '结果：反（L 倒立）'}}</view>
     <view wx:else class="toss-res">先猜正反，再转球拍</view>
-    <view class="btn-primary toss-go" hover-class="tap-on" bindtap="spinCap">{{tossRes ? '再转一次' : '转一下球拍'}}</view>
+    <view class="btn-primary toss-go {{tossSpin ? 'disabled' : ''}}" hover-class="tap-on" bindtap="spinCap">{{tossRes ? '再转一次' : '转一下球拍'}}</view>
     <view class="toss-pick-t">选择先发球的一方</view>
     <view class="toss-picks">
       <view class="btn-line toss-p" hover-class="tap-on" data-side="a" bindtap="pickServe">{{names.a}} 先发</view>

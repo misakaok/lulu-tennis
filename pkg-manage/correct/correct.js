@@ -4,6 +4,7 @@
 //   mode=admin   管理员更正比分（日常比赛、活动比赛都可以，不用填原因，留档）：直接生效；活动比赛影响后续场次时先确认
 // 赛制自动沿用这一场（活动按阶段 / 轮次规则），处理前正式战绩、排名、晋级都不变。
 const db = require('../../utils/db');
+const nav = require('../../utils/nav');
 const cloud = require('../../utils/cloud');
 const E = require('../../utils/event');
 const ID = require('../../utils/ident');
@@ -76,7 +77,7 @@ Page({
   onReason(e) { this.setData({ reason: e.currentTarget.dataset.v }); }, // 原因只从固定选项里选
 
   async submit() {
-    if (this.data.submitting) return; // 防重复提交（云函数里也有同一场只能有一条待处理申请的校验）
+    if (this.data.submitting || this.leaving) return; // 防重复提交（云函数里也有同一场只能有一条待处理申请的校验）；提交成功、等着返回时也不再提交
     if (!this.res || !this.res.ok) { wx.showToast({ title: this.data.check.msg || '请填写正确比分', icon: 'none' }); return; }
     const reason = E.reasonOf(this.data.reason);
     const mode = this.data.mode;
@@ -98,7 +99,8 @@ Page({
       }
       else await cloud.call('requestScoreChange', { matchId: this.id, sets: this.res.sets, reason });
       wx.showToast({ title: mode === 'edit' ? '已修改' : mode === 'admin' ? '已更正，新比分生效' : '已提交，等对方处理', icon: 'none' });
-      setTimeout(() => wx.navigateBack(), 800);
+      this.leaving = true;
+      setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 800);
     } catch (e) {
       wx.showModal({ title: '提交失败', content: e.message, showCancel: false });
     } finally { this.setData({ submitting: false }); }

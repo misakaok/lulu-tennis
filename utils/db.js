@@ -561,7 +561,7 @@ async function generateDraw(id, data, manual) {
 async function updateDrawSettings(id, settings, settingsVersion) { await cloudCall('updateDrawSettings', { drawId: id, settings, settingsVersion }); }
 // 编辑活动信息：手动名称、日期、开始时间、场地编号、定位；公开文字先经云端检测
 async function updateDrawInfo(id, info) { const r = await cloudCall('updateDrawInfo', { drawId: id, info }); return { placeDropped: !!(r && r.placeDropped) }; }
-// 删除活动（软删除：签表不再显示，已录比分保留在战绩里）。管理员删除别人的活动要带原因
+// 删除活动（软删除：活动不再显示，已录比分不再计入战绩，撤回后恢复）。管理员删除别人的活动要带原因
 // 删除成功后记下来：返回活动列表时先把它从手上的列表里去掉，不用等重新读取（云端也不会再返回它）
 const removedDraws = {};
 let lastRemoved = null; // 最近一次删除：{ id, title, at }，活动首页据此显示「撤回」

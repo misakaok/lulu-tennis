@@ -8,6 +8,7 @@ const cloud = require('../../utils/cloud');
 const C = require('../../utils/cup');
 const S = require('../../utils/stats');
 const pick = require('../../utils/pick');
+const nav = require('../../utils/nav');
 
 const pad = (n) => String(n).padStart(2, '0');
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -307,7 +308,7 @@ Page({
 
   // 撤下一站 / 删除草稿：原因从固定选项里选，确认后软删除（留档，成员看不到、不进榜）
   async removeStop() {
-    if (this.data.busy || !this.data.editing) return;
+    if (this.data.busy || this.leaving || !this.data.editing) return;
     const what = this.data.published ? '撤下这一站' : '删除这份草稿';
     const reason = await pick.reason('cup', this.data.published ? '撤下原因（会留档）' : '删除原因（会留档）');
     if (!reason) return;
@@ -317,11 +318,13 @@ Page({
       confirmText: this.data.published ? '撤下' : '删除', confirmColor: '#C0392B',
       success: async (r) => {
         if (!r.confirm) return;
+        if (this.leaving) return;
         this.setData({ busy: true });
         try {
           await cloud.call('cupRemove', { id: this.key, reason });
+          this.leaving = true; // 撤下了、等着返回：再点不重复提交
           wx.showToast({ title: this.data.published ? '已撤下' : '已删除', icon: 'success' });
-          setTimeout(() => wx.navigateBack({ fail() {} }), 700);
+          setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack({ fail: () => { this.leaving = false; } }); }, 700); // 退不回去（只有这一页）就解开，照旧能用
         } catch (e) {
           wx.showModal({ title: '没有撤下', content: e.message || '请稍后再试', showCancel: false });
         } finally { this.setData({ busy: false }); }
@@ -341,7 +344,7 @@ Page({
     });
   },
   async submit(publish) {
-    if (this.data.busy) return;
+    if (this.data.busy || this.leaving) return; // 发布成功、等着返回：再点不重复提交
     const s = this.stop();
     if (s.partial) { wx.showToast({ title: '有一队没选满', icon: 'none' }); return; }
     delete s.partial;
@@ -353,7 +356,10 @@ Page({
       if (this.data.from) up['from.stale'] = false; // 手动补录（from 为空）不能写成 { stale: false }：会凭空出现「来自活动」卡片并锁定类别 / 形式 / 组别
       this.setData(up);
       wx.showToast({ title: r.same ? '没有变化' : r.status === 'published' ? (r.how === 'fix' ? '已更正' : '已发布') : '已保存草稿', icon: r.same ? 'none' : 'success' });
-      if (r.status === 'published') setTimeout(() => wx.navigateBack({ fail() {} }), 700);
+      if (r.status === 'published') {
+        this.leaving = true;
+        setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack({ fail: () => { this.leaving = false; } }); }, 700); // 退不回去（只有这一页）就解开，照旧能用
+      }
     } catch (e) {
       wx.showModal({ title: '没有保存', content: e.message || '请稍后再试', showCancel: false });
     } finally { this.setData({ busy: false }); }

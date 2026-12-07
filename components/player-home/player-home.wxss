@@ -5,6 +5,7 @@
   box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2);
 }
 .pcard.pcard-empty { padding-bottom: 36rpx; }
+.pcard.pcard-new { padding-bottom: 36rpx; } /* 没打过正式比赛的不画数据框，「待定级」下面多留一点 */
 /* 整张卡的对角微光（左上亮、右下压一点冷紫）+ 圆角顶边 1rpx 内高光：背景图盖住了卡片自己的 inset 阴影，所以用 ::before 画；
    z-index 0 叠在 .bg-img（-1）上面、其余内容下面 */
 .pcard::before {
@@ -80,7 +81,8 @@
 .mr-date { margin-right: 12rpx; }
 .mr-ev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-ev.ev { color: #6E6EA3; }
-.mr-opp { flex: 1; min-width: 0; font-size: 28rpx; line-height: 40rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mr-l { flex: 1; min-width: 0; display: flex; align-items: center; } /* 对手和亮点标签同一行，有没有标签每行一样高 */
+.mr-opp { flex: 0 1 auto; min-width: 0; font-size: 28rpx; line-height: 40rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-pt { font-size: 22rpx; color: #70708C; font-weight: 400; }
 .mr-r { flex: none; display: flex; align-items: center; margin-left: 16rpx; }
 .mr-res { height: 40rpx; line-height: 40rpx; min-width: 56rpx; box-sizing: border-box; text-align: center; font-size: 22rpx; font-weight: 600; border-radius: 10rpx; padding: 0 10rpx; white-space: nowrap; }
@@ -138,8 +140,7 @@
 .h2h-sum { font-size: 24rpx; color: #6E6EA3; font-weight: 600; }
 .h2h-more { margin-top: 12rpx; font-size: 22rpx; color: #70708C; text-align: center; }
 
-.mr-tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; }
-.mr-tag { margin: 0 8rpx 4rpx 0; padding: 0 12rpx; font-size: 22rpx; }
+.mr-tag { flex: none; margin-left: 10rpx; padding: 0 12rpx; font-size: 22rpx; white-space: nowrap; } /* 标签不缩，名字太长先省略名字 */
 
 /* 「如果和 TA 打一场」水平分模拟（前缀 sim-，不与页面样式重名） */
 .sim-tog {

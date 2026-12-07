@@ -32,7 +32,7 @@ const OPS_FILTERS = [
 Page({
   data: {
     tab: 'pending', tabIdx: 0, d: null, loading: true, lastInvite: '',
-    activeList: [], activeMore: false, activeLoading: false, activeTotal: 0, noGender: 0, onlyNoGender: false,
+    activeList: [], activeMore: false, activeLoading: false, noGender: 0, onlyNoGender: false,
     // 运营统计标签页
     opsTabs: OPS_TABS, opsTab: 'draws', opsTabIdx: 0,
     opsFilters: OPS_FILTERS, opsFilter: 'all', opsMembers: [], opsMore: false, opsLoading: false, opsCount: 0,
@@ -66,6 +66,9 @@ Page({
       if (this.opsRaw) this.computeOps(this.data.opsYear);
     } catch (e) {
       this.setData({ loading: false });
+      // 已经显示着成员名单（之前读到的、或内存里的）：刷新失败（比如审核、移除后重新读取时网络不好）只轻提示、保留名单，
+      //   不再整页退出；从来没读到过（不是管理员、网络不通）才提示打不开并返回
+      if (this.d) { wx.showToast({ title: e.message || '刷新失败，请下拉重试', icon: 'none' }); return; }
       wx.showModal({ title: '无法打开', content: e.message, showCancel: false, success: () => wx.navigateBack() });
     }
   },
@@ -183,7 +186,7 @@ Page({
     const list = only ? missing : all, limit = this.activeLimit || ACTIVE_PAGE;
     const shown = list.slice(0, limit);
     // 按钮列：显示出来的人里有谁有照片 / 能被移除，才给这一列留位置
-    return { activeList: shown, activeMore: list.length > limit, activeTotal: list.length, noGender: missing.length, onlyNoGender: only,
+    return { activeList: shown, activeMore: list.length > limit, noGender: missing.length, onlyNoGender: only,
       colPhoto: shown.some((m) => m.hasPhoto), colRemove: shown.some((m) => !m.admin) };
   },
   toggleNoGender() { this.stopMore(); this.activeLimit = ACTIVE_PAGE; this.setData(this.activeView(!this.data.onlyNoGender), () => this.fillScreen()); },

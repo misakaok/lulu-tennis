@@ -3,6 +3,7 @@
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
 const A = require('../../utils/racket-art');
+const nav = require('../../utils/nav');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -142,7 +143,7 @@ Page({
     try {
       await API.saveLog(this.data.id, this.data.racketId, c.rec);
       wx.showToast({ title: '已保存', icon: 'success' });
-      setTimeout(() => wx.navigateBack(), 500);
+      setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 500); // 这期间自己先返回了就不再多退一层
     } catch (e) {
       wx.showToast({ title: e.message || '保存失败', icon: 'none' });
       this.setData({ saving: false });
@@ -158,7 +159,7 @@ Page({
         this.setData({ removing: true });
         API.removeLog(this.data.id).then(() => {
           wx.showToast({ title: '已删除', icon: 'success' });
-          setTimeout(() => wx.navigateBack(), 500);
+          setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 500);
         }).catch((e) => { wx.showToast({ title: e.message || '删除失败', icon: 'none' }); this.setData({ removing: false }); });
       },
     });

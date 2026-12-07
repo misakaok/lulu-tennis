@@ -7,16 +7,27 @@ const { setChanged } = require('../../utils/set-changed'); // 云端读完只传
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
+// 球拍卡第三行：有穿线写上次穿线；没穿过线写最近一次维护，再没有写最近一次打球；什么都没记过才写「还没有记录」（上面已经有「0 次穿线」，不再重复说没穿线）
+function lastLine(s, t) {
+  const ago = (d) => K.agoText(K.daysBetween(d, t));
+  if (s.lastString) return { hint: false, last: `上次穿线 ${s.lastString.ago} · ${s.lastString.tension}` };
+  const m = s.timeline.find((l) => l.kind === 'maint');
+  if (m) return { hint: false, last: `上次维护 ${ago(m.date)} · ${K.MAINT_ITEMS[m.item] || '维护'}` };
+  const p = s.plays[0];
+  if (p) return { hint: false, last: `上次打球 ${ago(p.date)} · ${K.minutesText(p.minutes || 0)}` };
+  return { hint: true, last: '还没有记录' };
+}
+
 function cardOf(r, logs, t) {
   const s = K.summary(r, logs, t);
-  return {
+  return Object.assign({
     id: r.id, no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), retired: r.status === 'retired',
     status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), // 「在用」是默认状态不标，只标备用 / 已退役（2026-12-03）
     stringCount: s.stringCount, maintCount: s.maintCount,
-    hasString: !!s.lastString,
-    last: s.lastString ? `上次穿线 ${s.lastString.ago} · ${s.lastString.tension}` : '还没有穿线记录',
+    // 右边一栏：这条线（从最近一次穿线算起）打了多少小时；没穿过线算全部打球时长。设了按时长提醒、没退役的才画进度条
+    pl: { label: s.lastString ? '这条线' : '已打', hours: s.play.hours, pct: s.play.target && r.status !== 'retired' ? s.play.pct : -1, state: s.play.state },
     alerts: s.reminders.filter((x) => x.state === 'over' || x.state === 'soon').slice(0, 3).map((x) => ({ k: x.item, t: `${x.label} · ${x.state === 'over' ? '已到期' : '快到了'}`, cls: x.state === 'over' ? 'bad' : 'warn' })),
-  };
+  }, lastLine(s, t)); // { hint, last }
 }
 
 function statsView(rackets, logs, t) {
@@ -30,7 +41,8 @@ function statsView(rackets, logs, t) {
   }
   if (y.avgHours) chips.push(`每条线均打 ${y.avgHours}h`);
   if (!y.brokenYear && y.brokenAll > 0) chips.push(`累计断线 ${y.brokenAll} 次`);
-  if (y.topString) chips.push(`常用 ${y.topString.name}（${y.topString.count} 次）`);
+  // 常用球线：同一款至少穿过 2 次才算常用；只写型号（品牌太长，2026-12-07）
+  if (y.topString && y.topString.count >= 2) chips.push(`常用球线 ${y.topString.short} · ${y.topString.count} 次`);
   return {
     year: y.year,
     costText: y.yearCost > 0 ? `¥${y.yearCost}` : '¥0',
@@ -100,7 +112,9 @@ Page({
     this.drawn = true;
     // 顶部卡片不做动画（2026-11-25 用户觉得动画太多）：数字直接显示，不滚
     const cards = list.map((r) => cardOf(r, logs, t));
-    setChanged(this, { loading: false, error: '', cards, o: K.overview(rackets, logs, t), st: statsView(rackets, logs, t) });
+    const o = K.overview(rackets, logs, t);
+    o.lastAgo = o.lastString ? K.agoText(K.daysBetween(o.lastString, t)) : ''; // 和球拍卡一样写「昨天 / 3 天前」
+    setChanged(this, { loading: false, error: '', cards, o, st: statsView(rackets, logs, t) });
   },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },
   // 点击添加球拍（空态按钮与右下角悬浮 LULU 挂件共用）：直接跳转，不打断颠球循环

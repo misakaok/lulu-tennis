@@ -10,6 +10,7 @@ const cloud = require('../../utils/cloud');
 const pick = require('../../utils/pick');
 const ID = require('../../utils/ident');
 const S = require('../../utils/stats');
+const nav = require('../../utils/nav');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -253,8 +254,16 @@ Page({
     this.setData({ check });
   },
 
+  // 录完、判完要回活动详情：过一会儿（先让提示显示完）再返回；这期间自己先返回了就不再多退一层。
+  //   等着返回的这段时间（this.leaving）再点提交、判弃权、记退赛都不再提交；退不回去（这页是第一页）就解开，照旧能用
+  backLater(ms) {
+    this.leaving = true;
+    setTimeout(() => { if (nav.stillHere(this)) this.goBackOrStay(); }, ms);
+  },
+  goBackOrStay() { wx.navigateBack({ fail: () => { this.leaving = false; } }); },
+
   async submit() {
-    if (this.data.submitting) return;
+    if (this.data.submitting || this.leaving) return;
     const r = this.res, f = this.f;
     if (!r || !r.ok) { wx.showToast({ title: this.data.check.msg || '请完善比分', icon: 'none' }); return; }
     if (!this.data.canEdit) { wx.showToast({ title: this.data.reason, icon: 'none' }); return; }
@@ -265,11 +274,12 @@ Page({
         drawId: this.drawId, key: this.key, drawVersion: this.drawVersion || 0, date: this.data.date, sets: r.sets, seen: this.seenOf(),
       });
       if (!res) return;
+      this.leaving = true; // 已经录上：弹出记球拍时长时也不能再提交一次
       const draftBefore = this.scorerId ? SC.loadDraft() : null;
       if (this.scorerId) { SC.clearDraft(this.scorerId); this.scorerId = ''; } // 正式提交成功才清掉场边记分草稿
       if (!f.done && this.inMatch && this.openRkPrompt(r.sets, this.data.date || today(), draftBefore)) return;
       wx.showToast({ title: f.done ? '比分已更新' : '比分已保存', icon: 'success' });
-      setTimeout(() => wx.navigateBack(), 700);
+      this.backLater(700);
     } catch (e) {
       console.error(e);
       wx.showModal({ title: '保存失败', content: e.message || '请稍后再试', showCancel: false });
@@ -313,7 +323,7 @@ Page({
   skipRkLog() {
     if (this.data.rkBusy) return;
     this.setData({ rkOpen: false });
-    wx.navigateBack();
+    this.goBackOrStay();
   },
   async saveRkLog() {
     if (this.data.rkBusy) return;
@@ -330,7 +340,7 @@ Page({
       this.setData({ rkOpen: false, rkBusy: false });
       wx.showToast({ title: '已记入球拍时长', icon: 'success' });
       if (API.refreshBadge) API.refreshBadge();
-      setTimeout(() => wx.navigateBack(), 600);
+      this.backLater(600);
     } catch (err) {
       this.setData({ rkBusy: false });
       wx.showToast({ title: (err && err.message) || '保存失败', icon: 'none' });
@@ -364,7 +374,7 @@ Page({
     return new Promise((resolve) => wx.showActionSheet({ itemList: [`${this.data.aLabel}`, `${this.data.bLabel}`], success: (r) => resolve(r.tapIndex === 0 ? 'a' : 'b'), fail: () => resolve(null) }));
   },
   async walkover() {
-    if (this.data.busy) return;
+    if (this.data.busy || this.leaving) return;
     const side = await this.pickSide('谁弃权？');
     if (!side) return;
     const reason = await pick.reason('withdraw', '弃权原因');
@@ -372,7 +382,7 @@ Page({
     this.setData({ busy: true });
     try {
       const r = await this.withImpact('resolveFixture', { drawId: this.drawId, key: this.key, kind: 'walkover', loser: side, reason, seen: this.seenOf() });
-      if (r) { wx.showToast({ title: '已判弃权', icon: 'success' }); setTimeout(() => wx.navigateBack(), 700); }
+      if (r) { wx.showToast({ title: '已判弃权', icon: 'success' }); this.backLater(700); }
     } catch (e) { wx.showModal({ title: '处理失败', content: e.message, showCancel: false }); }
     finally { this.setData({ busy: false }); }
   },
@@ -389,7 +399,7 @@ Page({
   retireReason(e) { this.setData({ 'retire.reason': e.currentTarget.dataset.v }); },
   retireCancel() { this.setData({ retire: null }); },
   async retireSubmit() {
-    if (this.data.busy) return;
+    if (this.data.busy || this.leaving) return;
     const rt = this.data.retire;
     const sets = rt.sets.filter((s) => s.a !== '' || s.b !== '').map((s) => ({ a: parseInt(s.a, 10) || 0, b: parseInt(s.b, 10) || 0 }));
     if (!sets.length) { wx.showToast({ title: '请填写实际已打的局分', icon: 'none' }); return; }
@@ -397,9 +407,9 @@ Page({
     this.setData({ busy: true });
     try {
       const r = await this.withImpact('resolveFixture', { drawId: this.drawId, key: this.key, kind: 'retired', loser: rt.side, reason: rt.reason, sets, date: this.data.date, seen: this.seenOf() });
-      if (r) { wx.showToast({ title: '已记录退赛', icon: 'success' }); setTimeout(() => wx.navigateBack(), 700); }
+      if (r) { wx.showToast({ title: '已记录退赛', icon: 'success' }); this.backLater(700); }
     } catch (e) { wx.showModal({ title: '处理失败', content: e.message, showCancel: false }); }
     finally { this.setData({ busy: false }); }
   },
-  onRevoked() { setTimeout(() => wx.navigateBack(), 600); }, // 回到活动页，签表 / 积分榜重新计算
+  onRevoked() { this.backLater(600); }, // 回到活动页，签表 / 积分榜重新计算
 });

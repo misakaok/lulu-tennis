@@ -262,7 +262,7 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
   const wornView = formatBucket(worn, `${FRESH_HOURS}h+ 衰减期`);
 
   // 只陈述数字，不下因果结论（胜负和对手、状态关系更大）；两边各满 MIN_N 场才比较
-  let decayNote = '录完比赛顺手记球拍时长后，这里会对比球线前 8 小时与 8 小时后的胜率';
+  let decayNote = ''; // 还没有带线龄的比赛：不写说明（2026-12-07 去掉「录完比赛顺手记球拍时长后…」那句引导）
   if (fresh.played >= MIN_N && worn.played >= MIN_N) {
     const diff = freshView.rate - wornView.rate;
     decayNote = Math.abs(diff) < 8
@@ -285,7 +285,7 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
       lose: s.lose,
       rate: pct(s.win, s.played),
       rateText: s.played ? `${pct(s.win, s.played)}%` : '—',
-      lifeText: avgHrs ? `均打 ${avgHrs}h` : (avgDays !== null ? `均换 ${avgDays} 天` : `穿线 ${s.count} 次`),
+      lifeText: avgHrs ? `均打 ${avgHrs}h` : (avgDays !== null ? `均换 ${avgDays} 天` : ''), // 算不出寿命就不写（前面已有「穿线 N 次」，不再重复）
       avgDaysText: avgDays !== null ? `${avgDays} 天` : '—',
     };
   }).sort((a, b) => b.played - a.played || b.count - a.count);
@@ -365,7 +365,8 @@ function compareRackets(aCfg, bCfg) {
   if (Math.abs(dsw) >= 6) tips.push(`${dsw > 0 ? '拍 A' : '拍 B'} 挥重更高（+${Math.abs(dsw)}），底线抽球更有穿透力；另一支网前变向更轻快`);
   if (Math.abs(dw) >= 8) tips.push(`${dw > 0 ? '拍 A' : '拍 B'} 更重 ${Math.abs(dw)}g，接大力发球抗扭更稳，长盘对体力要求也更高`);
   if (dh !== 0) tips.push(`${dh > 0 ? '拍 A' : '拍 B'} 拍面更大，甜区容错更高；较小拍面精准指向性更强`);
-  if (!tips.length) tips.push(bothSw ? '两支球拍静态参数与挥重非常接近，可直接按球线配置或场上手感轮换使用' : '两支球拍静态参数接近；填上实测挥重能比得更准');
+  // 都差不多：填了挥重才下「非常接近」的结论；没填不写（表里挥重那行已写「填实测挥重才能比」，2026-12-07 去掉重复的一句）
+  if (!tips.length && bothSw) tips.push('两支球拍静态参数与挥重非常接近，可直接按球线配置或场上手感轮换使用');
   const gen = [a.generic && '拍 A', b.generic && '拍 B'].filter(Boolean);
   if (gen.length) tips.push(`${gen.join('、')}没有型号参考数据，重量和平衡点用的是通用值，按实测改更准`);
 

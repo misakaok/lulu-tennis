@@ -18,7 +18,7 @@ const KEY = 'alerts_seen_v1';
 const ACT_TAB = 0; // 底部第 1 个「活动」（和 utils/rackets.js 的 RACKET_TAB、utils/member.js 的 ME_TAB 一起改）
 const MATCH_TAB = 1; // 底部第 2 个「战绩」
 const MAX_MATCHES = 200; // 只记最近录入的这么多场我参加的比赛
-const MAX_GONE = 50; // 列表里暂时没有的活动（刚删除、5 分钟内可能撤回）的「看过」记录先留着，最多留最近消失的这么多个
+const MAX_GONE = 50; // 列表里暂时没有的活动 / 比赛（活动刚删除、5 分钟内可能撤回）的「看过」记录先留着，各最多留最近消失的这么多个
 
 // 标签：优先级从高到低（一张卡片只显示第一个）
 const TAGS = {
@@ -184,7 +184,11 @@ function updateMatches(matches, myId) {
     tags[m._id] = old === undefined && recorderOf(m) !== myId ? 'new' : 'edited'; // 我录的、还没看到就被别人改了：算「比分有改动」
     if (old !== undefined) next[m._id] = old;
   });
-  if (Object.keys(seen).some((id) => !(id in next) && !tags[id])) dirty = true;
+  // 战绩里暂时没有的（所在活动刚删除，比赛不再下发；撤回删除后原样回来）先留着，和活动一样最多留最近消失的 MAX_GONE 场，
+  //   不然撤回后这些旧比赛会被当成别人新录的、冒小红点（2026-12-07）。越早消失的越靠后，超过时删最早消失的
+  const gone = Object.keys(seen).filter((id) => !(id in next) && !tags[id]);
+  gone.slice(0, MAX_GONE).forEach((id) => { next[id] = seen[id]; });
+  if (gone.some((id) => !(id in next))) dirty = true;
   const mfloor = list.length >= MAX_MATCHES ? Math.max(floor, E.tsOf(list[list.length - 1])) : floor;
   if (mfloor !== (st.mfloor || 0)) { st.mfloor = mfloor; dirty = true; }
   st.matches = next;

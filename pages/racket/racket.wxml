@@ -19,7 +19,7 @@
         <!-- 一支球拍都没有时也显示（「暂无穿线记录」），和有球拍时同一个样子（2026-12-05 用户要求；下面的空卡改成一行小字，不再重复） -->
         <view class="hero-foot">
           <text wx:if="{{o.due}}" class="hero-due">{{o.due}} 项到期或快到了</text>
-          <text wx:else>{{o.lastString ? '上次穿线 ' + o.lastString : '暂无穿线记录'}}</text>
+          <text wx:else>{{o.lastAgo ? '上次穿线 ' + o.lastAgo : '暂无穿线记录'}}</text>
         </view>
       </view>
     </view>
@@ -36,11 +36,21 @@
               <text class="rk-name">{{item.name}}</text>
               <text wx:if="{{item.status}}" class="ui-tag">{{item.status}}</text>
             </view>
-            <view class="rk-mid">
-              <text class="rk-n num">{{item.stringCount}}</text><text class="rk-u">次穿线</text>
-              <text class="rk-n num">{{item.maintCount}}</text><text class="rk-u">次维护</text>
+            <!-- 名字一行占满宽度；下面左边是次数和最近一条记录，右边一栏是这条线打了多久 -->
+            <view class="rk-row">
+              <view class="rk-left">
+                <view class="rk-mid">
+                  <text class="rk-n num">{{item.stringCount}}</text><text class="rk-u">次穿线</text>
+                  <text class="rk-n num">{{item.maintCount}}</text><text class="rk-u">次维护</text>
+                </view>
+                <view class="rk-last {{item.hint ? 'hint' : ''}}">{{item.last}}</view>
+              </view>
+              <view class="rk-pl">
+                <view class="rk-pl-l">{{item.pl.label}}</view>
+                <view class="rk-pl-n"><text class="rk-n num">{{item.pl.hours}}</text><text class="rk-pl-u">h</text></view>
+                <view wx:if="{{item.pl.pct >= 0}}" class="rk-pl-bar"><view class="rk-pl-fill {{item.pl.state}}" style="width:{{item.pl.pct}}%"></view></view>
+              </view>
             </view>
-            <view class="rk-last {{item.hasString ? '' : 'hint'}}">{{item.last}}</view>
           </view>
         </view>
         <view wx:if="{{item.alerts.length}}" class="rk-alerts"><text wx:for="{{item.alerts}}" wx:key="k" wx:for-item="a" class="ui-tag {{a.cls}} rk-a">{{a.t}}</text></view>

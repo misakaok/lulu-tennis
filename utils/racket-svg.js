@@ -5,8 +5,9 @@
 
 // 拍杆和手柄（所有型号一样长）
 const SHAFT = 'M46.3 69L53.7 69L53.9 72.6L46.1 72.6Z';
-// 手柄：略微外扩；两侧画八角柄的棱，斜线是缠着的手胶
-const GRIP = 'M45.6 72.4L54.4 72.4L54.8 94.4L45.2 94.4Z';
+// 手柄：略微外扩，斜线是缠着的手胶。长度约占全拍 29%、宽 8～8.6（真拍手柄约占 26%，示意图稍放长、比真拍粗，
+//   原来 22 长、9.6 宽看着又短又粗，2026-12-07 加长 4、收窄一点）
+const GRIP = 'M46 72.4L54 72.4L54.3 98.4L45.7 98.4Z';
 // 手柄顶上露出来的那圈底胶（手胶斜着收口）
 const UNDER = 'M44 72.4H56V76.6L44 79.4Z';
 // 拍面大小 → 拍头放大倍数（球拍总长不变：小拍面的拍喉长一些）；拍框粗细 → 顶部 / 两侧的框宽
@@ -62,7 +63,7 @@ function strings(dense, bed) {
 /** 手胶的斜纹，限在手柄里 */
 function wraps() {
   let d = '';
-  for (let y = 70; y < 98; y += 2.6) d += `M44 ${r2(y + 2.4)}L56 ${r2(y)}`;
+  for (let y = 70; y < 102; y += 2.6) d += `M44 ${r2(y + 2.4)}L56 ${r2(y)}`;
   return d;
 }
 
@@ -100,11 +101,11 @@ function svgOf(c) {
     `<linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="3" x2="0" y2="70">${paint}</linearGradient>` +
     // 横向的光影：左边受光、右边背光，让拍框和手柄有圆柱感
     `<linearGradient id="l" gradientUnits="userSpaceOnUse" x1="27" y1="0" x2="73" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="${hi}"/><stop offset="0.32" stop-color="#fff" stop-opacity="0"/><stop offset="0.7" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${lo}"/></linearGradient>` +
-    `<linearGradient id="h" gradientUnits="userSpaceOnUse" x1="45.2" y1="0" x2="54.8" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.2" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.2" stop-color="#fff" stop-opacity="0"/><stop offset="0.8" stop-color="#000" stop-opacity="0"/><stop offset="0.8" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0.2"/></linearGradient>` +
+    `<linearGradient id="h" gradientUnits="userSpaceOnUse" x1="45.7" y1="0" x2="54.3" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.2" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.2" stop-color="#fff" stop-opacity="0"/><stop offset="0.8" stop-color="#000" stop-opacity="0"/><stop offset="0.8" stop-color="#000" stop-opacity="0.2"/><stop offset="1" stop-color="#000" stop-opacity="0.2"/></linearGradient>` +
     `<clipPath id="b"><path d="${g.inner}"/></clipPath>` +
     `<clipPath id="w"><path d="${GRIP}"/></clipPath>` +
     '</defs>' +
-    '<g transform="translate(53 50.5) rotate(-20) scale(0.99) translate(-50 -50)">' +
+    '<g transform="translate(53 50.5) rotate(-20) scale(0.95) translate(-50 -52)">' + // 整支拍（拍头顶 3 到柄尾 101）居中、斜放，占的范围和原来一样
     // 落在底上的淡影
     `<g transform="translate(1.4 1.8)" fill="#28285A" fill-opacity="0.09"><path d="${g.outer}${g.hole}" fill-rule="evenodd"/><path d="${GRIP}"/></g>` +
     // 手柄（浅色手胶的斜纹用暗线）、拍杆、拍喉、拍框
@@ -114,9 +115,9 @@ function svgOf(c) {
     (c.gu ? `<path d="${UNDER}" clip-path="url(#w)" fill="${c.gu}"/><path d="M56 76.6L44 79.4" clip-path="url(#w)" fill="none" stroke="#000" stroke-opacity="0.22" stroke-width="0.35"/>` : '') +
     `<path d="${GRIP}" fill="url(#h)"/>` +
     (c.gu ? `<path d="${GRIP}" fill="none" ${paleGrip || lightOf(c.gu) > 0.72 ? EDGE_PALE : edge}/>` : '') +
-    `<rect x="44.6" y="93.6" width="10.8" height="3.4" rx="1.4" fill="${c.a}" ${edge}/>` +
+    `<rect x="45.2" y="97.6" width="9.6" height="3.4" rx="1.4" fill="${c.a}" ${edge}/>` + // 柄尾盖
     `<path d="${SHAFT}" fill="${c.f}"/>` +
-    `<rect x="45.6" y="71.6" width="8.8" height="1.8" fill="${c.a}"/>` +
+    `<rect x="46" y="71.6" width="8" height="1.8" fill="${c.a}"/>` +
     `<path d="${frame}" fill-rule="evenodd" fill="url(#p)" ${edge}/>` +
     `<path d="${frame}" fill-rule="evenodd" fill="url(#l)"/>` +
     // 拍线区和拍线（先横线后竖线）

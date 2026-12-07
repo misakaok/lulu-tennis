@@ -158,7 +158,7 @@
           <view class="hero-act" hover-class="tap-on" bindtap="resetLadder">结束重开</view>
         </view>
         <view class="hero-t row-inline">
-          <text>{{ldSession.roster.length}} 人 · {{ldSession.courts}} 片场</text>
+          <text>{{ldSession.players}} 人 · {{ldSession.courts}} 片场</text>
           <text class="hero-pill">{{ldPresetLabel}}</text>
         </view>
         <view wx:if="{{ldLeader}}" class="hero-lead">当前领跑：{{ldLeader.name}}（{{ldLeader.recordText}} · 净胜 {{ldLeader.diffText}}）</view>
@@ -172,7 +172,7 @@
           <text class="ld-sec-sub">{{ldPresetHint}}</text>
         </view>
         <view class="ld-sec-btns">
-          <view wx:if="{{ldSession.history.length}}" class="btn-line mini ld-mb" hover-class="tap-on" bindtap="undoLdRound">撤回上轮</view>
+          <view wx:if="{{ldSession.done}}" class="btn-line mini ld-mb" hover-class="tap-on" bindtap="undoLdRound">撤回上轮</view>
           <view class="btn-line mini" hover-class="tap-on" bindtap="copyLdRound">复制本轮</view>
         </view>
       </view>
@@ -242,7 +242,7 @@
       <!-- 实时个人排行榜 -->
       <view class="card">
         <view class="card-title row">
-          <view>实时个人榜<text class="sub">已打 {{ldSession.history.length}} 轮</text></view>
+          <view>实时个人榜<text class="sub">已打 {{ldSession.done}} 轮</text></view>
           <view class="btn-line mini" hover-class="tap-on" bindtap="copyLdReport">复制战报</view>
         </view>
         <view class="rk-hd">

@@ -9,6 +9,7 @@ const TPL = require('../utils/templates');
 const C = require('../../utils/cup');
 const SP = require('../../utils/sign-picks');
 const cloud = require('../../utils/cloud');
+const nav = require('../../utils/nav');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const SIZES = [8, 12, 16, 24, 32];
@@ -786,7 +787,7 @@ Page({
   // 开放报名：只保存活动设置，抽签等报名结束后再做
   async publishSignup() {
     if (!this.data.canPublish || this.data.editingSettings) return;
-    if (this.data.saving) return;
+    if (this.data.saving || this.leaving) return; // 已经建好、等着跳到活动详情：再点不会多建一个
     const title = this.inputTitle();
     if (!title || !this.levelOk() || !this.cupOk()) return;
     const info = this.infoFields();
@@ -797,7 +798,8 @@ Page({
         title, status: 'signup', results: {},
       }));
       const id = r.id;
-      const go = () => wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id });
+      this.leaving = true;
+      const go = () => { if (nav.stillHere(this)) wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }); }; // 这期间自己先返回了就不再跳
       const fails = await this.addPreSignups(id);
       if (fails.length) { // 活动已经建好：没加进去的列出来，之后在活动详情里补
         wx.showModal({ title: '活动已创建', content: `有 ${fails.length} 条没加进报名名单：\n${fails.join('\n')}\n可以在活动详情里用「＋ 添加报名」再加`, showCancel: false, complete: go });
@@ -903,12 +905,13 @@ Page({
   },
 
   async saveSettings() {
-    if (!this.data.canPublish || !this.data.editingSettings || this.data.settingsLoading || this.data.saving || !this.cupOk()) return;
+    if (!this.data.canPublish || !this.data.editingSettings || this.data.settingsLoading || this.data.saving || this.leaving || !this.cupOk()) return;
     this.setData({ saving: true });
     try {
       await db.updateDrawSettings(this.drawId, this.settings(), this.settingsVersion);
+      this.leaving = true;
       wx.showToast({ title: '规则已更新', icon: 'success' });
-      wx.navigateBack();
+      wx.navigateBack({ fail: () => { this.leaving = false; } }); // 退不回去就解开，照旧能用
     } catch (e) {
       wx.showModal({ title: '保存失败', content: e.message || '请稍后再试', showCancel: false });
     } finally {
@@ -919,7 +922,7 @@ Page({
   async save() {
     if (!this.data.canPublish) return;
     const p = this.data.preview;
-    if (!p || this.data.saving) return;
+    if (!p || this.data.saving || this.leaving) return; // 已经生成、等着跳走：再点不会重复提交
     const title = this.drawId ? this.data.title : this.inputTitle();
     if (!title || (!this.drawId && (!this.levelOk() || !this.cupOk()))) return;
     this.setData({ saving: true });
@@ -933,9 +936,10 @@ Page({
         const r = await db.addDraw(Object.assign({}, p, this.infoFields(), { title, status: 'drawn' }));
         id = r.id; dropped = r.placeDropped;
       }
+      this.leaving = true;
       wx.showToast(dropped ? PLACE_DROPPED : { title: this.data.editingMatchups ? '对阵已更新' : '已生成', icon: 'success' });
       if (this.data.manualOnly) wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }) });
-      else setTimeout(() => wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }), 600);
+      else setTimeout(() => { if (nav.stillHere(this)) wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }); }, 600);
     } catch (e) {
       console.error(e);
       wx.showModal({ title: '保存失败', content: e.message || '请稍后再试', showCancel: false });

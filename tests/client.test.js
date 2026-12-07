@@ -655,7 +655,7 @@ test('draw-view：报名中和已出签表的 bundle / 旧路径渲染一致（�
     if (status === 'signup') assert.strictEqual(bundle.joined, true);
   }
 });
-test('删除活动：返回列表先去掉刚删的活动；只重新读活动和报名，战绩、球员沿用缓存', async () => {
+test('删除活动：返回列表先去掉刚删的活动；活动、报名和战绩重新读（删掉的活动不再计入战绩）', async () => {
   const env = createEnv(); env.load(); seed(env);
   const c = client(env, 'alice');
   const draws = await c.db.drawsShared();
@@ -670,14 +670,17 @@ test('删除活动：返回列表先去掉刚删的活动；只重新读活动�
   await tick();
   assert.ok(!c.storage.cache_draws.some((d) => d._id === 'd1'), '本机缓存也去掉');
   const n = c.calls();
-  await c.db.matchesShared(); await c.db.playersShared();
-  assert.strictEqual(c.calls(), n, '战绩、球员不用重新拉');
+  const ms = await c.db.matchesShared(); await c.db.playersShared();
+  assert.ok(c.calls() > n, '战绩重新拉');
+  assert.ok(!ms.some((m) => m.drawId === 'd1'), '删掉的活动的比赛不再计入');
+  const n2 = c.calls();
   assert.ok(!(await c.db.drawsShared()).some((d) => d._id === 'd1'), '活动列表重新读取');
-  assert.ok(c.calls() > n);
+  assert.ok(c.calls() > n2);
   // 撤回删除：首页提示条的数据、撤回后列表重新出现、提示条消失
   assert.strictEqual(c.db.recentRemoved().id, 'd1');
   await c.db.restoreDraw('d1');
   assert.strictEqual(c.db.recentRemoved(), null);
+  assert.ok((await c.db.matchesShared()).some((m) => m._id === 'ev1'), '撤回后这场比赛重新计入');
   assert.strictEqual(c.db.withoutRemoved(draws), draws, '撤回后不再从列表里去掉');
   assert.ok((await c.db.drawsShared()).some((d) => d._id === 'd1'), '撤回后活动列表重新读到');
 });
@@ -729,6 +732,7 @@ test('成员记录读取超时（2026-12-04）：本机记分草稿、双打排�
     assert.strictEqual(x.c.storage.my_openid, uid);
     assert.strictEqual(x.M.isGuest(), true);
   }
+  global.getCurrentPages = () => []; // 换回空页面栈：后面的测试里页面保存后延时返回要看「这一页还在最上面」（utils/nav.js stillHere）
 });
 
 module.exports = T;

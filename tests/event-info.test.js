@@ -374,6 +374,7 @@ test('开放报名时先加入的球友：多选草稿确定才写入、取消�
   ]);
   p.closePre(); // 丢掉草稿
   p.removePre({ currentTarget: { dataset: { i: 1 } } });
+  p.leaving = false; // 上一次建好后页面就跳走了：这里接着用同一页，当作重新打开
   await p.publishSignup();
   assert.deepStrictEqual(calls.filter((c) => c[0] === 'adminAddSignup').map((c) => [c[1].playerId, c[1].partnerId]), [['a', ''], ['b', '']]);
   assert.match(toasts.pop(), /先加入 1 条报名/);
@@ -383,6 +384,34 @@ test('开放报名时先加入的球友：多选草稿确定才写入、取消�
   p.prePick({ detail: { uid: 'a' } });
   p.confirmPre();
   assert.deepStrictEqual(p.data.pre, []);
+});
+
+test('创建活动：建好后等着跳到详情的这段时间再点「发布」不会多建一个；这期间自己先返回了就不再跳（2026-12-07）', async () => {
+  const sent = [], timers = [], redirects = [];
+  const deps = { '../../utils/db': { addDraw: async (d) => { sent.push(d.title); return { id: 'n' + sent.length }; } } };
+  const wx = { showToast() {}, showModal() {}, redirectTo: (o) => redirects.push(o.url), setStorageSync() {} };
+  const open = (title) => {
+    const p = load('pkg-manage/draw-new/draw-new.js', wx, 'Page', deps, { setTimeout: (f) => timers.push(f), console });
+    p.selected = []; p.seeds = []; p.players = []; p.date = '2026-11-22';
+    p.setData({ canPublish: true, title });
+    p.onInfo({ detail: { date: '2026-11-30' } });
+    global.getCurrentPages = () => [p];
+    return p;
+  };
+  try {
+    const p = open('周日约球');
+    await p.publishSignup();
+    await p.publishSignup(); // 0.6 秒内又点了一次
+    assert.deepStrictEqual(sent, ['周日约球'], '只建了一个活动');
+    timers.splice(0).forEach((f) => f());
+    assert.deepStrictEqual(redirects, ['/pages/draw-view/draw-view?id=n1']);
+    const q = open('周六约球');
+    await q.publishSignup();
+    global.getCurrentPages = () => [{ route: 'pages/draw/draw' }]; // 等着跳的时候自己先返回了
+    timers.splice(0).forEach((f) => f());
+    assert.deepStrictEqual(redirects, ['/pages/draw-view/draw-view?id=n1'], '不再跳（不会把活动首页换掉）');
+    assert.deepStrictEqual(sent, ['周日约球', '周六约球']);
+  } finally { global.getCurrentPages = () => []; }
 });
 
 test('名称为空时创建和编辑都不提交', async () => {
@@ -716,7 +745,7 @@ test('成员管理：成员列表默认显示 10 人，上拉触底（onReachBot
   const v = load('pkg-manage/members/members.js', wxm, 'Page', { '../../utils/cloud': cloud }, { setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout });
   const sd = v.setData; v.setData = function (p, cb) { sd.call(this, p); if (cb) cb(); }; // 和真机一样执行回调
   await v.load();
-  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore, v.data.activeTotal], [10, true, 23], '默认 10 人');
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore, v.data.d.active.length], [10, true, 23], '默认 10 人');
   v.onReachBottom();
   assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore], [10, true], '不在成员分页时触底不加载');
   v.setData({ tab: 'active' });
@@ -733,7 +762,7 @@ test('成员管理：成员列表默认显示 10 人，上拉触底（onReachBot
   v.onReachBottom();
   assert.deepStrictEqual([v.data.activeList.length, v.data.activeLoading], [23, false], '全部显示完：不再出小点');
   v.toggleNoGender();
-  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore, v.data.activeTotal, v.data.noGender], [10, true, 11, 11], '只看没填性别的：回到 10 人');
+  assert.deepStrictEqual([v.data.activeList.length, v.data.activeMore, v.data.noGender], [10, true, 11], '只看没填性别的：回到 10 人');
   const mw = fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.wxml'), 'utf8');
   assert.ok(!/more-bar|加载更多/.test(mw) && /wx:if="\{\{activeLoading\}\}" class="load-dots"/.test(mw), '只靠上拉，不放「加载更多」条；加载中是跳动的小点');
   // 不满一屏（滚不动、触发不了上拉）时直接再加载，直到能滚动或全部显示完
@@ -1146,9 +1175,11 @@ test('创建和编辑：建议水平随表单提交；编辑时明确带上（�
   p.onInfo({ detail: { date: '2026-11-30', level: { min: 2.5, max: 3 } } });
   await p.publishSignup();
   assert.deepStrictEqual(sent.pop()[1].level, { min: 2.5, max: 3 });
+  p.leaving = false; // 建好后页面就跳走了：这里接着用同一页，当作重新打开
   p.onInfo({ detail: { date: '2026-11-30', level: null } });
   await p.publishSignup();
   assert.strictEqual(sent.pop()[1].level, null);
+  p.leaving = false;
   p.onInfo({ detail: { date: '2026-11-30', level: { min: 3.5, max: 3 } } });
   await p.publishSignup();
   assert.strictEqual(sent.length, 0); assert.match(toasts.pop(), /最低不能高于最高/);
@@ -1158,10 +1189,12 @@ test('创建和编辑：建议水平随表单提交；编辑时明确带上（�
   e.info = { date: '2026-11-30', level: { min: 3, max: 3 } };
   await e.save();
   assert.deepStrictEqual(sent.pop()[1].level, { min: 3, max: 3 });
+  e.leaving = false; // 保存后页面就返回了：这里接着用同一页，当作重新打开
   e.info = { date: '2026-11-30', level: null };
   await e.save();
   const cleared = sent.pop()[1];
   assert.ok('level' in cleared && cleared.level === null, '清空时明确传 null，云端才会移除');
+  e.leaving = false;
   e.info = { date: '2026-11-30', level: { min: 2.2, max: 3 } };
   await e.save();
   assert.strictEqual(sent.length, 0); assert.match(toasts.pop(), /选项/);

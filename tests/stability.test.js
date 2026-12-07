@@ -161,7 +161,7 @@ test('db.forget（clearProtected）连同刚删除的活动和「撤回」提示
 
 /* ---------- 活动详情：乱序和连点 ---------- */
 function drawView(over) {
-  const db = Object.assign({ matchesShared: async () => [], cachedMatches: () => [], playersShared: async () => [], cachedPlayersFull: () => [], profilesOf: () => ({}), myOpenid: async () => 'me', cachedProfile: () => ({ name: 'Me' }), getMyProfile: async () => ({ name: 'Me' }) }, over.db || {});
+  const db = Object.assign({ matchesShared: async () => [], cachedMatches: () => [], cachedMatchesOrNull: () => [], playersShared: async () => [], cachedPlayersFull: () => [], profilesOf: () => ({}), myOpenid: async () => 'me', cachedProfile: () => ({ name: 'Me' }), getMyProfile: async () => ({ name: 'Me' }) }, over.db || {});
   const wx = Object.assign({ showToast() {}, showModal() {}, setNavigationBarTitle() {}, stopPullDownRefresh() {} }, over.wx || {});
   const def = loadDef('pages/draw-view/draw-view.js', {
     '../../utils/db': db, '../../utils/cloud': over.cloud || { call: async () => ({}) }, '../../utils/pick': over.pick || {}, '../../utils/share-card': {},
@@ -339,7 +339,8 @@ test('资料页：无缓存打开已有资料时，云端返回前提前勾选�
   await p.save();
   assert.strictEqual(saved.length, 1);
   assert.strictEqual(saved[0].shown, true);
-  // 再点保存：shownPending 已清，不再重复带 shown
+  // 再点保存（当作返回后重新打开：保存成功后等着离开的那段时间再点不提交）：shownPending 已清，不再重复带 shown
+  p.leaving = false;
   await p.save();
   assert.strictEqual(saved[1].shown, undefined);
 

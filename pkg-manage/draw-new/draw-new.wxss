@@ -35,8 +35,6 @@
 /* 选项按文字宽度排，放不下就换行（「全员单循环」这类长文字不会被截断） */
 .pills { display: flex; flex-wrap: wrap; margin: 0 -8rpx -16rpx; }
 .pill { flex: 1 0 auto; box-sizing: border-box; min-width: 110rpx; padding: 0 20rpx; white-space: nowrap; margin: 0 8rpx 16rpx; height: 72rpx; line-height: 72rpx; text-align: center; border-radius: 18rpx; background: #EFEFF6; font-size: 26rpx; color: #5C5C76; }
-/* 选中样式和上面的分段选择（.seg-item.on）一致：淡紫字、浅底，不用深紫实心块 */
-.pill { border: 2rpx solid transparent; }
 .pill.on { background: #8484B6; color: #fff; font-weight: 600; } /* 单选：选中实心淡紫（和双打排班一致），不描边 */
 
 .row { display: flex; justify-content: space-between; align-items: center; }
@@ -77,7 +75,6 @@
 .muted.top { margin: -8rpx 0 8rpx; padding: 0; }
 .seed-lv { font-size: 22rpx; color: #6E6EA3; font-weight: 600; margin-right: 12rpx; }
 .pills.locked { opacity: 0.6; }
-.card-title .sub { font-size: 22rpx; color: #70708C; font-weight: 400; margin-left: 12rpx; }
 .team-no { font-size: 22rpx; background: #fff; color: #6E6EA3; border-radius: 16rpx; padding: 0 10rpx; margin: 0 10rpx 0 -10rpx; font-weight: 600; }
 .team-line { display: flex; align-items: center; height: 64rpx; }
 .team-line + .team-line { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间，第一行上面不画（见 tests/review-surface.test.js） */

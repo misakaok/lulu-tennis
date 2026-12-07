@@ -1,5 +1,5 @@
-<!-- 球员卡（卡面不写标题）：头像 / 首字圆、昵称、比赛等级最突出；下方排名、场数、胜率。全部由正式战绩自动计算，只在小程序里展示 -->
-<view class="pcard bg-host {{view.profile ? '' : 'pcard-empty'}}">
+<!-- 球员卡（卡面不写标题）：头像 / 首字圆、昵称、比赛等级最突出；打过正式比赛的下方有排名、场数、胜率。全部由正式战绩自动计算，只在小程序里展示 -->
+<view class="pcard bg-host {{view.profile ? '' : 'pcard-empty'}} {{view.profile && statsKnown && view.stats.matches === '暂无' ? 'pcard-new' : ''}}">
   <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
 
   <view class="pc-top">
@@ -46,10 +46,12 @@
         
       </view>
     </view>
-    <view class="pc-stats">
-      <view class="pcs"><text class="n num {{view.stats.rank === '暂无' || view.stats.rank === '未公开' ? 'none' : ''}}">{{view.stats.rank}}</text><text class="l cap on-dark">排名</text></view>
-      <view class="pcs"><text class="n num {{view.stats.matches === '暂无' ? 'none' : ''}}">{{view.stats.matches}}</text><text class="l cap on-dark">场数</text></view>
-      <view class="pcs"><text class="n num {{view.stats.rate === '暂无' ? 'none' : ''}}">{{view.stats.rate}}</text><text class="l cap on-dark">胜率</text></view>
+    <!-- 没打过正式比赛的不画数据框（「待定级」和下面的近期比赛已经说明了），卡片矮一截。
+         比赛数据还没读到（第一次打开、本机没缓存）时照样画框、格子先空着，免得打过比赛的人先被当成新人、读完卡片突然变高 -->
+    <view wx:if="{{!statsKnown || view.stats.matches !== '暂无'}}" class="pc-stats">
+      <view class="pcs"><text class="n num {{statsKnown && view.stats.rank === '未公开' ? 'none' : ''}}">{{statsKnown ? view.stats.rank : ''}}</text><text class="l cap on-dark">排名</text></view>
+      <view class="pcs"><text class="n num">{{statsKnown ? view.stats.matches : ''}}</text><text class="l cap on-dark">场数</text></view>
+      <view class="pcs"><text class="n num">{{statsKnown ? view.stats.rate : ''}}</text><text class="l cap on-dark">胜率</text></view>
     </view>
   </block>
   <view wx:elif="{{isSelf}}" class="pc-cta">完善球员资料 ›</view>
@@ -67,14 +69,16 @@
     <view wx:for="{{h2h.rows}}" wx:key="id" class="mr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
       <view class="mr-top"><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.md}}</text><text class="mr-ev {{item.isEvent ? 'ev' : ''}}">{{item.event}}</text></view>
       <view class="mr-main">
-        <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
+        <view class="mr-l">
+          <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
+          <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text>
+        </view>
         <view class="mr-r">
           <text wx:if="{{item.outcomeTag}}" class="mr-res wo" style="width:{{h2h.cols.tag}}rpx">{{item.outcomeTag}}</text>
           <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}" style="width:{{h2h.cols.tag}}rpx">{{item.win ? '我胜' : '我负'}}</text>
           <text class="mr-sc" style="min-width:{{h2h.cols.sc}}rpx">{{item.score}}</text>
         </view>
       </view>
-      <view wx:if="{{item.tags.length}}" class="mr-tags"><text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text></view>
     </view>
     <view wx:if="{{h2h.total > h2h.rows.length}}" class="h2h-more">只显示最近 {{h2h.rows.length}} 场，共 {{h2h.total}} 场</view>
     <!-- 「如果和 TA 打一场」水平分模拟 -->
@@ -122,14 +126,16 @@
     <view wx:for="{{recent}}" wx:key="id" class="mr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
       <view class="mr-top"><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.md}}</text><text class="mr-ev {{item.isEvent ? 'ev' : ''}}">{{item.event}}</text></view>
       <view class="mr-main">
-        <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
+        <view class="mr-l">
+          <view class="mr-opp">vs {{item.opp}}<text wx:if="{{item.partner}}" class="mr-pt">（搭档 {{item.partner}}）</text></view>
+          <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text>
+        </view>
         <view class="mr-r">
           <text wx:if="{{item.outcomeTag}}" class="mr-res wo" style="width:{{cols.tag}}rpx">{{item.outcomeTag}}</text>
           <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}" style="width:{{cols.tag}}rpx">{{item.win ? '胜' : '负'}}</text>
           <text class="mr-sc" style="min-width:{{cols.sc}}rpx">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
         </view>
       </view>
-      <view wx:if="{{item.tags.length}}" class="mr-tags"><text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text></view>
     </view>
   </view>
 

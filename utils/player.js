@@ -208,14 +208,14 @@ function heatmapView(matches, key, name, nowDate) {
     }
     if (wSum > 0) { curStreak++; if (curStreak > maxStreak) maxStreak = curStreak; }
     else curStreak = 0;
-    weeks.push({ i: wi, id: 'hmw' + wi, m: monthLbl, cells });
+    weeks.push({ i: wi, m: monthLbl, cells });
   }
   const focusIdx = Math.max(0, (todayWeek >= 0 ? todayWeek : weeks.length - 1) - 21);
   return {
     year, total, days,
     bestMonth: bestMo ? `${bestMo}月 · ${bestMoCnt} 场` : '',
     streakWeeks: maxStreak,
-    focusId: 'hmw' + focusIdx,
+    focus: focusIdx, // 打开时滚到这一列（今天往前 21 周）
     weeks,
   };
 }
@@ -522,6 +522,12 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
 
 // 比赛列表右边三列对齐（2026-11-30 用户要求）：胜负标签统一用这一屏最宽的那个的宽度（「弃权胜」「对手退赛」比「胜」宽），
 //   比分列宽按这一屏最长的比分估（26rpx 粗体：数字和横线约 15rpx、括号约 9rpx、空格约 7rpx），短比分靠左写，箭头留固定宽度。
+// 比赛行的亮点标签和对手名字同一行（每行一样高）：最多留 2 个，多的不显示；名字太长先省略名字（全部比赛、近期比赛、交手记录）
+const INLINE_TAGS = 2;
+function inlineTags(rows) {
+  return (rows || []).map((r) => (r.tags && r.tags.length > INLINE_TAGS ? Object.assign({}, r, { tags: r.tags.slice(0, INLINE_TAGS) }) : r));
+}
+
 function rowCols(rows, winText) {
   let tag = 56, sc = 0; // 标签 22rpx 字：每字 22 + 左右内边距 20，最少 56
   (rows || []).forEach((r) => {
@@ -534,4 +540,4 @@ function rowCols(rows, winText) {
   return { tag, sc: sc ? sc + 4 : 0 };
 }
 
-module.exports = { rowCols, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, NONE };
+module.exports = { rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, NONE };

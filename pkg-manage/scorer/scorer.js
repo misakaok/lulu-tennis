@@ -14,6 +14,8 @@ const TAG_LIST = [
 const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const fmtSec = (s) => `${pad2(Math.floor(Math.max(0, s) / 60))}:${pad2(Math.max(0, s) % 60)}`;
+// 进度条 scaleX：剩 ms 毫秒、ahead 毫秒后该在的位置（样式里过渡正好 1 秒，瞄准 1 秒后就和读秒同步）
+const aimOf = (ms, total, ahead) => (total > 0 ? Math.min(1, Math.max(0, Math.round(((ms - ahead) / 1000 / total) * 10000) / 10000)) : 0);
 
 
 Page({
@@ -25,10 +27,11 @@ Page({
     v: null, // S.view 的结果
     ev: false, names: { a: 'A 方', b: 'B 方' }, evTitle: '', // 活动场次：双方名字（没有就是 A 方 / B 方）
     // 转球拍选发球弹层
-    tossOpen: false, tossRes: '', tossN: 0, // tossRes：'' | 'up' | 'down'；tossN：这次转了第几次（结果一样也看得出转过）
+    tossOpen: false, tossSpin: false, tossHalf: false, tossFace: 'up', tossRes: '', // tossFace / tossRes：'up' | 'down'（tossRes 转完才有）
     // 可选极简技术统计 + 大字常亮计分板 + 热身/换边倒计时
     statOn: false, tagList: TAG_LIST, bigBoard: false,
-    tmr: null, // { label, total, left, text, pct, paused, done }
+    tmr: null, // { id, label, total, left, text, scale, paused, done }；scale：进度条 scaleX（每秒更新成 1 秒后该在的位置，样式里 1 秒线性过渡，平滑往回走、不落后一拍）；
+    //   id：每次开始计时换一个，进度条按它重建，重新开始时直接是满的（不从上一次的位置用 1 秒涨回去）
     // 完赛顺手记入球拍时长弹层
     rkOpen: false, rkBusy: false, rkLoading: false, rkList: [], rkId: '', rkMin: '', rkQuick: RK_QUICK, rkLogged: null,
   },
@@ -56,8 +59,12 @@ Page({
       this.setData({ authError: r.status === 'active' ? '' : '成为正式成员后才能使用场边记分' });
     } catch (e) {}
   },
-  onHide() { this.keepOn(false); this.pauseTimerLoop(); },
-  onUnload() { this.keepOn(false); this.pauseTimerLoop(); },
+  onHide() { this.keepOn(false); this.stopToss(); this.pauseTimerLoop(); },
+  onUnload() { this.keepOn(false); this.stopToss(); this.pauseTimerLoop(); },
+  stopToss() {
+    if (this.tossTimer) { clearTimeout(this.tossTimer); this.tossTimer = null; }
+    if (this.data.tossSpin) this.setData({ tossSpin: false, tossHalf: false });
+  },
   keepOn(on) { try { wx.setKeepScreenOn({ keepScreenOn: on, fail() {} }); } catch (e) {} },
 
   /* ---------- 选规则 ---------- */
@@ -111,15 +118,22 @@ Page({
   /* ---------- 转球拍选发球权 ---------- */
   openToss() {
     if (this.data.authError) return;
-    this.setData({ tossOpen: true, tossRes: '', tossN: 0 });
+    this.setData({ tossOpen: true, tossSpin: false, tossHalf: false, tossFace: 'up', tossRes: '' });
   },
   closeToss() {
+    this.stopToss();
     this.setData({ tossOpen: false });
   },
-  // 转球拍：马上出结果，不做旋转动画（2026-12-06 用户要求除了少数几处，其余页面都不做动画）
+  // 转球拍：转 0.76 秒再出结果（2026-12-07 用户要求恢复旋转动画：只转弹层里这一块，安卓不卡；不振动）
+  //   开始转时就定结果：转整 3 圈，结果和现在的朝向不一样就多转半圈，停下时正好是结果的朝向（不再补转、再转一次也不先倒回去）
   spinCap() {
+    if (this.data.tossSpin) return;
     const res = Math.random() < 0.5 ? 'up' : 'down';
-    this.setData({ tossRes: res, tossN: (this.data.tossN || 0) + 1 });
+    this.setData({ tossSpin: true, tossHalf: res !== this.data.tossFace, tossRes: '' });
+    this.tossTimer = setTimeout(() => {
+      this.tossTimer = null;
+      this.setData({ tossSpin: false, tossHalf: false, tossFace: res, tossRes: res });
+    }, 760);
   },
   pickServe(e) {
     const side = e.currentTarget.dataset.side;
@@ -197,20 +211,22 @@ Page({
     const label = e.currentTarget.dataset.label || (sec >= 300 ? '热身倒计时' : '换边倒计时');
     this.pauseTimerLoop();
     this.tmrEnd = Date.now() + sec * 1000;
-    this.setData({ tmr: { label, total: sec, left: sec, text: fmtSec(sec), pct: 100, paused: false, done: false } });
+    this.tmrSeq = (this.tmrSeq || 0) + 1;
+    // 先画一根新的满条，画好再开始往回走（同一帧里直接给目标位置就没有过渡）
+    this.setData({ tmr: { id: this.tmrSeq, label, total: sec, left: sec, text: fmtSec(sec), scale: 1, paused: false, done: false } }, () => this.runTimerLoop(true));
     this.keepOn(true);
-    this.runTimerLoop();
   },
   toggleTimerPause() {
     const t = this.data.tmr;
     if (!t || t.done) return;
     if (t.paused) {
-      this.tmrEnd = Date.now() + t.left * 1000;
+      this.tmrEnd = Date.now() + (this.tmrRest == null ? t.left * 1000 : this.tmrRest); // 接着暂停时剩下的毫秒数走，不多送时间
       this.setData({ 'tmr.paused': false });
-      this.runTimerLoop();
+      this.runTimerLoop(true);
     } else {
       this.pauseTimerLoop();
-      this.setData({ 'tmr.paused': true });
+      this.tmrRest = Math.max(0, this.tmrEnd - Date.now());
+      this.setData({ 'tmr.paused': true, 'tmr.scale': aimOf(this.tmrRest, t.total, 0) }); // 进度条停在现在的位置
     }
   },
   stopTimer() {
@@ -222,19 +238,21 @@ Page({
   pauseTimerLoop() {
     if (this.tmrInt) { clearTimeout(this.tmrInt); this.tmrInt = null; }
   },
-  runTimerLoop() {
+  // kick：刚开始 / 继续计时，秒数没变也马上让进度条往回走
+  runTimerLoop(kick) {
     this.pauseTimerLoop();
+    this.tmrRest = null;
     const tick = () => {
       const t = this.data.tmr;
       if (!t || t.paused || t.done) { this.pauseTimerLoop(); return; }
-      const left = Math.max(0, Math.ceil((this.tmrEnd - Date.now()) / 1000));
-      const pct = t.total > 0 ? Math.min(100, Math.round((left / t.total) * 100)) : 0;
+      const ms = this.tmrEnd - Date.now();
+      const left = Math.max(0, Math.ceil(ms / 1000));
       if (left <= 0) {
         this.pauseTimerLoop();
-        this.setData({ tmr: Object.assign({}, t, { left: 0, text: '00:00', pct: 0, done: true }) });
+        this.setData({ tmr: Object.assign({}, t, { left: 0, text: '00:00', scale: 0, done: true }) });
         return;
       }
-      if (left !== t.left) this.setData({ tmr: Object.assign({}, t, { left, text: fmtSec(left), pct }) });
+      if (left !== t.left || kick) { kick = false; this.setData({ tmr: Object.assign({}, t, { left, text: fmtSec(left), scale: aimOf(ms, t.total, 1000) }) }); }
       this.tmrInt = setTimeout(tick, 250);
     };
     tick();

@@ -17,7 +17,7 @@
           <view class="hg hg-bl"><view class="hg-n num hi">{{cross.linkedMatches}}</view><view class="hg-l">已关联战绩</view></view>
           <view class="hg hg-bl"><view class="hg-n num">{{cross.stringRows.length}}</view><view class="hg-l">记录球线</view></view>
         </view>
-        <view class="hero-note">{{cross.decayNote}}</view>
+        <view wx:if="{{cross.decayNote}}" class="hero-note">{{cross.decayNote}}</view>
       </view>
     </view>
 
@@ -69,11 +69,11 @@
       <view wx:for="{{cross.stringRows}}" wx:key="name" class="st-row">
         <view class="st-m">
           <view class="st-nm">{{item.name}}</view>
-          <view class="st-sub">穿线 {{item.count}} 次 · {{item.lifeText}}{{item.broken ? ' · 断线 ' + item.broken + ' 次' : ''}}</view>
+          <view class="st-sub">穿线 {{item.count}} 次{{item.lifeText ? ' · ' + item.lifeText : ''}}{{item.broken ? ' · 断线 ' + item.broken + ' 次' : ''}}</view>
         </view>
         <view class="st-r">
           <text class="st-rate num {{item.played ? '' : 'none'}}">{{item.rateText}}</text>
-          <text class="st-pl">{{item.played ? item.win + '胜' + item.lose + '负' : '无关联场次'}}</text>
+          <text class="st-pl">{{item.played ? item.win + '胜' + item.lose + '负' : '0 场'}}</text>
         </view>
       </view>
     </view>
@@ -114,7 +114,7 @@
           <text class="ct-v num right {{item.winB ? 'hi' : ''}}">{{item.b}}</text>
         </view>
       </view>
-      <view class="cmp-tips">
+      <view wx:if="{{cmp.tips.length}}" class="cmp-tips">
         <view wx:for="{{cmp.tips}}" wx:key="*this" class="cmp-tip">· {{item}}</view>
       </view>
     </view>

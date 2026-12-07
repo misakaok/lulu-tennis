@@ -101,7 +101,9 @@ Page({
     if (!d) return;
     me = me || db.cachedProfile();
     try {
-      const all = db.cachedMatches();
+      const cm = db.cachedMatchesOrNull();
+      const all = cm || [];
+      this.matchesKnown = !!cm; // 本机没存过比赛：报名名单的战绩和等级先空着，云端读完再填（不先写「还没有正式比赛」）
       const myId = db.cachedOpenid() || (me && me._openid) || '';
       let extra = null;
       if (d.status === 'signup') {
@@ -142,8 +144,9 @@ Page({
     try {
       // 活动、报名名单、我的资料、退赛申请：云函数 drawDetail 一次取齐。比赛和球员用共享版（只读，不复制，
       // 和排行榜、球员主页共用一次水平分计算）同时读；drawDetail 先回来就先用本机的比赛 / 球员画出人数和名单，不干等
-      const shared = { all: null, players: null };
-      const allP = db.matchesShared().catch(() => db.cachedMatches()).then((x) => (shared.all = x));
+      const shared = { all: null, players: null, known: false };
+      // known：比赛真的读到了（云端读完，或读失败时本机有缓存），报名名单才能断定谁「还没有正式比赛」
+      const allP = db.matchesShared().then((x) => { shared.known = true; return x; }, () => { const c = db.cachedMatchesOrNull(); shared.known = !!c; return c || []; }).then((x) => (shared.all = x));
       const playersP = db.playersShared().then((x) => (shared.players = { players: x, shared: true }), () => (shared.players = { players: db.cachedPlayersFull() }));
       const [bundle, myId] = await Promise.all([db.fetchDrawDetail(this.id), db.myOpenid().catch(() => '')]);
       let d, me, signups;
@@ -158,12 +161,16 @@ Page({
       if (stale()) return;
       const fresh = { bundle, signups };
       if (shared.all && shared.players) {
+        this.matchesKnown = shared.known;
         await this.show(d, shared.all, me, myId, Object.assign(fresh, { players: shared.players }), stale);
       } else {
         // 共享数据还在路上（比如战绩缓存刚过期、要重新读全部）：先用本机的画，回来后再按最新的整理一遍（排名、胜率、场次）
-        await this.show(d, db.cachedMatches(), me, myId, Object.assign({}, fresh, { players: { players: db.cachedPlayersFull() }, early: true }), stale);
+        const cm = db.cachedMatchesOrNull();
+        this.matchesKnown = !!cm;
+        await this.show(d, cm || [], me, myId, Object.assign({}, fresh, { players: { players: db.cachedPlayersFull() }, early: true }), stale);
         const [all] = await Promise.all([allP, playersP]);
         if (stale()) return;
+        this.matchesKnown = shared.known;
         await this.show(d, all, me, myId, Object.assign(fresh, { players: shared.players, again: true }), stale);
       }
       if (stale()) return;
@@ -506,6 +513,7 @@ Page({
   buildSignupPatch(d, list, mine, players, shared, matches, myId) {
     this.signupRows = list;
     const stats = S.playerStats(matches || db.cachedMatches(), players, shared && db.profilesOf ? db.profilesOf(players) : undefined);
+    const known = this.matchesKnown !== false; // 比赛还没读到（第一次打开、本机没缓存）：战绩和等级先空着，名字照常
     const profOf = {};
     players.forEach((p) => { profOf[p.name] = p; });
     const byUid = {};
@@ -518,7 +526,10 @@ Page({
       const sp = shown.level.indexOf(' ');
       return Object.assign({
         name, uid: uid || '', initial: initialOf(name), color: colorOf(name),
-        lvNum: sp < 0 ? shown.level : shown.level.slice(0, sp), lvNote: sp < 0 ? '' : shown.level.slice(sp + 1),
+        lvNum: !known ? '' : sp < 0 ? shown.level : shown.level.slice(0, sp), lvNote: !known || sp < 0 ? '' : shown.level.slice(sp + 1),
+        // 名字下一行不写「排名」「战绩」标签：「第 11 名 · 7 胜 2 负」；没打过正式比赛的写一句淡色说明（statsWait 时先空着）
+        meta: !known || shown.record === S.NONE ? '' : (shown.rank === S.HIDDEN ? '排名未公开' : shown.rank) + ' · ' + shown.record,
+        statsWait: !known,
       }, shown);
     };
     const st = E.signupStatus(d, list);
@@ -1071,7 +1082,7 @@ Page({
     if (!this.data.isOwner) { this.adminRemove(); return; }
     wx.showModal({
       title: '删除这个活动？',
-      content: '删除后所有人都看不到这个活动了，未处理的申请会作废（已录的比分仍保留在战绩里）',
+      content: '删除后所有人都看不到这个活动了，已录的比分不再算进战绩，未处理的申请会作废',
       confirmColor: '#e5484d',
       success: async (r) => {
         if (!r.confirm) return;
@@ -1102,7 +1113,7 @@ Page({
 
   // 管理员删除别人发起的活动：必须选原因（留档）
   async adminRemove() {
-    const go = await new Promise((done) => wx.showModal({ title: '删除这个活动（管理员）', content: '已录比分保留在战绩里。下一步选择删除原因，会留档。', confirmText: '继续', confirmColor: '#e5484d', success: (x) => done(x.confirm), fail: () => done(false) }));
+    const go = await new Promise((done) => wx.showModal({ title: '删除这个活动（管理员）', content: '已录的比分不再算进战绩。下一步选择删除原因，会留档。', confirmText: '继续', confirmColor: '#e5484d', success: (x) => done(x.confirm), fail: () => done(false) }));
     if (!go) return;
     const reason = await pick.reason('drop', '删除原因');
     if (!reason) return;
@@ -1171,7 +1182,7 @@ Page({
 
   onShareAppMessage() {
     const d = this.data.draw;
-    const t = d ? d.title : '网球';
+    const t = d ? E.titleOf(d) : '网球'; // 旧活动没有名称时和页面上一样写「网球活动」
     const base = {
       title: this.data.signing ? `${t} 开始报名啦，点击报名` : `${t} · 对阵和场次`,
       path: `/pages/draw-view/draw-view?id=${this.id}`,

@@ -527,7 +527,7 @@ test('录完比赛顺手记球拍时长（K.estimateMatchMins / K.liveRackets + 
   assert.strictEqual(backs, 2);
 });
 
-test('个人全部比赛页（pages/history）：活动/日常、单双打、胜负、日期多维筛选与每页 5 场翻页', () => {
+test('个人全部比赛页（pages/history）：活动/日常、单双打、胜负、日期多维筛选与每页 15 场翻页；亮点标签和对手同一行', () => {
   const filename = path.join(root, 'pkg-manage/history/history.js');
   const req = createRequire(filename);
   let def;
@@ -545,7 +545,8 @@ test('个人全部比赛页（pages/history）：活动/日常、单双打、胜
   ];
   const pf = {}; players.forEach((x) => { pf[x.uid] = x; });
   const raw = [];
-  for (let i = 1; i <= 7; i++) {
+  for (let i = 1; i <= 17; i++) {
+    if (i > 7) { raw.push({ _id: 'h' + i, date: '2026-11-10', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['u1'], bIds: ['u2'], winner: 'b', sets: [{ a: 3, b: 6 }] }); continue; }
     raw.push({
       _id: 'h' + i, date: i <= 2 ? '2026-11-25' : '2026-11-20',
       drawId: i <= 3 ? 'd1' : '', drawTitle: i <= 3 ? '周六约球' : '',
@@ -558,7 +559,7 @@ test('个人全部比赛页（pages/history）：活动/日常、单双打、胜
   const ms = ID.normalizeMatches(raw, players);
   p.data.uid = 'u1';
   p.render(pf, players, ms);
-  assert.deepStrictEqual([p.data.shown.length, p.data.page, p.data.totalPages, p.data.totalCount], [5, 1, 2, 7]);
+  assert.deepStrictEqual([p.data.shown.length, p.data.page, p.data.totalPages, p.data.totalCount], [15, 1, 2, 17]);
   p.nextPage();
   assert.deepStrictEqual([p.data.page, p.data.shown.length], [2, 2]);
   // 筛双打 → 3 场，回第 1 页
@@ -570,9 +571,21 @@ test('个人全部比赛页（pages/history）：活动/日常、单双打、胜
   // 按日期 2026-11-25 筛选 → 1 场（h2）
   p.onPickDate({ detail: { value: '2026-11-25' } });
   assert.strictEqual(p.data.totalCount, 1);
-  // 重置筛选 → 回到全部 7 场
+  // 重置筛选 → 回到全部 17 场
   p.resetFilters();
-  assert.deepStrictEqual([p.data.totalCount, p.data.hasFilter, p.data.page], [7, false, 1]);
+  assert.deepStrictEqual([p.data.totalCount, p.data.hasFilter, p.data.page], [17, false, 1]);
+  // 页面：亮点标签在对手那一行（不另起一行），翻页条写「条记录」（弃权、轮空在列表里但不算场数）
+  const wxml = read('pkg-manage/history/history.wxml');
+  // 全部比赛、球员主页的近期比赛和交手记录：标签都和对手同一行，最多 2 个
+  for (const f of ['pkg-manage/history/history.wxml', 'components/player-home/player-home.wxml']) {
+    const x = read(f);
+    assert.strictEqual((x.match(/<view class="mr-l">\s*<view class="mr-opp">[^\n]*\n\s*<text wx:for="\{\{item\.tags\}\}"[^>]*class="ui-tag \{\{t\.cls\}\} mr-tag"/g) || []).length, f.indexOf('history') >= 0 ? 1 : 2, f);
+    assert.ok(!/mr-tags/.test(x), f);
+  }
+  const five = [{ tags: [1, 2, 3, 4, 5] }, { tags: [1] }];
+  assert.deepStrictEqual(PV.inlineTags(five).map((r) => r.tags.length), [2, 1]);
+  assert.strictEqual(five[0].tags.length, 5, '不改共享数据');
+  assert.ok(/共 \{\{totalCount\}\} 条记录/.test(wxml) && !/\{\{totalCount\}\} 场/.test(wxml));
 });
 
 test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.js）：客观汇总年度战绩（战报页、战报图不显示年度装备），Canvas 2D 零报错绘制', () => {

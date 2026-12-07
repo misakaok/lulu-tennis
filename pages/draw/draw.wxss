@@ -48,7 +48,7 @@
 .d-top { display: flex; align-items: flex-start; }
 /* 名称完整显示：第一行放不下就接着在第二行显示（最多 20 个字），英文单词（如 lulu）尽量不从中间断开 */
 .d-title { flex: 1; min-width: 0; font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #2E2E4A; word-break: normal; overflow-wrap: break-word; }
-.d-status { flex: none; margin: 4rpx 0 0 16rpx; }
+.d-status { flex: none; display: inline-flex; align-items: center; margin: 4rpx 0 0 16rpx; }
 .d-alert { flex: none; margin: 4rpx 0 0 16rpx; } /* 有新变化（utils/alerts.js）：已递补、对阵已出… 放在状态左边 */
 .d-tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; } /* 组别单双打 / 人数 / 积分或活动形式（2026-12-01 改版，原来是一行灰字） */
 .d-tags .ui-tag { margin: 0 10rpx 6rpx 0; }
@@ -86,7 +86,6 @@
 /* 已结束但没有冠军的活动（分组循环 / 四人轮换）：进度条和数字一并压淡，突出进行中的活动 */
 .draw.done .d-pb-fill { background: #C5C5DA; }
 .draw.done .d-pb-t { color: #70708C; font-weight: 600; }
-.d-status { display: inline-flex; align-items: center; }
 
 /* 我的下一场：开打时间用记分牌式大数字，待定用灰色 */
 .nx { padding: 28rpx 28rpx 24rpx; }

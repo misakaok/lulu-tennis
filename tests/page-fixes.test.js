@@ -155,15 +155,17 @@ test('战绩页长按删除：非发起人管理员撤销会推翻后续场次�
 test('球员战绩页第一次打开：用这次从云端拿到的资料和比赛，不等本机缓存落盘（不空白）', async () => {
   const env = createEnv(); env.load(); seed(env);
   const c = realClient(env, 'alice');
+  const titles = [];
+  c.wx.setNavigationBarTitle = (o) => titles.push(o.title);
   const p = loadPage('pkg-manage/history/history.js', c.wx, {});
   p.onLoad({ uid: 'alice' });
   assert.strictEqual(p.data.sum, null, '本机没有缓存时先空着');
   await p.load();
   assert.ok(c.queued.length > 0, '本机缓存还在排队、没写进存储');
   assert.ok(!c.storage.cache_profiles && !c.storage.cache_matches_all);
-  assert.strictEqual(p.data.name, 'Alice');
+  assert.strictEqual(titles.pop(), 'Alice 的战绩', '资料用的是这次云端拿到的');
   assert.deepStrictEqual(plain(p.data.sum), { matches: '6', win: '4', lose: '2', rate: '67%' });
-  assert.deepStrictEqual([p.data.shown.length, p.data.totalCount, p.data.totalPages], [5, 6, 2]);
+  assert.deepStrictEqual([p.data.shown.length, p.data.totalCount, p.data.totalPages], [6, 6, 1]);
   assert.strictEqual(p.data.loading, false);
 });
 test('成长档案第一次打开：正式战绩摘要用这次从云端拿到的资料和比赛，不等本机缓存落盘', async () => {

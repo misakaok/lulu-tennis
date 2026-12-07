@@ -52,6 +52,12 @@ test('双方数据：不写两人交手记录（交手过的、第一次交手�
   assert.ok(!/h2h|交手/.test(xml) && !/h2h/.test(js), '比赛详情不画交手那一行');
 });
 
+test('比赛详情头卡不放亮点标签（爆冷、终结连胜、抢七…只在列表里显示；比分上面只留活动名和日期规则两行）', () => {
+  const wxml = read('pkg-manage/match/match.wxml'), js = read('pkg-manage/match/match.js');
+  assert.ok(!/hero-tags|hero-hl|\{\{tags/.test(wxml));
+  assert.ok(!/utils\/highlight/.test(js) && !/\btags\b/.test(js.replace(/\/\/[^\n]*/g, '')), '不再为头卡算标签');
+});
+
 test('比赛详情用 compareOf；排行页没有「比分」分段（和战绩页重复，2026-12-02 用户同意去掉）；实时比分整个去掉了', () => {
   assert.ok(/MC\.compareOf\(/.test(read('pkg-manage/match/match.js')));
   assert.ok(/<view wx:if="\{\{cmp\}\}" class="card cd">/.test(read('pkg-manage/match/match.wxml')));

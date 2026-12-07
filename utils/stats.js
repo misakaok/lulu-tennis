@@ -86,6 +86,24 @@ function boards(matches, ratings, type, month) {
   return { active, streak, gain };
 }
 
+// 冠军榜、送蛋榜、吃蛋榜（排行页）：从正式战绩数，分赛季（matches 先按赛季筛好）、按单双打筛选。
+//   冠军 = 活动最后一轮的胜方（和生涯成就同一个判断，弃权胜也算）；
+//   送蛋 / 吃蛋按盘数（和亮点「送蛋」同一个判断），只数正常完赛的比赛。双打两人各记一次
+//   返回 { champ, bagel, egg }，各自是 { 统计身份: 数值 }
+function tally(matches, type) {
+  const { isNormal } = require('./rules');
+  const { isFinal } = require('./career');
+  const H = require('./highlight');
+  const champ = {}, bagel = {}, egg = {};
+  const add = (o, m, side, v) => { if (v) (m[side] || []).forEach((n, i) => { const k = (m[side + 'Keys'] || [])[i] || n; o[k] = (o[k] || 0) + v; }); };
+  (matches || []).filter((m) => type === 'all' || m.type === type).forEach((m) => {
+    if (isFinal(m) && (m.winner === 'a' || m.winner === 'b')) add(champ, m, m.winner, 1);
+    if (!isNormal(m)) return;
+    ['a', 'b'].forEach((side) => { const n = H.bagelSets(m, side); add(bagel, m, side, n); add(egg, m, side === 'a' ? 'b' : 'a', n); });
+  });
+  return { champ, bagel, egg };
+}
+
 // 名字旁边显示性别用：有用户 ID 按 ID 找，否则按名字（同名对应多个账号时不显示）。没填返回 ''
 function genderFinder(players) {
   const byUid = {}, byName = {};
@@ -100,4 +118,4 @@ function rankText(s, fmt) {
   return fmt(s.boardRank);
 }
 
-module.exports = { rankOrder, playerStats, display, rankText, genderFinder, boards, GENDER, NONE, HIDDEN };
+module.exports = { rankOrder, playerStats, display, rankText, genderFinder, boards, tally, GENDER, NONE, HIDDEN };

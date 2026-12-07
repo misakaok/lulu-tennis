@@ -89,10 +89,7 @@
             <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
             <view class="su-main">
               <view class="su-top"><text class="su-nm">{{p.name}}</text></view>
-              <view class="su-stats">
-                <text>排名 <text class="v {{p.rank === '暂无' || p.rank === '未公开' ? 'none' : ''}}">{{p.rank}}</text></text>
-                <text>战绩 <text class="v {{p.record === '暂无' ? 'none' : ''}}">{{p.record}}</text></text>
-              </view>
+              <view class="su-stats {{p.meta || p.statsWait ? '' : 'none'}}">{{p.meta || (p.statsWait ? '' : '还没有正式比赛')}}</view>
             </view>
             <view class="su-lv2 {{p.level === '暂无' ? 'none' : ''}}"><view class="su-lv-n num">{{p.lvNum}}</view><view wx:if="{{p.lvNote}}" class="su-lv-t">{{p.lvNote}}</view></view>
             <text class="su-go">›</text>

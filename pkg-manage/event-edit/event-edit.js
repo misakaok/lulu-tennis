@@ -1,6 +1,7 @@
 // 编辑活动信息（仅管理员）：手动名称、日期、开始时间、场地编号、定位、建议水平
 const db = require('../../utils/db');
 const E = require('../../utils/event');
+const nav = require('../../utils/nav');
 
 Page({
   data: { loading: true, error: '', title: '', value: null, saving: false },
@@ -45,7 +46,7 @@ Page({
   onInfo(e) { this.info = e.detail; },
 
   async save() {
-    if (this.data.saving || !this.info) return;
+    if (this.data.saving || this.leaving || !this.info) return; // 保存成功、等着返回：再点不重复保存
     const i = this.info;
     const title = this.data.title.trim();
     if (!title || title.length > E.TITLE_MAX) {
@@ -61,8 +62,9 @@ Page({
         title, date: i.date, startTime: i.startTime || '', venue: E.courtOf(i.venue), location: E.locationOf(i.location), place: E.placeOf(i.place),
         level: E.levelRangeOf(i.level),
       });
+      this.leaving = true;
       wx.showToast(r && r.placeDropped ? { title: '已保存。地点名称没通过安全检测，只保存了地图位置', icon: 'none', duration: 2500 } : { title: '已保存', icon: 'success' });
-      setTimeout(() => wx.navigateBack(), 600);
+      setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 600);
     } catch (e) {
       console.error(e);
       wx.showModal({ title: '保存失败', content: e.message || '请稍后再试', showCancel: false });

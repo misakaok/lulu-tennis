@@ -1,7 +1,3 @@
-/* 第二行分段（全部 / 单打 / 双打）比上面的「水平排行 / LULU 积分」小一号，顶部不再像叠了三层同样重的控件 */
-.top-seg { margin-bottom: 16rpx; border-radius: 22rpx; }
-.top-seg .seg-item { padding: 10rpx 0; font-size: 24rpx; }
-.top-seg .seg-thumb { border-radius: 16rpx; }
 
 /* 领奖台「舞台卡」（2026-11-25）：白 → 极淡雾紫渐变 + 顶部极淡冷紫聚光（不放黄绿底光，免得第 1 名延迟入场前空白处露一团绿）；
    底部不留内边距，三个底座直接长在卡片底边上，不再飘在灰底上 */
@@ -85,12 +81,17 @@
 /* 水平排行 / LULU 积分 */
 .view-seg { margin-bottom: 18rpx; }
 
-/* 筛选按钮（生涯 / 赛季、排序、性别收在弹层里，2026-11-29） */
-.flt-row { display: flex; margin: 0 0 18rpx; }
-.flt-btn { display: flex; align-items: center; height: 60rpx; padding: 0 22rpx; border-radius: 30rpx; background: #E9E9F4; font-size: 24rpx; }
-.flt-k { color: #70708C; margin-right: 12rpx; }
-.flt-v { color: #2E2E4A; font-weight: 600; }
-.flt-ar { margin-left: 10rpx; color: #A5A5BA; }
+/* 第二行：左边「全部 / 单打 / 双打」，右边筛选按钮（生涯 / 赛季、排序、性别收在弹层里） */
+.flt-row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 18rpx; }
+/* 全部 / 单打 / 双打：没有灰槽，选中的是白底淡紫字（和上面分段选中的样子一致），比上面的分段轻一级 */
+.type-chips { display: flex; flex: none; }
+.type-chip { height: 60rpx; line-height: 60rpx; padding: 0 22rpx; border-radius: 30rpx; font-size: 24rpx; color: #5C5C76; }
+.type-chip + .type-chip { margin-left: 4rpx; }
+.type-chip.on { background: #fff; color: #6E6EA3; font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(80, 80, 140, 0.1), 0 1rpx 2rpx rgba(80, 80, 140, 0.06); }
+.flt-btn { display: flex; align-items: center; min-width: 0; margin-left: 16rpx; height: 60rpx; padding: 0 22rpx; border-radius: 30rpx; background: #E9E9F4; font-size: 24rpx; }
+.flt-k { flex: none; color: #70708C; margin-right: 12rpx; }
+.flt-v { min-width: 0; color: #2E2E4A; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 选项多时写不下就省略，不挤掉左边 */
+.flt-ar { flex: none; margin-left: 10rpx; color: #A5A5BA; }
 /* 筛选弹层：和 components/member-sheet 同一套底部弹层样式；面板也拦住滑动，背后的榜单不跟着滚 */
 .fs-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }
 .fs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 32rpx 40rpx; } /* tab 页底部有标签栏挡着安全区，不再加 safe-area 留白 */
@@ -100,3 +101,64 @@
 .fs-chip { margin: 8rpx; padding: 12rpx 28rpx; border-radius: 34rpx; background: #EFEFF6; font-size: 26rpx; color: #4F4F7D; }
 .fs-chip.on { background: #6E6EA3; color: #fff; font-weight: 600; }
 .fs-done { margin-top: 36rpx; }
+
+/* 吃蛋榜、送蛋榜（中间那一栏，2026-12-08 合成版）：盘数一样的同一档；表情蛋（utils/egg-face.js，data URI 当背景图）、称号、
+   还差几个升级、大数字，下面名字胶囊；每张榜头上一排称号图鉴。不用领奖台 */
+.egg-card { padding: 30rpx 24rpx 8rpx; }
+.egg-h { display: flex; align-items: baseline; justify-content: space-between; padding: 0 8rpx; }
+.egg-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
+.egg-cnt { flex: none; font-size: 24rpx; color: #70708C; }
+.egg-none { margin-top: 18rpx; padding: 26rpx 8rpx 22rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; color: #70708C; }
+/* 称号图鉴：三张脸 + 门槛；还没人拿到的脸淡着、字用「未达成」的淡灰 */
+.eg-legend { display: flex; margin: 24rpx 0; padding: 20rpx 8rpx 16rpx; border-radius: 24rpx; background: #F6F6FB; }
+.lg { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.lg-face { width: 60rpx; height: 92rpx; background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.42; }
+.lg-t { margin-top: 6rpx; font-size: 24rpx; font-weight: 700; color: #A5A5BA; }
+.lg-r { font-size: 22rpx; color: #A5A5BA; white-space: nowrap; }
+.lg.got .lg-face { opacity: 1; }
+.lg.got .lg-r { color: #5C5C76; }
+.take .lg.got .lg-t { color: #A64848; }
+.give .lg.got .lg-t { color: #587400; }
+/* 一档：浅色底的一块（吃蛋浅砖红、送蛋浅黄绿） */
+.eg { margin-bottom: 16rpx; padding: 20rpx; border-radius: 24rpx; }
+.take .eg { background: #FBF2F2; }
+.give .eg { background: #F4F9E3; }
+.eg-top { display: flex; align-items: center; }
+.eg-face { flex: none; width: 72rpx; height: 110rpx; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.eg-info { flex: 1; min-width: 0; margin-left: 20rpx; }
+.eg-row { display: flex; align-items: baseline; }
+.eg-tt { font-size: 32rpx; font-weight: 700; }
+.eg-row .num { margin-left: auto; font-size: 56rpx; font-weight: 800; line-height: 1; }
+.eg-u { margin-left: 6rpx; font-size: 24rpx; }
+.take .eg-tt, .take .eg-row .num, .take .eg-u { color: #A64848; }
+.give .eg-tt, .give .eg-row .num, .give .eg-u { color: #587400; }
+.eg-hint { margin-top: 6rpx; font-size: 24rpx; color: #5C5C76; }
+.eg-ppl { display: flex; flex-wrap: wrap; margin: 14rpx -6rpx -6rpx; }
+.eg-p { display: flex; align-items: center; max-width: 100%; box-sizing: border-box; margin: 6rpx; padding: 6rpx 20rpx 6rpx 6rpx; border-radius: 999rpx; background: #fff; box-shadow: 0 1rpx 2rpx rgba(84, 84, 146, 0.08); }
+.eg-p .avatar { flex: none; margin-right: 10rpx; }
+.eg-nm { min-width: 0; font-size: 26rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eg-p.me { box-shadow: inset 0 0 0 2rpx #A3A3CB; }
+/* 我的蛋账（只给本人）：紫色头卡，一句话 + 表情蛋；下面「吃下 ←→ 送出」的轴，白蛋停在蛋差的位置（两头各 5 个） */
+.egg-me { margin-bottom: 24rpx; padding: 30rpx 32rpx 40rpx; border-radius: 36rpx; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6); box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
+.em-top { display: flex; justify-content: space-between; font-size: 24rpx; color: rgba(255, 255, 255, 0.86); }
+.em-k { font-weight: 600; }
+.em-main { display: flex; align-items: center; margin-top: 4rpx; }
+.em-txt { flex: 1; min-width: 0; }
+.em-head { font-size: 48rpx; font-weight: 700; line-height: 1.25; }
+.em-line { margin-top: 10rpx; font-size: 28rpx; color: rgba(255, 255, 255, 0.92); }
+.em-face { flex: none; width: 116rpx; height: 178rpx; margin: -16rpx 8rpx -12rpx 16rpx; background-size: contain; background-repeat: no-repeat; background-position: center; }
+.em-axis { display: flex; align-items: center; margin-top: 20rpx; }
+.em-end { flex: none; min-width: 52rpx; display: flex; flex-direction: column; align-items: flex-start; }
+.em-end.r { align-items: flex-end; }
+.em-n { font-size: 44rpx; font-weight: 800; line-height: 1; }
+.em-n.take { color: #FFE8E8; }
+.em-n.give { color: #E2F86A; }
+.em-l { margin-top: 4rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.86); }
+.em-track { position: relative; flex: 1; height: 60rpx; margin: 0 24rpx; }
+.em-rail { position: absolute; left: 0; right: 0; top: 28rpx; height: 12rpx; border-radius: 6rpx; background: rgba(255, 255, 255, 0.16); }
+.em-fill { position: absolute; top: 28rpx; height: 12rpx; border-radius: 6rpx; }
+.em-fill.down { background: #FFE8E8; }
+.em-fill.up { background: #E2F86A; }
+.em-tick { position: absolute; top: 30rpx; width: 8rpx; height: 8rpx; margin-left: -4rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.45); }
+.em-tick.zero { top: 18rpx; width: 4rpx; height: 32rpx; margin-left: -2rpx; border-radius: 2rpx; background: #fff; }
+.em-egg { position: absolute; top: 8rpx; width: 40rpx; height: 50rpx; margin-left: -20rpx; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; background: #fff; box-shadow: 0 4rpx 10rpx rgba(46, 46, 74, 0.28); }

@@ -193,6 +193,18 @@ function stringText(log) {
   if (!log.cross || (log.cross.brand === log.main.brand && log.cross.model === log.main.model)) return m;
   return `竖 ${m} / 横 ${nameOf(STRING_BRANDS, log.cross)}`;
 }
+// 球线短名（装备统计「常用球线」用）：只写型号，没选型号（其他）的写品牌；混穿写「竖 … / 横 …」
+const shortOf = (p) => {
+  if (!p) return '';
+  if (p.model && p.model !== OTHER) return p.model;
+  const b = brandOf(STRING_BRANDS, p.brand);
+  return b && b.k !== 'other' ? b.n : '其他';
+};
+function stringShort(log) {
+  const m = shortOf(log.main);
+  if (!log.cross || (log.cross.brand === log.main.brand && log.cross.model === log.main.model)) return m;
+  return `竖 ${m} / 横 ${shortOf(log.cross)}`;
+}
 // 记录的颜色：手胶「白色」；穿线「黄色」，混穿两种颜色写「竖 黄色 · 横 本色」；没记写空
 function colorText(log) {
   if (!log || !log.color) return '';
@@ -353,7 +365,7 @@ function yearlyStats(rackets, logs, today) {
       if (inYear) { yearStrings++; stringCost += cost; if (broken) brokenYear++; }
       const sn = stringText(l);
       if (sn) {
-        const cur = strFreq[sn] || { name: sn, count: 0, last: '' };
+        const cur = strFreq[sn] || { name: sn, short: stringShort(l), count: 0, last: '' };
         cur.count++;
         if (String(l.date || '') > cur.last) cur.last = String(l.date || '');
         strFreq[sn] = cur;
@@ -392,7 +404,7 @@ function yearlyStats(rackets, logs, today) {
     year, yearCost, stringCost, maintCost, allCost,
     yearStrings, yearMaints, yearPlayMin, yearPlayHours: hoursText(yearPlayMin),
     avgDays, avgHours, brokenYear, brokenAll,
-    topString: topString ? { name: topString.name, count: topString.count } : null,
+    topString: topString ? { name: topString.name, short: topString.short, count: topString.count } : null,
     hasData: !!(yearCost || yearStrings || yearMaints || yearPlayMin || avgDays !== null || topString),
   };
 }
@@ -463,6 +475,6 @@ module.exports = {
   OTHER, RACKET_BRANDS, STRING_BRANDS, STATUS, MAINT_ITEMS, COLOR_ITEMS, GRIP_COLORS, STRING_COLORS, REMIND_ITEMS, REMIND_DAYS, REMIND_HOURS, RACKET_TAGS, STRING_TAGS,
   TENSION_MIN, TENSION_MAX, COST_MAX, MAX_TAGS, MAX_RACKETS, MAX_LOGS, SOON_DAYS, PLAY_MIN, PLAY_MAX, SOON_RATIO,
   validDate, addDays, daysBetween, modelsOf, cleanRacket, cleanLog,
-  racketName, racketTitle, stringText, colorText, lookOf, tensionText, everyText, agoText, hoursText, minutesText, hoursEveryText, summary, overview, yearlyStats, tuneRacket,
+  racketName, racketTitle, stringText, stringShort, colorText, lookOf, tensionText, everyText, agoText, hoursText, minutesText, hoursEveryText, summary, overview, yearlyStats, tuneRacket,
   estimateMatchMins, liveRackets,
 };

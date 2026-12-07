@@ -214,13 +214,14 @@ function load(file, wx, deps, globals) {
   });
   return Object.assign({}, def, {
     data: plain(def.data),
-    setData(p) {
+    setData(p, cb) {
       Object.entries(p).forEach(([key, value]) => {
         const parts = key.split('.');
         let target = this.data;
         parts.slice(0, -1).forEach((part) => { target = target[part]; });
         target[parts[parts.length - 1]] = value;
       });
+      if (cb) cb();
     },
   });
 }
@@ -706,10 +707,24 @@ test('转球拍选发球 & 完赛顺手记入球拍打球时长', async () => {
     await withWx(store, async () => {
       const p = load('pkg-manage/scorer/scorer.js', wx, deps, { setTimeout, clearTimeout });
       p.onLoad(); await p.onShow();
-      p.openToss(); p.spinCap();
-      assert.ok(p.data.tossRes === 'up' || p.data.tossRes === 'down', '马上出结果，不做旋转动画（2026-12-06）');
-      p.spinCap();
-      assert.strictEqual(p.data.tossN, 2, '再转一次：结果一样也看得出转过');
+      p.openToss();
+      assert.strictEqual(p.data.tossFace, 'up');
+      // 开始转时就定结果：和现在朝向不同才多转半圈（.half），停下时正好是结果的朝向，转完不再补转
+      for (let k = 0; k < 6; k++) {
+        const face = p.data.tossFace;
+        p.spinCap();
+        assert.deepStrictEqual([p.data.tossSpin, p.data.tossRes], [true, ''], '先转 0.76 秒（2026-12-07 恢复旋转动画）');
+        const half = p.data.tossHalf;
+        p.spinCap();
+        assert.strictEqual(p.data.tossHalf, half, '转的时候再点不重来');
+        await clock.wait(800);
+        assert.strictEqual(p.data.tossSpin, false);
+        assert.ok(p.data.tossRes === 'up' || p.data.tossRes === 'down');
+        assert.deepStrictEqual([p.data.tossFace, p.data.tossHalf, half], [p.data.tossRes, false, p.data.tossRes !== face]);
+      }
+      const tossCss = fs.readFileSync(path.join(__dirname, '../pkg-manage/scorer/scorer.wxss'), 'utf8');
+      assert.ok(/\.toss-turn\.flip \{ transform: rotate\(180deg\); \}/.test(tossCss) && /toss-spin-half[^}]*\}[^}]*\}[^}]*\}[^}]*rotate\(1260deg\)/.test(tossCss), '多转半圈的版本停在 1260°（= 倒立）');
+      assert.ok(!/\.toss-cap \{[^}]*transition/.test(tossCss), '底盖不加过渡：转完不再补转半圈'); 
       p.pickServe(tap({ side: 'b' }));
       assert.strictEqual(p.data.setupServe, 'b');
       p.startNew();
@@ -808,18 +823,32 @@ test('热身 / 换边倒计时（15 秒提醒 + 到点震动 + 暂停/关闭）�
       p.point(tap({ side: 'a' })); p.tagPoint(tap({ c: 'A' }));
       assert.strictEqual(p.data.v.lastTag, 'A');
       buzz.length = 0;
+      const scales = [];
+      const set0 = p.setData;
+      p.setData = function (d, cb) { set0.call(this, d, () => { scales.push(this.data.tmr && this.data.tmr.scale); if (cb) cb(); }); };
       p.startTimer(tap({ sec: '20', label: '换边倒计时' }));
+      // 先画一根新的满条，画好后马上瞄准 1 秒后的位置（样式里 1 秒线性过渡）：进度条和读秒同步，不落后一拍
+      assert.deepStrictEqual(scales, [1, 0.95]);
       assert.deepStrictEqual([p.data.tmr.left, p.data.tmr.text, p.data.tmr.done], [20, '00:20', false]);
       await clock.wait(5200); // 剩余 ~15s
+      assert.strictEqual(p.data.tmr.scale, (p.data.tmr.left - 1) / 20, '读秒换成 N 时，进度条往 N-1 走（2026-12-07）');
       assert.deepStrictEqual(buzz, [], '计时不振动（2026-12-06 整个小程序不振动）');
       p.toggleTimerPause();
       assert.deepStrictEqual(buzz, [], '暂停不振动');
+      assert.strictEqual(p.data.tmr.scale, 14.8 / 20, '暂停：进度条停在现在的位置（剩 14.8 秒）');
       const pausedLeft = p.data.tmr.left;
       await clock.wait(3000);
       assert.strictEqual(p.data.tmr.left, pausedLeft, '暂停期间不倒数');
       p.toggleTimerPause();
       await clock.wait((pausedLeft + 1) * 1000);
-      assert.deepStrictEqual([p.data.tmr.done, p.data.tmr.text], [true, '00:00']);
+      assert.deepStrictEqual([p.data.tmr.done, p.data.tmr.text, p.data.tmr.scale], [true, '00:00', 0]);
+      // 到点后（或正在走时）再开始：换一个 id，进度条按 id 重建成新的满条，不从 0 用 1 秒涨回去（2026-12-07）
+      const id0 = p.data.tmr.id;
+      scales.length = 0;
+      p.startTimer(tap({ sec: '90', label: '换边倒计时' }));
+      assert.deepStrictEqual([p.data.tmr.id !== id0, scales, p.data.tmr.done], [true, [1, 0.9889], false]);
+      const sxml = require('fs').readFileSync(require('path').join(__dirname, '../pkg-manage/scorer/scorer.wxml'), 'utf8');
+      assert.strictEqual(sxml.split('<view wx:for="{{[tmr.id]}}" wx:key="*this" class="tmr-fill"').length - 1, 2, '两处进度条都按 tmr.id 重建');
       assert.deepStrictEqual(buzz, [], '到点不振动，只显示 00:00');
       p.stopTimer();
       assert.strictEqual(p.data.tmr, null);

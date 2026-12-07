@@ -6,7 +6,7 @@
 //   页面用 wx:if 控制显示：每次打开都是新的，搜索框是空的。代报名、先加入的球友都是多选，双打选完一队回到选人界面；
 //   弹层不关、直接换场景（切去选搭档或回到选人界面、标题变了、可选的人换了一批）时也清空搜索词；多选时只是勾选状态变了（同一批人）不清空
 Component({
-  options: { addGlobalClass: true }, // 用 app.wxss 的 .btn-line / .btn-primary / .gd / .avatar
+  options: { addGlobalClass: true }, // 用 app.wxss 的 .btn-line / .btn-primary / .avatar
   properties: {
     title: { type: String, value: '选择球员', observer: 'filter' },
     sub: { type: String, value: '点名字选中' },

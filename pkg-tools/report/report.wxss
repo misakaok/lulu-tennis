@@ -121,20 +121,13 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .tr-dot.up { background: #9A9AC6; }
 .tr-dot.down { background: #DDA9A9; margin-left: 18rpx; }
 
-/* 年度打球黄绿热力图（收紧单元尺寸与留白）；刻度字 20rpx 是例外：格子一行只有 22rpx（原来 17rpx，户外看不清，2026-12-03 放大） */
+/* 年度打球黄绿热力图（收紧单元尺寸与留白）；刻度字也是 22rpx（字号不小于 22rpx），星期字比 18rpx 的行高大一点，只在隔行写、不会挤到一起 */
 .hm-wrap { display: flex; align-items: flex-start; margin-top: 4rpx; }
 .hm-days { flex: none; width: 28rpx; margin-right: 6rpx; }
 .hm-dm { height: 24rpx; }
-.hm-dl { height: 18rpx; line-height: 18rpx; margin-top: 4rpx; font-size: 20rpx; color: #A5A5BA; }
-.hm-scroll { flex: 1; min-width: 0; white-space: nowrap; }
-/* 右边留白 12rpx 不是随便定的：热力图可见宽度 606rpx（卡片内容 640 - 左边星期 34），滚到最右端时 606 - 12 正好是 27 列（每列 22rpx），
-   左边缘落在格子边上；原来 10rpx 会在左边露出 2rpx 的半截格子（2026-12-03） */
-.hm-grid { display: inline-flex; vertical-align: top; padding-right: 12rpx; } /* 顶对齐：按基线排时格子整体下沉，左边「一 三 五 日」对不上行 */
-.hm-col { display: flex; flex-direction: column; width: 18rpx; margin-right: 4rpx; }
-.hm-m { height: 24rpx; line-height: 24rpx; font-size: 20rpx; color: #70708C; overflow: visible; white-space: nowrap; }
-.hm-c { width: 18rpx; height: 18rpx; margin-top: 4rpx; border-radius: 4rpx; background: #EFEFF6; }
-.hm-c.hm-lv-1 { background: transparent; }
-.hm-c.hm-fut { background: #F6F6FB; opacity: 0.55; }
+.hm-dl { height: 18rpx; line-height: 18rpx; margin-top: 4rpx; font-size: 22rpx; color: #A5A5BA; }
+/* 热力图画布：和卡片里剩下的宽度一样宽，顶上 24rpx 月份，下面 7 行格子（每行 4rpx 间距 + 18rpx 格子），和左边「一 三 五 日」对齐；画法在 report.js 的 HM */
+.hm-cv { display: block; flex: 1; min-width: 0; height: 178rpx; }
 .hm-lv0 { background: #EFEFF6; }
 .hm-lv1 { background: #E9F5BE; }
 .hm-lv2 { background: #C9E33A; }
@@ -143,7 +136,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .hm-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12rpx; }
 .hm-info { flex: 1; min-width: 0; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 12rpx; }
 .hm-leg { flex: none; display: flex; align-items: center; }
-.hm-lt { font-size: 20rpx; color: #A5A5BA; margin: 0 4rpx; }
+.hm-lt { font-size: 22rpx; color: #A5A5BA; margin: 0 4rpx; }
 .hm-lc { width: 14rpx; height: 14rpx; border-radius: 3rpx; margin: 0 2rpx; }
 
 /* 关键分统计（有数据时三栏，全暂无时折叠成单行轻提示并突出单双打胜率条） */

@@ -39,7 +39,7 @@ test('活动详情：先用活动列表的本机缓存画出标题、规则、�
   const detail = later();
   const db = {
     peekDrawDetail: () => null, cachedDrawSignups: () => null, playersShared: async () => [], profilesOf: () => ({}),
-    cachedDraws: () => [signupDraw()], cachedMatches: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', cachedPlayersFull: () => [],
+    cachedDraws: () => [signupDraw()], cachedMatches: () => [], cachedMatchesOrNull: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', cachedPlayersFull: () => [],
     fetchDrawDetail: () => detail.p, matchesShared: async () => [], myOpenid: async () => 'me', fetchPlayersFull: async () => [],
   };
   const v = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {} }, { '../../utils/db': db, '../../utils/member': { isAdminLocal: () => true } });
@@ -67,7 +67,7 @@ test('活动详情头卡「· 报名中」：报满了不写，第一帧就定�
     const detail = later();
     const db = {
       peekDrawDetail: () => null, cachedDrawSignups: () => signups, playersShared: async () => [], profilesOf: () => ({}),
-      cachedDraws: () => [draw], cachedMatches: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', cachedPlayersFull: () => [],
+      cachedDraws: () => [draw], cachedMatches: () => [], cachedMatchesOrNull: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', cachedPlayersFull: () => [],
       fetchDrawDetail: () => detail.p, matchesShared: async () => [], myOpenid: async () => 'me', fetchPlayersFull: async () => [],
     };
     const v = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {} }, { '../../utils/db': db, '../../utils/member': { isAdminLocal: () => false } });
@@ -99,7 +99,7 @@ test('活动详情头卡「· 报名中」：报满了不写，第一帧就定�
 });
 
 test('活动详情：本机缓存没有这个活动照常等云端；只画过缓存、云端读不到时不留着缓存的内容', async () => {
-  const base = { peekDrawDetail: () => null, cachedDrawSignups: () => null, playersShared: async () => [], profilesOf: () => ({}), cachedMatches: () => [], cachedProfile: () => null, cachedOpenid: () => '', cachedPlayersFull: () => [], matchesShared: async () => [], myOpenid: async () => '' };
+  const base = { peekDrawDetail: () => null, cachedDrawSignups: () => null, playersShared: async () => [], profilesOf: () => ({}), cachedMatches: () => [], cachedMatchesOrNull: () => [], cachedProfile: () => null, cachedOpenid: () => '', cachedPlayersFull: () => [], matchesShared: async () => [], myOpenid: async () => '' };
   const none = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {} }, { '../../utils/db': Object.assign({ cachedDraws: () => [] }, base), '../../utils/member': { isAdminLocal: () => false } });
   none.onLoad({ id: 'd1' });
   assert.strictEqual(none.data.draw, null);
@@ -117,7 +117,7 @@ test('活动详情：已生成对阵的活动先用本机战绩画出场次；�
   const detail = later();
   const db = {
     peekDrawDetail: () => null, cachedDrawSignups: () => null, playersShared: async () => [], profilesOf: () => ({}),
-    cachedDraws: () => [drawnDraw()], cachedMatches: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', cachedPlayersFull: () => [],
+    cachedDraws: () => [drawnDraw()], cachedMatches: () => [], cachedMatchesOrNull: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', cachedPlayersFull: () => [],
     fetchDrawDetail: () => detail.p, matchesShared: async () => [], myOpenid: async () => 'me',
   };
   const v = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {}, pageScrollTo() {} }, { '../../utils/db': db, '../../utils/member': { isAdminLocal: () => false } });
@@ -133,6 +133,30 @@ test('活动详情：已生成对阵的活动先用本机战绩画出场次；�
   assert.strictEqual(v.data.canWithdraw, true, '退赛申请读完才显示');
 });
 
+test('比赛详情：只打一盘且打了抢七，不放只有一格的「第 1 盘」，抢七分数写在大比分下面；多盘照常列每盘', () => {
+  const board = (sets) => {
+    const rec = { _id: 'm1', date: '2026-12-06', a: ['我'], b: ['对手'], aIds: ['me'], bIds: ['op'], aKeys: ['me'], bKeys: ['op'], winner: 'b', sets, type: 'single', status: 'official' };
+    const p = load('pkg-manage/match/match.js', { navigateTo() {} }, {
+      '../../utils/cloud': { call: () => new Promise(() => {}) },
+      '../../utils/db': {
+        cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], fetchPlayersFull: async () => [], cachedMatches: () => [rec], cachedMatchesOrNull: () => [rec],
+        cachedOpenid: () => 'me', myOpenid: () => new Promise(() => {}), matchesShared: () => new Promise(() => {}),
+      },
+      '../../utils/member': { knownActive: () => true, isAdminLocal: () => false },
+    });
+    p.onLoad({ id: 'm1' });
+    return p.data.m;
+  };
+  const one = board([{ a: 3, b: 4, tbA: 4, tbB: 7 }]);
+  assert.deepStrictEqual([one.bigA, one.bigB, one.bigLbl, one.showSets], [3, 4, '局分 · 抢七 4-7', false]);
+  const plain = board([{ a: 6, b: 3 }]);
+  assert.deepStrictEqual([plain.bigLbl, plain.showSets], ['局分', false]);
+  const half = board([{ a: 3, b: 4, tbA: 4 }]);
+  assert.deepStrictEqual([half.bigLbl, half.showSets], ['局分', true], '抢七只录了一边：照旧显示那一格');
+  const two = board([{ a: 6, b: 7, tbA: 4, tbB: 7 }, { a: 3, b: 6 }]);
+  assert.deepStrictEqual([two.bigLbl, two.showSets], ['盘分', true]);
+});
+
 test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / 改分 / 撤销、修改记录等云端读完（不让组件自己再调一次 matchState）', async () => {
   const clock = require('./fake-clock')(); // 虚拟时间
   await clock.run(async () => {
@@ -141,7 +165,7 @@ test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / �
     const p = load('pkg-manage/match/match.js', { navigateTo() {} }, {
       '../../utils/cloud': { call: () => st.p },
       '../../utils/db': {
-        cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], fetchPlayersFull: async () => [], cachedMatches: () => [rec],
+        cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], fetchPlayersFull: async () => [], cachedMatches: () => [rec], cachedMatchesOrNull: () => [rec],
         cachedOpenid: () => 'me', myOpenid: async () => 'me', matchesShared: async () => [rec],
       },
       '../../utils/member': { knownActive: () => true, isAdminLocal: () => false },
@@ -150,7 +174,7 @@ test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / �
     assert.strictEqual(p.data.loading, false, '不显示「加载中…」');
     assert.strictEqual(p.data.ready, false);
     assert.deepStrictEqual([p.data.m.bigA, p.data.m.bigB, p.data.m.bigLbl, p.data.m.a[0].name], [6, 3, '局分', '我']);
-    // 「这场的水平分」和亮点标签也先用本机战绩算好，云端读完不再插进一张卡片（不闪）
+    // 「这场的水平分」也先用本机战绩算好，云端读完不再插进一张卡片（不闪）
     assert.ok(p.data.why && !p.data.why.none, '水平分说明先显示');
     const why0 = JSON.stringify(p.data.why);
     assert.strictEqual(p.data.sheen, undefined, '记分牌已去掉高光扫过，不再有 sheen 字段');
@@ -178,7 +202,7 @@ test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / �
 function scorePage(peek, fresh) {
   const deps = {
     '../../utils/db': {
-      peekDrawDetail: () => peek, cachedMatches: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me',
+      peekDrawDetail: () => peek, cachedMatches: () => [], cachedMatchesOrNull: () => [], cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me',
       fetchDrawDetail: () => fresh.p, matchesShared: async () => [], myOpenid: async () => 'me',
     },
     '../../utils/member': { isAdminLocal: () => false },
@@ -249,6 +273,16 @@ test('成员管理：60 秒内读到过成员列表（活动详情 / 创建页�
   const w = load('pkg-manage/members/members.js', { showModal() {} }, { '../../utils/cloud': { peek: () => undefined, fresh: () => new Promise(() => {}) } });
   w.load();
   assert.strictEqual(w.data.loading, true);
+  // 显示着名单时刷新失败（审核、移除后重新读取时网络不好）：保留名单、只轻提示，不再整页退出（2026-12-07）
+  const toasts = [], modals = [];
+  const wxm = { showToast: (o) => toasts.push(o.title), showModal: (o) => modals.push(o.title), navigateBack() {} };
+  const x = load('pkg-manage/members/members.js', wxm, { '../../utils/cloud': { peek: () => old, fresh: async () => { throw new Error('网络异常'); } } });
+  await x.load();
+  assert.deepStrictEqual([x.data.activeList.length, toasts, modals], [1, ['网络异常'], []]);
+  // 从来没读到过（不是管理员、网络不通）：照旧提示打不开并返回
+  const y = load('pkg-manage/members/members.js', wxm, { '../../utils/cloud': { peek: () => undefined, fresh: async () => { throw new Error('只有管理员可以查看'); } } });
+  await y.load();
+  assert.deepStrictEqual(modals, ['无法打开']);
 });
 
 test('活动详情：管理员打开报名中的活动顺手预读成员列表（一次），「＋ 添加报名」直接用；读的时候按钮写「读取成员…」', async () => {
@@ -256,7 +290,7 @@ test('活动详情：管理员打开报名中的活动顺手预读成员列表�
   const db = {
     peekDrawDetail: () => null, cachedDrawSignups: () => null, playersShared: async () => [], profilesOf: () => ({}),
     cachedDraws: () => [], fetchDrawDetail: async () => ({ draw: signupDraw(), profile: null, signups: [] }),
-    matchesShared: async () => [], myOpenid: async () => 'me', fetchPlayersFull: async () => [], cachedMatches: () => [],
+    matchesShared: async () => [], myOpenid: async () => 'me', fetchPlayersFull: async () => [], cachedMatches: () => [], cachedMatchesOrNull: () => [],
   };
   const cloud = { cached: async (a) => { asked.push(a); return { active: [] }; } };
   const v = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {} }, { '../../utils/db': db, '../../utils/cloud': cloud, '../../utils/member': { isAdminLocal: () => true } });
@@ -323,7 +357,7 @@ function viewPage(dbOver, opt) {
   opt = opt || {};
   const calls = [];
   const db = Object.assign({
-    peekDrawDetail: () => null, cachedDrawSignups: () => null, cachedDraws: () => [], cachedMatches: () => [], cachedPlayersFull: () => [],
+    peekDrawDetail: () => null, cachedDrawSignups: () => null, cachedDraws: () => [], cachedMatches: () => [], cachedMatchesOrNull: () => [], cachedPlayersFull: () => [],
     cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', profilesOf: () => ({}),
     matchesShared: async () => [], playersShared: async () => [], myOpenid: async () => 'me',
   }, dbOver);
@@ -418,7 +452,7 @@ test('活动首页首帧不抖动：onLoad 用本机 cachedOpenid / cachedMySign
   ];
   const p = load('pages/draw/draw.js', {}, {
     '../../utils/db': {
-      cachedDraws: () => draws, cachedMatches: () => [],
+      cachedDraws: () => draws, cachedMatches: () => [], cachedMatchesOrNull: () => [],
       cachedOpenid: () => 'me', cachedMySignups: () => [{ drawId: 'd2' }],
     },
     '../../utils/member': { knownActive: () => true, isAdminLocal: () => true, isGuest: () => false },
@@ -448,6 +482,24 @@ test('报名名单不等全部战绩：drawDetail 先回来就先用本机的比
   for (let i = 0; i < 6; i++) await tick();
   assert.strictEqual(v.data.signups[0].played, '1 场');
   assert.strictEqual(v.calls.length, 0, '没有多调云函数');
+  // 本机没存过比赛（第一次打开）：名字下一行和等级先空着，不先写「还没有正式比赛」；全部战绩回来再填。
+  // 全部战绩读失败时有本机缓存就照缓存写，连缓存都没有就一直空着（不把打过比赛的人写成新人）
+  for (const [fail, cache, after] of [[false, null, false], [true, [], false], [true, null, true]]) {
+    const ms3 = later();
+    const u = viewPage({
+      cachedDraws: () => [], fetchDrawDetail: async () => ({ draw: signupDraw(), profile: { name: '小明' }, signups: su }),
+      matchesShared: () => ms3.p, cachedMatches: () => cache || [], cachedMatchesOrNull: () => cache,
+      cachedPlayersFull: () => [{ name: '小明', uid: 'me', self: true, shown: true }],
+    });
+    u.onLoad({ id: 'd1' });
+    for (let i = 0; i < 4; i++) await tick();
+    const row = () => u.data.signups[0];
+    assert.deepStrictEqual([row().meta, row().lvNum, row().statsWait], cache ? ['', '暂无', false] : ['', '', true], '战绩还在读');
+    if (fail) ms3.bad(new Error('网络异常')); else ms3.ok([rec]);
+    for (let i = 0; i < 6; i++) await tick();
+    assert.strictEqual(row().statsWait, after, `战绩读${fail ? '失败' : '完'}、本机${cache ? '有' : '没有'}缓存`);
+    if (!fail) assert.match(row().meta, / · 1 胜 0 负$/);
+  }
   // 已生成对阵的活动：退赛申请随 drawDetail 回来，战绩还在读时就和 ready 一起出来；积分结算等战绩回来再查（只查一次）
   const ms2 = later();
   const w = viewPage({
@@ -522,7 +574,7 @@ function matchPage(rec, opts) {
   const p = load('pkg-manage/match/match.js', { navigateTo() {} }, {
     '../../utils/cloud': { call: (a, d) => { calls.push(a); return st.p; } },
     '../../utils/db': {
-      cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], cachedMatches: () => [rec], cachedOpenid: () => opts.me || 'me',
+      cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], cachedMatches: () => [rec], cachedMatchesOrNull: () => [rec], cachedOpenid: () => opts.me || 'me',
       myOpenid: async () => opts.me || 'me', matchesShared: async () => [rec],
       playersShared: async () => { used.push('playersShared'); return []; }, fetchPlayersFull: async () => { used.push('fetchPlayersFull'); return []; },
       fetchMatchState: (id) => { calls.push('fetchMatchState:' + id); return st.p; },
@@ -541,7 +593,6 @@ test('比赛详情：普通日常比赛第一帧就按本机身份画出「比�
     a.p.onLoad({ id: 'm1' });
     const pre = a.p.data.preset;
     assert.strictEqual(a.p.data.ready, false);
-    assert.strictEqual(a.p.data.previewSocial, true);
     assert.deepStrictEqual([pre.preview, pre.matchId, pre.daily, pre.finished, pre.confirmed, pre.mySide], [true, 'm1', true, true, false, 'a']);
     assert.deepStrictEqual([pre.canEdit, pre.canAdminFix, pre.canAdminRevoke, pre.canRequestChange, !pre.reason], [true, true, true, false, true]);
     assert.strictEqual(a.p.data.revocable, true, '参加者可以撤销');
@@ -552,7 +603,6 @@ test('比赛详情：普通日常比赛第一帧就按本机身份画出「比�
     assert.strictEqual(a.p.data.ready, true, '云端回来马上换（记分牌不做动画了，不用等，2026-12-06）');
     assert.strictEqual(a.p.data.preset.preview, undefined, '换成云端的正式状态');
     assert.deepStrictEqual([a.p.data.preset.canAdminFix, !!a.p.data.preset.canAdminRevoke], [false, false]);
-    assert.strictEqual(a.p.data.previewSocial, true, '先画过预览的保持不变');
     assert.deepStrictEqual(a.used, ['playersShared'], '球员用共享版（不复制）');
     // 云端读完只传变了的字段：记分牌和本机缓存画的一样就不再整块传（2026-12-05 安卓上「胜」弹出会被拖住）
     const m0 = a.p.data.m;
@@ -576,12 +626,39 @@ test('比赛详情：活动比赛、待确认、弃权 / 退赛、管理员更�
     const a = matchPage(dailyRec(x), { admin: true });
     a.p.onLoad({ id: 'm1' });
     assert.ok(a.p.data.m, '记分牌照样先画');
-    assert.deepStrictEqual([a.p.data.preset, a.p.data.previewSocial], [null, false], JSON.stringify(x));
+    assert.strictEqual(a.p.data.preset, null, JSON.stringify(x));
   });
   const xml = read('pkg-manage/match/match.wxml');
   const expr = xml.match(/<view wx:if="\{\{([^"]+)\}\}"><match-social /)[1];
   const show = new Function('ready', 'preset', 'return !!(' + expr + ')');
   assert.deepStrictEqual([show(false, null), show(true, null), show(false, { preview: true })], [false, true, true]);
+});
+
+test('比赛详情：画过记分牌后刷新失败（网络不好）保留画面、只轻提示；比赛已被撤销才整页显示读取失败', async () => {
+  const rec = dailyRec(), toasts = [];
+  let state = null;
+  const mk = () => load('pkg-manage/match/match.js', { navigateTo() {}, showToast: (o) => toasts.push(o.title) }, {
+    '../../utils/cloud': { call: async () => { throw new Error('网络异常'); } },
+    '../../utils/db': {
+      cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], cachedMatches: () => [rec], cachedMatchesOrNull: () => [rec], cachedOpenid: () => 'me',
+      myOpenid: async () => 'me', matchesShared: async () => [rec], playersShared: async () => [],
+      fetchMatchState: () => state(), getMatch: async () => { throw new Error('网络异常'); }, getVerified: async () => null,
+    },
+    '../../utils/member': { knownActive: () => true, isAdminLocal: () => false },
+  });
+  state = () => Promise.reject(new Error('网络异常')); // matchState 和分开读都失败
+  const p = mk();
+  p.onLoad({ id: 'm1' });
+  const m0 = p.data.m;
+  assert.ok(m0, '本机预览先画了记分牌');
+  for (let i = 0; i < 10; i++) await tick();
+  assert.deepStrictEqual([p.data.m, p.data.error, toasts], [m0, '', ['网络异常，显示的是之前读到的比分']], '保留画面，只轻提示');
+  state = () => Promise.resolve(cloudState({ match: null, status: '' })); // 云端：这一场已经没有了
+  const q = mk();
+  q.onLoad({ id: 'm1' });
+  for (let i = 0; i < 10; i++) await tick();
+  assert.strictEqual(q.data.m, null);
+  assert.match(q.data.error, /比赛记录不存在/);
 });
 
 test('比赛详情：从改分页回来连读两次，先发的后回来不覆盖', async () => {
@@ -591,7 +668,7 @@ test('比赛详情：从改分页回来连读两次，先发的后回来不覆�
   const p = load('pkg-manage/match/match.js', { navigateTo() {} }, {
     '../../utils/cloud': { call: () => new Promise(() => {}) },
     '../../utils/db': {
-      cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], cachedMatches: () => [rec], cachedOpenid: () => 'me',
+      cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], cachedMatches: () => [rec], cachedMatchesOrNull: () => [rec], cachedOpenid: () => 'me',
       myOpenid: async () => 'me', matchesShared: async () => [rec], playersShared: async () => [], fetchMatchState: () => queue.shift(),
     },
     '../../utils/member': { knownActive: () => true, isAdminLocal: () => false },
@@ -712,7 +789,7 @@ function addPage(over) {
 test('记一场：打开第一帧就按本机资料把自己填进 A 方、光标落到对手；云端读完用共享球员，不冲掉已经选好的对手', async () => {
   const { p, shared } = addPage();
   p.onLoad({});
-  assert.deepStrictEqual([p.slots.a[0], p.data.me, p.data.noProfile, p.active], ['我', '我', false, 'b0']);
+  assert.deepStrictEqual([p.slots.a[0], p.data.noProfile, p.active], ['我', false, 'b0']);
   assert.strictEqual(p.data.slotsA[0].name, '我');
   assert.ok(p.data.chips.every((c) => c.name !== '我'), '自己不在可选名单里');
   p.pick('阿杰');
@@ -840,7 +917,7 @@ test('编辑球拍 / 记穿线维护：只用 60 秒内存里刚读过的列表�
   const wx = { hideShareMenu() {}, setNavigationBarTitle() {}, showToast() {} };
   const e = load('pkg-tools/racket-edit/racket-edit.js', wx, { '../../utils/rackets': api(peekOnly) });
   e.onLoad({ id: 'r1' });
-  assert.deepStrictEqual([e.data.ready, e.data.title, loads], [true, '1 号拍', 0], '编辑球拍：直接填好');
+  assert.deepStrictEqual([e.data.ready, !!e.data.look, loads], [true, true, 0], '编辑球拍：直接填好（示意图按这支拍画）');
   const l = load('pkg-tools/racket-log/racket-log.js', wx, { '../../utils/rackets': api(peekOnly) });
   l.onLoad({ id: 'l1' });
   assert.deepStrictEqual([l.data.ready, l.data.kind, l.data.mitem, loads], [true, 'maint', '换手胶', 0], '编辑维护记录：直接填好');
@@ -916,7 +993,7 @@ function drawNewPage(pre) {
   const p = load('pkg-manage/draw-new/draw-new.js', { getStorageSync: () => ({}), setNavigationBarTitle() {}, showToast() {}, pageScrollTo() {}, vibrateShort() {} }, {
     '../../utils/member': { status: () => new Promise(() => {}), knownActive: () => true, isAdminLocal: () => true },
     '../../utils/db': {
-      peekDrawDetail: () => pre, cachedPlayersFull: () => players, cachedMatches: () => [],
+      peekDrawDetail: () => pre, cachedPlayersFull: () => players, cachedMatches: () => [], cachedMatchesOrNull: () => [],
       getDraw: () => got.p, fetchSignups: () => sg.p,
       playersShared: async () => { calls.push('playersShared'); return players; }, matchesShared: async () => { calls.push('matchesShared'); return []; },
       fetchPlayersFull: async () => { calls.push('fetchPlayersFull'); return players; }, fetchMatches: async () => { calls.push('fetchMatches'); return []; },

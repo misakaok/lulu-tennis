@@ -78,7 +78,7 @@ test('名次口径：球员卡、报名名单、战绩页卡片都和排行榜�
     let def;
     vm.runInNewContext(read('pages/rank/rank.js'), {
       require: (id) => (id === '../../utils/db'
-        ? { cachedMatches: () => ms, cachedPlayersFull: () => pr, cachedProfile: () => null, profilesOf: () => profiles }
+        ? { cachedMatches: () => ms, cachedMatchesOrNull: () => ms, cachedPlayersFull: () => pr, cachedProfile: () => null, profilesOf: () => profiles }
         : createRequire(filename)(id)),
       wx: { getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; }, hideShareMenu() {} }, Page: (d) => { def = d; }, console, Date,
     });
@@ -103,7 +103,7 @@ test('名次口径：球员卡、报名名单、战绩页卡片都和排行榜�
     let def;
     vm.runInNewContext(read('pages/draw-view/draw-view.js'), {
       require: (id) => (id === '../../utils/db'
-        ? { fetchSignups: async () => [], mySignup: async () => null, playersShared: async () => { throw new Error('网络异常'); }, cachedPlayersFull: () => JSON.parse(JSON.stringify(players)), cachedMatches: () => ms, profilesOf: () => ({}), cachedProfiles: () => ({}) }
+        ? { fetchSignups: async () => [], mySignup: async () => null, playersShared: async () => { throw new Error('网络异常'); }, cachedPlayersFull: () => JSON.parse(JSON.stringify(players)), cachedMatches: () => ms, cachedMatchesOrNull: () => ms, profilesOf: () => ({}), cachedProfiles: () => ({}) }
         : createRequire(filename)(id)),
       wx: {}, Page: (d) => { def = d; }, console, Date, setTimeout, clearTimeout,
     });
@@ -116,6 +116,19 @@ test('名次口径：球员卡、报名名单、战绩页卡片都和排行榜�
   const rk = {};
   su.forEach((g) => g.members.forEach((p) => { rk[p.uid] = p.rank; }));
   assert.deepStrictEqual(rk, { cat: '第 ' + board.cat.slice(1) + ' 名', bob: '未公开' });
+  // 名字下一行不写「排名」「战绩」标签，没同意公开的写「排名未公开」
+  const meta = {};
+  su.forEach((g) => g.members.forEach((p) => { meta[p.uid] = p.meta; }));
+  assert.match(meta.cat, /^第 \d+ 名 · \d+ 胜 \d+ 负$/);
+  assert.match(meta.bob, /^排名未公开 · \d+ 胜 \d+ 负$/);
+  assert.match(read('pages/draw-view/draw-view.wxml'), /\{\{p\.meta \|\| \(p\.statsWait \? '' : '还没有正式比赛'\)\}\}/, '没打过正式比赛的写一句说明，不写两个「暂无」；比赛还没读到时先空着');
+  // 比赛还没读到（第一次打开、本机没缓存）：战绩和等级先空着，不先写「还没有正式比赛」、不先显示自评等级
+  dv.matchesKnown = false;
+  await dv.loadSignups({ _id: 'x', status: 'signup', mode: 'bracket', size: 8 }, [], [
+    { _id: 's1', drawId: 'x', name: 'Cat', _openid: 'cat', createdAt: 1 },
+  ], { players });
+  assert.deepStrictEqual(su.map((g) => [g.members[0].meta, g.members[0].lvNum, g.members[0].lvNote, g.members[0].statsWait]), [['', '', '', true]]);
+  dv.matchesKnown = true;
   const idx = (() => {
     const filename = path.resolve(__dirname, '../pages/index/index.js');
     let def;
@@ -143,6 +156,10 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
   assert.ok(card.indexOf('比赛等级') < card.indexOf('自评等级'));
   const stats = card.slice(card.indexOf('pc-stats'));
   assert.deepStrictEqual([...stats.matchAll(/<text class="l cap on-dark">([^<]+)<\/text>/g)].map((x) => x[1]), ['排名', '场数', '胜率']);
+  assert.match(card, /<view wx:if="\{\{!statsKnown \|\| view\.stats\.matches !== '暂无'\}\}" class="pc-stats">/, '确认没打过正式比赛才不画数据框（不显示三格「暂无」）；数据还没读到时照样画框');
+  assert.match(card, /\{\{statsKnown \? view\.stats\.rank : ''\}\}/, '数据还没读到时格子空着，不写「暂无」');
+  assert.match(card, /view\.profile && statsKnown && view\.stats\.matches === '暂无' \? 'pcard-new'/, '新人卡的底部留白也要等数据读到');
+  assert.ok(!/还没有正式比赛</.test(card), '卡上不再重复写「还没有正式比赛」');
   const fixed = xml.replace('<image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />', '').split('<image class="bd-img" src="/images/badges/{{item.id}}.png" mode="aspectFit" />').join('');
   assert.ok(!/<image /.test(fixed), '照片只走 pl-av；<image> 只有卡片背景和徽章图标（包里的静态配图）');
   assert.ok(!/stats4/.test(xml), '原来卡片下面单独的数据行已并进球员卡');
@@ -215,7 +232,7 @@ test('按水平只看水平高低（2026-11-25 用户选的）：定级中的也
     let def;
     vm.runInNewContext(read('pages/rank/rank.js'), {
       require: (id) => (id === '../../utils/db'
-        ? { cachedMatches: () => mt, cachedPlayersFull: () => ps, cachedProfile: () => ({ _openid: 'eth' }), profilesOf: () => pf }
+        ? { cachedMatches: () => mt, cachedMatchesOrNull: () => mt, cachedPlayersFull: () => ps, cachedProfile: () => ({ _openid: 'eth' }), profilesOf: () => pf }
         : createRequire(filename)(id)),
       wx: { getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; }, hideShareMenu() {} }, Page: (d) => { def = d; }, console, Date,
     });
@@ -315,12 +332,12 @@ test('「我的」生涯成就空卡：本机有比赛缓存时马上显示（ca
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (id === '../../utils/db' ? db : createRequire(file)(id)), Component: (d) => { def = d; }, console, wx: {} });
     const c = Object.assign({}, def.methods, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { uid: 'u1', mine: true }), setData(o) { Object.assign(this.data, o); } });
     const p = c.load();
-    const before = { cached: c.data.cached, loaded: c.data.loaded };
+    const before = { cached: c.data.cached, loaded: c.data.loaded, statsKnown: c.data.statsKnown };
     release(); await p;
-    return [before, c.data.loaded];
+    return [before, c.data.loaded, c.data.statsKnown];
   };
-  assert.deepStrictEqual(await run([]), [{ cached: true, loaded: false }, true], '有缓存（没有比赛）：云端还没回来就显示');
-  assert.deepStrictEqual(await run(null), [{ cached: false, loaded: false }, true], '没有缓存：等云端');
+  assert.deepStrictEqual(await run([]), [{ cached: true, loaded: false, statsKnown: true }, true, true], '有缓存（没有比赛）：云端还没回来就显示，可以断定没打过比赛');
+  assert.deepStrictEqual(await run(null), [{ cached: false, loaded: false, statsKnown: false }, true, true], '没有缓存：等云端，读完才断定（之前数据框照画、格子空着）');
 });
 
 test('比赛详情页：点双方头像或名字进入球员主页（点自己跳「我的」，没绑定账号轻提示）', () => {
@@ -366,7 +383,57 @@ test('年度打球黄绿热力格（PV.heatmapView）：按当年每天场数着
   const xml = read('components/player-home/player-home.wxml');
   const rpt = read('pkg-tools/report/report.wxml');
   assert.ok(/球风数据/.test(xml) && !/球风与年度数据/.test(xml) && /bindtap="openReport"/.test(xml) && /如果和 TA 打一场/.test(xml));
-  assert.ok(/打球热力图/.test(rpt) && /bindtap="hmTap"/.test(rpt) && /五维球风/.test(rpt));
+  assert.ok(/打球热力图/.test(rpt) && /bindtouchend="hmEnd"/.test(rpt) && !/<scroll-view[^>]*>\s*(<!--[^>]*-->\s*)?<canvas/.test(rpt) && /五维球风/.test(rpt));
+});
+
+test('球风数据页热力图画在一块和卡片一样宽的画布上：371 格不传给界面，只画看得到的列；左右拖动重画，点哪一格按位置算出是哪天', () => {
+  const y = new Date().getFullYear();
+  const raw = [m('c1', ['Ann'], ['Cat'], ['ann'], ['cat'], 'a', `${y}-01-05`), m('c2', ['Ann'], ['Cat'], ['ann'], ['cat'], 'b', `${y}-01-05`)];
+  const ms = ID.normalizeMatches(raw, players);
+  const prof = { ann: { _openid: 'ann', name: 'Ann', shown: true } };
+  let fills = 0, cells = 0, texts = [];
+  const ctx = { scale() {}, clearRect() { fills = 0; cells = 0; texts = []; }, beginPath() {}, moveTo() {}, arcTo() {}, closePath() { cells++; }, fill() { fills++; }, fillText(t) { texts.push(t); } };
+  const node = { width: 0, height: 0, getContext: () => ctx };
+  const W = 303, H = 89; // 卡片里剩下的宽度 606rpx（1rpx = 0.5px）
+  const query = () => { const q = { in: () => q, select: () => q, fields: () => q, exec: (cb) => cb([{ node, width: W, height: H }]) }; return q; };
+  let def;
+  const file = path.resolve(__dirname, '../pkg-tools/report/report.js');
+  vm.runInNewContext(read('pkg-tools/report/report.js'), {
+    require: (id) => (id === '../../utils/db' ? { cachedOpenid: () => 'ann', cachedProfiles: () => prof, cachedPlayersFull: () => players, cachedMatches: () => ms, cachedMatchesOrNull: () => ms, profilesOf: () => prof } : createRequire(file)(id)),
+    Page: (d) => { def = d; }, console, setTimeout, clearTimeout,
+    wx: { hideShareMenu() {}, getWindowInfo: () => ({ windowWidth: 375, pixelRatio: 2 }), createSelectorQuery: query },
+  });
+  const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); }, load() {} });
+  p.onLoad({ uid: 'ann' });
+  assert.ok(!('weeks' in p.data.view.heatmap) && !JSON.stringify(p.data).includes('"cells"'), '格子不传给界面');
+  const u = 0.5, colW = 22 * u, maxOff = (p.hmWeeks.length * 22 - 4) * u - W;
+  assert.strictEqual(p.hmOff, Math.min(p.hmFocus * colW, maxOff), '打开时滚到最近几个月');
+  assert.ok(cells > 0 && cells <= 29 * 7, '只画看得到的列（一屏大约 28 列）');
+  assert.ok(fills <= 6, '同一种颜色的格子一次填完（拖动时每帧只填几次）');
+  // 拖到最左：1 月出来；拖过头停在边上
+  p.hmStart({ touches: [{ x: 100, y: 40 }] });
+  p.hmMove({ touches: [{ x: 100 + 5000, y: 42 }] });
+  p.hmEnd({ changedTouches: [{ x: 5100, y: 42 }] });
+  assert.deepStrictEqual([p.hmOff, texts[0], p.data.hmPick], [0, '1月', ''], '拖动不算点格子');
+  // 上下滑：交给页面滚动，热力图不动
+  p.hmStart({ touches: [{ x: 100, y: 40 }] });
+  p.hmMove({ touches: [{ x: 90, y: 140 }] });
+  p.hmEnd({ changedTouches: [{ x: 90, y: 140 }] });
+  assert.strictEqual(p.hmOff, 0);
+  // 点 1 月 5 日那一格
+  let wi = -1, d = -1;
+  p.hmWeeks.forEach((w, i) => w.cells.forEach((c, k) => { if (c.d === `${y}-01-05`) { wi = i; d = k; } }));
+  const at = { x: (wi * 22 + 9) * u, y: (24 + 4 + d * 22 + 9) * u };
+  p.hmStart({ touches: [at] }); p.hmEnd({ changedTouches: [at] });
+  assert.strictEqual(p.data.hmPick, '1月5日 · 打了 2 场');
+  p.hmStart({ touches: [{ x: 4, y: 4 }] }); p.hmEnd({ changedTouches: [{ x: 4, y: 4 }] }); // 点到月份那一行：不处理
+  assert.strictEqual(p.data.hmPick, '1月5日 · 打了 2 场');
+  // 点在格子之间的缝里：算离得最近的那格（缝的上半 / 左半算上一格），不跳到下一格
+  const pick = (cx, cy) => { p.data.hmPick = ''; const t = { x: cx * u, y: cy * u }; p.hmStart({ touches: [t] }); p.hmEnd({ changedTouches: [t] }); return p.data.hmPick; };
+  const top = 24 + 4 + d * 22, left = wi * 22;
+  assert.deepStrictEqual([pick(left + 9, top + 19), pick(left + 19, top + 9), pick(left + 1, top + 1)], Array(3).fill('1月5日 · 打了 2 场'));
+  assert.ok(/ctx\.font = `\$\{22 \* u\}px/.test(read('pkg-tools/report/report.js')), '月份字 22rpx（字号不小于 22rpx）');
+  assert.ok(!/\.hm-(dl|lt) \{[^}]*font-size: (1\d|2[01])rpx/.test(read('pkg-tools/report/report.wxss')), '星期、图例字也不小于 22rpx');
 });
 
 test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）先出小点、0.6 秒后再加载其余人，切筛选重置回 10 人', async () => {
@@ -385,11 +452,15 @@ test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）
   let def;
   vm.runInNewContext(read('pages/rank/rank.js'), {
     require: (id) => (id === '../../utils/db'
-      ? { cachedMatches: () => ms, cachedPlayersFull: () => ps, cachedProfile: () => null, profilesOf: () => pfs }
+      ? { cachedMatches: () => ms, cachedMatchesOrNull: () => ms, cachedPlayersFull: () => ps, cachedProfile: () => null, profilesOf: () => pfs }
       : createRequire(filename)(id)),
     wx: { hideShareMenu() {}, vibrateShort() {} }, Page: (d) => { def = d; }, console, Date, setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout,
   });
-  const page = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(p) { Object.assign(this.data, p); } });
+  const sent = [];
+  const page = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(p) { // 和真机一样认 ranked[10] 这种路径
+    sent.push(Object.keys(p));
+    Object.keys(p).forEach((k) => { const a = /^(\w+)\[(\d+)\]$/.exec(k); if (a) this.data[a[1]][Number(a[2])] = p[k]; else this.data[k] = p[k]; });
+  } });
   page.onLoad();
   assert.deepStrictEqual([page.data.ranked.length, page.data.more, page.data.totalCount], [10, true, 15], '默认显示前 10 人');
   page.onReachBottom();
@@ -399,6 +470,8 @@ test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）
   assert.strictEqual(page.data.ranked.length, 10, '不到 0.6 秒还没出来');
   await clock.wait(1);
   assert.deepStrictEqual([page.data.ranked.length, page.data.more, page.data.moreLoading], [15, false, false], '0.6 秒后加载其余 5 人');
+  assert.deepStrictEqual(sent[sent.length - 1].filter((k) => /^ranked/.test(k)), ['ranked[10]', 'ranked[11]', 'ranked[12]', 'ranked[13]', 'ranked[14]'], '只传新加的 5 人，已显示的 10 人不重传');
+  assert.strictEqual(page.data.ranked[10].key, page.list[10].key);
   page.setSort({ currentTarget: { dataset: { v: 'win' } } });
   assert.deepStrictEqual([page.data.ranked.length, page.data.more], [10, true], '切换排序重置回前 10 人');
   page.onReachBottom();
@@ -435,7 +508,7 @@ test('活动详情的性别角标（场次列表、积分榜 / 对阵表）：�
   };
   let stored = []; // 本机球员缓存（超过 24 小时没校验成员资格时 cachedPlayersFull 读出来是空的）
   const fakeDb = {
-    peekDrawDetail: () => null, cachedDrawSignups: () => null, cachedDraws: () => [], cachedMatches: () => [], cachedProfile: () => ({ name: '小明' }),
+    peekDrawDetail: () => null, cachedDrawSignups: () => null, cachedDraws: () => [], cachedMatches: () => [], cachedMatchesOrNull: () => [], cachedProfile: () => ({ name: '小明' }),
     cachedOpenid: () => 'me', cachedPlayersFull: () => stored, playersShared: async () => cloudPlayers, fetchPlayersFull: async () => cloudPlayers, profilesOf: () => ({}),
     fetchDrawDetail: async () => ({ draw: JSON.parse(JSON.stringify(draw)), profile: { name: '小明' }, signups: [] }), matchesShared: async () => [], myOpenid: async () => 'me',
   };
@@ -510,7 +583,7 @@ test('新用户（还没设资料、还没比赛）：「我的」页照样显�
     let def;
     const file = path.resolve(__dirname, '../pkg-tools/report/report.js');
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-      require: (id) => (id === '../../utils/db' ? { cachedOpenid: () => myId, cachedProfiles: () => prof, cachedPlayersFull: () => [], cachedMatches: () => [], profilesOf: () => prof } : createRequire(file)(id)),
+      require: (id) => (id === '../../utils/db' ? { cachedOpenid: () => myId, cachedProfiles: () => prof, cachedPlayersFull: () => [], cachedMatches: () => [], cachedMatchesOrNull: () => [], profilesOf: () => prof } : createRequire(file)(id)),
       Page: (d) => { def = d; }, console, wx: { hideShareMenu() {}, setNavigationBarTitle() {} },
     });
     const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); }, load() {} });
@@ -538,5 +611,5 @@ test('头像首字居中：所有 <pl-av> 用的样式类都带居中（2026-12-
     });
   });
   assert.deepStrictEqual(bad, []);
-  assert.ok(/const title = '球风数据';/.test(read('pkg-tools/report/report.js')));
+  assert.ok(/"navigationBarTitleText": "球风数据"/.test(read('pkg-tools/report/report.json')) && !/setNavigationBarTitle/.test(read('pkg-tools/report/report.js')), '标题由页面配置写死，页面里不再按名字改');
 });

@@ -35,7 +35,7 @@
       <view wx:if="{{open === item.key}}" class="cup-src">
         <view wx:for="{{item.sources}}" wx:key="i" wx:for-item="s" class="cup-s" hover-class="tap-row-on" data-id="{{s.stopId}}" bindtap="goStop">
           <text class="cup-s-d">{{s.date}} {{s.kind}}</text><text class="cup-s-t">{{s.tier}}</text><text wx:if="{{s.partner}}" class="cup-s-d">和 {{s.partner}}</text>
-          <text class="cup-s-p">{{s.points}}{{s.bonusText ? '（' + s.bonusText + '）' : ''}} = {{s.total}}</text>
+          <text class="cup-s-p"><block wx:if="{{s.points}}">{{s.points}}{{s.bonusText ? '（' + s.bonusText + '）' : ''}} = </block>{{s.total}}</text>
         </view>
       </view>
     </view>
@@ -52,7 +52,7 @@
       <view wx:if="{{openStop === item.id}}" class="cup-st-b">
         <view wx:for="{{item.lines}}" wx:key="i" wx:for-item="l" class="cup-l">
           <text class="cup-l-t">{{l.tier}}</text><text class="cup-l-n">{{l.names}}</text>
-          <text class="cup-l-p">{{l.points}} = {{l.total}}</text>
+          <text class="cup-l-p"><block wx:if="{{l.points}}">{{l.points}} = </block>{{l.total}}</text>
         </view>
         <view wx:if="{{admin}}" class="cup-fix"><view class="btn-line mini" hover-class="tap-on" data-id="{{item.id}}" bindtap="fixStop">更正这一站</view></view>
       </view>

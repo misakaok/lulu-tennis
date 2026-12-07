@@ -287,6 +287,31 @@ test('Gemini 代码审查后补的：比赛「新 / 比分有改动」看最后�
   done();
 });
 
+test('比赛：所在活动删除后又撤回，这些比赛不当成新录的；战绩里暂时没有的比赛留最近消失的 MAX_GONE 场', () => {
+  const { A, store, badges } = fresh();
+  const m = (id, o) => Object.assign({ _id: id, drawId: 'd1', aIds: ['me'], bIds: ['u2'], sets: [{ a: 6, b: 3 }], winner: 'a', createdAt: 1 }, o);
+  const ev = [m('e1'), m('e2', { createdAt: 2 })], daily = m('dm', { drawId: undefined, recordedBy: 'u2', createdAt: 3 });
+  A.updateMatches(ev.concat(daily), 'me'); // 记底
+  A.updateMatches([daily], 'me'); // 活动删除：e1、e2 不再下发
+  assert.ok('e1' in store[A.KEY].matches && 'e2' in store[A.KEY].matches, '看过的记录留着');
+  A.updateMatches(ev.concat(daily), 'me'); // 撤回删除
+  assert.deepStrictEqual([A.matchTagOf('e1'), A.matchTagOf('e2')], ['', ''], '撤回后不标「新」');
+  assert.strictEqual(badges.dot, false);
+  // 消失期间被别人改了比分：照常提示
+  A.updateMatches([daily], 'me');
+  A.updateMatches([m('e1', { sets: [{ a: 6, b: 4 }], lastChange: { by: 'u2' } }), ev[1], daily], 'me');
+  assert.strictEqual(A.matchTagOf('e1'), '比分有改动');
+  // 一批一批消失：最多留最近消失的 MAX_GONE 场
+  const g = A.MAX_GONE, many = Array.from({ length: 3 * g }, (_, i) => m('x' + i, { createdAt: 10 + i }));
+  const { A: B, store: st2 } = fresh();
+  B.updateMatches(many, 'me');
+  B.updateMatches(many.slice(g), 'me');
+  B.updateMatches(many.slice(2 * g), 'me');
+  const seen = st2[B.KEY].matches;
+  assert.ok(many.slice(g, 2 * g).every((x) => x._id in seen), '刚消失的留着');
+  assert.ok(many.slice(0, g).every((x) => !(x._id in seen)), '最早消失的删掉');
+  done();
+});
 test('Gemini 代码审查后补的：列表里暂时没有的活动留最近消失的 MAX_GONE 个（活动再多也留着，删最早消失的）；详情页按这个活动的比赛、和云端同一候补口径记看过', () => {
   const { A, store } = fresh();
   const many = Array.from({ length: 400 }, (_, i) => drawn('d' + i));

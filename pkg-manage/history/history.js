@@ -1,10 +1,10 @@
-// 某位球员的全部正式战绩（和主页「近期比赛」同一份数据）：支持活动/日常、单双打、胜负、日期筛选与每页 5 场翻页
+// 某位球员的全部正式战绩（和主页「近期比赛」同一份数据）：支持活动/日常、单双打、胜负、日期筛选与每页 15 场翻页
 const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
-const PAGE = 5;
+const PAGE = 15; // 一屏放得下，少翻页；原来 5 场一页，场次少时下面空一大块（2026-12-07）
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const shortDate = (str) => {
@@ -15,7 +15,7 @@ const shortDate = (str) => {
 
 Page({
   data: {
-    uid: '', name: '', sum: null,
+    uid: '', sum: null,
     filter: 'all', typeFilter: 'all', resFilter: 'all',
     pickDate: '', pickShort: '', today: ymd(new Date()),
     hasFilter: false, fltWin: 0, fltLose: 0,
@@ -44,7 +44,6 @@ Page({
     if (v.profile) wx.setNavigationBarTitle({ title: v.profile.name + ' 的战绩' });
     this.rows = v.rows;
     setChanged(this, {
-      name: v.profile ? v.profile.name : '',
       // 顶部数字卡：场数、胜、负、胜率（和球员卡同一份统计）
       sum: v.profile ? { matches: v.stats.matches === PV.NONE ? '0' : v.stats.matches, win: v.stats.win, lose: v.stats.lose, rate: v.stats.rate === PV.NONE ? '—' : v.stats.rate } : null,
     });
@@ -98,11 +97,12 @@ Page({
     const page = Math.min(Math.max(1, this.page || 1), totalPages);
     this.page = page;
     const start = (page - 1) * PAGE;
+    const shown = PV.inlineTags(list.slice(start, start + PAGE)); // 亮点标签和对手同一行，最多 2 个
     const pageOpts = [];
     for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
     const hasFilter = filter !== 'all' || typeFilter !== 'all' || resFilter !== 'all' || !!pickDate;
     setChanged(this, {
-      shown: list.slice(start, start + PAGE), cols: PV.rowCols(list.slice(start, start + PAGE)),
+      shown, cols: PV.rowCols(shown),
       page, totalPages, totalCount, pageOpts, hasFilter, fltWin, fltLose,
     });
   },

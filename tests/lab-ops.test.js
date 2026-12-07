@@ -94,6 +94,12 @@ test('装备实验室：球拍/球线 × 战绩交叉分析（按拍对比、0~8
   assert.strictEqual(alu.broken, 1);
   assert.strictEqual(alu.played, 3);
   assert.match(alu.lifeText, /均打 10h/);
+  // 还没有带线龄的比赛：头卡不写引导说明；只穿过一次算不出寿命：不写（前面已有「穿线 1 次」）；没关联场次写「0 场」（2026-12-07）
+  const none = Lab.crossAnalyze(rackets, [logs.find((l) => l.kind === 'string')], [], 'me', '2026-11-26');
+  assert.strictEqual(none.decayNote, '');
+  assert.deepStrictEqual([none.stringRows[0].count, none.stringRows[0].lifeText], [1, '']);
+  const xml = require('fs').readFileSync(require('path').join(__dirname, '../pkg-tools/racket-lab/racket-lab.wxml'), 'utf8');
+  assert.ok(/wx:if="\{\{cross\.decayNote\}\}"/.test(xml) && xml.indexOf('无关联场次') < 0 && xml.indexOf("'0 场'") >= 0);
 });
 
 test('装备实验室：双拍参数配重对比器 & 穿线磅数经验参考（2026-12-05 核对：参考库只放空拍参数、挥重要实测，磅数不按拍面加减）', () => {
@@ -111,6 +117,10 @@ test('装备实验室：双拍参数配重对比器 & 穿线磅数经验参考�
   const swRow = noSw.rows.find((r) => r.k === '挥重');
   assert.deepStrictEqual([swRow.a, swRow.b, swRow.diff, swRow.winA], ['铅 +6.4', '—', '填实测挥重才能比', false]);
   assert.ok(noSw.tips.some((t) => /拍 B没有型号参考数据/.test(t)));
+  // 参数接近又没填挥重：不写「填上实测挥重能比得更准」（表里已有），没有提示时整块不显示（2026-12-07）
+  const same = Lab.compareRackets({ name: 'A', weight: 300, balance: 320, head: 100 }, { name: 'B', weight: 300, balance: 320, head: 100 });
+  assert.deepStrictEqual(same.tips, []);
+  assert.ok(/<view wx:if="\{\{cmp\.tips\.length\}\}" class="cmp-tips">/.test(require('fs').readFileSync(require('path').join(__dirname, '../pkg-tools/racket-lab/racket-lab.wxml'), 'utf8')));
   // 参考库：空拍参数、不带挥重；Burn 100 是 16×19；没列的系列用通用值
   assert.ok(Object.values(Lab.RACKET_SPECS).every((x) => x.ref && !('sw' in x)) && Lab.COMPARE_PRESETS.every((x) => !('sw' in x)));
   assert.strictEqual(Lab.RACKET_SPECS['wilson|Burn'].pattern, '16×19');

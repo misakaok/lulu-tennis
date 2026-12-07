@@ -16,6 +16,27 @@ function noProfileView(uid) {
   };
 }
 
+// 打球热力图画在一块和卡片一样宽的画布上（单位 rpx，和 report.wxss 的 .hm-cv、左边星期列对齐）：每列 22（格子 18 + 间距 4），顶上 24 写月份。
+//   不放进横向滚动区域（画布在里面有时裁不住，会盖住左边的星期、跑出卡片）：左右拖动时自己重画看得到的那一段
+const HM = { col: 22, cell: 18, top: 24, gap: 4, radius: 4 };
+const HM_COLORS = ['#EFEFF6', '#E9F5BE', '#C9E33A', '#A4C41B', '#587400']; // 同 .hm-lv0～4（图例照旧用这几个样式）
+const HM_FUTURE = '#F6F6FB'; // 今天以后的日子：浅底、半透明
+const HM_MONTH = '#70708C';
+function rpxUnit() { // 1rpx 是多少 px
+  try { const w = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowWidth; if (w > 0) return w / 750; } catch (e) {}
+  return 0.5;
+}
+// 往当前路径里加一个圆角格子（不填色：同一种颜色的格子攒成一条路径，一次填完，拖动时每帧只填几次）
+function addCell(ctx, x, y, s, r) {
+  if (typeof ctx.roundRect === 'function') { ctx.roundRect(x, y, s, s, r); return; }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + s, y, x + s, y + s, r);
+  ctx.arcTo(x + s, y + s, x, y + s, r);
+  ctx.arcTo(x, y + s, x, y, r);
+  ctx.arcTo(x, y, x + s, y, r);
+  ctx.closePath();
+}
+
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
@@ -76,24 +97,32 @@ Page({
       }
     }
     const hasClutchMetrics = !!(v.clutch && (v.clutch.tb.played || v.clutch.tight.played || v.clutch.comeback.played));
+    // 热力图的 371 格留在页面实例上画进画布，不传给界面；界面只拿几个数
+    const hm = v.heatmap;
+    const weeks = hm ? hm.weeks : null;
+    const heatmap = hm ? {
+      year: hm.year, total: hm.total, days: hm.days, bestMonth: hm.bestMonth, streakWeeks: hm.streakWeeks,
+    } : null;
     const view = {
       profile: v.profile,
       level: v.level,
       stats: v.stats,
       trend: v.trend,
       style: v.style,
-      heatmap: v.heatmap,
+      heatmap,
       clutch: v.clutch,
       relations: v.relations,
       partners: v.partners,
     };
-    // 标题只写「球风数据」：名字在下面的头卡里已经有了，「XX 的球风数据」在安卓上被右上角胶囊挤成「XX 的球…」（2026-12-05）
-    const title = '球风数据';
-    if (title !== this.lastTitle) { this.lastTitle = title; wx.setNavigationBarTitle({ title }); }
+    // 标题只写「球风数据」（report.json 写死，这里不改）：名字在下面的头卡里已经有了，「XX 的球风数据」在安卓上被右上角胶囊挤成「XX 的球…」（2026-12-05）
     // 云端返回与本机缓存完全一致时跳过第二次全量 setData，避免 371 格热力图与柱状图重复重绘
-    const sig = JSON.stringify([isSelf, annualShown, topAxisIdx, hasClutchMetrics, view]);
+    const sig = JSON.stringify([isSelf, annualShown, topAxisIdx, hasClutchMetrics, view, weeks]);
     if (sig === this.renderedSig) return;
     this.renderedSig = sig;
+    if (weeks && (!this.hmWeeks || weeks.length !== this.hmWeeks.length || hm.year !== this.hmYear)) this.hmOff = null; // 换了一年：重新滚到最近几个月
+    this.hmWeeks = weeks;
+    this.hmYear = hm ? hm.year : null;
+    this.hmFocus = hm ? hm.focus : 0;
     this.setData({
       loading: false,
       isSelf,
@@ -102,14 +131,99 @@ Page({
       hasClutchMetrics,
       view,
       hmPick: '',
-    });
+    }, () => this.drawHeatmap(0));
   },
 
-  hmTap(e) {
-    const { md, n, lv } = (e.target && e.target.dataset) || {}; // 外层统一接点击：点到月份字、格子间隙时没有 md，不处理
-    if (Number(lv) < 0 || !md) return;
-    const cnt = Number(n) || 0;
-    this.setData({ hmPick: cnt ? `${md} · 打了 ${cnt} 场` : `${md} · 无正式比赛` });
+  // 拿到画布：刚挂载时安卓上可能晚一帧才拿得到，短暂重试；拿到后按屏幕像素设好尺寸，之后拖动只重画
+  drawHeatmap(tries) {
+    clearTimeout(this.hmTimer);
+    const weeks = this.hmWeeks;
+    if (!weeks || this.unloaded || typeof wx.createSelectorQuery !== 'function') return;
+    wx.createSelectorQuery().in(this).select('#hm-cv').fields({ node: true, size: true }).exec((res) => {
+      if (weeks !== this.hmWeeks || this.unloaded) return; // 又有新数据：以新的为准
+      const r = res && res[0];
+      const node = r && r.node;
+      if (!node || !r.width) { if (tries < 3) this.hmTimer = setTimeout(() => this.drawHeatmap(tries + 1), 60); return; }
+      let dpr = 2;
+      try { dpr = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).pixelRatio || 2; } catch (e) {}
+      node.width = Math.round(r.width * dpr);
+      node.height = Math.round(r.height * dpr);
+      const ctx = node.getContext('2d');
+      ctx.scale(dpr, dpr);
+      this.hmCv = { node, ctx, w: r.width, h: r.height, u: rpxUnit() };
+      this.paintHeatmap();
+    });
+  },
+  // 最多能往左拖多少（px）：最后一列的右边贴着画布右边
+  hmMaxOff() {
+    const cv = this.hmCv, weeks = this.hmWeeks;
+    return cv && weeks ? Math.max(0, (weeks.length * HM.col - HM.gap) * cv.u - cv.w) : 0;
+  },
+  paintHeatmap() {
+    const cv = this.hmCv, weeks = this.hmWeeks;
+    if (!cv || !weeks) return;
+    const { ctx, w, h, u } = cv;
+    if (this.hmOff == null) this.hmOff = this.hmFocus * HM.col * u; // 打开时滚到最近几个月
+    this.hmOff = Math.min(Math.max(0, this.hmOff), this.hmMaxOff());
+    const off = this.hmOff, colW = HM.col * u;
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = `${22 * u}px sans-serif`; // 字号不小于 22rpx
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = HM_MONTH;
+    const groups = [[], [], [], [], [], []]; // 0～4 档 + 今天以后
+    weeks.forEach((wk, wi) => {
+      const x = wi * colW - off;
+      if (wk.m && x > -60 * u && x < w) ctx.fillText(wk.m, x, (HM.top / 2) * u);
+      if (x < -colW || x > w) return; // 看不到的列不画
+      wk.cells.forEach((c, d) => {
+        if (c.lv >= 0) groups[c.fut ? 5 : Math.min(c.lv, 4)].push(x, (HM.top + HM.gap + d * HM.col) * u); // 不在今年的日子空着
+      });
+    });
+    const s = HM.cell * u, r = HM.radius * u;
+    groups.forEach((g, k) => {
+      if (!g.length) return;
+      ctx.globalAlpha = k === 5 ? 0.55 : 1;
+      ctx.fillStyle = k === 5 ? HM_FUTURE : HM_COLORS[k];
+      ctx.beginPath();
+      for (let i = 0; i < g.length; i += 2) addCell(ctx, g[i], g[i + 1], s, r);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  },
+
+  // 左右拖：跟着手指走（不加惯性、不做动画）；先判断方向，上下滑照旧滚动页面
+  hmStart(e) {
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    this.hmDrag = { x: t.x, y: t.y, off: this.hmOff || 0, dir: '' };
+  },
+  hmMove(e) {
+    const g = this.hmDrag, t = e.touches && e.touches[0];
+    if (!g || !t || !this.hmCv) return;
+    const dx = t.x - g.x, dy = t.y - g.y;
+    if (!g.dir) { if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return; g.dir = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+    if (g.dir !== 'x') return;
+    this.hmOff = g.off - dx;
+    const node = this.hmCv.node;
+    if (typeof node.requestAnimationFrame !== 'function') { this.paintHeatmap(); return; }
+    if (this.hmFrame) return; // 一帧只画一次
+    this.hmFrame = true;
+    node.requestAnimationFrame(() => { this.hmFrame = false; this.paintHeatmap(); });
+  },
+  // 松手：没拖动就当点了一下，按位置算是哪一周、星期几（点在格子之间的缝里算离得最近的那格）
+  hmEnd(e) {
+    const g = this.hmDrag;
+    this.hmDrag = null;
+    if (!g || g.dir) return;
+    const t = (e.changedTouches && e.changedTouches[0]) || {};
+    const x = typeof t.x === 'number' ? t.x : g.x, y = typeof t.y === 'number' ? t.y : g.y;
+    const cv = this.hmCv, weeks = this.hmWeeks;
+    if (!cv || !weeks) return;
+    const half = HM.cell / 2;
+    const wi = Math.round(((x + (this.hmOff || 0)) / cv.u - half) / HM.col), d = Math.round((y / cv.u - HM.top - HM.gap - half) / HM.col);
+    const c = weeks[wi] && weeks[wi].cells[d];
+    if (!c || c.lv < 0) return; // 点到月份字、空白处不处理
+    this.setData({ hmPick: c.n ? `${c.md} · 打了 ${c.n} 场` : `${c.md} · 无正式比赛` });
   },
 
   openPlayer(e) {
@@ -121,7 +235,7 @@ Page({
   },
 
   /* ---------- 纯本机 Canvas 生成年度战报长图并保存到相册 ---------- */
-  onUnload() { this.unloaded = true; this.stopPosterTimer(); },
+  onUnload() { this.unloaded = true; this.stopPosterTimer(); clearTimeout(this.hmTimer); },
   stopPosterTimer() { if (this.posterTimer) { clearTimeout(this.posterTimer); this.posterTimer = null; } },
 
   // 战报图会存进相册、转发出去：只画通过检测、正在公开的照片，检测中的新照片（P.ownSrc）不画。
