@@ -268,7 +268,6 @@ T.push({ name: '复制到剪贴板的入口都登记过：带球友名字的（�
   // 新增复制入口时先确认会不会把球友名字带出小程序（见 CLAUDE.md「存图和复制文字」）
   const ALLOW = {
     'pages/gate/gate.js': '本人的用户 ID',
-    'pkg-tools/aa/aa.js': 'AA 账单（活动名、日期、金额，没有名字）',
     'pkg-tools/mixer/mixer.js': '排班表、冲场对阵和战报（经 outNameOf 换名）',
     'pkg-manage/members/members.js': '管理员：运营统计导出（真名，2026-11-26 用户说先不动）、用户 ID、邀请码',
   };

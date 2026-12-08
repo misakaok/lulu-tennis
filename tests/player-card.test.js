@@ -51,11 +51,9 @@ test('球员卡：比赛等级和自评等级分开标注，没有比赛 / 没�
   assert.deepStrictEqual([eve.stats.win, eve.stats.lose], ['0', '0']);
 });
 
-test('不那么素：全部比赛顶部数字卡、录日常比赛顶部概要卡（日期、双方、规则）；这些页面不用 emoji', () => {
+test('不那么素：全部比赛顶部数字卡；这些页面不用 emoji', () => {
   const hist = read('pkg-manage/history/history.wxml');
   assert.ok(/class="hs"/.test(hist) && ['场数', '胜', '负', '胜率'].every((l) => hist.indexOf(`<text class="hs-l">${l}</text>`) >= 0));
-  const add = read('pkg-manage/add/add.wxml');
-  assert.ok(/<image class="hero-art" src="\/images\/art-ball\.png" mode="aspectFit" \/>/.test(add) && /待选对手/.test(add));
   // 界面上不用彩色 emoji（和 3D 配图风格不搭）：冠军用黄绿标签 / 奖杯插画，名次用金银铜奖牌图标（图片）；✓ ★ ✕ 这类单色符号可以
   const files = [];
   for (const dir of ['pages', 'pkg-tools', 'pkg-manage', 'components', 'pkg-manage/components']) {
@@ -192,7 +190,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   // 还没有正式比赛：「我的」照样摆出徽章（都没达成），默认只露前 8 个，告诉本人第一个怎么拿；别人的主页不显示
   assert.ok(/wx:if="\{\{mine && \(loaded \|\| cached\) && !view\.career\.has\}\}"/.test(xml) && /index < 8 \|\| allBadges/.test(xml));
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
-  // 「我的」入口格子（12-03 改版）：图标是 wxss 里的单色线条图（和「记一场」页的场边工具同一套），不用 emoji
+  // 「我的」入口格子（12-03 改版）：图标是 wxss 里的单色线条图（和活动录分页的场边记分入口同一套），不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
   ['style', 'cup', 'growth', 'members'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '"').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
   assert.ok(!/📈|👥|🏆/.test(me));

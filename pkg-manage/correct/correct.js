@@ -1,7 +1,7 @@
 // 修改比分：
-//   mode=edit    日常比赛：录入人或参赛者直接改，改完立即生效
-//   mode=request 比分已锁定（双方确认过 / 管理员更正过）：参赛者提交「申请修改比分」（新比分 + 原因），对方同意后才生效；活动可由发起人裁定
-//   mode=admin   管理员更正比分（日常比赛、活动比赛都可以，不用填原因，留档）：直接生效；活动比赛影响后续场次时先确认
+//   mode=request 活动比分已锁定（双方确认过 / 管理员更正过）：参赛者提交「申请修改比分」（新比分 + 原因），对方同意或发起人裁定后才生效
+//   mode=admin   管理员更正比分（活动比赛和以前的日常比赛都可以，不用填原因，留档）：直接生效；活动比赛影响后续场次时先确认
+//   （日常比赛录入已停用，2026-12-08 去掉了参加者直接改的 mode=edit）
 // 赛制自动沿用这一场（活动按阶段 / 轮次规则），处理前正式战绩、排名、晋级都不变。
 const db = require('../../utils/db');
 const nav = require('../../utils/nav');
@@ -14,9 +14,9 @@ Page({
 
   onLoad(o) {
     this.id = o.matchId;
-    const mode = o.mode === 'edit' || o.mode === 'admin' ? o.mode : 'request';
+    const mode = o.mode === 'admin' ? 'admin' : 'request';
     this.setData({ mode });
-    wx.setNavigationBarTitle({ title: mode === 'edit' ? '修改比分' : mode === 'admin' ? '更正比分' : '申请修改比分' });
+    wx.setNavigationBarTitle({ title: mode === 'admin' ? '更正比分' : '申请修改比分' });
     this.preview();
     this.load();
   },
@@ -86,8 +86,7 @@ Page({
     if (mode === 'request' && !reason) { wx.showToast({ title: '请选择修改原因', icon: 'none' }); return; }
     this.setData({ submitting: true });
     try {
-      if (mode === 'edit') await cloud.call('editMatchScore', { matchId: this.id, sets: this.res.sets });
-      else if (mode === 'admin') {
+      if (mode === 'admin') {
         const data = { matchId: this.id, sets: this.res.sets };
         const r = await cloud.call('adminFixScore', data);
         if (r.needConfirm) {
@@ -100,7 +99,7 @@ Page({
         }
       }
       else await cloud.call('requestScoreChange', { matchId: this.id, sets: this.res.sets, reason });
-      wx.showToast({ title: mode === 'edit' ? '已修改' : mode === 'admin' ? '已更正，新比分生效' : '已提交，等对方处理', icon: 'none' });
+      wx.showToast({ title: mode === 'admin' ? '已更正，新比分生效' : '已提交，等对方处理', icon: 'none' });
       this.leaving = true;
       setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 800);
     } catch (e) {

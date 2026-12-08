@@ -1,12 +1,11 @@
 // 场边记分：给 A、B 双方逐分记分，规则和完赛判断都在 utils/scorer.js（复用 utils/rules.js）。
 // 只存在本机（一个草稿：规则 + 得分顺序，不含球员姓名或身份），离开页面、关掉小程序后可以继续。
-// 完赛后由正式成员点「带入日常录分」，到原来的日常录分页（pages/add）选球员、核对后提交；
-// 这里不写正式战绩，正式提交成功后录分页才清掉这份草稿。没有实时同步、分享或上传。
+// 从活动详情「场边工具」进来自己记的一场（12-08 起入口在这里，战绩页不放按钮）：完赛后只在本机看结果和技术统计，不写正式战绩
+//   （2026-12-08 日常比赛录入停用，不再「带入日常录分」）。没有实时同步、分享或上传。
 // 活动场次：从活动录分页（pages/score）点「场边记分」进来（?go=1），规则是这一场的规则、不能改；完赛后「带入这一场录分」
 //   回到那一场的录分页预填局分，由本人核对后提交（录分页走原来的 recordEventMatch）。双方名字由录分页放在内存里（S.labelsOf）。
 const S = require('../utils/scorer');
 
-const SIDES = ['我在 A 方', '我在 B 方'];
 const RK_QUICK = [30, 60, 90, 120].map((m) => ({ m: String(m), t: m < 60 ? `${m} 分钟` : `${m / 60} 小时` }));
 const TAG_LIST = [
   { c: 'A', t: 'ACE' }, { c: 'D', t: '双误' }, { c: 'W', t: '制胜分' }, { c: 'U', t: '非受迫失误' },
@@ -84,6 +83,7 @@ Page({
   startNew() {
     if (this.data.authError) return;
     const go = () => {
+      try { wx.setStorageSync('last_rules', this.data.cfg); } catch (e) {} // 记住这次的规则，下次打开照这个预选（原来由「记一场」页记，2026-12-08 起场边记分自己记）
       this.state = S.start(this.data.cfg, Date.now(), null, this.data.setupServe);
       S.saveDraft(this.state);
       this.rkLogMap = this.rkLogMap || {};
@@ -94,7 +94,7 @@ Page({
     if (!old || !old.points) { go(); return; }
     wx.showModal({
       title: '开始新一场？',
-      content: '本机只保存一场记分，开始新一场会覆盖上一场' + (S.resultOf(old) ? '（已完赛、还没带入录分）' : '（还没打完）') + '。',
+      content: '本机只保存一场记分，开始新一场会覆盖上一场' + (S.resultOf(old) ? (old.ev ? '（已完赛、还没带入录分）' : '（已完赛）') : '（还没打完）') + '。',
       confirmText: '覆盖', confirmColor: '#b34d4d',
       success: (r) => { if (r.confirm) go(); },
     });
@@ -315,32 +315,10 @@ Page({
     }
   },
 
-  /* ---------- 带入日常录分 ---------- */
-  // 录分页里自己固定在 A 方：先问自己在哪一方，在 B 方就把比分对调。这里不写正式战绩
-  // 活动场次：A / B 就是对阵表里的两方，不用对调，回到这一场的录分页预填
+  /* ---------- 带入活动录分 ---------- */
+  // 活动场次：A / B 就是对阵表里的两方，不用对调，回到这一场的录分页预填。这里不写正式战绩
   handoff() {
-    if (!this.state || !S.resultOf(this.state) || this.data.authError) return;
-    if (this.state.ev) { this.toFixture(); return; }
-    const id = this.state.id;
-    wx.showActionSheet({
-      itemList: SIDES,
-      success: (r) => {
-        const side = r.tapIndex === 1 ? 'b' : 'a';
-        // 从「记一场」页进来的：退回去，由那一页 onShow 取走标记后预填（已经选好的球员照样保留）
-        const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
-        const prev = pages[pages.length - 2];
-        const open = () => wx.navigateTo({ url: `/pkg-manage/add/add?scorer=${id}&side=${side}` });
-        if (prev && prev.route === 'pkg-manage/add/add') {
-          S.setDailyPending(id, side);
-          // 没退回去（连点、页面栈变了）就清掉标记、照旧打开新的录分页，免得以后打开「记一场」被旧草稿预填
-          wx.navigateBack({ fail: () => { S.takeDailyPending(); open(); } });
-          return;
-        }
-        open();
-      },
-    });
-  },
-  toFixture() {
+    if (!this.state || !S.resultOf(this.state) || !this.state.ev || this.data.authError) return;
     const { drawId, key } = this.state.ev;
     const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
     const prev = pages[pages.length - 2];

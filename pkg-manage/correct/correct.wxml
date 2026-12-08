@@ -8,7 +8,7 @@
       <view class="c-rule">本场规则：{{ruleText}}</view>
     </view>
     <view class="card">
-      <view class="card-title">{{mode === 'edit' ? '修改后的比分' : '正确的比分'}}</view>
+      <view class="card-title">正确的比分</view>
       <score-sets set-games="{{setGames}}" no-ad="{{noAd}}" best-of="{{bestOf}}" mtb="{{mtb}}" mtb-to="{{mtbTo}}" a-label="{{aLabel}}" b-label="{{bLabel}}" init="{{init}}" bind:change="onSets" />
       <view class="result {{check.ok ? 'ok' : ''}}">{{check.msg}}</view>
     </view>
@@ -18,7 +18,7 @@
         <view wx:for="{{reasons}}" wx:key="*this" class="c-reason {{reason === item ? 'on' : ''}}" data-v="{{item}}" bindtap="onReason">{{item}}</view>
       </view>
     </view>
-    <view wx:if="{{mode !== 'edit'}}" class="note">{{mode === 'admin' ? '更正后直接生效，待处理的改分申请会失效' : '对方同意后才生效'}}</view>
-    <view class="btn-primary {{check.ok && !submitting ? '' : 'disabled'}}" hover-class="tap-on" bindtap="submit">{{submitting ? '提交中…' : (mode === 'edit' ? '保存修改' : mode === 'admin' ? '确认更正' : '提交修改申请')}}</view>
+    <view class="note">{{mode === 'admin' ? '更正后直接生效，待处理的改分申请会失效' : '对方同意后才生效'}}</view>
+    <view class="btn-primary {{check.ok && !submitting ? '' : 'disabled'}}" hover-class="tap-on" bindtap="submit">{{submitting ? '提交中…' : (mode === 'admin' ? '确认更正' : '提交修改申请')}}</view>
   </block>
 </view>

@@ -94,7 +94,6 @@
 .sum-chips { display: flex; flex-wrap: wrap; margin: 0 -5rpx -8rpx; }
 .sum-c { margin: 0 5rpx 8rpx; padding: 6rpx 14rpx; border-radius: 14rpx; background: #F6F6FB; font-size: 22rpx; color: #5C5C76; }
 .sum-c .b { color: #4F4F7D; font-weight: 600; margin-left: 4rpx; }
-.need-tip { text-align: center; padding: 28rpx 20rpx; font-size: 24rpx; color: #70708C; }
 
 /* 升降级冲场 · 当前轮对阵卡 */
 .ld-sec-hd { display: flex; align-items: center; justify-content: space-between; margin: 4rpx 4rpx 16rpx; }

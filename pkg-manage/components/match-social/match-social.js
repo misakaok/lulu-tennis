@@ -9,17 +9,14 @@ Component({
   properties: {
     matchId: { type: String, value: '' },
     preset: { type: Object, value: null }, // 页面已经取到的 matchState 结果：第一次直接用，不再调云函数
-    revocable: { type: Boolean, value: false }, // 前端提示用：录入人、日常比赛的参加者（云函数会再校验）
+    revocable: { type: Boolean, value: false }, // 前端提示用：活动比赛的录入人（云函数会再校验）
   },
   // 多字段监听器在同批属性更新后执行，不依赖 Promise 微任务的调度时机。
   observers: { 'matchId, preset'() { this.load(true); } },
   data: { st: null, loading: false, busy: false, err: '', show: true },
-  // 从改分页 / 活动录分页回来刷新。比赛详情先画的预览（st.preview，普通日常比赛第一帧就挂上）不刷新：
-  // 那时页面自己正在读 matchState、读完传 preset 进来，紧接着的第一次 onShow 不能再发一次
-  pageLifetimes: { show() { if (this.loaded && !this.isPreview()) this.load(); } },
+  // 从改分页 / 活动录分页回来刷新
+  pageLifetimes: { show() { if (this.loaded) this.load(); } },
   methods: {
-    // 本机身份画的预览（还没拿到云端结果）：按钮照样显示（不闪），点了不动作，免得按过期的本机身份（如管理员已被撤销）操作
-    isPreview() { return !!(this.data.st && this.data.st.preview); },
     async load(usePreset) {
       const id = this.data.matchId;
       if (!id) return;
@@ -36,7 +33,7 @@ Component({
         // 只给和这场有关的人看（2026-12-02 用户要求）：参加者、录入人、活动发起人、管理员、改分申请的相关人；
         // 旁观的成员不显示这张卡（谁认可了、锁没锁跟他们无关），比赛详情改成「双方数据」里一行状态。没结束 / 出错的照常显示原因
         const rq = st.request || {};
-        const show = !st.finished || !!(st.mySide || st.isOwner || st.canEdit || st.canAdminFix || st.canAdminRevoke || st.canConfirm || st.canRequestChange
+        const show = !st.finished || !!(st.mySide || st.isOwner || st.canAdminFix || st.canAdminRevoke || st.canConfirm || st.canRequestChange
           || this.data.revocable || rq.mine || rq.canRespond || rq.canRule || rq.canCancel);
         if (this.triggerEvent) this.triggerEvent('state', { show, locked: !!st.confirmed });
         this.setData({ show,
@@ -59,15 +56,13 @@ Component({
       this.setData({ busy: false });
     },
     /* ---------- 比分纠错 ---------- */
+    // 活动比赛在场次里改（自动沿用本场规则）
     edit() {
-      if (this.isPreview()) return;
       const st = this.data.st;
-      // 活动比赛在赛程里改（自动沿用本场规则）；日常比赛到修改页
       if (st.drawId) wx.navigateTo({ url: `/pkg-manage/score/score?drawId=${st.drawId}&key=${st.drawKey}` });
-      else wx.navigateTo({ url: `/pkg-manage/correct/correct?matchId=${this.data.matchId}&mode=edit` });
     },
-    adminFix() { if (!this.isPreview()) wx.navigateTo({ url: `/pkg-manage/correct/correct?matchId=${this.data.matchId}&mode=admin` }); },
-    requestChange() { if (!this.isPreview()) wx.navigateTo({ url: `/pkg-manage/correct/correct?matchId=${this.data.matchId}&mode=request` }); },
+    adminFix() { wx.navigateTo({ url: `/pkg-manage/correct/correct?matchId=${this.data.matchId}&mode=admin` }); },
+    requestChange() { wx.navigateTo({ url: `/pkg-manage/correct/correct?matchId=${this.data.matchId}&mode=request` }); },
     async act(action, data, okText) {
       if (this.data.busy) return null; // 防重复点击（云函数里还有原子领取，重复处理只会生效一次）
       this.setData({ busy: true });
@@ -106,7 +101,6 @@ Component({
     },
 
     revoke() {
-      if (this.isPreview()) return;
       wx.showModal({
         title: '撤销这场比赛的赛果？',
         content: '比分会被删除，战绩、排名、水平分和后面的对阵随之更新，已有的确认不再生效。',

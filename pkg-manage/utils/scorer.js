@@ -6,8 +6,8 @@
 //   局内平分 deuce（只存本机草稿，不进录分数据）：'gold' 金球 40:40 一分定局 / 'ad' 占先 40:40 后净胜 2 分
 //   抢七 / 抢十 noAd：true 先到 7/10 分即赢；false 先到 7/10 分且净胜 2 分
 //   决胜盘抢十 mtb（只在三盘两胜且非 8 局时有效）：1:1 后第三盘直接抢 10 分，存成 { a: 1, b: 0, tbA, tbB, mtb: true }
-//     mtbTo: 7 → 决胜盘改成抢七（2026-12-04，日常比赛也认），金球 / 占先照抢七那一项
-// 完赛结果是原有的 { a, b, tbA?, tbB?, mtb? } 结构，必须通过 rules.checkMatch，才能带到日常录分页（pages/add）。
+//     mtbTo: 7 → 决胜盘改成抢七（2026-12-04），金球 / 占先照抢七那一项
+// 完赛结果是原有的 { a, b, tbA?, tbB?, mtb? } 结构，必须通过 rules.checkMatch，才能带到活动录分页（pkg-manage/score）。
 // 本机草稿只有规则和得分顺序，不含球员姓名、用户 ID 等个人资料；退出成员身份时 utils/member.js 的 clearProtected 会清掉。
 // 活动场次（从 pages/score 打开）：草稿多带一个 ev = { drawId, key }（只是活动和场次的编号，不是个人资料），规则用这一场的规则，
 //   完赛后回到这一场的录分页预填局分，仍由本人核对后提交（recordEventMatch），这里不写正式战绩。
@@ -163,25 +163,6 @@ function resultOf(state) {
   if (st.cfg.mtb) out.mtb = true;
   if (st.cfg.mtbTo) out.mtbTo = st.cfg.mtbTo;
   return out;
-}
-
-// 日常录分页里自己固定在 A 方：记分时自己在 B 方，就把双方对调
-function flipSets(sets) {
-  return sets.map((s) => {
-    const o = { a: s.b, b: s.a };
-    if (s.tbA !== undefined) o.tbB = s.tbA;
-    if (s.tbB !== undefined) o.tbA = s.tbB;
-    if (s.mtb === true) o.mtb = true;
-    return o;
-  });
-}
-function handoff(state, side) {
-  const r = resultOf(state);
-  if (!r) return null;
-  if (side !== 'b') return r;
-  const sets = flipSets(r.sets);
-  const chk = R.checkMatch(sets, r.bestOf, r);
-  return Object.assign({}, r, { sets: chk.sets, winner: chk.winner, won: chk.won });
 }
 
 /* ---------- 状态：开始、加一分、撤销 ---------- */
@@ -497,11 +478,6 @@ function takePending(drawId, key) {
   return p.id;
 }
 
-// 日常比赛：从「记一场」页进来的，「带入日常录分」时退回那一页预填（不叠一层新的录分页），只在内存里带 id 和自己在哪一方
-let dailyPending = null;
-function setDailyPending(id, side) { dailyPending = id ? { id, side: side === 'b' ? 'b' : 'a' } : null; }
-function takeDailyPending() { const p = dailyPending; dailyPending = null; return p; }
-
 // 活动场次双方的名字：由录分页打开记分器时放在内存里（不写进草稿，草稿里没有姓名）；小程序重开后没有就显示 A 方 / B 方
 const labels = {};
 const evKey = (e) => e.drawId + '/' + e.key + '/' + (e.drawVersion || 0);
@@ -512,6 +488,6 @@ function setLabels(ev, l) {
 function labelsOf(ev) { const e = evOf(ev); return (e && labels[evKey(e)]) || null; }
 
 module.exports = {
-  DRAFT_KEY, TAG_CODES, cfgOf, replay, callOf, serveOf, changeoverOf, statsOf, highlightsOf, resultOf, flipSets, handoff, start, setServe, addPoint, undo, tagLast, view, setText,
-  restore, loadDraft, saveDraft, clearDraft, evOf, sameEv, sameCfg, setPending, takePending, setDailyPending, takeDailyPending, setLabels, labelsOf,
+  DRAFT_KEY, TAG_CODES, cfgOf, replay, callOf, serveOf, changeoverOf, statsOf, highlightsOf, resultOf, start, setServe, addPoint, undo, tagLast, view, setText,
+  restore, loadDraft, saveDraft, clearDraft, evOf, sameEv, sameCfg, setPending, takePending, setLabels, labelsOf,
 };

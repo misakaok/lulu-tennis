@@ -36,7 +36,6 @@ const READ_ONLY = {
   drawRequests: 1, listMembers: 1, opsDroppedDraws: 1, auditSignups: 1, dataset: 1, drawDetail: 1, mySignups: 1,
   myPhoto: 1, photoUrls: 1, growthList: 1, courtList: 1, trainingList: 1, racketList: 1, cupList: 1, cupFromDraw: 1,
 };
-const GW_WRITE_OPS = { add: 1, update: 1, remove: 1 };
 // 明确只改动这些集合的写操作：只作废相关缓存（ANY 的只读结果照样作废），战绩、球员不用重新拉
 const WRITES = {
   updateDrawSettings: ['draws', 'requests'],
@@ -49,7 +48,7 @@ const WRITES = {
 };
 function invalidateAfter(action, data) {
   const memo = require('./memo');
-  if (action === 'data') { if (data && GW_WRITE_OPS[data.op]) memo.invalidate([data.coll]); return; }
+  if (action === 'data') return; // 网关只读（12-08 起没有写入了），读取不作废缓存
   if (WRITES[action]) { memo.invalidate(WRITES[action]); return; }
   if (!READ_ONLY[action]) memo.invalidate();
 }

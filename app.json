@@ -20,7 +20,6 @@
         "racket-log/racket-log",
         "racket-tune/racket-tune",
         "racket-lab/racket-lab",
-        "aa/aa",
         "mixer/mixer",
         "draw-poster/draw-poster"
       ]
@@ -42,7 +41,6 @@
         "correct/correct",
         "match/match",
         "score/score",
-        "add/add",
         "profile/profile",
         "scorer/scorer"
       ]

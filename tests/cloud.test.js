@@ -169,42 +169,39 @@ test('管理员补录外部双打：代报名、调整对阵、为实际球员�
     ['adminAddSignup', 'adminAddSignup', 'manualDraw', 'manualDraw', 'adminRecordEventMatch']);
 });
 
-test('日常比赛：普通成员可以记录自己参加的比赛（不用管理员），参赛双方可直接改分；锁定后对方确认，无须管理员', async () => {
+test('日常比赛录入已停用（2026-12-08）：网关不能新增（管理员也不行）；以前录的照常计入；参加者不能改、不能撤销、不能申请修改，只有管理员能更正、撤销', async () => {
   const env = setup();
-  const payload = { op: 'add', coll: 'matches', isAdmin: true, openid: 'owner', data: { type: 'single', date: '2026-11-01', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }] } };
-  // 不在这场里的人（客户端冒充身份字段也没用）不能录；不是正式成员不能录
-  no(await env.call('eve', 'data', payload), /自己参加/);
+  env.put('members', { _id: 'admin', status: 'active' });
+  const payload = { op: 'add', coll: 'matches', data: { type: 'single', date: '2026-11-01', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], sets: [{ a: 4, b: 2 }] } };
+  no(await env.call('alice', 'data', payload), /停用/);
+  no(await adminCall(env, 'alice', 'data', payload), /停用/);
   no(await env.call('stranger', 'data', payload));
   assert.strictEqual(Object.keys(env.coll('matches')).length, 0);
-  const id = ok(await env.call('alice', 'data', payload))._id;
-  const rec = env.coll('matches')[id];
-  assert.strictEqual(rec._openid, 'alice'); assert.ok(!rec.isAdmin && !rec.openid);
-  assert.ok(ok(await env.call('bob', 'dataset')).matches.some((m) => m._id === id)); // 录入即计入
-  for (const uid of ['alice', 'bob']) assert.strictEqual(ok(await env.call(uid, 'matchState', { matchId: id })).canEdit, true);
-  const before = JSON.stringify(env.coll('matches')[id]);
-  assert.strictEqual(ok(await env.call('eve', 'matchState', { matchId: id })).canEdit, false);
-  no(await env.call('eve', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }], isAdmin: true, openid: 'alice' }), /参加者/);
-  assert.strictEqual(JSON.stringify(env.coll('matches')[id]), before);
-  ok(await env.call('bob', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] }));
+  assert.strictEqual((await env.call('alice', 'editMatchScore', { matchId: 'x', sets: [{ a: 1, b: 4 }] })).error, '未知操作');
+  // 以前录的：照常计入；参加者只能看
+  const id = ok(await daily(env, 'alice', 'bob'))._id;
+  assert.ok(ok(await env.call('bob', 'dataset')).matches.some((m) => m._id === id));
+  for (const uid of ['alice', 'bob']) {
+    const st = ok(await env.call(uid, 'matchState', { matchId: id }));
+    assert.deepStrictEqual([st.daily, 'canEdit' in st, st.canRequestChange, st.canAdminFix, !!st.canAdminRevoke], [true, false, false, false, false]);
+    no(await env.call(uid, 'revokeMatch', { matchId: id }), /管理员/);
+    no(await env.call(uid, 'requestScoreChange', { matchId: id, sets: [{ a: 1, b: 4 }], reason: '比分录反了' }), /管理员更正/);
+  }
+  ok(await env.call('bob', 'confirmResult', { matchId: id })); // 以前确认过（锁定）的也一样
+  assert.strictEqual(ok(await env.call('bob', 'matchState', { matchId: id })).canRequestChange, false);
+  no(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 1, b: 4 }], reason: '比分录反了' }), /管理员更正/);
+  // 管理员：能更正、能撤销，都留档
+  ok(await adminCall(env, 'admin', 'adminFixScore', { matchId: id, sets: [{ a: 1, b: 4 }] }));
   assert.strictEqual(env.coll('matches')[id].winner, 'b');
-  const changes = Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
-  assert.strictEqual(changes.length, 1); assert.strictEqual(changes[0].by, 'bob');
-  assert.strictEqual(ok(await env.call('alice', 'dataset')).matches.find((m) => m._id === id).winner, 'b');
-  ok(await env.call('alice', 'editMatchScore', { matchId: id, sets: [{ a: 4, b: 2 }] }));
-  ok(await env.call('bob', 'confirmResult', { matchId: id }));
-  no(await env.call('alice', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] }), /锁定/);
-  const req = ok(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 1, b: 4 }], reason: '比分录反了' }));
-  no(await env.call('eve', 'respondScoreChange', { requestId: req.requestId, accept: true }), /对方球员/);
-  ok(await env.call('alice', 'respondScoreChange', { requestId: req.requestId, accept: true }));
-  assert.strictEqual(env.coll('matches')[id].winner, 'b');
-  assert.strictEqual(env.coll('requests')[req.requestId].status, 'accepted');
+  assert.strictEqual(ok(await adminCall(env, 'admin', 'revokeMatch', { matchId: id })).removed, 1);
+  assert.ok(Object.values(env.coll('requests')).some((x) => x.type === 'revoke' && x.matchId === id && x.byAdmin && x.by === 'admin'));
+  assert.ok(Object.values(env.coll('requests')).some((x) => x.type === 'adminScore' && x.matchId === id));
 });
 
-test('被移除的成员：球员资料带 left（选人的地方不列出），记一场、选人建活动都拒绝；历史名字照常', async () => {
+test('被移除的成员：球员资料带 left（选人的地方不列出），选人建活动拒绝；历史名字照常', async () => {
   const env = setup();
   const D = require('../utils/draw');
-  const daily = (b, bIds) => ({ op: 'add', coll: 'matches', data: { type: 'single', date: '2026-11-01', a: ['Alice'], b: [b], aIds: ['alice'], bIds: [bIds], sets: [{ a: 4, b: 2 }] } });
-  ok(await env.call('alice', 'data', daily('Bob', 'bob')));
+  ok(await daily(env, 'alice', 'bob', { a: ['Alice'], b: ['Bob'] })); // 以前录的比赛
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'admin';
   try {
@@ -217,9 +214,6 @@ test('被移除的成员：球员资料带 left（选人的地方不列出），
     const page = ok(await env.call('alice', 'data', { op: 'get', coll: 'players', limit: 100 })).data;
     assert.strictEqual(page.find((p) => p.name === 'Bob').left, true);
     assert.ok(!page.find((p) => p.name === 'Carl').left);
-    // 记一场：不能再记和 TA 的比赛
-    no(await env.call('alice', 'data', daily('Bob', 'bob')), /不是正式成员/);
-    ok(await env.call('alice', 'data', daily('Carl', 'carl')));
     // 选人建活动：带上 TA 拒绝，去掉就行
     const make = (ents) => env.call('admin', 'createDraw', { draw: { title: '选人', mode: 'bracket', size: 4, entrants: ents, lines: D.makeBracket(ents, [], 4), uidOf: Object.fromEntries(ents.map((n) => [n, n.toLowerCase()])) } });
     no(await make(['Alice', 'Bob', 'Carl', 'Eve']), /「Bob」已不是正式成员/);
@@ -231,7 +225,6 @@ test('被移除的成员：球员资料带 left（选人的地方不列出），
     const back = ok(await env.call('alice', 'dataset', {}));
     assert.ok(!back.players.find((p) => p.name === 'Bob').left);
     assert.strictEqual(back.players.filter((p) => p.name === 'Bob').length, 1);
-    ok(await env.call('alice', 'data', daily('Bob', 'bob')));
     ok(await make(['Alice', 'Bob', 'Carl', 'Eve']));
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
@@ -274,24 +267,21 @@ test('报名：签表生成后不能报名也不能直接取消', async () => {
 });
 
 /* ---------- 撤销 ---------- */
-// 日常录分测试夹具仅在写入时授予管理员，后续权限仍按原用户校验。
-const daily = (env, uid, opp, extra) => adminCall(env, uid, 'data', { op: 'add', coll: 'matches', data: Object.assign({ type: 'single', a: ['N'], b: ['M'], aIds: [uid], bIds: [opp], winner: 'a', sets: [{ a: 4, b: 2 }], date: '2026-11-01' }, extra) });
+// 以前录的日常比赛（录入已停用，2026-12-08）：直接放进内存库，字段和当时网关写入的一样
+let dailySeq = 0;
+const daily = async (env, uid, opp, extra) => {
+  const _id = 'dm' + (++dailySeq);
+  env.put('matches', Object.assign({ _id, _openid: uid, type: 'single', date: '2026-11-01', bestOf: 1, setGames: 4, noAd: true, a: ['N'], b: ['M'], aIds: [uid], bIds: [opp], winner: 'a', setsWon: { a: 1, b: 0 }, sets: [{ a: 4, b: 2 }], createdAt: Date.now() }, extra));
+  return { ok: true, _id };
+};
+// 以前提交、还没处理的日常比赛改分申请（现在不能新提交了）
+const legacyRequest = (env, id, extra) => env.put('requests', Object.assign({ _id: 'sc_' + id, type: 'score', matchId: id, status: 'pending', requesterId: 'bob', requesterSide: 'b', reason: '比分录反了',
+  from: { sets: [{ a: 4, b: 2 }], winner: 'a' }, to: { sets: [{ a: 4, b: 1 }], winner: 'a', setsWon: { a: 1, b: 0 } }, createdAt: 1 }, extra));
 test('撤销：网关不能直接改 / 删比赛', async () => {
   const env = setup();
   const id = ok(await daily(env, 'alice', 'bob'))._id;
   no(await env.call('alice', 'data', { op: 'remove', coll: 'matches', id }));
   no(await env.call('alice', 'data', { op: 'update', coll: 'matches', id, data: { winner: 'b' } }));
-});
-test('撤销：已确认的日常比赛不能单方面撤销；未确认的可以并留档', async () => {
-  const env = setup();
-  const id = ok(await daily(env, 'alice', 'bob'))._id;
-  assert.ok(ok(await env.call('bob', 'confirmResult', { matchId: id })).confirmed);
-  no(await env.call('alice', 'revokeMatch', { matchId: id }), /申请修改比分/);
-  no(await env.call('eve', 'revokeMatch', { matchId: id }));
-  const id2 = ok(await daily(env, 'alice', 'bob', { sets: [{ a: 4, b: 1 }] }))._id;
-  assert.strictEqual(ok(await env.call('alice', 'revokeMatch', { matchId: id2 })).removed, 1);
-  assert.ok(!env.coll('matches')[id2]);
-  assert.ok(Object.values(env.coll('requests')).some((x) => x.type === 'revoke' && x.matchId === id2));
 });
 test('撤销：已确认的活动比分只有发起人能撤销，必须填原因', async () => {
   const env = setup();
@@ -316,7 +306,7 @@ test('管理员更正比分：日常和活动比赛都能改，不用填原因�
     env.put('members', { _id: 'admin', status: 'active' });
     const id = ok(await daily(env, 'alice', 'bob'))._id;
     assert.ok(ok(await env.call('bob', 'confirmResult', { matchId: id })).confirmed);
-    ok(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 4, b: 1 }], reason: '比分录反了' }));
+    legacyRequest(env, id);
     const fix = { matchId: id, sets: [{ a: 2, b: 4 }] };
     no(await env.call('alice', 'adminFixScore', fix), /管理员/);
     no(await env.call('admin', 'adminFixScore', { matchId: id, sets: [{ a: 4, b: 2 }] }), /一样/);
@@ -334,8 +324,7 @@ test('管理员更正比分：日常和活动比赛都能改，不用填原因�
     assert.strictEqual(env.coll('requests')['sc_' + id].status, 'stale');
     const log = Object.values(env.coll('requests')).find((x) => x.type === 'adminScore');
     assert.ok(log.byAdmin && log.by === 'admin' && log.from.winner === 'a' && log.to.winner === 'b');
-    no(await env.call('alice', 'revokeMatch', { matchId: id }), /申请修改比分/);
-    no(await env.call('alice', 'editMatchScore', { matchId: id, sets: [{ a: 4, b: 0 }] }), /锁定/);
+    no(await env.call('alice', 'revokeMatch', { matchId: id }), /管理员/);
     // 比赛记录里伪造 lastChange 不算锁定（只认 verified 里云函数写的标记）
     const id2 = ok(await daily(env, 'alice', 'bob', { sets: [{ a: 4, b: 0 }], lastChange: { how: 'admin' } }))._id;
     assert.ok(!ok(await env.call('bob', 'matchState', { matchId: id2 })).confirmed);
@@ -392,128 +381,16 @@ test('管理员更正比分：拒绝冒充身份、弃权退赛和无效活动�
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
 
-test('日常比赛：录入即生效；普通参赛者改分留档且不重复写入、可以撤销', async () => {
-  const env = setup();
-  const id = ok(await daily(env, 'alice', 'bob'))._id;
-  const st = ok(await env.call('bob', 'matchState', { matchId: id, detail: true }));
-  assert.strictEqual(st.status, 'official');
-  assert.ok(!st.canConfirm && st.canEdit && !st.reason);
-  const ds = ok(await env.call('bob', 'dataset', {}));
-  assert.strictEqual(ds.matches.find((m) => m._id === id).status, 'official');
-  // 对手直接改，立即生效；无关的人不能改
-  no(await env.call('eve', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] }), /参加者/);
-  ok(await env.call('bob', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] }));
-  assert.strictEqual(env.coll('matches')[id].winner, 'b');
-  assert.strictEqual(ok(await env.call('alice', 'matchState', { matchId: id, detail: true })).status, 'official');
-  // 改分留档：谁改的、改前改后；比分没变不重复记
-  ok(await env.call('bob', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] }));
-  const edits = Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
-  assert.strictEqual(edits.length, 1);
-  assert.ok(edits[0].by === 'bob' && edits[0].matchId === id && edits[0].from.winner === 'a' && edits[0].from.sets[0].b === 2 && edits[0].to.winner === 'b');
-  no(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 4, b: 1 }], reason: '比分录反了' }), /直接修改/);
-  // 撤销：录入人和参加者都可以（别人乱录了自己能删掉），无关的人不行；留档不带 byAdmin
-  no(await env.call('eve', 'revokeMatch', { matchId: id }), /参加者/);
-  assert.strictEqual(ok(await env.call('bob', 'revokeMatch', { matchId: id })).removed, 1);
-  const rv = Object.values(env.coll('requests')).filter((x) => x.type === 'revoke');
-  assert.ok(rv.length === 1 && rv[0].by === 'bob' && !rv[0].byAdmin);
-  assert.ok(!ok(await env.call('alice', 'dataset', {})).matches.some((m) => m._id === id));
-  // 录入人照样能撤销自己录的
-  const id2 = ok(await daily(env, 'alice', 'bob'))._id;
-  ok(await env.call('alice', 'revokeMatch', { matchId: id2 }));
-});
-
-test('日常比赛：双打四位参加者都能撤销；锁定的比分参加者也不能撤销', async () => {
-  const env = setup();
-  const d = { op: 'add', coll: 'matches', data: { type: 'double', date: '2026-11-01', a: ['Alice', 'Carl'], b: ['Bob', 'Eve'], aIds: ['alice', 'carl'], bIds: ['bob', 'eve'], winner: 'a', sets: [{ a: 4, b: 2 }] } };
-  const id = ok(await env.call('alice', 'data', d))._id;
-  no(await env.call('owner', 'revokeMatch', { matchId: id }));
-  ok(await env.call('eve', 'revokeMatch', { matchId: id })); // 对方的搭档
-  const id2 = ok(await env.call('alice', 'data', d))._id;
-  ok(await env.call('carl', 'revokeMatch', { matchId: id2 })); // 自己这边的搭档
-  const id3 = ok(await env.call('alice', 'data', d))._id;
-  ok(await env.call('bob', 'confirmResult', { matchId: id3 }));
-  no(await env.call('bob', 'revokeMatch', { matchId: id3 }), /申请修改比分/);
-  no(await env.call('alice', 'revokeMatch', { matchId: id3 }), /申请修改比分/);
-});
-
-test('日常比赛网关：只收白名单字段，日期 / 单双打人数 / 用户 ID / 局分都在服务端校验，胜负由服务端算', async () => {
-  const env = setup();
-  const bj = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-  const base = { type: 'single', date: '2026-11-01', bestOf: 1, setGames: 4, noAd: true, a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], sets: [{ a: 4, b: 2 }] };
-  const add = (extra) => env.call('alice', 'data', { op: 'add', coll: 'matches', data: Object.assign({}, base, extra) });
-  // 多余字段丢掉：不能夹带内部字段、超大垃圾字段；winner / setsWon 不信客户端，createdAt 用服务器时间
-  const id = ok(await add({ winner: 'b', setsWon: { a: 0, b: 9 }, rulingSig: 'x', adminSig: 'y', lastChange: { how: 'admin' }, recordedBy: 'bob', junk: 'z'.repeat(100000), createdAt: 1, _id: 'fake', _openid: 'bob' }))._id;
-  const rec = env.coll('matches')[id];
-  assert.notStrictEqual(id, 'fake');
-  assert.deepStrictEqual(Object.keys(rec).filter((k) => k !== '_id').sort(),
-    ['_openid', 'a', 'aIds', 'b', 'bIds', 'bestOf', 'createdAt', 'date', 'noAd', 'sets', 'setGames', 'setsWon', 'type', 'winner'].sort());
-  assert.strictEqual(rec._openid, 'alice');
-  assert.strictEqual(rec.winner, 'a');
-  assert.deepStrictEqual(rec.setsWon, { a: 1, b: 0 });
-  assert.notStrictEqual(rec.createdAt, 1);
-  assert.ok(!ok(await env.call('bob', 'matchState', { matchId: id })).confirmed, '伪造 rulingSig / adminSig 不算锁定');
-  // 今天可以，明天及以后、不合法的日期都拒绝
-  ok(await add({ date: bj }));
-  const tomorrow = new Date(Date.now() + 32 * 3600 * 1000).toISOString().slice(0, 10);
-  for (const date of [tomorrow, '2099-01-01', '2026-02-30', '2026-13-01', '2026-1-1', '', undefined, 20261101]) no(await add({ date }), /日期/);
-  // 单双打和每方人数一致、名字和 ID 一一对应
-  for (const type of ['triple', '', undefined]) no(await add({ type }), /单打或双打/);
-  no(await add({ type: 'double' }), /2 位/);
-  no(await add({ a: ['Alice', 'Carl'], aIds: ['alice', 'carl'] }), /1 位/);
-  no(await add({ a: ['Alice', 'X'] }), /1 位/);
-  no(await add({ type: 'double', a: ['Alice', 'Carl'], b: ['Bob', 'Eve'], aIds: ['alice', 'carl'], bIds: ['bob'] }), /2 位/);
-  // 用户 ID：不能空、不能重复（同队或对面）、都必须是已注册球员；名字去首尾空格、拒绝控制字符
-  no(await add({ type: 'double', a: ['Alice', 'Carl'], b: ['Bob', 'Eve'], aIds: ['alice', ''], bIds: ['bob', 'eve'] }), /已注册/);
-  no(await add({ bIds: ['   '] }), /已注册/);
-  const checksBeforeGhost = env.textChecks.length;
-  no(await add({ bIds: ['ghost_uid'] }), /已注册/);
-  assert.strictEqual(env.textChecks.length, checksBeforeGhost, '伪造的未注册 ID 在内容检测前拒绝');
-  no(await add({ b: ['Bob\nX'] }), /名字不对/);
-  const trimmedId = ok(await add({ a: [' Alice '], b: [' Bob '] }))._id;
-  assert.deepStrictEqual([env.coll('matches')[trimmedId].a, env.coll('matches')[trimmedId].b], [['Alice'], ['Bob']]);
-  no(await add({ type: 'double', a: ['Alice', 'Carl'], b: ['Bob', 'Eve'], aIds: ['alice', 'alice'], bIds: ['bob', 'eve'] }), /重复/);
-  no(await add({ type: 'double', a: ['Alice', 'Carl'], b: ['Bob', 'Eve'], aIds: ['alice', 'carl'], bIds: ['bob', 'carl'] }), /重复/);
-  no(await add({ bIds: ['alice'] }), /重复/);
-  ok(await add({ type: 'double', a: ['Alice', 'Carl'], b: ['Bob', 'Eve'], aIds: ['alice', 'carl'], bIds: ['bob', 'eve'] }));
-  // 局分按规则校验（复用 checkMatch）
-  no(await add({ sets: [{ a: 4, b: 4 }] }));
-  no(await add({ sets: [] }), /局分/);
-  no(await add({ sets: 'x' }), /局分/);
-  no(await add({ bestOf: 3, sets: [{ a: 4, b: 2 }] }), /再打一盘/);
-  no(await add({ sets: [{ a: 4, b: 2 }, { a: 4, b: 1 }] }), /已经结束/);
-  no(await add({ bestOf: 5 }), /规则/);
-  no(await add({ setGames: 5 }), /规则/);
-  no(await add({ noAd: 'yes' }), /规则/);
-  const b3 = ok(await add({ bestOf: 3, setGames: 6, noAd: false, sets: [{ a: 3, b: 6 }, { a: 6, b: 4 }, { a: 2, b: 6 }] }))._id;
-  assert.strictEqual(env.coll('matches')[b3].winner, 'b');
-  assert.deepStrictEqual(env.coll('matches')[b3].setsWon, { a: 1, b: 2 });
-  // 活动比赛不能经网关写
-  no(await add({ drawId: 'd1', drawKey: 'r0m0' }), /对阵表/);
-  // 名字仍过内容检测
-  env.checkText = () => ({ result: { suggest: 'risky' } });
-  const n = Object.keys(env.coll('matches')).length;
-  no(await add({}));
-  assert.strictEqual(Object.keys(env.coll('matches')).length, n);
-});
-
-test('日常比赛：管理员也只能记录自己参加的比赛（按用户 ID）', async () => {
-  const env = setup();
-  no(await adminCall(env, 'eve', 'data', { op: 'add', coll: 'matches', data: { type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }], date: '2026-11-01' } }), /自己参加/);
-  no(await adminCall(env, 'eve', 'data', { op: 'add', coll: 'matches', data: { type: 'single', a: ['Eve'], b: ['Bob'], winner: 'a', sets: [{ a: 4, b: 2 }], date: '2026-11-01' } }), /自己参加/);
-  ok(await adminCall(env, 'bob', 'data', { op: 'add', coll: 'matches', data: { type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }], date: '2026-11-01' } })); // 在 B 方也可以
-  assert.strictEqual(Object.keys(env.coll('matches')).length, 1);
-});
-
 test('管理员撤销：任何一场都能撤销，不用填原因，留档；活动比赛影响后续场次时先确认', async () => {
   const env = setup();
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'admin';
   try {
     env.put('members', { _id: 'admin', status: 'active' });
-    // 已锁定、带待处理改分申请的日常比赛
+    // 已锁定、带待处理改分申请的以前的日常比赛
     const id = ok(await daily(env, 'alice', 'bob'))._id;
     ok(await env.call('bob', 'confirmResult', { matchId: id }));
-    ok(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 4, b: 1 }], reason: '比分录反了' }));
+    legacyRequest(env, id);
     no(await env.call('eve', 'revokeMatch', { matchId: id }));
     assert.ok(ok(await env.call('admin', 'matchState', { matchId: id })).canAdminRevoke);
     assert.ok(!ok(await env.call('alice', 'matchState', { matchId: id })).canAdminRevoke);
@@ -730,11 +607,15 @@ test('比分修改记录：比赛详情带回谁、从多少改成多少；不�
     env.put('members', { _id: 'admin', status: 'active' });
     const id = ok(await daily(env, 'alice', 'bob'))._id; // 4:2
     assert.deepStrictEqual(ok(await env.call('bob', 'matchState', { matchId: id, detail: true })).changes, []);
-    ok(await env.call('bob', 'editMatchScore', { matchId: id, sets: [{ a: 4, b: 1 }] }));
+    // 以前留下的：Bob 直接改成 4:1
+    const sc = (a, b) => ({ sets: [{ a, b }], winner: a > b ? 'a' : 'b' });
+    env.coll('matches')[id].sets = [{ a: 4, b: 1 }];
+    env.put('requests', { _id: 'e1', type: 'edit', matchId: id, by: 'bob', from: sc(4, 2), to: sc(4, 1), createdAt: 1000 });
     ok(await env.call('admin', 'adminFixScore', { matchId: id, sets: [{ a: 4, b: 0 }] }));
-    ok(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 1, b: 4 }], reason: '比分录反了' }));
-    ok(await env.call('alice', 'respondScoreChange', { requestId: 'sc_' + id, accept: true }));
-    ok(await env.call('alice', 'requestScoreChange', { matchId: id, sets: [{ a: 4, b: 2 }], reason: '局数录错了' })); // 待处理的申请不算修改
+    // 以前的改分申请：对方同意了一条（带原因，不下发），另一条还没处理（不算修改）
+    const later = Date.now() + 60000;
+    env.put('requests', { _id: 'q1', type: 'score', status: 'accepted', matchId: id, requesterId: 'bob', reason: '其实是我赢了', from: sc(4, 0), to: sc(1, 4), createdAt: later, handledAt: later + 1000 });
+    legacyRequest(env, id, { reason: '局数录错了', createdAt: later + 2000 });
     const st = ok(await env.call('eve', 'matchState', { matchId: id, detail: true }));
     assert.deepStrictEqual(st.changes.map((c) => [c.how, c.who, c.from, c.to]), [
       ['edit', 'Bob', '4:2', '4:1'], ['admin', '管理员', '4:1', '4:0'], ['request', 'Bob', '4:0', '1:4'],
@@ -1229,8 +1110,6 @@ test('球员名字和签表：昵称、手动球员、直接提交名单都需�
   assert.strictEqual(env.coll('players').p_alice.name, 'Alice');
   no(await env.call('owner', 'data', { op: 'add', coll: 'players', data: { name: '新球员' } }), /停用/);
   assert.ok(!Object.values(env.coll('players')).some((p) => p.name === '新球员'));
-  no(await daily(env, 'alice', 'bob'), /参加的球员.*内容/);
-  assert.strictEqual(Object.keys(env.coll('matches')).length, 0);
   const ents = ['A1', 'A2', 'A3', 'A4'];
   const draw = Object.assign({}, settings, { title: '正常名称', mode: 'groups', groupCount: 2, entrants: ents, groups: D.makeGroups(ents, [], 2) });
   env.checkText = (p) => ({ result: { suggest: p.content === '正常名称' ? 'pass' : 'risky' } });
@@ -2026,7 +1905,7 @@ function bracketD5() {
   const rec = (env) => Object.values(env.coll('matches')).find((m) => m.drawId === 'd5' && m.drawKey === f.key) || null;
   return { make, f, g, rec, ua: f.aMembers[0].toLowerCase(), ub: f.bMembers[0].toLowerCase() };
 }
-test('确认和改分交错（2026-12-04）：对方确认成功之后，已经读过「还没确认」的在途改分提交时被拒，不能翻转胜方；改分先提交的，确认旧比分被拒；日常比赛直接改分同样核对', async () => {
+test('确认和改分交错（2026-12-04）：对方确认成功之后，已经读过「还没确认」的在途改分提交时被拒，不能翻转胜方；改分先提交的，确认旧比分被拒', async () => {
   const { make, f, rec, ua, ub } = bracketD5();
   const edits = (env) => Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
   // 1) A 录了 4:1 又想改成 1:4：A 读完「还没确认」之后 B 确认成功；A 提交时被拒，比分还是 B 确认的 4:1，仍然锁定
@@ -2052,17 +1931,10 @@ test('确认和改分交错（2026-12-04）：对方确认成功之后，已经�
   assert.strictEqual(ok(await env.call(ub, 'matchState', { matchId: id })).confirmed, false);
   assert.strictEqual(ok(await env.call(ub, 'confirmResult', { matchId: id })).confirmed, true);
 
-  // 3) 日常比赛（确认只能经接口）：直接改分读完「没锁定」之后对方刚确认，改分被拒，比分不变
-  env = make();
-  const mid = ok(await env.call('alice', 'data', { op: 'add', coll: 'matches', data: { type: 'single', date: '2026-11-01', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }] } }))._id;
-  box = runOn(env, 'afterQuery', (c) => c === 'confirms', ['bob', 'confirmResult', { matchId: mid }]);
-  no(await env.call('alice', 'editMatchScore', { matchId: mid, sets: [{ a: 2, b: 4 }] }), /对方刚确认/);
-  env.afterQuery = null;
-  ok(box.result);
-  assert.deepStrictEqual([env.coll('matches')[mid].winner, edits(env).length], ['a', 0]);
   // 下发的比赛记录不带内部版本号
-  assert.ok(ok(await env.call('alice', 'dataset')).matches.every((m) => !('rev' in m)));
-  assert.ok(!('rev' in ok(await env.call('alice', 'matchState', { matchId: mid, detail: true })).match));
+  assert.ok(rec(env).rev > 0);
+  assert.ok(ok(await env.call(ua, 'dataset')).matches.every((m) => !('rev' in m)));
+  assert.ok(!('rev' in ok(await env.call(ua, 'matchState', { matchId: id, detail: true })).match));
 });
 test('旧录分页不盖掉新比分（2026-12-04）：两人都打开空白录分页，A 先保存，B 不刷新再提交（先后到达），B 收到冲突提示、保留 A 的比分；打开后比分被改过 / 撤销过同样拒绝；刷新后照常改分并留档', async () => {
   const E = require('../utils/event');
@@ -2170,10 +2042,8 @@ test('两人退赛登记交错（2026-12-04）：同一活动两名球员的退�
 test('订阅消息已移除：没有 notifyTemplates 操作；录分、申请、审核照常', async () => {
   const env = setup();
   assert.strictEqual((await env.call('alice', 'notifyTemplates')).error, '未知操作');
-  const id = ok(await adminCall(env, 'alice', 'data', { op: 'add', coll: 'matches', data: { type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }], date: '2026-11-01' } }))._id;
-  ok(await env.call('bob', 'confirmResult', { matchId: id }));
-  ok(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 4, b: 1 }], reason: '比分录反了' }));
-  ok(await env.call('alice', 'respondScoreChange', { requestId: 'sc_' + id, accept: true }));
+  const { reqId } = await lockedWithRequest(env);
+  ok(await env.call('alice', 'respondScoreChange', { requestId: reqId, accept: true }));
   ok(await env.call('newbie', 'applyMember', { name: '新人' }));
 });
 
@@ -2638,8 +2508,15 @@ test('照片缩略图：以前没有缩略图的照片在 photoUrls 里补做一
 
 /* ---------- 第二批稳定性：申请领取超时、freeLock 事务、事务里文档缺失、单场安排、抢七小分、积分更正 ---------- */
 // 锁定的日常比赛 + 一条待处理的改分申请（bob 提出，alice 处理）
+// 两人活动里 Alice 4:2 胜、Bob 确认（锁定）后申请改成 1:4
 async function lockedWithRequest(env) {
-  const id = ok(await daily(env, 'alice', 'bob'))._id;
+  env.put('draws', { _id: 'dl', _openid: 'owner', title: 'T', status: 'drawn', type: 'single', mode: 'bracket', size: 2, entrants: ['Alice', 'Bob'], lines: [{ name: 'Alice' }, { name: 'Bob' }] });
+  env.put('signups', { _id: 'sla', _openid: 'alice', drawId: 'dl', name: 'Alice' });
+  env.put('signups', { _id: 'slb', _openid: 'bob', drawId: 'dl', name: 'Bob' });
+  const E = require('../utils/event');
+  const f = E.scheduleOf(Object.assign({}, env.coll('draws').dl), []).find((x) => x.ready);
+  assert.strictEqual(f.aMembers[0], 'Alice');
+  const id = ok(await env.call('alice', 'recordEventMatch', { drawId: 'dl', key: f.key, sets: [{ a: 4, b: 2 }] })).matchId;
   ok(await env.call('bob', 'confirmResult', { matchId: id }));
   const req = ok(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 1, b: 4 }], reason: '比分录反了' }));
   return { id, reqId: req.requestId };
@@ -2811,17 +2688,17 @@ test('matchState 并行查库后返回不变：日常（参加者 / 旁人 / det
   const env = setup();
   const id = ok(await daily(env, 'alice', 'bob'))._id;
   const d0 = ok(await env.call('alice', 'matchState', { matchId: id, detail: true }));
-  assert.deepStrictEqual([d0.finished, d0.reason, d0.daily, d0.confirmed, d0.canEdit, d0.canConfirm, d0.status, d0.changes, d0.sides, d0.request],
-    [true, '', true, false, true, false, 'official', [], { a: '录入', b: '' }, null]);
+  assert.deepStrictEqual([d0.finished, d0.reason, d0.daily, d0.confirmed, 'canEdit' in d0, d0.canConfirm, d0.canRequestChange, d0.status, d0.changes, d0.sides, d0.request],
+    [true, '', true, false, false, false, false, 'official', [], { a: '录入', b: '' }, null]);
   assert.strictEqual(d0.match._id, id);
   const e0 = ok(await env.call('eve', 'matchState', { matchId: id }));
-  assert.deepStrictEqual([e0.mySide, e0.canEdit, e0.reason, 'match' in e0, 'status' in e0], ['', false, '你不是这场比赛的参加者（按账号判断，不看昵称）', false, false]);
-  // 锁定 + 改分申请：参加者看得到原因，旁人看不到；改分申请的申请人名字、确认方名字都对
+  assert.deepStrictEqual([e0.mySide, e0.reason, 'match' in e0, 'status' in e0], ['', '你不是这场比赛的参加者（按账号判断，不看昵称）', false, false]);
+  // 锁定 + 以前提交的改分申请：参加者看得到原因，旁人看不到；改分申请的申请人名字、确认方名字都对
   ok(await env.call('bob', 'confirmResult', { matchId: id }));
-  ok(await env.call('bob', 'requestScoreChange', { matchId: id, sets: [{ a: 4, b: 1 }], reason: '比分录反了' }));
+  legacyRequest(env, id);
   const a1 = ok(await env.call('alice', 'matchState', { matchId: id, detail: true }));
-  assert.deepStrictEqual([a1.confirmed, a1.sides, a1.canEdit, a1.canRequestChange, a1.request.requester, a1.request.reason, a1.request.canRespond, a1.request.mine],
-    [true, { a: '录入', b: 'Bob' }, false, false, 'Bob', '比分录反了', true, false]);
+  assert.deepStrictEqual([a1.confirmed, a1.sides, a1.canRequestChange, a1.request.requester, a1.request.reason, a1.request.canRespond, a1.request.mine],
+    [true, { a: '录入', b: 'Bob' }, false, 'Bob', '比分录反了', true, false]);
   const e1 = ok(await env.call('eve', 'matchState', { matchId: id }));
   assert.deepStrictEqual([e1.request.reason, e1.request.canRespond, e1.request.requester], ['', false, 'Bob']);
   // 活动比赛：发起人 isOwner，对方待确认
@@ -2879,88 +2756,8 @@ test('listMembers 三个集合一起查后返回不变：待审核 / 成员 / �
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
 
-/* ---------- 2026-11-29 日常比赛改分并发控制（editMatchScore / adminFixScore 事务化） ---------- */
-test('日常比赛改分并发：参加者改分与管理员更正同时发，恰好一个成功、比分与锁定一致、被拒方不留档', async () => {
-  const OF = require('../utils/official');
-  const old = process.env.ADMIN_OPENIDS;
-  process.env.ADMIN_OPENIDS = 'admin';
-  try {
-    // 两个提交顺序都测一遍，确保无论谁先进入事务都能拦住后写的一方
-    for (const adminFirst of [false, true]) {
-      const env = setup();
-      env.put('members', { _id: 'admin', status: 'active' });
-      const id = ok(await daily(env, 'alice', 'bob'))._id; // 初始 4:2，alice 胜
-      const editCall = () => env.call('bob', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] });
-      const adminCallReq = () => env.call('admin', 'adminFixScore', { matchId: id, sets: [{ a: 2, b: 4 }] });
-      const [first, second] = await Promise.all(adminFirst ? [adminCallReq(), editCall()] : [editCall(), adminCallReq()]);
-      const editRes = adminFirst ? second : first;
-      const adminRes = adminFirst ? first : second;
-      assert.strictEqual([editRes, adminRes].filter((r) => r.ok).length, 1, JSON.stringify({ adminFirst, editRes, adminRes }));
-      const m = env.coll('matches')[id];
-      const edits = Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
-      const admins = Object.values(env.coll('requests')).filter((x) => x.type === 'adminScore');
-      if (adminRes.ok) {
-        no(editRes, /比分刚被别人改过/);
-        assert.deepStrictEqual([m.winner, m.sets[0].a, m.sets[0].b], ['b', 2, 4]);
-        const v = env.coll('verified')[id];
-        assert.ok(v && v.snap === OF.snapOf(m) && v.adminSig, '管理员更正后 verified 快照和 adminSig 与最终比分一致');
-        const st = ok(await env.call('bob', 'matchState', { matchId: id }));
-        assert.deepStrictEqual([st.confirmed, st.canEdit, st.sides.b], [true, false, '管理员更正']);
-        assert.strictEqual(admins.length, 1);
-        assert.strictEqual(edits.length, 0);
-      } else {
-        no(adminRes, /比分刚被别人改过/);
-        assert.deepStrictEqual([m.winner, m.sets[0].a, m.sets[0].b], ['b', 1, 4]);
-        assert.ok(!(env.coll('verified')[id] && env.coll('verified')[id].adminSig));
-        assert.strictEqual(edits.length, 1);
-        assert.deepStrictEqual([edits[0].by, edits[0].from.sets[0].a, edits[0].from.sets[0].b, edits[0].to.sets[0].a, edits[0].to.sets[0].b], ['bob', 4, 2, 1, 4]);
-        assert.strictEqual(admins.length, 0);
-      }
-    }
-    // 事务进入前被管理员锁定的场景（比分相同但 verified 已写入 adminSig）：editMatchScore 事务内拒绝并提示锁定
-    const envLock = setup();
-    envLock.put('members', { _id: 'admin', status: 'active' });
-    const idLock = ok(await daily(envLock, 'alice', 'bob'))._id;
-    // 先算一遍该比分的 adminSig：给同比分临时更正一场拿 sig，或直接按同算法写入 verified
-    const crypto = require('crypto');
-    const ml = envLock.coll('matches')[idLock];
-    const sig = crypto.createHash('md5').update(JSON.stringify({ a: ml.a || [], b: ml.b || [], aIds: ml.aIds || [], bIds: ml.bIds || [], winner: ml.winner, sets: ml.sets || [] })).digest('hex');
-    let matchReads = 0;
-    envLock.beforeDocGet = (c, i) => {
-      if (c === 'matches' && i === idLock && ++matchReads === 2) {
-        envLock.put('verified', { _id: idLock, snap: OF.snapOf(ml), adminSig: sig });
-      }
-    };
-    no(await envLock.call('bob', 'editMatchScore', { matchId: idLock, sets: [{ a: 1, b: 4 }] }), /锁定/);
-    assert.deepStrictEqual([envLock.coll('matches')[idLock].winner, envLock.coll('matches')[idLock].sets[0].a, envLock.coll('matches')[idLock].sets[0].b], ['a', 4, 2]);
-    assert.strictEqual(Object.values(envLock.coll('requests')).filter((x) => x.type === 'edit').length, 0);
-  } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
-});
-
-test('日常比赛改分并发：两个参加者同时改同一场，恰好一个成功、留档 from 为原始比分、另一方被拒', async () => {
-  const env = setup();
-  const id = ok(await daily(env, 'alice', 'bob'))._id; // 初始 4:2，alice 胜
-  const [ra, rb] = await Promise.all([
-    env.call('alice', 'editMatchScore', { matchId: id, sets: [{ a: 4, b: 0 }] }),
-    env.call('bob', 'editMatchScore', { matchId: id, sets: [{ a: 1, b: 4 }] }),
-  ]);
-  assert.strictEqual([ra, rb].filter((r) => r.ok).length, 1, JSON.stringify({ ra, rb }));
-  const m = env.coll('matches')[id];
-  const edits = Object.values(env.coll('requests')).filter((x) => x.type === 'edit');
-  assert.strictEqual(edits.length, 1);
-  assert.deepStrictEqual([edits[0].from.winner, edits[0].from.sets[0].a, edits[0].from.sets[0].b], ['a', 4, 2]);
-  if (ra.ok) {
-    no(rb, /比分刚被别人改过/);
-    assert.deepStrictEqual([m.winner, m.sets[0].a, m.sets[0].b], ['a', 4, 0]);
-    assert.deepStrictEqual([edits[0].by, edits[0].to.sets[0].a, edits[0].to.sets[0].b], ['alice', 4, 0]);
-  } else {
-    no(ra, /比分刚被别人改过/);
-    assert.deepStrictEqual([m.winner, m.sets[0].a, m.sets[0].b], ['b', 1, 4]);
-    assert.deepStrictEqual([edits[0].by, edits[0].to.sets[0].a, edits[0].to.sets[0].b], ['bob', 1, 4]);
-  }
-});
-
-test('日常比赛改分并发：写入前被撤销或先撤销再改都拒绝、不留档，管理员改分失败时释放改分申请', async () => {
+/* ---------- 以前的日常比赛：管理员更正并发控制（adminFixScore 事务化） ---------- */
+test('以前的日常比赛：管理员更正写入前被撤销或先撤销再更正都拒绝、不留档，更正失败时释放改分申请', async () => {
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'admin';
   try {
@@ -2970,12 +2767,7 @@ test('日常比赛改分并发：写入前被撤销或先撤销再改都拒绝�
       env.put('matches', { _id: 'm1', _openid: 'alice', type: 'single', date: '2026-11-01', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }], setGames: 4, bestOf: 1, noAd: true });
       return env;
     };
-    // 事务重读前记录被撤销：editMatchScore 返回「这场比赛已被撤销」，不留档
     let envRef;
-    const rEdit = await vanishAtLast(mk, 'matches', 'm1', (env) => { envRef = env; return env.call('bob', 'editMatchScore', { matchId: 'm1', sets: [{ a: 1, b: 4 }] }); });
-    no(rEdit, /这场比赛已被撤销/);
-    assert.strictEqual(Object.values(envRef.coll('requests')).filter((x) => x.type === 'edit').length, 0);
-
     // 事务重读前记录被撤销：adminFixScore 返回「这场比赛已被撤销」、不留档，且待处理改分申请释放回 pending
     const mkWithReq = () => {
       const env = mk();
@@ -2987,85 +2779,42 @@ test('日常比赛改分并发：写入前被撤销或先撤销再改都拒绝�
     assert.strictEqual(Object.values(envRef.coll('requests')).filter((x) => x.type === 'adminScore').length, 0);
     assert.strictEqual(envRef.coll('requests').sc_m1.status, 'pending');
 
-    // 先撤销再改分：同样被拒、不留档
+    // 先撤销再更正：同样被拒、不留档
     const envSeq = mk();
-    ok(await envSeq.call('alice', 'revokeMatch', { matchId: 'm1' }));
-    no(await envSeq.call('bob', 'editMatchScore', { matchId: 'm1', sets: [{ a: 1, b: 4 }] }), /不存在|撤销/);
+    ok(await envSeq.call('admin', 'revokeMatch', { matchId: 'm1' }));
     no(await envSeq.call('admin', 'adminFixScore', { matchId: 'm1', sets: [{ a: 2, b: 4 }] }), /不存在|撤销/);
-    assert.strictEqual(Object.values(envSeq.coll('requests')).filter((x) => x.type === 'edit' || x.type === 'adminScore').length, 0);
+    assert.strictEqual(Object.values(envSeq.coll('requests')).filter((x) => x.type === 'adminScore').length, 0);
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
 
-test('日常比赛决胜盘抢七（2026-12-04）：存下 mtbTo: 7，按抢七校验（占先要领先 2 分）；改分照样按抢七；mtbTo 只能配 mtb、只能是 7 / 10；活动不放开', async () => {
+test('以前的日常比赛决胜盘抢七：管理员更正按这场的抢七校验（占先要领先 2 分），mtbTo 保留；活动不放开', async () => {
   const env = setup();
-  const addDaily = (extra) => env.call('alice', 'data', {
-    op: 'add', coll: 'matches',
-    data: Object.assign({ date: '2026-12-04', type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], bestOf: 3, setGames: 4, noAd: false, mtb: true }, extra),
-  });
+  env.put('members', { _id: 'admin', status: 'active' });
   const two = [{ a: 4, b: 2 }, { a: 2, b: 4 }];
-  no(await addDaily({ mtbTo: 7, sets: two.concat({ a: 1, b: 0, tbA: 7, tbB: 6, mtb: true }) }), /抢七需要领先 2 分/);
-  no(await addDaily({ mtbTo: 7, sets: two.concat({ a: 1, b: 0, tbA: 10, tbB: 7, mtb: true }) }), /抢七超过 7 分/); // 抢十能 10:7，抢七不行
-  const id = ok(await addDaily({ mtbTo: 7, sets: two.concat({ a: 1, b: 0, tbA: 8, tbB: 6, mtb: true }) }))._id;
-  const m = env.coll('matches')[id];
-  assert.deepStrictEqual([m.mtb, m.mtbTo, m.winner, m.sets[2]], [true, 7, 'a', { a: 1, b: 0, tbA: 8, tbB: 6, mtb: true }]);
-  // 抢十照旧：不写 mtbTo；写 10 也一样
-  const id10 = ok(await addDaily({ mtbTo: 10, sets: two.concat({ a: 1, b: 0, tbA: 10, tbB: 8, mtb: true }) }))._id;
-  assert.strictEqual('mtbTo' in env.coll('matches')[id10], false);
-  // 非法：没开 mtb、别的分数、类型不对
-  no(await addDaily({ mtb: false, mtbTo: 7, sets: two.concat({ a: 4, b: 1 }) }), /规则不对/);
-  no(await addDaily({ mtbTo: 5, sets: two.concat({ a: 1, b: 0, tbA: 5, tbB: 3, mtb: true }) }), /规则不对/);
-  no(await addDaily({ mtbTo: '7', sets: two.concat({ a: 1, b: 0, tbA: 8, tbB: 6, mtb: true }) }), /规则不对/);
-  // 改分按这场的抢七校验
-  no(await env.call('bob', 'editMatchScore', { matchId: id, sets: two.concat({ a: 0, b: 1, tbA: 9, tbB: 10 }) }), /抢七/);
-  ok(await env.call('bob', 'editMatchScore', { matchId: id, sets: two.concat({ a: 0, b: 1, tbA: 7, tbB: 9 }) }));
+  const id = ok(await daily(env, 'alice', 'bob', { bestOf: 3, setGames: 4, noAd: false, mtb: true, mtbTo: 7, sets: two.concat({ a: 1, b: 0, tbA: 8, tbB: 6, mtb: true }), setsWon: { a: 2, b: 1 } }))._id;
+  const fix = (sets) => adminCall(env, 'admin', 'adminFixScore', { matchId: id, sets });
+  no(await fix(two.concat({ a: 0, b: 1, tbA: 9, tbB: 10 })), /抢七/);
+  ok(await fix(two.concat({ a: 0, b: 1, tbA: 7, tbB: 9 })));
   assert.deepStrictEqual([env.coll('matches')[id].winner, env.coll('matches')[id].mtbTo], ['b', 7]);
   // 活动规则不放开
   const dId = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '规则测试活动', mode: 'bracket', size: 4, setGames: 4, bestOf: 3, noAd: true, mtb: true, mtbTo: 7 } })).id;
   assert.deepStrictEqual([env.coll('draws')[dId].mtb, env.coll('draws')[dId].mtbTo], [undefined, undefined]);
 });
 
-/* ---------- 2026-11-30 日常比赛 8 局一盘与决胜盘抢十；活动规则与成长档案不开放 ---------- */
-test('日常比赛支持 8 局一盘与决胜盘抢十：非法组合拒绝，editMatchScore 按原规则校验；活动与成长档案不开放', async () => {
+/* ---------- 以前的日常比赛 8 局一盘与决胜盘抢十；活动规则与成长档案不开放 ---------- */
+test('以前的日常比赛 8 局一盘与决胜盘抢十：管理员更正按原规则校验；活动与成长档案不开放', async () => {
   const env = setup();
-  const addDaily = (extra) => env.call('alice', 'data', {
-    op: 'add', coll: 'matches',
-    data: Object.assign({ date: '2026-11-30', type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'] }, extra),
-  });
-
-  // 1. 决胜盘抢十成功并存下 mtb: true
-  const mtbId = ok(await addDaily({
-    bestOf: 3, setGames: 4, noAd: false, mtb: true,
-    sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 1, b: 0, tbA: 12, tbB: 10, mtb: true }],
-  }))._id;
-  const mMtb = env.coll('matches')[mtbId];
-  assert.strictEqual(mMtb.mtb, true);
-  assert.deepStrictEqual(mMtb.sets[2], { a: 1, b: 0, tbA: 12, tbB: 10, mtb: true });
-  assert.strictEqual(mMtb.winner, 'a');
-
-  // 2. 8 局一盘成功（且不写 mtb 字段）
-  const g8Id = ok(await addDaily({
-    bestOf: 1, setGames: 8, noAd: true,
-    sets: [{ a: 9, b: 8, tbA: 7, tbB: 5 }],
-  }))._id;
-  const m8 = env.coll('matches')[g8Id];
-  assert.strictEqual(m8.setGames, 8);
-  assert.strictEqual('mtb' in m8, false);
-  assert.deepStrictEqual(m8.sets, [{ a: 9, b: 8, tbA: 7, tbB: 5 }]);
-
-  // 3. 非法规则组合拒绝
-  no(await addDaily({ bestOf: 3, setGames: 8, noAd: true, sets: [{ a: 8, b: 6 }, { a: 8, b: 4 }] }), /规则不对/);
-  no(await addDaily({ bestOf: 1, setGames: 4, noAd: true, mtb: true, sets: [{ a: 4, b: 2 }] }), /规则不对/);
-  no(await addDaily({ bestOf: 1, setGames: 8, noAd: true, mtb: true, sets: [{ a: 8, b: 6 }] }), /规则不对/);
-  no(await addDaily({ bestOf: 3, setGames: 8, noAd: true, mtb: true, sets: [{ a: 8, b: 6 }, { a: 6, b: 8 }, { a: 1, b: 0, tbA: 10, tbB: 8 }] }), /规则不对/);
-
-  // 4. editMatchScore 改抢十比赛按抢十校验；改 8 局比赛按 8 局校验
-  no(await env.call('bob', 'editMatchScore', { matchId: mtbId, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 4, b: 2 }] }), /抢十/);
-  no(await env.call('bob', 'editMatchScore', { matchId: mtbId, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 0, b: 1, tbA: 9, tbB: 10 }] }), /领先 2 分/);
-  ok(await env.call('bob', 'editMatchScore', { matchId: mtbId, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 0, b: 1, tbA: 8, tbB: 10 }] }));
+  env.put('members', { _id: 'admin', status: 'active' });
+  const fix = (matchId, sets) => adminCall(env, 'admin', 'adminFixScore', { matchId, sets });
+  const mtbId = ok(await daily(env, 'alice', 'bob', { bestOf: 3, setGames: 4, noAd: false, mtb: true, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 1, b: 0, tbA: 12, tbB: 10, mtb: true }], setsWon: { a: 2, b: 1 } }))._id;
+  const g8Id = ok(await daily(env, 'alice', 'bob', { bestOf: 1, setGames: 8, noAd: true, sets: [{ a: 9, b: 8, tbA: 7, tbB: 5 }] }))._id;
+  no(await fix(mtbId, [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 4, b: 2 }]), /抢十/);
+  no(await fix(mtbId, [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 0, b: 1, tbA: 9, tbB: 10 }]), /领先 2 分/);
+  ok(await fix(mtbId, [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 0, b: 1, tbA: 8, tbB: 10 }]));
   assert.strictEqual(env.coll('matches')[mtbId].winner, 'b');
   assert.deepStrictEqual(env.coll('matches')[mtbId].sets[2], { a: 0, b: 1, tbA: 8, tbB: 10, mtb: true });
-  no(await env.call('alice', 'editMatchScore', { matchId: g8Id, sets: [{ a: 8, b: 7 }] }), /有效比分/);
-  ok(await env.call('alice', 'editMatchScore', { matchId: g8Id, sets: [{ a: 9, b: 7 }] }));
+  no(await fix(g8Id, [{ a: 8, b: 7 }]), /有效比分/);
+  ok(await fix(g8Id, [{ a: 9, b: 7 }]));
   assert.deepStrictEqual(env.coll('matches')[g8Id].sets, [{ a: 9, b: 7 }]);
 
   // 5. 活动规则不放开 8 局和抢十（createDraw 与 updateDrawSettings 都清理回 4/6、无 mtb）

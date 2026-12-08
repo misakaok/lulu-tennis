@@ -104,7 +104,7 @@ function toView(m, deltas, gOf, tagsOf) {
     drawId: m.drawId || '',
     pending: m.status === 'pending',
     tags: (tagsOf && tagsOf[m._id]) || [],
-    eventText: m.drawId && m.drawTitle ? `${m.drawTitle}${m.stage ? ' · ' + m.stage : ''}` : '',
+    eventText: m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '',
     typeText: m.type === 'double' ? '双打' : '单打',
     formatText: (m.bestOf === 1 ? '一盘' : '三盘两胜') + ` · ${m.setGames || 4}局制`
       + (m.noAd === false ? ' · 占先' : ' · 金球')
@@ -126,7 +126,7 @@ Page({
     groups: [],
     stat: { total: 0, month: 0, players: 0 },
     me: null, // 我的战绩卡：没有账号或还没打过比赛时不显示，顶部改为显示全部比赛的统计
-    filter: 'all', filterSeg: 'all', canRecordDaily: false, // filterSeg 只给分段的滑块和选中的字用（先动，见 setFilter）
+    filter: 'all', filterSeg: 'all', // filterSeg 只给分段的滑块和选中的字用（先动，见 setFilter）
     who: '',
     today: ymd(new Date()),
     pickDate: '',
@@ -150,12 +150,10 @@ Page({
     if (now) this.setSource(now.all, now.players, myId, now.official);
     else this.setSource(db.cachedMatchesAll(), db.cachedPlayersFull(), myId);
     this.render();
-    // 「记一场」按钮先按本机记得的身份显示（24 小时内确认过是正式成员），不等云端；load 里拿到身份后再更正
-    if (require('../../utils/member').knownActive()) this.setData({ canRecordDaily: true });
   },
   onShow() {
     // 不漏消息：正在看战绩时 tab 上的小红点收起；读到的「新 / 比分有改动」马上记成看过，但页面自己留一份（this.unread），
-    // 这次停留里卡片照常显示；点进某场详情再回来只去掉那一场；切到别的 tab 再回来才全部去掉（退到后台、进记一场 / 球员主页回来照常显示）
+    // 这次停留里卡片照常显示；点进某场详情再回来只去掉那一场；切到别的 tab 再回来才全部去掉（退到后台、进球员主页回来照常显示）
     this.visible = true;
     if (this.unreadTimer) { clearTimeout(this.unreadTimer); this.unreadTimer = null; } // 刚离开又回来：照旧
     if (this.unreadDrop || (this.unreadUid && A.uid() !== this.unreadUid)) { this.unread = {}; this.unreadDrop = false; } // 切过 tab / 换了账号
@@ -193,11 +191,6 @@ Page({
     this.load().then(() => wx.stopPullDownRefresh()); },
 
   async load() {
-    // 「记一场」按钮只决定显示（录分页打开时实时校验身份，云函数也会校验）：身份用 60 秒缓存，和读数据同时进行，
-    // 不在每次切到这页时都调一次云函数；查不到身份时收起按钮，不影响列表
-    const showAdd = require('../../utils/member').statusCached()
-      .then((r) => r.status === 'active', () => false)
-      .then((v) => { if (v !== this.data.canRecordDaily) this.setData({ canRecordDaily: v }); });
     try {
       // 共享数据（不复制，只读）：数据没变时是同一个数组，比较引用就知道要不要重算
       // 正式战绩也拿共享版（和 matchesAllShared 同一次整理的结果，不多读）：排行榜、球员主页、比赛详情传的是同一个数组，
@@ -212,7 +205,6 @@ Page({
       console.error(e);
       if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' }); // 不是成员被拦下：已送去准入页，不提示网络异常
     }
-    await showAdd;
     if (this.data.loading) this.setData({ loading: false });
   },
 
@@ -340,7 +332,6 @@ Page({
     this.searchTimer = setTimeout(() => { this.page = 1; this.setData({ who: this.who }); this.render(); }, SEARCH_MS);
   },
   onUnload() { clearTimeout(this.searchTimer); A.viewMatches(false); }, // 只能有一个 onUnload（原来有两个，后面的把前面的盖掉了）
-  goAdd() { if (!this.data.canRecordDaily) return; wx.navigateTo({ url: '/pkg-manage/add/add' }); }, // 记录日常比赛（次要入口；活动比赛在签表里录）
   // 点击比赛：详情页里可以确认赛果；活动比赛可以从详情页进入活动
   openMatch(e) { // 先发出比赛状态请求，利用页面切换动画的时间（比赛详情第一次读取接过去）
     const id = e.currentTarget.dataset.id;

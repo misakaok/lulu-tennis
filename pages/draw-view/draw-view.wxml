@@ -70,7 +70,8 @@
         <text>时间地点</text>
         <view class="in-acts">
           <view wx:if="{{!signing}}" class="btn-line mini in-gap" hover-class="tap-on" bindtap="openPoster">{{posterBtnText === '生成战果图' ? '战果图' : '对阵图'}}</view>
-          <view class="btn-line mini" hover-class="tap-on" bindtap="openAA">AA 算账</view>
+          <!-- 场边工具（12-08 从战绩页右下角挪到这里，放在原来 AA 算账的位置）：场边记分、排班与冲场 -->
+          <view class="btn-line mini" hover-class="tap-on" bindtap="openTools">场边工具</view>
           <view wx:if="{{canEdit}}" class="btn-line mini in-edit" hover-class="tap-on" bindtap="goEdit">编辑</view>
         </view>
       </view>

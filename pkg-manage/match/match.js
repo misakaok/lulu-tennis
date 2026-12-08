@@ -6,7 +6,6 @@ const ID = require('../../utils/ident');
 const OF = require('../../utils/official');
 const E = require('../../utils/event');
 const R = require('../../utils/rating');
-const member = require('../../utils/member');
 const { outcomeOf } = require('../../utils/rules');
 const MC = require('../../utils/match-compare'); // 双方数据
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
@@ -47,7 +46,7 @@ function boardOf(m, players) {
   //   抢七只录了一边的旧记录照旧显示那一格（写不出完整的抢七比分）
   const oneTb = sets.length === 1 && !sets[0].mtb && sets[0].tbA !== '' && sets[0].tbB !== '';
   if (oneTb) bigLbl += ` · 抢七 ${sets[0].tbA}-${sets[0].tbB}`;
-  const event = m.drawTitle ? `${m.drawTitle}${m.stage ? ' · ' + m.stage : ''}` : '';
+  const event = m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '';
   // 活动名称里已经写了同一天（默认名称「11月25日 内部赛」）时，下面一行不再重复写日期
   const ymd = /^\d{4}-(\d{2})-(\d{2})$/.exec(m.date || '');
   return {
@@ -58,25 +57,6 @@ function boardOf(m, players) {
     sets, typeText: m.type === 'double' ? '双打' : '单打',
     bigA: big[0], bigB: big[1], bigLbl, showSets: sets.length > 1 || (hasTb && !oneTb),
     loseText: oc === 'walkover' ? '弃权' : oc === 'retired' ? '退赛' : '负',
-  };
-}
-
-// 普通日常比赛（正常赛果、不是待确认、没被管理员更正过）的「比分状态」先按本机知道的身份画出来（2026-11-25 用户嫌下面那块晚出来）：
-//   日常比赛录分即生效，录入人和参加者能直接改，管理员能更正 / 撤销，和云端 matchState 的结果一样；
-//   带 preview 标记：match-social 里点按钮不动作，云端结果回来原样替换（万一其实已锁定、有改分申请、管理员被撤销，按云端更正）。
-//   活动比赛、弃权 / 退赛、管理员更正过的（可能已锁定）都不猜，照旧等云端
-function previewSocial(m, myId, admin) {
-  if (!m || m.drawId || m.status === 'pending' || (m.outcome && m.outcome !== 'normal') || m.walkover || (m.lastChange && m.lastChange.how === 'admin')) return null;
-  const mySide = myId ? ((m.aIds || []).indexOf(myId) >= 0 ? 'a' : (m.bIds || []).indexOf(myId) >= 0 ? 'b' : '') : '';
-  const isRecorder = !!myId && (m._openid || m.recordedBy) === myId;
-  return {
-    preset: {
-      matchId: m._id, preview: true, finished: true, daily: true, confirmed: false,
-      drawId: '', drawKey: '', outcome: 'normal', sides: {}, mySide,
-      canConfirm: false, unbound: false, request: null,
-      canEdit: isRecorder || !!mySide, canRequestChange: false, canAdminFix: admin, canAdminRevoke: admin,
-    },
-    revocable: isRecorder || !!mySide,
   };
 }
 
@@ -112,8 +92,7 @@ Page({
   },
   // 先用本机战绩里的这一场画记分牌（2026-11-24 用户嫌打开慢），云端 matchState 读完再更正；
   // 亮点标签和「这场的水平分」也先用本机战绩算好（2026-11-25 用户嫌读完又闪一下：记分牌变高、卡片插进来），
-  // 修改记录等云端读完（ready）才显示，直接出来、不淡入（2026-12-06 安卓卡）；确认 / 改分 / 撤销（match-social）普通日常比赛第一帧就画（见 previewSocial），
-  // 其他比赛也等 ready
+  // 修改记录、确认 / 改分 / 撤销（match-social）等云端读完（ready）才显示，直接出来、不淡入（2026-12-06 安卓卡）
   preview() {
     try {
       // 这次启动已经读到过战绩：直接用内存里的共享数据（和 load 拿到的同一批数组，水平分、双方数据按引用缓存，不再整库重算），
@@ -130,8 +109,6 @@ Page({
       try {
         extra = extrasOf(now ? now.official : list.filter((x) => x && x.status !== 'pending'), players, board, myId);
       } catch (e) { console.warn('[比赛详情] 本机战绩算不出亮点 / 水平分，等云端', e); }
-      const social = previewSocial(m, myId, member.knownActive() && member.isAdminLocal());
-      if (social) Object.assign(extra, { preset: social.preset, revocable: social.revocable });
       this.setData(Object.assign({ loading: false, m: board, status: m.status === 'pending' ? 'pending' : 'official' }, extra));
     } catch (e) { console.warn('[比赛详情] 本机缓存画不出来，等云端', e); }
   },
@@ -162,9 +139,8 @@ Page({
       }
       const m = raw ? ID.normalizeMatches([E.publicMatch(raw)], players)[0] : null; // 有 ID 的位置显示当前昵称
       if (!m) { const gone = new Error('比赛记录不存在，可能已被撤销'); gone.gone = true; throw gone; }
-      // 录入人可以撤销；日常比赛的参加者也可以；活动发起人由 match-social 按云函数 matchState 返回的 isOwner 判断（不用再读一次活动）
-      const inDaily = !m.drawId && (m.aIds || []).concat(m.bIds || []).indexOf(myId) >= 0;
-      const revocable = !!myId && ((m._openid || m.recordedBy) === myId || inDaily);
+      // 活动比赛的录入人可以撤销（以前的日常比赛只有管理员能撤销）；活动发起人、管理员由 match-social 按云函数 matchState 返回的 isOwner / canAdminRevoke 判断
+      const revocable = !!myId && !!m.drawId && (m._openid || m.recordedBy) === myId;
       // 比分修改记录（云函数 matchState 带回；旧版云函数没有就不显示）
       const HOW = { edit: '修改了比分', request: '申请修改，对方已同意', rule: '裁定修改', admin: '更正了比分' };
       const p2 = (n) => String(n).padStart(2, '0');

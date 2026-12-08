@@ -1,4 +1,4 @@
-// 场边记分：逐分状态（utils/scorer.js，规则来自 utils/rules.js）、撤销、本机草稿，以及带入日常录分页（不自动提交）
+// 场边记分：逐分状态（utils/scorer.js，规则来自 utils/rules.js）、撤销、本机草稿，以及活动场次带入这一场的录分页（不自动提交）
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -115,7 +115,6 @@ test('三盘两胜：1:1 后打第三盘，2:1 完赛；完赛后锁住，再加
   assert.strictEqual(run(c, games('aaaa') + games('aaaa')).done, true);
   // 没打完：没有结果，不能带入
   assert.strictEqual(S.resultOf(st(c, games('aaaa'))), null);
-  assert.strictEqual(S.handoff(st(c, games('aaaa')), 'a'), null);
 });
 
 /* ---------- 撤销 ---------- */
@@ -286,7 +285,7 @@ test('记分页：选规则开始，逐分记分自动存本机；重开显示�
   });
 });
 
-test('记分页：不是正式成员不能开始；完赛后锁住，「带入日常录分」只跳到录分页、不写正式战绩，草稿保留', async () => {
+test('记分页：不是正式成员不能开始；自己记的一场完赛后锁住，只在本机看结果（没有「带入日常录分」），不读写云端，草稿保留', async () => {
   const store = {};
   const navs = [];
   let tapIndex = 1;
@@ -313,95 +312,31 @@ test('记分页：不是正式成员不能开始；完赛后锁住，「带入�
     assert.strictEqual(p.data.v.done, true);
     p.point(tap({ side: 'b' })); // 锁住
     assert.strictEqual(S.loadDraft().points.length, 16);
-    const id = S.loadDraft().id;
     p.handoff();
-    assert.deepStrictEqual(navs, [`/pkg-manage/add/add?scorer=${id}&side=b`]);
-    assert.ok(S.loadDraft(), '带入时不清草稿');
+    assert.deepStrictEqual(navs, [], '不是活动场次：不带入任何录分页');
+    assert.ok(S.loadDraft(), '草稿保留');
     p.undo(); // 撤回最后一分可以继续
     assert.strictEqual(p.data.v.done, false);
-    p.handoff(); // 没完赛不能带入
-    assert.strictEqual(navs.length, 1);
+    const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/scorer/scorer.wxml'), 'utf8');
+    assert.ok(/<view wx:if="\{\{ev\}\}" class="btn-primary" hover-class="tap-on" bindtap="handoff">带入这一场录分<\/view>/.test(xml));
+    assert.ok(!/日常录分|add\/add/.test(xml + fs.readFileSync(path.join(__dirname, '../pkg-manage/scorer/scorer.js'), 'utf8').replace(/\/\/.*$/gm, '')));
   });
 });
 
-test('带入日常录分：预填规则和盘分（自己在 B 方时对调），不自动提交、不改上次的规则；提交成功才清掉草稿，失败保留', async () => {
-  const c = cfg(6, false, 3);
-  const pts = games('aaaaaa') + games('bbbbbb') + games('aaaaab'); // 6:0 0:6 5:1 → 还没完
-  const done = st(c, pts + games('a')); // 6:0 0:6 6:1
-  const store = { last_rules: { setGames: 4, noAd: true, bestOf: 1 } };
-  const toasts = [];
-  let added = 0, fail = false;
-  const wx = Object.assign(mockWx(store), {
-    showToast: (o) => toasts.push(o.title), showModal() {}, redirectTo() {},
-  });
-  const deps = {
-    '../../utils/db': {
-      cachedPlayersFull: () => [], fetchPlayersFull: async () => [], cachedProfile: () => null, getMyProfile: async () => null, myOpenid: async () => 'me',
-      addMatch: async () => { added++; if (fail) throw new Error('网络'); return { _id: 'm1' }; },
-    },
-  };
-  await withWx(store, async () => {
-    S.saveDraft(done);
-    const p = load('pkg-manage/add/add.js', wx, deps, { setTimeout() {} });
-    p.selectComponent = () => null;
-    p.onLoad({ scorer: done.id, side: 'b' });
-    assert.strictEqual(added, 0, '打开录分页不提交');
-    assert.strictEqual(p.data.fromScorer, true);
-    assert.deepStrictEqual([p.data.setGames, p.data.noAd, p.data.bestOf], [6, false, 3]);
-    assert.deepStrictEqual(p.data.initSets, [{ a: 0, b: 6 }, { a: 6, b: 0 }, { a: 1, b: 6 }]); // 对调：自己在 A 方
-    assert.ok(R.checkMatch(p.data.initSets, 3, c).ok);
-    assert.deepStrictEqual(store.last_rules, { setGames: 4, noAd: true, bestOf: 1 });
-    // 录分页的比分组件用同样的规则校验带入的比分
-    const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/add/add.wxml'), 'utf8');
-    assert.ok(/<score-sets id="sets" init="\{\{initSets\}\}"/.test(xml));
-    // 仍然走录分页原来的流程：没选对手不能保存
-    p.data.canRecordDaily = true;
-    p.onSets({ detail: R.checkMatch(p.data.initSets, 3, c) });
-    await p.submit();
-    assert.strictEqual(added, 0);
-    // 选好球员（模拟录分页整理出来的结果）后提交：失败时草稿保留
-    p.myId = 'me'; p.uidOf = { 我: 'me', 对手: 'op' };
-    p.result = { sets: p.data.initSets, winner: 'b', won: { a: 1, b: 2 }, a: ['我'], b: ['对手'] };
-    fail = true;
-    await p.submit();
-    assert.strictEqual(added, 1);
-    assert.ok(S.loadDraft(), '提交失败时草稿保留');
-    fail = false;
-    await p.submit();
-    assert.strictEqual(added, 2);
-    assert.strictEqual(S.loadDraft(), null, '正式提交成功后清掉草稿');
-
-    // 草稿对不上 / 没完赛：不预填，照常是普通录分
-    S.saveDraft(st(c, pts));
-    const q = load('pkg-manage/add/add.js', wx, deps, { setTimeout() {} });
-    q.onLoad({ scorer: S.loadDraft().id });
-    assert.strictEqual(q.data.fromScorer, false);
-    assert.deepStrictEqual(q.data.initSets, []);
-    assert.ok(toasts.some((t) => /没找到/.test(t)));
-    // 普通「记一场」：不带参数，和原来一样，不碰草稿
-    const n = load('pkg-manage/add/add.js', wx, deps, { setTimeout() {} });
-    n.onLoad({});
-    assert.deepStrictEqual([n.data.fromScorer, n.data.setGames, n.data.bestOf], [false, 4, 1]);
-    assert.ok(S.loadDraft());
-  });
-});
-
-test('战绩页右下角只有「记一场」（只给正式成员），场边记分在记一场页里面；场边记分页不开转发', () => withWx({}, () => {
-  const xml = fs.readFileSync(path.join(__dirname, '../pages/index/index.wxml'), 'utf8');
-  assert.ok(/<view wx:if="\{\{canRecordDaily\}\}" class="fabs">[\s\S]*bindtap="goAdd"[\s\S]*记一场/.test(xml));
-  assert.ok(!/场边记分<\/view>|goScorer|fab-alt/.test(xml), '右下角不再放场边记分');
-  const addXml = fs.readFileSync(path.join(__dirname, '../pkg-manage/add/add.wxml'), 'utf8');
-  assert.ok(/<view wx:if="\{\{!fromScorer\}\}" class="sc-row">[\s\S]*bindtap="openScorer"/.test(addXml), '记一场页有场边记分入口（已经带入比分就不再显示）');
+test('战绩页右下角不放按钮（记一场 12-08 停用）；场边工具在活动详情，点开选场边记分 / 排班与冲场；记一场页已删除；场边记分页不开转发', () => withWx({}, () => {
+  const xml = fs.readFileSync(path.join(__dirname, '../pages/index/index.wxml'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/class="fabs?"|记一场|场边工具|goAdd|openTools/.test(xml));
+  assert.ok(!/scorer\/scorer|mixer\/mixer/.test(fs.readFileSync(path.join(__dirname, '../pages/index/index.js'), 'utf8')));
+  assert.ok(!fs.existsSync(path.join(__dirname, '../pkg-manage/add')), '记一场页已删除');
+  assert.ok(!JSON.parse(fs.readFileSync(path.join(__dirname, '../app.json'), 'utf8')).subpackages.some((p) => p.pages.some((x) => /^add\//.test(x))));
   const navs = [];
-  const p = load('pages/index/index.js', { navigateTo: (o) => navs.push(o.url), getStorageSync: () => '' }, {
-    '../../utils/db': { cachedMatchesAll: () => [], cachedPlayersFull: () => [], cachedProfile: () => null },
-  });
-  assert.strictEqual(p.goScorer, undefined);
-  p.goAdd();
-  assert.deepStrictEqual(navs, []);
-  p.data.canRecordDaily = true;
-  p.goAdd();
-  assert.deepStrictEqual(navs, ['/pkg-manage/add/add']);
+  let tapIndex = 0;
+  const dv = load('pages/draw-view/draw-view.js', {
+    navigateTo: (o) => navs.push(o.url),
+    showActionSheet: (o) => { assert.strictEqual(JSON.stringify(o.itemList), JSON.stringify(['场边记分', '排班与冲场'])); o.success({ tapIndex }); },
+  }, {});
+  dv.openTools(); tapIndex = 1; dv.openTools();
+  assert.deepStrictEqual(navs, ['/pkg-manage/scorer/scorer', '/pkg-tools/mixer/mixer']);
   const conf = JSON.parse(fs.readFileSync(path.join(__dirname, '../pkg-manage/scorer/scorer.json'), 'utf8'));
   assert.strictEqual(conf.enableShareAppMessage, false);
   assert.strictEqual(conf.enableShareTimeline, false);
@@ -612,50 +547,6 @@ test('活动录分页：「场边记分」入口在录分卡片里，按钮用�
   assert.ok(/wx:if="\{\{fromScorer\}\}"[^>]*>已带入场边记分，核对后提交/.test(xml));
   const sxml = fs.readFileSync(path.join(__dirname, '../pkg-manage/scorer/scorer.wxml'), 'utf8');
   assert.ok(/带入这一场录分/.test(sxml));
-});
-
-test('从「记一场」进场边记分：没打完显示「继续场边记分」；完赛后「带入日常录分」退回同一页预填（不叠一层录分页，已选的球员保留）', async () => {
-  const c = cfg(4, true, 1);
-  const store = {};
-  const navs = [];
-  let backs = 0;
-  const wx = Object.assign(mockWx(store), {
-    showModal: (o) => o.success({ confirm: true }), setKeepScreenOn() {}, vibrateShort() {}, showToast() {},
-    showActionSheet: (o) => o.success({ tapIndex: 0 }), navigateTo: (o) => navs.push(o.url), navigateBack: () => { backs++; },
-  });
-  const deps = {
-    '../../utils/member': { statusCached: async () => ({ status: 'active' }), status: async () => ({ status: 'active' }), knownActive: () => false },
-    '../../utils/db': { cachedPlayersFull: () => [], fetchPlayersFull: async () => [], cachedProfile: () => null, getMyProfile: async () => null, myOpenid: async () => 'me' },
-  };
-  await withWx(store, async () => {
-    const add = load('pkg-manage/add/add.js', wx, deps, { setTimeout() {} });
-    add.selectComponent = () => null;
-    add.onLoad({});
-    await add.onShow();
-    assert.strictEqual(add.data.scorerResume, false);
-    add.openScorer();
-    assert.deepStrictEqual(navs, ['/pkg-manage/scorer/scorer']);
-    add.slots.b[0] = '对手'; // 记分前已经选好的对手
-    S.saveDraft(st(c, games('aa')));
-    await add.onShow();
-    assert.strictEqual(add.data.scorerResume, true, '没打完：继续场边记分');
-    S.saveDraft(st(c, games('aaaa')));
-    const sc = load('pkg-manage/scorer/scorer.js', wx, deps, { getCurrentPages: () => [{ route: 'pages/index/index' }, { route: 'pkg-manage/add/add' }, {}] });
-    sc.onLoad(); await sc.onShow();
-    sc.handoff();
-    assert.deepStrictEqual([backs, navs.length], [1, 1], '退回记一场页，不再打开新的录分页');
-    await add.onShow();
-    assert.deepStrictEqual([add.data.fromScorer, add.data.setGames, add.data.bestOf], [true, 4, 1]);
-    assert.deepStrictEqual(add.data.initSets, [{ a: 4, b: 0 }]);
-    assert.strictEqual(add.slots.b[0], '对手', '已选的球员保留');
-    await add.onShow();
-    assert.deepStrictEqual(add.data.initSets, [{ a: 4, b: 0 }], '标记只用一次');
-    // 不是从记一场进来的（例如重开小程序后直接打开记分页）：照旧打开新的录分页
-    const sc2 = load('pkg-manage/scorer/scorer.js', wx, deps, { getCurrentPages: () => [{ route: 'pkg-manage/scorer/scorer' }] });
-    sc2.onLoad(); await sc2.onShow();
-    sc2.handoff();
-    assert.match(navs[navs.length - 1], /^\/pkg-manage\/add\/add\?scorer=/);
-  });
 });
 
 test('发球权与换边提醒（ITF 规则）：普通局逐局换发、奇数局换边；抢七 1-2-2-2 轮换与每 6 分换边；下一盘顺延发球与盘间换边', () => withWx({}, () => {

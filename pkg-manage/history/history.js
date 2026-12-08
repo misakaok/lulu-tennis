@@ -1,4 +1,4 @@
-// 某位球员的全部正式战绩（和主页「近期比赛」同一份数据）：支持活动/日常、单双打、胜负、日期筛选与每页 15 场翻页
+// 某位球员的全部正式战绩（和主页「近期比赛」同一份数据）：支持单双打、胜负、日期筛选与每页 15 场翻页（比赛都在活动里，12-08 去掉「活动 / 日常比赛」分段）
 const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
@@ -16,7 +16,7 @@ const shortDate = (str) => {
 Page({
   data: {
     uid: '', sum: null,
-    filter: 'all', typeFilter: 'all', resFilter: 'all',
+    typeFilter: 'all', resFilter: 'all',
     pickDate: '', pickShort: '', today: ymd(new Date()),
     hasFilter: false, fltWin: 0, fltLose: 0,
     shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true,
@@ -55,12 +55,6 @@ Page({
     });
     this.apply();
   },
-  setFilter(e) {
-    const v = e.currentTarget.dataset.v;
-    this.page = 1;
-    this.setData({ filter: v });
-    this.apply();
-  },
   toggleType(e) {
     const v = e.currentTarget.dataset.v;
     this.page = 1;
@@ -82,14 +76,12 @@ Page({
   },
   resetFilters() {
     this.page = 1;
-    this.setData({ filter: 'all', typeFilter: 'all', resFilter: 'all', pickDate: '', pickShort: '' });
+    this.setData({ typeFilter: 'all', resFilter: 'all', pickDate: '', pickShort: '' });
     this.apply();
   },
   apply() {
-    const { filter, typeFilter, resFilter, pickDate } = this.data;
+    const { typeFilter, resFilter, pickDate } = this.data;
     const list = (this.rows || []).filter((r) => {
-      if (filter === 'event' && !r.isEvent) return false;
-      if (filter === 'daily' && r.isEvent) return false;
       if (typeFilter !== 'all' && r.type !== typeFilter) return false;
       if (resFilter === 'win' && (r.outcomeTag || !r.win)) return false;
       if (resFilter === 'lose' && (r.outcomeTag || r.win)) return false;
@@ -106,7 +98,7 @@ Page({
     const shown = PV.inlineTags(list.slice(start, start + PAGE)); // 亮点标签和对手同一行，最多 2 个
     const pageOpts = [];
     for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
-    const hasFilter = filter !== 'all' || typeFilter !== 'all' || resFilter !== 'all' || !!pickDate;
+    const hasFilter = typeFilter !== 'all' || resFilter !== 'all' || !!pickDate;
     setChanged(this, {
       shown, cols: PV.rowCols(shown),
       page, totalPages, totalCount, pageOpts, hasFilter, fltWin, fltLose,

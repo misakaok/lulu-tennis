@@ -60,7 +60,7 @@
         </view>
       </view>
       <view class="field">
-        <view class="label-row"><text class="label">盘数</text><text wx:if="{{cfg.setGames === 8}}" class="label-note">8 局制只打一盘</text></view>
+        <text class="label">盘数</text>
         <view class="seg">
           <view class="seg-item {{cfg.bestOf === 1 ? 'on' : ''}}" data-k="bestOf" data-v="1" bindtap="setOpt">一盘</view>
           <view class="seg-item {{cfg.bestOf === 3 ? 'on' : ''}} {{cfg.setGames === 8 ? 'dis' : ''}}" data-k="bestOf" data-v="3" bindtap="setOpt">三盘两胜</view>
@@ -188,7 +188,7 @@
       <view wx:if="{{v.highlights.length}}" class="fin-hl">
         <text wx:for="{{v.highlights}}" wx:key="k" class="ui-tag {{item.cls}}">{{item.t}}</text>
       </view>
-      <view class="btn-primary" hover-class="tap-on" bindtap="handoff">{{ev ? '带入这一场录分' : '带入日常录分'}}</view>
+      <view wx:if="{{ev}}" class="btn-primary" hover-class="tap-on" bindtap="handoff">带入这一场录分</view>
       <view wx:if="{{rkLogged}}" class="fin-rk-done">✓ 已记入 {{rkLogged.title}} 打球时长 · {{rkLogged.text}}</view>
       <view wx:else class="fin-rk">
         <view class="fin-rk-m">

@@ -536,7 +536,7 @@ test('旧云函数和本机缓存：保留手动活动名称、历史名称快�
   }
   assert.deepStrictEqual(results[0], results[1]);
 });
-test('写入后缓存作废：新录的日常比赛马上能看到', async () => {
+test('写入后缓存作废：撤销的比赛马上看不到', async () => {
   const env = createEnv(); env.load(); seed(env);
   const c = client(env, 'alice');
   const before = (await c.db.fetchMatchesAll()).length;
@@ -546,9 +546,9 @@ test('写入后缓存作废：新录的日常比赛马上能看到', async () =>
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'alice';
   try {
-  await c.db.addMatch({ type: 'single', a: ['Alice'], b: ['Carl'], aIds: ['alice'], bIds: ['carl'], winner: 'a', sets: [{ a: 4, b: 0 }], date: '2026-11-05' });
+  await c.db.removeMatch('dm1');
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
-  assert.strictEqual((await c.db.fetchMatchesAll()).length, before + 1);
+  assert.strictEqual((await c.db.fetchMatchesAll()).length, before - 1);
 });
 test('分页读取不先查总数：不满一页的集合只调用 1 次，超过一页的也能读全', async () => {
   const env = createEnv(); env.load(); seed(env);

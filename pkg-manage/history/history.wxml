@@ -6,11 +6,6 @@
     <view class="hs-c"><text class="hs-n">{{sum.lose}}</text><text class="hs-l">负</text></view>
     <view class="hs-c"><text class="hs-n">{{sum.rate}}</text><text class="hs-l">胜率</text></view>
   </view>
-  <view class="seg">
-    <view class="seg-item {{filter === 'all' ? 'on' : ''}}" data-v="all" bindtap="setFilter">全部</view>
-    <view class="seg-item {{filter === 'event' ? 'on' : ''}}" data-v="event" bindtap="setFilter">活动</view>
-    <view class="seg-item {{filter === 'daily' ? 'on' : ''}}" data-v="daily" bindtap="setFilter">日常比赛</view>
-  </view>
 
   <!-- 细筛：单双打 / 胜负 / 日期 -->
   <view class="h-flt">

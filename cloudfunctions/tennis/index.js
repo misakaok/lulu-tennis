@@ -1,6 +1,6 @@
 // 网球小程序云函数：成员准入、管理员发布活动、报名、对阵、录分、比分纠错和正式战绩。
 // 身份只来自 cloud.getWXContext().OPENID，所有权限在服务端校验。
-// 日常比赛：正式成员可以记录自己参加的比赛（录入即生效）；参赛者可修改未锁定比分，已锁定比分经对方确认。
+// 日常比赛的录入已停用（2026-12-08，大家都在活动里打）：以前录的照常显示、计入战绩，只有管理员能更正、撤销。
 // 评价、简介、关注、相册等内容功能接口已删除；旧数据仅由既有删除／清理流程处理。
 // 球员照片：本人上传，经微信异步图片检测（消息推送 wxa_media_check）明确通过后才公开。
 // 集合权限均为「仅管理端可读写」，客户端通过本云函数访问业务数据。
@@ -276,10 +276,9 @@ async function matchState({ matchId, detail }, uid, cache) {
     canConfirm: !!m.drawId && !!side && !st.sides[side], // 日常比赛录入后直接生效，不需要确认
     unbound: ids.a.concat(ids.b).some((x) => !x),
   });
-  // 改分：没确认时录入人可以直接改（日常比赛）；已确认后参赛者只能提交申请；有待处理申请时显示出来
+  // 改分：活动比赛已确认后参赛者只能提交申请；有待处理申请时显示出来。以前的日常比赛只有管理员能更正
   out.request = use(reqR);
-  out.canEdit = !st.confirmed && !m.drawId && (recorderOf(m) === uid || !!side); // 日常比赛：录入人和参赛者都可以直接改
-  out.canRequestChange = st.confirmed && !!side && !out.request;
+  out.canRequestChange = st.confirmed && !!side && !out.request && !!m.drawId;
   out.canAdminFix = isAdmin(uid); // 管理员可以直接更正任何一场的正常比分（日常比赛、活动比赛）
   if (!side) out.reason = '你不是这场比赛的参加者（按账号判断，不看昵称）';
   else if (!st.confirmed && m.drawId) out.reason = st.sides[side] ? '等待对方确认比分' : '请先确认比分';
@@ -358,7 +357,7 @@ async function checkedTitle(value, uid) {
 }
 
 /* ---------- 撤销赛果 ---------- */
-// 日常比赛：录入人和这场的参加者（按用户 ID，2026-11-23 起）都能撤销，别人乱录了自己可以删掉；已经锁定的比分（以前双方确认过的、管理员更正过的）不能撤销，只能「申请修改比分」。
+// 以前的日常比赛（录入已停用）：只有管理员能撤销。
 // 活动比赛：参赛的录入人只能撤销「还没双方确认、不影响后续场次」的正常比分；
 //   其他情况（已确认、弃权 / 退赛、会推翻后续已录分场次）只有发起人能撤销，必须填原因，受影响的场次一并作废。
 // 所有撤销都写处理记录，被删的比分快照留档。
@@ -374,9 +373,9 @@ async function revokeMatch({ matchId, reason, confirmImpact }, uid) {
   const recorder = recorderOf(m) === uid;
   const admin = isAdmin(uid);
   const daily = !(m.drawId && m.drawKey);
+  if (daily && !admin) deny('日常比赛只有管理员可以撤销');
+  if (!owner && !recorder && !admin) deny('只有录入人、活动发起人或管理员可以撤销');
   const ids = await sidesOf(m, {});
-  const player = daily && !!sideOf(ids, uid); // 日常比赛的参加者
-  if (!owner && !recorder && !player && !admin) deny(daily ? '只有录入人、这场比赛的参加者或管理员可以撤销' : '只有录入人、活动发起人或管理员可以撤销');
   const pend = await getDoc('requests', 'sc_' + m._id);
   const open = isOpenReq(pend);
   if (open && !admin) deny('这场有待处理的改分申请，处理完之前不能撤销');
@@ -387,13 +386,10 @@ async function revokeMatch({ matchId, reason, confirmImpact }, uid) {
   const confirmed = !finishedReason(m) && (await confirmState(m, ids)).confirmed;
 
   if (daily) {
-    if (!admin) {
-      if (confirmed) deny('比分已经锁定，不能单方面撤销；如果比分有误，请「申请修改比分」');
-    }
     if (open && !(await claim(pend._id, uid))) deny('这场的改分申请正在处理中，请稍后再试');
     const removed = await voidRecords([m._id]);
     await closeReq();
-    await logAction(Object.assign({ type: 'revoke', matchId: m._id, by: uid, reason: cleanReason(reason), removed }, admin && !recorder && !player ? { byAdmin: true } : {}));
+    await logAction({ type: 'revoke', matchId: m._id, by: uid, reason: cleanReason(reason), removed, byAdmin: true });
     return { removed: removed.length, voided: [] };
   }
 
@@ -1435,7 +1431,7 @@ function checkedScore(sets, rule) {
   if (!res.ok) deny(res.msg);
   return res;
 }
-// 一场比赛适用的规则：活动按阶段 / 轮次；日常比赛就是录入时选的
+// 一场比赛适用的规则：活动按阶段 / 轮次；以前的日常比赛就是录入时选的（管理员更正时用）
 async function ruleOfMatch(m) {
   if (m.drawId && m.drawKey) { const d = await getDoc('draws', m.drawId); if (d) { d._id = m.drawId; return E.ruleFor(d, m.drawKey); } }
   const bestOf = m.bestOf === 3 ? 3 : 1;
@@ -1604,35 +1600,6 @@ async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, co
 }
 
 /* ---------- 比分纠错 ---------- */
-// 日常比赛：录入后直接生效；录入人和参赛者都可以直接改（改完立即生效）。
-// 已经锁定的比分（以前双方确认过的、管理员更正过的）不能直接改，只能申请修改或找管理员。
-// 读到之后、写入之前别人改过 / 锁定 / 撤销了就拒绝，避免同时改分时后写的盖掉先写的（2026-11-29）。
-async function editMatchScore({ matchId, sets }, uid) {
-  const { m, fin, ids } = await loadMatch(matchId, uid, {});
-  if (fin) deny(fin);
-  if (m.drawId) deny('活动比赛请在对阵表 / 场次里点这一场修改');
-  if (recorderOf(m) !== uid && !sideOf(ids, uid)) deny('只有录入人或这场比赛的参加者可以修改比分');
-  if ((await confirmState(m, ids)).confirmed) deny('比分已经锁定（双方确认过或管理员更正过），请「申请修改比分」');
-  const res = checkedScore(sets, await ruleOfMatch(m));
-  if (OF.canon(res.sets) === OF.canon(m.sets || []) && res.winner === m.winner) return { ok: true }; // 没有变化：不写、不留档
-  const baseSig = sigOf(m);
-  await db.runTransaction(async (tx) => {
-    const ref = tx.collection('matches').doc(m._id);
-    const cur = await readOptionalDoc(ref);
-    if (!cur) deny('这场比赛已被撤销');
-    const curSig = sigOf(cur);
-    if (curSig !== baseSig) deny('比分刚被别人改过，请刷新后再改');
-    // 版本变了：读完之后对方刚确认（锁定）了，不能再直接改（2026-12-04，和确认核对同一份版本）
-    if (revOf(cur) !== revOf(m)) deny('对方刚确认了比分，比分已经锁定；如需修改请「申请修改比分」');
-    const v = await readOptionalDoc(tx.collection('verified').doc(m._id));
-    if (v && v.adminSig && v.adminSig === curSig) deny('比分已经锁定（双方确认过或管理员更正过），请「申请修改比分」');
-    await ref.update({ data: { sets: res.sets, winner: res.winner, setsWon: res.won, rev: revOf(cur) + 1, editedAt: db.serverDate(), lastChange: { how: 'edit', by: uid, at: Date.now() } } });
-    // 改分留档：谁改的、改前改后的比分（直接改立即生效，出现争议时可以查）
-    await logAction({ type: 'edit', matchId: m._id, by: uid, from: { sets: m.sets || [], winner: m.winner }, to: { sets: res.sets, winner: res.winner } }, tx);
-  });
-  return { ok: true };
-}
-
 // 管理员更正比分（日常比赛和活动比赛都可以）：不需要填原因，直接生效并留档（谁改的、改前改后的比分）。
 // 更正后的比分算双方确认（锁定），这场待处理的改分申请随之失效。
 // 活动比赛：会改变后续已录分的场次时先返回 { needConfirm, impact }，带 confirmImpact 再提交，受影响的比分作废并留档。
@@ -1688,10 +1655,11 @@ async function adminFixScore({ matchId, sets, reason, confirmImpact }, uid) {
 async function requestScoreChange({ matchId, sets, reason }, uid) {
   const { m, fin, ids, side } = await loadMatch(matchId, uid, {});
   if (fin) deny(fin);
+  if (!m.drawId) deny('日常比赛的比分有误请找管理员更正');
   if (!side) deny('只有这场比赛的参加者可以申请修改比分');
   if (await supersededBy(m)) deny('这条比分已被新的记录取代');
   const st = await confirmState(m, ids);
-  if (!st.confirmed) deny(m.drawId ? '比分还没有双方确认，可以直接在场次里修改' : '日常比赛的比分可以直接修改，不用申请');
+  if (!st.confirmed) deny('比分还没有双方确认，可以直接在场次里修改');
   const why = cleanReason(reason, true);
   const res = checkedScore(sets, await ruleOfMatch(m));
   if (OF.canon(res.sets) === OF.canon(m.sets || []) && res.winner === m.winner) deny('新比分和原比分一样');
@@ -2135,7 +2103,7 @@ async function activeSet(ids, members) {
   (ids || []).forEach((id) => { if (isAdmin(id)) out[id] = true; });
   return out;
 }
-// 本人资料带上 left（2026-12-01）：已不是正式成员（被移除 / 申请没通过 / 没加入）的，选人的地方（记一场、
+// 本人资料带上 left（2026-12-01）：已不是正式成员（被移除 / 申请没通过 / 没加入）的，选人的地方（
 // 双打排班、选搭档、选人建活动）不再列出；历史战绩、名字照常显示
 function markLeft(p, active) {
   if (p && p.self && p._openid && !active[p._openid]) p.left = true;
@@ -2364,13 +2332,10 @@ async function auditSignups() {
 
 /* ========== 数据网关：小程序端所有数据库读写都经过这里 ========== */
 // 所有集合在控制台都设为「仅管理端可读写」，小程序端不能直接访问。
-// 这里先校验成员资格，再按原来的规则执行：成员可读；只有创建者能改 / 删自己的记录；新记录的 _openid 由服务端写入当前用户，不能伪造。
+// 这里先校验成员资格，再按白名单只读：网关不再有任何写入（2026-12-08 日常比赛录入停用，原来唯一的写入也去掉了）。
+// 写入都走专门的云函数操作：报名 signUp / cancelSignup，活动 createDraw / generateDraw / updateDrawInfo / removeDraw，
+// 比分 recordEventMatch / resolveFixture / 改分申请 / revokeMatch，本人资料 saveProfile
 const GW_READ = { matches: 1, players: 1, draws: 1, signups: 1, verified: 1 };
-// 可写集合按操作分开：signups 只能经 signUp / cancelSignup；matches 只能新增日常比赛，
-// 修改走 editMatchScore / 改分申请，删除走 revokeMatch（否则会绕过确认、审计和对后续场次的影响检查）
-// players 不能经网关写（手动新增球员已停用，旧客户端会收到明确提示），本人资料走 saveProfile；draws 走 createDraw / generateDraw / updateDrawInfo / removeDraw
-const GW_WRITE = { matches: 1 };
-const GW_OPS = { matches: { add: 1 } };
 const isPlain = (v) => v === null || ['string', 'number', 'boolean'].indexOf(typeof v) >= 0;
 function publicPlayer(d) {
   const out = Object.assign({}, d);
@@ -2427,62 +2392,8 @@ async function dataGateway({ op, coll, where, orders, skip, limit, id, data }, u
     return { data: visible(d) };
   }
   if (coll === 'players') deny('手动新增球员功能已停用，请使用本人资料');
-  if (!GW_WRITE[coll]) deny('没有权限修改这些内容');
-  if (!(GW_OPS[coll] || {})[op]) deny('没有权限进行这个操作');
-  // 网关只剩「新增日常比赛」一种写入：录入即生效，所以只有参赛者本人能录（按用户 ID，不看名字）
-  const clean = cleanDailyMatch(data, uid);
-  const allIds = clean.aIds.concat(clean.bIds);
-  const registered = new Set((await byIds('players', allIds, '_openid')).filter((p) => p.self && p.name).map((p) => p._openid));
-  if (allIds.some((x) => !registered.has(x))) deny('双方都要是已注册球员');
-  const active = await activeSet(allIds);
-  if (allIds.some((x) => !active[x])) deny('有球员已不是正式成员，不能记录');
-  await requireSafeText(clean.a.concat(clean.b).join('\n'), uid, '参加的球员');
-  const r = await col.add({ data: Object.assign(clean, { _openid: uid, createdAt: db.serverDate() }) });
-  return { _id: r._id };
-}
-// 网关新增日常比赛：只收这些字段（其余一律丢掉，不能夹带 rulingSig / verified 之类的内部字段或超大垃圾字段）；
-// 规则、双方、比分都在服务端重新校验，胜负和盘数由服务端按局分算出，不信任客户端传来的 winner / setsWon；createdAt 用服务器时间
-const isDay = (s) => { if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; const t = new Date(s + 'T00:00:00Z'); return !isNaN(t) && t.toISOString().slice(0, 10) === s; };
-function cleanDailyMatch(data, uid) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) deny('数据格式不对');
-  if (data.drawId !== undefined || data.drawKey !== undefined) deny('活动比赛请在对阵表 / 场次里录分');
-  const mine = (k) => Array.isArray(data[k]) && data[k].indexOf(uid) >= 0;
-  if (!mine('aIds') && !mine('bIds')) deny('只能记录自己参加的比赛'); // 先认人（按用户 ID，不看名字），再校验其他字段
-  const date = data.date;
-  if (!isDay(date)) deny('比赛日期不对');
-  if (date > today()) deny('比赛日期不能晚于今天');
-  const type = data.type;
-  if (type !== 'single' && type !== 'double') deny('请选择单打或双打');
-  const per = type === 'double' ? 2 : 1;
-  const side = (k) => {
-    const names = data[k], ids = data[k + 'Ids'];
-    if (!Array.isArray(names) || !Array.isArray(ids) || names.length !== per || ids.length !== per) deny(type === 'double' ? '双打每方要有 2 位球员' : '单打每方要有 1 位球员');
-    if (names.some((n) => typeof n !== 'string' || !n.trim() || n.length > 50 || /[\u0000-\u001f\u007f]/.test(n))) deny('参加的球员名字不对');
-    if (ids.some((x) => typeof x !== 'string' || !x.trim() || x.length > 64)) deny('双方都要是已注册球员');
-    return { names: names.map((n) => n.trim()), ids: ids.slice() };
-  };
-  const A = side('a'), B = side('b');
-  const all = A.ids.concat(B.ids);
-  if (new Set(all).size !== all.length) deny('同一位球员不能重复出现');
-  if (data.bestOf !== undefined && data.bestOf !== 1 && data.bestOf !== 3) deny('规则不对');
-  if (data.setGames !== undefined && data.setGames !== 4 && data.setGames !== 6 && data.setGames !== 8) deny('规则不对');
-  if (data.noAd !== undefined && typeof data.noAd !== 'boolean') deny('规则不对');
-  if (data.mtb !== undefined && typeof data.mtb !== 'boolean') deny('规则不对');
-  // 决胜盘抢七（2026-12-04）：mtbTo 只能是 7（抢七）或不带 / 10（抢十），7 要和 mtb 一起
-  if (data.mtbTo !== undefined && data.mtbTo !== RULES.TB_TO && data.mtbTo !== RULES.MTB_TO) deny('规则不对');
-  if (data.mtbTo === RULES.TB_TO && data.mtb !== true) deny('规则不对');
-  const bestOf = data.bestOf === 3 ? 3 : 1;
-  const setGames = data.setGames === 6 ? 6 : data.setGames === 8 ? 8 : 4;
-  const mtb = data.mtb === true;
-  if (setGames === 8 && bestOf === 3) deny('规则不对');
-  if (mtb && (bestOf !== 3 || setGames === 8)) deny('规则不对');
-  const rule = { bestOf, setGames, noAd: data.noAd !== false, mtb }; // 和 ruleOfMatch 的默认值一致
-  if (mtb && data.mtbTo === RULES.TB_TO) rule.mtbTo = RULES.TB_TO;
-  const res = checkedScore(data.sets, rule);
-  const doc = { date, type, bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd, a: A.names, b: B.names, aIds: A.ids, bIds: B.ids, sets: res.sets, winner: res.winner, setsWon: res.won };
-  if (mtb) doc.mtb = true;
-  if (rule.mtbTo) doc.mtbTo = rule.mtbTo;
-  return doc;
+  if (coll === 'matches' && op === 'add') deny('日常比赛录入已停用，活动里的比赛请到对阵表录分');
+  deny('没有权限修改这些内容');
 }
 
 /* ---------- 成长档案：私人比赛记录（只有本人可见） ----------
@@ -3012,7 +2923,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, editMatchScore, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

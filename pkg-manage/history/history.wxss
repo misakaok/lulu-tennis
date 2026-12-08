@@ -4,7 +4,6 @@
 .hs-n { font-size: 44rpx; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .hs-n.win { color: #E2F86A; } /* 胜：网球黄绿的浅色，深底上看得清 */
 .hs-l { margin-top: 8rpx; font-size: 22rpx; opacity: 0.85; }
-.seg { margin-bottom: 14rpx; }
 .h-flt { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16rpx; }
 .h-chips { display: flex; flex-wrap: wrap; align-items: center; }
 .h-chip {

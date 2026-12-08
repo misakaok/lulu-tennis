@@ -2,9 +2,6 @@
 .muted { color: #70708C; text-align: center; padding-top: 120rpx; }
 .field + .field { margin-top: 24rpx; }
 .field .label { display: block; margin-bottom: 14rpx; }
-.label-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 14rpx; }
-.label-row .label { margin-bottom: 0; }
-.label-note { font-size: 22rpx; color: #70708C; }
 .seg.tri .seg-item { font-size: 22rpx; padding: 14rpx 6rpx; line-height: 1.35; display: flex; align-items: center; justify-content: center; }
 .seg-item.dis { color: #B5B5CA; opacity: 0.55; }
 .gap { margin-top: 20rpx; }

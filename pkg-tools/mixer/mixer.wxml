@@ -86,7 +86,6 @@
       </view>
       <view class="btn-primary" hover-class="tap-on" bindtap="copyPlan">复制排班表发到群里</view>
     </block>
-    <view wx:else class="need-tip">至少选 4 位球友</view>
   </block>
 
   <!-- ════ 玩法二：4～16 人实时升降级冲场 ════ -->

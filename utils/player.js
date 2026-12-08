@@ -25,7 +25,7 @@ function matchRow(m, key, name, deltaOf, tagsOf) {
   const side = sideOf(m, key, name), o = side === 'a' ? 'b' : 'a';
   const myKeys = m[side + 'Keys'];
   const h = deltaOf[m._id];
-  const event = m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '日常比赛';
+  const event = m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '';
   // 活动名称里已经写了同一天（默认名称「11月25日 内部赛」）时，行首不再重复写一遍日期
   const ymd = /^\d{4}-(\d{2})-(\d{2})$/.exec(m.date || '');
   const dupDate = !!(ymd && m.drawId && event.indexOf(`${+ymd[1]}月${+ymd[2]}日`) >= 0);

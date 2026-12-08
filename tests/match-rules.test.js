@@ -196,7 +196,7 @@ test('记分器：局内平分与抢七分开选（deuce: ad + noAd: true 与 de
   assert.match(S.view(st(c2, '')).rulesText, /局内金球 · 抢七领先 2 分/);
 });
 
-test('记分器：决胜盘抢十（1:1 进抢十、发球轮转、每 6 分换边、完赛存法、统计/大字板与带入日常录分）', () => withWx({}, () => {
+test('记分器：决胜盘抢十（1:1 进抢十、发球轮转、每 6 分换边、完赛存法、统计/大字板）', () => withWx({}, () => {
   const c = { setGames: 4, deuce: 'gold', noAd: false, bestOf: 3, mtb: true };
   // 第一盘 A 4:1（5 局），第二盘 B 4:2（6 局），累计 11 局（奇数）：第三盘抢十应由 B 先发首球（A 先发第 1 局）
   const s1 = games('aaaba'); // A 4:1 (5 games)
@@ -239,13 +239,6 @@ test('记分器：决胜盘抢十（1:1 进抢十、发球轮转、每 6 分换�
   const back = S.undo(fin);
   assert.deepStrictEqual([S.replay(c, back.points).done, S.replay(c, back.points).mtb, S.replay(c, back.points).pts], [false, true, { a: 10, b: 9 }]);
 
-  // 带入日常录分（自己在 B 方对调）
-  const ho = S.handoff(fin, 'b');
-  assert.strictEqual(ho.mtb, true);
-  assert.strictEqual(ho.winner, 'b');
-  assert.deepStrictEqual(ho.sets[2], { a: 0, b: 1, tbA: 9, tbB: 11, mtb: true });
-  assert.ok(R.checkMatch(ho.sets, 3, ho).ok);
-
   // 盘间换边（第二盘总局数为奇数，进入抢十 tp=0 时触发盘间换边）
   const s2Odd = games('babbb'); // B 4:1 (5 games)
   const vBreak = S.view(st(c, s1 + s2Odd, 'a'));
@@ -276,7 +269,7 @@ test('记分器：旧草稿（无 deuce / mtb）行为不变；restore 拒绝非
   assert.strictEqual(S.restore({ v: 1, id: 'scbad5', cfg: { setGames: 4, noAd: true, bestOf: 3, mtb: 1 }, points: '' }), null, '非布尔 mtb');
 });
 
-test('记分页与记一场页规则联动：选 8 局自动切一盘并禁三盘两胜；选三盘可开抢十，切一盘自动关抢十', async () => {
+test('记分页规则联动：选 8 局自动切一盘并禁三盘两胜；选三盘可开抢十', async () => {
   const store = {};
   const wx = Object.assign(mockWx(store), { setKeepScreenOn() {}, vibrateShort() {}, showToast() {}, showModal() {} });
   const deps = {
@@ -295,18 +288,6 @@ test('记分页与记一场页规则联动：选 8 局自动切一盘并禁三�
     assert.strictEqual(sc.data.cfg.bestOf, 1, '8 局制点三盘两胜不生效');
     sc.setOpt(tap({ k: 'deuce', v: 'ad' }));
     assert.deepStrictEqual([sc.data.cfg.deuce, sc.data.cfg.noAd], ['ad', true]);
-
-    const add = loadPage('pkg-manage/add/add.js', wx, deps);
-    add.onLoad({});
-    add.setGames(tap({ v: '6' }));
-    add.setBestOf(tap({ v: '3' }));
-    add.setMtb(tap({ v: '1' }));
-    assert.deepStrictEqual([add.data.setGames, add.data.bestOf, add.data.mtb], [6, 3, true]);
-    assert.strictEqual(store.last_rules.mtb, true);
-    add.setGames(tap({ v: '8' }));
-    assert.deepStrictEqual([add.data.setGames, add.data.bestOf, add.data.mtb], [8, 1, false]);
-    add.setBestOf(tap({ v: '3' }));
-    assert.strictEqual(add.data.bestOf, 1);
   });
 });
 
@@ -411,7 +392,7 @@ test('rules：决胜盘抢七（mtbTo: 7）金球 7:6 结束、占先要领先 2
   assert.deepStrictEqual(E.normRule({ setGames: 4, noAd: true, bestOf: 3, mtb: true, mtbTo: 7 }), { setGames: 4, noAd: true, bestOf: 3 });
 });
 
-test('记分器：决胜盘抢七 1:1 后抢到 7 分；叫法、换边、规则文字写抢七；完赛带 mtbTo 并能带入日常录分；草稿校验 mtbTo', () => withWx({}, () => {
+test('记分器：决胜盘抢七 1:1 后抢到 7 分；叫法、换边、规则文字写抢七；完赛带 mtbTo；草稿校验 mtbTo', () => withWx({}, () => {
   const c = { setGames: 4, deuce: 'gold', noAd: true, bestOf: 3, mtb: true, mtbTo: 7 };
   assert.deepStrictEqual(S.cfgOf(c), { setGames: 4, noAd: true, deuce: 'gold', bestOf: 3, mtb: true, mtbTo: 7 });
   assert.strictEqual(S.cfgOf(Object.assign({}, c, { mtb: false })).mtbTo, undefined, '不抢决胜盘就不带 mtbTo');
@@ -428,9 +409,7 @@ test('记分器：决胜盘抢七 1:1 后抢到 7 分；叫法、换边、规则
   assert.deepStrictEqual([res.mtb, res.mtbTo, res.winner], [true, 7, 'a']);
   assert.deepStrictEqual(res.sets[2], { a: 1, b: 0, tbA: 7, tbB: 6, mtb: true });
   assert.deepStrictEqual(S.highlightsOf(res, null).find((x) => x.k === 'tb').t, '抢七');
-  const ho = S.handoff(fin, 'b');
-  assert.deepStrictEqual([ho.mtbTo, ho.winner, ho.sets[2]], [7, 'b', { a: 0, b: 1, tbA: 6, tbB: 7, mtb: true }]);
-  assert.ok(R.checkMatch(ho.sets, 3, ho).ok);
+  assert.ok(R.checkMatch(res.sets, 3, res).ok);
   // 草稿：mtbTo 只能是 7 且要开 mtb；抢十的旧草稿照旧
   const draft = (cfg) => ({ v: fin.v, id: 'scabc', cfg, points: '', createdAt: 1, updatedAt: 1 });
   assert.strictEqual(S.restore(draft(Object.assign({}, c))).cfg.mtbTo, 7);
@@ -439,42 +418,30 @@ test('记分器：决胜盘抢七 1:1 后抢到 7 分；叫法、换边、规则
   assert.strictEqual(S.restore(draft(Object.assign({}, c, { mtbTo: undefined }))).cfg.mtbTo, undefined);
 }));
 
-test('记一场 / 场边记分页：决胜盘三选一（打满第三盘 / 抢七 / 抢十），记住上次的选择，提交带 mtbTo: 7；旧的 data-v="1" 还是抢十', async () => {
+test('场边记分页：决胜盘三选一（打满第三盘 / 抢七 / 抢十）；开始记分时记住这次的规则，下次打开照这个预选', async () => {
   const store = {};
   const wx = Object.assign(mockWx(store), { setKeepScreenOn() {}, vibrateShort() {}, showToast() {}, showModal() {} });
   const deps = {
     '../../utils/member': { statusCached: async () => ({ status: 'active' }) },
     '../../utils/db': { cachedPlayersFull: () => [], fetchPlayersFull: async () => [], cachedProfile: () => null, getMyProfile: async () => null, myOpenid: async () => 'me' },
   };
-  for (const f of ['pkg-manage/add/add.wxml', 'pkg-manage/scorer/scorer.wxml']) {
-    const xml = fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
-    assert.ok(/<text class="label">决胜盘<\/text>[\s\S]*?打满第三盘[\s\S]*?data-v="7"[^>]*>抢七<[\s\S]*?data-v="10"[^>]*>抢十</.test(xml), f);
-  }
+  const xml = fs.readFileSync(path.resolve(__dirname, '..', 'pkg-manage/scorer/scorer.wxml'), 'utf8');
+  assert.ok(/<text class="label">决胜盘<\/text>[\s\S]*?打满第三盘[\s\S]*?data-v="7"[^>]*>抢七<[\s\S]*?data-v="10"[^>]*>抢十</.test(xml));
   await withWx(store, async () => {
-    const add = loadPage('pkg-manage/add/add.js', wx, deps);
-    add.onLoad({});
-    add.setBestOf(tap({ v: '3' }));
-    add.setMtb(tap({ v: '7' }));
-    assert.deepStrictEqual([add.data.mtb, add.data.mtbTo], [true, 7]);
-    assert.deepStrictEqual(plain(add.cfg()), { setGames: 4, noAd: true, mtb: true, mtbTo: 7 });
-    assert.deepStrictEqual([store.last_rules.mtb, store.last_rules.mtbTo], [true, 7]);
-    const again = loadPage('pkg-manage/add/add.js', wx, deps);
-    again.onLoad({});
-    assert.deepStrictEqual([again.data.mtb, again.data.mtbTo], [true, 7], '下次打开记得抢七');
-    add.setMtb(tap({ v: '1' }));
-    assert.deepStrictEqual([add.data.mtb, add.data.mtbTo, add.cfg().mtbTo], [true, 10, undefined]);
-    add.setMtb(tap({ v: '0' }));
-    assert.strictEqual(add.data.mtb, false);
-    const src = fs.readFileSync(path.resolve(__dirname, '..', 'pkg-manage/add/add.js'), 'utf8');
-    assert.ok(/if \(payload\.mtb && this\.data\.mtbTo === R\.TB_TO\) payload\.mtbTo = R\.TB_TO;/.test(src), '提交带 mtbTo');
-
     const sc = loadPage('pkg-manage/scorer/scorer.js', wx, deps);
     sc.onLoad();
     sc.setOpt(tap({ k: 'bestOf', v: '3' }));
-    sc.setOpt(tap({ k: 'mtb', v: '7' }));
-    assert.deepStrictEqual([sc.data.cfg.mtb, sc.data.cfg.mtbTo], [true, 7]);
     sc.setOpt(tap({ k: 'mtb', v: '10' }));
     assert.deepStrictEqual([sc.data.cfg.mtb, sc.data.cfg.mtbTo], [true, undefined]);
+    sc.setOpt(tap({ k: 'mtb', v: '7' }));
+    assert.deepStrictEqual([sc.data.cfg.mtb, sc.data.cfg.mtbTo], [true, 7]);
+    assert.strictEqual(store.last_rules, undefined, '只选规则不记');
+    sc.startNew();
+    assert.deepStrictEqual([store.last_rules.bestOf, store.last_rules.mtb, store.last_rules.mtbTo], [3, true, 7]);
+    delete store.scorer_draft;
+    const again = loadPage('pkg-manage/scorer/scorer.js', wx, deps);
+    again.onLoad();
+    assert.deepStrictEqual([again.data.cfg.bestOf, again.data.cfg.mtb, again.data.cfg.mtbTo], [3, true, 7], '下次打开记得抢七');
   });
 });
 

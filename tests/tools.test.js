@@ -1,10 +1,9 @@
-// 场边实用工具与数据闭环测试：AA 算账、4～8 人双打均衡排班、一键复刻上次活动、五维球风与关键分统计、球拍贴铅片配重计算、战绩按日期筛选
+// 场边实用工具与数据闭环测试：4～8 人双打均衡排班、一键复刻上次活动、五维球风与关键分统计、球拍贴铅片配重计算、战绩按日期筛选
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { createRequire } = require('module');
-const AA = require('../pkg-tools/utils/aa');
 const MX = require('../pkg-tools/utils/mixer');
 const LD = require('../pkg-tools/utils/ladder');
 const PV = require('../utils/player');
@@ -15,28 +14,6 @@ const T = [];
 const test = (name, fn) => T.push({ name, fn });
 const root = path.resolve(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-
-test('AA 算账（utils/aa.js）：全勤 1 份 + 半场 0.5 份均摊、每人保留到角（后面舍去）与群账单文案', () => {
-  // 场地 200 + 用球 80 = 280，全勤 4 人 + 半场 2 人 = 5 份 → 全勤 56、半场 28
-  const r = AA.calc({ court: 200, balls: 80, extra: 0, full: 4, half: 2 });
-  assert.deepStrictEqual([r.ready, r.total, r.shares, r.perFull, r.perHalf], [true, 280, 5, 56, 28]);
-  const bill = AA.formatBill({ court: 200, balls: 80, full: 4, half: 2 }, { title: '周六约球', date: '2026-11-28' });
-  assert.match(bill, /周六约球/);
-  assert.match(bill, /全勤每人：¥56/);
-  assert.match(bill, /半场每人：¥28/);
-  assert.ok(!/仅供参考|本地计算/.test(bill), '账单不再带「由 LULU 网球本地计算，仅供参考」（2026-12-02 用户要求）');
-  // 每人保留到角、后面舍去，不写多收 / 少收（2026-12-02 用户要求）
-  const y = AA.calc({ court: 50, balls: 50, full: 10, half: 1 });
-  assert.deepStrictEqual([y.perFullText, y.perHalfText], ['9.5', '4.7'], '100 元 10.5 份：9.52 → 9.5、4.76 → 4.7');
-  assert.deepStrictEqual([AA.calc({ court: 60, full: 11, mode: 'yuan' }).perFullText, AA.calc({ court: 3, full: 10 }).perFullText], ['5.4', '0.3'], '旧的取整参数不再起作用');
-  const yb = AA.formatBill({ court: 50, balls: 50, full: 10, half: 1 }, {});
-  assert.ok(/全勤每人：¥9\.5\n/.test(yb) && /半场每人：¥4\.7$/.test(yb) && !/取整|多收|少收|说明/.test(yb), yb);
-  assert.ok(!/取整|setMode|diffText/.test(['wxml', 'js'].map((x) => require('fs').readFileSync(require('path').join(__dirname, '..', 'pkg-tools/aa/aa.' + x), 'utf8')).join('')), '页面不再有取整');
-  // 费用或人数为 0：未就绪
-  assert.strictEqual(AA.calc({ court: 0, full: 4 }).ready, false);
-  assert.strictEqual(AA.calc({ court: 200, full: 0, half: 0 }).ready, false);
-  assert.strictEqual(AA.formatBill({ court: 0, full: 4 }), '');
-});
 
 test('双打均衡排班（utils/mixer.js）：4 人按水平最均衡配对；6 人多轮轮休公平；8 人 2 块场全员同时上场且文案可复制', () => {
   // 4 人：高+低 vs 中+中（4.0+2.0=3.0 vs 3.5+2.5=3.0），应选出最接近组合
@@ -341,13 +318,15 @@ test('球拍贴铅片配重计算（K.tuneRacket）：按标准 27 英寸力学�
   assert.strictEqual(tail.newWeight, 310);
   assert.ok(tail.balDiff < -8);
   assert.ok(tail.swDelta < 0.3);
-  // 入口与合规：球拍页有配重计算入口，活动详情页有 AA 算账；场边工具 12-03 起不放「我的」，场边记分和排班与冲场在「记一场」页
+  // 入口与合规：球拍页有配重计算入口；活动详情页「时间地点」卡有「场边工具」（放在原来 AA 算账的位置，AA 算账 12-08 已删除）；场边工具不放「我的」
   assert.ok(/bindtap="openTune"/.test(read('pages/racket/racket.wxml')));
-  assert.ok(/bindtap="openAA"/.test(read('pages/draw-view/draw-view.wxml')));
+  assert.ok(/<view class="card info">[\s\S]*?bindtap="openTools">场边工具<\/view>/.test(read('pages/draw-view/draw-view.wxml')));
+  const noComments = (t) => t.replace(/<!--[\s\S]*?-->|\/\/.*$/gm, '');
+  assert.ok(!/openAA|AA 算账|aa\/aa/.test(noComments(read('pages/draw-view/draw-view.wxml') + read('pages/draw-view/draw-view.js')) + read('app.json')), 'AA 算账已删除');
+  assert.ok(!fs.existsSync(path.join(root, 'pkg-tools/aa')) && !fs.existsSync(path.join(root, 'pkg-tools/utils/aa.js')));
   const meXml = read('pages/me/me.wxml').replace(/<!--[\s\S]*?-->/g, '');
   assert.ok(!/openScorer|openAA|openMixer|场边工具/.test(meXml));
-  const addXml = read('pkg-manage/add/add.wxml'), addJs = read('pkg-manage/add/add.js');
-  assert.ok(/bindtap="openMixer"/.test(addXml) && /bindtap="openScorer"/.test(addXml) && /\/pkg-tools\/mixer\/mixer/.test(addJs));
+  assert.ok(/bindtap="openScorer"/.test(read('pkg-manage/score/score.wxml')) && /\/pkg-manage\/scorer\/scorer\?go=1/.test(read('pkg-manage/score/score.js')));
 });
 
 test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛、单双打/本人胜负统计、相邻比赛日切换与一键清除', () => {
@@ -437,7 +416,7 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   assert.deepStrictEqual([p.data.page, p.data.totalPages, p.data.totalCount, countItems()], [1, 2, 6, 5]);
 });
 
-test('录完比赛顺手记球拍时长（K.estimateMatchMins / K.liveRackets + pages/add & pages/score）：仅有在役球拍且本人首次录分时弹出', async () => {
+test('录完比赛顺手记球拍时长（K.estimateMatchMins / K.liveRackets + pages/score）：仅有在役球拍且本人首次录分时弹出', async () => {
   assert.strictEqual(K.estimateMatchMins([{ a: 4, b: 2 }]), 25);
   assert.strictEqual(K.estimateMatchMins([{ a: 4, b: 3 }]), 30);
   assert.strictEqual(K.estimateMatchMins([{ a: 6, b: 4 }]), 45);
@@ -451,47 +430,13 @@ test('录完比赛顺手记球拍时长（K.estimateMatchMins / K.liveRackets + 
   const live = K.liveRackets(rks);
   assert.deepStrictEqual(live.map((x) => x.id), ['r1', 'r2'], '只含在役球拍并按编号升序');
 
-  // pages/add：提交成功后若有在役球拍则弹出顺手记时长弹层，保存后写 play 日志并跳转详情
-  const savedLogs = [], redirects = [];
+  const savedLogs = [];
   const rkMock = {
     cachedList: () => ({ rackets: rks, logs: [] }),
     load: async () => ({ rackets: rks, logs: [] }),
     saveLog: async (id, rid, rec) => { savedLogs.push({ rid, rec }); return 'log1'; },
     refreshBadge: () => Promise.resolve(0),
   };
-  let addDef;
-  const addFile = path.join(root, 'pkg-manage/add/add.js');
-  const addReq = createRequire(addFile);
-  vm.runInNewContext(read('pkg-manage/add/add.js'), {
-    require: (id) => {
-      if (id === '../../utils/rackets') return rkMock;
-      if (id === '../../utils/db') return {
-        fetchPlayersFull: async () => [], cachedPlayersFull: () => [], cachedProfile: () => null,
-        getMyProfile: async () => null, myOpenid: async () => 'me', cachedOpenid: () => 'me',
-        addMatch: async () => ({ _id: 'm99' }),
-      };
-      return addReq(id);
-    },
-    wx: {
-      getStorageSync: () => ({}), setStorageSync() {}, removeStorageSync() {},
-      showToast() {}, showModal() {}, redirectTo: (o) => redirects.push(o.url),
-    },
-    Page: (d) => { addDef = d; }, console, Date, setTimeout: (fn) => fn(),
-  });
-  const ap = Object.assign({}, addDef, { data: JSON.parse(JSON.stringify(addDef.data)), setData(o) { Object.assign(this.data, o); }, selectComponent: () => null });
-  ap.data.canRecordDaily = true; ap.data.date = '2026-11-25';
-  ap.myId = 'me'; ap.uidOf = { 我: 'me', 对手: 'op' };
-  ap.result = { sets: [{ a: 6, b: 4 }], winner: 'a', won: { a: 1, b: 0 }, a: ['我'], b: ['对手'] };
-  await ap.submit();
-  assert.strictEqual(ap.data.rkOpen, true);
-  assert.deepStrictEqual([ap.data.rkId, ap.data.rkMin], ['r1', '45']);
-  assert.strictEqual(redirects.length, 0, '弹层打开时不立即跳走');
-  ap.rkMinQuick({ currentTarget: { dataset: { m: '60' } } });
-  await ap.saveRkLog();
-  assert.strictEqual(savedLogs.length, 1);
-  assert.deepStrictEqual([savedLogs[0].rid, savedLogs[0].rec.kind, savedLogs[0].rec.minutes], ['r1', 'play', 60]);
-  assert.deepStrictEqual(redirects, ['/pkg-manage/match/match?id=m99']);
-
   // pages/score：非本人参赛或修改已有比分不弹；本人首次录分且有在役球拍才弹
   let scDef;
   const scFile = path.join(root, 'pkg-manage/score/score.js');
@@ -527,7 +472,7 @@ test('录完比赛顺手记球拍时长（K.estimateMatchMins / K.liveRackets + 
   assert.strictEqual(backs, 2);
 });
 
-test('个人全部比赛页（pages/history）：活动/日常、单双打、胜负、日期多维筛选与每页 15 场翻页；亮点标签和对手同一行', () => {
+test('个人全部比赛页（pages/history）：单双打、胜负、日期多维筛选与每页 15 场翻页（没有「活动 / 日常比赛」分段）；亮点标签和对手同一行', () => {
   const filename = path.join(root, 'pkg-manage/history/history.js');
   const req = createRequire(filename);
   let def;
@@ -576,6 +521,13 @@ test('个人全部比赛页（pages/history）：活动/日常、单双打、胜
   assert.deepStrictEqual([p.data.totalCount, p.data.hasFilter, p.data.page], [17, false, 1]);
   // 页面：亮点标签在对手那一行（不另起一行），翻页条写「条记录」（弃权、轮空在列表里但不算场数）
   const wxml = read('pkg-manage/history/history.wxml');
+  // 比赛都在活动里（日常比赛录入停用、旧记录已删，12-08）：界面上不再出现「日常比赛」标签和筛选
+  const noComments = (t) => t.replace(/<!--[\s\S]*?-->|\/\/.*$/gm, '');
+  ['pkg-manage/history/history.wxml', 'pkg-manage/history/history.js', 'pages/index/index.wxml', 'pages/index/index.js', 'pkg-manage/match/match.wxml', 'pkg-manage/match/match.js',
+    'pkg-manage/components/match-social/match-social.wxml', 'components/player-home/player-home.wxml', 'utils/player.js'].forEach((f) => {
+    assert.ok(!/日常比赛|'daily'|st\.daily/.test(noComments(read(f))), f);
+  });
+  assert.ok(!/bindtap="setFilter"/.test(wxml));
   // 全部比赛、球员主页的近期比赛和交手记录：标签都和对手同一行，最多 2 个
   for (const f of ['pkg-manage/history/history.wxml', 'components/player-home/player-home.wxml']) {
     const x = read(f);

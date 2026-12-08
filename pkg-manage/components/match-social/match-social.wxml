@@ -3,11 +3,7 @@
   <view wx:if="{{loading && !st}}" class="ms-muted"></view>
   <view wx:elif="{{err}}" class="ms-muted">{{err}}</view>
   <block wx:elif="{{st}}">
-    <view wx:if="{{st.finished && st.daily && !st.confirmed}}" class="ms-banner ok">
-      <view class="ms-ic">✓</view>
-      <view class="ms-bt"><view class="ms-b1">比分已生效</view></view>
-    </view>
-    <block wx:elif="{{st.finished}}">
+    <block wx:if="{{st.finished}}">
       <view class="ms-banner {{st.confirmed ? 'ok' : ''}}">
         <view class="ms-ic">✓</view>
         <view class="ms-bt">
@@ -50,7 +46,7 @@
   <!-- 操作：改分、管理员更正、撤销。已锁定的比分只有发起人 / 管理员能撤销；云函数会再校验 -->
   <view wx:if="{{st}}" class="ms-acts">
     <block wx:if="{{st.finished && !st.request}}">
-      <view wx:if="{{st.canEdit || (st.drawId && st.mySide && !st.confirmed)}}" class="ms-act" bindtap="edit">修改比分</view>
+      <view wx:if="{{st.drawId && st.mySide && !st.confirmed}}" class="ms-act" bindtap="edit">修改比分</view>
       <view wx:elif="{{st.canRequestChange}}" class="ms-act" bindtap="requestChange">申请修改比分</view>
     </block>
     <view wx:if="{{st.finished && st.canAdminFix}}" class="ms-act" bindtap="adminFix">管理员更正</view>

@@ -19,6 +19,7 @@ const EB = require('../../utils/event-best'); // 「本场之最」：活动打�
 const { setChanged } = require('../../utils/set-changed'); // 预览、云端两次内容一样时不再整块传（对阵表、赛程有十几 KB，对阵组件也不用重算）
 
 const NO_PARTNER = '暂时没有搭档（由发起人配对）';
+const TOOLS = [{ t: '场边记分', url: '/pkg-manage/scorer/scorer' }, { t: '排班与冲场', url: '/pkg-tools/mixer/mixer' }];
 
 // 头卡说明行：对阵生成后不再写「每组前 N 名进入下一轮」（下面积分榜标题里有），日期也不写（时间地点卡里有）——2026-11-29 用户看到这一行太长、日期被拆成两行
 function modeText(d, signing) {
@@ -500,26 +501,18 @@ Page({
       wx.openLocation({ latitude: loc.latitude, longitude: loc.longitude, name: p.name || d.venue || '活动场地', address: p.address || '', scale: 16 });
     }
   },
-  // 点报名名单里的球员 → 球员主页（按用户 ID 打开，和「我的」同一套页面）
-  openAA() {
-    const d = this.d;
-    if (!d) return;
-    let n = 0;
-    if (d.status === 'signup') {
-      n = (this.data.signups || []).filter((s) => !s.waiting).reduce((acc, s) => acc + ((s.members && s.members.length) || 1), 0);
-    } else {
-      const wd = {};
-      (d.withdrawals || []).forEach((w) => { if (w && w.entrant) wd[w.entrant] = 1; });
-      const active = (d.entrants || []).filter((e) => e && !wd[e]);
-      n = active.reduce((acc, e) => acc + String(e).split(' / ').filter(Boolean).length, 0);
-    }
-    const q = `title=${encodeURIComponent(d.title || '')}&date=${encodeURIComponent(d.date || '')}&n=${n || 4}`;
-    wx.navigateTo({ url: '/pkg-tools/aa/aa?' + q });
+  // 场边工具：场边记分（有没打完的一场，记分页自己会问继续还是新一场）、排班与冲场（名单在那一页自己选）；和以前战绩页右下角的一样
+  openTools() {
+    wx.showActionSheet({
+      itemList: TOOLS.map((t) => t.t),
+      success: (r) => { const t = TOOLS[r.tapIndex]; if (t) wx.navigateTo({ url: t.url }); },
+    });
   },
   openPoster() {
     if (!this.d || this.d.status === 'signup') return;
     wx.navigateTo({ url: '/pkg-tools/draw-poster/draw-poster?id=' + encodeURIComponent(this.id) });
   },
+  // 点报名名单里的球员 → 球员主页（按用户 ID 打开，和「我的」同一套页面）
   openPlayer(e) {
     const uid = e.currentTarget.dataset.uid;
     if (!uid) { wx.showToast({ title: '这位球员没有绑定账号', icon: 'none' }); return; }

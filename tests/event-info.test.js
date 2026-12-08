@@ -73,7 +73,7 @@ test('活动列表：管理员入口随服务端身份（60 秒缓存）变化�
   assert.strictEqual(p.data.canPublish, false); assert.strictEqual(navigations, 1);
 });
 
-test('活动页「创建球友活动」、战绩页「记一场」：本机记得身份就一打开就显示，不等云端；云端说不是再收起', async () => {
+test('活动页「创建球友活动」：本机记得身份就一打开就显示，不等云端；云端说不是再收起', async () => {
   let admin = true, active = true;
   const member = {
     knownActive: () => true, isAdminLocal: () => true, isGuest: () => false,
@@ -89,15 +89,6 @@ test('活动页「创建球友活动」、战绩页「记一场」：本机记�
   assert.strictEqual(d.data.canPublish, true, '活动页打开就显示');
   admin = false; d.load(); await new Promise((r) => setImmediate(r));
   assert.strictEqual(d.data.canPublish, false, '云端说不是管理员：收起（不等活动列表读完）');
-  const i = load('pages/index/index.js', { showToast() {}, getStorageSync: () => '', hideShareMenu() {} }, 'Page', {
-    '../../utils/member': member,
-    '../../utils/db': { cachedMatchesAll: () => [], cachedPlayersFull: () => [], cachedProfile: () => null, cachedOpenid: () => '', profilesOf: () => ({}), matchesAllShared: never, playersShared: never, myOpenid: never },
-  });
-  i.render = () => {};
-  i.onLoad();
-  assert.strictEqual(i.data.canRecordDaily, true, '战绩页打开就显示');
-  active = false; i.load(); await new Promise((r) => setImmediate(r));
-  assert.strictEqual(i.data.canRecordDaily, false);
 });
 
 test('「我的」页：球员卡和成员管理入口按本机记得的身份先显示；本机没记录时等云端', () => {
@@ -165,46 +156,7 @@ test('活动列表置顶：置顶的排最前（越晚置顶越靠前），带�
   assert.ok(/wx:if="\{\{item.pinnedAt\}\}" class="ui-tag d-pin">置顶</.test(xml));
 });
 
-test('战绩页：「记一场」用缓存版身份显示，和读数据同时进行；查不到身份时收起按钮，列表照常显示', async () => {
-  let active = true, fail = false, realtime = 0, rendered = 0;
-  const deps = {
-    '../../utils/member': {
-      statusCached: async () => { if (fail) throw new Error('网络异常'); return { status: active ? 'active' : 'removed', isAdmin: false }; },
-      status: async () => { realtime++; return { status: active ? 'active' : 'removed', isAdmin: false }; },
-    },
-    '../../utils/db': {
-      cachedMatchesAll: () => [], cachedPlayersFull: () => [], cachedProfile: () => null,
-      matchesAllShared: async () => [], playersShared: async () => [], myOpenid: async () => 'alice', profilesOf: () => ({}),
-    },
-  };
-  const p = load('pages/index/index.js', { showToast() {}, getStorageSync: () => '' }, 'Page', deps);
-  p.render = () => { rendered++; };
-  p.sig = null;
-  await p.load();
-  assert.strictEqual(p.data.canRecordDaily, true);
-  active = false; p.sig = null; await p.load();
-  assert.strictEqual(p.data.canRecordDaily, false);
-  active = true; fail = true; p.sig = null; await p.load();
-  assert.strictEqual(p.data.canRecordDaily, false);
-  assert.strictEqual(rendered, 3); assert.strictEqual(p.data.loading, false);
-  assert.strictEqual(realtime, 0);
-});
-
-test('日常录分页：正式成员（不必是管理员）可以录；不是正式成员不能提交，每次打开实时校验', async () => {
-  let status = 'pending', submitted = 0, loaded = 0;
-  const deps = { '../../utils/member': { status: async () => ({ status, isAdmin: false }), knownActive: () => false }, '../../utils/db': { addMatch() { submitted++; } } };
-  const p = load('pkg-manage/add/add.js', {}, 'Page', deps);
-  p.loadPlayers = async () => { loaded++; };
-  await p.onShow(); await p.submit();
-  assert.strictEqual(p.data.canRecordDaily, false); assert.match(p.data.authError, /正式成员/);
-  assert.strictEqual(submitted, 0); assert.strictEqual(loaded, 0);
-  status = 'active'; await p.onShow();
-  assert.strictEqual(p.data.canRecordDaily, true); assert.strictEqual(loaded, 1);
-  status = 'removed'; await p.onShow();
-  assert.strictEqual(p.data.canRecordDaily, false);
-});
-
-test('创建活动 / 记一场：本机记得身份就先显示、不等云端校验；校验不通过再收起', async () => {
+test('创建活动：本机记得是管理员就先显示、不等云端校验；校验不通过再收起', async () => {
   let resolve, member;
   const wait = () => new Promise((r) => { resolve = r; });
   const deps = {
@@ -230,16 +182,6 @@ test('创建活动 / 记一场：本机记得身份就先显示、不等云端�
   assert.strictEqual(q.data.canPublish, false);
   resolve({ status: 'active', isAdmin: true }); await done2;
   assert.strictEqual(q.data.canPublish, true);
-  // 记一场：先显示、同时读球员；校验不通过再收起
-  let loaded = 0;
-  const a = load('pkg-manage/add/add.js', {}, 'Page', deps);
-  a.loadPlayers = async () => { loaded++; };
-  const shown = a.onShow();
-  await Promise.resolve();
-  assert.strictEqual(a.data.canRecordDaily, true); assert.strictEqual(loaded, 1);
-  resolve({ status: 'removed' }); await shown;
-  assert.strictEqual(a.data.canRecordDaily, false); assert.match(a.data.authError, /正式成员/);
-  assert.strictEqual(loaded, 1, '球员只读一次');
 });
 
 test('创建活动顶部概要：形式、签位数 / 组数、参加方式，日期、时间、单双打、组别，选项一改就跟着变', () => {

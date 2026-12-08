@@ -1,4 +1,4 @@
-<view class="page {{canRecordDaily ? 'with-fab' : ''}}">
+<view class="page">
   <!-- 顶部不放「战绩」大标题和「本月 N 场 · 共 N 场 · N 位球员」（2026-11-25 用户要求去掉；底部标签栏已写着「战绩」） -->
   <!-- 我的战绩卡（每页唯一的渐变块）；没有账号或还没比赛时显示全部比赛的统计 -->
   <!-- 背景：俯拍球网横在卡片底边，网球停在网带上（images/bg-mine.jpg） -->
@@ -73,7 +73,6 @@
     <image class="empty-art" src="/images/art-ball.png" mode="aspectFit" />
     <view>{{pickDate && !who && filter === 'all' ? daySummary.label + ' 还没有比赛记录' : (who || filter !== 'all' || pickDate ? '没有符合条件的比赛' : '还没有比赛记录')}}</view>
     <view wx:if="{{pickDate}}" class="btn-line small" hover-class="tap-on" bindtap="clearDate">查看全部比赛</view>
-    <view wx:elif="{{canRecordDaily && !who && filter === 'all'}}" class="btn-primary small" hover-class="tap-on" bindtap="goAdd">记录一场日常比赛</view>
   </view>
 
   <block wx:for="{{groups}}" wx:key="date" wx:for-item="g" wx:for-index="gi">
@@ -82,7 +81,6 @@
       <view class="mc-meta">
         <text class="mc-type">{{item.typeText}}</text>
         <text wx:if="{{item.eventText}}" class="mc-ev">{{item.eventText}}</text>
-        <text wx:else class="mc-ev daily">日常比赛</text>
         <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mc-tag">{{t.t}}</text>
         <text wx:if="{{item.pending}}" class="ui-tag warn mc-pend">待确认</text>
         <text wx:if="{{item.alert}}" class="ui-tag {{item.alert === '新' ? 'solid' : 'warn'}} mc-tag">{{item.alert}}</text>
@@ -121,9 +119,4 @@
     </picker>
     <view class="pg-btn {{page >= totalPages ? 'off' : ''}}" hover-class="{{page < totalPages ? 'tap-on' : ''}}" bindtap="nextPage">下一页 ›</view>
   </view>
-</view>
-
-<!-- 记录日常比赛（活动比赛在签表里录）；场边记分在「记一场」页里面 -->
-<view wx:if="{{canRecordDaily}}" class="fabs">
-  <view class="fab" hover-class="tap-on" bindtap="goAdd"><text class="fab-p">＋</text>记一场</view>
 </view>
