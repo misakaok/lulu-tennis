@@ -240,6 +240,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .bs-grid { display: flex; flex-wrap: wrap; justify-content: space-between; }
 .bs-cell { position: relative; width: calc(50% - 8rpx); box-sizing: border-box; margin-top: 16rpx; padding: 22rpx 22rpx 20rpx; background: #F6F6FB; border-radius: 22rpx; }
 .bs-cell:nth-child(-n+2) { margin-top: 0; }
+.bs-cell:last-child:nth-child(odd) { width: 100%; } /* 单数项时最后一格单独一行，占满不留空 */
 .bs-face { position: absolute; right: 18rpx; top: 16rpx; width: 52rpx; height: 80rpx; background-size: 100% 100%; background-repeat: no-repeat; }
 .bs-t { font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 .bs-v { display: flex; align-items: baseline; margin-top: 6rpx; }
