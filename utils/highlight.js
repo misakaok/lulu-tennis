@@ -15,6 +15,8 @@ const hasMtb = (s) => hasTb(s) && s.mtb === true;
 
 // side 这一方赢下的抢七盘数
 const tbWins = (m, side) => (m.sets || []).filter((s) => hasTb(s) && s[side] > s[other(side)]).length;
+// side 这一方赢下的抢七盘数，抢十不算（决胜盘打抢七 mtbTo: 7 的算，和「抢七」标签的叫法一致）：本场之最「大心脏」、排行页抢七榜用
+const tb7Wins = (m, side) => (m.sets || []).filter((s) => hasTb(s) && (s.mtb !== true || m.mtbTo === 7) && s[side] > s[other(side)]).length;
 // side 这一方有没有送蛋（一盘没让对手拿到一局）
 const isBagel = (s, side) => s[side] > s[other(side)] && s[other(side)] === 0 && s[side] >= 4;
 const bagelBy = (m, side) => (m.sets || []).some((s) => isBagel(s, side));
@@ -74,4 +76,4 @@ function tagsOf(matches, ratings) {
   return tags;
 }
 
-module.exports = { matchTags, tagsOf, tbWins, bagelBy, bagelSets, comebackBy, upsetBy, byTime, UPSET_GAP, STOP_MIN };
+module.exports = { matchTags, tagsOf, tbWins, tb7Wins, bagelBy, bagelSets, comebackBy, upsetBy, byTime, UPSET_GAP, STOP_MIN };

@@ -235,3 +235,15 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .cp-b.mine .cp-stage { color: #3F5B00; }
 .cp-b.mine .cp-n { color: #2E3600; }
 .cp-score { margin-top: 4rpx; font-size: 24rpx; font-weight: 600; color: #70708C; }
+
+/* 本场之最：两列小格，每格一个大数字 + 单位，下面是谁和一句调侃；送蛋 / 吃蛋右上角一只表情蛋（60×92 的图） */
+.bs-grid { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.bs-cell { position: relative; width: calc(50% - 8rpx); box-sizing: border-box; margin-top: 16rpx; padding: 22rpx 22rpx 20rpx; background: #F6F6FB; border-radius: 22rpx; }
+.bs-cell:nth-child(-n+2) { margin-top: 0; }
+.bs-face { position: absolute; right: 18rpx; top: 16rpx; width: 52rpx; height: 80rpx; background-size: 100% 100%; background-repeat: no-repeat; }
+.bs-t { font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
+.bs-v { display: flex; align-items: baseline; margin-top: 6rpx; }
+.bs-n { font-size: 52rpx; font-weight: 800; color: #4F4F7D; line-height: 1.1; }
+.bs-u { margin-left: 8rpx; font-size: 24rpx; color: #5C5C76; }
+.bs-who { margin-top: 8rpx; font-size: 26rpx; font-weight: 600; color: #2E2E4A; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-all; } /* 双打「甲 / 乙 对 丙 / 丁」一行放不下：最多两行 */
+.bs-line { margin-top: 4rpx; font-size: 24rpx; color: #70708C; }

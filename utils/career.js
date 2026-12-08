@@ -18,7 +18,7 @@ const isFinal = (m) => !!m.drawId && /(^|· )(决赛|最后一轮)$/.test(m.stag
 const pct = (win, played) => (played ? Math.round((win / played) * 100) : 0);
 
 const REVENGE_AFTER = 3; // 复仇：对同一位对手连输几场后赢回来
-const RELATION_MIN = 2;  // 苦主 / 福星：至少输 / 赢过这么多场
+const RELATION_MIN = 2;  // 克星 / 苦主：至少输 / 赢过这么多场
 // 比赛日期在第几周（周一到周日算一周），用来数「连续几周有比赛」；日期不对返回 null
 const weekOf = (date) => { const t = Date.parse(String(date || '') + 'T00:00:00Z'); return isNaN(t) ? null : Math.floor((t / 86400000 + 3) / 7); };
 
@@ -106,7 +106,7 @@ function career(matches, key, name, history, pre) {
   // 交手最多的对手（至少 2 场）
   const rivals = Object.keys(opp).map((k) => opp[k]).sort((x, y) => y.played - x.played || y.win - x.win);
   if (rivals.length && rivals[0].played >= 2) c.rival = { name: rivals[0].name, played: rivals[0].played, win: rivals[0].win, lose: rivals[0].played - rivals[0].win };
-  // 苦主：输给 TA 最多（负多于胜）；福星：赢 TA 最多（胜多于负）。都至少 RELATION_MIN 场
+  // 克星：输给 TA 最多（负多于胜）；苦主：赢 TA 最多（胜多于负）。都至少 RELATION_MIN 场
   const rel = (r) => ({ key: r.key, name: r.name, played: r.played, win: r.win, lose: r.played - r.win });
   const all = rivals.map(rel);
   c.nemesis = all.filter((r) => r.lose >= RELATION_MIN && r.lose > r.win).sort((x, y) => y.lose - x.lose || x.win - y.win)[0] || null;

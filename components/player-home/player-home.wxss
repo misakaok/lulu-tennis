@@ -187,3 +187,18 @@
 .rp-tag.rp-on { background: #C9E33A; color: #2E3600; }
 .rp-s { margin-top: 6rpx; font-size: 24rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-go { flex: none; font-size: 36rpx; line-height: 1; color: #C5C5DA; }
+
+/* 克星 · 苦主：两格并排（只有一个时占满一行）；克星淡砖红底（输给 TA），苦主浅黄绿底（赢 TA） */
+.rv-row { display: flex; }
+.rv { flex: 1; min-width: 0; padding: 20rpx 22rpx; border-radius: 22rpx; }
+.rv + .rv { margin-left: 16rpx; }
+.rv.kx { background: #FBF2F2; }
+.rv.kz { background: #F4F9E3; }
+.rv-l { font-weight: 600; }
+.kx .rv-l { color: #A64848; background: #F7E9E9; }
+.kz .rv-l { color: #3F5B00; background: #E9F5BE; }
+.rv-who { display: flex; align-items: center; margin-top: 14rpx; }
+.rv-who .avatar { flex: none; margin-right: 12rpx; }
+.rv-n { min-width: 0; font-size: 30rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-rec { margin-top: 10rpx; font-size: 26rpx; color: #5C5C76; }
+.rv-line { margin-top: 4rpx; font-size: 24rpx; color: #70708C; }

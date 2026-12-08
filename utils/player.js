@@ -382,13 +382,27 @@ function styleView(matches, key, name, ratings, clutch, heatmap) {
   };
 }
 
-// 苦主 / 福星 / 最佳拍档：三个首字圆。对方有账号时带 uid（可以点进主页）；三个都没有返回 null
+// 克星 / 苦主 / 最佳拍档：三个首字圆。对方有账号时带 uid（可以点进主页）；三个都没有返回 null。
+//   克星是输给 TA 最多的人，苦主是赢 TA 最多的人（2026-12-08 和球员主页的「克星 · 苦主」统一叫法，原来叫苦主 / 福星）
 function relationsView(nemesis, prey, mate, profiles) {
   if (!nemesis && !prey && !mate) return null;
   const cell = (l, d, r) => (r
     ? { l, d, name: r.name, initial: initialOf(r.name), color: colorOf(r.name), rec: `${r.win} 胜 ${r.lose} 负`, uid: profiles && profiles[r.key] ? r.key : '' }
     : { l, d, none: true });
-  return [cell('苦主', '输给 TA 最多', nemesis), cell('福星', '赢 TA 最多', prey), cell('最佳拍档', '搭档胜率最高', mate)];
+  return [cell('克星', '输给 TA 最多', nemesis), cell('苦主', '赢 TA 最多', prey), cell('最佳拍档', '搭档胜率最高', mate)];
+}
+
+// 球员主页「克星 · 苦主」（2026-12-08 用户要的趣味内容，大家都看得到）：和球风数据页同一个口径（utils/career.js 的 nemesis / prey，
+//   单打双打都算、至少 2 场、负多于胜 / 胜多于负）。who 是主页主人的称呼（本人「你」、别人「TA」），战绩从主人这边算；
+//   每格一句固定的调侃。两个都没有返回 null
+function rivalsView(nemesis, prey, profiles, who) {
+  const cell = (k, l, r, line) => ({
+    k, l, name: r.name, uid: profiles && profiles[r.key] ? r.key : '', rec: `${who} ${r.win} 胜 ${r.lose} 负`, line,
+  });
+  const out = [];
+  if (nemesis) out.push(cell('kx', '克星', nemesis, `${who}一见就头疼`));
+  if (prey) out.push(cell('kz', '苦主', prey, `被${who}拿捏了`));
+  return out.length ? out : null;
 }
 
 // 返回值里的 tagsOf（全部比赛的亮点标签）只给调用方算交手记录用，不要整个 setData
@@ -540,4 +554,4 @@ function rowCols(rows, winText) {
   return { tag, sc: sc ? sc + 4 : 0 };
 }
 
-module.exports = { rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, NONE };
+module.exports = { rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, rivalsView, NONE };

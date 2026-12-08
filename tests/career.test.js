@@ -154,7 +154,7 @@ test('新徽章：抢七之王、铁人、全勤、社交达人、复仇、巨�
   assert.ok(got(CA.career(up, 'ue', 'E', [], r5.pre), 'giant'));
 });
 
-test('苦主 / 福星 / 最佳拍档：苦主负多于胜，福星胜多于负，都至少 2 场；对方有账号才能点进主页', () => {
+test('克星 / 苦主 / 最佳拍档（2026-12-08 由苦主 / 福星改名）：克星负多于胜，苦主胜多于负，都至少 2 场；对方有账号才能点进主页', () => {
   const vs = (date, w, k, n) => mk(date, w, { b: [n], bKeys: [k] });
   const ms = [
     vs('2026-01-01', 'b', 'ub', 'B'), vs('2026-01-02', 'b', 'ub', 'B'), vs('2026-01-03', 'a', 'ub', 'B'), // 对 B：1 胜 2 负
@@ -165,14 +165,29 @@ test('苦主 / 福星 / 最佳拍档：苦主负多于胜，福星胜多于负�
   const c = CA.career(ms, 'ua', 'A', []);
   assert.deepStrictEqual(c.nemesis, { key: 'ub', name: 'B', played: 3, win: 1, lose: 2 });
   assert.deepStrictEqual(c.prey, { key: 'uc', name: 'C', played: 4, win: 3, lose: 1 });
-  // 只和一个人打、胜多于负：TA 是福星，不会同时是苦主
+  // 只和一个人打、胜多于负：TA 是苦主，不会同时是克星
   const one = CA.career([mk('2026-01-01', 'a'), mk('2026-01-02', 'a'), mk('2026-01-03', 'b'), mk('2026-01-04', 'b'), mk('2026-01-05', 'a')], 'ua', 'A', []);
   assert.strictEqual(one.nemesis, null);
   assert.strictEqual(one.prey.name, 'B');
   const v = PV.playerView({ ua: { name: 'A' }, ub: { name: 'B' } }, [{ name: 'A', uid: 'ua' }, { name: 'B', uid: 'ub' }], ms, 'ua');
   assert.deepStrictEqual(v.relations.map((x) => [x.l, x.none ? '' : x.name, x.rec || '', x.uid || '']),
-    [['苦主', 'B', '1 胜 2 负', 'ub'], ['福星', 'C', '3 胜 1 负', ''], ['最佳拍档', '', '', '']]);
+    [['克星', 'B', '1 胜 2 负', 'ub'], ['苦主', 'C', '3 胜 1 负', ''], ['最佳拍档', '', '', '']]);
   assert.strictEqual(PV.relationsView(null, null, null, {}), null);
+});
+
+test('球员主页「克星 · 苦主」（2026-12-08）：和球风数据页同一个口径；本人写「你」、别人写「TA」；战绩从主人这边算；对方有账号才能点；大家都看得到', () => {
+  const nem = { key: 'ub', name: 'B', played: 3, win: 1, lose: 2 }, prey = { key: 'n:C', name: 'C', played: 4, win: 3, lose: 1 };
+  const prof = { ub: { name: 'B' } };
+  assert.deepStrictEqual(PV.rivalsView(nem, prey, prof, 'TA').map((x) => [x.l, x.name, x.uid, x.rec, x.line]),
+    [['克星', 'B', 'ub', 'TA 1 胜 2 负', 'TA一见就头疼'], ['苦主', 'C', '', 'TA 3 胜 1 负', '被TA拿捏了']]);
+  assert.deepStrictEqual(PV.rivalsView(null, prey, prof, '你').map((x) => [x.l, x.rec, x.line]), [['苦主', '你 3 胜 1 负', '被你拿捏了']]);
+  assert.strictEqual(PV.rivalsView(null, null, prof, 'TA'), null);
+  const fs = require('fs'), path = require('path');
+  const js = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.js'), 'utf8');
+  const xml = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
+  assert.ok(/PV\.rivalsView\(cv\.nemesis, cv\.prey, profiles, isSelf \? '你' : 'TA'\)/.test(js));
+  assert.ok(/<view wx:if="\{\{rivals\}\}" class="card rv-card">/.test(xml) && !/wx:if="\{\{rivals && !isSelf/.test(xml), '本人和别人的主页都显示');
+  assert.ok(/openRival\(e\) \{[\s\S]*?nav\.go\('\/pages\/player\/player\?uid='/.test(js), '点了进对方主页走 nav.go（会循环的链接）');
 });
 
 test('比赛亮点标签：爆冷、逆转、终结连胜、抢七、送蛋；弃权没有标签；和生涯徽章同一组判断', () => {

@@ -76,4 +76,18 @@ function uris() {
   return all;
 }
 
-module.exports = { FACES, svgOf, uris };
+/**
+ * 吃蛋 / 送蛋 n 个对应哪张脸（k 是 take / give）：按 FACES 里有的门槛（take1 / take2 / take4 …）取不超过 n 的最大一档。
+ * 排行页的称号门槛（EGG_TITLES）和这里的脸一一对应，活动详情「本场之最」也从这里取，两处不会对不上
+ */
+function faceFor(k, n) {
+  let best = 0;
+  Object.keys(FACES).forEach((key) => {
+    if (key.indexOf(k) !== 0) return;
+    const min = Number(key.slice(k.length));
+    if (min > 0 && n >= min && min > best) best = min;
+  });
+  return best ? k + best : '';
+}
+
+module.exports = { FACES, svgOf, uris, faceFor };

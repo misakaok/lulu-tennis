@@ -25,7 +25,7 @@
   <block wx:if="{{view === 'egg'}}">
     <!-- 我的蛋账：只给本人看。一句话 + 表情蛋，下面「吃下 ←→ 送出」的轴，白蛋停在蛋差的位置 -->
     <view wx:if="{{eggMe}}" class="egg-me">
-      <view class="em-top"><text class="em-k">我的蛋账</text><text>只有你看得到</text></view>
+      <view class="em-top"><text class="em-k">我的蛋账</text></view>
       <view class="em-main">
         <view class="em-txt">
           <view class="em-head">{{eggMe.head}}</view>

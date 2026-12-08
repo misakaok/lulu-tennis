@@ -50,6 +50,20 @@
       <view wx:if="{{cupBox.btn}}" class="{{cupBox.primary ? 'btn-primary' : 'btn-line'}} cb-btn" hover-class="tap-on" bindtap="openCupSettle">{{cupBox.btn}}</view>
     </view>
 
+    <!-- 本场之最：打完或提前结束后才有（utils/event-best.js），大家都看得到；每项一个大数字 + 一句固定的调侃，送蛋 / 吃蛋配表情蛋 -->
+    <view wx:if="{{best.length}}" class="card best">
+      <view class="card-title">本场之最</view>
+      <view class="bs-grid">
+        <view wx:for="{{best}}" wx:key="k" class="bs-cell">
+          <view wx:if="{{item.faceUri}}" class="bs-face" style="background-image:url({{item.faceUri}})"></view>
+          <view class="bs-t">{{item.title}}</view>
+          <view class="bs-v"><text class="num bs-n">{{item.n}}</text><text class="bs-u">{{item.unit}}</text></view>
+          <view class="bs-who">{{item.who}}</view>
+          <view class="bs-line">{{item.line}}</view>
+        </view>
+      </view>
+    </view>
+
     <!-- 时间地点 -->
     <view class="card info">
       <view class="card-title row">

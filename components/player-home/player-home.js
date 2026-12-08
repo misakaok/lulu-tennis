@@ -19,7 +19,7 @@ Component({
     mine: { type: Boolean, value: false }, // 「我的」页：不显示近期比赛（生涯成就里留一个「全部比赛」入口）；球风与年度数据的入口交给页面的入口列表（summary 事件）
   },
   data: {
-    loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null,
+    loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null, rivals: null,
     statsKnown: false, // 比赛数据真的读到了（本机有缓存或云端读完）：才能断定「没打过正式比赛」，收起球员卡的数据框
     report: null, // 球风与年度数据二级页入口摘要
     askPhoto: false, // 本人还没有照片：卡片下方提示添加
@@ -97,7 +97,11 @@ Component({
       const form = (v.rows || []).filter((r) => r.outcome === 'normal').slice(0, RECENT).map((r, i) => ({ i, w: r.win }));
       const isSelf = !!this.myId && this.myId === uid;
       const askPhoto = this.photoAsk(profiles, uid, v);
+      // 克星 · 苦主：本人的写「你」，别人的写「TA」（和球风数据页同一个口径）
+      const cv = v.profile ? v.career : null;
+      const rivals = cv ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : 'TA') : null;
       setChanged(this, Object.assign({
+        rivals,
         h2h: me && v.profile ? h2hOf(PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf)) : null,
         view: shown, report, isSelf, askPhoto, statsKnown: !!known,
         recent: PV.inlineTags(v.rows.slice(0, RECENT)), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
@@ -159,6 +163,13 @@ Component({
       const id = e.currentTarget.dataset.id;
       db.prefetchMatchState(id);
       nav.go('/pkg-manage/match/match?id=' + id);
+    },
+    // 克星 · 苦主：点了进对方主页（自己就回「我的」）；对方没有账号的不能点
+    openRival(e) {
+      const u = e.currentTarget.dataset.uid;
+      if (!u) return;
+      if (this.myId && u === this.myId) wx.switchTab({ url: '/pages/me/me' });
+      else nav.go('/pages/player/player?uid=' + encodeURIComponent(u));
     },
     allHistory() { nav.go('/pkg-manage/history/history?uid=' + encodeURIComponent(this.data.uid)); },
   },
