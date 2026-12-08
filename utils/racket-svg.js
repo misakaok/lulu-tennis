@@ -74,7 +74,7 @@ function lightOf(hex) {
 }
 
 const EDGE = 'stroke="#1E1E32" stroke-opacity="0.26" stroke-width="0.35"';
-const EDGE_PALE = 'stroke="#1E1E32" stroke-opacity="0.42" stroke-width="0.45"'; // 白色、浅灰在浅底上看不清：轮廓线加深
+const EDGE_PALE = 'stroke="#1E1E32" stroke-opacity="0.5" stroke-width="0.75"'; // 白色、浅灰在浅底上看不清：轮廓线加深加粗（缩到展柜框里还要有 1 像素以上）
 
 /** 一组拍线：没记颜色画淡灰；记了颜色按颜色画，白色、本色这类浅色先垫一道灰边，不然在拍线区上看不见 */
 function stringPath(d, hex) {

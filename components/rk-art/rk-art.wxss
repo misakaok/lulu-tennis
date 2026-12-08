@@ -1,3 +1,3 @@
 /* 画法在 utils/racket-svg.js（SVG 当背景图，铺满方框）；方框的大小、圆角、底色由页面的 class 决定 */
-.rka { position: relative; overflow: hidden; flex: none; background: #EFEFF6; }
+.rka { position: relative; overflow: hidden; flex: none; background: #E9E9F4; }
 .rka-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background-size: 100% 100%; background-repeat: no-repeat; }

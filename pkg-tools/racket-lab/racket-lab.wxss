@@ -57,7 +57,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
 .rk-row + .rk-row { border-top: 1rpx solid #EFEFF6; }
 .rk-row:last-child { padding-bottom: 0; }
 .rk-row.off { opacity: 0.62; }
-.rk-ico { width: 84rpx; height: 84rpx; border-radius: 18rpx; margin-right: 16rpx; background: #F6F6FB; flex: none; }
+.rk-ico { width: 84rpx; height: 84rpx; border-radius: 18rpx; margin-right: 16rpx; background: linear-gradient(155deg, #E9E9F4 0%, #DCDCEA 100%); flex: none; }
 .rk-m { flex: 1; min-width: 0; margin-right: 12rpx; }
 .rk-t { display: flex; align-items: center; }
 .rk-no { padding: 2rpx 10rpx; border-radius: 8rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; margin-right: 8rpx; flex: none; }
@@ -88,7 +88,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
 .cmp-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .cmp-badge { padding: 3rpx 16rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 600; color: #fff; background: #8484B6; }
 .cmp-badge.b { background: #587400; }
-.cmp-art { width: 124rpx; height: 124rpx; margin: 12rpx 0 8rpx; border-radius: 24rpx; background: #F6F6FB; }
+.cmp-art { width: 124rpx; height: 124rpx; margin: 12rpx 0 8rpx; border-radius: 24rpx; background: linear-gradient(155deg, #E9E9F4 0%, #DCDCEA 100%); }
 .cmp-nm { max-width: 240rpx; font-size: 24rpx; font-weight: 600; color: #2E2E4A; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmp-ref { max-width: 240rpx; margin-top: 4rpx; font-size: 22rpx; color: #70708C; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 参数按哪一款（2026-12-05） */
 .cmp-picks { display: flex; margin-top: 10rpx; }
