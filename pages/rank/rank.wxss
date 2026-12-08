@@ -54,6 +54,9 @@
 .nm { flex: 1; min-width: 0; margin: 10rpx 0; font-weight: 600; line-height: 1.4; word-break: break-all; } /* 上下留一点：名字折成多行把这一行撑高时不贴分隔线 */
 .c-n { width: 120rpx; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .th .c-n { display: block; }
+/* 「水平」这一列和领奖台第 1 名的底座对齐（都在卡片正中，12-08）：后两列各宽 131rpx，球员列相应窄一点。
+   卡片内容宽 644rpx（页面左右 28、卡片左右 24、描边 1）：25 + 名次 50 + 球员 212 + 半列 60 = 347 = 卡片正中 */
+.c-n + .c-n { width: 131rpx; }
 .b { font-weight: 600; }
 /* 胜率：数字在上（和左边几列的数字在同一条线上）、细条在下 */
 .rate-bar { width: 80rpx; height: 6rpx; margin-top: 6rpx; border-radius: 3rpx; background: #E9E9F4; overflow: hidden; }
