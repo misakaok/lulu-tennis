@@ -21,7 +21,7 @@
       <view class="bt">
         <text wx:if="{{bought}}" class="ui-tag clr" bindtap="clearBought">清除</text>
         <picker mode="date" value="{{bought || today}}" start="2000-01-01" end="{{today}}" bindchange="onBought">
-          <view class="picker {{bought ? '' : 'ph'}}">{{bought || '可不填'}} <text class="arrow">›</text></view>
+          <view class="picker {{bought ? '' : 'ph'}}">{{bought || '选填'}} <text class="arrow">›</text></view>
         </picker>
       </view>
     </view>

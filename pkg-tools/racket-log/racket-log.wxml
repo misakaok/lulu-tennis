@@ -12,7 +12,7 @@
     </view>
     <view class="line last">
       <text class="label">费用</text>
-      <view class="cost-r"><input class="cost" type="digit" maxlength="7" placeholder="可不填" placeholder-class="cost-ph" value="{{cost}}" bindinput="onCost" /><text class="arrow">元</text></view>
+      <view class="cost-r"><input class="cost" type="digit" maxlength="7" placeholder="选填" placeholder-class="cost-ph" value="{{cost}}" bindinput="onCost" /><text class="arrow {{cost ? '' : 'unit-off'}}">元</text></view>
     </view>
   </view>
 

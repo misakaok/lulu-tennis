@@ -10,6 +10,8 @@
 .cost-r { display: flex; align-items: center; }
 .cost { width: 240rpx; text-align: right; font-size: 28rpx; font-weight: 600; color: #4F4F7D; }
 .cost-ph { color: #70708C; font-weight: 400; }
+/* 没填费用时「元」先不显示（不然读成「选填 元」），位置照样留着，输入第一个数字时输入框不往左跳 */
+.unit-off { visibility: hidden; }
 picker { display: block; }
 .sub-t { font-size: 22rpx; color: #70708C; margin-top: 8rpx; }
 .sub-t.cl { margin: 0 0 12rpx; } /* 颜色选项上面的「竖线」「横线」 */

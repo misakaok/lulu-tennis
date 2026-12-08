@@ -584,6 +584,15 @@ test('页面：球拍详情可以记 / 改 / 删使用记录（只经 utils/rack
   assert.strictEqual(K.REMIND_HOURS[0], 0);
 });
 
+test('球拍表单的选填项（2026-12-08）：费用写「选填」，没填时不显示「元」；购入日期也写「选填」，不写「可不填」', () => {
+  const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..');
+  const log = fs.readFileSync(path.join(root, 'pkg-tools/racket-log/racket-log.wxml'), 'utf8');
+  const edit = fs.readFileSync(path.join(root, 'pkg-tools/racket-edit/racket-edit.wxml'), 'utf8');
+  assert.ok(/placeholder="选填"[^>]*value="\{\{cost\}\}"/.test(log) && /<text class="arrow \{\{cost \? '' : 'unit-off'\}\}">元<\/text>/.test(log));
+  assert.ok(/\.unit-off \{ visibility: hidden; \}/.test(fs.readFileSync(path.join(root, 'pkg-tools/racket-log/racket-log.wxss'), 'utf8')), '「元」占着位置，输入时不跳');
+  assert.ok(!/可不填/.test(log + edit) && /bought \|\| '选填'/.test(edit));
+});
+
 test('底部 tab：「球拍」和「我的」的下标与红点 / 数字设置一致，最多 5 个', () => {
   const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..');
   const tabs = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')).tabBar.list.map((t) => t.pagePath);
