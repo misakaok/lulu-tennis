@@ -73,8 +73,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .rk-mid { display: flex; align-items: baseline; margin-top: 12rpx; }
 .rk-n { font-size: 42rpx; font-weight: 800; line-height: 1.05; color: #4F4F7D; }
 .rk-u { font-size: 22rpx; color: #70708C; margin: 0 26rpx 0 6rpx; }
-.rk-last { font-size: 22rpx; color: #5C5C76; margin-top: 10rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rk-last.hint { color: #70708C; }
 /* 右边一栏：这条线打了多久（和详情页「球线使用时长」同一个数、同样的进度条颜色） */
 .rk-pl { flex: none; width: 124rpx; margin-left: 16rpx; padding-left: 18rpx; border-left: 1rpx solid rgba(132, 132, 182, 0.16); text-align: center; }
 .rk-pl-l { font-size: 22rpx; color: #70708C; line-height: 1.3; }

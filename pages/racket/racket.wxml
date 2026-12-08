@@ -36,14 +36,13 @@
               <text class="rk-name">{{item.name}}</text>
               <text wx:if="{{item.status}}" class="ui-tag">{{item.status}}</text>
             </view>
-            <!-- 名字一行占满宽度；下面左边是次数和最近一条记录，右边一栏是这条线打了多久 -->
+            <!-- 名字一行占满宽度；下面左边是次数，右边一栏是这条线打了多久 -->
             <view class="rk-row">
               <view class="rk-left">
                 <view class="rk-mid">
                   <text class="rk-n num">{{item.stringCount}}</text><text class="rk-u">次穿线</text>
                   <text class="rk-n num">{{item.maintCount}}</text><text class="rk-u">次维护</text>
                 </view>
-                <view class="rk-last {{item.hint ? 'hint' : ''}}">{{item.last}}</view>
               </view>
               <view class="rk-pl">
                 <view class="rk-pl-l">{{item.pl.label}}</view>

@@ -153,7 +153,9 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .sheet-a { flex: 1; margin: 0 8rpx; height: 84rpx; border-radius: 42rpx; font-size: 28rpx; }
 .btn-primary.sheet-a { line-height: 84rpx; box-shadow: none; }
 
-.su-solo.su-wait { color: #9a6a00; }
+/* 候补段：前面一条细分隔线（沿用名单行之间的那条线），线下一行小字「候补」，候补从 1 重新编号 */
+.su-team + .su-whead { margin-top: 12rpx; border-top-color: #DCDCEA; } /* 比名单行之间的线深一档，看得出是分段 */
+.su-wline { padding-top: 12rpx; font-size: 22rpx; font-weight: 600; letter-spacing: 0.08em; color: #70708C; }
 
 /* 分享封面画布：放在屏幕外，不显示 */
 .share-cv { position: fixed; left: -2000px; top: 0; width: 1000px; height: 800px; }

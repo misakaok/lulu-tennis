@@ -556,11 +556,17 @@ Page({
     };
     const st = E.signupStatus(d, list);
     const capP = st.cap, wait = st.wait;
-    const signups = list.map((s, i) => {
+    // 名单分两段：先是占到名额的，再是候补（候补前面一条细分隔线写「候补」）；两段各自从 1 编号。
+    // 候补不一定都在最后（双打只剩 1 位时，后报的单人能先占上），所以按段重排、段内保持报名先后
+    const rows = list.map((s) => {
       const members = [person(s.name, s._openid)];
       if (s.partner) members.push(person(s.partner, s.partnerId));
-      return Object.assign({ _id: s._id, no: i + 1, solo: !s.partner, waiting: !!wait[s._id], members }, members[0]);
+      return Object.assign({ _id: s._id, solo: !s.partner, waiting: !!wait[s._id], members }, members[0]);
     });
+    const inRows = rows.filter((r) => !r.waiting), waitRows = rows.filter((r) => r.waiting);
+    inRows.forEach((r, i) => { r.no = i + 1; });
+    waitRows.forEach((r, i) => { r.no = i + 1; r.waitHead = i === 0; });
+    const signups = inRows.concat(waitRows);
     const waitPeople = st.waiting;
     const takenId = {};
     let people = 0;
