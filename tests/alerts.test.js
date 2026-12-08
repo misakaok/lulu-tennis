@@ -413,7 +413,7 @@ test('tab 页显示时强制重设角标（上一次在非 tab 页设置，失�
   A.applyBadges();
   assert.strictEqual(badges.calls.length, n, '没变化：不重复设');
   A.applyBadges(true);
-  assert.deepStrictEqual(badges.calls.slice(n), [['dot', A.ACT_TAB], ['nodot', A.MATCH_TAB]]);
+  assert.deepStrictEqual(badges.calls.slice(n), [['nodot', 4], ['dot', A.ACT_TAB], ['nodot', A.MATCH_TAB]], '「我的」小红点（加入申请 / 缺照片）也重设一次');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   for (const f of ['pages/rank/rank.js', 'pages/racket/racket.js', 'pages/me/me.js']) assert.match(read(f), /require\('\.\.\/\.\.\/utils\/alerts'\)\.applyBadges\(true\)/, f);
   assert.match(read('pages/index/index.js'), /A\.applyBadges\(true\);/);

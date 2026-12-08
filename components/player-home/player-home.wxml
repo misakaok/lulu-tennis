@@ -59,7 +59,8 @@
 
 <block wx:if="{{view.profile}}">
   <view wx:if="{{view.ambiguous}}" class="foot-note">这个昵称和其他账号重复，统计暂不可用</view>
-  <view wx:if="{{askPhoto}}" class="photo-ask" hover-class="tap-on" bindtap="edit">添加照片 ›</view>
+  <!-- 本人缺照片提示条：显不显示由组件自己按 utils/photo-nudge.js 的 lacking() 判断，这里只挡住看别人的主页 -->
+  <photo-bar wx:if="{{isSelf}}" />
   <view wx:if="{{isSelf && !view.profile.shown}}" class="foot-note">没有开启公开展示，排行榜里不显示你</view>
 
   <!-- 我和 TA 的交手记录（只在别人的主页显示） -->

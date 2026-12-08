@@ -300,26 +300,11 @@ test('资料页：第一次建资料、开了公开展示、没选照片，保�
   assert.ok(/confirmText: '添加照片', cancelText: '以后再说'/.test(src));
 });
 
-test('「我的」球员卡：本人开了公开展示、没有照片（检测中的也算有）才显示「添加照片」提示；看别人、没开展示都不显示', () => {
+test('「我的」球员卡：缺照片提示条和其他页面同一个组件、同一个判断（Nudge.lacking），球员卡只挡住看别人的主页', () => {
   const src = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.js'), 'utf8');
   const xml = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{askPhoto\}\}"[^>]*bindtap="edit">添加照片 ›</.test(xml));
-  let has = false;
-  const P = { hasOwnPhoto: () => has };
-  let def;
-  vm.runInNewContext(src, {
-    require: (id) => (id === '../../utils/photo' ? P : {}), Component: (d) => { def = d; }, console,
-  });
-  const ask = (myId, uid, profiles, v) => def.methods.photoAsk.call({ myId }, profiles, uid, v);
-  const me = { profile: { shown: true } };
-  assert.strictEqual(ask('a', 'a', { a: {} }, me), true, '本人、开了展示、没照片');
-  assert.strictEqual(ask('a', 'a', { a: { photo: 'cloud://x' } }, me), false, '已有照片');
-  has = true;
-  assert.strictEqual(ask('a', 'a', { a: {} }, me), false, '有照片在检测');
-  has = false;
-  assert.strictEqual(ask('a', 'b', { b: {} }, me), false, '别人的主页');
-  assert.strictEqual(ask('a', 'a', { a: {} }, { profile: { shown: false } }), false, '没开公开展示');
-  assert.strictEqual(ask('', 'a', { a: {} }, me), false, '还不知道是不是本人');
+  assert.ok(/<photo-bar wx:if="\{\{isSelf\}\}" \/>/.test(xml));
+  assert.ok(!/photoAsk|askPhoto|hasOwnPhoto/.test(src), '球员卡不另写一套判断');
 });
 
 test('报名成功后提醒加照片：只问开了展示、没有照片的本人；每 7 天最多一次、一共 6 次；传过照片再也不问；资料页的询问也算一次；不在启动时弹', async () => {
@@ -424,7 +409,6 @@ test('登录规范（2026-12-04 审核）：准入页点左上角主页回到访
   assert.ok(/const M = require\('\.\/member'\); M\.showTabs\(\); M\.refreshPending\(\);/.test(al), '5 个 tab 页 onShow 都调 applyBadges(true)，在那里显示回标签栏；管理员顺带查新的加入申请');
 });
 
-module.exports = T;
 
 test('管理员及时看到新的加入申请（2026-12-05：成员被移除后重新申请，成员管理一直没数字）：tab 页显示时重新查（最多 20 秒一次、只管理员、只查成员状态）；「我的」页和红点用同一份', async () => {
   const store = { is_admin: true, member_ok_at: Date.now() };
@@ -467,3 +451,94 @@ test('管理员及时看到新的加入申请（2026-12-05：成员被移除后�
   const me = fs.readFileSync(path.resolve(__dirname, '..', 'pages/me/me.js'), 'utf8');
   assert.ok(/\(await member\.refreshPending\(\)\) \|\| \(await member\.statusCached\(\)\)/.test(me), '「我的」页：管理员的待审核数跟着 refreshPending');
 });
+
+test('缺照片一直提醒（2026-12-08 用户要求）：开了公开展示、没有照片的本人在活动首页、活动详情、战绩、排行、「我的」都看到提示条，「我的」tab 挂小红点，传了照片才消失', async () => {
+  // lacking()：只看本机已有的数据，不确定时不提醒
+  const filename = path.resolve(__dirname, '../utils/photo-nudge.js');
+  const st = { active: true, guest: false, tl: false, uid: 'me', own: false, profiles: { me: { name: '阿炜', shown: true } } };
+  const mod = { exports: {} };
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+    module: mod, exports: mod.exports, wx: {},
+    require: (id) => ({
+      './member': { knownActive: () => st.active, isGuest: () => st.guest },
+      './timeline': { isTimeline: () => st.tl },
+      './db': { cachedOpenid: () => st.uid, sharedNow: () => null, cachedProfiles: () => st.profiles, profilesOf: () => st.profiles },
+      './photo': { hasOwnPhoto: () => st.own },
+    })[id] || createRequire(filename)(id),
+  });
+  const N = mod.exports;
+  assert.deepStrictEqual(plain(N.lacking()), { uid: 'me', name: '阿炜' }, '开了展示、没照片：提醒');
+  const off = (k, v, why) => { const o = st[k]; st[k] = v; assert.strictEqual(N.lacking(), null, why); st[k] = o; };
+  off('own', true, '有照片在检测：不提醒');
+  off('active', false, '没确认过成员身份：不提醒');
+  off('guest', true, '访客：不提醒');
+  off('tl', true, '朋友圈单页：不提醒');
+  off('uid', '', '不知道是谁：不提醒');
+  off('profiles', { me: { name: '阿炜', shown: true, photo: 'cloud://x' } }, '已有照片：不提醒');
+  off('profiles', { me: { name: '阿炜', shown: false } }, '没开公开展示：不提醒（传了别人也看不到）');
+  off('profiles', {}, '还没资料：不提醒');
+
+  // 提示条组件：关不掉，传了照片（照片名单变了 / 回到页面）就收起；点了去资料页直接选照片
+  const bf = path.resolve(__dirname, '../components/photo-bar/photo-bar.js');
+  let def, lack = { uid: 'me', name: '阿炜' }, watched = null;
+  const navs = [];
+  vm.runInNewContext(fs.readFileSync(bf, 'utf8'), {
+    Component: (d) => { def = d; }, console,
+    wx: { navigateTo: (o) => { navs.push(o.url); o.complete && o.complete(); } },
+    require: (id) => ({ '../../utils/photo-nudge': { lacking: () => lack }, '../../utils/photo': { watch: (fn) => { watched = fn; }, unwatch: (fn) => { if (watched === fn) watched = null; } } })[id],
+  });
+  const bar = Object.assign({}, def.methods, { data: plain(def.data), setData(o) { Object.assign(this.data, o); } });
+  def.lifetimes.attached.call(bar);
+  assert.deepStrictEqual([bar.data.on, bar.data.name], [true, '阿炜']);
+  lack = null; watched();
+  assert.strictEqual(bar.data.on, false, '照片名单变了：收起');
+  lack = { uid: 'me', name: '阿炜' }; def.pageLifetimes.show.call(bar);
+  assert.strictEqual(bar.data.on, true, '回到页面重新看');
+  bar.go();
+  assert.deepStrictEqual(navs, ['/pkg-manage/profile/profile?from=photo']);
+  def.lifetimes.detached.call(bar);
+  assert.strictEqual(watched, null);
+  const bx = fs.readFileSync(path.resolve(__dirname, '../components/photo-bar/photo-bar.wxml'), 'utf8');
+  assert.ok(/<pl-av class="pb-av" uid="\{\{uid\}\}" name="\{\{name\}\}" \/>/.test(bx), '左边是本人现在的样子');
+  assert.ok(!/close|关闭|不再提醒|以后再说/.test(bx), '关不掉');
+  assert.ok(/"photo-bar": "\/components\/photo-bar\/photo-bar"/.test(fs.readFileSync(path.resolve(__dirname, '../app.json'), 'utf8')));
+  for (const f of ['pages/draw/draw.wxml', 'pages/draw-view/draw-view.wxml', 'pages/index/index.wxml', 'pages/rank/rank.wxml']) {
+    assert.ok(/<photo-bar \/>/.test(fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8')), f);
+  }
+
+  // 「我的」小红点：缺照片时一直挂着（加入申请没有也挂），传了照片收起
+  const store = { member_ok_at: Date.now() };
+  const had = Object.prototype.hasOwnProperty.call(global, 'wx'), old = global.wx;
+  const dots = [];
+  global.wx = {
+    getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; }, removeStorageSync: (k) => { delete store[k]; },
+    showTabBarRedDot: (o) => dots.push(['show', o.index]), hideTabBarRedDot: (o) => dots.push(['hide', o.index]),
+  };
+  const mp = require.resolve('../utils/member'), np = require.resolve('../utils/photo-nudge'), pp = require.resolve('../utils/photo');
+  const saved = [mp, np, pp].map((k) => [k, require.cache[k]]);
+  const fake = (k, exports) => { require.cache[k] = { id: k, filename: k, loaded: true, exports }; };
+  let lacks = true, fn = null;
+  delete require.cache[mp];
+  fake(np, { lacking: () => (lacks ? { uid: 'me' } : null) });
+  fake(pp, { watch: (f) => { fn = f; } });
+  try {
+    const M = require(mp);
+    M.meDot(true);
+    assert.deepStrictEqual(dots.pop(), ['show', 4], '缺照片：「我的」红点');
+    M.meDot();
+    assert.strictEqual(dots.length, 0, '没变化：不重复设');
+    lacks = false; fn();
+    assert.deepStrictEqual(dots.pop(), ['hide', 4], '传了照片：红点收起');
+  } finally {
+    delete require.cache[mp];
+    saved.forEach(([k, v]) => { if (v) require.cache[k] = v; else delete require.cache[k]; });
+    if (had) global.wx = old; else delete global.wx;
+  }
+  const mem = fs.readFileSync(path.resolve(__dirname, '../utils/member.js'), 'utf8');
+  assert.ok(/function clearProtected\(\) \{[\s\S]*?pendingN = 0;[^\n]*\n  meDot\(true\);\n\}/.test(mem), '退出成员身份 / 换账号：上一个身份的待审核数清零');
+  const al = fs.readFileSync(path.resolve(__dirname, '../utils/alerts.js'), 'utf8');
+  assert.ok(/M\.meDot\(true\)/.test(al), 'tab 页 onShow 重设');
+
+});
+
+module.exports = T;

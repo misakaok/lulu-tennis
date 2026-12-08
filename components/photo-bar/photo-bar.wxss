@@ -1,0 +1,7 @@
+/* 琥珀系（提醒、待处理）：和页面的淡紫拉开，一眼看得到 */
+.pb { display: flex; align-items: center; margin-bottom: 24rpx; padding: 20rpx 24rpx; border-radius: 20rpx; background: #fff8e6; border: 1rpx solid #f1d58a; }
+.pb-av { flex: none; width: 64rpx; height: 64rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28rpx; font-weight: 700; overflow: hidden; }
+.pb-txt { flex: 1; min-width: 0; margin: 0 16rpx 0 18rpx; }
+.pb-t { font-size: 28rpx; font-weight: 600; color: #6B5200; }
+.pb-s { margin-top: 4rpx; font-size: 24rpx; color: #9a6a00; }
+.pb-b { flex: none; padding: 8rpx 24rpx; border-radius: 999rpx; background: #E0B34A; color: #6B5200; font-size: 26rpx; font-weight: 700; }

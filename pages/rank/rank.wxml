@@ -6,6 +6,7 @@
     <view class="seg-item {{viewSeg === 'egg' ? 'on' : ''}}" data-v="egg" bindtap="setView">LULU 农场</view>
     <view class="seg-item {{viewSeg === 'cup' ? 'on' : ''}}" data-v="cup" bindtap="setView">LULU 积分</view>
   </view>
+  <photo-bar />
   <cup-board wx:if="{{view === 'cup'}}" tick="{{cupTick}}" bind:shown="openShown" bind:loaded="onCupLoaded" />
   <block wx:else>
   <!-- 第二行：左边「全部 / 单打 / 双打」（没有灰槽的轻选项，比上面切换整个榜单的分段轻一级），右边「筛选」；

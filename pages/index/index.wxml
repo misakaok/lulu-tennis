@@ -28,6 +28,7 @@
     </view>
   </view>
 
+  <photo-bar />
   <view class="filters">
     <view class="seg has-thumb chips">
       <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(filterSeg === 'single' ? 1 : filterSeg === 'double' ? 2 : 0) * 100}}%)"></view></view>

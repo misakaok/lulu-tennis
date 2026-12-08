@@ -34,6 +34,7 @@
 </view>
 
 <view class="page">
+  <photo-bar />
   <view class="seg tabs has-thumb">
     <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(tabSeg === 'all' ? 0 : tabSeg === 'mine' ? 1 : 2) * 100}}%)"></view></view>
     <view class="seg-item {{tabSeg === 'all' ? 'on' : ''}}" data-v="all" bindtap="setTab">全部活动</view>

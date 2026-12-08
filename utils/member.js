@@ -11,6 +11,8 @@ function clearProtected() {
     const info = wx.getStorageInfoSync();
     (info.keys || []).forEach((k) => { if (!KEEP[k]) wx.removeStorageSync(k); });
   } catch (e) {}
+  pendingN = 0; // 「我的」小红点：上一个身份的待审核数不再算
+  meDot(true);
 }
 
 // 页面参数拼回查询串（onLoad 拿到的参数已经解码过，这里重新编码）
@@ -82,13 +84,24 @@ async function fetchStatus(light) {
   return r;
 }
 
-// 管理员：有新的加入申请待审核时，底部「我的」上显示红点（处理完自动消失）。当前不在 tab 页时设置会失败，忽略即可
+// 底部「我的」小红点：管理员有新的加入申请待审核（处理完自动消失），或者本人开了公开展示、还没有照片
+//   （2026-12-08 用户要求：点进「我的」也不消失，传了照片才消失；判断见 utils/photo-nudge.js 的 lacking()）。
+//   当前不在 tab 页时设置会失败：失败就不记，tab 页 onShow（utils/alerts.js 的 applyBadges(true)）再设
 const ME_TAB = 4; // 底部第 5 个（活动、战绩、排行、球拍、我的）
+let pendingN = 0, meShown = -1, meWatch = false;
 function applyBadge(r) {
+  pendingN = r && r.isAdmin && r.status === 'active' ? r.pendingApply || 0 : 0;
+  meDot(true);
+}
+function meDot(force) {
   try {
-    const n = r && r.isAdmin && r.status === 'active' ? r.pendingApply || 0 : 0;
-    if (n > 0) wx.showTabBarRedDot({ index: ME_TAB, fail() {} });
-    else wx.hideTabBarRedDot({ index: ME_TAB, fail() {} });
+    if (!meWatch) { meWatch = true; require('./photo').watch(() => meDot()); } // 拿到球员资料、本人传了照片：重新看一次
+    const on = pendingN > 0 || require('./photo-nudge').lacking() ? 1 : 0;
+    if (on === meShown && !force) return;
+    meShown = on;
+    const fail = () => { meShown = -1; };
+    if (on) wx.showTabBarRedDot({ index: ME_TAB, fail });
+    else wx.hideTabBarRedDot({ index: ME_TAB, fail });
   } catch (e) {}
 }
 
@@ -127,4 +140,4 @@ function refreshPending() {
   return task;
 }
 
-module.exports = { status, statusCached, refreshPending, check, kickout, clearProtected, isAdminLocal, knownActive, isGuest, hideTabs, showTabs, GATE, PENDING_GAP_MS };
+module.exports = { status, statusCached, refreshPending, meDot, check, kickout, clearProtected, isAdminLocal, knownActive, isGuest, hideTabs, showTabs, GATE, PENDING_GAP_MS };

@@ -237,7 +237,7 @@ let viewing = false; // 正在看战绩页：小红点先收起
 function viewMatches(on) { viewing = !!on; applyBadges(); }
 // force：tab 页 onShow 时照样重设一次（上一次在非 tab 页设置，失败回调可能晚到，不能只看记下的值）
 function applyBadges(force) {
-  if (force) { shownBadge = { act: -1, dot: -1 }; try { const M = require('./member'); M.showTabs(); M.refreshPending(); } catch (e) {} } // 访客时藏起的标签栏：成为成员后进 tab 页显示回来；管理员顺带查新的加入申请
+  if (force) { shownBadge = { act: -1, dot: -1 }; try { const M = require('./member'); M.showTabs(); M.refreshPending(); M.meDot(true); } catch (e) {} } // 访客时藏起的标签栏：成为成员后进 tab 页显示回来；管理员顺带查新的加入申请
   const act = Object.keys(last.draws).length ? 1 : 0;
   const dot = !viewing && Object.keys(last.matches).length ? 1 : 0;
   // 当前不在 tab 页（比如从分享的活动链接进来）时设置会失败：失败就不记，下次再设

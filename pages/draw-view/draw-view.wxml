@@ -43,6 +43,7 @@
       <view wx:if="{{signing && signNote}}" class="h-note">{{signNote}}</view>
     </view>
 
+    <photo-bar />
     <!-- LULU 积分结算（只有管理员看到） -->
     <view wx:if="{{cupBox}}" class="card cup-box">
       <view class="card-title">LULU 积分<text class="sub">管理员</text></view>

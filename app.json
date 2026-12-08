@@ -145,7 +145,8 @@
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
   "usingComponents": {
-    "pl-av": "/components/pl-av/pl-av"
+    "pl-av": "/components/pl-av/pl-av",
+    "photo-bar": "/components/photo-bar/photo-bar"
   },
   "requiredPrivateInfos": [
     "chooseLocation"

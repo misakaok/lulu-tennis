@@ -48,4 +48,23 @@ function ask(me, now) {
   }));
 }
 
-module.exports = { KEY, GAP_MS, MAX, due, ask, mark, done };
+// 本人现在缺照片吗（components/photo-bar 提示条、「我的」小红点用；2026-12-08 用户要求一直提醒到传了为止，不限次数、关不掉）：
+//   24 小时内确认过是正式成员、有资料、开了公开展示、没有照片（检测中的也算有）。没开公开展示的不提醒（传了别人也看不到）。
+//   只看本机已有的数据（这次启动读到的球员资料，没读到过用本机缓存），不确定时不提醒。缺就返回 { uid, name }，否则 null
+function lacking() {
+  try {
+    const M = require('./member');
+    if (!M.knownActive() || M.isGuest()) return null;
+    if (require('./timeline').isTimeline()) return null;
+    const db = require('./db');
+    const uid = db.cachedOpenid();
+    if (!uid) return null;
+    const now = db.sharedNow();
+    const profiles = now ? db.profilesOf(now.players) : db.cachedProfiles();
+    const p = profiles && profiles[uid];
+    if (!p || p.shown !== true || p.photo || require('./photo').hasOwnPhoto(uid)) return null;
+    return { uid, name: p.name || '' };
+  } catch (e) { return null; }
+}
+
+module.exports = { KEY, GAP_MS, MAX, due, ask, mark, done, lacking };

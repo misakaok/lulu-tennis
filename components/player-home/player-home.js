@@ -5,7 +5,6 @@ const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const RT = require('../../utils/rating');
-const P = require('../../utils/photo');
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const RECENT = 5;
@@ -22,7 +21,6 @@ Component({
     loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null, rivals: null,
     statsKnown: false, // 比赛数据真的读到了（本机有缓存或云端读完）：才能断定「没打过正式比赛」，收起球员卡的数据框
     report: null, // 球风与年度数据二级页入口摘要
-    askPhoto: false, // 本人还没有照片：卡片下方提示添加
     simOpen: false, simGames: 6, simPresets: [], simIdx: 2, simRes: null, // 别人的主页：「如果和 TA 打一场」水平分模拟
   },
   lifetimes: { attached() { if (this.data.uid) this.load(); } },
@@ -61,8 +59,6 @@ Component({
       // 数据和上次一样（切换 tab、从子页面返回）就不重算、不重新渲染：比较引用，不把全部数据序列化一遍
       const src = this.srcRef, myId = this.myId || '';
       if (src && src.pf === profiles && src.p === players && src.m === matches && src.uid === uid && src.me === myId) {
-        const ask = this.photoAsk(profiles, uid, this.view); // 刚从资料页传完照片回来：数据没变也要收起提示
-        if (ask !== this.data.askPhoto) this.setData({ askPhoto: ask });
         return;
       }
       this.srcRef = { pf: profiles, p: players, m: matches, uid, me: myId };
@@ -101,14 +97,13 @@ Component({
       }
       const form = (v.rows || []).filter((r) => r.outcome === 'normal').slice(0, RECENT).map((r, i) => ({ i, w: r.win }));
       const isSelf = !!this.myId && this.myId === uid;
-      const askPhoto = this.photoAsk(profiles, uid, v);
       // 克星 · 苦主：本人的写「你」，别人的写「TA」（和球风数据页同一个口径）
       const cv = v.profile ? v.career : null;
       const rivals = cv ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : 'TA') : null;
       setChanged(this, Object.assign({
         rivals,
         h2h: me && v.profile ? h2hOf(PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf)) : null,
-        view: shown, report, isSelf, askPhoto, statsKnown: !!known,
+        view: shown, report, isSelf, statsKnown: !!known,
         recent: PV.inlineTags(v.rows.slice(0, RECENT)), cols: PV.rowCols(v.rows.slice(0, RECENT)), form, total: v.rows.length,
       }, simPatch));
       // 「我的」页：球风与年度数据的入口在页面的入口列表里（pages/me），把摘要交给页面；点了还是调这里的 openReport。
@@ -118,13 +113,6 @@ Component({
         const fire = () => this.triggerEvent('summary', { report });
         if (typeof wx !== 'undefined' && wx.nextTick) wx.nextTick(fire); else setTimeout(fire, 0);
       }
-    },
-
-    // 本人开了公开展示、还没有照片（检测中的也算有）：卡片下方一行淡色提示，点了去资料页加照片（2026-12-01 用户要求，不弹窗、不挡操作）。
-    // 没开公开展示的不提示：传了别人也看不到
-    photoAsk(profiles, uid, v) {
-      if (!this.myId || this.myId !== uid || !v || !v.profile || !v.profile.shown) return false;
-      return !(profiles && profiles[uid] && profiles[uid].photo) && !P.hasOwnPhoto(uid);
     },
 
     buildSim(setGames, idx) {

@@ -1,0 +1,9 @@
+<!-- 本人缺照片提示条：整条能点，去资料页加照片 -->
+<view wx:if="{{on}}" class="pb" hover-class="tap-on" bindtap="go">
+  <pl-av class="pb-av" uid="{{uid}}" name="{{name}}" />
+  <view class="pb-txt">
+    <view class="pb-t">你还没有照片</view>
+    <view class="pb-s">名单、对阵表、排行榜里大家认不出你</view>
+  </view>
+  <view class="pb-b">添加照片</view>
+</view>
