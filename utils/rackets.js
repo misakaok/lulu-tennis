@@ -57,7 +57,7 @@ const removeLog = (id) => cloud.call('racketLogRemove', { id });
 // 清除全部：本机那份也马上删掉（云端读完之前不再显示已清除的球拍）
 const clear = () => cloud.call('racketClear', { confirm: true }).then((r) => { savedJson = ''; try { wx.removeStorageSync(KEY); } catch (e) {} return r; });
 
-// 底部「球拍」tab 上的数字：穿线 / 维护到期或 7 天内到期的项数（小程序内提醒）。
+// 底部「球拍」tab 上的小红点：有穿线 / 维护到期或 7 天内到期的项时显示（小程序内提醒；原生数字角标太大，只用红点）。
 // 当前页面不是 tab 页时设置会失败，忽略即可（回到 tab 页时会再设）；读取失败（如云函数还是旧版本）不显示
 const RACKET_TAB = 3;
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
@@ -65,8 +65,8 @@ function applyBadge(rackets, logs) {
   const d = new Date();
   const n = require('./racket').overview(rackets, logs, `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`).due;
   try {
-    if (n > 0) wx.setTabBarBadge({ index: RACKET_TAB, text: n > 99 ? '99+' : String(n), fail() {} });
-    else wx.removeTabBarBadge({ index: RACKET_TAB, fail() {} });
+    if (n > 0) wx.showTabBarRedDot({ index: RACKET_TAB, fail() {} });
+    else wx.hideTabBarRedDot({ index: RACKET_TAB, fail() {} });
   } catch (e) {}
   return n;
 }

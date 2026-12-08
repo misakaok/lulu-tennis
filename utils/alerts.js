@@ -1,7 +1,7 @@
 // 小程序里不漏消息（1.3.0，2026-11-27 用户要求）：只用 tab 角标 + 卡片小标签，不推送、不做待办页。
 // 全部在本机算：把「现在的样子」和「上次看过的样子」（本机记录 KEY）比较，不新增集合、不写云端。
 //
-// 活动（底部「活动」tab 数字）：和我有关的活动各记一份签名 drawSig；变了就出一个标签（一张卡片只显示最重要的一个）：
+// 活动（底部「活动」tab 小红点；原生数字角标太大，只用红点）：和我有关的活动各记一份签名 drawSig；变了就出一个标签（一张卡片只显示最重要的一个）：
 //   已递补 / 对阵已出 / 新活动 / 时间有变 / 进入候补 / 已提前结束。点进活动详情、云端读完就算看过（seeDraw）。
 // 比赛（底部「战绩」tab 小红点）：我参加的比赛，别人录入（新）或改了比分（比分有改动）；离开战绩页算看过（seeMatches）。
 //
@@ -238,14 +238,14 @@ function viewMatches(on) { viewing = !!on; applyBadges(); }
 // force：tab 页 onShow 时照样重设一次（上一次在非 tab 页设置，失败回调可能晚到，不能只看记下的值）
 function applyBadges(force) {
   if (force) { shownBadge = { act: -1, dot: -1 }; try { const M = require('./member'); M.showTabs(); M.refreshPending(); } catch (e) {} } // 访客时藏起的标签栏：成为成员后进 tab 页显示回来；管理员顺带查新的加入申请
-  const act = Object.keys(last.draws).length;
+  const act = Object.keys(last.draws).length ? 1 : 0;
   const dot = !viewing && Object.keys(last.matches).length ? 1 : 0;
   // 当前不在 tab 页（比如从分享的活动链接进来）时设置会失败：失败就不记，下次再设
   const retry = (k) => () => { shownBadge[k] = -1; };
   if (act !== shownBadge.act) {
     shownBadge.act = act;
-    if (act > 0) call('setTabBarBadge', { index: ACT_TAB, text: act > 99 ? '99+' : String(act), fail: retry('act') });
-    else call('removeTabBarBadge', { index: ACT_TAB, fail: retry('act') });
+    if (act) call('showTabBarRedDot', { index: ACT_TAB, fail: retry('act') });
+    else call('hideTabBarRedDot', { index: ACT_TAB, fail: retry('act') });
   }
   if (dot !== shownBadge.dot) {
     shownBadge.dot = dot;

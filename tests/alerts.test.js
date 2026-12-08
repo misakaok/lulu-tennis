@@ -10,13 +10,13 @@ const root = path.resolve(__dirname, '..');
 // 每个测试一份新的模块实例 + 假的微信存储和角标
 function fresh(store) {
   store = store || {};
-  const badges = { act: '', dot: false, calls: [] };
+  const badges = { act: false, dot: false, calls: [] }; // 活动、战绩 tab 都只用小红点（index 0 是活动）
   global.wx = {
     getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); },
-    setTabBarBadge: (o) => { badges.act = o.text; badges.calls.push(['set', o.index]); },
-    removeTabBarBadge: (o) => { badges.act = ''; badges.calls.push(['remove', o.index]); },
-    showTabBarRedDot: (o) => { badges.dot = true; badges.calls.push(['dot', o.index]); },
-    hideTabBarRedDot: (o) => { badges.dot = false; badges.calls.push(['nodot', o.index]); },
+    setTabBarBadge: (o) => { badges.calls.push(['set', o.index]); },
+    removeTabBarBadge: (o) => { badges.calls.push(['remove', o.index]); },
+    showTabBarRedDot: (o) => { badges[o.index === 0 ? 'act' : 'dot'] = true; badges.calls.push(['dot', o.index]); },
+    hideTabBarRedDot: (o) => { badges[o.index === 0 ? 'act' : 'dot'] = false; badges.calls.push(['nodot', o.index]); },
   };
   const file = require.resolve('../utils/alerts');
   delete require.cache[file];
@@ -34,20 +34,21 @@ const drawn = (id, o) => Object.assign({
 const su = (drawId, waiting) => (waiting === undefined ? { _id: 's-' + drawId, drawId, _openid: 'me' } : { _id: 's-' + drawId, drawId, _openid: 'me', waiting });
 const tagOf = (A, id) => (A.drawTagOf(id) || {}).text || '';
 
-test('第一次只记底、不提示；之后新发布的报名中活动标「新活动」，点进详情（seeDraw）就消失，「活动」tab 数字跟着变', () => {
+test('第一次只记底、不提示；之后新发布的报名中活动标「新活动」，点进详情（seeDraw）就消失，「活动」tab 小红点跟着变（不用数字角标）', () => {
   const { A, badges } = fresh();
   A.updateDraws([sign('a'), drawn('b')], [], [], 'me');
   assert.strictEqual(tagOf(A, 'a'), '', '升级后第一次：只记底');
-  assert.strictEqual(badges.act, '');
+  assert.strictEqual(badges.act, false);
   A.updateDraws([sign('n1'), sign('n2', { endedAt: 5 }), drawn('n3', { uidOf: {} }), sign('a'), drawn('b')], [], [], 'me');
   assert.deepStrictEqual([tagOf(A, 'n1'), tagOf(A, 'n2'), tagOf(A, 'n3')], ['新活动', '', ''], '已提前结束的、和我无关的已生成对阵不算新');
-  assert.strictEqual(badges.act, '1');
-  assert.deepStrictEqual(badges.calls[badges.calls.length - 1], ['set', A.ACT_TAB]);
+  assert.strictEqual(badges.act, true);
+  assert.deepStrictEqual(badges.calls[badges.calls.length - 1], ['dot', A.ACT_TAB]);
+  assert.ok(!badges.calls.some((c) => c[0] === 'set'), '不用数字角标');
   const v = A.version();
   A.seeDraw(sign('n1'), 'me', [], []);
   assert.strictEqual(tagOf(A, 'n1'), '');
   assert.ok(A.version() > v, '页面据此重画');
-  assert.strictEqual(badges.act, '');
+  assert.strictEqual(badges.act, false);
   A.updateDraws([sign('n1'), sign('a'), drawn('b')], [], [], 'me');
   assert.strictEqual(tagOf(A, 'n1'), '', '看过的不再提示');
   // 我已经报名了（比如在别的手机上报的）：不算「新活动」
@@ -163,7 +164,7 @@ test('换账号不串、退出成员身份（reset）清掉；读取失败（不
   assert.deepStrictEqual([tagOf(A, 'b'), tagOf(A, 'c')], ['', '']);
   assert.strictEqual(store[A.KEY].uid, 'u9');
   A.reset();
-  assert.strictEqual(badges.act, '');
+  assert.strictEqual(badges.act, false);
   // 冷启动（新的模块实例）读本机记录：同一账号接着比
   const again = fresh(store);
   again.A.updateDraws([sign('a'), sign('b'), sign('c'), sign('d')], [], [], 'u9');
@@ -412,7 +413,7 @@ test('tab 页显示时强制重设角标（上一次在非 tab 页设置，失�
   A.applyBadges();
   assert.strictEqual(badges.calls.length, n, '没变化：不重复设');
   A.applyBadges(true);
-  assert.deepStrictEqual(badges.calls.slice(n), [['set', A.ACT_TAB], ['nodot', A.MATCH_TAB]]);
+  assert.deepStrictEqual(badges.calls.slice(n), [['dot', A.ACT_TAB], ['nodot', A.MATCH_TAB]]);
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   for (const f of ['pages/rank/rank.js', 'pages/racket/racket.js', 'pages/me/me.js']) assert.match(read(f), /require\('\.\.\/\.\.\/utils\/alerts'\)\.applyBadges\(true\)/, f);
   assert.match(read('pages/index/index.js'), /A\.applyBadges\(true\);/);

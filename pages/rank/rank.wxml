@@ -1,9 +1,9 @@
 <view class="page">
-  <!-- 水平排行（正式战绩）/ 吃蛋 · 送蛋（正式战绩里 6-0、4-0 的盘数）/ LULU 积分（管理员按最终名次补录，单独存储，见 components/cup-board） -->
+  <!-- 水平排行（正式战绩）/ LULU 农场（吃蛋 · 送蛋，正式战绩里 6-0、4-0 的盘数）/ LULU 积分（管理员按最终名次补录，单独存储，见 components/cup-board） -->
   <view class="seg view-seg has-thumb">
     <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{(viewSeg === 'egg' ? 1 : viewSeg === 'cup' ? 2 : 0) * 100}}%)"></view></view>
     <view class="seg-item {{viewSeg === 'level' ? 'on' : ''}}" data-v="level" bindtap="setView">水平排行</view>
-    <view class="seg-item {{viewSeg === 'egg' ? 'on' : ''}}" data-v="egg" bindtap="setView">吃蛋 · 送蛋</view>
+    <view class="seg-item {{viewSeg === 'egg' ? 'on' : ''}}" data-v="egg" bindtap="setView">LULU 农场</view>
     <view class="seg-item {{viewSeg === 'cup' ? 'on' : ''}}" data-v="cup" bindtap="setView">LULU 积分</view>
   </view>
   <cup-board wx:if="{{view === 'cup'}}" tick="{{cupTick}}" bind:shown="openShown" bind:loaded="onCupLoaded" />

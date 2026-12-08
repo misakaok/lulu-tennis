@@ -62,7 +62,7 @@ Page({
     types: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }],
     top: [], ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
-    view: 'level', viewSeg: 'level', cupTick: 0, // 水平排行 / 吃蛋 · 送蛋 / LULU 积分；cupTick 加一让积分组件重新读取
+    view: 'level', viewSeg: 'level', cupTick: 0, // 水平排行 / LULU 农场（吃蛋 · 送蛋）/ LULU 积分；cupTick 加一让积分组件重新读取
     eggBoards: [], eggNone: false, eggFlt: '', eggMe: null, // 吃蛋榜、送蛋榜（中间那一栏，两张名单卡，不用领奖台）；eggMe 我的蛋账
     eggFaces: null, eggTicks: Array.from({ length: 2 * EGG_AXIS + 1 }, (x, i) => i * 50 / EGG_AXIS), // 表情蛋图（第一次进这一栏才传，约 15KB）；蛋账轴上的刻度（%）
     fltOpen: false, fltText: '按水平', // 生涯 / 赛季、排序、性别收在「筛选」弹层里，按钮上写当前的选择
@@ -168,7 +168,7 @@ Page({
   closeFlt() { this.setData({ fltOpen: false }); },
   noop() {},
   // 「筛选」按钮上的文字：趣味榜单（本月活跃 / 连胜 / 本月进步）不分赛季，不写范围；只有一个赛季（范围只有生涯，弹层里不显示）也不写；
-  //   性别不限时不写；吃蛋 · 送蛋没有排序（什么都没选时按钮上只有「筛选 ›」）
+  //   性别不限时不写；LULU 农场没有排序（什么都没选时按钮上只有「筛选 ›」）
   fltTextOf(seasonless, noSort) {
     const d = this.data, label = (list, v) => (list.find((x) => x.value === v) || {}).label || '';
     const season = seasonless || d.seasons.length < 2 ? '' : d.season === SE.ALL ? '生涯' : d.season + ' 赛季';
