@@ -49,8 +49,10 @@ Page({
     const pre = db.peekDrawDetail(this.drawId);
     if (!pre || !pre.draw) return;
     const me = pre.profile || db.cachedProfile();
-    const players = db.cachedPlayersFull ? db.cachedPlayersFull() : [];
-    try { this.apply(pre.draw, db.cachedMatches(), me, pre.signups || [], db.cachedOpenid() || (me && me._openid) || '', false, players); }
+    // 这次启动已经读到过就用内存里的共享数据（只读），不再读一遍本机存储（2026-12-08 提速）
+    const now = db.sharedNow ? db.sharedNow() : null;
+    const players = now ? now.players : db.cachedPlayersFull ? db.cachedPlayersFull() : [];
+    try { this.apply(pre.draw, now ? now.official : db.cachedMatches(), me, pre.signups || [], db.cachedOpenid() || (me && me._openid) || '', false, players); }
     catch (e) { this.shownSig = ''; } // 本机数据找不到这一场：不显示错误，等云端
   },
 

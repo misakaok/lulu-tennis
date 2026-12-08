@@ -87,12 +87,13 @@ Page({
   async loadOps(force) {
     if (!force && this.opsRaw) { this.computeOps(this.data.opsYear); return; }
     const seq = this.opsSeq = (this.opsSeq || 0) + 1;
-    // 先用本机缓存画出来，再静默读共享数据更正
+    // 先画出来，再静默读共享数据更正：这次启动已经读到过就用内存里的共享数据（只读），还没读到过才读本机缓存（2026-12-08 提速）
     if (!this.opsRaw) {
+      const now = db.sharedNow ? db.sharedNow() : null;
       this.opsRaw = {
-        draws: (db.cachedDraws && db.cachedDraws()) || [],
-        matches: (db.cachedMatches && db.cachedMatches()) || [],
-        players: (db.cachedPlayersFull && db.cachedPlayersFull()) || [],
+        draws: (db.firstDraws ? db.firstDraws() : db.cachedDraws && db.cachedDraws()) || [],
+        matches: (now ? now.official : db.cachedMatches && db.cachedMatches()) || [],
+        players: (now ? now.players : db.cachedPlayersFull && db.cachedPlayersFull()) || [],
         stops: (cloud.peek('cupList') && cloud.peek('cupList').list) || [],
         dropped: (cloud.peek('opsDroppedDraws') && cloud.peek('opsDroppedDraws').list) || [],
       };

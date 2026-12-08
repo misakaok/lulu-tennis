@@ -379,10 +379,12 @@ const cupDrawn = () => Object.assign(drawnDraw(), { cup: { kind: 'weekly', point
 test('积分标签不闪：报名中的积分活动第一帧（本机缓存）就能点；顶部内容一次 setData；已生成对阵的回到本页不先收起再出现', async () => {
   const detail = later();
   const v = viewPage({ cachedDraws: () => [cupSignup()], fetchDrawDetail: () => detail.p });
+  const before = plain(v.data);
   v.onLoad({ id: 'd1' });
   assert.deepStrictEqual([v.data.cupTag, v.data.canEditCup, v.data.ready], ['LULU 积分 · 周赛', true, false], '本机缓存那一帧就定下来');
   const top = v.payloads.find((k) => k.includes('cupTag'));
-  ['draw', 'canEditCup', 'isOwner', 'canEdit', 'canManage', 'info', 'rulesSum'].forEach((k) => assert.ok(top.includes(k), k + ' 和标签同一次 setData'));
+  // 顶部内容只传和画着的不一样的字段（setChanged，2026-12-08）：没传的就是本来就对（比如 isOwner 一开始就是 false），不会晚一帧才改
+  ['draw', 'canEditCup', 'isOwner', 'canEdit', 'canManage', 'info', 'rulesSum'].forEach((k) => assert.ok(top.includes(k) || JSON.stringify(before[k]) === JSON.stringify(v.data[k]), k + ' 和标签同一次 setData'));
   await v.editCupKind();
   assert.deepStrictEqual(v.calls, [], '没读完（ready 为假）点了不处理');
   detail.ok({ draw: cupSignup(), profile: { name: '小明' }, signups: [] });

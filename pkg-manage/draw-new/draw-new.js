@@ -139,7 +139,7 @@ Page({
     };
   },
   loadRecentPlaces() {
-    const c = db.cachedDraws ? db.cachedDraws() : [];
+    const c = db.firstDraws ? db.firstDraws() : db.cachedDraws ? db.cachedDraws() : []; // 这次启动读到过就用内存里的（只读）
     this.setData({ recentPlaces: PL.recentPlaces(c), lastCopy: this.pickLastDraw(c) });
     if (!db.drawsShared) return Promise.resolve();
     return db.drawsShared().then((list) => {
@@ -295,8 +295,10 @@ Page({
     const pre = db.peekDrawDetail ? db.peekDrawDetail(this.drawId) : null;
     if (pre && pre.draw && pre.signups) {
       try {
-        const m0 = (db.cachedMatches && db.cachedMatches()) || [];
-        if (!this.blocked(pre.draw, m0)) { this.applySignups(pre.draw, pre.signups, (db.cachedPlayersFull && db.cachedPlayersFull()) || [], m0); this.signSig = this.sigOfSignups(pre.draw, pre.signups); }
+        // 这次启动已经读到过就用内存里的共享数据（只读，水平分按引用缓存，和下面云端读完那次同一批），还没读到过才读本机缓存（2026-12-08 提速）
+        const now = db.sharedNow ? db.sharedNow() : null;
+        const m0 = (now ? now.official : db.cachedMatches && db.cachedMatches()) || [];
+        if (!this.blocked(pre.draw, m0)) { this.applySignups(pre.draw, pre.signups, (now ? now.players : db.cachedPlayersFull && db.cachedPlayersFull()) || [], m0); this.signSig = this.sigOfSignups(pre.draw, pre.signups); }
       } catch (e) { this.signSig = ''; }
     }
     try {

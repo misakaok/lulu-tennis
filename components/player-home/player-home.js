@@ -36,9 +36,14 @@ Component({
       // 第一次打开（还没画过）先用本机缓存画出来；之后切回来不再读本机存储，直接用内存里的数据。
       // 本机有比赛缓存时，「还没有正式比赛」的生涯成就卡也马上显示（cached），不用等云端（2026-11-24 用户嫌「我的」页这块出来慢）；
       // 没有缓存（第一次打开）才等云端读完，免得有比赛的人先闪一下空卡
+      // 这次启动已经读到过战绩：直接用内存里的共享数据画，和下面 load 拿到的是同一批数组，没变就不再重算、不再重画（2026-12-08 提速）；
+      //   本人 ID 也先用本机记着的（和 myOpenid 读到的一样），交手记录、「编辑资料」第一帧就到位，云端回来不用因为 ID 变了再算一遍
+      if (this.myId === undefined) this.myId = (db.cachedOpenid && db.cachedOpenid()) || '';
       if (this.viewUid !== uid) {
-        const cm = db.cachedMatchesOrNull();
-        this.render(db.cachedProfiles(), db.cachedPlayersFull(), cm || [], uid, !!cm);
+        const now = db.sharedNow ? db.sharedNow() : null;
+        const cm = now ? now.official : db.cachedMatchesOrNull();
+        if (now) this.render(db.profilesOf(now.players), now.players, cm, uid, true);
+        else this.render(db.cachedProfiles(), db.cachedPlayersFull(), cm || [], uid, !!cm);
         if (cm && !this.data.cached) this.setData({ cached: true });
       }
       try {

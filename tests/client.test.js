@@ -8,9 +8,11 @@ const test = (name, fn) => T.push({ name, fn });
 const ROOT = path.resolve(__dirname, '..');
 
 // 准备一个小程序端运行环境：wx.cloud.callFunction 直接调内存里的云函数；返回新加载的 utils/db.js
+// opts.storage：沿用这份本机存储（模拟冷启动：内存清空、本机存储还在）；opts.release：发布版版本号（不传是开发版）；
+// opts.spy(data, result)：每次调用云函数后看一眼请求和结果
 function client(env, uid, opts) {
   opts = opts || {};
-  const storage = {};
+  const storage = opts.storage || {};
   let calls = 0;
   global.wx = {
     getStorageSync: (k) => storage[k], setStorageSync: (k, v) => { storage[k] = JSON.parse(JSON.stringify(v)); },
@@ -22,10 +24,13 @@ function client(env, uid, opts) {
       callFunction: async ({ data }) => {
         calls++;
         if (opts.oldCloud && data.action === 'dataset') return { result: { ok: false, error: '未知操作' } };
-        return { result: await env.call(uid, data.action, data) };
+        const result = await env.call(uid, data.action, data);
+        if (opts.spy) opts.spy(data, result);
+        return { result };
       },
     },
   };
+  if (opts.release) global.wx.getAccountInfoSync = () => ({ miniProgram: { envVersion: 'release', version: opts.release } });
   global.getCurrentPages = () => [];
   storage.member_ok_at = Date.now();
   storage.my_openid = uid;
@@ -628,6 +633,121 @@ test('forget：未完成的数据集请求不能恢复已清空的整理结果�
   assert.ok((await c.db.fetchMatches()).length);
   await tick();
   assert.ok(c.storage.cache_matches_all.length);
+});
+// 冷启动带本机存的指纹（2026-12-08）：原来指纹只在内存里，每次冷启动都整包下载
+const flush = async () => { for (let i = 0; i < 4; i++) await tick(); }; // 等异步写（含分段写完再写头）全部落盘
+function dsSpy() {
+  const seen = [];
+  const spy = (data, res) => { if (data.action === 'dataset') seen.push({ have: data.have || '', part: data.part || 0, same: !!res.same, bytes: JSON.stringify(res).length }); };
+  return { seen, spy };
+}
+test('冷启动带本机存的指纹：内容没变云端只回 same、用本机那份，整理出来和整包下载一模一样，发布版本机缓存一项都不重写；换了发布版、开发版照样重写整理结果；内容变了整包下载并换掉本机那份', async () => {
+  const env = createEnv(); env.load(); seed(env);
+  const { seen, spy } = dsSpy();
+  const open = async (o) => {
+    seen.length = 0;
+    const c = client(env, 'alice', Object.assign({ spy }, o));
+    const writes = [];
+    const set = global.wx.setStorageSync;
+    global.wx.setStorageSync = (k, v) => { writes.push(k); set(k, v); };
+    const got = { m: await c.db.fetchMatches(), all: await c.db.fetchMatchesAll(), p: await c.db.fetchPlayersFull() };
+    got.pf = c.db.profilesOf(await c.db.playersShared());
+    await flush();
+    return Object.assign(c, { got, writes, seen: seen.slice() });
+  };
+  // 第一次打开：整包下载，存一份原始数据和指纹；整理结果记着来源
+  const a = await open({ release: '1.6.0' });
+  assert.ok(a.seen.length === 1 && !a.seen[0].have && !a.seen[0].same && a.seen[0].bytes > 3000);
+  const head = a.storage.cache_ds;
+  assert.ok(head && head.hash && head.parts === 1 && a.storage['cache_ds@0'].stamp === head.stamp && Array.isArray(a.storage['cache_ds@0'].players));
+  ['cache_matches_all', 'cache_players_full', 'cache_profiles'].forEach((k) => assert.strictEqual(a.storage[k + '#of'], head.hash + '|1.6.0', k + ' 记着来源'));
+  // 冷启动（同一份本机存储、内存清空）：带上指纹，云端只回 same；整理出来的和整包下载一模一样，本机缓存一项都不重写
+  const b = await open({ release: '1.6.0', storage: a.storage });
+  assert.ok(b.seen.length === 1 && b.seen[0].have === head.hash && b.seen[0].same && b.seen[0].bytes < 200, '只回 same');
+  assert.deepStrictEqual(b.got, a.got);
+  assert.deepStrictEqual(b.writes, [], '本机缓存不重写');
+  assert.deepStrictEqual(b.db.cachedMatchesAll(), a.got.all);
+  // 换了发布版（整理代码可能变了）：照样只回 same，整理结果重写一次、记上新版本
+  const c = await open({ release: '1.6.1', storage: a.storage });
+  assert.ok(c.seen.length === 1 && c.seen[0].same);
+  assert.ok(c.writes.includes('cache_matches_all') && c.writes.includes('cache_players_full') && c.writes.includes('cache_profiles'));
+  assert.ok(!c.writes.some((k) => k.startsWith('cache_ds')), '原始数据没变不重写');
+  assert.strictEqual(c.storage['cache_matches_all#of'], head.hash + '|1.6.1');
+  // 开发版、体验版（没有版本号）：照样只回 same；整理结果照旧每次重写，不记来源
+  const d = await open({ storage: a.storage });
+  assert.ok(d.seen[0].same && d.writes.includes('cache_matches_all') && !('cache_matches_all#of' in d.storage));
+  assert.deepStrictEqual(d.got, a.got);
+  // 别人改了数据：带着旧指纹问，整包下载，本机那份换成新的
+  env.coll('players').p_bob.name = 'Bobby';
+  const e = await open({ release: '1.6.1', storage: a.storage });
+  assert.ok(e.seen.length === 1 && e.seen[0].have === head.hash && !e.seen[0].same);
+  assert.ok(e.got.m.some((m) => m.a.concat(m.b).includes('Bobby')), '战绩里的名字跟着账号走');
+  const head2 = e.storage.cache_ds;
+  assert.ok(head2.hash !== head.hash && e.storage['cache_ds@0'].stamp === head2.stamp);
+  // 再冷启动：用新的那份，不重写
+  const f = await open({ release: '1.6.1', storage: a.storage });
+  assert.ok(f.seen[0].same && f.seen[0].have === head2.hash);
+  assert.deepStrictEqual(f.got, e.got); assert.deepStrictEqual(f.writes, []);
+});
+test('本机存的数据集：按云端分段存、拼回一致；缺段或 stamp 不符就去掉、不带指纹整包重取；超过 4 段不存；超过 24 小时没确认身份不带指纹；写到一半退出成员身份，晚到的写入删掉', async () => {
+  const env = createEnv(); env.load(); seed(env); addMany(env, 120);
+  const { seen, spy } = dsSpy();
+  const dsKeys = (st) => Object.keys(st).filter((k) => k === 'cache_ds' || k.startsWith('cache_ds@')).sort();
+  await withMax(12000, async () => {
+    const a = client(env, 'alice', { spy });
+    const ref = await a.db.fetchMatchesAll();
+    const refP = await a.db.fetchPlayersFull();
+    await flush();
+    const head = a.storage.cache_ds;
+    assert.ok(head.parts >= 2 && head.parts <= 4, '分段存：' + head.parts);
+    assert.deepStrictEqual(dsKeys(a.storage), ['cache_ds'].concat(Array.from({ length: head.parts }, (_, i) => 'cache_ds@' + i)).sort());
+    for (let i = 0; i < head.parts; i++) assert.strictEqual(a.storage['cache_ds@' + i].stamp, head.stamp);
+    assert.ok(Array.isArray(a.storage['cache_ds@0'].players) && !('players' in a.storage['cache_ds@1']), '球员只在第 0 段');
+    // 冷启动：只回 same，拼回来和整包下载一样
+    seen.length = 0;
+    const b = client(env, 'alice', { spy, storage: a.storage });
+    assert.deepStrictEqual(await b.db.fetchMatchesAll(), ref);
+    assert.deepStrictEqual(await b.db.fetchPlayersFull(), refP);
+    assert.ok(seen.length === 1 && seen[0].same, '只问 1 次');
+    // 缺一段：去掉本机那份，不带指纹整包重取，结果照样对；重取完又存好一份
+    delete a.storage['cache_ds@1'];
+    seen.length = 0;
+    const c = client(env, 'alice', { spy, storage: a.storage });
+    assert.deepStrictEqual(await c.db.fetchMatchesAll(), ref);
+    assert.ok(seen[0].same && !seen[1].have && !seen[1].same, '先回 same、本机读不全：不带指纹整包重取');
+    await flush();
+    const head2 = a.storage.cache_ds;
+    assert.ok(head2 && head2.stamp !== head.stamp && a.storage['cache_ds@1'].stamp === head2.stamp);
+    // stamp 不符（混进了别的一次写入）：同样整包重取
+    a.storage['cache_ds@1'] = Object.assign({}, a.storage['cache_ds@1'], { stamp: 'other' });
+    seen.length = 0;
+    const d = client(env, 'alice', { spy, storage: a.storage });
+    assert.deepStrictEqual(await d.db.fetchMatchesAll(), ref);
+    assert.ok(seen[0].same && !seen[1].have);
+    await flush();
+    // 超过 24 小时没确认身份：受保护的缓存不读，不带指纹
+    seen.length = 0;
+    const e = client(env, 'alice', { spy, storage: a.storage });
+    a.storage.member_ok_at = Date.now() - 25 * 3600 * 1000;
+    assert.deepStrictEqual(await e.db.fetchMatchesAll(), ref);
+    assert.ok(seen.length && !seen[0].have, '不带指纹');
+    await flush();
+    // 整包下载完、本机那份还没写完时退出成员身份（clearProtected）：晚到的写入删掉，不留半份
+    const f = client(env, 'alice');
+    await f.db.fetchMatchesAll();
+    require(path.join(ROOT, 'utils/member.js')).clearProtected();
+    await flush();
+    assert.deepStrictEqual(dsKeys(f.storage), []);
+  });
+  // 超过 4 段：不存，原来存的也去掉（给其他缓存留空间）
+  await withMax(6000, async () => {
+    const g = client(env, 'alice');
+    g.storage.cache_ds = { v: 1, hash: 'old', parts: 1, stamp: 's' };
+    g.storage['cache_ds@0'] = { stamp: 's', matches: [], players: [] };
+    assert.ok((await g.db.fetchMatchesAll()).length > 100);
+    await flush();
+    assert.deepStrictEqual(dsKeys(g.storage), []);
+  });
 });
 test('draw-view：报名中和已出签表的 bundle / 旧路径渲染一致（包括被搭档带上）', async () => {
   for (const status of ['signup', 'drawn']) {

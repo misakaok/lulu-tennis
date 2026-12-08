@@ -16,6 +16,7 @@ const Nudge = require('../../utils/photo-nudge'); // 报名成功后提醒加照
 const { colorOf, initialOf } = require('../../utils/rules');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const EB = require('../../utils/event-best'); // 「本场之最」：活动打完后从这个活动的正式战绩里挑几项之最（实时算，不存库）
+const { setChanged } = require('../../utils/set-changed'); // 预览、云端两次内容一样时不再整块传（对阵表、赛程有十几 KB，对阵组件也不用重算）
 
 const NO_PARTNER = '暂时没有搭档（由发起人配对）';
 
@@ -102,22 +103,26 @@ Page({
     try {
       const peek = db.peekDrawDetail(this.id);
       if (peek && peek.draw) { d = peek.draw; signups = peek.signups || null; me = peek.profile || null; peekCup = peek.cup || null; }
-      if (!d) d = db.cachedDraws().find((x) => x && x._id === this.id) || null;
+      if (!d) d = (db.firstDraws ? db.firstDraws() : db.cachedDraws()).find((x) => x && x._id === this.id) || null;
       if (d && !signups) signups = db.cachedDrawSignups(this.id);
     } catch (e) { d = null; }
     if (!d) return;
     me = me || db.cachedProfile();
     try {
-      const cm = db.cachedMatchesOrNull();
+      // 这次启动已经读到过战绩：直接用内存里的共享数据（和 load 拿到的同一批数组：水平分、名单统计按引用缓存，云端回来没变就不再重画），
+      //   还没读到过才读本机缓存（2026-12-08 提速）
+      const now = db.sharedNow ? db.sharedNow() : null;
+      if (now) this.gPlayers = now.players;
+      const cm = now ? now.official : db.cachedMatchesOrNull();
       const all = cm || [];
       this.matchesKnown = !!cm; // 本机没存过比赛：报名名单的战绩和等级先空着，云端读完再填（不先写「还没有正式比赛」）
       const myId = db.cachedOpenid() || (me && me._openid) || '';
       let extra = null;
       if (d.status === 'signup') {
-        const players = db.cachedPlayersFull();
+        const players = now ? now.players : db.cachedPlayersFull();
         if (Array.isArray(signups)) {
           const mine = signups.find((s) => !!myId && s._openid === myId) || null;
-          extra = Object.assign(this.buildSignupPatch(d, signups, mine, players, false, all, myId), { btnReady: true, signupsKnown: true });
+          extra = Object.assign(this.buildSignupPatch(d, signups, mine, players, !!now, all, myId), { btnReady: true, signupsKnown: true });
         } else {
           const mySu = db.cachedMySignups ? db.cachedMySignups() : null;
           if (Array.isArray(mySu)) {
@@ -171,10 +176,11 @@ Page({
         this.matchesKnown = shared.known;
         await this.show(d, shared.all, me, myId, Object.assign(fresh, { players: shared.players }), stale);
       } else {
-        // 共享数据还在路上（比如战绩缓存刚过期、要重新读全部）：先用本机的画，回来后再按最新的整理一遍（排名、胜率、场次）
-        const cm = db.cachedMatchesOrNull();
+        // 共享数据还在路上（比如战绩缓存刚过期、要重新读全部）：先用这次启动内存里的（没有才读本机缓存）画，回来后再按最新的整理一遍（排名、胜率、场次）
+        const now = db.sharedNow ? db.sharedNow() : null;
+        const cm = now ? now.official : db.cachedMatchesOrNull();
         this.matchesKnown = !!cm;
-        await this.show(d, cm || [], me, myId, Object.assign({}, fresh, { players: { players: db.cachedPlayersFull() }, early: true }), stale);
+        await this.show(d, cm || [], me, myId, Object.assign({}, fresh, { players: now ? { players: now.players, shared: true } : { players: db.cachedPlayersFull() }, early: true }), stale);
         const [all] = await Promise.all([allP, playersP]);
         if (stale()) return;
         this.matchesKnown = shared.known;
@@ -249,7 +255,8 @@ Page({
     //   （和排行榜、球员主页同一个数组，按引用缓存，不重算）；本机缓存画的预览、共享数据还在路上的那一遍不算水平分（本机缓存每次读出来
     //   都是新数组，缓存不命中会整库重算），先画别的几项，这页算过完整的就沿用完整的
     if (!signing && (naturallyDone || ended)) {
-      const full = !!(fresh && !fresh.early && fresh.players && fresh.players.shared);
+      const now = db.sharedNow ? db.sharedNow() : null;
+      const full = !!(fresh && !fresh.early && fresh.players && fresh.players.shared) || !!(now && all === now.official && gPlayers === now.players);
       if (full) this.bestFull = { id: d._id, best: bestView(matches, require('../../utils/rating').ratingsOf(all, gPlayers || [])) };
       top.best = this.bestFull && this.bestFull.id === d._id ? this.bestFull.best : bestView(matches, null);
     } else top.best = [];
@@ -263,11 +270,11 @@ Page({
     }
     if (!fresh) { // 预览：同一次 setData 合并已缓存的报名名单和按钮状态，首帧直接到位
       if (previewExtra) Object.assign(top, previewExtra);
-      this.setData(top);
+      setChanged(this, top);
       if (!signing) this.renderSchedule(true);
       return;
     }
-    this.setData(top);
+    setChanged(this, top); // 预览、云端、共享数据回来的几次多半一样：只传变了的（对阵组件跟着 draw / matches 重算，一样就不动）
     if (signing) {
       await this.loadSignups(d, all, fresh.bundle ? signups : null, fresh.players, { ready: true, btnReady: true, signupsKnown: true });
       if (stale && stale()) return;
@@ -590,7 +597,7 @@ Page({
     const mine = preloaded ? list.find((s) => !!myId && s._openid === myId) : mineDoc;
     const patch = this.buildSignupPatch(d, list, mine, got.players || [], !!got.shared, matches, myId);
     if (extra) Object.assign(patch, extra);
-    this.setData(patch);
+    setChanged(this, patch); // 和预览画的名单一样就不再整块传
     this.makeCover();
   },
 
@@ -945,7 +952,7 @@ Page({
     // 场地：没有一场同时有开打时间和场地时不显示这个标签（停在这个标签上就退回场次）
     const plan = CP.courtPlan(d, items, this.data.courtDay, require('../../utils/next-match').todayOf());
     const tab = this.data.tab === 'courts' && !plan.count ? 'schedule' : this.data.tab;
-    this.setData({
+    setChanged(this, {
       rotRounds,
       plan, courtDay: plan.day, tab, tabSeg: tab === this.data.tab ? this.data.tabSeg : tab, // 场地标签没了退回场次：滑块跟着
       wdView: { entrants: only ? wv.entrants.filter((x) => x.mine) : wv.entrants, rows: only ? wv.rows.filter((x) => x.mine) : wv.rows },

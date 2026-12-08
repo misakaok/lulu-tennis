@@ -397,3 +397,139 @@ test('分段切换（utils/seg.js）：先只改滑块和选中的字，这一�
   // 排行页「全部 / 单打 / 双打」是轻选项（不是分段），选中的样子同样只看 filterSeg
   assert.ok(/class="type-chip \{\{filterSeg === item\.value/.test(read('pages/rank/rank.wxml')));
 });
+
+test('先画页面用的数据（2026-12-08 提速）：这次启动已经从云端读到过，就直接给内存里的共享数组、不读本机存储；还没读到过、退出成员身份后读本机缓存', async () => {
+  const createEnv = require('./mock-cloud');
+  const env = createEnv(); env.load();
+  env.members([['alice', 'Alice'], ['bob', 'Bob']]);
+  env.put('draws', { _id: 'd1', _openid: 'alice', title: 'T', status: 'drawn', type: 'single', mode: 'bracket', size: 2, entrants: ['Alice', 'Bob'], lines: [{ name: 'Alice' }, { name: 'Bob' }], createdAt: 1 });
+  for (let i = 0; i < 6; i++) env.put('matches', { _id: 'm' + i, _openid: 'alice', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 6, b: i }], date: '2026-10-0' + (i + 1), createdAt: i });
+  const saved = { wx: global.wx, pages: global.getCurrentPages };
+  const storage = { member_ok_at: Date.now(), my_openid: 'alice' };
+  let reads = 0;
+  global.wx = {
+    getStorageSync: (k) => { if (/^cache_/.test(k)) reads++; return storage[k]; },
+    setStorageSync: (k, v) => { storage[k] = JSON.parse(JSON.stringify(v)); },
+    setStorage({ key, data, success }) { setTimeout(() => { storage[key] = JSON.parse(JSON.stringify(data)); if (success) success(); }, 0); },
+    removeStorageSync: (k) => { delete storage[k]; }, getStorageInfoSync: () => ({ keys: Object.keys(storage) }),
+    cloud: { callFunction: async ({ data }) => ({ result: await env.call('alice', data.action, data) }) },
+  };
+  global.getCurrentPages = () => [];
+  Object.keys(require.cache).forEach((k) => { if (k.startsWith(path.join(ROOT, 'utils'))) delete require.cache[k]; });
+  try {
+    const db = require(path.join(ROOT, 'utils/db.js'));
+    assert.strictEqual(db.sharedNow(), null, '这次启动还没读到过');
+    assert.strictEqual(db.firstMatchesOrNull(), null, '本机也没缓存：还不知道');
+    const [off, all, players, draws] = await Promise.all([db.matchesShared(), db.matchesAllShared(), db.playersShared(), db.drawsShared()]);
+    await new Promise((r) => setTimeout(r, 0)); // 等本机缓存异步写完
+    reads = 0;
+    const now = db.sharedNow();
+    assert.ok(now.official === off && now.all === all && now.players === players, '就是共享的那几个数组');
+    assert.ok(db.firstMatchesOrNull() === off && db.firstMatchesAll() === all && db.firstPlayers() === players && db.firstDraws() === draws);
+    assert.strictEqual(reads, 0, '不读本机存储');
+    // 过了缓存期重新读、云端没变：还是同一个数组（页面比较引用就不再重算）
+    require(path.join(ROOT, 'utils/memo.js')).invalidate();
+    assert.strictEqual(await db.matchesShared(), off);
+    assert.strictEqual(db.sharedNow().official, off);
+    // 退出成员身份（clearProtected → forget）：内存里的一起清掉，改读本机缓存（复制版）
+    db.forget();
+    assert.strictEqual(db.sharedNow(), null);
+    const c = db.firstMatchesOrNull();
+    assert.ok(Array.isArray(c) && c !== off && c.length === off.length, '读本机缓存');
+    assert.ok(db.firstPlayers() !== players && db.firstDraws() !== draws);
+  } finally {
+    global.wx = saved.wx; global.getCurrentPages = saved.pages;
+    Object.keys(require.cache).forEach((k) => { if (k.startsWith(path.join(ROOT, 'utils'))) delete require.cache[k]; });
+  }
+});
+
+test('战绩页、排行页、球员主页、球风数据、全部比赛、比赛详情：内存里有共享数据就直接用它画第一帧（不读本机存储），云端回来是同一批数组就不再重算、不再重画（2026-12-08 提速）', async () => {
+  const { players, matches } = fixture(40);
+  const profiles = profilesOf(players);
+  let cacheReads = 0;
+  const cached = (v) => () => { cacheReads++; return v; };
+  const db = {
+    sharedNow: () => ({ official: matches, all: matches, players }),
+    cachedMatchesOrNull: cached(matches.slice()), cachedMatchesAll: cached(matches.slice()), cachedMatches: cached(matches.slice()), cachedPlayersFull: cached(players.slice()), cachedProfiles: cached(profiles),
+    cachedOpenid: () => 'alice', cachedProfile: () => ({ _openid: 'alice', name: 'Alice' }),
+    profilesOf: (p) => (p === players ? profiles : {}),
+    matchesShared: async () => matches, matchesAllShared: async () => matches, playersShared: async () => players, myOpenid: async () => 'alice',
+    fetchMatchState: async (id) => ({ match: matches.find((m) => m._id === id), status: 'official', matchId: id, changes: [] }),
+  };
+  const member = { knownActive: () => true, isAdminLocal: () => false, statusCached: async () => ({ status: 'active' }) };
+  const deps = { '../../utils/db': db, '../../utils/member': member };
+  const wx = { hideShareMenu() {}, setNavigationBarTitle() {}, nextTick: (f) => f() };
+  // 排行页
+  const rank = host(loadDef('pages/rank/rank.js', deps, wx));
+  rank.onLoad();
+  const tops = () => (rank.sets || []).filter((o) => 'top' in o).length;
+  const ratings = rank.ratings;
+  assert.strictEqual(tops(), 1, '第一帧画出来');
+  await rank.load();
+  assert.strictEqual(tops(), 1, '云端回来同一批：不再画');
+  assert.strictEqual(rank.ratings, ratings, '水平分没重算');
+  // 战绩页
+  const idx = host(loadDef('pages/index/index.js', deps, wx));
+  idx.onLoad();
+  const src = idx.src;
+  assert.strictEqual(src.shown, matches);
+  await idx.load();
+  assert.strictEqual(idx.src, src, '没重算');
+  // 球员主页（组件）
+  const ph = loadDef('components/player-home/player-home.js', deps, wx);
+  const home = host(ph, { uid: 'bob' }, ph.methods);
+  home.triggerEvent = () => {};
+  await home.load();
+  assert.ok(home.data.h2h && home.data.isSelf === false, '第一帧就有我和 TA 的交手记录（本人 ID 先用本机记着的）');
+  const n = home.sets.length;
+  await home.load();
+  assert.strictEqual(home.sets.length, n + 1, '再读一次同一批数据：只有 loaded 一次 setData');
+  // 球风数据、全部比赛
+  const rp = host(loadDef('pkg-tools/report/report.js', deps, wx));
+  rp.onLoad({ uid: 'alice' });
+  const sig = rp.renderedSig;
+  await rp.load();
+  assert.ok(sig && rp.renderedSig === sig && rp.srcRef.m === matches);
+  const hs = host(loadDef('pkg-manage/history/history.js', deps, wx));
+  hs.onLoad({ uid: 'alice' });
+  const rows = hs.rows;
+  await hs.load();
+  assert.strictEqual(hs.rows, rows, '全部比赛没重算');
+  // 比赛详情
+  const md = host(loadDef('pkg-manage/match/match.js', deps, wx));
+  md.id = matches[3]._id;
+  md.preview();
+  assert.ok(md.data.m && md.data.cmp, '第一帧画出记分牌和双方数据');
+  assert.strictEqual(cacheReads, 0, '都没读本机存储');
+});
+
+test('活动首页读完数据后趁空闲先算好水平分和亮点（2026-12-08）：用这次云端读到的共享数据（和战绩页、排行榜、球员主页同一次），不马上算；数据没变不再算，期间又变了等下次', async () => {
+  const H = require('../utils/highlight');
+  const { players, matches } = fixture(30);
+  const timers = [], calls = [];
+  let got = null;
+  const spyR = { ratingsOf: (m, p) => { calls.push(['r', m, p]); got = R.ratingsOf(m, p); return got; } };
+  const spyH = { tagsOf: (m, r) => { calls.push(['h', m, r]); return H.tagsOf(m, r); } };
+  let now = { official: matches, all: matches, players };
+  const filename = path.join(ROOT, 'pages/draw/draw.js');
+  let def;
+  vm.runInNewContext(read('pages/draw/draw.js'), {
+    require: (id) => ({ '../../utils/db': { sharedNow: () => now }, '../../utils/rating': spyR, '../../utils/highlight': spyH }[id] || createRequire(filename)(id)),
+    wx: {}, console, setTimeout: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    Page: (d) => { def = d; }, getCurrentPages: () => [],
+  });
+  assert.ok(/if \(!stale\) this\.warmLater\(matches\);/.test(read('pages/draw/draw.js')), '只用这次云端读到的（有一项没读到不算）');
+  const page = host(def);
+  page.warmLater(matches);
+  assert.ok(calls.length === 0 && timers.length === 1 && timers[0].ms >= 500, '不马上算：等首页画完、手上没在操作');
+  timers[0].f();
+  assert.deepStrictEqual(calls.map((c) => c[0]), ['r', 'h']);
+  assert.ok(calls[0][1] === matches && calls[0][2] === players && calls[1][1] === matches && calls[1][2] === got, '用共享数据');
+  assert.strictEqual(R.ratingsOf(matches, players), got, '各页面拿到的就是先算好的这一份');
+  page.warmLater(matches);
+  assert.strictEqual(timers.length, 1, '数据没变不再算');
+  page.warmLater(matches.slice());
+  now = { official: matches.slice(), all: matches, players }; // 等的期间又读到了新的
+  timers[1].f();
+  assert.strictEqual(calls.length, 2, '期间数据又变了：这次不算，等下次读完');
+});

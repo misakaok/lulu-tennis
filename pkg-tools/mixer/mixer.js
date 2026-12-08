@@ -72,7 +72,10 @@ Page({
     // 复制出去的文字：没同意公开展示的写「球友」，要资料（看授权）和本人 ID，先用本机的
     this.profiles = db.cachedProfiles ? db.cachedProfiles() : {};
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
-    this.buildList(db.cachedPlayersFull ? db.cachedPlayersFull() : [], db.cachedMatches ? db.cachedMatches() : []);
+    // 名单和水平：这次启动已经读到过就用内存里的共享数据（只读，水平分按引用缓存），还没读到过才读本机缓存（2026-12-08 提速）
+    const now = db.sharedNow ? db.sharedNow() : null;
+    if (now) this.buildList(now.players, now.official);
+    else this.buildList(db.cachedPlayersFull ? db.cachedPlayersFull() : [], db.cachedMatches ? db.cachedMatches() : []);
     this.loadFresh();
   },
 

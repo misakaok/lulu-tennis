@@ -24,7 +24,10 @@ Page({
   onLoad(o) {
     this.page = 1;
     this.setData({ uid: decodeURIComponent(o.uid || ''), today: ymd(new Date()) });
-    this.render(db.cachedProfiles(), db.cachedPlayersFull(), db.cachedMatches());
+    // 这次启动已经读到过战绩就用内存里的共享数据画（和 load 拿到的同一批数组，没变就不再重算），还没读到过才读本机缓存（2026-12-08 提速）
+    const now = db.sharedNow ? db.sharedNow() : null;
+    if (now) this.render(db.profilesOf(now.players), now.players, now.official);
+    else this.render(db.cachedProfiles(), db.cachedPlayersFull(), db.cachedMatches());
     this.load();
   },
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
@@ -40,6 +43,9 @@ Page({
     if (seq === this.loadSeq) this.setData({ loading: false });
   },
   render(profiles, players, matches) {
+    const src = this.srcRef; // 和上次画的是同一批数据（共享数据没变时是同一批数组）：不再算一遍
+    if (src && src.pf === profiles && src.p === players && src.m === matches) return;
+    this.srcRef = { pf: profiles, p: players, m: matches };
     const v = PV.playerView(profiles, players, matches, this.data.uid);
     if (v.profile) wx.setNavigationBarTitle({ title: v.profile.name + ' 的战绩' });
     this.rows = v.rows;

@@ -87,8 +87,9 @@ test('本场之最：活动详情页打完（冠军决出或全部完赛）或�
   const js = fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.js'), 'utf8');
   const xml = fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.wxml'), 'utf8');
   assert.ok(/if \(!signing && \(naturallyDone \|\| ended\)\) \{/.test(js));
-  // 水平分（爆冷用）只在拿到共享的战绩和球员时算；预览、共享数据还在路上时不算（本机缓存每次是新数组，会整库重算），这页算过完整的就沿用
-  assert.ok(/const full = !!\(fresh && !fresh\.early && fresh\.players && fresh\.players\.shared\);/.test(js));
+  // 水平分（爆冷用）只在拿到共享的战绩和球员时算（云端读完，或这次启动内存里已有、预览直接拿到的就是共享数组）；
+  //   本机缓存画的预览、共享数据还在路上时不算（本机缓存每次是新数组，会整库重算），这页算过完整的就沿用
+  assert.ok(/const full = !!\(fresh && !fresh\.early && fresh\.players && fresh\.players\.shared\) \|\| !!\(now && all === now\.official && gPlayers === now\.players\);/.test(js));
   assert.ok(/if \(full\) this\.bestFull = \{ id: d\._id, best: bestView\(matches, require\('\.\.\/\.\.\/utils\/rating'\)\.ratingsOf\(all, /.test(js));
   assert.ok(/top\.best = this\.bestFull && this\.bestFull\.id === d\._id \? this\.bestFull\.best : bestView\(matches, null\);/.test(js));
   assert.ok(/faceUri: x\.face \? faces\[x\.face\] : ''/.test(js));

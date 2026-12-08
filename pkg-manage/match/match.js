@@ -116,16 +116,19 @@ Page({
   // 其他比赛也等 ready
   preview() {
     try {
-      const list = db.cachedMatchesAll(); // 本机只存这一份；去掉待确认的就是正式战绩（和 db.cachedMatches 一样，不再读一遍本机存储）
+      // 这次启动已经读到过战绩：直接用内存里的共享数据（和 load 拿到的同一批数组，水平分、双方数据按引用缓存，不再整库重算），
+      //   还没读到过才读本机缓存（2026-12-08 提速）
+      const now = db.sharedNow ? db.sharedNow() : null;
+      const list = now ? now.all : db.cachedMatchesAll(); // 本机只存这一份；去掉待确认的就是正式战绩（和 db.cachedMatches 一样，不再读一遍本机存储）
       const m = list.find((x) => x && x._id === this.id);
       if (!m) return;
-      const players = db.cachedPlayersFull();
+      const players = now ? now.players : db.cachedPlayersFull();
       const board = boardOf(m, players);
       const myId = (db.cachedOpenid && db.cachedOpenid()) || '';
       if (myId) this.myId = myId;
       let extra = {};
       try {
-        extra = extrasOf(list.filter((x) => x && x.status !== 'pending'), players, board, myId);
+        extra = extrasOf(now ? now.official : list.filter((x) => x && x.status !== 'pending'), players, board, myId);
       } catch (e) { console.warn('[比赛详情] 本机战绩算不出亮点 / 水平分，等云端', e); }
       const social = previewSocial(m, myId, member.knownActive() && member.isAdminLocal());
       if (social) Object.assign(extra, { preset: social.preset, revocable: social.revocable });

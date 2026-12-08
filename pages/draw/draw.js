@@ -9,6 +9,7 @@ const PV = require('../../utils/privacy');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 const PAGE = 5; // 活动列表每页显示 5 场（和战绩页统一翻页节奏）
+const WARM_MS = 800; // 读完数据后等这么久（首页画完、手上没在操作）再先算水平分和亮点，见 warmLater
 
 // 我和这个活动的关系（按用户 ID）：我发起 / 已报名 / 参赛中 / 已结束
 function roleOf(d, myId, signed) {
@@ -137,7 +138,10 @@ Page({
     if (M.isGuest()) { this.guest = true; this.setData({ guest: true, loading: false }); return; }
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
     this.signups = (db.cachedMySignups && db.cachedMySignups()) || [];
-    this.draws = db.cachedDraws(); this.matches = db.cachedMatches(); this.render();
+    // 这次启动已经读到过（比如从分享的活动详情进来再点「活动」）：用内存里的共享数据（和 load 拿到的同一批数组，没变就不再重画），
+    //   还没读到过才读本机缓存（2026-12-08 提速）
+    const now = db.sharedNow ? db.sharedNow() : null;
+    this.draws = db.firstDraws ? db.firstDraws() : db.cachedDraws(); this.matches = now ? now.official : db.cachedMatches(); this.render();
     // 「创建活动」按钮先按本机记得的身份显示（24 小时内确认过的管理员），不等云端；load 里拿到身份后再更正
     if (M.knownActive() && M.isAdminLocal()) this.setData({ canPublish: true });
   },
@@ -279,6 +283,7 @@ Page({
         this.draws = list; this.matches = matches; this.myId = myId; this.signups = signups;
         this.render();
       }
+      if (!stale) this.warmLater(matches); // 趁空闲先算好水平分和亮点（见 warmLater）
     } catch (e) {
       stale = true;
       console.error(e);
@@ -287,6 +292,24 @@ Page({
     if (stale !== this.data.nextStale) this.setData({ nextStale: stale });
     if (this.data.loading) this.setData({ loading: false });
     await showNew;
+  },
+  // 水平分和亮点趁空闲先算好（2026-12-08）：都按数组引用缓存，战绩、排行、球员主页、比赛详情用的是同一批共享数据，
+  //   第一次切过去就不用再整库算（1,500 场真机要几十毫秒，正好卡在切 tab 那一下）。只算这次云端读到的；数据没变（同一个数组）不再算
+  warmLater(matches) {
+    if (matches === this.warmed) return;
+    this.warmed = matches;
+    try {
+      clearTimeout(this.warmTimer);
+      this.warmTimer = setTimeout(() => {
+        this.warmTimer = null;
+        try {
+          const now = db.sharedNow ? db.sharedNow() : null;
+          if (!now || now.official !== matches) return; // 期间数据又变了：等下次读完再算
+          const ratings = require('../../utils/rating').ratingsOf(now.official, now.players);
+          require('../../utils/highlight').tagsOf(now.official, ratings);
+        } catch (e) {} // 只是提前算，算不了就等用到时再算
+      }, WARM_MS);
+    } catch (e) {}
   },
   goNew() { if (!this.data.canPublish) return; wx.navigateTo({ url: '/pkg-manage/draw-new/draw-new' }); },
   // 点卡片先把活动详情请求发出去（页面切换动画期间并行读），详情页第一次读取直接接过来

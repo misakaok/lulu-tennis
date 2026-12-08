@@ -18,21 +18,31 @@ const cacheGet = (k, d) => {
 // 写本机缓存。单个 key 超过 1MB、或总量超过 10MB 时会写入失败：
 // 这时删掉这个 key（宁可离线时不显示，也不显示一份过期很久的旧数据），并在控制台提示
 const cacheSet = (k, v) => {
-  try { wx.setStorageSync(k, v); } catch (e) {
+  try { wx.setStorageSync(k, v); return true; } catch (e) {
     console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e);
     try { wx.removeStorageSync(k); } catch (e2) {}
+    return false;
   }
 };
+// 本机缓存记着「是从哪份数据整理出来的」（k#of，2026-12-08）：冷启动云端回 same（见 cache_ds）时，同一份数据、
+//   同一个发布版整理出来的本机已经有了，就不再重写（战绩上千场时每次冷启动都要把几百 KB 重新序列化、写一遍）。
+//   开始写先去掉标记，写成功才记上；体验版、开发版没有版本号，不记（整理代码随时在改，照旧每次重写）
+const BUILD = (() => { try { const m = wx.getAccountInfoSync().miniProgram; return m.envVersion === 'release' ? m.version || '' : ''; } catch (e) { return ''; } })();
+const tagOf = (hash) => (hash && BUILD ? hash + '|' + BUILD : '');
+const isTagged = (k, tag) => !!tag && cacheGet(k + '#of', '') === tag;
+const untag = (k) => { try { wx.removeStorageSync(k + '#of'); } catch (e) {} };
+const setTag = (k, tag) => { if (tag) { try { wx.setStorageSync(k + '#of', tag); } catch (e) {} } };
 // 大块缓存（比赛、球员、活动列表）：异步写，不卡界面；只在内容变了、重新整理时才写。
-// 写完时缓存已经被清空过（成员资格被取消，见 forget），就把刚写进去的删掉
-function cacheSetLater(k, v) {
-  if (typeof wx.setStorage !== 'function') { cacheSet(k, v); return; }
+// 写完时缓存已经被清空过（成员资格被取消，见 forget），就把刚写进去的删掉。tag：来源标记（见上，不传就不动标记）
+function cacheSetLater(k, v, tag) {
+  if (tag !== undefined) untag(k);
+  if (typeof wx.setStorage !== 'function') { if (cacheSet(k, v)) setTag(k, tag); return; }
   const started = generation;
   const drop = () => { try { wx.removeStorageSync(k); } catch (e) {} };
   try {
     wx.setStorage({
       key: k, data: v,
-      success: () => { if (started !== generation) drop(); },
+      success: () => { if (started !== generation) drop(); else setTag(k, tag); },
       fail: (e) => { console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e); drop(); },
     });
   } catch (e) { drop(); }
@@ -66,11 +76,13 @@ function bigDropParts(k, from) {
 function bigDropAll(k) {
   try { wx.removeStorageSync(k); } catch (e) {}
   bigDropParts(k, 1);
+  untag(k);
 }
 let bigSeq = 0;
 const bigState = {};
-function bigSetLater(k, list) {
+function bigSetLater(k, list, tag) {
   const seq = ++bigSeq;
+  untag(k); // 内容要换了：先去掉来源标记，写成功才记上
   if (!Array.isArray(list)) { bigState[k] = { seq, dropped: true }; bigDropAll(k); return; }
   const limit = CACHE_PART_BYTES;
   const fullBytes = utf8Bytes(JSON.stringify(list));
@@ -78,7 +90,7 @@ function bigSetLater(k, list) {
   if (fullBytes <= limit) {
     bigState[k] = { seq, dropped: false };
     if (typeof wx.setStorage !== 'function') {
-      try { wx.setStorageSync(k, list); bigDropParts(k, 1); } catch (e) {
+      try { wx.setStorageSync(k, list); bigDropParts(k, 1); setTag(k, tag); } catch (e) {
         console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e);
         bigDropAll(k);
       }
@@ -93,6 +105,7 @@ function bigSetLater(k, list) {
           if (curState && curState.seq !== seq) { if (curState.dropped) bigDropAll(k); return; }
           if (started !== generation) { bigDropAll(k); return; }
           bigDropParts(k, 1);
+          setTag(k, tag);
         },
         fail: (e) => {
           console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e);
@@ -135,6 +148,7 @@ function bigSetLater(k, list) {
       for (let i = 1; i < chunks.length; i++) wx.setStorageSync(k + '@' + i, { stamp, list: chunks[i] });
       wx.setStorageSync(k, headData); // 头最后写
       bigDropParts(k, chunks.length);
+      setTag(k, tag);
     } catch (e) {
       console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e);
       bigDropAll(k);
@@ -161,6 +175,7 @@ function bigSetLater(k, list) {
           if (superseded()) { if (bigState[k].dropped) bigDropAll(k); return; }
           if (failed || started !== generation) { bigDropAll(k); return; }
           bigDropParts(k, chunks.length);
+          setTag(k, tag);
         },
         fail: (e) => onFail(k, e),
       });
@@ -247,7 +262,7 @@ async function getVerified(id) {
 
 // 一次取齐比赛（已标好 official / pending）和球员资料：云函数 dataset，1 次调用（战绩多了分几段并行取）。
 // 段数太多（tooLarge）或云函数还是旧版本（未知操作）时返回 null，调用方改用分页读取。
-// 带上次拿到的内容指纹（have）：内容没变时云函数只回 same，不用再下载和解析一遍。
+// 带上次拿到的内容指纹（have）：内容没变时云函数只回 same，不用再下载和解析一遍；冷启动内存里没有，用本机存的那份（cache_ds）。
 // 返回的是原始结果（不复制），只在本文件里用，不能修改
 const DS_COLLS = ['matches', 'players', 'verified'];
 const ORD_MATCHES = [['date', 'desc'], ['createdAt', 'desc']];
@@ -257,25 +272,96 @@ const cleared = () => Object.assign(new Error('缓存已清除'), { code: 'CACHE
 // 网络异常、不是成员（NOT_MEMBER）、缓存已清除都照常报错，不能悄悄改成分页再读一遍
 const datasetFallback = (e) => { if (e && e.code !== 'CACHE_CLEARED' && /未知操作/.test(e.message || '')) return null; throw e; };
 let generation = 0; // 清除受保护缓存后，不接受此前请求的整理结果
-let lastDs = null; // 上一次取到的数据集（只在内存里）：{ hash, matches, players }
+let lastDs = null; // 上一次取到的数据集（内存里）：{ hash, matches, players }
+// 本机也存一份原始数据集和它的指纹（cache_ds，2026-12-08）：冷启动内存里没有指纹，原来每次都整包下载（1,500 场约 500KB，
+//   3,000 多场要分两段取）。现在带上本机这份的指纹，内容没变云端只回 same，直接用本机这份：和整包下载拿到的一模一样
+//   （云端照旧每次全量读库、算指纹，授权和照片不会旧），整理出来的结果也一样。内容和是谁取的无关（见云函数 dataset），不按账号分。
+//   按云端分段原样存（每段不超过云端单次上限 900KB，本机单个 key 上限 1MB）：cache_ds@0 带球员，各段带同一个 stamp；
+//   头 cache_ds（指纹、段数、stamp）开始写之前先删、各段都写好了才写，写到一半中断不会被当成完整的。
+//   缺段、stamp 不符、超过 24 小时没确认身份（cacheGet）都当没有：不带指纹，整包下载。超过 DS_MAX_PARTS 段不存（给其他缓存留空间）
+const DS_KEY = 'cache_ds';
+const DS_MAX_PARTS = 4;
+let dsSeq = 0;
+function dsHead() {
+  const h = cacheGet(DS_KEY, null);
+  return h && h.v === 1 && typeof h.hash === 'string' && h.hash && typeof h.stamp === 'string' && Number.isInteger(h.parts) && h.parts >= 1 && h.parts <= DS_MAX_PARTS ? h : null;
+}
+function dsLoad(head) {
+  const matches = [];
+  let players = null;
+  for (let i = 0; i < head.parts; i++) {
+    const seg = cacheGet(DS_KEY + '@' + i, null);
+    if (!seg || seg.stamp !== head.stamp || !Array.isArray(seg.matches) || (i === 0 && !Array.isArray(seg.players))) return null;
+    if (i === 0) players = seg.players;
+    for (let j = 0; j < seg.matches.length; j++) matches.push(seg.matches[j]);
+  }
+  return { hash: head.hash, matches, players };
+}
+function dsDrop() {
+  try { wx.removeStorageSync(DS_KEY); } catch (e) {}
+  for (let i = 0; i < DS_MAX_PARTS; i++) { try { wx.removeStorageSync(DS_KEY + '@' + i); } catch (e) {} }
+}
+// 整包下载完存一份（chunks：云端各段的比赛，顺序和整份一样）
+function dsSave(hash, chunks, players) {
+  const seq = ++dsSeq;
+  if (!hash || !chunks.length || chunks.length > DS_MAX_PARTS || typeof wx.setStorage !== 'function') { dsDrop(); return; }
+  try { wx.removeStorageSync(DS_KEY); } catch (e) {} // 先删头
+  const started = generation, n = chunks.length;
+  const stamp = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  let left = n, failed = false;
+  const onFail = (e) => {
+    if (failed) return;
+    failed = true;
+    console.warn('[缓存] 写入本机数据集失败，已清除：', (e && (e.errMsg || e.message)) || e);
+    if (seq === dsSeq) dsDrop();
+  };
+  chunks.forEach((list, i) => {
+    try {
+      wx.setStorage({
+        key: DS_KEY + '@' + i, data: i ? { stamp, matches: list } : { stamp, matches: list, players },
+        success: () => {
+          if (seq !== dsSeq) return; // 又有更新的一份在写：交给它（stamp 不同，混在一起也认不成完整的）
+          if (started !== generation) { dsDrop(); return; } // 期间清空过（退出成员身份）：刚写进去的删掉
+          if (failed || --left > 0) return;
+          try {
+            wx.setStorageSync(DS_KEY, { v: 1, hash, parts: n, stamp }); // 各段都写好了才写头
+            for (let j = n; j < DS_MAX_PARTS; j++) wx.removeStorageSync(DS_KEY + '@' + j); // 以前多出来的段
+          } catch (e) { dsDrop(); }
+        },
+        fail: onFail,
+      });
+    } catch (e) { onFail(e); }
+  });
+}
 // 战绩多了会分段下发（chunked，2026-11-29）：先取第 0 段（带球员），有几段就并行取其余的，按顺序拼回整份；
 // 取的期间有人录分、指纹变了（changed）就整体重取，重取 DS_RETRY 次还不行就退回分页读取
 const DS_RETRY = 2;
 async function datasetOnce(call, started) {
-  const r = await call('dataset', Object.assign({ chunked: true }, lastDs ? { have: lastDs.hash } : {}));
+  const disk = lastDs ? null : dsHead(); // 冷启动：内存里没有上一次的，用本机存的那份的指纹
+  const have = lastDs ? lastDs.hash : disk ? disk.hash : '';
+  const r = await call('dataset', Object.assign({ chunked: true }, have ? { have } : {}));
   if (started !== generation) throw cleared();
   if (r.tooLarge) return { tooLarge: true };
-  if (r.same && lastDs && r.hash === lastDs.hash) return { ds: lastDs };
+  if (r.same) {
+    if (have && r.hash === have) {
+      if (lastDs && lastDs.hash === have) return { ds: lastDs };
+      const ds = disk ? dsLoad(disk) : null;
+      if (ds) return { ds };
+      dsDrop(); // 本机那份读不全了：去掉，整包重取
+    }
+    return { changed: true };
+  }
   const parts = r.parts > 1 ? r.parts : 1;
-  let matches = r.matches || [];
+  const chunks = [r.matches || []];
   if (parts > 1) {
     const rest = await Promise.all(Array.from({ length: parts - 1 }, (_, i) => call('dataset', { chunked: true, part: i + 1, hash: r.hash })));
     if (started !== generation) throw cleared();
     if (rest.some((x) => x.tooLarge)) return { tooLarge: true };
     if (rest.some((x) => x.changed || x.hash !== r.hash || x.part !== rest.indexOf(x) + 1)) return { changed: true };
-    matches = matches.concat(...rest.map((x) => x.matches || []));
+    rest.forEach((x) => chunks.push(x.matches || []));
   }
-  return { ds: { hash: r.hash || '', matches, players: r.players || [] } };
+  const matches = chunks.length > 1 ? chunks[0].concat(...chunks.slice(1)) : chunks[0];
+  return { ds: { hash: r.hash || '', matches, players: r.players || [] }, chunks };
 }
 function datasetRaw() {
   return memo.raw('dataset', DS_COLLS, async () => {
@@ -284,9 +370,10 @@ function datasetRaw() {
     try {
       for (let i = 0; i <= DS_RETRY; i++) {
         const got = await datasetOnce(call, started);
-        if (got.tooLarge) { lastDs = null; return null; }
+        if (got.tooLarge) { lastDs = null; dsDrop(); return null; }
         if (got.changed) continue;
         lastDs = got.ds.hash ? got.ds : null;
+        if (got.chunks) dsSave(got.ds.hash, got.chunks, got.ds.players); // 整包下载的：存一份，下次冷启动带它的指纹
         return got.ds;
       }
       lastDs = null;
@@ -303,21 +390,23 @@ function datasetRaw() {
 // 这些结果的有效期跟着原始数据走（见 utils/memo.js 的 deps）。
 const DEP_KEYS = ['dataset', keyOf('matches', ORD_MATCHES), keyOf('players', ORD_PLAYERS), keyOf('verified', [])];
 let kept = {}; // 名称 → { hash, value }
+let latest = {}; // 名称 → 这次启动最近一次整理好的结果（共享版，只读）：先画页面用（见 firstMatchesOrNull）
 function derived(name, load, compute, noCopy) {
   return memo[noCopy ? 'raw' : 'get']('d:' + name, DS_COLLS, async () => {
     const started = generation;
     const src = await load();
     if (started !== generation) throw cleared();
     const k = kept[name];
-    if (src.hash && k && k.hash === src.hash) return k.value;
+    if (src.hash && k && k.hash === src.hash) { latest[name] = k.value; return k.value; }
     const value = compute(src);
     kept[name] = src.hash ? { hash: src.hash, value } : null;
+    latest[name] = value;
     return value;
   }, DEP_KEYS);
 }
 // 本机缓存被清空时（utils/member.js 的 clearProtected）调用：忘掉沿用的结果，下次重新整理并写回本机
 function forget() {
-  require('./photo').clear(); generation++; kept = {}; drawsKept = null; lastDs = null;
+  require('./photo').clear(); generation++; kept = {}; latest = {}; drawsKept = null; lastDs = null;
   Object.keys(removedDraws).forEach((k) => delete removedDraws[k]); lastRemoved = null; // 刚删除的活动、「撤回」提示也是这个账号的
   prefetched = {}; msPrefetched = {}; // 点卡片时预先发出的活动详情 / 比赛状态请求：换了账号不能再用
   memo.invalidate(DS_COLLS.concat('draws'));
@@ -341,11 +430,12 @@ async function loadMatches() {
 //   official 正式战绩：战绩统计、排名、水平分、签表晋级都只用这些
 //   all      战绩列表用：正式战绩 + 待对手确认的日常比赛（标 pending，不计入任何统计），按日期从新到旧
 // 本机只缓存 all 一份（cachedMatches 从里面去掉待确认的），内容变了才异步写
-const matchLists = () => derived('matches', loadMatches, ({ tagged, players }) => {
+const matchLists = () => derived('matches', loadMatches, ({ hash, tagged, players }) => {
   const official = ID.normalizeMatches(dedupe(tagged.filter((m) => m.status === 'official')).map(publicMatch), players);
   const pending = ID.normalizeMatches(tagged.filter((m) => m.status === 'pending').map(publicMatch), players);
   const all = official.concat(pending).sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || (tsOf(y) - tsOf(x)));
-  bigSetLater('cache_matches_all', all);
+  const tag = tagOf(hash);
+  if (!isTagged('cache_matches_all', tag)) bigSetLater('cache_matches_all', all, tag); // 同一份数据、同一个发布版整理过的本机已经有了：不重写
   try { wx.removeStorageSync('cache_matches'); } catch (e) {} // 以前单独存的正式战绩（和 all 重复）
   return { official, all };
 }, true);
@@ -360,6 +450,14 @@ const cachedMatchesAll = () => bigGet('cache_matches_all', []).map(publicMatch);
 const cachedMatches = () => bigGet('cache_matches_all', []).filter((m) => m.status !== 'pending').map(publicMatch);
 // 同上，但本机还没有缓存（第一次打开、24 小时没确认过身份）时返回 null：用来区分「确实没有比赛」和「还不知道」
 const cachedMatchesOrNull = () => { const a = bigGet('cache_matches_all', null); return a ? a.filter((m) => m.status !== 'pending').map(publicMatch) : null; };
+// 先画页面用（同步，2026-12-08 提速）：这次启动已经从云端读到过，就直接用内存里那份共享数据（只读，不能修改）——
+//   和本机缓存一样新或更新（本机缓存就是从它写的），不用再读一遍本机存储、整理全部战绩（战绩多了上 MB，安卓上要几十毫秒）；
+//   云端回来内容没变时是同一个数组，页面比较引用就不再重算、不再重画（水平分、统计、亮点都按数组引用缓存）。
+//   这次启动还没读到过才读本机缓存（cached*，复制版）。退出成员身份（forget）后内存里的也一起清掉
+const firstMatchesOrNull = () => (latest.matches ? latest.matches.official : cachedMatchesOrNull());
+// 这次启动已经从云端读到过的比赛和球员（共享版，只读）；还没读到过返回 null（页面改读本机缓存）
+const sharedNow = () => (latest.matches && latest.players ? { official: latest.matches.official, all: latest.matches.all, players: latest.players } : null);
+const firstMatchesAll = () => (latest.matches ? latest.matches.all : cachedMatchesAll());
 
 function addMatch(data) {
   return db().collection('matches').add({ data: Object.assign({}, data, { createdAt: db().serverDate() }) });
@@ -377,20 +475,21 @@ async function playerDocs() {
   const ds = await datasetRaw().catch(datasetFallback);
   return { hash: ds ? ds.hash : '', docs: ds ? ds.players : await fetchAll('players', ORD_PLAYERS) };
 }
-const fetchPlayersFull = () => derived('players', playerDocs, (src) => buildPlayers(src.docs));
-const playersBuilt = () => derived('players', playerDocs, (src) => buildPlayers(src.docs), true); // 不复制，不能修改
+const fetchPlayersFull = () => derived('players', playerDocs, (src) => buildPlayers(src.docs, src.hash));
+const playersBuilt = () => derived('players', playerDocs, (src) => buildPlayers(src.docs, src.hash), true); // 不复制，不能修改
 const playersShared = playersBuilt; // 只读的页面用：数据没变时是同一个数组（同 matchesShared）
 // 按用户 ID 的本人资料（和 cachedProfiles 同样内容）：跟着 buildPlayers 的结果走，不用再读本机存储
 const profilesByList = new WeakMap();
 const profilesOf = (players) => profilesByList.get(players) || cachedProfiles();
-function buildPlayers(list) {
+function buildPlayers(list, hash) {
+  const tag = tagOf(hash); // 本机缓存的来源标记：同一份数据、同一个发布版整理过的不重写（见 cacheSetLater）
   // 按用户 ID 的本人资料（每个账号取最早那条）：球员主页按 ID 找人，不受同名影响
   const byUid = {};
   list.forEach((p) => {
     if (!p.self || !p._openid || !p.name || byUid[p._openid]) return;
     byUid[p._openid] = { uid: p._openid, name: p.name, gender: p.gender || '', photo: p.photo || '', level: typeof p.level === 'number' ? p.level : null, formerNames: p.formerNames || [], shown: p.shown === true, shownVer: p.shown === true ? (p.shownVer || 1) : 0 };
   });
-  cacheSetLater('cache_profiles', byUid);
+  if (!isTagged('cache_profiles', tag)) cacheSetLater('cache_profiles', byUid, tag);
   const map = {}, order = [];
   list.forEach((p) => {
     if (!p.name) return;
@@ -406,12 +505,13 @@ function buildPlayers(list) {
     else if (item.self && !cur.self) map[p.name] = item;
   });
   const arr = order.map((n) => map[n]);
-  cacheSetLater('cache_players_full', arr);
+  if (!isTagged('cache_players_full', tag)) cacheSetLater('cache_players_full', arr, tag);
   profilesByList.set(arr, byUid);
   require('./photo').setPlayers(arr, byUid); // 头像组件按用户 ID / 名字找照片
   return arr;
 }
 const cachedPlayersFull = () => cacheGet('cache_players_full', []);
+const firstPlayers = () => latest.players || cachedPlayersFull(); // 先画页面用：同 firstMatchesOrNull
 const cachedProfiles = () => cacheGet('cache_profiles', {});
 
 // 我的资料记录（正常只有一条；万一因为网络重试多出几条，取最早的那条）
@@ -461,6 +561,7 @@ const drawsShared = () => memo.raw('d:draws', 'draws', async () => {
 }, [keyOf('draws', ORD_DRAWS)]);
 const fetchDraws = () => drawsShared().then(memo.clone);
 const cachedDraws = () => cacheGet('cache_draws', []).map(publicDraw);
+const firstDraws = () => (drawsKept ? withoutRemoved(drawsKept.value) : cachedDraws()); // 先画页面用：同 firstMatchesOrNull（刚删除的去掉）
 
 async function getMatch(id) {
   try { return publicMatch((await db().collection('matches').doc(id).get()).data) || null; } catch (e) { return null; }
@@ -650,7 +751,7 @@ async function cancelSignup(drawId) {
 module.exports = {
   myOpenid,
   fetchMatches, cachedMatches, cachedMatchesOrNull, fetchMatchesAll, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, addMatch, removeMatch, getMatch,
-  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared,
+  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstMatchesAll, firstPlayers, firstDraws,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
   fetchDraws, cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,

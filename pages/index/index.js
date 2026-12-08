@@ -143,7 +143,12 @@ Page({
     wx.hideShareMenu({ fail() {} }); // 战绩、排行、我的（带昵称和战绩）不能转发，菜单里不显示转发；只有活动首页能分享
     this.page = 1;
     // 本人 ID 先用本机记着的（资料里没有就用登录时记下的），免得顶部先画「全部比赛」卡、云端读完再换成「我的战绩」卡
-    this.setSource(db.cachedMatchesAll(), db.cachedPlayersFull(), db.cachedOpenid() || (db.cachedProfile() || {})._openid || '');
+    // 这次启动已经读到过战绩（比如先开了活动首页）：直接用内存里的共享数据画，和 load 拿到的是同一批数组，云端没变就不再重算、重画；
+    //   还没读到过才读本机缓存（2026-12-08 提速）
+    const myId = db.cachedOpenid() || (db.cachedProfile() || {})._openid || '';
+    const now = db.sharedNow ? db.sharedNow() : null;
+    if (now) this.setSource(now.all, now.players, myId, now.official);
+    else this.setSource(db.cachedMatchesAll(), db.cachedPlayersFull(), myId);
     this.render();
     // 「记一场」按钮先按本机记得的身份显示（24 小时内确认过是正式成员），不等云端；load 里拿到身份后再更正
     if (require('../../utils/member').knownActive()) this.setData({ canRecordDaily: true });

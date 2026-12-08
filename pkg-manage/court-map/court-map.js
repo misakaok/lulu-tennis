@@ -48,7 +48,9 @@ Page({
       const marks = A.peekCourts ? A.peekCourts() : null;
       const myId = (db.cachedOpenid && db.cachedOpenid()) || '';
       if (!marks || !myId || !db.cachedDraws || !db.cachedMatches) return;
-      this.show(CT.courtsOf(db.cachedDraws(), db.cachedMatches(), myId, marks), false);
+      // 这次启动已经读到过活动和战绩就用内存里的共享数据（只读），不再读一遍本机存储（2026-12-08 提速）
+      const now = db.sharedNow ? db.sharedNow() : null;
+      this.show(CT.courtsOf(db.firstDraws ? db.firstDraws() : db.cachedDraws(), now ? now.official : db.cachedMatches(), myId, marks), false);
     } catch (e) { console.warn('[球场地图] 本机数据画不出来，等云端', e); }
   },
 

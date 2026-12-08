@@ -25,13 +25,15 @@ Page({
   // 云端读完内容一样就不重画（不冲掉正在改的局分），变了才按最新的重画；提交照样由云端核对
   preview() {
     try {
-      const m = ((db.cachedMatchesAll && db.cachedMatchesAll()) || []).find((x) => x && x._id === this.id);
+      // 这次启动已经读到过就用内存里的共享数据（只读：normalizeMatches 不改动传入的），不再读一遍本机存储（2026-12-08 提速）
+      const now = db.sharedNow ? db.sharedNow() : null;
+      const m = ((now ? now.all : db.cachedMatchesAll && db.cachedMatchesAll()) || []).find((x) => x && x._id === this.id);
       if (!m) return;
-      const players = (db.cachedPlayersFull && db.cachedPlayersFull()) || [];
+      const players = (now ? now.players : db.cachedPlayersFull && db.cachedPlayersFull()) || [];
       let draw = null;
       if (m.drawId && m.drawKey) {
         const pre = db.peekDrawDetail && db.peekDrawDetail(m.drawId);
-        draw = (pre && pre.draw) || ((db.cachedDraws && db.cachedDraws()) || []).find((d) => d && d._id === m.drawId) || null;
+        draw = (pre && pre.draw) || ((db.firstDraws ? db.firstDraws() : db.cachedDraws && db.cachedDraws()) || []).find((d) => d && d._id === m.drawId) || null;
       }
       this.show(ID.normalizeMatches([m], players)[0], draw);
     } catch (e) { console.warn('[改分] 本机缓存画不出来，等云端', e); }

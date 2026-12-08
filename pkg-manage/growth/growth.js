@@ -123,12 +123,23 @@ Page({
     const t = today();
     const list = A.peek ? A.peek() : null;
     if (list) this.show(list, t);
+    // 正式战绩：这次启动已经读到过就用内存里的共享数据（和 load 拿到的同一批数组，水平分、统计按引用缓存），
+    //   还没读到过才读本机缓存，而且只读一次（摘要和球场地图共用，2026-12-08 提速）
+    let src = null;
+    const official = () => {
+      if (!src) {
+        const now = db.sharedNow ? db.sharedNow() : null;
+        src = now ? { players: now.players, matches: now.official } : { players: db.cachedPlayersFull() || [], matches: db.cachedMatches() || [] };
+      }
+      return src;
+    };
     try {
       const myId = (db.cachedOpenid && db.cachedOpenid()) || '';
       if (myId && !this.official && db.cachedPlayersFull && db.cachedMatches) {
         this.myId = myId;
-        const official = officialOf(myId, t, db.cachedPlayersFull() || [], db.cachedMatches() || []);
-        if (official) { this.official = official; this.refreshLab(t); }
+        const o = official();
+        const sum = officialOf(myId, t, o.players, o.matches);
+        if (sum) { this.official = sum; this.refreshLab(t); }
       }
     } catch (e) { console.warn('[成长档案] 本机战绩算不出摘要，等云端', e); }
     const td = A.peekTraining ? A.peekTraining() : null;
@@ -137,7 +148,8 @@ Page({
       const marks = A.peekCourts ? A.peekCourts() : null;
       const myId = (db.cachedOpenid && db.cachedOpenid()) || '';
       if (marks && myId && !this.data.court && db.cachedDraws && db.cachedMatches) {
-        this.setData({ court: courtCardOf(CT.courtsOf(db.cachedDraws(), db.cachedMatches(), myId, marks), t) });
+        const draws = db.firstDraws ? db.firstDraws() : db.cachedDraws();
+        this.setData({ court: courtCardOf(CT.courtsOf(draws, official().matches, myId, marks), t) });
       }
     } catch (e) { console.warn('[成长档案] 本机数据算不出球场地图，等云端', e); }
   },

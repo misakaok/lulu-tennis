@@ -93,10 +93,10 @@
 
 ## 前端读取与缓存
 
-- **一次读取**：战绩和球员用云函数 `dataset`（带指纹，没变只回 `same`；`same` 照旧全量读库、不改成版本号，漏一处写入就会下发过期的授权和照片），活动详情用 `drawDetail`。前端要用新的球员字段时加进 `DATASET_PLAYER_FIELDS`（`tests/client.test.js`）。
+- **一次读取**：战绩和球员用云函数 `dataset`（带指纹，没变只回 `same`；`same` 照旧全量读库、不改成版本号，漏一处写入就会下发过期的授权和照片），活动详情用 `drawDetail`。冷启动带本机存的原始数据（`cache_ds`）的指纹，回 `same` 就用本机那份；同一份数据、同一个发布版整理过的本机缓存不重写。前端要用新的球员字段时加进 `DATASET_PLAYER_FIELDS`（`tests/client.test.js`）。
 - **缓存**：列表读取在内存缓存 60 秒，写操作成功后作废；新的只读云函数操作必须加进 `READ_ONLY`（不然每次调用都清缓存）。`cloud.cached` 最长晚 60 秒，不要用在需要实时的地方。
 - **共享数据只读**：`matchesShared` / `playersShared` / `drawsShared` / `profilesOf` 没变返回同一个数组，**不能修改**（要改用 `fetchMatches` 等复制版）；按引用缓存的计算结果同样只读（`tests/perf.test.js`）。
-- **先显示、后更正**：本机有数据就先画，云端读完再更正；按钮等云端读完（`ready`）；结果没变不重画；点列表时预取详情（`tests/fast-open.test.js`）。等云端时不放「正在读取 / 加载中」之类的占位文字。
+- **先显示、后更正**：本机有数据就先画，云端读完再更正；按钮等云端读完（`ready`）；结果没变不重画；点列表时预取详情（`tests/fast-open.test.js`）。等云端时不放「正在读取 / 加载中」之类的占位文字。第一帧先用这次启动已读到的共享数据（`db.sharedNow()` / `first*`，只读），没读到过才读本机缓存（`tests/perf.test.js`）。
 - **防乱序**：连着调 `load()` 的页面用 `loadSeq` 丢掉过期结果；画过内容后刷新失败只轻提示、保留画面（`tests/stability.test.js`）。保存成功后延时返回 / 跳转用 `nav.stillHere`（这一页还在最上面才执行），等着离开时用 `this.leaving` 挡住重复提交（`tests/wx-limits.test.js`）。
 
 ## 云函数写法

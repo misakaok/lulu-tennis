@@ -20,7 +20,7 @@ function sideOf(m, key, name) {
   return '';
 }
 
-// 一场比赛，从这位球员的角度看。tagsOf: 亮点标签（H.matchTags），不传就没有
+// 一场比赛，从这位球员的角度看。tagsOf: 亮点标签（H.tagsOf，共享、只读），不传就没有
 function matchRow(m, key, name, deltaOf, tagsOf) {
   const side = sideOf(m, key, name), o = side === 'a' ? 'b' : 'a';
   const myKeys = m[side + 'Keys'];
@@ -418,7 +418,7 @@ function playerView(profiles, players, matches, uid) {
   const ambiguous = false;
   const deltaOf = {};
   (r ? r.history : []).forEach((h) => { deltaOf[h.id] = h; });
-  const tagsOf = H.matchTags(matches || [], stats.ratings);
+  const tagsOf = H.tagsOf(matches || [], stats.ratings); // 按数组引用缓存（共享数组时和战绩页、比赛详情同一次），结果只读
   const cv = careerView(matches || [], uid, p.name, r ? r.history : [], stats.ratings.pre);
   const pv = partnersView(matches || [], uid, p.name);
   const rows = mine

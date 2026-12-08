@@ -54,8 +54,11 @@ Page({
     this.uid = decodeURIComponent((options && options.uid) || '') || myCached;
     this.myId = myCached;
     if (!this.uid) { this.setData({ loading: false }); return; }
-    // 先用本机缓存画出来，再读云端共享数据更正
-    this.render(db.cachedProfiles(), db.cachedPlayersFull(), db.cachedMatches());
+    // 先画出来，再读云端共享数据更正：这次启动已经读到过战绩就用内存里的共享数据（和 load 拿到的同一批数组，没变就不再重算），
+    //   还没读到过才读本机缓存（2026-12-08 提速）
+    const now = db.sharedNow ? db.sharedNow() : null;
+    if (now) this.render(db.profilesOf(now.players), now.players, now.official);
+    else this.render(db.cachedProfiles(), db.cachedPlayersFull(), db.cachedMatches());
     this.load();
   },
 
@@ -74,6 +77,10 @@ Page({
 
   render(profiles, players, matches) {
     if (!this.uid) return;
+    // 数据、账号都和上次画的一样（共享数据没变时是同一批数组）：不再算一遍全部统计
+    const src = this.srcRef;
+    if (src && src.pf === profiles && src.p === players && src.m === matches && src.me === (this.myId || '')) return;
+    this.srcRef = { pf: profiles, p: players, m: matches, me: this.myId || '' };
     const isSelf = !!this.myId && this.myId === this.uid;
     let v = PV.playerView(profiles, players, matches, this.uid);
     if (!v.profile) {

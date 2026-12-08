@@ -71,9 +71,12 @@ Page({
   onLoad() {
     wx.hideShareMenu({ fail() {} }); // 战绩、排行、我的（带昵称和战绩）不能转发，菜单里不显示转发；只有活动首页能分享
     this.limit = PAGE;
-    const cm = db.cachedMatchesOrNull();
+    // 这次启动已经读到过战绩：直接用内存里的共享数据画（和 load 拿到的同一批数组，没变就不再重算水平分、不再重画），
+    //   还没读到过才读本机缓存（2026-12-08 提速）
+    const now = db.sharedNow ? db.sharedNow() : null;
+    const cm = now ? now.official : db.cachedMatchesOrNull();
     this.matchesKnown = !!cm; // 本机还没有比赛缓存：先不画「我的蛋账」，免得读到之前写「还没碰过蛋」
-    this.setSource(cm || [], db.cachedPlayersFull(), (db.cachedProfile() || {})._openid || '');
+    this.setSource(cm || [], now ? now.players : db.cachedPlayersFull(), (db.cachedOpenid && db.cachedOpenid()) || (db.cachedProfile() || {})._openid || '');
     this.render();
   },
   onShow() {

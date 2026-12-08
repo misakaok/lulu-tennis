@@ -48,9 +48,11 @@ Page({
       this.loadFresh();
       return;
     }
+    // 活动和战绩：这次启动读到过（超过 60 秒）就用内存里的共享数据（只读），不再读一遍本机存储（2026-12-08 提速）；
+    //   授权资料照旧用本机的、按没拿到最新的处理（profilesFresh 为假，只预览、不让存）
     const cachedDraw = (peek && peek.draw)
-      || (db.cachedDraws ? db.cachedDraws().find((x) => x && x._id === this.id) : null);
-    const cachedMatches = db.cachedMatches ? db.cachedMatches() : [];
+      || ((db.firstDraws ? db.firstDraws() : db.cachedDraws ? db.cachedDraws() : []).find((x) => x && x._id === this.id) || null);
+    const cachedMatches = (db.firstMatchesOrNull ? db.firstMatchesOrNull() : db.cachedMatches ? db.cachedMatches() : null) || [];
     // 外传名字要的报名（认用户 ID）、资料（看授权）、本人 ID 也先用本机的，读不到的按没同意处理
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
     this.signups = (peek && peek.signups) || (db.cachedDrawSignups ? db.cachedDrawSignups(this.id) : null) || [];

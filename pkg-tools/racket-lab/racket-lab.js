@@ -47,7 +47,8 @@ Page({
 
     const c = racketsAPI.cachedList ? racketsAPI.cachedList() : null;
     const myId = (db.cachedOpenid && db.cachedOpenid()) || '';
-    if (c) this.applyData(c.rackets, c.logs, db.cachedMatches() || [], myId, false);
+    // 战绩：这次启动已经读到过就用内存里的共享数据（只读），不再读一遍本机存储（2026-12-08 提速）
+    if (c) this.applyData(c.rackets, c.logs, (db.firstMatchesOrNull ? db.firstMatchesOrNull() : db.cachedMatches()) || [], myId, false);
     this.load();
   },
 
