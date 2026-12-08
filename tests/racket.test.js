@@ -765,6 +765,30 @@ test('球拍详情：本机记着的球拍列表里有这支拍就直接画出�
   assert.deepStrictEqual([r.data.loading, r.data.error], [false, '网络异常']);
 });
 
+test('球拍详情头卡（2026-12-08）：「上次穿线」数字和「天前 / 个月前」分开画，今天 / 昨天整词，没穿过写「—」；「在用」不标，备用照标', async () => {
+  const ymd = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const str = (n) => ({ id: 's' + n, racketId: 'r1', kind: 'string', date: ymd(n), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 });
+  const view = async (logs, racket) => {
+    const k = rackKit({ store: { my_openid: 'alice' } });
+    k.state.reply = { rackets: [racket || R1], logs };
+    const p = k.page('pkg-tools/racket-view/racket-view.js');
+    p.onLoad({ id: 'r1' });
+    p.onShow();
+    await tickR();
+    return p.data;
+  };
+  assert.deepStrictEqual(plainR((await view([str(3)])).s.ago), { n: '3', u: '天前', word: '' });
+  assert.deepStrictEqual(plainR((await view([str(65)])).s.ago), { n: '2', u: '个月前', word: '' });
+  assert.deepStrictEqual(plainR((await view([str(1)])).s.ago), { n: '', u: '', word: '昨天' });
+  assert.deepStrictEqual(plainR((await view([str(0)])).s.ago), { n: '', u: '', word: '今天' });
+  const none = await view([]);
+  assert.deepStrictEqual([plainR(none.s.ago), 'last' in none.s, none.r.status], [{ n: '—', u: '', word: '' }, false, ''], '没穿过线写「—」；「在用」不标');
+  assert.strictEqual((await view([], Object.assign({}, R1, { status: 'spare' }))).r.status, '备用');
+  const fs = require('fs'), path = require('path');
+  const css = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.wxss'), 'utf8');
+  assert.ok(/\.hero-no, \.hero-st \{/.test(css), '「N 号拍」和「备用」同一种胶囊');
+});
+
 test('球拍详情：时间线和球拍信息同一次画出来，有记录的球拍不会先闪一下「还没有穿线和维护记录」；切换筛选同一次更新', async () => {
   const k = rackKit({ store: { my_openid: 'alice' } });
   const L1 = { id: 'l1', racketId: 'r1', kind: 'maint', date: '2026-11-01', item: 'overgrip', cost: 15 };
@@ -801,6 +825,9 @@ test('球拍页：还没有球拍时和有球拍时同一个样子（2026-12-05�
   const foot = css.match(/\.hero-foot \{[^}]*\}/)[0];
   assert.ok(/border-top: 1rpx solid/.test(foot) && !/backdrop-filter|background|border-radius/.test(foot), '紫色头卡底部那行用细分隔线，不套半透明框（2026-12-03）');
   assert.ok(/<text wx:if="\{\{item\.status\}\}" class="ui-tag">/.test(xml) && !/'solid'/.test(xml), '「在用」不标，备用 / 已退役用普通小标签');
+  const vxml = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.wxml'), 'utf8');
+  const vjs = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.js'), 'utf8');
+  assert.ok(/<text wx:if="\{\{r\.status\}\}" class="hero-st">/.test(vxml) && /status: r\.status === 'active' \? ''/.test(vjs), '详情页头卡也不标「在用」（2026-12-08）');
   assert.ok(/\.ball-add \.ball-btn \{[^}]*rk-idle-ball/.test(css) && /\.ball-add \.ball-sh \{[^}]*rk-idle-sh/.test(css) && /\.ball-add \.ball-rk \{[^}]*rk-idle-rk/.test(css), '右下角 LULU 挂件持续颠球且球影、LULU 同步微动');
   assert.ok(/class="card eq-card"/.test(xml) && /装备统计/.test(xml), '球拍列表页展示装备年度花费与换线统计卡');
 });

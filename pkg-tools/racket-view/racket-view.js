@@ -2,6 +2,12 @@
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
+// 头卡「上次穿线」：数字和单位分开画，和旁边两格一样是大数字，「天前 / 个月前」写成小字；「今天 / 昨天」没有数字，整词小一档
+const agoParts = (last) => {
+  if (!last) return { n: '—', u: '', word: '' };
+  const m = /^(\d+)\s*(.*)$/.exec(last.ago);
+  return m ? { n: m[1], u: m[2], word: '' } : { n: '', u: '', word: last.ago };
+};
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -73,8 +79,8 @@ Page({
     }));
     setChanged(this, {
       loading: false, error: '',
-      r: { no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), status: K.STATUS[r.status], retired: r.status === 'retired', bought: r.bought, tags: r.tags || [] },
-      s: { stringCount: s.stringCount, maintCount: s.maintCount, last: s.lastString, cost: s.cost ? money(s.cost) : '', reminders, hasRemind: Object.keys(r.remind || {}).length > 0 },
+      r: { no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), retired: r.status === 'retired', bought: r.bought, tags: r.tags || [] }, // 「在用」是默认状态不标，和球拍列表一样只标备用 / 已退役
+      s: { stringCount: s.stringCount, maintCount: s.maintCount, ago: agoParts(s.lastString), cost: s.cost ? money(s.cost) : '', reminders, hasRemind: Object.keys(r.remind || {}).length > 0 },
       p: playView(r, s),
       shown: this.filtered(this.data.filter), // 和上面一起设：分开设时中间一帧 shown 还是空的，有记录的球拍会先闪一下「还没有记录」
     });

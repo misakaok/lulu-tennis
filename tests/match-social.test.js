@@ -32,6 +32,16 @@ test('match-social：切换比赛后，不使用错配 preset，旧请求不能�
   assert.strictEqual(c.data.st.matchId, 'new');
   assert.strictEqual(c.data.st.confirmed, true);
 });
+test('比分状态：没确认的一方写「未锁定」，不写「待确认」（录了就生效，确认只用来锁定，2026-12-08）', () => {
+  const { c } = component(async () => ({}));
+  const side = (sides) => { c.update({ matchId: 'x', preset: { matchId: 'x', finished: true, mySide: 'a', sides } }); return [c.data.st.sideA, c.data.st.sideB]; };
+  assert.deepStrictEqual(side({ a: '录入' }), ['录入方', '未锁定']);
+  assert.deepStrictEqual(side({ b: '李子' }), ['未锁定', '李子 已确认']);
+  assert.deepStrictEqual(side({}), ['未锁定', '未锁定']);
+  const src = fs.readFileSync(path.join(__dirname, '../pkg-manage/components/match-social/match-social.js'), 'utf8')
+    + fs.readFileSync(path.join(__dirname, '../pkg-manage/components/match-social/match-social.wxml'), 'utf8');
+  assert.ok(!/'待确认'|>待确认</.test(src));
+});
 test('比分状态只给和这场有关的人看：旁观的成员不显示卡片（2026-12-02）；「双方数据」里也不写「已计入战绩」（2026-12-05）', () => {
   const { c } = component(async () => ({}));
   const seen = [];

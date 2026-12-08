@@ -41,8 +41,8 @@ Component({
         if (this.triggerEvent) this.triggerEvent('state', { show, locked: !!st.confirmed });
         this.setData({ show,
           st: Object.assign(st, {
-            sideA: sides.a ? (sides.a === '录入' ? '录入方' : sides.a + ' 已确认') : '待确认',
-            sideB: sides.b ? (sides.b === '录入' ? '录入方' : sides.b + ' 已确认') : '待确认',
+            sideA: sides.a ? (sides.a === '录入' ? '录入方' : sides.a + ' 已确认') : '未锁定', // 没确认的一方写「未锁定」：比分录了就生效，确认只用来锁定，写「待确认」像是还没生效（2026-12-08）
+            sideB: sides.b ? (sides.b === '录入' ? '录入方' : sides.b + ' 已确认') : '未锁定',
           }),
           err: '', loading: false,
         });

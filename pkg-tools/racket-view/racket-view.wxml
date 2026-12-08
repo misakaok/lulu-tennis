@@ -9,16 +9,16 @@
   <view class="hero">
     <view class="hero-head">
       <view class="hero-info">
-        <view class="hero-top"><text class="hero-no">{{r.title}}</text><text class="hero-st">{{r.status}}</text></view>
+        <view class="hero-top"><text class="hero-no">{{r.title}}</text><text wx:if="{{r.status}}" class="hero-st">{{r.status}}</text></view>
         <view class="hero-name">{{r.name}}</view>
-        <view wx:if="{{r.bought || r.tags.length}}" class="hero-sub"><text wx:if="{{r.bought}}">{{r.bought}} 购入</text><text wx:for="{{r.tags}}" wx:key="*this" class="hero-tag">{{item}}</text></view>
+        <view wx:if="{{r.bought || r.tags.length}}" class="hero-sub"><text wx:if="{{r.bought}}" class="hero-date">{{r.bought}} 购入</text><text wx:for="{{r.tags}}" wx:key="*this" class="hero-tag">{{item}}</text></view>
       </view>
       <rk-art class="hero-ph" brand="{{r.brand}}" model="{{r.model}}" look="{{r.look}}" />
     </view>
     <view class="hero-row">
-      <view class="hc"><view class="hc-n">{{s.stringCount}}</view><view class="hc-l">累计穿线</view></view>
-      <view class="hc"><view class="hc-n">{{s.last ? s.last.ago : '—'}}</view><view class="hc-l">上次穿线</view></view>
-      <view class="hc"><view class="hc-n">{{s.maintCount}}</view><view class="hc-l">累计维护</view></view>
+      <view class="hc"><view class="hc-n num">{{s.stringCount}}</view><view class="hc-l">累计穿线</view></view>
+      <view class="hc"><view wx:if="{{s.ago.word}}" class="hc-n hc-w">{{s.ago.word}}</view><view wx:else class="hc-n"><text class="num">{{s.ago.n}}</text><text wx:if="{{s.ago.u}}" class="hc-u">{{s.ago.u}}</text></view><view class="hc-l">上次穿线</view></view>
+      <view class="hc"><view class="hc-n num">{{s.maintCount}}</view><view class="hc-l">累计维护</view></view>
     </view>
   </view>
 
