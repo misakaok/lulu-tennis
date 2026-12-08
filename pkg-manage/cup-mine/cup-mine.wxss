@@ -14,7 +14,7 @@
 .cm-row:first-child { padding-top: 0; }
 .cm-row:last-child { padding-bottom: 0; }
 .cm-top { display: flex; align-items: center; }
-.cm-date { font-size: 28rpx; font-weight: 700; color: #2E2E4A; font-variant-numeric: tabular-nums; }
+.cm-date { flex: none; min-width: 88rpx; font-size: 28rpx; font-weight: 700; color: #2E2E4A; font-variant-numeric: tabular-nums; } /* 日期一格固定宽，后面的类别上下对齐 */
 .cm-kind { flex: 1; min-width: 0; margin: 0 14rpx; font-size: 24rpx; color: #6E6EA3; }
 .cm-total { margin-left: 16rpx; font-size: 32rpx; font-weight: 700; color: #4F4F7D; font-variant-numeric: tabular-nums; }
 .cm-sub { margin-top: 8rpx; font-size: 24rpx; color: #6E6EA3; }

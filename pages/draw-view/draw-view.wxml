@@ -90,7 +90,7 @@
 
     <!-- 报名中 -->
     <block wx:if="{{signing}}">
-      <view class="card su-card">
+      <view class="card su-card rk{{rkW}}">
         <view class="card-title row">
           <text>报名名单</text>
           <text class="count">{{signCount}}</text>
@@ -106,7 +106,7 @@
             <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
             <view class="su-main">
               <view class="su-top"><text class="su-nm">{{p.name}}</text></view>
-              <view class="su-stats {{p.meta || p.statsWait ? '' : 'none'}}">{{p.meta || (p.statsWait ? '' : '还没有正式比赛')}}</view>
+              <view class="su-stats {{p.meta || p.statsWait ? '' : 'none'}}"><block wx:if="{{p.meta}}"><text class="su-rk">{{p.metaRank}}</text><text>· {{p.metaRec}}</text></block><block wx:else>{{p.statsWait ? '' : '还没有正式比赛'}}</block></view>
             </view>
             <view class="su-lv2 {{p.level === '暂无' ? 'none' : ''}}"><view class="su-lv-n num">{{p.lvNum}}</view><view wx:if="{{p.lvNote}}" class="su-lv-t">{{p.lvNote}}</view></view>
             <text class="su-go">›</text>
@@ -278,10 +278,10 @@
     <!-- 退赛 -->
     <view wx:if="{{!signing && (withdrawn.length || wdOwner || canWithdraw || myWd)}}" class="card wd">
       <view class="card-title">退赛</view>
-      <view wx:for="{{withdrawn}}" wx:key="entrant" class="wd-row"><text class="wd-n">{{item.entrant}}</text><text class="wd-t">已退赛 · {{item.text}}</text></view>
+      <view wx:for="{{withdrawn}}" wx:key="entrant" class="wd-row"><text class="wd-n" style="min-width:{{wdW}}rpx">{{item.entrant}}</text><text class="wd-t">已退赛 · {{item.text}}</text></view>
       <block wx:if="{{wdOwner}}">
         <view wx:for="{{wdPending}}" wx:key="id" class="wd-row">
-          <text class="wd-n">{{item.entrant}}</text><text class="wd-t">申请退赛{{item.reason ? '：' + item.reason : ''}}</text>
+          <text class="wd-n" style="min-width:{{wdW}}rpx">{{item.entrant}}</text><text class="wd-t">申请退赛{{item.reason ? '：' + item.reason : ''}}</text>
           <view class="btn-line mini wd-a" hover-class="tap-on" data-i="{{index}}" bindtap="rejectWithdraw">拒绝</view><view class="btn-primary mini wd-a" hover-class="tap-on" data-i="{{index}}" bindtap="approveWithdraw">同意</view>
         </view>
         <picker wx:if="{{!ended && wdCandidates.length}}" range="{{wdCandidates}}" bindchange="ownerWithdraw"><view class="btn-line wd-btn" hover-class="tap-on">登记球员退赛 / 缺席</view></picker>

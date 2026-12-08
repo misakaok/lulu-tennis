@@ -52,7 +52,7 @@
 .d-alert { flex: none; margin: 4rpx 0 0 16rpx; } /* 有新变化（utils/alerts.js）：已递补、对阵已出… 放在状态左边 */
 .d-tags { display: flex; flex-wrap: wrap; margin-top: 10rpx; } /* 组别单双打 / 人数 / 积分或活动形式（2026-12-01 改版，原来是一行灰字） */
 .d-tags .ui-tag { margin: 0 10rpx 6rpx 0; }
-.d-where { margin-top: 4rpx; font-size: 26rpx; line-height: 1.4; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-where { margin-top: 10rpx; font-size: 26rpx; line-height: 1.4; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 和上面的标签拉开一点：标签是实心底，原来 4rpx 看着贴在一起；下移后也更接近日期块的底边 */
 /* 报名行（报名中）：细分隔线下面，叠放的前 4 位头像 + 「11/12 人」，右边「✓ 已报名 / 候补中」或「候补 N 人」 */
 .d-sign { display: flex; align-items: center; margin-top: 22rpx; padding-top: 20rpx; border-top: 1rpx solid #EFEFF6; }
 .d-avs { display: flex; flex: none; }

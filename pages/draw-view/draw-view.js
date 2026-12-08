@@ -65,12 +65,20 @@ function bestView(matches, ratings) {
   return EB.bestOf(matches, ratings).map((x) => Object.assign({}, x, { faceUri: x.face ? faces[x.face] : '' }));
 }
 
+// 退赛名单名字一格的最小宽度（rpx）：按最长的名字估（26rpx 粗体：汉字 26、字母数字约 17），说明文字从同一位置开始。
+// 最多留 182rpx（7 个汉字），更长的照常往后推、不截断；估少了也只是往后推，不会叠字
+function wdNameWidth(names) {
+  let w = 0;
+  names.forEach((n) => { let x = 0; for (const ch of String(n || '')) x += /[\x00-\xff]/.test(ch) ? 17 : 26; if (x > w) w = x; });
+  return Math.min(182, w);
+}
+
 Page({
   data: {
     draw: null, meta: '', metaSign: '', levelText: '', formatText: '', seedLabel: '', seedRows: [], error: '', myName: '', myId: '',
     cupTag: '', cupBox: null, canEditCup: false, cupKindBusy: false, isRot: false, rotRounds: [],
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图',
-    isDouble: false, signups: [], signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
+    isDouble: false, signups: [], rkW: 1, wdW: 0, signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
     matches: [], best: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
@@ -425,8 +433,9 @@ Page({
     {
       const wd = E.withdrawalsOf(this.d);
       const POL = { walkover: '未赛场次判对手弃权胜', void: '取消全部小组成绩' };
+      const wdPending = r.list.filter((x) => x.type === 'withdraw' && x.status === 'pending');
       this.setData({
-        wdPending: r.list.filter((x) => x.type === 'withdraw' && x.status === 'pending'),
+        wdPending, wdW: wdNameWidth((r.withdrawals || []).concat(wdPending).map((x) => x.entrant)),
         myWd: r.list.find((x) => x.type === 'withdraw' && !r.owner) || null,
         canWithdraw: !r.owner || r.myEntrants.length ? r.myEntrants.some((e) => !wd[e]) : false,
         withdrawn: (r.withdrawals || []).map((w) => ({ entrant: w.entrant, text: w.stage === 'group' ? POL[w.policy] || '' : w.stage === 'rotation' ? '没打的轮次判弃权负' : '单淘汰阶段退赛，下一场对手弃权胜' })),
@@ -542,8 +551,10 @@ Page({
       return Object.assign({
         name, uid: uid || '', initial: initialOf(name), color: colorOf(name),
         lvNum: !known ? '' : sp < 0 ? shown.level : shown.level.slice(0, sp), lvNote: !known || sp < 0 ? '' : shown.level.slice(sp + 1),
-        // 名字下一行不写「排名」「战绩」标签：「第 11 名 · 7 胜 2 负」；没打过正式比赛的写一句淡色说明（statsWait 时先空着）
+        // 名字下一行不写「排名」「战绩」标签：「第 11 名 · 7 胜 2 负」；没打过正式比赛的写一句淡色说明（statsWait 时先空着）。
+        // 界面上名次（metaRank）放一格，格宽按名单里最宽的名次定（rkW），「·」和胜负（metaRec）从同一位置开始，上下对齐
         meta: !known || shown.record === S.NONE ? '' : (shown.rank === S.HIDDEN ? '排名未公开' : shown.rank) + ' · ' + shown.record,
+        metaRank: shown.rank === S.HIDDEN ? '排名未公开' : shown.rank, metaRec: shown.record,
         statsWait: !known,
       }, shown);
     };
@@ -560,6 +571,11 @@ Page({
     inRows.forEach((r, i) => { r.no = i + 1; });
     waitRows.forEach((r, i) => { r.no = i + 1; r.waitHead = i === 0; });
     const signups = inRows.concat(waitRows);
+    // 名次一格的宽度档：1~3 = 名次最多几位数，4 = 有人「排名未公开」（5 个字，最宽）。按最宽的定，「·」离名次不会太远
+    let rkW = 1;
+    signups.forEach((r) => r.members.forEach((p) => {
+      if (p.meta) rkW = Math.max(rkW, p.metaRank === '排名未公开' ? 4 : Math.min(3, String(p.metaRank).replace(/\D/g, '').length));
+    }));
     const waitPeople = st.waiting;
     const takenId = {};
     let people = 0;
@@ -568,7 +584,7 @@ Page({
     const partnerOpts = [NO_PARTNER].concat(this.partnerPool.map((p) => p.name));
     this.shareCounts = { people, cap: capP, wait: waitPeople };
     return {
-      signups, partnerOpts,
+      signups, partnerOpts, rkW,
       joined: !!mine || (!!myId && !!takenId[myId]),
       full: st.full,
       metaHide: capP > 0 && people - waitPeople >= capP, // 名额真的占满了就不写「· 报名中」（和活动首页卡片的「已满」同一个口径；只剩 1 位、候补是两人一组的不算）

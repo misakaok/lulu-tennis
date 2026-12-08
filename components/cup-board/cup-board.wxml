@@ -34,7 +34,7 @@
       </view>
       <view wx:if="{{open === item.key}}" class="cup-src">
         <view wx:for="{{item.sources}}" wx:key="i" wx:for-item="s" class="cup-s" hover-class="tap-row-on" data-id="{{s.stopId}}" bindtap="goStop">
-          <text class="cup-s-d">{{s.date}} {{s.kind}}</text><text class="cup-s-t">{{s.tier}}</text><text wx:if="{{s.partner}}" class="cup-s-d">和 {{s.partner}}</text>
+          <text class="cup-s-d">{{s.date}}</text><text class="cup-s-t">{{s.tier}}</text><text class="cup-s-k">{{s.kind}}</text><text wx:if="{{s.partner}}" class="cup-s-k">和 {{s.partner}}</text>
           <text class="cup-s-p"><block wx:if="{{s.points}}">{{s.points}}{{s.bonusText ? '（' + s.bonusText + '）' : ''}} = </block>{{s.total}}</text>
         </view>
       </view>

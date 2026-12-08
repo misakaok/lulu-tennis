@@ -119,7 +119,21 @@ test('名次口径：球员卡、报名名单、战绩页卡片都和排行榜�
   su.forEach((g) => g.members.forEach((p) => { meta[p.uid] = p.meta; }));
   assert.match(meta.cat, /^第 \d+ 名 · \d+ 胜 \d+ 负$/);
   assert.match(meta.bob, /^排名未公开 · \d+ 胜 \d+ 负$/);
-  assert.match(read('pages/draw-view/draw-view.wxml'), /\{\{p\.meta \|\| \(p\.statsWait \? '' : '还没有正式比赛'\)\}\}/, '没打过正式比赛的写一句说明，不写两个「暂无」；比赛还没读到时先空着');
+  assert.match(read('pages/draw-view/draw-view.wxml'), /<block wx:if="\{\{p\.meta\}\}"><text class="su-rk">\{\{p\.metaRank\}\}<\/text><text>· \{\{p\.metaRec\}\}<\/text><\/block><block wx:else>\{\{p\.statsWait \? '' : '还没有正式比赛'\}\}<\/block>/, '没打过正式比赛的写一句说明，不写两个「暂无」；比赛还没读到时先空着；名次一格固定宽，胜负上下对齐');
+  assert.deepStrictEqual(su.map((g) => g.members.map((p) => p.metaRank + ' · ' + p.metaRec === p.meta)), su.map((g) => g.members.map(() => true)));
+  assert.strictEqual(dv.data.rkW, 4, '名单里有「排名未公开」：名次一格按最宽的 5 个字留宽');
+  // 退赛名单：名字一格按最长的名字留宽（汉字 26、字母 17 rpx），最多 182rpx，说明文字上下对齐
+  dv.d = { entrants: [] };
+  dv.applyRequests({ list: [{ type: 'withdraw', status: 'pending', entrant: '阿杰' }], withdrawals: [{ entrant: 'Momo橙子', stage: 'group', policy: 'walkover' }, { entrant: '林', stage: 'knockout' }], owner: true, myEntrants: [] });
+  assert.strictEqual(dv.data.wdW, 4 * 17 + 2 * 26);
+  dv.applyRequests({ list: [], withdrawals: [{ entrant: '一二三四五六七八九十', stage: 'knockout' }], owner: true, myEntrants: [] });
+  assert.strictEqual(dv.data.wdW, 182, '名字特别长的不留那么宽，照常往后推');
+  assert.strictEqual((read('pages/draw-view/draw-view.wxml').match(/class="wd-n" style="min-width:\{\{wdW\}\}rpx"/g) || []).length, 2, '已退赛和待处理的申请都用同一个宽度');
+  await dv.loadSignups({ _id: 'x', status: 'signup', mode: 'bracket', size: 8 }, ms, [{ _id: 's1', drawId: 'x', name: 'Cat', _openid: 'cat', createdAt: 1 }], { players });
+  assert.strictEqual(su.length, 1, '名单已换成这次读到的');
+  assert.strictEqual(dv.data.rkW, Math.min(3, String(su[0].members[0].metaRank).replace(/\D/g, '').length), '只有「第 N 名」：按名次位数留宽');
+  assert.match(read('pages/draw-view/draw-view.wxml'), /class="card su-card rk\{\{rkW\}\}"/, '名单卡片按宽度档加 rk1~rk4');
+  assert.ok(['.rk2 .su-rk', '.rk3 .su-rk', '.rk4 .su-rk'].every((c) => read('pages/draw-view/draw-view.wxss').includes(c)), '每个宽度档都有样式');
   // 比赛还没读到（第一次打开、本机没缓存）：战绩和等级先空着，不先写「还没有正式比赛」、不先显示自评等级
   dv.matchesKnown = false;
   await dv.loadSignups({ _id: 'x', status: 'signup', mode: 'bracket', size: 8 }, [], [

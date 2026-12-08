@@ -155,7 +155,11 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 520rpx) n
 .cl-bar { flex: 1; height: 12rpx; border-radius: 6rpx; background: #EFEFF6; overflow: hidden; margin: 0 14rpx; }
 .cl-fill { height: 100%; border-radius: 6rpx; background: linear-gradient(90deg, #8484B6, #A3A3CB); }
 .cl-fill.cl-dbl { background: linear-gradient(90deg, #A4C41B, #C9E33A); }
-.cl-v { flex: none; min-width: 184rpx; text-align: right; font-size: 22rpx; font-weight: 600; color: #4F4F7D; white-space: nowrap; }
+/* 百分比、胜场数、「胜」、负场数、「负」各占一格，数字等宽、在格里靠右：单打双打两行三列都上下对齐，两条进度条一样长 */
+.cl-r { flex: none; width: 68rpx; text-align: right; font-size: 22rpx; font-weight: 600; color: #4F4F7D; font-variant-numeric: tabular-nums; }
+.cl-rec { flex: none; display: flex; align-items: center; margin-left: 16rpx; font-size: 22rpx; font-weight: 600; color: #4F4F7D; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cl-wn { width: 28rpx; text-align: right; }
+.cl-wu { margin: 0 4rpx; font-weight: 400; color: #70708C; }
 .cl-none-bar {
   margin-top: 14rpx; padding: 10rpx 16rpx; border-radius: 14rpx; background: #F6F6FB;
   text-align: center;

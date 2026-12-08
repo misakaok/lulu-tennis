@@ -25,15 +25,17 @@
 .cup-s { display: flex; align-items: center; flex-wrap: wrap; padding: 12rpx 0; font-size: 24rpx; color: #5C5C76; }
 .cup-s + .cup-s { border-top: 1rpx solid #E9E9F4; } /* 分隔线只画在两行之间 */
 .cup-s:last-child { padding-bottom: 0; } /* 最后一行不再多出下边距（底部留白由外框的内边距给） */
-.cup-s-d { margin-right: 12rpx; }
-.cup-s-t { margin-right: 12rpx; font-weight: 700; color: #2E2E4A; }
+/* 排成「日期 | 档位 | 类别 | 积分」：日期数字等宽、档位一格定宽（最宽「参加保底」4 字），冠军 / 亚军上下一列，类别长短不影响别的列 */
+.cup-s-d { flex: none; width: 80rpx; font-variant-numeric: tabular-nums; }
+.cup-s-t { flex: none; width: 108rpx; font-weight: 700; color: #2E2E4A; }
+.cup-s-k { margin-right: 12rpx; }
 .cup-s-p { margin-left: auto; }
 
 .cup-st + .cup-st { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间 */
 .cup-st-h { display: flex; align-items: center; padding: 18rpx 0; }
 .cup-st:last-child .cup-st-h { padding-bottom: 0; }
 .cup-st:last-child { padding-bottom: 0; } /* 卡片最后一行不再多出下边距 */
-.cup-st-d { font-size: 26rpx; font-weight: 700; color: #2E2E4A; margin-right: 14rpx; }
+.cup-st-d { flex: none; min-width: 160rpx; font-size: 26rpx; font-weight: 700; color: #2E2E4A; margin-right: 12rpx; font-variant-numeric: tabular-nums; } /* 日期一格固定宽（「2026-11-11」的 1 比别的数字窄，光靠等宽数字不一定生效），后面的类别上下对齐 */
 .cup-st-k { flex: 1; font-size: 24rpx; color: #5C5C76; }
 .cup-go { margin-left: 12rpx; font-size: 24rpx; color: #70708C; }
 .cup-st-b { margin-top: 12rpx; padding: 6rpx 20rpx 18rpx; border-radius: 16rpx; background: #F6F6FB; }

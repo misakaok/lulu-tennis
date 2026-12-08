@@ -48,7 +48,7 @@
 .mr:last-child { padding-bottom: 0; } /* 卡片最后一行：下边距不叠在卡片内边距上（否则底部比顶部多出一截留白） */
 .mr-top { display: flex; align-items: center; font-size: 22rpx; line-height: 1.4; color: #70708C; }
 .mr-main { display: flex; align-items: center; margin-top: 12rpx; }
-.mr-date { margin-right: 12rpx; }
+.mr-date { flex: none; min-width: 70rpx; margin-right: 12rpx; font-variant-numeric: tabular-nums; } /* 日期一格固定宽（「11-11」比别的窄），后面的活动名上下对齐 */
 .mr-ev { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-ev.ev { color: #6E6EA3; font-weight: 600; }
 .mr-l { flex: 1; min-width: 0; display: flex; align-items: center; }
