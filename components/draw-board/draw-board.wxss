@@ -1,24 +1,29 @@
 /* 自定义组件独立样式作用域：复用与全站一致的记分牌窄体等宽数字 */
 .num { font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 
-/* 冠军横幅：与全站头卡同款对角柔光 + 顶边 1rpx 内高光 */
+/* 冠军卡（2026-12-09 用户选的方向 ②）：白卡，冠军头像套黄绿圈，下面一行写最后一轮比分和对手，奖杯插画放右边 */
 .champ {
-  position: relative; overflow: hidden;
-  margin-bottom: 22rpx; padding: 24rpx 28rpx; border-radius: 28rpx; color: #fff;
-  background: linear-gradient(142deg, #A3A3CB 0%, #8484B6 100%);
-  box-shadow: 0 4rpx 14rpx rgba(110, 110, 163, 0.2);
+  display: flex; align-items: center;
+  margin-bottom: 22rpx; padding: 32rpx 30rpx; border-radius: 28rpx; background: #fff;
+  border: 1rpx solid rgba(132, 132, 182, 0.16);
+  box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06);
 }
-.champ::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-  border-radius: inherit; pointer-events: none; z-index: 0;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 46%, rgba(56, 54, 108, 0.16) 100%);
-  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.44), inset 0 0 0 1rpx rgba(255, 255, 255, 0.18);
+.champ-ring { flex: none; display: flex; align-items: center; padding: 6rpx; border-radius: 999rpx; background: #C9E33A; margin-right: 24rpx; }
+.champ-av {
+  width: 100rpx; height: 100rpx; border-radius: 50%; flex: none; box-sizing: border-box; border: 4rpx solid #fff;
+  display: flex; align-items: center; justify-content: center; font-size: 40rpx; font-weight: 700; color: #2E2E4A;
 }
-.champ-in { position: relative; z-index: 1; display: flex; align-items: center; }
-.champ-cup { flex: none; width: 84rpx; height: 84rpx; margin: -6rpx 22rpx -6rpx -6rpx; } /* 奖杯插画，不用 emoji */
+.champ-av.sm { width: 76rpx; height: 76rpx; font-size: 30rpx; } /* 双打两人并排 */
+.champ-av.ov { margin-left: -16rpx; }
 .champ-b { flex: 1; min-width: 0; }
-.champ-lbl { font-size: 22rpx; font-weight: 600; color: #E2F86A; letter-spacing: 2rpx; }
-.champ-name { margin-top: 2rpx; font-size: 40rpx; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 名字后面跟「冠军」标签和种子号（2026-12-09 从名字上方挪下来）；名字太长时名字省略，标签始终显示 */
+.champ-line { display: flex; align-items: center; }
+.champ-line .g-seed { margin-left: 10rpx; }
+.champ-name { min-width: 0; font-size: 40rpx; font-weight: 700; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.champ-lbl { flex: none; margin-left: 14rpx; font-size: 22rpx; font-weight: 600; color: #3F5B00; background: #E9F5BE; border-radius: 12rpx; padding: 2rpx 14rpx; }
+.champ-final { margin-top: 6rpx; font-size: 24rpx; color: #5C5C76; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.champ-score { font-size: 26rpx; font-weight: 700; color: #587400; }
+.champ-cup { flex: none; width: 108rpx; height: 108rpx; margin-left: 16rpx; } /* 冠军章牌（和生涯成就徽章同一张），不用 emoji */
 
 /* 轮次快捷跳转胶囊（TNNS Live 顶部轮次条） */
 .rd-nav { width: 100%; white-space: nowrap; margin-bottom: 16rpx; }
@@ -37,7 +42,7 @@
 .col { width: 312rpx; flex: none; margin-right: 36rpx; }
 .col.dbl { width: 344rpx; }
 .col:last-child { margin-right: 6rpx; }
-/* 栏头只写淡色小字（上面已经有轮次胶囊，2026-12-03 去掉底色块，不再像第二排胶囊） */
+/* 栏头只写淡色小字（2026-12-03 去掉底色块）。轮次胶囊只在三轮以上或双打时显示：单打两列一屏放得下，双打两列（344rpx×2）比屏幕宽，要靠胶囊跳到最后一轮。有胶囊时不再写栏头（重复） */
 .col-title { text-align: center; font-size: 22rpx; font-weight: 600; color: #70708C; letter-spacing: 1rpx; padding: 4rpx 0; margin-bottom: 10rpx; }
 .col-body { display: flex; flex-direction: column; }
 .cell { flex: 1; display: flex; align-items: center; position: relative; }
@@ -103,6 +108,12 @@
 .link.up { bottom: 50%; height: 50%; border-bottom: 2rpx solid #DCDCEA; border-bottom-right-radius: 10rpx; }
 .link.done { border-color: #A3A3CB; }
 .cell.has-in.lit::before { border-top-color: #A3A3CB; }
+/* 冠军路线：冠军赢下的每一场，连线加粗变黄绿、冠军那一行的左竖条变黄绿（黄绿只给冠军这类正向状态） */
+.link.cp { border-color: #A4C41B; border-right-width: 5rpx; }
+.link.down.cp { border-top-width: 5rpx; }
+.link.up.cp { border-bottom-width: 5rpx; }
+.cell.has-in.cp-in::before { border-top: 5rpx solid #A4C41B; margin-top: -2rpx; }
+.pl.win.cw::before { background: #A4C41B; }
 
 
 /* 三四名独立区块：紧接单淘汰对阵表下方，复用 .match / .pl / .gms */
@@ -117,13 +128,20 @@
 
 /* 分组循环：每组一张积分榜（组内每一场在「场次」里看） */
 .group {
-  background: #fff; border-radius: 28rpx; padding: 30rpx 30rpx 26rpx; margin-bottom: 22rpx; /* 左右内边距和全站 .card 一样 30rpx */
+  background: #fff; border-radius: 28rpx; padding: 0 30rpx 26rpx; margin-bottom: 22rpx; overflow: hidden; /* 左右内边距和全站 .card 一样 30rpx；顶上是记分牌头带 */
   border: 1rpx solid rgba(132, 132, 182, 0.16);
   box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06);
 }
-.g-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10rpx; }
-.g-name { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
-.g-count { font-size: 24rpx; color: #70708C; }
+/* 记分牌头带：组名放在淡紫渐变上，铺 12px 细网格（SVG），右侧一道竖线像记分牌分栏；下面数据区保持白底（2026-12-09 用户选的方向 ④） */
+.g-head {
+  position: relative; display: flex; justify-content: space-between; align-items: baseline;
+  margin: 0 -30rpx 12rpx; padding: 24rpx 30rpx;
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiI+PHBhdGggZD0iTTEyIDBIMFYxMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utb3BhY2l0eT0iMC4xMiIvPjwvc3ZnPg==") 0 0 / 24rpx 24rpx repeat,
+    linear-gradient(135deg, #A3A3CB, #8484B6);
+}
+.g-head::after { content: ''; position: absolute; top: 0; bottom: 0; right: 30%; width: 3rpx; background: rgba(255, 255, 255, 0.25); }
+.g-name { position: relative; z-index: 1; font-size: 32rpx; font-weight: 700; color: #fff; }
+.g-count { position: relative; z-index: 1; font-size: 24rpx; color: rgba(255, 255, 255, 0.9); }
 
 .t-row { position: relative; display: flex; align-items: center; height: 72rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; }
 .t-row.t-head { height: 48rpx; border-top: 0; font-size: 22rpx; color: #70708C; }

@@ -49,6 +49,26 @@ function decorateMatch(d, m, isMe) {
   return m;
 }
 
+// 冠军卡：头像、种子号，和最后一轮的比分、对手（按冠军这边写，比如「6–4 胜 Jerry」；弃权 / 退赛只写标签，不编局分；轮空到最后的不写这一行）
+function championOf(d, champ, rounds) {
+  if (!champ || !champ.name) return null;
+  const rd = rounds[rounds.length - 1];
+  const m = rd && rd.matches[0];
+  const side = m && !m.auto ? (m.a.win ? 'a' : m.b.win ? 'b' : '') : '';
+  let finalScore = '', finalOpp = '', finalTag = '';
+  if (side && m[side].name === champ.name) {
+    const o = side === 'a' ? 'b' : 'a';
+    finalOpp = m[o].name || '';
+    if (m.outcome === 'walkover') finalTag = '对手弃权';
+    else {
+      if (m.outcome === 'retired') finalTag = '对手退赛';
+      finalScore = (m.sets || []).filter((x) => Number.isFinite(Number(x[side])) && Number.isFinite(Number(x[o])))
+        .map((x) => `${x[side]}–${x[o]}`).join(' ');
+    }
+  }
+  return { name: champ.name, seed: champ.seed || '', avs: avatarsOf(d, champ.name), finalOpp, finalScore, finalTag };
+}
+
 // 显示对阵表（单淘汰）或分组循环积分榜，结果由活动里录入的比分算出
 Component({
   properties: {
@@ -98,7 +118,18 @@ Component({
           third.a.rankTag = third.done ? (third.a.win ? '第 3 名' : '第 4 名') : '';
           third.b.rankTag = third.done ? (third.b.win ? '第 3 名' : '第 4 名') : '';
         }
-        rounds = v.rounds; champion = v.champion;
+        rounds = v.rounds; champion = championOf(d, v.champion, rounds);
+        // 冠军路线（2026-12-09 用户选的黄绿版）：决出冠军后，冠军赢下的每一场标 cp（连线加粗变黄绿）、冠军那一行标 cw（左竖条变黄绿），
+        // 下一轮冠军所在的格子标 cpIn（进来的横线也变黄绿）；冠军没决出时不画
+        if (champion) {
+          const cn = champion.name;
+          rounds.forEach((rd, rIdx) => rd.matches.forEach((m) => {
+            const s = m.a.win && m.a.name === cn ? 'a' : m.b.win && m.b.name === cn ? 'b' : '';
+            m.cp = !!s;
+            if (s) m[s].cw = true;
+            m.cpIn = rIdx > 0 && (m.a.name === cn || m.b.name === cn);
+          }));
+        }
         colH = (rounds.length ? rounds[0].matches.length : 0) * 168;
       }
       const activeRound = this.data.activeRound < rounds.length ? this.data.activeRound : 0;

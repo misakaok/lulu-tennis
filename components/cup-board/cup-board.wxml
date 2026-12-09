@@ -18,7 +18,7 @@
 
   <view wx:if="{{error}}" class="muted center">{{error}}</view>
   <view wx:elif="{{!loading && !rows.length && !stops.length}}" class="empty">
-    <image class="empty-art" src="/images/art-trophy.png" mode="aspectFit" />
+    <image class="empty-art" src="/images/badges/champ.png" mode="aspectFit" />
     <view>{{year}} 年还没有{{which === 'encounter' ? '遭遇赛' : which === 'double' ? '双打' : '单打'}}积分</view>
   </view>
 

@@ -119,7 +119,7 @@ T.push({ name: '界面配图：背景图只用包里的静态图片（.bg-host �
     assert.ok(fs.existsSync(f), src + ' 不存在');
     assert.ok(fs.statSync(f).size < 80 * 1024, src + ' 太大');
   });
-  ['/images/hero-court.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg', '/pkg-manage/images/bg-score.jpg', '/images/bg-mine.jpg', '/images/bg-card.jpg', '/images/bg-gate.jpg', '/pkg-manage/images/bg-growth.jpg', '/images/art-ball.png', '/images/art-net.png', '/images/art-basket.png', '/images/art-trophy.png']
+  ['/images/hero-court.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg', '/pkg-manage/images/bg-score.jpg', '/images/bg-mine.jpg', '/images/bg-card.jpg', '/images/bg-gate.jpg', '/pkg-manage/images/bg-growth.jpg', '/images/art-ball.png', '/images/art-net.png', '/images/art-basket.png', '/images/badges/champ.png']
     .forEach((f) => assert.ok(used[f], f + ' 没用上'));
   const draw = fs.readFileSync(path.join(root, 'pages/draw/draw.wxml'), 'utf8');
   assert.ok(/class="hero-title">活动</.test(draw) && /class="hero-btn"[^>]*bindtap="goNew"/.test(draw), '标题和按钮不放进图片里');

@@ -37,7 +37,7 @@
       </view>
     </view>
     <view wx:else class="empty">
-      <image class="empty-art" src="/images/art-trophy.png" mode="aspectFit" />
+      <image class="empty-art" src="/images/badges/champ.png" mode="aspectFit" />
       <view>这一年还没有{{whichText}}积分</view>
     </view>
   </block>
