@@ -3,7 +3,7 @@
 //   合并、汇总在 pkg-manage/utils/courts.js。不能分享、不能存图，没有查看别人的入口；不用定位接口，只用地图选点（wx.chooseLocation）。
 const A = require('../../utils/archive');
 const db = require('../../utils/db');
-const G = require('../../utils/growth');
+const G = require('../utils/growth');
 const CT = require('../utils/courts');
 
 const ICON = '/pkg-manage/images/court-lit.png';

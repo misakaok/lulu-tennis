@@ -1,7 +1,7 @@
 // 成长档案 · 私人比赛记录：字段校验、统计口径，以及云函数的本人隔离（在内存数据库里跑真实代码）
 const assert = require('assert');
 const createEnv = require('./mock-cloud');
-const G = require('../utils/growth');
+const G = require('../pkg-manage/utils/growth');
 
 const T = [];
 const test = (name, fn) => T.push({ name, fn });

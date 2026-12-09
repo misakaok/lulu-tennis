@@ -54,8 +54,6 @@ const saveRacket = (id, racket) => cloud.call('racketSave', { id: id || '', rack
 const removeRacket = (id) => cloud.call('racketRemove', { id });
 const saveLog = (id, racketId, log) => cloud.call('racketLogSave', { id: id || '', racketId, log }).then((r) => r.id);
 const removeLog = (id) => cloud.call('racketLogRemove', { id });
-// 清除全部：本机那份也马上删掉（云端读完之前不再显示已清除的球拍）
-const clear = () => cloud.call('racketClear', { confirm: true }).then((r) => { savedJson = ''; try { wx.removeStorageSync(KEY); } catch (e) {} return r; });
 
 // 底部「球拍」tab 上的小红点：有穿线 / 维护到期或 7 天内到期的项时显示（小程序内提醒；原生数字角标太大，只用红点）。
 // 当前页面不是 tab 页时设置会失败，忽略即可（回到 tab 页时会再设）；读取失败（如云函数还是旧版本）不显示
@@ -72,4 +70,4 @@ function applyBadge(rackets, logs) {
 }
 const refreshBadge = () => load().then(({ rackets, logs }) => applyBadge(rackets, logs)).catch(() => 0);
 
-module.exports = { load, cachedList, peekList, KEY, saveRacket, removeRacket, saveLog, removeLog, clear, applyBadge, refreshBadge, RACKET_TAB };
+module.exports = { load, cachedList, peekList, KEY, saveRacket, removeRacket, saveLog, removeLog, applyBadge, refreshBadge, RACKET_TAB };

@@ -7,7 +7,7 @@ const OF = require('../../utils/official');
 const E = require('../../utils/event');
 const R = require('../../utils/rating');
 const { outcomeOf } = require('../../utils/rules');
-const MC = require('../../utils/match-compare'); // 双方数据
+const MC = require('../utils/match-compare'); // 双方数据
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 // 「这场为什么涨分 / 掉分」：只给本人看自己参加的正式比赛（按统计身份认人，不看昵称）。
@@ -61,7 +61,7 @@ function boardOf(m, players) {
 }
 
 // 双方数据（2026-12-02 用户要求：旁观的人不看「比分状态」，换成对谁都有用的这张卡）：
-//   比赛等级、胜率、场数、近 5 场胜场的对比条（不写交手记录，2026-12-05），全部是现在的生涯数据（utils/match-compare.js，不存数据）。
+//   比赛等级、胜率、场数、近 5 场胜场的对比条（不写交手记录，2026-12-05），全部是现在的生涯数据（pkg-manage/utils/match-compare.js，不存数据）。
 //   只认正式战绩里的这一条（带统计身份 aKeys / bKeys）；不在正式战绩里的不显示
 function cmpView(all, players, m) {
   const rec = (all || []).find((x) => x._id === m._id);

@@ -21,4 +21,3 @@
 .tag.on { color: #6E6EA3; background: #EFEFF6; border-color: #A3A3CB; font-weight: 700; }
 .del { margin-top: 24rpx; }
 .hint { margin-top: 14rpx; font-size: 24rpx; color: #70708C; }
-.label .sub { margin-left: 12rpx; font-size: 22rpx; color: #70708C; font-weight: 400; }

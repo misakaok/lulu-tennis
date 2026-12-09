@@ -441,7 +441,6 @@ const matchLists = () => derived('matches', loadMatches, ({ hash, tagged, player
 }, true);
 // 复制一份给调用方（可以随便改）
 const fetchMatches = () => matchLists().then((r) => memo.clone(r.official));
-const fetchMatchesAll = () => matchLists().then((r) => memo.clone(r.all));
 // 共享的原始结果（不复制）：只读的页面用，不能修改。数据没变时返回的是同一个数组，
 // 页面可以直接比较引用（===）判断要不要重算，不用把全部数据序列化一遍
 const matchesShared = () => matchLists().then((r) => r.official);
@@ -457,7 +456,6 @@ const cachedMatchesOrNull = () => { const a = bigGet('cache_matches_all', null);
 const firstMatchesOrNull = () => (latest.matches ? latest.matches.official : cachedMatchesOrNull());
 // 这次启动已经从云端读到过的比赛和球员（共享版，只读）；还没读到过返回 null（页面改读本机缓存）
 const sharedNow = () => (latest.matches && latest.players ? { official: latest.matches.official, all: latest.matches.all, players: latest.players } : null);
-const firstMatchesAll = () => (latest.matches ? latest.matches.all : cachedMatchesAll());
 
 // 撤销 / 删除比赛：一律经云函数 revokeMatch（校验确认状态、对后续场次的影响，并留档）。
 // 返回 { needReason: true, impact } 时，需要填写原因（和确认影响）后带上再调一次
@@ -508,7 +506,6 @@ function buildPlayers(list, hash) {
   return arr;
 }
 const cachedPlayersFull = () => cacheGet('cache_players_full', []);
-const firstPlayers = () => latest.players || cachedPlayersFull(); // 先画页面用：同 firstMatchesOrNull
 const cachedProfiles = () => cacheGet('cache_profiles', {});
 
 // 我的资料记录（正常只有一条；万一因为网络重试多出几条，取最早的那条）
@@ -556,7 +553,6 @@ const drawsShared = () => memo.raw('d:draws', 'draws', async () => {
   cacheSetLater('cache_draws', value);
   return value;
 }, [keyOf('draws', ORD_DRAWS)]);
-const fetchDraws = () => drawsShared().then(memo.clone);
 const cachedDraws = () => cacheGet('cache_draws', []).map(publicDraw);
 const firstDraws = () => (drawsKept ? withoutRemoved(drawsKept.value) : cachedDraws()); // 先画页面用：同 firstMatchesOrNull（刚删除的去掉）
 
@@ -747,10 +743,10 @@ async function cancelSignup(drawId) {
 
 module.exports = {
   myOpenid,
-  fetchMatches, cachedMatches, cachedMatchesOrNull, fetchMatchesAll, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, removeMatch, getMatch,
-  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstMatchesAll, firstPlayers, firstDraws,
+  fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, removeMatch, getMatch,
+  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
-  fetchDraws, cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot,
+  cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,
   _setCachePartBytes,
 };

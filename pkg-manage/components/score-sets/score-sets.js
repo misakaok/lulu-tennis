@@ -63,8 +63,6 @@ Component({
       return c;
     },
 
-    reset() { this.sets = [emptySet()]; this.refresh(); },
-
     refresh() {
       if (!this.sets) this.sets = [emptySet()];
       const cfg = this.cfg();

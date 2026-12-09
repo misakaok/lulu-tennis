@@ -425,7 +425,7 @@ test('先画页面用的数据（2026-12-08 提速）：这次启动已经从云
     reads = 0;
     const now = db.sharedNow();
     assert.ok(now.official === off && now.all === all && now.players === players, '就是共享的那几个数组');
-    assert.ok(db.firstMatchesOrNull() === off && db.firstMatchesAll() === all && db.firstPlayers() === players && db.firstDraws() === draws);
+    assert.ok(db.firstMatchesOrNull() === off && db.firstDraws() === draws);
     assert.strictEqual(reads, 0, '不读本机存储');
     // 过了缓存期重新读、云端没变：还是同一个数组（页面比较引用就不再重算）
     require(path.join(ROOT, 'utils/memo.js')).invalidate();
@@ -436,7 +436,7 @@ test('先画页面用的数据（2026-12-08 提速）：这次启动已经从云
     assert.strictEqual(db.sharedNow(), null);
     const c = db.firstMatchesOrNull();
     assert.ok(Array.isArray(c) && c !== off && c.length === off.length, '读本机缓存');
-    assert.ok(db.firstPlayers() !== players && db.firstDraws() !== draws);
+    assert.ok(db.firstDraws() !== draws);
   } finally {
     global.wx = saved.wx; global.getCurrentPages = saved.pages;
     Object.keys(require.cache).forEach((k) => { if (k.startsWith(path.join(ROOT, 'utils'))) delete require.cache[k]; });

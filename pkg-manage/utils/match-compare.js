@@ -2,11 +2,11 @@
 // 不写两人交手记录（2026-12-05 用户要求去掉：「两人交手 N 次」「第一次交手」单独一行排版不好看）。
 // 全部在同一套正式战绩上现算（S.playerStats / R 的水平分），不存数据、不是第二套统计；近 5 场只算正常完赛的比赛（isNormal）。
 // matches：正式战绩（共享数组，带 aKeys / bKeys，只读，这里不改它）；players：球员列表；profiles：db.profilesOf(players)
-const R = require('./rating');
-const S = require('./stats');
-const { isNormal } = require('./rules');
-const E = require('./event');
-const ID = require('./ident');
+const R = require('../../utils/rating');
+const S = require('../../utils/stats');
+const { isNormal } = require('../../utils/rules');
+const E = require('../../utils/event');
+const ID = require('../../utils/ident');
 
 const FORM = 5;     // 「近 5 场胜场」
 

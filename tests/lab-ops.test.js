@@ -172,7 +172,7 @@ test('训练打卡、赛季目标改存云端（2026-12-04）：手机上的旧�
   // 页面：「清除全部私人记录」云端一起删训练打卡和目标，再删本机可能还没传上去的；有训练打卡或目标也显示清除按钮
   const js = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.js'), 'utf8');
   const fn = js.slice(js.indexOf('  clearAll() {'));
-  assert.ok(/A\.clear\(\)\.then\(\(n\) => \{[\s\S]{0,200}TR\.dropLocal\(/.test(fn), '云端删掉之后再删本机的');
+  assert.ok(/A\.clear\(\)\.then\(\(\) => \{[\s\S]{0,200}TR\.dropLocal\(/.test(fn), '云端删掉之后再删本机的');
   assert.match(fn, /训练打卡、赛季目标/);
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.wxml'), 'utf8');
   assert.match(xml, /wx:if="\{\{has \|\| hasTrain\}\}" class="danger-zone"/);
@@ -186,7 +186,7 @@ test('训练打卡、赛季目标改存云端（2026-12-04）：手机上的旧�
 });
 
 test('成长档案 2.0：训练打卡、按月高频短板 Top3（合并比赛与训练标签）与个人赛季目标进度', () => {
-  const G = require('../utils/growth');
+  const G = require('../pkg-manage/utils/growth');
   const r1 = G.cleanTraining({ date: '2026-11-10', drill: 'serve', minutes: 60, score: 4, weakTags: ['一发掉速', '失误多'] }, '2026-11-26');
   const r2 = G.cleanTraining({ date: '2026-11-15', drill: 'rally', minutes: 90, score: 5, weakTags: ['反手偏浅', '失误多'] }, '2026-11-26');
   assert.ok(r1.ok && r2.ok);

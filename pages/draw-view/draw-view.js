@@ -465,7 +465,7 @@ Page({
     if (!E.hasGroups(d)) return false;
     return d.mode === 'groups' || (this.items || []).some((x) => /^g/.test(x.key) && !x.done);
   },
-  pickPolicy(entrant) {
+  pickPolicy() {
     return new Promise((resolve) => wx.showActionSheet({
       itemList: ['已赛成绩保留，未赛场次判对手弃权胜', '取消该球员全部小组成绩（含已打的）'],
       success: (r) => resolve(r.tapIndex === 0 ? 'walkover' : 'void'), fail: () => resolve(null),
@@ -474,7 +474,7 @@ Page({
   doWithdraw(base) { return this.once('wdLock', () => this.doWithdrawNow(base)); },
   async doWithdrawNow(base) {
     let policy;
-    if (this.needPolicy()) { policy = await this.pickPolicy(base.entrant); if (!policy) return; }
+    if (this.needPolicy()) { policy = await this.pickPolicy(); if (!policy) return; }
     const reason = await pick.reason('withdraw', '退赛原因（会留档）');
     if (!reason) return;
     const data = Object.assign({ drawId: this.id, approve: true, policy, reason }, base);
@@ -914,7 +914,7 @@ Page({
 
   /* ---------- 签表 / 赛程 ---------- */
   renderSchedule(preview) {
-    const d = this.d, me = this.data.myName;
+    const d = this.d;
     const list = E.scheduleOf(d, this.data.matches);
     // 头像带性别角标（show 按这次读到的球员算好的 genders，和积分榜 / 对阵表同一份）；双打的队名和成员名对不上时只显示队名
     const gm = this.data.genders;

@@ -16,7 +16,7 @@
     <text class="cup-hide-t">你没有开启公开展示，其他成员在积分榜和各站明细里看到的你是「球友」</text><text class="cup-hide-b">开启</text>
   </view>
 
-  <view wx:if="{{error}}" class="muted center">{{error}}</view>
+  <view wx:if="{{error}}" class="empty">{{error}}</view>
   <view wx:elif="{{!loading && !rows.length && !stops.length}}" class="empty">
     <image class="empty-art" src="/images/badges/champ.png" mode="aspectFit" />
     <view>{{year}} 年还没有{{which === 'encounter' ? '遭遇赛' : which === 'double' ? '双打' : '单打'}}积分</view>

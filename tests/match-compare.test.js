@@ -1,8 +1,8 @@
-// 比赛详情「双方数据」（utils/match-compare.js 的 compareOf，2026-12-02）：比赛等级、胜率、场数、近 5 场胜场的对比条（不写交手记录，2026-12-05）
+// 比赛详情「双方数据」（pkg-manage/utils/match-compare.js 的 compareOf，2026-12-02）：比赛等级、胜率、场数、近 5 场胜场的对比条（不写交手记录，2026-12-05）
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const MC = require('../utils/match-compare');
+const MC = require('../pkg-manage/utils/match-compare');
 const S = require('../utils/stats');
 
 const T = [];

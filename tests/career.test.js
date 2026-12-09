@@ -26,7 +26,6 @@ test('赛季：按比赛日期的自然年划分，当前赛季总在列表里�
   const r = computeRank(SE.inSeason(ms, '2025'), 'all');
   const a = r.find((p) => p.key === 'ua');
   assert.deepStrictEqual([a.played, a.win, a.lose], [2, 1, 1]);
-  assert.strictEqual(SE.label('2025'), '2025 赛季');
 });
 
 test('生涯：场数、连胜、冠军、赛季战绩；弃权和中途退赛不算场数，但决赛弃权胜算夺冠', () => {

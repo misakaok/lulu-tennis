@@ -58,10 +58,10 @@ function seed(env) {
 test('一次性读取（dataset）和分页读取的结果完全一致', async () => {
   const env = createEnv(); env.load(); seed(env);
   const a = client(env, 'alice');
-  const [m1, all1, p1] = [await a.db.fetchMatches(), await a.db.fetchMatchesAll(), await a.db.fetchPlayersFull()];
+  const [m1, all1, p1] = [await a.db.fetchMatches(), await a.db.matchesAllShared(), await a.db.fetchPlayersFull()];
   const used = a.calls();
   const b = client(env, 'alice', { oldCloud: true });
-  const [m2, all2, p2] = [await b.db.fetchMatches(), await b.db.fetchMatchesAll(), await b.db.fetchPlayersFull()];
+  const [m2, all2, p2] = [await b.db.fetchMatches(), await b.db.matchesAllShared(), await b.db.fetchPlayersFull()];
   assert.deepStrictEqual(m1, m2); assert.deepStrictEqual(all1, all2); assert.deepStrictEqual(p1, p2);
   assert.ok(!m1.some((m) => m._id === 'fake'), '不认可的记录不出现');
   assert.ok(!all1.some((m) => m.status === 'pending'), '日常比赛录入即生效，没有待确认');
@@ -104,10 +104,10 @@ test('分段读取：结果和分页读取完全一致，只调几次云函数�
   const env = createEnv(); env.load(); seed(env); addMany(env, 60);
   await withMax(8000, async () => {
     const b = client(env, 'alice', { oldCloud: true });
-    const paged = [await b.db.fetchMatches(), await b.db.fetchMatchesAll(), await b.db.fetchPlayersFull()];
+    const paged = [await b.db.fetchMatches(), await b.db.matchesAllShared(), await b.db.fetchPlayersFull()];
     const a = client(env, 'alice');
     const parts = (await env.call('alice', 'dataset', { chunked: true })).parts;
-    const got = [await a.db.fetchMatches(), await a.db.fetchMatchesAll(), await a.db.fetchPlayersFull()];
+    const got = [await a.db.fetchMatches(), await a.db.matchesAllShared(), await a.db.fetchPlayersFull()];
     assert.deepStrictEqual(got, paged);
     assert.ok(a.calls() <= parts + 1, `分段读取应该只调用 ${parts} 次左右，实际 ${a.calls()} 次`);
     // 取第 1 段之前有人改了比分：第一轮拼不起来，整体重取一次，拿到的是改过的
@@ -119,7 +119,7 @@ test('分段读取：结果和分页读取完全一致，只调几次云函数�
       if (!poked && o.data.action === 'dataset' && o.data.part === 1) { poked = true; env.load(); env.coll('matches').many0.sets = [{ a: 4, b: 3 }]; }
       return call0(o);
     };
-    const ms = await c.db.fetchMatchesAll();
+    const ms = await c.db.matchesAllShared();
     assert.ok(poked && ms.find((m) => m._id === 'many0').sets[0].b === 3, '重取后拿到最新的比分');
   });
 });
@@ -179,7 +179,7 @@ test('段数太多时自动改回分页读取', async () => {
     const r = await env.call('alice', 'dataset', { chunked: true });
     assert.ok(r.ok && r.tooLarge, '超过 8 段：tooLarge');
     const c = client(env, 'alice');
-    const ms = await c.db.fetchMatchesAll();
+    const ms = await c.db.matchesAllShared();
     assert.ok(ms.length > 300);
   });
 });
@@ -201,12 +201,12 @@ test('整理后的结果也缓存：缓存期内不重写本机存储；过期�
   let writes = 0;
   const set = global.wx.setStorageSync;
   global.wx.setStorageSync = (k, v) => { writes++; set(k, v); };
-  const first = [await c.db.fetchMatches(), await c.db.fetchMatchesAll(), await c.db.fetchPlayersFull()];
+  const first = [await c.db.fetchMatches(), await c.db.matchesAllShared(), await c.db.fetchPlayersFull()];
   await tick();
   const w1 = writes, n1 = c.calls();
   assert.ok(w1 > 0);
   first[0][0].a = ['改了也不影响缓存'];
-  const again = [await c.db.fetchMatches(), await c.db.fetchMatchesAll(), await c.db.fetchPlayersFull()];
+  const again = [await c.db.fetchMatches(), await c.db.matchesAllShared(), await c.db.fetchPlayersFull()];
   await tick();
   assert.strictEqual(writes, w1); assert.strictEqual(c.calls(), n1);
   assert.notDeepStrictEqual(again[0][0].a, ['改了也不影响缓存']);
@@ -215,7 +215,7 @@ test('整理后的结果也缓存：缓存期内不重写本机存储；过期�
   const realNow = Date.now; const t0 = realNow();
   try {
     Date.now = () => t0 + memo.TTL_MS + 1000;
-    const third = [await c.db.fetchMatches(), await c.db.fetchMatchesAll(), await c.db.fetchPlayersFull()];
+    const third = [await c.db.fetchMatches(), await c.db.matchesAllShared(), await c.db.fetchPlayersFull()];
     await tick();
     assert.strictEqual(c.calls(), n1 + 1); assert.strictEqual(writes, w1);
     assert.deepStrictEqual(third, again);
@@ -241,8 +241,8 @@ test('共享数据：数据没变时返回同一个数组（页面比较引用�
   const [m1, a1, p1, d1] = [await c.db.matchesShared(), await c.db.matchesAllShared(), await c.db.playersShared(), await c.db.drawsShared()];
   assert.strictEqual(await c.db.matchesShared(), m1); assert.strictEqual(await c.db.matchesAllShared(), a1);
   assert.strictEqual(await c.db.playersShared(), p1); assert.strictEqual(await c.db.drawsShared(), d1);
-  assert.deepStrictEqual(await c.db.fetchMatches(), m1); assert.deepStrictEqual(await c.db.fetchMatchesAll(), a1);
-  assert.deepStrictEqual(await c.db.fetchPlayersFull(), p1); assert.deepStrictEqual(await c.db.fetchDraws(), d1);
+  assert.deepStrictEqual(await c.db.fetchMatches(), m1); assert.deepStrictEqual(await c.db.matchesAllShared(), a1);
+  assert.deepStrictEqual(await c.db.fetchPlayersFull(), p1); assert.deepStrictEqual(await c.db.drawsShared(), d1);
   // 正式战绩和战绩列表里的正式记录是同一批对象
   const inAll = new Set(a1);
   assert.ok(m1.every((m) => inAll.has(m)));
@@ -263,7 +263,7 @@ test('共享数据：数据没变时返回同一个数组（页面比较引用�
     Date.now = () => t0 + memo.TTL_MS + 1000;
     assert.strictEqual(await c.db.matchesShared(), m1); assert.strictEqual(await c.db.playersShared(), p1);
     assert.strictEqual(await c.db.drawsShared(), d1);
-    for (let i = 0; i < 5; i++) await c.db.fetchDraws();
+    for (let i = 0; i < 5; i++) await c.db.drawsShared();
     await tick();
     assert.strictEqual(writes, 0, '内容没变不写本机缓存（活动列表以前每次读取都重写）');
     // 内容变了：新数组
@@ -284,7 +284,7 @@ test('本机缓存：比赛只存一份（cache_matches_all），异步写；cac
   await tick();
   assert.strictEqual(c.storage.cache_matches, undefined, '旧的重复缓存删掉');
   assert.deepStrictEqual(c.db.cachedMatches().map((m) => m._id).sort(), official.map((m) => m._id).sort());
-  assert.strictEqual(c.db.cachedMatchesAll().length, (await c.db.fetchMatchesAll()).length);
+  assert.strictEqual(c.db.cachedMatchesAll().length, (await c.db.matchesAllShared()).length);
   // 写入还没落盘时缓存被清空（成员资格被取消）：落盘后删掉
   const c2 = client(env, 'alice');
   await c2.db.fetchMatches();
@@ -305,7 +305,7 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
 
   // 基准：上限足够大（不拆段）
   const whole = client(env, 'alice');
-  await whole.db.fetchMatchesAll();
+  await whole.db.matchesAllShared();
   await flush();
   assert.ok(Array.isArray(whole.storage.cache_matches_all), '未超上限时按老格式直接存数组');
   assert.deepStrictEqual(partKeys(whole.storage), ['cache_matches_all']);
@@ -317,7 +317,7 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
   const c = client(env, 'alice');
   c.db._setCachePartBytes(limit);
   try {
-    await c.db.fetchMatchesAll();
+    await c.db.matchesAllShared();
     // 异步写：还没落盘
     assert.strictEqual(c.storage.cache_matches_all, undefined);
     // 第 1 个 tick：分段 1..n-1 落盘，头还没写（头最后写）
@@ -368,7 +368,7 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
     global.wx.cloud.callFunction = async ({ data }) => ({ result: await envSmall.call('alice', data.action, data) });
     require(path.join(ROOT, 'utils/memo.js')).invalidate();
     try {
-      await c.db.fetchMatchesAll();
+      await c.db.matchesAllShared();
       await flush();
     } finally { global.wx.cloud.callFunction = oldCall; }
     assert.ok(Array.isArray(c.storage.cache_matches_all), '回到上限以内后变回普通数组');
@@ -388,7 +388,7 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
     c.storage['cache_matches_all@1'] = { stamp: 'stale', list: [] };
     c.db._setCachePartBytes(1000); // 60+ 场比赛远超 6KB → 超过 6 段
     require(path.join(ROOT, 'utils/memo.js')).invalidate();
-    await c.db.fetchMatchesAll();
+    await c.db.matchesAllShared();
     await flush();
     assert.deepStrictEqual(partKeys(c.storage), [], '超过 6 段不缓存，头和旧分段全部删掉');
     assert.strictEqual(c.db.cachedMatchesOrNull(), null);
@@ -398,12 +398,12 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
   const c2 = client(env, 'alice');
   c2.db._setCachePartBytes(limit);
   try {
-    await c2.db.fetchMatchesAll();
+    await c2.db.matchesAllShared();
     c2.db.forget(); // 第 1～n-1 段还没落盘时清空
     await flush();
     assert.deepStrictEqual(partKeys(c2.storage), [], '分段未落盘时 forget：头和分段都删掉');
 
-    await c2.db.fetchMatchesAll();
+    await c2.db.matchesAllShared();
     await tick(); // 分段已落盘，头刚发出还没落盘
     assert.ok(c2.storage['cache_matches_all@1']);
     c2.db.forget();
@@ -423,7 +423,7 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
       if (o.key === 'cache_matches_all@1') { setTimeout(() => { if (o.fail) o.fail({ errMsg: 'setStorage:fail exceed max size' }); }, 0); return; }
       return origSet.call(this, o);
     };
-    await c3.db.fetchMatchesAll();
+    await c3.db.matchesAllShared();
     await flush();
     assert.deepStrictEqual(partKeys(c3.storage), [], '某一段写失败：头和所有分段都删掉');
     assert.ok(warned > 0, '写失败时控制台有警告');
@@ -433,7 +433,7 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
   const c4 = client(env, 'alice');
   c4.db._setCachePartBytes(limit);
   try {
-    await c4.db.fetchMatchesAll();
+    await c4.db.matchesAllShared();
     await flush();
     assert.ok(partKeys(c4.storage).length > 1, '清空前有头和分段');
     require(path.join(ROOT, 'utils/member.js')).clearProtected();
@@ -522,7 +522,7 @@ test('旧云函数和本机缓存：保留手动活动名称、历史名称快�
     c.storage.cache_draws = [env.coll('draws').d1];
     c.storage.cache_matches_all = [env.coll('matches').ev1];
     const before = JSON.stringify(c.storage.cache_draws);
-    for (const d of [c.db.cachedDraws()[0], (await c.db.fetchDraws())[0], await c.db.getDraw('d1'), (await c.db.fetchDrawDetail('d1')).draw]) {
+    for (const d of [c.db.cachedDraws()[0], (await c.db.drawsShared())[0], await c.db.getDraw('d1'), (await c.db.fetchDrawDetail('d1')).draw]) {
       assert.strictEqual(d.title, '旧自由活动名称'); assert.strictEqual(d.venue, '');
       assert.deepStrictEqual(d.location, { latitude: 31, longitude: 121 });
     }
@@ -530,7 +530,7 @@ test('旧云函数和本机缓存：保留手动活动名称、历史名称快�
     for (const m of [c.db.cachedMatches()[0], c.db.cachedMatchesAll()[0], await c.db.getMatch('ev1')]) {
       assert.strictEqual(m.drawTitle, '旧自由活动名称');
     }
-    const all = await c.db.fetchMatchesAll();
+    const all = await c.db.matchesAllShared();
     assert.strictEqual(all.find((m) => m._id === 'ev1').drawTitle, '旧自由活动名称');
     results.push(all);
   }
@@ -539,21 +539,21 @@ test('旧云函数和本机缓存：保留手动活动名称、历史名称快�
 test('写入后缓存作废：撤销的比赛马上看不到', async () => {
   const env = createEnv(); env.load(); seed(env);
   const c = client(env, 'alice');
-  const before = (await c.db.fetchMatchesAll()).length;
+  const before = (await c.db.matchesAllShared()).length;
   const n = c.calls();
-  await c.db.fetchMatchesAll();
+  await c.db.matchesAllShared();
   assert.strictEqual(c.calls(), n, '缓存期内不重复调用');
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'alice';
   try {
   await c.db.removeMatch('dm1');
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
-  assert.strictEqual((await c.db.fetchMatchesAll()).length, before - 1);
+  assert.strictEqual((await c.db.matchesAllShared()).length, before - 1);
 });
 test('分页读取不先查总数：不满一页的集合只调用 1 次，超过一页的也能读全', async () => {
   const env = createEnv(); env.load(); seed(env);
   const c = client(env, 'alice');
-  assert.strictEqual((await c.db.fetchDraws()).length, 1);
+  assert.strictEqual((await c.db.drawsShared()).length, 1);
   assert.strictEqual(c.calls(), 1);
   for (let i = 0; i < 230; i++) env.put('signups', { _id: 's' + i, _openid: 'u' + i, drawId: 'd1', name: 'N' + i, createdAt: i });
   const n = c.calls();
@@ -571,12 +571,12 @@ test('我的报名：1 次调用，旧版云函数时分开读，结果一致；
   assert.strictEqual(c.calls(), 1); assert.strictEqual(a.length, 1);
   await c.db.fetchMySignups(); assert.strictEqual(c.calls(), 1, '缓存期内不重复调用');
   const cloud = require(path.join(ROOT, 'utils/cloud.js'));
-  await cloud.cached('ping'); await cloud.cached('ping');
+  await cloud.cached('memberStatus'); await cloud.cached('memberStatus');
   assert.strictEqual(c.calls(), 2);
   await c.db.cancelSignup('d1'); // 写操作：全部作废
   const n = c.calls();
   assert.strictEqual((await c.db.fetchMySignups()).length, 0);
-  await cloud.cached('ping');
+  await cloud.cached('memberStatus');
   assert.strictEqual(c.calls(), n + 2);
   // 旧版云函数
   await env.call('alice', 'signUp', { drawId: 'd1' });
@@ -600,13 +600,13 @@ test('原始 dataset 冻结后仍能整理；修改返回的嵌套数组不污�
   let dataset;
   const freeze = (v) => { if (v && typeof v === 'object' && !Object.isFrozen(v)) { Object.values(v).forEach(freeze); Object.freeze(v); } return v; };
   memo.raw = (...args) => raw(...args).then((v) => { if (args[0] === 'dataset') { dataset = v; freeze(v); } return v; });
-  const ms = await c.db.fetchMatchesAll();
+  const ms = await c.db.fetchMatches();
   const ps = await c.db.fetchPlayersFull();
   const original = JSON.stringify(dataset);
   ms[0].sets[0].a = 999; ms[0].aRaw.push('污染');
   ps.find((p) => p.uid === 'bob').formerNames.push('污染');
   memo.invalidate();
-  const again = await c.db.fetchMatchesAll();
+  const again = await c.db.fetchMatches();
   assert.notStrictEqual(again[0].sets[0].a, 999);
   assert.strictEqual(JSON.stringify(dataset), original);
   assert.ok(!(await c.db.fetchPlayersFull()).find((p) => p.uid === 'bob').formerNames.includes('污染'));
@@ -650,7 +650,7 @@ test('冷启动带本机存的指纹：内容没变云端只回 same、用本机
     const writes = [];
     const set = global.wx.setStorageSync;
     global.wx.setStorageSync = (k, v) => { writes.push(k); set(k, v); };
-    const got = { m: await c.db.fetchMatches(), all: await c.db.fetchMatchesAll(), p: await c.db.fetchPlayersFull() };
+    const got = { m: await c.db.fetchMatches(), all: await c.db.matchesAllShared(), p: await c.db.fetchPlayersFull() };
     got.pf = c.db.profilesOf(await c.db.playersShared());
     await flush();
     return Object.assign(c, { got, writes, seen: seen.slice() });
@@ -695,7 +695,7 @@ test('本机存的数据集：按云端分段存、拼回一致；缺段或 stam
   const dsKeys = (st) => Object.keys(st).filter((k) => k === 'cache_ds' || k.startsWith('cache_ds@')).sort();
   await withMax(12000, async () => {
     const a = client(env, 'alice', { spy });
-    const ref = await a.db.fetchMatchesAll();
+    const ref = await a.db.matchesAllShared();
     const refP = await a.db.fetchPlayersFull();
     await flush();
     const head = a.storage.cache_ds;
@@ -706,14 +706,14 @@ test('本机存的数据集：按云端分段存、拼回一致；缺段或 stam
     // 冷启动：只回 same，拼回来和整包下载一样
     seen.length = 0;
     const b = client(env, 'alice', { spy, storage: a.storage });
-    assert.deepStrictEqual(await b.db.fetchMatchesAll(), ref);
+    assert.deepStrictEqual(await b.db.matchesAllShared(), ref);
     assert.deepStrictEqual(await b.db.fetchPlayersFull(), refP);
     assert.ok(seen.length === 1 && seen[0].same, '只问 1 次');
     // 缺一段：去掉本机那份，不带指纹整包重取，结果照样对；重取完又存好一份
     delete a.storage['cache_ds@1'];
     seen.length = 0;
     const c = client(env, 'alice', { spy, storage: a.storage });
-    assert.deepStrictEqual(await c.db.fetchMatchesAll(), ref);
+    assert.deepStrictEqual(await c.db.matchesAllShared(), ref);
     assert.ok(seen[0].same && !seen[1].have && !seen[1].same, '先回 same、本机读不全：不带指纹整包重取');
     await flush();
     const head2 = a.storage.cache_ds;
@@ -722,19 +722,19 @@ test('本机存的数据集：按云端分段存、拼回一致；缺段或 stam
     a.storage['cache_ds@1'] = Object.assign({}, a.storage['cache_ds@1'], { stamp: 'other' });
     seen.length = 0;
     const d = client(env, 'alice', { spy, storage: a.storage });
-    assert.deepStrictEqual(await d.db.fetchMatchesAll(), ref);
+    assert.deepStrictEqual(await d.db.matchesAllShared(), ref);
     assert.ok(seen[0].same && !seen[1].have);
     await flush();
     // 超过 24 小时没确认身份：受保护的缓存不读，不带指纹
     seen.length = 0;
     const e = client(env, 'alice', { spy, storage: a.storage });
     a.storage.member_ok_at = Date.now() - 25 * 3600 * 1000;
-    assert.deepStrictEqual(await e.db.fetchMatchesAll(), ref);
+    assert.deepStrictEqual(await e.db.matchesAllShared(), ref);
     assert.ok(seen.length && !seen[0].have, '不带指纹');
     await flush();
     // 整包下载完、本机那份还没写完时退出成员身份（clearProtected）：晚到的写入删掉，不留半份
     const f = client(env, 'alice');
-    await f.db.fetchMatchesAll();
+    await f.db.matchesAllShared();
     require(path.join(ROOT, 'utils/member.js')).clearProtected();
     await flush();
     assert.deepStrictEqual(dsKeys(f.storage), []);
@@ -744,7 +744,7 @@ test('本机存的数据集：按云端分段存、拼回一致；缺段或 stam
     const g = client(env, 'alice');
     g.storage.cache_ds = { v: 1, hash: 'old', parts: 1, stamp: 's' };
     g.storage['cache_ds@0'] = { stamp: 's', matches: [], players: [] };
-    assert.ok((await g.db.fetchMatchesAll()).length > 100);
+    assert.ok((await g.db.matchesAllShared()).length > 100);
     await flush();
     assert.deepStrictEqual(dsKeys(g.storage), []);
   });

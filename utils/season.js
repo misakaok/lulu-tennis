@@ -17,6 +17,5 @@ function seasonsIn(matches) {
 }
 
 const inSeason = (matches, season) => (!season || season === ALL ? matches || [] : (matches || []).filter((m) => seasonOf(m) === season));
-const label = (season) => (!season || season === ALL ? '生涯' : `${season} 赛季`);
 
-module.exports = { ALL, seasonOf, current, seasonsIn, inSeason, label };
+module.exports = { ALL, seasonOf, current, seasonsIn, inSeason };

@@ -101,7 +101,7 @@
 
 ## 云函数写法
 
-- 改了 `utils/` 下的 `rules` / `draw` / `event` / `official` / `growth` / `racket` / `cup` 要运行 `scripts/sync-shared.sh`，再重新部署云函数 `tennis`。
+- 改了 `utils/` 下的 `rules` / `draw` / `event` / `official` / `racket` / `cup` 或 `pkg-manage/utils/growth.js`（只有分包用，放在分包里）要运行 `scripts/sync-shared.sh`，再重新部署云函数 `tennis`。
 - 互不依赖的查询放进同一个 `Promise.all`，写操作不并进去；列表算比赛状态时先批量查齐，不要在循环里查库；写入流程不传预取的 cache。
 - 申请用 `claim()` 原子领取；事务里读文档一律用 `readOptionalDoc`（文档不在时真实环境会抛错）。
 

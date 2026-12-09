@@ -4,7 +4,7 @@
 //   2. 手动点亮：云端 court_visits 里本人的打卡（utils/archive.js 的 courts）。
 //   相距不到 G.NEAR_M 米的算同一个球场；名称取最近一次有名称的（地点名称只来自地图选点，云端检测过）。
 // 不修改传进来的共享数据。
-const G = require('../../utils/growth');
+const G = require('./growth');
 const E = require('../../utils/event');
 const RU = require('../../utils/rules');
 

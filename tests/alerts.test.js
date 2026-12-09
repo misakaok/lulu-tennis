@@ -33,6 +33,7 @@ const drawn = (id, o) => Object.assign({
 }, o);
 const su = (drawId, waiting) => (waiting === undefined ? { _id: 's-' + drawId, drawId, _openid: 'me' } : { _id: 's-' + drawId, drawId, _openid: 'me', waiting });
 const tagOf = (A, id) => (A.drawTagOf(id) || {}).text || '';
+const matchTag = (A, id) => A.matchTags()[id] || ''; // 战绩页按 matchTags() 给每张比赛卡贴标签
 
 test('第一次只记底、不提示；之后新发布的报名中活动标「新活动」，点进详情（seeDraw）就消失，「活动」tab 小红点跟着变（不用数字角标）', () => {
   const { A, badges } = fresh();
@@ -127,26 +128,26 @@ test('比赛：别人录了「新」、别人改了「比分有改动」；我�
   const { A, badges } = fresh();
   const m = (id, o) => Object.assign({ _id: id, aIds: ['me'], bIds: ['u2'], sets: [{ a: 6, b: 3 }], winner: 'a', recordedBy: 'u2', createdAt: 1 }, o);
   A.updateMatches([m('old')], 'me');
-  assert.strictEqual(A.matchTagOf('old'), '', '第一次只记底');
+  assert.strictEqual(matchTag(A, 'old'), '', '第一次只记底');
   A.updateMatches([m('old'), m('n1', { createdAt: 2 }), m('mine', { recordedBy: 'me', createdAt: 3 }), m('x', { aIds: ['u3'], createdAt: 4 })], 'me');
-  assert.deepStrictEqual([A.matchTagOf('n1'), A.matchTagOf('mine'), A.matchTagOf('x')], ['新', '', ''], '我录的、和我无关的不提示');
+  assert.deepStrictEqual([matchTag(A, 'n1'), matchTag(A, 'mine'), matchTag(A, 'x')], ['新', '', ''], '我录的、和我无关的不提示');
   assert.strictEqual(badges.dot, true);
   assert.deepStrictEqual(badges.calls[badges.calls.length - 1], ['dot', A.MATCH_TAB]);
   A.viewMatches(true);
   assert.strictEqual(badges.dot, false, '正在看战绩：小红点收起');
   A.seeMatches('me');
   A.viewMatches(false);
-  assert.strictEqual(A.matchTagOf('n1'), '');
+  assert.strictEqual(matchTag(A, 'n1'), '');
   assert.strictEqual(badges.dot, false);
   // 改比分：别人改的提示，我改的不提示
   const edited = m('n1', { createdAt: 2, sets: [{ a: 6, b: 4 }], lastChange: { how: 'edit', by: 'u2' } });
   const mineEdit = m('old', { sets: [{ a: 6, b: 0 }], lastChange: { how: 'edit', by: 'me' } });
   A.updateMatches([mineEdit, edited, m('mine', { recordedBy: 'me', createdAt: 3 })], 'me');
-  assert.deepStrictEqual([A.matchTagOf('n1'), A.matchTagOf('old')], ['比分有改动', '']);
+  assert.deepStrictEqual([matchTag(A, 'n1'), matchTag(A, 'old')], ['比分有改动', '']);
   // 管理员更正（lastChange.by 是管理员）也算别人改的
   A.seeMatches('me');
   A.updateMatches([m('old', { sets: [{ a: 7, b: 5 }], lastChange: { how: 'admin', by: 'admin' } })], 'me');
-  assert.strictEqual(A.matchTagOf('old'), '比分有改动');
+  assert.strictEqual(matchTag(A, 'old'), '比分有改动');
   done();
 });
 
@@ -296,12 +297,12 @@ test('比赛：所在活动删除后又撤回，这些比赛不当成新录的�
   A.updateMatches([daily], 'me'); // 活动删除：e1、e2 不再下发
   assert.ok('e1' in store[A.KEY].matches && 'e2' in store[A.KEY].matches, '看过的记录留着');
   A.updateMatches(ev.concat(daily), 'me'); // 撤回删除
-  assert.deepStrictEqual([A.matchTagOf('e1'), A.matchTagOf('e2')], ['', ''], '撤回后不标「新」');
+  assert.deepStrictEqual([matchTag(A, 'e1'), matchTag(A, 'e2')], ['', ''], '撤回后不标「新」');
   assert.strictEqual(badges.dot, false);
   // 消失期间被别人改了比分：照常提示
   A.updateMatches([daily], 'me');
   A.updateMatches([m('e1', { sets: [{ a: 6, b: 4 }], lastChange: { by: 'u2' } }), ev[1], daily], 'me');
-  assert.strictEqual(A.matchTagOf('e1'), '比分有改动');
+  assert.strictEqual(matchTag(A, 'e1'), '比分有改动');
   // 一批一批消失：最多留最近消失的 MAX_GONE 场
   const g = A.MAX_GONE, many = Array.from({ length: 3 * g }, (_, i) => m('x' + i, { createdAt: 10 + i }));
   const { A: B, store: st2 } = fresh();

@@ -30,11 +30,6 @@ function normCfg(cfg) {
   };
 }
 
-function rulesText(cfg) {
-  const T = tbAt(cfg);
-  return `每盘 ${cfg.setGames} 局 · ${T}:${T} 抢七 · ${cfg.noAd ? '金球' : '占先'}` + (cfg.mtb ? ' · 决胜盘' + mtbLabel(cfg) : '');
-}
-
 // 这一盘是否要填抢七小分：局分 3:3（6 局制 6:6、8 局制 8:8），或者已经填成 4:3 / 7:6 / 9:8
 function needTiebreak(a, b, cfg) {
   const T = tbAt(cfg);
@@ -191,6 +186,6 @@ function initialOf(name) {
 }
 
 module.exports = {
-  outcomeOf, isNormal, TB_TO, MTB_TO, tbAt, maxGames, isMtbSet, normCfg, rulesText,
+  outcomeOf, isNormal, TB_TO, MTB_TO, tbAt, maxGames, isMtbSet, normCfg,
   needTiebreak, checkTb, checkSet, cleanSet, checkMatch, computeRank, colorOf, initialOf,
 };

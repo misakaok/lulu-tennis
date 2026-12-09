@@ -2878,7 +2878,7 @@ test('以前的日常比赛 8 局一盘与决胜盘抢十：管理员更正按�
   assert.strictEqual(E.ruleFor(Object.assign({ _id: dId }, dr), '1-0').mtb, undefined);
 
   // 6. 成长档案收到 setGames: 8 或 mtb: true 直接拒绝「规则不对」
-  const G = require('../utils/growth');
+  const G = require('../pkg-manage/utils/growth');
   assert.strictEqual(G.clean({ date: '2026-11-30', type: 'single', kind: 'formal', setGames: 8, noAd: true, bestOf: 1, sets: [{ a: 8, b: 6 }], tags: [] }, '2026-11-30').msg, '规则不对');
   assert.strictEqual(G.clean({ date: '2026-11-30', type: 'single', kind: 'formal', setGames: 4, noAd: true, bestOf: 3, mtb: true, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 1, b: 0, tbA: 10, tbB: 8 }], tags: [] }, '2026-11-30').msg, '规则不对');
   no(await env.call('alice', 'growthSave', { record: { date: '2026-11-30', type: 'single', kind: 'formal', setGames: 8, noAd: true, bestOf: 1, sets: [{ a: 8, b: 6 }], tags: [] } }), /规则不对/);

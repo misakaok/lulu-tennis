@@ -119,7 +119,7 @@ page {
 
 .empty { text-align: center; color: #70708C; padding: 100rpx 0; font-size: 28rpx; }
 /* 空状态插画：<image class="empty-art" src="/images/art-xxx.png" mode="aspectFit" />
-   art-ball 通用（没有记录、读取失败）、art-net 活动、art-basket 成长档案、排行榜、积分用生涯成就的冠军章牌 badges/champ.png（2026-12-09 换掉 3D 奖杯 art-trophy） */
+   art-ball 通用（没有记录、读取失败）、art-net 活动、成长档案用分包里的 /pkg-manage/images/art-basket.png、排行榜、积分用生涯成就的冠军章牌 badges/champ.png（2026-12-09 换掉 3D 奖杯 art-trophy） */
 .empty-art { display: block; width: 180rpx; height: 180rpx; margin: 0 auto 24rpx; }
 
 /* 记分牌数字：系统自带的窄体数字（iOS 用 DIN Alternate，安卓退回 Roboto Condensed / Roboto，双端观感接近），等宽、收紧字距，滚动时不跳宽。

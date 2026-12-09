@@ -3,9 +3,9 @@
 //   2. 按月赛后/训后高频短板 Top3（自动合并训练打卡短板 + 成长档案私人比赛负向标签）
 //   3. 个人赛季目标进度条（纯数字档位：年度正式比赛场次 / 年度训练时长 / 目标比赛等级）；场次只算正式战绩，不加私人记录
 // 2026-12-04 用户要求改成存云端：训练打卡、赛季目标经云函数按本人 OPENID 读写（utils/archive.js 的 training / saveTraining / saveGoals），
-//   选项和校验在前后端共用的 utils/growth.js。以前存在手机上的（按账号存在本机存储里），打开时传上云端，传完删掉本机的（uploadLocal）。
+//   选项和校验在前后端共用的 pkg-manage/utils/growth.js。以前存在手机上的（按账号存在本机存储里），打开时传上云端，传完删掉本机的（uploadLocal）。
 const R = require('../../utils/rating');
-const G = require('../../utils/growth');
+const G = require('./growth');
 
 const { DRILLS, DURATIONS, RATINGS, WEAK_TAGS, GOAL_MATCH_OPTS, GOAL_HOUR_OPTS, GOAL_LEVEL_OPTS } = G;
 const DRILL_MAP = Object.create(null);

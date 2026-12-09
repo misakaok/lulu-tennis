@@ -68,7 +68,6 @@ Component({
         const rq = st.request || {};
         const show = !st.finished || !!(st.mySide || st.isOwner || st.canAdminFix || st.canAdminRevoke || st.canConfirm || st.canRequestChange
           || this.data.revocable || rq.mine || rq.canRespond || rq.canRule || rq.canCancel);
-        if (this.triggerEvent) this.triggerEvent('state', { show, locked: !!st.confirmed });
         this.setData({ show,
           st: Object.assign(st, {
             sideA: sideText(sides.a), // 没确认的一方写「未锁定」：比分录了就生效，确认只用来锁定，写「待确认」像是还没生效（2026-12-08）
@@ -118,7 +117,7 @@ Component({
       const note = accept ? '' : await pick.reason('decline', '拒绝修改的原因');
       if (note === null) return;
       const r = await this.act('respondScoreChange', { requestId: this.data.st.request.id, accept, note }, accept ? '已同意，新比分生效' : '已拒绝，保留原比分');
-      if (r) { this.load(); this.triggerEvent('changed'); }
+      if (r) this.load();
     },
     async rule(e) {
       const accept = e.currentTarget.dataset.v === '1';
@@ -133,7 +132,7 @@ Component({
         if (!ok) return;
         r = await this.act('ruleScoreChange', Object.assign(data, { confirmImpact: true }), '已裁定，后续比赛已重新安排');
       }
-      if (r) { this.load(); this.triggerEvent('changed'); }
+      if (r) this.load();
     },
     async cancelRequest() {
       const r = await this.act('cancelScoreChange', { requestId: this.data.st.request.id }, '已撤回');

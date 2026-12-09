@@ -674,7 +674,7 @@ test('球拍列表卡片右边一栏：这条线（从最近一次穿线算起�
   assert.ok(/class="rk-pl"/.test(xml) && /wx:if="\{\{item\.pl\.pct >= 0\}\}" class="rk-pl-bar"/.test(xml));
 });
 
-test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }，只认同一账号；内容没变不重复写；读的期间有过作废不写；清除全部时删掉；退出成员身份时清掉', async () => {
+test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }，只认同一账号；内容没变不重复写；读的期间有过作废不写；退出成员身份时清掉', async () => {
   const k = rackKit({ store: { my_openid: 'alice' } });
   k.state.reply = { rackets: [R1], logs: [] };
   assert.strictEqual(k.API.cachedList(), null, '没读过：没有可先显示的');
@@ -702,10 +702,6 @@ test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }
   k2.state.reply = { rackets: [R1], logs: [] };
   await k2.API.load();
   assert.ok(!(k2.API.KEY in k2.store));
-  // 清除全部：本机那份马上删
-  await k.API.clear();
-  assert.ok(!(k.API.KEY in k.store));
-  assert.strictEqual(k.API.cachedList(), null);
   // 退出成员身份（clearProtected）会清掉：不在保留名单里
   const member = require('fs').readFileSync(require('path').join(__dirname, '../utils/member.js'), 'utf8');
   assert.ok(!new RegExp(k.API.KEY).test(member.match(/const KEEP = \{[^}]*\}/)[0]));

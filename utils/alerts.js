@@ -275,7 +275,6 @@ function reset() {
 const drawTagOf = (id) => (last.draws[id] ? TAGS[last.draws[id]] : null);
 // 「我的下一场」这一场有没有变：活动级的变了，或者正好是这一场的单场安排变了
 const nextMoved = (drawId, key) => { const m = last.draws[drawId] === 'moved' && last.moved[drawId]; return !!m && (m.info || m.keys.indexOf(key) >= 0); };
-const matchTagOf = (id) => MATCH_TAGS[last.matches[id]] || '';
 const matchTags = () => { const out = {}; Object.keys(last.matches).forEach((id) => { out[id] = MATCH_TAGS[last.matches[id]]; }); return out; }; // { 比赛ID: '新' | '比分有改动' }
 const version = () => last.ver;
 const uid = () => last.uid; // 现在这份结果是哪个账号的（reset 后为空）
@@ -284,5 +283,5 @@ const isAppHidden = () => appHidden;
 module.exports = {
   KEY, ACT_TAB, MATCH_TAB, MAX_MATCHES, TAGS, ORDER, MATCH_TAGS,
   drawSig, drawTag, updateDraws, updateMatches, seeDraw, seeMatches, viewMatches, refresh, reset, applyBadges,
-  drawTagOf, nextMoved, matchTagOf, matchTags, version, uid, isAppHidden, MAX_GONE,
+  drawTagOf, nextMoved, matchTags, version, uid, isAppHidden, MAX_GONE,
 };

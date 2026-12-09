@@ -1,8 +1,9 @@
 // 成长档案 · 私人比赛记录（只有本人可见）：字段校验和统计，小程序端和云函数共用（scripts/sync-shared.sh）。
+//   只有 pkg-manage 分包用，放在分包里不占主包；引用的主包共享文件（rules、event）同步进云函数时路径改成同目录。
 //   私人记录和正式战绩（utils/official.js）是两回事：不进排行、等级分、球员主页，也不和正式战绩相加。
 //   比分用 utils/rules.js 的 checkMatch 校验，胜负由比分算出，不能单独填。
 //   「备注」只能从 NOTE_TAGS 里选（个人主体不放自由文字），没有对手、地点之类的文字字段。
-const R = require('./rules');
+const R = require('../../utils/rules');
 
 const TYPES = { single: '单打', double: '双打' };
 const KINDS = { practice: '练习赛', formal: '正式比赛' };
@@ -248,7 +249,7 @@ function distM(a, b) {
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 function cleanCourt(input, today) {
-  const E = require('./event');
+  const E = require('../../utils/event');
   const v = input || {};
   if (!validDate(v.date) || v.date < MIN_DATE || v.date > today) return { ok: false, msg: '日期不对' };
   const location = E.locationOf(v.location);

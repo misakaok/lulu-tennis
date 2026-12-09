@@ -50,11 +50,9 @@ test('比分状态：没确认的一方写「未锁定」，不写「待确认�
 });
 test('比分状态只给和这场有关的人看：旁观的成员不显示卡片（2026-12-02）；「双方数据」里也不写「已计入战绩」（2026-12-05）', () => {
   const { c } = component(async () => ({}));
-  const seen = [];
-  c.triggerEvent = (n, d) => seen.push([n, d.show, d.locked]);
-  const show = (st, revocable) => { c.data.revocable = !!revocable; c.update({ matchId: 'm' + seen.length, preset: Object.assign({ matchId: 'm' + seen.length, finished: true }, st) }); return c.data.show; };
+  let n = 0;
+  const show = (st, revocable) => { c.data.revocable = !!revocable; n++; c.update({ matchId: 'm' + n, preset: Object.assign({ matchId: 'm' + n, finished: true }, st) }); return c.data.show; };
   assert.strictEqual(show({ mySide: '', confirmed: true }), false, '旁观');
-  assert.deepStrictEqual(seen[0], ['state', false, true]);
   assert.strictEqual(show({ mySide: 'a' }), true, '参加者');
   assert.strictEqual(show({ canAdminFix: true, canAdminRevoke: true }), true, '管理员');
   assert.strictEqual(show({ isOwner: true }), true, '活动发起人');

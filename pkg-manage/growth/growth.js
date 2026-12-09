@@ -5,7 +5,7 @@
 //   私人记录、训练打卡、赛季目标都只经云函数按本人 OPENID 读写（utils/archive.js），这里没有任何查看别人档案的入口。
 //   训练打卡和赛季目标 2026-12-04 从本机改成存云端，手机上的旧记录打开时先传上去（TR.uploadLocal）。
 const A = require('../../utils/archive');
-const G = require('../../utils/growth');
+const G = require('../utils/growth');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
 const R = require('../../utils/rating');
@@ -328,7 +328,7 @@ Page({
       success: (r) => {
         if (!r.confirm) return;
         this.setData({ clearing: true });
-        A.clear().then((n) => {
+        A.clear().then(() => {
           // 云端一起删了比赛记录、球场打卡、训练打卡和赛季目标；手机上万一还有没传上去的旧记录也删掉（云端没删成就都不动）
           TR.dropLocal(this.myId || (db.cachedOpenid && db.cachedOpenid()) || '');
           this.td = null; this.tilesKey = '';

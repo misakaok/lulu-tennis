@@ -372,12 +372,12 @@ Page({
   },
 
   /* ---------- 发起人：赛前弃权 / 中途退赛（不伪造局分，必须选原因） ---------- */
-  pickSide(title) {
+  pickSide() {
     return new Promise((resolve) => wx.showActionSheet({ itemList: [`${this.data.aLabel}`, `${this.data.bLabel}`], success: (r) => resolve(r.tapIndex === 0 ? 'a' : 'b'), fail: () => resolve(null) }));
   },
   async walkover() {
     if (this.data.busy || this.leaving) return;
-    const side = await this.pickSide('谁弃权？');
+    const side = await this.pickSide(); // 谁弃权
     if (!side) return;
     const reason = await pick.reason('withdraw', '弃权原因');
     if (!reason) return;
@@ -389,7 +389,7 @@ Page({
     finally { this.setData({ busy: false }); }
   },
   async retireStart() {
-    const side = await this.pickSide('谁中途退赛？');
+    const side = await this.pickSide(); // 谁中途退赛
     if (!side) return;
     this.setData({ retire: { side, name: side === 'a' ? this.data.aLabel : this.data.bLabel, sets: [{ a: '', b: '' }], reason: '' } });
   },

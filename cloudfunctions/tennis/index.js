@@ -2381,7 +2381,7 @@ async function attachSignBrief(rows) {
     d.signBrief = { used: st.used, cap: st.cap, waiting: st.waiting, people };
   });
 }
-async function dataGateway({ op, coll, where, orders, skip, limit, id, data }, uid) {
+async function dataGateway({ op, coll, where, orders, skip, limit, id }) {
   if (!GW_READ[coll]) deny('没有权限查看这些内容');
   const col = db.collection(coll);
   const visible = coll === 'draws' ? E.publicDraw : coll === 'matches' ? publicMatch : coll === 'players' ? publicPlayer : (d) => d;

@@ -4,7 +4,7 @@
 //   比赛状态：正常完赛（按比分判断）/ 未打完 / 我方退赛 / 对方退赛（保存打到哪儿的实际比分），校验和胜负都在 G.scoreOf。
 //   保存、删除都经云函数，云端按本人 OPENID 校验记录归属（utils/archive.js）。
 const A = require('../../utils/archive');
-const G = require('../../utils/growth');
+const G = require('../utils/growth');
 const R = require('../../utils/rules');
 const nav = require('../../utils/nav');
 

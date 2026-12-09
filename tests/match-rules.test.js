@@ -90,7 +90,6 @@ test('rules：8 局制 8:6、9:7、9:8(抢七) 有效；8:7、10:8、9:6 无效�
   assert.deepStrictEqual([R.tbAt(g8Gold), R.maxGames(g8Gold)], [8, 9]);
   assert.strictEqual(R.normCfg({ setGames: 8, noAd: false }).setGames, 8);
   assert.strictEqual(R.normCfg({ setGames: 5 }).setGames, 4);
-  assert.strictEqual(R.rulesText(g8Gold), '每盘 8 局 · 8:8 抢七 · 金球');
 
   assert.strictEqual(R.checkMatch([{ a: 8, b: 6 }], 1, g8Gold).ok, true);
   assert.strictEqual(R.checkMatch([{ a: 9, b: 7 }], 1, g8Gold).ok, true);
@@ -112,7 +111,6 @@ test('rules：8 局制 8:6、9:7、9:8(抢七) 有效；8:7、10:8、9:6 无效�
 test('rules：决胜盘抢十（noAd 金球 / 占先）；开了 mtb 第三盘不能填普通局分；2:0 不能有第三盘；旧比分照旧', () => {
   const mGold = { setGames: 4, noAd: true, mtb: true };
   const mAd = { setGames: 6, noAd: false, mtb: true };
-  assert.strictEqual(R.rulesText(mGold), '每盘 4 局 · 3:3 抢七 · 金球 · 决胜盘抢十');
   assert.strictEqual(R.normCfg(mGold).mtb, true);
   assert.strictEqual(R.normCfg({ setGames: 4, noAd: true }).mtb, false);
 
@@ -387,7 +385,6 @@ test('rules：决胜盘抢七（mtbTo: 7）金球 7:6 结束、占先要领先 2
   assert.ok(R.checkMatch(two.concat({ a: 0, b: 0, tbA: 9, tbB: 7 }), 3, adv).ok);
   assert.match(R.checkMatch(two.concat({ a: 4, b: 2 }), 3, gold).msg, /决胜盘为抢七，请填写抢七小分/);
   assert.match(R.checkMatch(two.concat({ a: 0, b: 0, tbA: 7, tbB: 6 }), 3, { setGames: 4, noAd: true, mtb: true }).msg, /抢十/, '不带 mtbTo 仍是抢十');
-  assert.strictEqual(R.rulesText(adv), '每盘 4 局 · 3:3 抢七 · 占先 · 决胜盘抢七');
   assert.deepStrictEqual(R.normCfg(gold), { setGames: 4, noAd: true, mtb: true });
   assert.deepStrictEqual(E.normRule({ setGames: 4, noAd: true, bestOf: 3, mtb: true, mtbTo: 7 }), { setGames: 4, noAd: true, bestOf: 3 });
 });

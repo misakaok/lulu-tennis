@@ -761,7 +761,7 @@ test('我的积分：没开公开展示也能看到自己的总分和明细；�
   // 「我的」页卡片
   let cur = l0;
   const { deps, wx, nav } = minePages(env, 'alice', () => cur);
-  const me = loadPage('pages/me/me.js', Object.assign({ '../../utils/growth': require('../utils/growth') }, deps), wx);
+  const me = loadPage('pages/me/me.js', deps, wx);
   await me.loadCup();
   assert.deepStrictEqual(plain(me.data.cup), { year: 2026, any: true, single: '15', double: '5', encounter: '', last: { date: '11-22', kind: '周赛 · 3.5 组', format: '单打', tier: '冠军', total: '15', which: 'single', year: 2026 } });
   me.openCup();
