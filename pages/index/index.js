@@ -102,7 +102,6 @@ function toView(m, deltas, gOf, tagsOf) {
   return {
     _id: m._id,
     drawId: m.drawId || '',
-    pending: m.status === 'pending',
     tags: (tagsOf && tagsOf[m._id]) || [],
     eventText: m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '',
     typeText: m.type === 'double' ? '双打' : '单打',

@@ -200,13 +200,23 @@ async function confirmState(m, ids, cache) {
     const by = m.lastChange && m.lastChange.how === 'admin' ? 'admin' : 'ruling'; // 管理员更正的活动比分也记在这里
     sides.a = sides.a || { by, uid: m.ruledBy || '' }; sides.b = sides.b || { by, uid: m.ruledBy || '' };
   }
+  // 发起人 / 管理员录的活动比分（录入人不是这场的球员）：录完就算双方确认、直接锁定（2026-12-09 用户要求）。
+  //   只认云函数写的活动记录（没有 _openid 时 recordedBy 才可信）；发起人按活动的 _openid 认，管理员按 ADMIN_OPENIDS。
+  //   球员自己录的照旧：录入方算确认，等对方确认才锁定。organizer 标出「是因为发起人 / 管理员录入才锁定的」：
+  //   这种锁只挡球员，活动发起人自己还能直接改（recordEventMatch）
+  let organizer = '';
+  if (!recorderSide && recorder && m.drawId && !m._openid && !sides.a && !sides.b) {
+    const dr = await cget(cache, 'draws', m.drawId);
+    organizer = dr && dr._openid === recorder ? 'owner' : isAdmin(recorder) ? 'adminEntry' : '';
+    if (organizer) { sides.a = { by: organizer, uid: recorder }; sides.b = { by: organizer, uid: recorder }; }
+  }
   // 管理员更正过的日常比分：双方都算确认。只认 verified 里云函数写的 adminSig（比赛记录里的 lastChange 只用来决定要不要查）
   if (!m.drawId && m.lastChange && m.lastChange.how === 'admin') {
     const v = await cget(cache, 'verified', m._id);
     if (v && v.adminSig === sig) { sides.a = sides.a || { by: 'admin', uid: '' }; sides.b = sides.b || { by: 'admin', uid: '' }; }
   }
   valid.forEach((c) => { if (!sides[c.side]) sides[c.side] = { by: 'confirm', uid: c.openid }; });
-  return { sig, recorderSide, sides, confirmed: !!(sides.a && sides.b) };
+  return { sig, recorderSide, sides, organizer, confirmed: !!(sides.a && sides.b) };
 }
 
 // 加载一场比赛并做所有通用校验；返回调用者在这场里的身份
@@ -268,7 +278,8 @@ async function matchState({ matchId, detail }, uid, cache) {
     if (detail === true && !m.drawId) base.status = 'official'; // 返回本次补齐快照后的状态
   }
   const names = cache.names = cache.names || {};
-  const textOf = async (s) => (!s ? '' : s.by === 'recorder' ? '录入' : s.by === 'ruling' ? '发起人裁定' : s.by === 'admin' ? '管理员更正' : nameOf(s.uid, '已确认', names));
+  const ROLE = { recorder: '录入', ruling: '发起人裁定', admin: '管理员更正', owner: '发起人录入', adminEntry: '管理员录入' };
+  const textOf = async (s) => (!s ? '' : ROLE[s.by] || nameOf(s.uid, '已确认', names));
   const [ta, tb] = await Promise.all([textOf(st.sides.a), textOf(st.sides.b)]); // 两方的名字一起查
   const sideText = { a: ta, b: tb };
   const out = Object.assign(base, {
@@ -383,7 +394,9 @@ async function revokeMatch({ matchId, reason, confirmImpact }, uid) {
   // 管理员撤销时，待处理的改分申请一并失效（原子领取，避免和对方同时处理）
   const closeReq = async () => { if (open) await finish(pend._id, { status: 'stale', handledBy: uid, handleNote: '管理员已撤销这场比赛' }); };
   const normal = (m.outcome || 'normal') === 'normal' && !m.walkover;
-  const confirmed = !finishedReason(m) && (await confirmState(m, ids)).confirmed;
+  // 发起人 / 管理员录入才锁定的比分，发起人撤销时和没锁定一样（这种锁只挡球员，见 confirmState）
+  const cs = finishedReason(m) ? null : await confirmState(m, ids);
+  const confirmed = !!cs && cs.confirmed && !(owner && cs.organizer);
 
   if (daily) {
     if (open && !(await claim(pend._id, uid))) deny('这场的改分申请正在处理中，请稍后再试');
@@ -1539,7 +1552,11 @@ async function recordEventMatch({ drawId, key, date, sets, confirmImpact, reason
   const cur = f.recordId ? await getDoc('matches', f.recordId) : null;
   if (cur) {
     if ((cur.outcome || 'normal') !== 'normal' && !owner) deny('这场已由发起人按弃权 / 退赛处理，如有异议请联系发起人');
-    if ((cur.outcome || 'normal') === 'normal' && (await confirmState(cur, await sidesOf(cur, {}))).confirmed) deny('比分已经双方确认，如需修改请在比赛详情里「申请修改比分」');
+    if ((cur.outcome || 'normal') === 'normal') {
+      const cs = await confirmState(cur, await sidesOf(cur, {}));
+      // 发起人 / 管理员录入才锁定的：发起人自己照样能直接改；球员确认、裁定、更正锁定的谁都不能直接改
+      if (cs.confirmed && !(owner && cs.organizer)) deny(owner ? '比分已经锁定，如需修改请在比赛详情里撤销赛果后重新录分，或找管理员更正' : '比分已经锁定，如需修改请在比赛详情里「申请修改比分」');
+    }
     const pend = await getDoc('requests', 'sc_' + cur._id);
     if (pend && (pend.status === 'pending' || pend.status === 'processing')) deny('这场有待处理的改分申请，处理完之前不能改比分');
   }

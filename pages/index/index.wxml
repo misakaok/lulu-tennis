@@ -83,7 +83,6 @@
         <text class="mc-type">{{item.typeText}}</text>
         <text wx:if="{{item.eventText}}" class="mc-ev">{{item.eventText}}</text>
         <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mc-tag">{{t.t}}</text>
-        <text wx:if="{{item.pending}}" class="ui-tag warn mc-pend">待确认</text>
         <text wx:if="{{item.alert}}" class="ui-tag {{item.alert === '新' ? 'solid' : 'warn'}} mc-tag">{{item.alert}}</text>
       </view>
       <view class="mc-body">

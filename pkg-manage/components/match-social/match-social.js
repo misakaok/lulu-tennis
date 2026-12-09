@@ -4,12 +4,45 @@
 const cloud = require('../../../utils/cloud');
 const pick = require('../../../utils/pick');
 
+// 确认前的弹窗正文（2026-12-09）：确认后比分锁定、再改要对方同意，点之前再让本人看一眼这场比分。
+//   board 是比赛详情页记分牌的数据（boardOf：a / b 名字、sets、winner）；胜方写在前面，比分也按胜方在前；
+//   抢七写成 7-6(5)（括号里是输掉抢七那方的分），决胜盘抢十写成 10-7。没有记分牌数据（录分页里）只写锁定说明。
+//   锁定说明看对方：对方已经算确认（录入方、已确认、裁定）时这一下就锁定；发起人 / 管理员录的分两方都没算确认，要两方各确认一次才锁定
+const LOCK_NOTE = '确认后比分锁定，再改需要对方同意';
+const WAIT_NOTE = '对方也确认后，比分才锁定';
+// 比分状态卡里每一方的字：球员自己录的写「录入方」，发起人 / 管理员录的、裁定的、更正的照写（两方一样），确认过的写「名字 已确认」
+const ROLES = ['发起人录入', '管理员录入', '发起人裁定', '管理员更正'];
+const sideText = (v) => (!v ? '未锁定' : v === '录入' ? '录入方' : ROLES.indexOf(v) >= 0 ? v : v + ' 已确认');
+
+// 本人这一确认会不会马上锁定：对方那一方已经算确认了才会
+function locksNow(st) {
+  if (!st || (st.mySide !== 'a' && st.mySide !== 'b')) return true;
+  return !!(st.sides && st.sides[st.mySide === 'a' ? 'b' : 'a']);
+}
+function confirmText(board, locks) {
+  const note = locks === false ? WAIT_NOTE : LOCK_NOTE;
+  const b = board || {};
+  const names = (side) => (b[side] || []).map((p) => p && p.name).filter(Boolean).join(' / ');
+  const sets = Array.isArray(b.sets) ? b.sets : [];
+  if (!names('a') || !names('b') || !sets.length || (b.winner !== 'a' && b.winner !== 'b')) return note;
+  const w = b.winner, l = w === 'a' ? 'b' : 'a';
+  const has = (v) => v !== '' && v !== undefined && v !== null;
+  const one = (s) => {
+    const tw = w === 'a' ? s.tbA : s.tbB, tl = w === 'a' ? s.tbB : s.tbA;
+    if (s.mtb) return `${tw}-${tl}`;
+    const gw = w === 'a' ? s.a : s.b, gl = w === 'a' ? s.b : s.a;
+    return `${gw}-${gl}` + (has(tw) && has(tl) ? `(${Math.min(Number(tw), Number(tl))})` : '');
+  };
+  return `${names(w)} 胜 ${names(l)}\n${sets.map(one).join('　')}\n${note}`;
+}
+
 Component({
   options: { addGlobalClass: true },
   properties: {
     matchId: { type: String, value: '' },
     preset: { type: Object, value: null }, // 页面已经取到的 matchState 结果：第一次直接用，不再调云函数
     revocable: { type: Boolean, value: false }, // 前端提示用：活动比赛的录入人（云函数会再校验）
+    board: { type: Object, value: null }, // 比赛详情页的记分牌数据：确认弹窗里写比分用（不传只写锁定说明）
   },
   // 多字段监听器在同批属性更新后执行，不依赖 Promise 微任务的调度时机。
   observers: { 'matchId, preset'() { this.load(true); } },
@@ -38,8 +71,8 @@ Component({
         if (this.triggerEvent) this.triggerEvent('state', { show, locked: !!st.confirmed });
         this.setData({ show,
           st: Object.assign(st, {
-            sideA: sides.a ? (sides.a === '录入' ? '录入方' : sides.a + ' 已确认') : '未锁定', // 没确认的一方写「未锁定」：比分录了就生效，确认只用来锁定，写「待确认」像是还没生效（2026-12-08）
-            sideB: sides.b ? (sides.b === '录入' ? '录入方' : sides.b + ' 已确认') : '未锁定',
+            sideA: sideText(sides.a), // 没确认的一方写「未锁定」：比分录了就生效，确认只用来锁定，写「待确认」像是还没生效（2026-12-08）
+            sideB: sideText(sides.b),
           }),
           err: '', loading: false,
         });
@@ -47,6 +80,13 @@ Component({
     },
     async confirm() {
       if (this.data.busy) return;
+      // 确认后就锁定了：先弹窗再看一眼比分，点「确认无误」才提交（2026-12-09 用户要求）
+      const go = await new Promise((done) => wx.showModal({
+        title: '确认这场比分？', content: confirmText(this.data.board, locksNow(this.data.st)),
+        cancelText: '再看看', confirmText: '确认无误', confirmColor: '#6E6EA3',
+        success: (x) => done(!!x.confirm), fail: () => done(false),
+      }));
+      if (!go || this.data.busy) return;
       this.setData({ busy: true });
       try {
         await cloud.call('confirmResult', { matchId: this.data.matchId });

@@ -82,7 +82,7 @@
 
     <!-- 「比分状态」等云端读完再出来（preset 是云端 matchState 的结果），免得组件自己再调一次 matchState；
          出来时直接显示、不淡入（2026-12-06 安卓上淡入会卡一下）；读的期间不放占位文字（2026-11-25 用户要求） -->
-    <view wx:if="{{ready || preset}}"><match-social match-id="{{m._id}}" preset="{{preset}}" revocable="{{revocable}}" bind:revoked="onRevoked" /></view>
+    <view wx:if="{{ready || preset}}"><match-social match-id="{{m._id}}" preset="{{preset}}" board="{{m}}" revocable="{{revocable}}" bind:revoked="onRevoked" /></view>
 
     <view wx:if="{{changes.length}}" class="card">
       <view class="card-title">比分修改记录<text class="sub">{{changes.length}} 次</text></view>

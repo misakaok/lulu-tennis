@@ -6,7 +6,7 @@
   content: ''; position: absolute; left: 50%; top: 166rpx; width: 196rpx; height: 60rpx; margin-left: -98rpx; z-index: -1; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(55, 55, 105, 0.32), rgba(55, 55, 105, 0.22) 50%, rgba(55, 55, 105, 0.07) 80%, rgba(55, 55, 105, 0));
 }
-.g-title { margin-top: 16rpx; font-size: 40rpx; font-weight: 700; }
+.g-title { margin-top: 16rpx; min-height: 56rpx; font-size: 40rpx; font-weight: 700; } /* 读取身份时标题先空着（不写「正在确认身份…」），占住一行，读完不跳 */
 .g-desc { margin-top: 12rpx; font-size: 26rpx; opacity: 0.95; line-height: 1.6; }
 .g-in { height: 88rpx; background: #F6F6FB; border-radius: 20rpx; padding: 0 22rpx; font-size: 28rpx; }
 .g-id { text-align: center; font-size: 24rpx; color: #70708C; margin-top: 36rpx; } /* 辅助信息用说明灰，不用紫色（紫色像链接，抢主按钮的注意力） */

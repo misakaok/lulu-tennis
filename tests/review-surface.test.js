@@ -244,7 +244,7 @@ T.push({ name: '读取期间不放「正在读取 / 读取中 / 加载中」之�
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxml') ? [path.join(d, e.name)] : []));
   PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d))).forEach((f) => {
     const xml = fs.readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
-    assert.ok(!/正在读取|读取中…|加载中…/.test(xml), path.relative(root, f) + ' 里还有读取中的占位文字');
+    assert.ok(!/正在读取|读取中…|加载中…|正在确认身份/.test(xml), path.relative(root, f) + ' 里还有读取中的占位文字');
   });
 } });
 

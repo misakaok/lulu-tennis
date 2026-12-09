@@ -298,6 +298,47 @@ test('撤销：已确认的活动比分只有发起人能撤销，必须填原�
   assert.ok(Object.values(env.coll('requests')).some((x) => x.type === 'revoke' && x.reason === '录错了场次'));
 });
 
+test('发起人 / 管理员录的分（不是这场的球员）录完直接锁定：两方显示「发起人录入 / 管理员录入」，球员不能再确认或直接改，只能申请修改；发起人自己还能直接改；球员录的照旧等对方确认（2026-12-09）', async () => {
+  const env = setup();
+  const old = process.env.ADMIN_OPENIDS;
+  process.env.ADMIN_OPENIDS = 'admin';
+  try {
+    env.put('members', { _id: 'admin', status: 'active' });
+    const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+    env.put('draws', { _id: 'd6', _openid: 'owner', title: '周末赛', status: 'drawn', type: 'single', mode: 'bracket', size: 4, entrants: ents, lines: D.makeBracket(ents, [], 4) });
+    ents.forEach((n) => env.put('signups', { _id: 's6_' + n, _openid: n.toLowerCase(), drawId: 'd6', name: n }));
+    const E = require('../utils/event');
+    const sch = () => E.scheduleOf(Object.assign({}, env.coll('draws').d6), Object.values(env.coll('matches')).filter((x) => x.drawId === 'd6'));
+    const [s1, s2] = sch().filter((x) => x.ready);
+    const uidOf = (n) => n.toLowerCase();
+    // 发起人录第一场半决赛
+    const id1 = ok(await env.call('owner', 'recordEventMatch', { drawId: 'd6', key: s1.key, sets: [{ a: 4, b: 1 }] })).matchId;
+    const pa = uidOf(s1.aMembers[0]), pb = uidOf(s1.bMembers[0]);
+    const st1 = ok(await env.call(pb, 'matchState', { matchId: id1 }));
+    assert.ok(st1.confirmed && !st1.canConfirm && st1.canRequestChange, '直接锁定：没有确认按钮，可以申请修改');
+    assert.deepStrictEqual([st1.sides.a, st1.sides.b], ['发起人录入', '发起人录入']);
+    no(await env.call(pb, 'confirmResult', { matchId: id1 }));
+    no(await env.call(pa, 'recordEventMatch', { drawId: 'd6', key: s1.key, sets: [{ a: 4, b: 2 }] }), /申请修改比分/);
+    // 发起人自己录的、只因为是发起人录入才锁定：发起人还能直接改，改完照样锁定
+    const id1b = ok(await env.call('owner', 'recordEventMatch', { drawId: 'd6', key: s1.key, sets: [{ a: 4, b: 2 }] })).matchId;
+    assert.ok(ok(await env.call(pa, 'matchState', { matchId: id1b })).confirmed);
+    ok(await env.call(pa, 'requestScoreChange', { matchId: id1b, sets: [{ a: 4, b: 3, tbA: 7, tbB: 5 }], reason: E.REASONS.score[0] }));
+    // 管理员（不是发起人、也不在这场）代录第二场半决赛：一样直接锁定
+    const id2 = ok(await env.call('admin', 'recordEventMatch', { drawId: 'd6', key: s2.key, sets: [{ a: 1, b: 4 }] })).matchId;
+    const st2 = ok(await env.call(uidOf(s2.aMembers[0]), 'matchState', { matchId: id2 }));
+    assert.ok(st2.confirmed && !st2.canConfirm);
+    assert.deepStrictEqual([st2.sides.a, st2.sides.b], ['管理员录入', '管理员录入']);
+    // 球员自己录的最后一轮：照旧录入方算确认，等对方确认才锁定
+    const fin = sch().find((x) => x.ready && !x.done);
+    const fa = uidOf(fin.aMembers[0]), fb = uidOf(fin.bMembers[0]);
+    const id3 = ok(await env.call(fa, 'recordEventMatch', { drawId: 'd6', key: fin.key, sets: [{ a: 4, b: 0 }] })).matchId;
+    const st3 = ok(await env.call(fb, 'matchState', { matchId: id3 }));
+    assert.ok(!st3.confirmed && st3.canConfirm);
+    assert.deepStrictEqual([st3.sides.a, st3.sides.b], ['录入', '']);
+    assert.ok(ok(await env.call(fb, 'confirmResult', { matchId: id3 })).confirmed);
+  } finally { process.env.ADMIN_OPENIDS = old; }
+});
+
 test('管理员更正比分：日常和活动比赛都能改，不用填原因，直接生效并留档；非管理员拒绝', async () => {
   const env = setup();
   const old = process.env.ADMIN_OPENIDS;
