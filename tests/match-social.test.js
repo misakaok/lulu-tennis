@@ -36,9 +36,9 @@ test('比分状态：没确认的一方写「未锁定」，不写「待确认�
   const { c } = component(async () => ({}));
   const side = (sides) => { c.update({ matchId: 'x', preset: { matchId: 'x', finished: true, mySide: 'a', sides } }); return [c.data.st.sideA, c.data.st.sideB]; };
   assert.deepStrictEqual(side({ a: '录入' }), ['录入方', '未锁定']);
-  assert.deepStrictEqual(side({ b: '李子' }), ['未锁定', '李子 已确认']);
+  assert.deepStrictEqual(side({ b: '李子' }), ['未锁定', '李子'], '确认过的只写名字，不加「已确认」');
   assert.deepStrictEqual(side({}), ['未锁定', '未锁定']);
-  // 发起人 / 管理员录入、裁定、更正：两方照写，不加「已确认」（2026-12-09）
+  // 发起人 / 管理员录入、裁定、更正：两方照写（2026-12-09）
   assert.deepStrictEqual(side({ a: '发起人录入', b: '发起人录入' }), ['发起人录入', '发起人录入']);
   assert.deepStrictEqual(side({ a: '录入', b: '发起人裁定' }), ['录入方', '发起人裁定']);
   assert.deepStrictEqual(side({ a: '管理员录入', b: '管理员更正' }), ['管理员录入', '管理员更正']);
