@@ -22,3 +22,16 @@
 
 /* 页面底部：最后一张卡片自带 24rpx 下边距，再加 4rpx，和左右边距（28rpx）一致 */
 .page.me-page { padding-bottom: 4rpx; }
+
+/* 新人起步卡（2026-12-10）：还没打过正式比赛才显示，打完第一场收起；颜色、字号都从 app.wxss 色板取 */
+.me-new-h { display: flex; align-items: center; justify-content: space-between; }
+.me-new-t { flex: 1; min-width: 0; margin-right: 16rpx; font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
+.me-new-p { display: flex; align-items: center; margin-top: 24rpx; }
+.me-new-l { flex: none; font-size: 24rpx; color: #5C5C76; }
+.me-new-bars { flex: 1; display: flex; margin: 0 20rpx; }
+.me-new-bar { flex: 1; height: 14rpx; border-radius: 7rpx; background: #E9E9F4; }
+.me-new-bar + .me-new-bar { margin-left: 8rpx; }
+.me-new-n { flex: none; font-size: 30rpx; font-weight: 800; color: #4F4F7D; }
+.me-new-s { margin-top: 12rpx; font-size: 24rpx; line-height: 1.5; color: #70708C; }
+.me-new-tags { display: flex; flex-wrap: wrap; margin-top: 20rpx; }
+.me-new-tag { margin: 0 12rpx 4rpx 0; }

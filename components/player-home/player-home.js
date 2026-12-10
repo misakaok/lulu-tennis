@@ -109,8 +109,10 @@ Component({
       // 「我的」页：球风与年度数据的入口在页面的入口列表里（pages/me），把摘要交给页面；点了还是调这里的 openReport。
       //   等这一轮更新完再交：第一次画是在组件 attached 里、页面还在初次渲染，这时让页面 setData 会报
       //   「recursive update detected」（2026-12-04 真机调试日志）
+      //   fresh：比赛数据真的读到了、本人还没打过正式比赛（和球员卡不画数据框同一个口径），「我的」页据此显示新人起步卡
       if (this.data.mine && this.triggerEvent) {
-        const fire = () => this.triggerEvent('summary', { report });
+        const fresh = !!known && !(v.stats && v.stats.matches !== '暂无');
+        const fire = () => this.triggerEvent('summary', { report, fresh });
         if (typeof wx !== 'undefined' && wx.nextTick) wx.nextTick(fire); else setTimeout(fire, 0);
       }
     },

@@ -91,10 +91,11 @@ Page({
   // 球员主页组件算好的「球风与年度数据」摘要（组件在「我的」页不再自己画这个入口）
   onHomeSummary(e) {
     const d = e.detail || {};
-    const home = { report: d.report || null };
+    const home = { report: d.report || null, fresh: !!d.fresh };
     if (JSON.stringify(home) !== JSON.stringify(this.data.home)) this.setData({ home });
   },
   // 跳转还是用组件里的
   openReport() { const c = this.selectComponent('#home'); if (c) c.openReport(); },
   openGrowth() { wx.navigateTo({ url: '/pkg-manage/growth/growth' }); },
+  openEvents() { wx.switchTab({ url: '/pages/draw/draw' }); }, // 新人起步卡「去看活动」
 });

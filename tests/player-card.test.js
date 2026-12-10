@@ -188,6 +188,23 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
   assert.ok(/<player-home id="home" uid="\{\{uid\}\}" \/>/.test(read('pages/player/player.wxml')));
 });
 
+test('「我的」新人起步卡：比赛数据读到了、还没打过正式比赛才显示，打完第一场就收起', () => {
+  // 口径和球员卡不画数据框一致：stats.matches 是「暂无」
+  assert.strictEqual(PV.playerView(profiles, players, ms, 'eve').stats.matches, '暂无');
+  assert.notStrictEqual(PV.playerView(profiles, players, ms, 'dan').stats.matches, '暂无');
+  const js = read('components/player-home/player-home.js');
+  assert.ok(/const fresh = !!known && !\(v\.stats && v\.stats\.matches !== '暂无'\);/.test(js), '没读到比赛数据不算新人，免得有比赛的人先闪一下起步卡');
+  assert.ok(/triggerEvent\('summary', \{ report, fresh \}\)/.test(js));
+  const xml = read('pages/me/me.wxml');
+  assert.ok(/<view wx:if="\{\{home\.fresh\}\}" class="card me-new">/.test(xml));
+  assert.ok(/bindtap="openEvents">去看活动</.test(xml));
+  // 卡上写死的定级期场数（0 / 5、五段进度条、「前 5 场」）要跟着 rating.js 走
+  const P = R.PROVISIONAL;
+  assert.ok(xml.includes(`0 / ${P}</text>`) && xml.includes(`前 ${P} 场是定级期`), '定级期场数改了，起步卡的文字一起改');
+  assert.strictEqual((xml.match(/me-new-bars"><view wx:for="\{\{\[([\d, ]+)\]\}\}"/) || [, ''])[1].split(',').length, P, '进度条段数 = 定级期场数');
+  assert.ok(/openEvents\(\) \{ wx\.switchTab\(\{ url: '\/pages\/draw\/draw' \}\); \}/.test(read('pages/me/me.js')));
+});
+
 T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>.png（3D 图标，不再用 emoji），没达成的灰色变淡', fn() {
   const C = require('../utils/career');
   const ids = C.career([], 'u1', '小林').badges.map((b) => b.id);
