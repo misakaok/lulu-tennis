@@ -15,18 +15,26 @@ Component({
   options: { addGlobalClass: true },
   properties: {
     uid: { type: String, value: '', observer: 'load' },
+    joined: { type: Number, value: 0, observer: 'setJoin' }, // 「我的」页：本人加入 LULU 的时间（memberStatus 的 joinedAt），头卡写「加入 LULU 第 N 天」
     mine: { type: Boolean, value: false }, // 「我的」页：不显示近期比赛（生涯成就里留一个「全部比赛」入口）；球风与年度数据的入口交给页面的入口列表（summary 事件）
   },
   data: {
     loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null, rivals: null,
+    joinDays: 0, // 「我的」页：加入 LULU 第几天
     statsKnown: false, // 比赛数据真的读到了（本机有缓存或云端读完）：才能断定「没打过正式比赛」，收起球员卡的数据框
     report: null, // 球风与年度数据二级页入口摘要
     simOpen: false, simGames: 6, simPresets: [], simIdx: 2, simRes: null, // 别人的主页：「如果和 TA 打一场」水平分模拟
   },
   lifetimes: { attached() { if (this.data.uid) this.load(); } },
-  pageLifetimes: { show() { if (this.loadedOnce) this.load(); } }, // 编辑资料后回来刷新
+  pageLifetimes: { show() { this.setJoin(); if (this.loadedOnce) this.load(); } }, // 编辑资料后回来刷新；过了零点切回来天数跟着变
 
   methods: {
+    // 加入第几天：按北京时间的日期算，加入当天是第 1 天
+    setJoin() {
+      const t = this.data.joined, day = (ms) => Math.floor((ms + 8 * 3600 * 1000) / 86400000);
+      const n = t > 0 ? Math.max(1, day(Date.now()) - day(t) + 1) : 0;
+      if (n !== this.data.joinDays) this.setData({ joinDays: n });
+    },
     async load() {
       const uid = this.data.uid;
       if (!uid) return;
@@ -95,6 +103,12 @@ Component({
         // 「我的」页：还没资料、还没比赛也显示球风数据入口，点进去是锁着的雷达（2026-12-05 用户选的）；看别人的主页照旧有数据才显示
         report = { sub: '', tag: `${v.style ? v.style.played : 0}/${PV.STYLE_MIN} 场解锁球风`, unlocked: false };
       }
+      // 「我的」页球风数据卡：小雷达（白底浅色画法；没解锁是虚线）+ 五个维度的分数（没解锁只给名字，分数和条都空着）
+      if (report && this.data.mine) {
+        const st = v.style, on = !!(st && st.unlocked);
+        report.radar = PV.radarSvgUri(on ? st.axes.map((a) => a.v) : [50, 50, 50, 50, 50], on, true);
+        report.axes = ((st && st.axes) || PV.styleView([], '', '').axes).map((a) => ({ k: a.k, l: a.l, v: on ? a.v : 0 }));
+      }
       const form = (v.rows || []).filter((r) => r.outcome === 'normal').slice(0, RECENT).map((r, i) => ({ i, w: r.win }));
       const isSelf = !!this.myId && this.myId === uid;
       // 克星 · 苦主：本人的写「你」，别人的写「TA」（和球风数据页同一个口径）
@@ -109,10 +123,8 @@ Component({
       // 「我的」页：球风与年度数据的入口在页面的入口列表里（pages/me），把摘要交给页面；点了还是调这里的 openReport。
       //   等这一轮更新完再交：第一次画是在组件 attached 里、页面还在初次渲染，这时让页面 setData 会报
       //   「recursive update detected」（2026-12-04 真机调试日志）
-      //   fresh：比赛数据真的读到了、本人还没打过正式比赛（和球员卡不画数据框同一个口径），「我的」页据此显示新人起步卡
       if (this.data.mine && this.triggerEvent) {
-        const fresh = !!known && !(v.stats && v.stats.matches !== '暂无');
-        const fire = () => this.triggerEvent('summary', { report, fresh });
+        const fire = () => this.triggerEvent('summary', { report });
         if (typeof wx !== 'undefined' && wx.nextTick) wx.nextTick(fire); else setTimeout(fire, 0);
       }
     },

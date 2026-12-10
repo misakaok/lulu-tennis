@@ -83,6 +83,29 @@
           <view class="in-v"><view class="in-place">{{info.place.name || info.place.address}}</view><view wx:if="{{info.place.name && info.place.address}}" class="in-addr">{{info.place.address}}</view></view>
         </view>
         <view wx:if="{{info.venue}}" class="in-row"><text class="in-k">场地</text><text class="in-v">{{info.venue}}</text></view>
+        <!-- 天气（2026-12-10，和风天气）：7 天内还没开打、选了地图位置的活动才有；离开打 22 小时内换成开打起 3 个整点 -->
+        <view wx:if="{{weather}}" class="in-row">
+          <text class="in-k">天气</text>
+          <view class="in-v">
+            <block wx:if="{{weather.kind === 'daily'}}">
+              <view class="wt-top"><view class="wt-ic wt-i-{{weather.icon}}"></view><text class="wt-t">{{weather.text}}</text><text class="wt-temp num">{{weather.temp}}</text><text wx:if="{{weather.rain}}" class="wt-rain">{{weather.rain}}</text></view>
+              <view class="in-addr">{{weather.sub}}</view>
+            </block>
+            <block wx:else>
+              <view class="wt-top"><text class="wt-t">{{weather.title}}</text><text wx:if="{{weather.rain}}" class="wt-rain">{{weather.rain}}</text></view>
+              <view class="wt-hours">
+                <!-- 一小时一行：整点、图标、天气、温度，降水概率靠右 -->
+                <view wx:for="{{weather.cells}}" wx:key="t" class="wt-h">
+                  <text class="wt-h-t num">{{item.t}}</text>
+                  <view class="wt-ic wt-h-ic wt-i-{{item.icon}}"></view>
+                  <text class="wt-h-x">{{item.text}}</text>
+                  <text class="wt-h-n num">{{item.temp}}</text>
+                  <text class="wt-h-p {{item.wet ? 'wet' : ''}}">{{item.pop}}</text>
+                </view>
+              </view>
+            </block>
+          </view>
+        </view>
         <view wx:if="{{info.canNav}}" class="nav-btn" hover-class="tap-on" bindtap="openMap">打开地图导航</view>
       </block>
       <view wx:else class="muted">还没有填写场地</view>

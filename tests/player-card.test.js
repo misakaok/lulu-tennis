@@ -31,6 +31,18 @@ for (let i = 0; i < 6; i++) {
 raw.push(m('d0', ['Dan'], ['Cat'], ['dan'], ['cat'], 'a', '2026-10-20'));
 const ms = ID.normalizeMatches(raw, players);
 
+test('「我的」头卡写「加入 LULU 第 N 天」：只给本人、按北京时间的日期算（加入当天是第 1 天）；第一帧用本机记着的，退出成员身份时一起清掉', () => {
+  const xml = read('components/player-home/player-home.wxml'), js = read('components/player-home/player-home.js');
+  assert.ok(/<view wx:if="\{\{isSelf && joinDays\}\}" class="pm-join">加入 LULU 第 <text class="pm-join-n">\{\{joinDays\}\}<\/text> 天<\/view>/.test(xml), '「我的」球员卡：名字下面');
+  const setJoin = new Function('Date', 'return function () {' + /setJoin\(\) \{([\s\S]*?)\n    \},/.exec(js)[1] + '}')({ now: () => Date.parse('2026-12-10T01:00:00+08:00') });
+  const days = (t) => { const c = { data: { joined: t, joinDays: -1 }, setData(d) { Object.assign(this.data, d); } }; setJoin.call(c); return c.data.joinDays; };
+  assert.strictEqual(days(Date.parse('2026-12-10T00:30:00+08:00')), 1);
+  assert.strictEqual(days(Date.parse('2026-12-09T23:59:00+08:00')), 2, '北京时间过了零点就算第二天');
+  assert.strictEqual(days(Date.parse('2025-12-10T20:00:00+08:00')), 366);
+  assert.strictEqual(days(0), 0, '不知道加入时间就不显示');
+  assert.ok(/joined_at/.test(read('utils/member.js')) && /getStorageSync\('joined_at'\)/.test(read('pages/me/me.js')));
+});
+
 test('球员卡：比赛等级和自评等级分开标注，没有比赛 / 没填自评的写「待定级」；定级中照常标出', () => {
   const ann = PV.playerView(profiles, players, ms, 'ann');
   const r = R.computeRatings(ms, R.startLevelsFrom(players)).players.ann;
@@ -177,32 +189,26 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
   assert.ok(!/stats4/.test(xml), '原来卡片下面单独的数据行已并进球员卡');
   // 只有「编辑资料 / 完善资料」按钮进资料页，点卡片其他地方不跳转（2026-11-24 用户报的 bug）
   assert.ok(/<view class="pcard[^>]*>/.test(card) && !/tap=/.test(card.match(/<view class="pcard[^>]*>/)[0]), '卡片本身不绑点击');
-  assert.strictEqual((card.match(/tap="edit"/g) || []).length, 1, '只有编辑资料按钮调 edit');
+  assert.strictEqual((card.match(/tap="edit"/g) || []).length, 2, '只有编辑资料按钮调 edit（「我的」和别人的主页两种卡各一个）');
   // 第一版只在站内展示：没有分享、保存图片
   for (const f of ['components/player-home/player-home.js', 'pages/player/player.js']) {
     const js = read(f);
     assert.ok(!/onShareAppMessage|onShareTimeline|saveImageToPhotosAlbum|canvasToTempFilePath/.test(js), f);
   }
   // 「我的」和球员主页（排行 / 报名名单点进来）都用这个组件
-  assert.ok(/<player-home id="home" uid="\{\{myId\}\}" mine bind:summary="onHomeSummary" \/>/.test(read('pages/me/me.wxml')));
+  assert.ok(/<player-home id="home" uid="\{\{myId\}\}" joined="\{\{joinedAt\}\}" mine bind:summary="onHomeSummary">/.test(read('pages/me/me.wxml')));
   assert.ok(/<player-home id="home" uid="\{\{uid\}\}" \/>/.test(read('pages/player/player.wxml')));
 });
 
-test('「我的」新人起步卡：比赛数据读到了、还没打过正式比赛才显示，打完第一场就收起', () => {
-  // 口径和球员卡不画数据框一致：stats.matches 是「暂无」
-  assert.strictEqual(PV.playerView(profiles, players, ms, 'eve').stats.matches, '暂无');
-  assert.notStrictEqual(PV.playerView(profiles, players, ms, 'dan').stats.matches, '暂无');
-  const js = read('components/player-home/player-home.js');
-  assert.ok(/const fresh = !!known && !\(v\.stats && v\.stats\.matches !== '暂无'\);/.test(js), '没读到比赛数据不算新人，免得有比赛的人先闪一下起步卡');
-  assert.ok(/triggerEvent\('summary', \{ report, fresh \}\)/.test(js));
-  const xml = read('pages/me/me.wxml');
-  assert.ok(/<view wx:if="\{\{home\.fresh\}\}" class="card me-new">/.test(xml));
-  assert.ok(/bindtap="openEvents">去看活动</.test(xml));
-  // 卡上写死的定级期场数（0 / 5、五段进度条、「前 5 场」）要跟着 rating.js 走
-  const P = R.PROVISIONAL;
-  assert.ok(xml.includes(`0 / ${P}</text>`) && xml.includes(`前 ${P} 场是定级期`), '定级期场数改了，起步卡的文字一起改');
-  assert.strictEqual((xml.match(/me-new-bars"><view wx:for="\{\{\[([\d, ]+)\]\}\}"/) || [, ''])[1].split(',').length, P, '进度条段数 = 定级期场数');
-  assert.ok(/openEvents\(\) \{ wx\.switchTab\(\{ url: '\/pages\/draw\/draw' \}\); \}/.test(read('pages/me/me.js')));
+test('「我的」页入口：球风数据一整行 + 两个矮格；不放全部比赛、新人起步卡（12-10 用户要求）', () => {
+  const js = read('components/player-home/player-home.js'), xml = read('pages/me/me.wxml'), meJs = read('pages/me/me.js');
+  assert.ok(/triggerEvent\('summary', \{ report \}\)/.test(js));
+  const plain = xml.replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/全部比赛/.test(plain), '「我的」页不放全部比赛');
+  assert.ok(!/me-new|去看活动|定级进度|home\.fresh/.test(plain) && !/openEvents/.test(meJs), '不放新人起步卡');
+  // 球风数据一整行：雷达 + 五个维度（summary 到之前先列名字，卡片不跳）；LULU 积分、成长档案并排两个矮格
+  assert.ok(/wx:for="\{\{home\.axes\}\}"/.test(xml) && /class="me-duo"/.test(xml));
+  assert.ok(/report\.axes = /.test(js) && /const AXES0 = require\('\.\.\/\.\.\/utils\/player'\)\.styleView\(/.test(meJs));
 });
 
 T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>.png（3D 图标，不再用 emoji），没达成的灰色变淡', fn() {
@@ -225,7 +231,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit, \.pc-style \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
   // 「我的」入口格子（12-03 改版）：图标是 wxss 里的单色线条图（和活动录分页的场边记分入口同一套），不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
-  ['style', 'cup', 'growth', 'members'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '"').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
+  ['style', 'cup', 'growth', 'members', 'invite', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '"').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
   assert.ok(!/📈|👥|🏆/.test(me));
 } });
 

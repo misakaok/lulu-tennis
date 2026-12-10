@@ -33,7 +33,7 @@ async function call(action, data) {
 // 只读操作不作废；未列出的操作一律当作写操作（宁可多拉一次，也不显示旧数据）
 const READ_ONLY = {
   memberStatus: 1, matchState: 1,
-  drawRequests: 1, listMembers: 1, opsDroppedDraws: 1, dataset: 1, drawDetail: 1, mySignups: 1,
+  drawRequests: 1, listMembers: 1, opsDroppedDraws: 1, dataset: 1, drawDetail: 1, drawWeather: 1, mySignups: 1,
   myPhoto: 1, photoUrls: 1, growthList: 1, courtList: 1, trainingList: 1, racketList: 1, cupList: 1, cupFromDraw: 1,
 };
 // 明确只改动这些集合的写操作：只作废相关缓存（ANY 的只读结果照样作废），战绩、球员不用重新拉

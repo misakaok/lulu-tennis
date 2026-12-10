@@ -56,9 +56,41 @@
 .pcs .n { height: 54rpx; line-height: 54rpx; font-size: 38rpx; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pcs .n.none { font-size: 26rpx; font-weight: 600; opacity: 0.8; }
 .pcs .l { margin-top: 4rpx; }
+
+/* 「我的」页球员卡（2026-12-10 方案 B）：头像小、左右分；不套半透明框，右栏只用一条细竖线隔开 */
+.pcard.pcard-me { padding: 30rpx 30rpx 34rpx; }
+.pm-top { position: relative; display: flex; align-items: center; }
+.pm-photo-wrap { padding: 5rpx; border-radius: 28rpx; }
+.pm-photo { width: 100rpx; height: 100rpx; border-radius: 23rpx; display: block; background: #E9E9F4; }
+.pm-photo.init { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 44rpx; font-weight: 700; }
+.pm-main { flex: 1; min-width: 0; margin: 0 16rpx 0 22rpx; }
+.pm-main .pc-name { margin-right: 0; }
+.pm-join { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 24rpx; font-weight: 600; color: rgba(255, 255, 255, 0.94); } /* 天数放大加粗；在句子里，不用 .num 窄体 */
+.pm-join-n { margin: 0 6rpx; font-size: 32rpx; font-weight: 800; color: #fff; }
+.pm-body { margin-top: 30rpx; }
+.pm-lbl { display: flex; align-items: center; justify-content: space-between; }
+.pm-lbl-l { display: flex; align-items: center; }
+.pm-tag { margin: 0 0 0 12rpx; }
+.pm-self { font-size: 22rpx; color: rgba(255, 255, 255, 0.9); }
+.pm-self .b { margin-left: 6rpx; font-size: 30rpx; font-weight: 800; color: #fff; }
+.pm-self .b.none { font-size: 24rpx; font-weight: 600; }
+.pm-mid { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; } /* 大数字 + 上一场 + 近 5 场一行放不下（窄屏）时，近 5 场换到下一行 */
+.pm-lvrow { display: flex; align-items: flex-end; min-width: 0; }
+.pm-lv { font-size: 128rpx; font-weight: 800; line-height: 0.96; letter-spacing: -0.03em; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.18); }
+.pm-lv.none { font-size: 60rpx; line-height: 1.1; margin-top: 10rpx; opacity: 0.9; }
+.pm-last { flex: none; margin: 0 0 12rpx 16rpx; }
+.pm-form { flex: none; display: flex; margin: 0 0 12rpx 16rpx; }
+.pm-form .pc-fd { width: 36rpx; height: 36rpx; margin-right: 6rpx; }
+.pm-form .pc-fd:last-child { margin-right: 0; }
+.pm-strip { display: flex; margin-top: 26rpx; padding-top: 22rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.24); }
+.pm-s { flex: 1; display: flex; align-items: baseline; justify-content: center; }
+.pm-s + .pm-s { border-left: 1rpx solid rgba(255, 255, 255, 0.24); }
+.pm-s .n { margin: 0 8rpx; font-size: 40rpx; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pm-s .n.none { font-size: 26rpx; font-weight: 600; opacity: 0.85; }
+.pm-s .l { font-size: 22rpx; color: rgba(255, 255, 255, 0.84); }
 .pc-cta { position: relative; margin-top: 30rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx; background: #fff; color: #6E6EA3; font-weight: 700; font-size: 30rpx; }
 .pc-last.up { background: #C9E33A; color: #2E3600; }
-.pc-last.down { background: rgba(255, 218, 218, 0.24); color: #FFE8E8; }
+.pc-last.down { background: rgba(56, 54, 108, 0.3); color: #FFE8E8; } /* 12-10 原来淡粉底在紫色上看不清，改成深一点的底 */
 
 .pc-lv.none { font-size: 56rpx; opacity: 0.85; margin-top: 16rpx; line-height: 1.1; }
 .pc-self { font-size: 22rpx; opacity: 0.95; margin-bottom: 6rpx; }
@@ -127,12 +159,10 @@
 .cr-more { margin-top: 18rpx; text-align: center; }
 .cr-list { margin-top: 22rpx; margin-bottom: -20rpx; } /* 最后一行行高里文字下方已经有约 22rpx 空白，抵掉一部分卡片内边距，底部留白和顶部差不多 */
 .cr-line { display: flex; align-items: center; min-height: 80rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; line-height: 1.4; }
-/* 标签列固定宽度、左对齐：单打 / 首场比赛 / 全部比赛等每行的标签和内容上下对齐 */
+/* 标签列固定宽度、左对齐：每行的标签和内容上下对齐 */
 .cr-k { width: 160rpx; flex: none; text-align: left; color: #70708C; }
 .cr-v { flex: 1; min-width: 0; text-align: left; color: #2E2E4A; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cr-d { flex: none; margin-left: 12rpx; font-size: 22rpx; color: #70708C; }
-.cr-line.cr-all .cr-v { color: #6E6EA3; }
-.cr-go { flex: none; margin-left: 12rpx; font-size: 32rpx; color: #C5C5DA; }
 
 /* 交手记录 */
 .h2h-sum { font-size: 24rpx; color: #6E6EA3; font-weight: 600; }
@@ -187,16 +217,16 @@
 .rp-go { flex: none; font-size: 36rpx; line-height: 1; color: #C5C5DA; }
 
 /* 克星 · 苦主：两格并排（只有一个时占满一行）；克星淡砖红底（输给 TA），苦主浅黄绿底（赢 TA） */
-.rv-row { display: flex; }
-.rv { flex: 1; min-width: 0; padding: 20rpx 22rpx; border-radius: 22rpx; }
-.rv + .rv { margin-left: 16rpx; }
+.rv-row { display: flex; flex-direction: column; }
+.rv { display: flex; align-items: center; padding: 18rpx 22rpx; border-radius: 22rpx; }
+.rv + .rv { margin-top: 12rpx; }
 .rv.kx { background: #FBF2F2; }
 .rv.kz { background: #F4F9E3; }
-.rv-l { font-weight: 600; }
+.rv-l { flex: none; font-weight: 600; }
 .kx .rv-l { color: #A64848; background: #F7E9E9; }
 .kz .rv-l { color: #3F5B00; background: #E9F5BE; }
-.rv-who { display: flex; align-items: center; margin-top: 14rpx; }
-.rv-who .avatar { flex: none; margin-right: 12rpx; }
-.rv-n { min-width: 0; font-size: 30rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rv-rec { margin-top: 10rpx; font-size: 26rpx; color: #5C5C76; }
-.rv-line { margin-top: 4rpx; font-size: 24rpx; color: #70708C; }
+.rv-av { flex: none; margin: 0 16rpx 0 18rpx; }
+.rv-who { flex: 1; min-width: 0; }
+.rv-n { font-size: 30rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-line { margin-top: 2rpx; font-size: 24rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-rec { flex: none; margin-left: 16rpx; font-size: 26rpx; font-weight: 600; color: #5C5C76; }

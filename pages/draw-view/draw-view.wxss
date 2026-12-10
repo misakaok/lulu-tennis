@@ -256,3 +256,26 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .bs-u { margin-left: 8rpx; font-size: 24rpx; color: #5C5C76; }
 .bs-who { margin-top: 8rpx; font-size: 26rpx; font-weight: 600; color: #2E2E4A; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-all; } /* 双打「甲 / 乙 对 丙 / 丁」一行放不下：最多两行 */
 .bs-line { margin-top: 4rpx; font-size: 24rpx; color: #70708C; }
+
+/* 天气（2026-12-10，和风天气）：「时间地点」卡里的一行；图标是单色线稿（不用彩色 emoji），降水用琥珀提醒色，不用红色。
+   图标的类名一律 wt-i-天气（以前写成 wt-rain，和「可能下雨」标签 .wt-rain 撞名，图标套上黄底、标签铺满小雨云） */
+.wt-top { display: flex; align-items: center; flex-wrap: wrap; }
+.wt-ic { flex: none; width: 40rpx; height: 40rpx; margin-right: 10rpx; background-repeat: no-repeat; background-position: center; background-size: contain; }
+.wt-t { font-weight: 600; }
+.wt-temp { margin-left: 12rpx; font-size: 32rpx; font-weight: 800; color: #4F4F7D; }
+.wt-rain { margin-left: 12rpx; padding: 2rpx 14rpx; border-radius: 16rpx; font-size: 22rpx; line-height: 1.6; font-weight: 600; color: #6B5200; background: #FBF0C8; }
+.wt-hours { margin-top: 6rpx; }
+.wt-h { display: flex; align-items: center; padding: 10rpx 0; }
+.wt-h + .wt-h { border-top: 1rpx solid #E9E9F4; }
+.wt-h:last-child { padding-bottom: 0; }
+.wt-h-t { flex: none; width: 88rpx; font-size: 24rpx; color: #5C5C76; }
+.wt-h-ic { width: 36rpx; height: 36rpx; }
+.wt-h-x { flex: 1; min-width: 0; font-size: 26rpx; }
+.wt-h-n { flex: none; width: 68rpx; font-size: 30rpx; font-weight: 800; color: #4F4F7D; }
+.wt-h-p { flex: none; width: 128rpx; text-align: right; font-size: 24rpx; color: #5C5C76; }
+.wt-h-p.wet { color: #9a6a00; font-weight: 600; }
+.wt-i-sunny { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI0Ii8+PHBhdGggZD0iTTEyIDIuNXYyTTEyIDE5LjV2Mk0yLjUgMTJoMk0xOS41IDEyaDJNNS4zIDUuM2wxLjQgMS40TTE3LjMgMTcuM2wxLjQgMS40TTUuMyAxOC43bDEuNC0xLjRNMTcuMyA2LjdsMS40LTEuNCIvPjwvc3ZnPg=="); }
+.wt-i-cloudy { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSI4LjUiIGN5PSI4IiByPSIzIi8+PHBhdGggZD0iTTguNSAyLjV2MU0zIDhoMU00LjYgNC4xbC43LjdNMTIuNCA0LjFsLS43LjciLz48cGF0aCBkPSJNOSAyMGg4LjVhMy41IDMuNSAwIDAgMCAuMy03IDUgNSAwIDAgMC05LjQgMS4zQTIuOSAyLjkgMCAwIDAgOSAyMHoiIGZpbGw9IiNmZmYiLz48L3N2Zz4="); }
+.wt-i-overcast { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAxOGgxMGE0IDQgMCAwIDAgLjQtOCA2IDYgMCAwIDAtMTEuMyAxLjZBMy4yIDMuMiAwIDAgMCA3IDE4eiIvPjwvc3ZnPg=="); }
+.wt-i-rain { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAxNGgxMGE0IDQgMCAwIDAgLjQtOCA2IDYgMCAwIDAtMTEuMyAxLjZBMy4yIDMuMiAwIDAgMCA3IDE0eiIvPjxwYXRoIGQ9Ik05IDE3bC0xIDNNMTMgMTdsLTEgM00xNyAxN2wtMSAzIi8+PC9zdmc+"); }
+.wt-i-snow { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAxNGgxMGE0IDQgMCAwIDAgLjQtOCA2IDYgMCAwIDAtMTEuMyAxLjZBMy4yIDMuMiAwIDAgMCA3IDE0eiIvPjxwYXRoIGQ9Ik04IDE4LjVoLjAxTTEyIDE3LjVoLjAxTTE2IDE4LjVoLjAxTTEwIDIxaC4wMU0xNCAyMWguMDEiIHN0cm9rZS13aWR0aD0iMi40Ii8+PC9zdmc+"); }

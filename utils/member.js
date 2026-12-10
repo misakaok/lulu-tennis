@@ -71,6 +71,7 @@ async function fetchStatus(light) {
   try {
     wx.setStorageSync('my_openid', r.uid);
     wx.setStorageSync('is_admin', !!r.isAdmin); // 只用来决定显示哪些按钮，权限由云函数判断
+    if (r.status === 'active') wx.setStorageSync('joined_at', r.joinedAt || 0); // 「我的」头卡「加入 LULU 第 N 天」第一帧用；退出成员身份时随 clearProtected 清掉
     if (r.status === 'active') wx.setStorageSync('member_ok_at', Date.now()); else clearProtected();
   } catch (e) {}
   guest = r.status !== 'active';

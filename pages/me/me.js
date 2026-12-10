@@ -4,8 +4,11 @@
 const C = require('../../utils/cup');
 const CUP_KEY = 'cache_cup_mine'; // 「我的 LULU 积分」卡上次的结果：{ uid, cup }
 
+// 球风数据卡的五个维度：summary 到之前先列名字（分数和条空着），卡片高度不跳；名字和 utils/player.js styleView 一致
+const AXES0 = require('../../utils/player').styleView([], '', '').axes.map((a) => ({ k: a.k, l: a.l, v: 0 }));
+
 Page({
-  data: { myId: '', isAdmin: false, pendingApply: 0, cup: null, home: null }, // home：player-home 给的 { report }；cup：有积分记录才显示积分格子，点了打开哪一年
+  data: { myId: '', joinedAt: 0, isAdmin: false, pendingApply: 0, cup: null, home: { report: null, axes: AXES0 } }, // home：player-home 给的 { report }；cup：有积分记录才显示积分格子，点了打开哪一年
 
   // 球员卡（按 myId 显示）和成员管理入口先按本机记得的身份显示（24 小时内确认过），不等云端；load 拿到身份后再更正
   onLoad() {
@@ -13,11 +16,12 @@ Page({
     const M = require('../../utils/member');
     if (!M.knownActive()) return;
     let myId = '';
-    try { myId = wx.getStorageSync('my_openid') || ''; } catch (e) {}
+    let joinedAt = 0;
+    try { myId = wx.getStorageSync('my_openid') || ''; joinedAt = Number(wx.getStorageSync('joined_at')) || 0; } catch (e) {}
     // 我的 LULU 积分：先显示本机记着的上一次结果（同一账号、同一年），云端读完再更正（2026-11-24 用户嫌出来慢）
     let cup = null;
     try { const c = wx.getStorageSync(CUP_KEY); if (c && c.uid === myId && c.cup && c.cup.year === C.thisYear()) cup = c.cup; } catch (e) {}
-    this.setData(Object.assign({ myId, isAdmin: M.isAdminLocal() }, cup ? { cup } : {}));
+    this.setData(Object.assign({ myId, joinedAt, isAdmin: M.isAdminLocal() }, cup ? { cup } : {}));
   },
   onShow() {
     require('../../utils/alerts').applyBadges(true); // 从非 tab 页回来时补设角标（在非 tab 页设会失败）
@@ -77,6 +81,7 @@ Page({
       const member = require('../../utils/member');
       const ms = (await member.refreshPending()) || (await member.statusCached());
       if (ms.uid !== this.data.myId || ms.isAdmin !== this.data.isAdmin) this.setData({ myId: ms.uid, isAdmin: ms.isAdmin });
+      if ((ms.joinedAt || 0) !== this.data.joinedAt) this.setData({ joinedAt: ms.joinedAt || 0 });
       const n = ms.isAdmin ? ms.pendingApply || 0 : 0; // 待审核的加入申请数（只有管理员有）
       if (n !== this.data.pendingApply) this.setData({ pendingApply: n });
     } catch (e) { console.error(e); }
@@ -91,11 +96,10 @@ Page({
   // 球员主页组件算好的「球风与年度数据」摘要（组件在「我的」页不再自己画这个入口）
   onHomeSummary(e) {
     const d = e.detail || {};
-    const home = { report: d.report || null, fresh: !!d.fresh };
+    const home = { report: d.report || null, axes: (d.report && d.report.axes) || AXES0 };
     if (JSON.stringify(home) !== JSON.stringify(this.data.home)) this.setData({ home });
   },
   // 跳转还是用组件里的
   openReport() { const c = this.selectComponent('#home'); if (c) c.openReport(); },
   openGrowth() { wx.navigateTo({ url: '/pkg-manage/growth/growth' }); },
-  openEvents() { wx.switchTab({ url: '/pages/draw/draw' }); }, // 新人起步卡「去看活动」
 });

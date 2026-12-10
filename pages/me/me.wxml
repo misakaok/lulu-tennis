@@ -1,54 +1,44 @@
 <view class="page me-page">
-  <player-home id="home" uid="{{myId}}" mine bind:summary="onHomeSummary" />
+  <!-- 从上到下（2026-12-10 方案 B）：球员卡 → 球风数据 + 两个矮格（插槽，排在克星 · 苦主和生涯成就上面）→ 克星 · 苦主 → 生涯成就 → 管理（管理员）。新人起步卡 12-10 用户要求去掉 -->
+  <player-home id="home" uid="{{myId}}" joined="{{joinedAt}}" mine bind:summary="onHomeSummary">
+    <!-- 入口格子（12-10 改版）：球风数据一整行（标题旁是球风标签；左边小雷达，右边五个维度的分数和短条，由 player-home 的 summary 给；
+         没解锁只列维度名，分数和条空着）；下面并排两个矮格 LULU 积分（有积分记录才有）、成长档案，只写名称（12-04 用户要求）。
+         「我的」页不放「全部比赛」（12-10 用户要求，比赛在战绩页）；场边工具不放「我的」：在活动详情「时间地点」卡 -->
+    <view class="me-bx me-play" hover-class="tap-on" bindtap="openReport">
+      <view class="me-play-h">
+        <view class="me-ic me-ic-style"></view>
+        <text class="me-bt">球风数据</text>
+        <text wx:if="{{home.report.tag}}" class="ui-tag me-play-tag">{{home.report.tag}}</text>
+      </view>
+      <view class="me-play-b">
+        <view class="me-radar" style="{{home.report.radar ? 'background-image:url(' + home.report.radar + ')' : ''}}"></view>
+        <view class="me-axes">
+          <view wx:for="{{home.axes}}" wx:key="k" class="me-ax">
+            <text class="me-ax-l">{{item.l}}</text>
+            <view class="me-ax-bar"><view class="me-ax-fill" style="width: {{item.v}}%"></view></view>
+            <text class="me-ax-n num">{{item.v || ''}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="me-duo">
+      <view wx:if="{{cup}}" class="me-bx" hover-class="tap-on" bindtap="openCup">
+        <view class="me-ic me-ic-cup"></view>
+        <view class="me-bt">LULU 积分</view>
+      </view>
+      <view class="me-bx" hover-class="tap-on" bindtap="openGrowth">
+        <view class="me-ic me-ic-growth"></view>
+        <view class="me-bt">成长档案</view>
+      </view>
+    </view>
+  </player-home>
 
-  <!-- 入口格子（2026-12-03 改版）：大家都有的入口排成一行（两三格，图标在上、名称在下，整格可点）；
-       管理员多一行三格（成员管理、邀请球友、运营统计，后两个直接打开成员管理页对应的分页），普通成员的这一行不缺格。
-       名称下面不写说明（2026-12-04 用户要求去掉），有新的加入申请时成员管理右上角是数字角标。
-       球风数据（12-04 用户把「球风与年度数据」改短，入口卡和页面标题一起改）的入口由 player-home 的 summary 事件决定显不显示，点了调组件自己的跳转。
-       「全部比赛」留在生涯成就卡里；场边工具不放「我的」：在活动详情「时间地点」卡（场边记分、排班与冲场），记这一场的场边记分在活动录分页 -->
-  <view class="me-grid">
-    <view wx:if="{{home.report}}" class="me-tile" hover-class="tap-on" bindtap="openReport">
-      <view class="me-ic me-ic-style"></view>
-      <view class="me-t">球风数据</view>
-    </view>
-    <view wx:if="{{cup}}" class="me-tile" hover-class="tap-on" bindtap="openCup">
-      <view class="me-ic me-ic-cup"></view>
-      <view class="me-t">LULU 积分</view>
-    </view>
-    <view class="me-tile" hover-class="tap-on" bindtap="openGrowth">
-      <view class="me-ic me-ic-growth"></view>
-      <view class="me-t">成长档案</view>
-    </view>
-  </view>
-  <view wx:if="{{isAdmin}}" class="me-grid">
-    <view class="me-tile" hover-class="tap-on" bindtap="openMembers">
-      <view class="me-ic me-ic-members"><text wx:if="{{pendingApply}}" class="me-badge num">{{pendingApply > 99 ? '99+' : pendingApply}}</text></view>
-      <view class="me-t">成员管理</view>
-    </view>
-    <view class="me-tile" hover-class="tap-on" data-tab="invite" bindtap="openMembers">
-      <view class="me-ic me-ic-invite"></view>
-      <view class="me-t">邀请球友</view>
-    </view>
-    <view class="me-tile" hover-class="tap-on" data-tab="ops" bindtap="openMembers">
-      <view class="me-ic me-ic-ops"></view>
-      <view class="me-t">运营统计</view>
-    </view>
-  </view>
-  <!-- 新人起步卡（2026-12-10）：比赛数据读到了、还没打过正式比赛才显示（player-home 的 summary 给 fresh），打完第一场就收起，页面恢复原样。
-       固定文字、不加动画；定级期场数和 rating.js 的 PROVISIONAL 一致 -->
-  <view wx:if="{{home.fresh}}" class="card me-new">
-    <view class="me-new-h">
-      <text class="me-new-t">打完第一场，这里会亮起来</text>
-      <view class="btn-primary mini" hover-class="tap-on" bindtap="openEvents">去看活动</view>
-    </view>
-    <view class="me-new-p">
-      <text class="me-new-l">定级进度</text>
-      <view class="me-new-bars"><view wx:for="{{[1, 2, 3, 4, 5]}}" wx:key="*this" class="me-new-bar"></view></view>
-      <text class="me-new-n num">0 / 5</text>
-    </view>
-    <view class="me-new-s">打完一场就有比赛等级，前 5 场是定级期</view>
-    <view class="me-new-tags">
-      <text class="ui-tag me-new-tag">比赛等级</text><text class="ui-tag me-new-tag">生涯徽章</text><text class="ui-tag me-new-tag">胜率走势</text><text class="ui-tag me-new-tag">克星 · 苦主</text>
-    </view>
+  <!-- 管理（只有管理员，12-10 用户要的列表样式）：和上面的卡同一套——卡片标题「管理」，图标放浅紫方块（和 LULU 积分、成长档案同款），名称 + 箭头；
+       成员管理有新的加入申请时箭头左边是数字角标；邀请球友、运营统计直接打开成员管理页对应的分页 -->
+  <view wx:if="{{isAdmin}}" class="card me-admin">
+    <view class="card-title me-admin-t">管理</view>
+    <view class="me-arow" hover-class="tap-on" bindtap="openMembers"><view class="me-ic me-ic-members"></view><text class="me-an">成员管理</text><text wx:if="{{pendingApply}}" class="me-anum num">{{pendingApply > 99 ? '99+' : pendingApply}}</text><text class="me-ago">›</text></view>
+    <view class="me-arow" hover-class="tap-on" data-tab="invite" bindtap="openMembers"><view class="me-ic me-ic-invite"></view><text class="me-an">邀请球友</text><text class="me-ago">›</text></view>
+    <view class="me-arow" hover-class="tap-on" data-tab="ops" bindtap="openMembers"><view class="me-ic me-ic-ops"></view><text class="me-an">运营统计</text><text class="me-ago">›</text></view>
   </view>
 </view>

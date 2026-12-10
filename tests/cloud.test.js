@@ -514,6 +514,10 @@ test('成员管理：还没设置资料的正式成员，管理员选性别时�
     assert.deepStrictEqual([row.nickname, row.gender], ['杰娃儿', 'm']);
     const st = ok(await env.call('jie', 'memberStatus'));
     assert.deepStrictEqual([st.hasProfile, st.shown], [true, null], 'TA 下次打开照常询问公开展示');
+    // 加入时间：成为正式成员的时间，没有就用申请时间，再没有用建资料的时间（管理员没有成员记录）
+    assert.strictEqual(st.joinedAt, Object.values(env.coll('players')).find((p) => p._openid === 'jie').createdAt);
+    env.put('members', { _id: 'jie', status: 'active', name: '杰娃儿', appliedAt: 5, decidedAt: 9 });
+    assert.strictEqual(ok(await env.call('jie', 'memberStatus')).joinedAt, 9);
     // 再点一次 / 改性别：改的是这一份，不会多建
     ok(await env.call('admin', 'setMemberGender', { uid: 'jie', gender: 'f' }));
     ok(await env.call('jie', 'saveProfile', { name: '杰娃', gender: 'm' }));

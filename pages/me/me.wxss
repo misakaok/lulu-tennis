@@ -1,14 +1,25 @@
 /* 注意：player-home 组件会套用本页样式，本页新类名不要和组件里的类名重名（本页一律用 me- 前缀） */
 
-/* 入口格子（2026-12-03 改版）：每行两三格，图标在上、名称在下、居中（12-04 去掉名称下面的说明）；
-   管理员多一行三格（成员管理、邀请球友、运营统计），有新申请时成员管理右上角是未读角标 */
-.me-grid { display: flex; margin-bottom: 24rpx; } /* 和上面卡片之间的间距一样 */
-.me-tile {
-  position: relative; flex: 1; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: 28rpx 12rpx 26rpx; background: #fff; border-radius: 28rpx;
-  border: 1rpx solid rgba(132, 132, 182, 0.16); box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06);
+/* 入口格子（2026-12-10 改版）：球风数据一整行（雷达 + 五个维度），下面并排两个矮格 */
+.me-bx {
+  position: relative; box-sizing: border-box; display: flex; padding: 26rpx; margin-bottom: 24rpx;
+  background: #fff; border-radius: 28rpx; border: 1rpx solid rgba(132, 132, 182, 0.16); box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06);
 }
-.me-tile + .me-tile { margin-left: 16rpx; }
+.me-bt { margin-left: 18rpx; font-size: 30rpx; font-weight: 700; color: #2E2E4A; }
+.me-play { flex-direction: column; }
+.me-play-h { display: flex; align-items: center; }
+.me-play-tag { margin-left: auto; }
+.me-play-b { display: flex; align-items: center; margin-top: 18rpx; }
+.me-radar { flex: none; width: 210rpx; height: 210rpx; background-repeat: no-repeat; background-position: center; background-size: contain; }
+.me-axes { flex: 1; min-width: 0; margin-left: 24rpx; }
+.me-ax { display: flex; align-items: center; height: 42rpx; }
+.me-ax-l { flex: none; width: 104rpx; font-size: 24rpx; color: #5C5C76; }
+.me-ax-bar { flex: 1; height: 10rpx; margin: 0 14rpx; border-radius: 5rpx; background: #E9E9F4; overflow: hidden; }
+.me-ax-fill { height: 100%; border-radius: 5rpx; background: #A3A3CB; }
+.me-ax-n { flex: none; width: 44rpx; text-align: right; font-size: 28rpx; font-weight: 800; color: #4F4F7D; }
+.me-duo { display: flex; }
+.me-duo .me-bx { flex: 1; min-width: 0; align-items: center; padding: 22rpx 26rpx; }
+.me-duo .me-bx + .me-bx { margin-left: 20rpx; }
 .me-ic { flex: none; width: 64rpx; height: 64rpx; border-radius: 18rpx; background-color: #EFEFF6; background-repeat: no-repeat; background-position: center; background-size: 38rpx 38rpx; }
 .me-ic-style { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBvbHlnb24gcG9pbnRzPSIxMiwzIDIxLDkuNSAxNy41LDIwIDYuNSwyMCAzLDkuNSIvPjxwb2x5Z29uIHBvaW50cz0iMTIsNyAxNywxMC44IDE1LDE3IDksMTcgNywxMC44IiBmaWxsPSJyZ2JhKDIwMSwyMjcsNTgsMC40NSkiIHN0cm9rZT0iIzY1ODYwMCIgc3Ryb2tlLXdpZHRoPSIxLjYiLz48L3N2Zz4="); }
 .me-ic-cup { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTcgNGgxMHY1YTUgNSAwIDAgMS0xMCAweiIvPjxwYXRoIGQ9Ik03IDUuNUg1YTIgMiAwIDAgMCAwIDRoMi4zTTE3IDUuNWgyYTIgMiAwIDAgMSAwIDRoLTIuMyIvPjxwYXRoIGQ9Ik0xMiAxNHY0TTguNSAyMGg3Ii8+PGNpcmNsZSBjeD0iMTIiIGN5PSI4LjIiIHI9IjEuNSIgZmlsbD0iI0M5RTMzQSIgc3Ryb2tlPSJub25lIi8+PC9zdmc+"); }
@@ -16,22 +27,15 @@
 .me-ic-invite { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iMTAiIGN5PSI4IiByPSIzLjIiLz48cGF0aCBkPSJNNCAxOS41YTYgNiAwIDAgMSAxMiAwIi8+PHBhdGggZD0iTTE5IDguNXY2TTE2IDExLjVoNiIgc3Ryb2tlPSIjN0M5ODAwIi8+PC9zdmc+"); }
 .me-ic-ops { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTQgMjBoMTYiLz48cGF0aCBkPSJNNyAxNi41di00TTEyIDE2LjVWNy41Ii8+PHBhdGggZD0iTTE3IDE2LjV2LTYuNSIgc3Ryb2tlPSIjN0M5ODAwIi8+PGNpcmNsZSBjeD0iMTciIGN5PSI2LjUiIHI9IjEuNCIgZmlsbD0iI0M5RTMzQSIgc3Ryb2tlPSJub25lIi8+PC9zdmc+"); }
 .me-ic-members { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iOSIgY3k9IjgiIHI9IjMuMiIvPjxwYXRoIGQ9Ik0zIDE5LjVhNiA2IDAgMCAxIDEyIDAiLz48Y2lyY2xlIGN4PSIxNyIgY3k9IjkiIHI9IjIuNSIgc3Ryb2tlPSIjN0M5ODAwIi8+PHBhdGggZD0iTTE1LjggMTQuM2E0LjYgNC42IDAgMCAxIDUuNyA0LjciIHN0cm9rZT0iIzdDOTgwMCIvPjwvc3ZnPg=="); position: relative; }
-.me-t { width: 100%; margin-top: 14rpx; font-size: 26rpx; line-height: 1.3; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 待审核的加入申请数：挂在成员管理图标的右上角（像 App 图标的未读数），白色描边和图标分开（2026-12-04，原来贴在格子角上离图标太远） */
-.me-badge { position: absolute; top: -12rpx; right: -18rpx; min-width: 40rpx; height: 40rpx; line-height: 32rpx; box-sizing: border-box; padding: 0 9rpx; border: 4rpx solid #fff; border-radius: 20rpx; text-align: center; font-size: 22rpx; font-weight: 700; color: #fff; background: #D45B5B; box-shadow: 0 2rpx 6rpx rgba(212, 91, 91, 0.3); }
+
+/* 管理（只有管理员，12-10 用户要的列表样式）：卡片标题 + 三行，图标用入口格子同款浅紫方块，行与行之间一条细线 */
+.me-admin-t { margin-bottom: 8rpx; }
+.me-arow { display: flex; align-items: center; padding: 18rpx 0; }
+.me-arow + .me-arow { border-top: 1rpx solid #EFEFF6; }
+.me-arow:last-child { padding-bottom: 0; }
+.me-an { flex: 1; min-width: 0; margin-left: 20rpx; font-size: 30rpx; font-weight: 600; color: #2E2E4A; }
+.me-anum { min-width: 40rpx; height: 40rpx; line-height: 40rpx; box-sizing: border-box; padding: 0 10rpx; border-radius: 20rpx; text-align: center; font-size: 22rpx; font-weight: 700; color: #fff; background: #D45B5B; }
+.me-ago { margin-left: 14rpx; font-size: 32rpx; color: #A5A5BA; }
 
 /* 页面底部：最后一张卡片自带 24rpx 下边距，再加 4rpx，和左右边距（28rpx）一致 */
 .page.me-page { padding-bottom: 4rpx; }
-
-/* 新人起步卡（2026-12-10）：还没打过正式比赛才显示，打完第一场收起；颜色、字号都从 app.wxss 色板取 */
-.me-new-h { display: flex; align-items: center; justify-content: space-between; }
-.me-new-t { flex: 1; min-width: 0; margin-right: 16rpx; font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
-.me-new-p { display: flex; align-items: center; margin-top: 24rpx; }
-.me-new-l { flex: none; font-size: 24rpx; color: #5C5C76; }
-.me-new-bars { flex: 1; display: flex; margin: 0 20rpx; }
-.me-new-bar { flex: 1; height: 14rpx; border-radius: 7rpx; background: #E9E9F4; }
-.me-new-bar + .me-new-bar { margin-left: 8rpx; }
-.me-new-n { flex: none; font-size: 30rpx; font-weight: 800; color: #4F4F7D; }
-.me-new-s { margin-top: 12rpx; font-size: 24rpx; line-height: 1.5; color: #70708C; }
-.me-new-tags { display: flex; flex-wrap: wrap; margin-top: 20rpx; }
-.me-new-tag { margin: 0 12rpx 4rpx 0; }

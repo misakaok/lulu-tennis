@@ -276,18 +276,22 @@ function toBase64(ascii) {
 }
 
 // 五边形雷达图 SVG（面向淡紫球风主卡：半透白网格 + 柔白数据面 + 网球黄绿顶点；中文标签由 WXML 摆在周围）
-function radarSvgUri(scores, unlocked) {
+// light：画在白底上（「我的」页球风数据入口格子，2026-12-10）：线和面换成淡紫，其余一样
+function radarSvgUri(scores, unlocked, light) {
   const cx = 120, cy = 126, maxR = 96;
+  const C = light
+    ? { bg: 'rgba(132,132,200,0.06)', edge: '#DCDCEA', ring: '#E9E9F4', fill: 'rgba(140,140,196,0.26)', line: '#8C8CC4', lockFill: 'rgba(140,140,196,0.08)', lockLine: '#B9B9DA' }
+    : { bg: 'rgba(56,54,108,0.14)', edge: 'rgba(255,255,255,0.38)', ring: 'rgba(255,255,255,0.22)', fill: 'rgba(255,255,255,0.24)', line: '#FFFFFF', lockFill: 'rgba(255,255,255,0.10)', lockLine: 'rgba(255,255,255,0.48)' };
   const pt = (idx, ratio) => {
     const ang = (-90 + idx * 72) * Math.PI / 180;
     return [Math.round((cx + Math.cos(ang) * maxR * ratio) * 10) / 10, Math.round((cy + Math.sin(ang) * maxR * ratio) * 10) / 10];
   };
   const poly = (ratios) => ratios.map((r, i) => pt(i, r).join(',')).join(' ');
-  const outer = `<polygon points="${poly([1, 1, 1, 1, 1])}" fill="rgba(56,54,108,0.14)" stroke="rgba(255,255,255,0.38)" stroke-width="1.4"/>`;
-  const innerRings = [0.66, 0.33].map((r) => `<polygon points="${poly([r, r, r, r, r])}" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>`).join('');
+  const outer = `<polygon points="${poly([1, 1, 1, 1, 1])}" fill="${C.bg}" stroke="${C.edge}" stroke-width="1.4"/>`;
+  const innerRings = [0.66, 0.33].map((r) => `<polygon points="${poly([r, r, r, r, r])}" fill="none" stroke="${C.ring}" stroke-width="1"/>`).join('');
   const spokes = [0, 1, 2, 3, 4].map((i) => {
     const [x, y] = pt(i, 1);
-    return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(255,255,255,0.22)" stroke-width="1"/>`;
+    return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${C.ring}" stroke-width="1"/>`;
   }).join('');
   let dataLayer = '';
   if (unlocked) {
@@ -299,9 +303,9 @@ function radarSvgUri(scores, unlocked) {
       const halo = i === topIdx ? `<circle cx="${x}" cy="${y}" r="8.2" fill="rgba(201,227,58,0.34)"/>` : '';
       return `${halo}<circle cx="${x}" cy="${y}" r="${i === topIdx ? '5.2' : '4.4'}" fill="#C9E33A" stroke="#FFFFFF" stroke-width="1.8"/>`;
     }).join('');
-    dataLayer = `<polygon points="${poly(rs)}" fill="rgba(255,255,255,0.24)" stroke="#FFFFFF" stroke-width="2.4" stroke-linejoin="round"/>${dots}`;
+    dataLayer = `<polygon points="${poly(rs)}" fill="${C.fill}" stroke="${C.line}" stroke-width="2.4" stroke-linejoin="round"/>${dots}`;
   } else {
-    dataLayer = `<polygon points="${poly([0.52, 0.52, 0.52, 0.52, 0.52])}" fill="rgba(255,255,255,0.10)" stroke="rgba(255,255,255,0.48)" stroke-width="1.6" stroke-dasharray="4 4"/>`;
+    dataLayer = `<polygon points="${poly([0.52, 0.52, 0.52, 0.52, 0.52])}" fill="${C.lockFill}" stroke="${C.lockLine}" stroke-width="1.6" stroke-dasharray="4 4"/>`;
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">${outer}${innerRings}${spokes}${dataLayer}</svg>`;
   return 'data:image/svg+xml;base64,' + toBase64(svg);
@@ -554,4 +558,4 @@ function rowCols(rows, winText) {
   return { tag, sc: sc ? sc + 4 : 0 };
 }
 
-module.exports = { rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, rivalsView, NONE };
+module.exports = { radarSvgUri, rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, rivalsView, NONE };

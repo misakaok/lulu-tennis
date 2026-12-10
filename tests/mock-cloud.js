@@ -8,10 +8,11 @@ const Module = require('module');
 const path = require('path');
 
 const FN_PATH = path.resolve(__dirname, '../cloudfunctions/tennis/index.js');
+const WEATHER_PATH = path.resolve(__dirname, '../cloudfunctions/tennis/weather-api.js');
 
 module.exports = function createEnv() {
   const env = { store: {}, openid: '', queries: 0, clock: 1000, deletedFiles: [], deleteFails: [], textChecks: [], mediaChecks: [] };
-  const IN = Symbol('in'), NEQ = Symbol('neq'), GT = Symbol('gt'), REMOVE = Symbol('remove');
+  const IN = Symbol('in'), NEQ = Symbol('neq'), GT = Symbol('gt'), REMOVE = Symbol('remove'), INC = Symbol('inc');
   const SD = { serverDate: true };
   const coll = (n) => (env.store[n] = env.store[n] || {});
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -19,7 +20,7 @@ module.exports = function createEnv() {
     const v = w[k], d = doc[k];
     if (v && v[IN]) return v.list.includes(d);
     if (v && v[NEQ]) return JSON.stringify(d) !== JSON.stringify(v.v);
-    if (v && v[GT]) return typeof d === 'number' && d > v.v;
+    if (v && v[GT]) return (typeof d === 'number' || typeof d === 'string') && typeof d === typeof v.v && d > v.v;
     if (Array.isArray(d) && !Array.isArray(v)) return d.includes(v);
     return JSON.stringify(d) === JSON.stringify(v);
   });
@@ -31,6 +32,7 @@ module.exports = function createEnv() {
       ks.slice(0, -1).forEach((x) => { if (!t[x] || typeof t[x] !== 'object') t[x] = {}; t = t[x]; });
       const last = ks[ks.length - 1];
       if (v && v[REMOVE]) delete t[last];
+      else if (v && v[INC]) t[last] = (typeof t[last] === 'number' ? t[last] : 0) + v.n;
       else t[last] = v === SD ? ++env.clock : v && v.__set ? clone(v.v) : clone(v === undefined ? null : v);
     });
     return doc;
@@ -79,7 +81,7 @@ module.exports = function createEnv() {
   }
   const command = {
     in: (list) => ({ [IN]: true, list }), neq: (v) => ({ [NEQ]: true, v }), gt: (v) => ({ [GT]: true, v }),
-    set: (v) => ({ __set: 1, v }), remove: () => ({ [REMOVE]: true }),
+    set: (v) => ({ __set: 1, v }), remove: () => ({ [REMOVE]: true }), inc: (n) => ({ [INC]: true, n }),
   };
   let transactions = Promise.resolve();
   const runTransaction = (fn) => {
@@ -120,6 +122,18 @@ module.exports = function createEnv() {
     } },
   };
 
+  // 和风天气接口（cloudfunctions/tennis/weather-api.js）不发外网请求：env.weatherOff 当作没配置密钥；
+  //   env.weather(path) 返回接口的 JSON（抛错就是这次查询失败）；每次真正调用的 path 记在 env.weatherCalls
+  env.weatherCalls = [];
+  const weatherApi = {
+    configured: () => !env.weatherOff,
+    get: async (p) => {
+      env.weatherCalls.push(p);
+      if (!env.weather) throw new Error('mock：没有设置 env.weather');
+      return env.weather(p);
+    },
+    parse: () => { throw new Error('mock'); },
+  };
   env.coll = coll;
   env.put = (n, doc) => { coll(n)[doc._id] = clone(doc); return doc; };
   env.load = (file) => {
@@ -127,6 +141,7 @@ module.exports = function createEnv() {
     const orig = Module._resolveFilename;
     Module._resolveFilename = function (req, ...a) { return req === 'wx-server-sdk' ? 'wx-server-sdk' : orig.call(this, req, ...a); };
     require.cache['wx-server-sdk'] = { id: 'wx-server-sdk', filename: 'wx-server-sdk', loaded: true, exports: sdk };
+    require.cache[WEATHER_PATH] = { id: WEATHER_PATH, filename: WEATHER_PATH, loaded: true, exports: weatherApi };
     delete require.cache[target];
     try { env.fn = require(target); } finally { Module._resolveFilename = orig; }
     return env.fn;

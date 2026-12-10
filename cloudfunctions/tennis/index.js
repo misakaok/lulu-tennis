@@ -13,6 +13,7 @@ const OF = require('./shared/official');
 const G = require('./shared/growth');
 const K = require('./shared/racket');
 const CUP = require('./shared/cup');
+const WAPI = require('./weather-api'); // 和风天气（活动天气）：只有这里发外网请求
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 const db = cloud.database();
@@ -1989,6 +1990,170 @@ async function drawDetail({ drawId }, uid) {
   };
 }
 
+/* ---------- 活动天气（2026-12-10，和风天气） ---------- */
+// 活动详情「时间地点」卡的天气：只读，查不查、查哪种看 E.weatherPlan（和前端同一套）。用和风天气 v1 接口（v7 要停用）。
+//   同一城市共用一份：坐标取到 0.1 度（约 10 公里）去查，结果存在 weather_cache（仅管理端可读写），3 小时内不重复查；
+//   按小时的预报只到查的时候往后 24 小时，存着的那份不到这次要的最后一个整点就重查（同一个钟点内查过的不重查，查了也一样）；
+//   接口出错时 12 小时内的旧结果照用。每天最多真正调用 WEATHER_DAILY_CAP 次接口（计数也在 weather_cache），
+//   超了当天就不显示，保证不出免费额度（每月 5 万次）。接口出错后先停一阵再试（15 分钟起翻倍，最长 6 小时；
+//   和风天气说连续出错的请求可能被当成攻击、冻结账号）。没配置、查不到都只回 weather: null，不报错
+const WEATHER = 'weather_cache';
+const WEATHER_FRESH_MS = 3 * 3600 * 1000, WEATHER_STALE_MS = 12 * 3600 * 1000, WEATHER_DAILY_CAP = 1000;
+const WEATHER_BACKOFF_MS = 15 * 60 * 1000, WEATHER_BACKOFF_MAX_MS = 6 * 3600 * 1000;
+async function drawWeather({ drawId }) {
+  if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
+  const draw = await getDoc('draws', drawId);
+  if (!draw || draw.deleted) deny('活动不存在，可能已被删除');
+  const plan = E.weatherPlan(draw, Date.now());
+  if (!plan || !WAPI.configured()) return { weather: null };
+  const loc = E.locationOf(draw.location);
+  const raw = await weatherRaw(plan.kind, loc.latitude.toFixed(1), loc.longitude.toFixed(1), plan.kind === 'hourly' ? plan.hours[plan.hours.length - 1] : '');
+  return { weather: raw ? weatherView(plan, raw.json || {}, raw.at) : null };
+}
+
+const wFind = async (id) => (await db.collection(WEATHER).where({ _id: id }).limit(1).get()).data[0] || null;
+// lastHour：按小时的这次要用到的最后一个整点（'YYYY-MM-DDTHH'，北京时间）；maxAge：存着的那份多久以内直接用（定时预热用得短一些）
+async function weatherRaw(kind, lat, lon, lastHour, maxAge) {
+  const id = `w_${kind}_${lat}_${lon}`.replace(/-/g, 'm').replace(/\./g, '_');
+  const now = Date.now();
+  const [hit, state] = await Promise.all([wFind(id), wFind('state')]);
+  const covers = (doc) => !lastHour || (doc.json && Array.isArray(doc.json.hours) && doc.json.hours.some((h) => h && h.t === lastHour))
+    || Math.floor(doc.at / 3600000) === Math.floor(now / 3600000); // 同一个钟点内重查结果一样，不重查
+  if (hit && now - hit.at < (maxAge || WEATHER_FRESH_MS) && covers(hit)) return hit;
+  const old = hit && now - hit.at < WEATHER_STALE_MS ? hit : null;
+  if (state && state.until > now) return old; // 刚出过错，先停一阵
+  // 只有接口本身出错才停一阵；记次数、存结果这些数据库读写出错不算（不然数据库偶尔出错也会让所有人停掉天气）
+  try { if (!(await weatherQuota())) return old; } catch (e) { console.error('[天气] 记调用次数失败，这次不查', e); return old; }
+  let json;
+  try {
+    json = await WAPI.get(kind === 'hourly'
+      ? `/weather/v1/hourly/${lat}/${lon}?hours=24&lang=zh`
+      : `/weather/v1/daily/${lat}/${lon}?days=7&lang=zh`);
+  } catch (e) {
+    const fails = ((state && state.fails) || 0) + 1;
+    const wait = Math.min(WEATHER_BACKOFF_MAX_MS, WEATHER_BACKOFF_MS * Math.pow(2, fails - 1));
+    console.warn('[天气] 查询失败', e && e.message, `，${Math.round(wait / 60000)} 分钟后再试`);
+    try { await db.collection(WEATHER).doc('state').set({ data: { fails, until: now + wait, error: String((e && e.message) || '').slice(0, 120) } }); } catch (e2) { console.error(e2); }
+    return old;
+  }
+  const doc = { kind, json: weatherSlim(kind, json), at: now };
+  try {
+    await db.collection(WEATHER).doc(id).set({ data: doc });
+    if (state && state.fails) await db.collection(WEATHER).doc('state').set({ data: { fails: 0, until: 0 } });
+  } catch (e) { console.error('[天气] 存缓存失败', e); } // 这次照样显示，下次再查
+  return doc;
+}
+
+// 当天的接口调用次数（北京时间）：先读后加，几个人同时查最多多出几次，只是一道保险
+async function weatherQuota() {
+  const day = today(), id = 'quota_' + day;
+  const q = await wFind(id);
+  if (q && q.n >= WEATHER_DAILY_CAP) return false;
+  if (q) await db.collection(WEATHER).doc(id).update({ data: { n: _.inc(1) } });
+  else await db.collection(WEATHER).doc(id).set({ data: { day, n: 1 } });
+  return true;
+}
+
+// 定时预热（2026-12-10）：触发器 weatherWarm 每小时跑一次（config.json），把 7 天内要显示天气的活动所在城市提前查好，
+//   看活动的人直接用存着的那份，不用等接口。存着的超过 90 分钟就重查（触发早晚几秒也不会拖到 3 小时）；
+//   一小时内就要改成按小时显示的活动，按小时的也先查好。和 drawWeather 同一份缓存、同一个每天上限、出错照样先停一阵。
+//   云函数 10 秒超时：跑满 WEATHER_WARM_BUDGET_MS 就不再查新的，剩下的下次再查（已查好的下次直接跳过，轮得到）
+const WEATHER_WARM_AGE_MS = 90 * 60 * 1000, WEATHER_WARM_EVERY_MS = 3600 * 1000, WEATHER_WARM_BUDGET_MS = 5000;
+async function weatherWarm() {
+  if (!WAPI.configured()) return { warmed: 0 };
+  const now = Date.now();
+  const from = new Date(now + 8 * 3600 * 1000 - 24 * 3600 * 1000).toISOString().slice(0, 10); // 北京时间昨天：只读还没过的活动
+  const list = await allDocs('draws', { date: _.gt(from), deleted: _.neq(true) });
+  const jobs = {};
+  list.forEach((d) => {
+    const loc = E.locationOf(d.location);
+    if (!loc) return;
+    const lat = loc.latitude.toFixed(1), lon = loc.longitude.toFixed(1);
+    // 现在要显示的（按小时的要盖住最后一个整点），和一小时后要显示的（只要先有一份）
+    [[now, true], [now + WEATHER_WARM_EVERY_MS, false]].forEach(([t, need]) => {
+      const plan = E.weatherPlan(d, t);
+      if (!plan) return;
+      const k = `${plan.kind}|${lat}|${lon}`, last = need && plan.kind === 'hourly' ? plan.hours[plan.hours.length - 1] : '';
+      if (!jobs[k]) jobs[k] = { kind: plan.kind, lat, lon, last };
+      else if (last > jobs[k].last) jobs[k].last = last;
+    });
+  });
+  let warmed = 0, skipped = 0;
+  for (const j of Object.values(jobs)) { // 一个一个查，不并发打接口
+    if (Date.now() - now > WEATHER_WARM_BUDGET_MS) { skipped++; continue; }
+    const raw = await weatherRaw(j.kind, j.lat, j.lon, j.last, WEATHER_WARM_AGE_MS);
+    if (raw && raw.at >= now) warmed++; // 只数这次真查到的（出错停着、次数用完时回的旧结果不算）
+  }
+  if (skipped) console.warn('[天气预热] 时间不够，这次跳过', skipped, '个');
+  return { warmed, cities: Object.keys(jobs).length, skipped };
+}
+
+// 第三方数据只留要用的几项：文字去掉控制字符、限长，数字取有限值；时间换成北京时间（接口回的是 UTC，形如 2024-08-10T22:00Z）
+const wText = (v, n) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n || 8) : '');
+const wNum = (v) => { const x = v && typeof v === 'object' ? v.value : v; return x !== '' && x !== null && Number.isFinite(Number(x)) ? Number(x) : null; };
+const wCst = (iso) => { const ms = typeof iso === 'string' ? Date.parse(iso) : NaN; return Number.isFinite(ms) ? new Date(ms + 8 * 3600 * 1000).toISOString() : ''; };
+// 按天预报的日期：开始时间（北京时间 0 点）再加 12 小时取日期，开始时间差几个小时也不会算到前后一天
+const wNoon = (iso) => { const ms = typeof iso === 'string' ? Date.parse(iso) : NaN; return Number.isFinite(ms) ? new Date(ms + 20 * 3600 * 1000).toISOString().slice(0, 10) : ''; };
+const wPart = (x) => {
+  const w = (x && x.wind) || {}, pr = (x && x.precipitation) || {};
+  return {
+    text: wText(x && x.condition && x.condition.text), deg: wNum(w.direction && w.direction.degree), compass: wText(w.direction && w.direction.compass, 4),
+    scale: wNum(w.scale), prob: wNum(pr.probability), amount: wNum(pr.amount), type: wText(pr.type, 8),
+  };
+};
+function weatherSlim(kind, json) {
+  const attr = (Array.isArray(json && json.metadata && json.metadata.attributions) ? json.metadata.attributions : [])
+    .map((x) => wText(x, 120)).filter(Boolean).slice(0, 3);
+  if (kind === 'hourly') {
+    return { attr, hours: (Array.isArray(json && json.hours) ? json.hours : []).slice(0, 48).map((h) => Object.assign(wPart(h), {
+      t: wCst(h && h.forecastTime).slice(0, 13), temp: wNum(h && h.temperature),
+    })) };
+  }
+  return { attr, days: (Array.isArray(json && json.days) ? json.days : []).slice(0, 10).map((d) => ({
+    date: wNoon(d && d.forecastStartTime), // 那天的北京时间日期
+    min: wNum(d && d.temperatureMin), max: wNum(d && d.temperatureMax), day: wPart(d && d.daytime), night: wPart(d && d.nighttime),
+  })) };
+}
+
+// 卡片上显示的几项
+const W_DIRS = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+const W_COMPASS = { n: 0, nne: 0, ne: 1, ene: 1, e: 2, ese: 2, se: 3, sse: 3, s: 4, ssw: 4, sw: 5, wsw: 5, w: 6, wnw: 6, nw: 7, nnw: 7 };
+function wWind(p) {
+  if (p.compass === 'vrb') return p.scale === null ? '风向不定' : `风向不定 ${Math.round(p.scale)} 级`;
+  const i = p.deg !== null && p.compass !== 'none' ? Math.round((((p.deg % 360) + 360) % 360) / 45) % 8 : W_COMPASS[p.compass];
+  if (i === undefined || p.scale === null) return '';
+  return `${W_DIRS[i]}风 ${Math.round(p.scale)} 级`;
+}
+const wIcon = (t, type) => (/雪/.test(t) || type === 'snow' ? 'snow' : /雨/.test(t) ? 'rain' : /阴|雾|霾|沙|尘/.test(t) ? 'overcast' : /晴/.test(t) && !/云/.test(t) ? 'sunny' : 'cloudy');
+const wWet = (p) => /雨|雪/.test(p.text) || (p.prob !== null && p.prob >= 0.5);
+const wRain = (ps) => (ps.some((p) => /雪/.test(p.text) || p.type === 'snow') ? '可能下雪' : '可能下雨');
+const wPct = (prob) => Math.round(prob * 100);
+const wClock = (ms) => new Date(ms + 8 * 3600 * 1000).toISOString().slice(11, 16);
+function weatherView(plan, json, at) {
+  const attr = Array.isArray(json.attr) ? json.attr : [];
+  if (plan.kind === 'hourly') {
+    const by = {};
+    (Array.isArray(json.hours) ? json.hours : []).forEach((h) => { if (h && h.t) by[h.t] = h; });
+    const rows = plan.hours.map((k) => by[k]).filter((h) => h && h.temp !== null && h.text);
+    if (!rows.length) return null;
+    const cells = rows.map((h) => ({
+      t: h.t.slice(11, 13) + ':00', icon: wIcon(h.text, h.type), text: h.text, temp: Math.round(h.temp) + '°',
+      pop: h.prob === null ? '' : `降水 ${wPct(h.prob)}%`, wet: wWet(h),
+    }));
+    const first = rows[0].text, last = rows[rows.length - 1].text;
+    return { kind: 'hourly', title: first === last ? first : `${first}转${last}`, rain: rows.some(wWet) ? wRain(rows) : '', cells, updated: wClock(at), attr };
+  }
+  const day = (Array.isArray(json.days) ? json.days : []).find((x) => x && x.date === plan.date);
+  if (!day || day.min === null || day.max === null) return null;
+  const p = plan.night ? day.night : day.day;
+  if (!p || !p.text) return null;
+  const rain = p.prob !== null && p.prob > 0 ? `降水概率 ${wPct(p.prob)}%` : '预计无降水';
+  return {
+    kind: 'daily', text: p.text, icon: wIcon(p.text, p.type), temp: `${Math.round(day.min)}～${Math.round(day.max)}°`,
+    sub: [wWind(p), rain].filter(Boolean).join(' · '), rain: wWet(p) ? wRain([p]) : '', updated: wClock(at), attr,
+  };
+}
+
 // 我报过名的活动（自己报的，或被搭档带上的）：活动页「我的活动」用。前端原来要分 2～4 次读
 // 每条报名带 waiting（2026-11-27，1.3.0「不漏消息」用来提示「已递补 / 进入候补」）：只算还在报名中的活动，
 // 按这个活动的完整名单和名额实时算（和活动详情、signUp 同一套 E.waitingOf / E.capacityOf），不下发别人的报名
@@ -2175,6 +2340,8 @@ async function memberStatus(_d, uid) {
     out.hasProfile = !!me;
     out.shown = me && typeof me.shown === 'boolean' ? me.shown : null;
     out.shownVer = me && me.shown === true ? (me.shownVer || 1) : 0; // 同意的是第几版说明（旧的没有记 1）
+    // 加入时间（「我的」头卡写「加入 LULU 第 N 天」）：成为正式成员的时间（邀请加入 / 审核通过）；没有（管理员、老记录）就用申请时间，再没有用建资料的时间
+    out.joinedAt = tsOf({ createdAt: m.decidedAt || m.appliedAt }) || tsOf(me);
   }
   // 管理员：顺带返回待审核的申请数，小程序里用来提示（「我的」红点 + 成员管理入口）。不发微信消息
   if (out.isAdmin) {
@@ -2940,7 +3107,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；
@@ -2957,6 +3124,12 @@ exports.main = async (event) => {
     console.log('[照片检测推送]', JSON.stringify({ trace: event.trace_id || event.traceId || '', suggest: (event.result || {}).suggest || '', label: (event.result || {}).label || 0, errcode: event.errcode !== undefined ? event.errcode : event.errCode, source }));
     try { return await onMediaCheck(event); } // 数据库故障交由平台重试，不吞掉尚未提交的结果
     catch (e) { console.error('[照片检测处理出错]', e && (e.errMsg || e.message), e && e.stack); throw e; }
+  }
+  // 定时触发器（config.json 的 triggers）：事件里 Type = Timer。小程序端、开发者工具调用的 SOURCE 是 wx_client / wx_devtools 等，一律拒绝
+  if (event && event.Type === 'Timer') {
+    const tags = String(cloud.getWXContext().SOURCE || '').split(',').map((x) => x.trim());
+    if (event.TriggerName !== 'weatherWarm' || tags.some((x) => /^wx_(client|devtools|localdebug)$/.test(x))) return { ok: false, error: '未知操作' };
+    try { return Object.assign({ ok: true }, await weatherWarm()); } catch (e) { console.error('[天气预热] 出错', e && e.message); return { ok: false }; }
   }
   const { OPENID } = cloud.getWXContext();
   const fn = ACTIONS[event && event.action];

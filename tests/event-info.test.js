@@ -133,7 +133,7 @@ test('「我的」页：LULU 积分卡先显示本机记着的上一次结果（
   assert.deepStrictEqual([reads, g.data.gw], [1, undefined]);
   // 入口格子只写名称（2026-12-04 用户要求去掉第二行说明），新申请只用右上角数字角标
   const xml = fs.readFileSync(path.join(__dirname, '../pages/me/me.wxml'), 'utf8');
-  assert.ok(!/class="me-s|仅管理员|生成邀请码|成局率|解锁球风|gw\./.test(xml) && /<view class="me-ic me-ic-members"><text wx:if="\{\{pendingApply\}\}" class="me-badge num">\{\{pendingApply > 99 \? '99\+' : pendingApply\}\}<\/text><\/view>/.test(xml));
+  assert.ok(!/class="me-s|仅管理员|生成邀请码|成局率|解锁球风|gw\./.test(xml) && /<view class="me-ic me-ic-members"><\/view><text class="me-an">成员管理<\/text><text wx:if="\{\{pendingApply\}\}" class="me-anum num">\{\{pendingApply > 99 \? '99\+' : pendingApply\}\}<\/text>/.test(xml));
 });
 
 test('活动列表置顶：置顶的排最前（越晚置顶越靠前），带「置顶」标签；其余保持原顺序；「我的活动」同样', () => {

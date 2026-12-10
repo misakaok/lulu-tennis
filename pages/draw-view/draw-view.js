@@ -19,6 +19,27 @@ const EB = require('../../utils/event-best'); // 「本场之最」：活动打�
 const { setChanged } = require('../../utils/set-changed'); // 预览、云端两次内容一样时不再整块传（对阵表、赛程有十几 KB，对阵组件也不用重算）
 
 const NO_PARTNER = '暂时没有搭档（由发起人配对）';
+// 读到过的活动天气：{ 活动 ID: { at, sig, w } }，也存在本机（cache_weather，退出成员身份时 clearProtected 一起清掉）。
+//   再打开同一个活动时第一帧先画（3 小时内、同一份预报；重启小程序也算），云端读完再更正
+const WEATHER_KEY = 'cache_weather', WEATHER_MEMO_MS = 3 * 3600 * 1000;
+// 内存里那份在缓存代际变了时（写操作、下拉刷新、退出成员身份 clearProtected）重新从本机读：退出身份后本机已清空，不会再把旧的写回去
+let weatherMemo = null, weatherEpoch = -1;
+const wMemo = () => {
+  const ep = require('../../utils/memo').epoch();
+  if (!weatherMemo || ep !== weatherEpoch) {
+    weatherEpoch = ep;
+    try { const v = wx.getStorageSync(WEATHER_KEY); weatherMemo = v && typeof v === 'object' ? v : {}; } catch (e) { weatherMemo = {}; }
+  }
+  return weatherMemo;
+};
+function wRemember(id, v) { // v 为 null 就删掉；顺带清掉过期的，本机只留 3 小时内的
+  const m = wMemo(), now = Date.now();
+  if (v) m[id] = v; else delete m[id];
+  Object.keys(m).forEach((k) => { if (!m[k] || !(now - m[k].at < WEATHER_MEMO_MS)) delete m[k]; });
+  try { wx.setStorage({ key: WEATHER_KEY, data: m, fail() {} }); } catch (e) {}
+}
+// 记着的天气是哪一份：预报种类、日期、整点和城市（坐标取到 0.1 度，和云端一样）都一样才拿来先画；活动时间、地点改了就不用
+const weatherSig = (d, plan) => { const l = E.locationOf(d.location); return l ? JSON.stringify([plan, l.latitude.toFixed(1), l.longitude.toFixed(1)]) : ''; };
 const TOOLS = [{ t: '场边记分', url: '/pkg-manage/scorer/scorer' }, { t: '排班与冲场', url: '/pkg-tools/mixer/mixer' }];
 
 // 头卡说明行：对阵生成后不再写「每组前 N 名进入下一轮」（下面积分榜标题里有），日期也不写（时间地点卡里有）——2026-11-29 用户看到这一行太长、日期被拆成两行
@@ -79,7 +100,7 @@ Page({
     cupTag: '', cupBox: null, canEditCup: false, cupKindBusy: false, isRot: false, rotRounds: [],
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图',
     isDouble: false, signups: [], rkW: 1, wdW: 0, signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
-    partnerOpts: [], info: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
+    partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
     matches: [], best: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
@@ -149,6 +170,10 @@ Page({
         extra = { btnReady: true };
       }
       this.show(d, all, me, myId, null, null, extra);
+      const wm = wMemo()[this.id], wp = E.weatherPlan(d, Date.now());
+      if (wm && wp && wm.sig === weatherSig(d, wp) && Date.now() - wm.at < WEATHER_MEMO_MS) { this.wSig = wm.sig; this.setData({ weather: wm.w }); }
+      // 天气不等活动详情：本机有这个活动就马上去查（和 drawDetail 同时读），云端读完详情再调一次也是接着这一个请求（cloud.cached 正在读的不重复发）
+      this.loadWeather(d);
       if (d.status !== 'signup' && peekCup && require('../../utils/member').isAdminLocal() && C.drawCupOf(d)) this.applyCup(peekCup);
     } catch (e) { console.warn('[活动详情] 本机缓存画不出来，等云端', e); }
   },
@@ -180,6 +205,7 @@ Page({
         ]);
       }
       if (stale()) return;
+      this.loadWeather(d); // 详情一到就查天气，不等页面画完、不等战绩（本机有这个活动时 preview 里已经发出，这里接着用）
       const fresh = { bundle, signups };
       if (shared.all && shared.players) {
         this.matchesKnown = shared.known;
@@ -502,6 +528,31 @@ Page({
     });
   },
   ownerWithdraw(e) { const entrant = this.data.wdCandidates[Number(e.detail.value)]; return entrant ? this.doWithdraw({ entrant }) : undefined; },
+
+  // 活动天气（2026-12-10，和风天气）：「时间地点」卡里的「天气」一行。只给 7 天内还没开打、选了地图位置的活动（E.weatherPlan，和云端同一套）；
+  //   离开打 22 小时内显示开打起 3 个整点，更早按天。云端按城市缓存 3 小时；查不到就不显示这一行，不提示失败、不推送
+  async loadWeather(d) {
+    const plan = E.weatherPlan(d, Date.now());
+    if (!plan) { // 不该显示了（已开打、提前结束、改了日期 / 地点）：作废还在路上的请求（preview 里按本机旧数据发出的），不再画
+      this.weatherSeq = (this.weatherSeq || 0) + 1;
+      if (wMemo()[this.id]) wRemember(this.id, null);
+      if (this.data.weather) { this.wSig = ''; this.setData({ weather: null }); }
+      return;
+    }
+    const seq = this.weatherSeq = (this.weatherSeq || 0) + 1, sig = weatherSig(d, plan);
+    try {
+      const r = await cloud.cached('drawWeather', { drawId: this.id });
+      if (seq !== this.weatherSeq || this.gone) return;
+      const w = (r && r.weather) || null;
+      wRemember(this.id, w ? { at: Date.now(), sig, w } : null);
+      this.wSig = w ? sig : '';
+      if (JSON.stringify(w) !== JSON.stringify(this.data.weather)) this.setData({ weather: w });
+    } catch (e) {
+      console.warn('[活动天气] 没读到', e && e.message);
+      // 已经画着的天气留着；活动时间、地点改过（画着的是旧日期、旧城市的）就收起
+      if (seq === this.weatherSeq && !this.gone && this.data.weather && this.wSig !== sig) { this.wSig = ''; this.setData({ weather: null }); }
+    }
+  },
 
   openMap() {
     const d = this.d, loc = d.location;
