@@ -1,4 +1,6 @@
-<view wx:if="{{!canPublish && authError}}" class="page muted">{{authError}}</view>
+<view wx:if="{{!canPublish && authError}}" class="page">
+  <view class="empty"><image class="empty-art" src="/images/art-net.png" mode="aspectFit" /><view>{{authError}}</view><view wx:if="{{denied}}" class="btn-line small" hover-class="tap-on" bindtap="goHome">回到活动首页</view></view>
+</view>
 <view wx:elif="{{settingsLoading}}" class="page muted"></view>
 <block wx:elif="{{canPublish}}">
 <view class="page">

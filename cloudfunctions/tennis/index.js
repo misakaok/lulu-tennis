@@ -1126,7 +1126,7 @@ async function manageDraw(drawId, uid) {
 // 新生成的对阵是否带三四名（2026-11-29 用户要求）：单淘汰和循环＋淘汰，只要淘汰阶段有 4 强那一轮（签数 >= 4）
 // 第 3、4 名：2026-12-06 起新对阵不再生成（用户要求），旧活动的见 E.thirdOn
 
-// 创建球友活动：只有设置（开放报名），或连同签表一起（直接生成）
+// 新建活动：只有设置（开放报名），或连同签表一起（直接生成）
 async function createDraw({ draw }, uid) {
   const p = plainObj(draw) ? draw : {};
   const settings = cleanSettings(p);

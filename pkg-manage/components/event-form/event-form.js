@@ -1,4 +1,4 @@
-// 活动信息表单（创建球友活动和编辑活动共用）：日期、开始时间、场地、地图定位、建议水平
+// 活动信息表单（新建活动和编辑活动共用）：日期、开始时间、场地、地图定位、建议水平
 const E = require('../../../utils/event');
 const R = require('../../../utils/rating');
 const PL = require('../../utils/places');

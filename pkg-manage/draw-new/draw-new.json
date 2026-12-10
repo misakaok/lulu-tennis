@@ -1,5 +1,5 @@
 {
-  "navigationBarTitleText": "创建球友活动",
+  "navigationBarTitleText": "新建活动",
   "usingComponents": {
     "draw-board": "/components/draw-board/draw-board",
     "event-form": "/pkg-manage/components/event-form/event-form",

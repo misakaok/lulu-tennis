@@ -3,7 +3,7 @@
   min-height: 300rpx;
   background: #9A9AC6; /* 图片还没显示出来时的底色，和左边场地颜色接近 */
   color: #fff; padding: 40rpx 36rpx 44rpx; border-radius: 0 0 40rpx 40rpx;
-  /* 文字上下居中：普通球友没有「创建球友活动」按钮，内容矮，不居中会全挤在上面、下面空一截 */
+  /* 文字上下居中：普通球友没有「新建活动」按钮，内容矮，不居中会全挤在上面、下面空一截 */
   display: flex; flex-direction: column; justify-content: center;
 }
 .hero-in { width: 56%; }

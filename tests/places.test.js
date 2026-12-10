@@ -1,4 +1,4 @@
-// 创建球友活动「最近使用的地点」：从已有活动取、去重、点选填回表单，以及创建后详情页导航到正确地点
+// 新建活动「最近使用的地点」：从已有活动取、去重、点选填回表单，以及创建后详情页导航到正确地点
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');

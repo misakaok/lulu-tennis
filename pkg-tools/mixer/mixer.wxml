@@ -84,7 +84,7 @@
           <view wx:for="{{res.summary}}" wx:key="id" class="sum-c">{{item.name}} <text class="b">{{item.played}}轮</text></view>
         </view>
       </view>
-      <view class="btn-primary" hover-class="tap-on" bindtap="copyPlan">复制排班表发到群里</view>
+      <view class="btn-primary" hover-class="tap-on" bindtap="copyPlan">复制排班表</view>
     </block>
   </block>
 

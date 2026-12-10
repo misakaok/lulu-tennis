@@ -1,4 +1,4 @@
-// 创建球友活动：先定好赛制（单双打、局制、金球、盘数、淘汰 / 小组），再开放报名或直接选人抽签
+// 新建活动：先定好赛制（单双打、局制、金球、盘数、淘汰 / 小组），再开放报名或直接选人抽签
 const D = require('../../utils/draw');
 const E = require('../../utils/event');
 const R = require('../../utils/rating');
@@ -24,7 +24,7 @@ const PLACE_DROPPED = { title: '已创建。地点名称没通过安全检测，
 
 Page({
   data: {
-    canPublish: false, authError: '', title: '', mode: 'bracket', size: 8, groupCount: 4, entry: 'signup',
+    canPublish: false, authError: '', denied: false, title: '', mode: 'bracket', size: 8, groupCount: 4, entry: 'signup',
     type: 'single', advance: 2, fillByes: false, canFill: false, byRound: false, koInfo: '',
     category: '', limit: 0, limits: LIMITS.single, waitInfo: '',
     rules: { group: DEF_RULE, ko: DEF_RULE, rounds: {} }, koRoundList: [],
@@ -39,12 +39,15 @@ Page({
     editingSettings: false, settingsLoading: false, fixedRotation: false,
   },
 
+  goHome() { wx.reLaunch({ url: '/pages/draw/draw' }); },
+
   async onLoad(options) {
     const editingSettings = !!(options && options.id && options.settings === '1');
     // 每次打开都实时校验身份；本机记得是管理员（24 小时内确认过）就先显示表单、校验在后台跑，不通过再收起（提交仍由云端校验）
     const M = require('../../utils/member');
-    const check = M.status().then((m) => (m.status === 'active' && m.isAdmin ? '' : '只有管理员可以发布活动'), () => '身份校验失败，请返回后重试');
-    const lock = (err) => { if (err) this.setData({ canPublish: false, authError: err }); return !!err; };
+    const DENIED = '这个页面仅限管理员使用';
+    const check = M.status().then((m) => (m.status === 'active' && m.isAdmin ? '' : DENIED), () => '身份校验失败，请返回后重试');
+    const lock = (err) => { if (err) this.setData({ canPublish: false, authError: err, denied: err === DENIED }); return !!err; };
     if (M.knownActive() && M.isAdminLocal()) check.then(lock);
     else if (lock(await check)) return;
     this.setData({ canPublish: true, authError: '' });

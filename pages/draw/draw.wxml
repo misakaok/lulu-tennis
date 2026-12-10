@@ -29,7 +29,7 @@
     <view class="hero-title">活动</view>
     <!-- 流程说明两行字（2026-12-06 用户觉得编号圆点四步不如原来好看，换回原来的两行） -->
     <view class="hero-sub"><view>报名参加 → 管理员出对阵</view><view>按场次录分 → 名次和战绩自动更新</view></view>
-    <view wx:if="{{canPublish}}" class="hero-btn" hover-class="tap-on" bindtap="goNew">＋ 创建球友活动</view>
+    <view wx:if="{{canPublish}}" class="hero-btn" hover-class="tap-on" bindtap="goNew">＋ 新建活动</view>
   </view>
 </view>
 

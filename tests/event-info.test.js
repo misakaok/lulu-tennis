@@ -73,7 +73,7 @@ test('活动列表：管理员入口随服务端身份（60 秒缓存）变化�
   assert.strictEqual(p.data.canPublish, false); assert.strictEqual(navigations, 1);
 });
 
-test('活动页「创建球友活动」：本机记得身份就一打开就显示，不等云端；云端说不是再收起', async () => {
+test('活动页「新建活动」：本机记得身份就一打开就显示，不等云端；云端说不是再收起', async () => {
   let admin = true, active = true;
   const member = {
     knownActive: () => true, isAdminLocal: () => true, isGuest: () => false,

@@ -643,7 +643,7 @@ function peekDrawDetail(id) {
 
 // 活动的写入都经云函数（服务端逐个字段校验；只有发起人能改）
 const cloudCall = (action, data) => require('./cloud').call(action, data);
-// 创建球友活动：只有设置 → 开放报名；带 entrants / lines / groups → 直接生成签表。返回活动 ID
+// 新建活动：只有设置 → 开放报名；带 entrants / lines / groups → 直接生成签表。返回活动 ID
 // 返回 { id, placeDropped }：placeDropped = 地点名称没通过内容检测，只保存了地图位置
 async function addDraw(data) { const r = await cloudCall('createDraw', { draw: data }); return { id: r.id, placeDropped: !!r.placeDropped }; }
 // 报名截止后生成签表（已经录分或登记过退赛的不能重新生成）
