@@ -102,7 +102,6 @@ Page({
     // 顶部卡片不做动画（2026-11-25 用户觉得动画太多）：数字直接显示，不滚
     const cards = list.map((r) => cardOf(r, logs, t));
     const o = K.overview(rackets, logs, t);
-    o.lastAgo = o.lastString ? K.agoText(K.daysBetween(o.lastString, t)) : ''; // 写「昨天 / 3 天前」
     setChanged(this, { loading: false, error: '', cards, o, st: statsView(rackets, logs, t) });
   },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },

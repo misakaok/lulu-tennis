@@ -201,9 +201,11 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.ok(/<image class="bd-img" src="\/images\/badges\/\{\{item\.id\}\}\.png" mode="aspectFit" \/>/.test(xml) && !/\{\{item\.icon\}\}/.test(xml));
   assert.ok(/\.bd\.off \.bd-img \{[^}]*grayscale/.test(css));
   assert.ok(/class="bd \{\{item\.got \? 'got' : 'off'\}\}" hover-class/.test(xml) && !/class="bd [^"]*ani-/.test(xml), '徽章不做入场动画（2026-12-06 安卓卡）');
-  // 还没有正式比赛：「我的」照样摆出徽章（都没达成），默认只露前 8 个，告诉本人第一个怎么拿；别人的主页不显示
-  assert.ok(/wx:if="\{\{mine && \(loaded \|\| cached\) && !view\.career\.has\}\}"/.test(xml) && /index < 8 \|\| allBadges/.test(xml));
+  // 还没有正式比赛：「我的」照样摆出徽章（都没达成），默认只露第一行 4 个，告诉本人第一个怎么拿；别人的主页不显示
+  assert.ok(/wx:if="\{\{mine && \(loaded \|\| cached\) && !view\.career\.has\}\}"/.test(xml) && /index < 4 \|\| allBadges/.test(xml));
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
+  // 「编辑资料」胶囊只用半透明白底，不用毛玻璃（页面重画时模糊层重算，字看着会跳）
+  assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit, \.pc-style \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
   // 「我的」入口格子（12-03 改版）：图标是 wxss 里的单色线条图（和活动录分页的场边记分入口同一套），不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
   ['style', 'cup', 'growth', 'members'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '"').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));

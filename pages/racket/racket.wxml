@@ -16,11 +16,8 @@
           <view class="hc"><view class="hc-n num">{{o.stringCount}}</view><view class="hc-l">累计穿线</view></view>
           <view class="hc"><view class="hc-n num">{{o.maintCount}}</view><view class="hc-l">累计维护</view></view>
         </view>
-        <!-- 一支球拍都没有时也显示（「暂无穿线记录」），和有球拍时同一个样子（2026-12-05 用户要求；下面的空卡改成一行小字，不再重复） -->
-        <view class="hero-foot">
-          <text wx:if="{{o.due}}" class="hero-due">{{o.due}} 项到期或快到了</text>
-          <text wx:else>{{o.lastAgo ? '上次穿线 ' + o.lastAgo : '暂无穿线记录'}}</text>
-        </view>
+        <!-- 底下那行只在有穿线 / 维护到期时显示；不写最近一次穿线是几天前（2026-12-10 用户说不需要，在球拍详情头卡里看） -->
+        <view wx:if="{{o.due}}" class="hero-foot"><text class="hero-due">{{o.due}} 项到期或快到了</text></view>
       </view>
     </view>
 

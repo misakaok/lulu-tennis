@@ -26,11 +26,10 @@
 /* 性别、自评、定级中同一种半透明白标签（原来「定级中」是实心白，三个标签两种样子），重点的只加粗 */
 .pc-tag { font-size: 22rpx; background: rgba(255,255,255,0.2); border-radius: 12rpx; padding: 4rpx 14rpx; margin: 0 10rpx 8rpx 0; }
 .pc-tag.hl { font-weight: 600; }
-/* 轻透磨砂小胶囊；过渡写在元素本身上，松手也回弹 */
+/* 半透明白底小胶囊，不用毛玻璃：背景图加载完、页面重画时模糊层会重算，「编辑资料」几个字看着会跳一下 */
 .pc-edit, .pc-style {
   flex: none; padding: 8rpx 22rpx; border-radius: 28rpx; font-size: 24rpx; font-weight: 600; color: #fff;
   background: rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
 }
 .pc-style.on {
   background: #C9E33A; color: #2E3600;

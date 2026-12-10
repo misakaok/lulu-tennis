@@ -35,7 +35,7 @@
       <view wx:for="{{activeList}}" wx:key="uid" class="mrow">
         <!-- 小头像：点开看大图（看清再决定要不要移除照片）；没同意公开展示的照片对管理员也不下发，只显示首字圆。性别仍写在名字旁（「男 ›」可点修改），头像不加性别角标 -->
         <view class="m-avw" data-uid="{{item.uid}}" catchtap="viewPhoto"><pl-av class="avatar m-av" uid="{{item.uid}}" name="{{item.nickname || item.name}}" /></view>
-        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n m-nf"><text class="m-nt">{{item.nickname || item.name || '未设置资料'}}<text wx:if="{{item.nickname && item.name && item.name !== item.nickname}}" class="m-alias">（加入时昵称：{{item.name}}）</text></text><text wx:if="{{item.gender}}" class="m-g" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" data-gender="{{item.gender}}" catchtap="setGender">{{item.gender === 'm' ? '男' : '女'}} ›</text><text wx:if="{{item.admin}}" class="m-tag">管理员</text></view><view class="m-s">{{item.admin ? '系统指定' : item.source === 'invite' ? '邀请加入' : item.source === 'import' ? '历史球友导入' : '申请加入'}}{{item.nickname ? '' : ' · ID 尾号 ' + item.uidTail}}{{item.photoHidden ? ' · 未公开展示，照片不显示' : ''}}</view></view>
+        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n m-nf"><text class="m-nt">{{item.nickname || item.name || '未设置资料'}}</text><text wx:if="{{item.gender}}" class="m-g" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" data-gender="{{item.gender}}" catchtap="setGender">{{item.gender === 'm' ? '男' : '女'}} ›</text><text wx:if="{{item.admin}}" class="m-tag">管理员</text></view><view class="m-s">{{item.admin ? '系统指定' : item.source === 'invite' ? '邀请加入' : item.source === 'import' ? '历史球友导入' : '申请加入'}}{{item.nickname ? '' : ' · ID 尾号 ' + item.uidTail}}{{item.photoHidden ? ' · 未公开展示，照片不显示' : ''}}</view></view>
         <text wx:if="{{!item.gender && (item.nickname || item.name)}}" class="m-a main" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname || item.name}}" data-fresh="{{!item.nickname}}" bindtap="setGender">设置性别</text>
         <!-- 固定两列（2026-12-04）：「移除照片」「移除」各占一列，这一行没有就留空位，上下对齐；整张列表都没有的列不占位置（colPhoto / colRemove） -->
         <text wx:if="{{item.hasPhoto}}" class="m-a danger m-w4" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" bindtap="clearPhoto">移除照片</text>
@@ -49,7 +49,7 @@
     <view wx:if="{{d.others.length}}" class="card">
       <view class="card-title row-t">已拒绝 / 已移除<view class="btn-line mini" hover-class="tap-on" bindtap="clearOthers">清空列表</view></view>
       <view wx:for="{{d.others}}" wx:key="uid" class="mrow">
-        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n">{{item.nickname || item.name}}<text wx:if="{{item.nickname && item.name && item.name !== item.nickname}}" class="m-alias">（加入时昵称：{{item.name}}）</text></view><view class="m-s">{{item.status === 'removed' ? '已移除' : '未通过'}}{{item.reason ? '：' + item.reason : ''}}</view></view>
+        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n">{{item.nickname || item.name}}</view><view class="m-s">{{item.status === 'removed' ? '已移除' : '未通过'}}{{item.reason ? '：' + item.reason : ''}}</view></view>
         <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="restore">恢复为成员</text>
       </view>
     </view>
