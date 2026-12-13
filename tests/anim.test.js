@@ -46,7 +46,10 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   assert.ok(!/ani-|animation/.test(read('pkg-tools/racket-view/racket-view.wxml') + read('pkg-tools/racket-view/racket-view.wxss')), '球拍详情不做动画');
   const rkx = read('pages/racket/racket.wxml');
   assert.ok(!/ani-|animation-delay/.test(rkx) && /animation: rk-idle-ball/.test(read('pages/racket/racket.wxss')), '球拍卡片不做入场动画，小狗照旧颠球');
-  assert.ok(/class="tr \{\{item\.key === myKey \? 'me' : ''\}\}" hover-class/.test(rkw), '排行榜表格行不要入场动画');
+  assert.ok(/class="tr \{\{item\.key === myKey \? 'me' : ''\}\}" data-key/.test(rkw), '排行榜表格行不要入场动画');
+  // 点球员进主页不加按下反馈（2026-12-13 用户说点头像闪一下白：行按下变淡到一半，跳转时还没恢复）：领奖台、榜单行、蛋榜名字
+  assert.ok(!/class="(?:tr|pod|eg-p) [^"]*"[^>]*hover-class/.test(rkw) && (rkw.match(/bindtap="tapPlayer"/g) || []).length === 3, '排行页点球员不加按下反馈');
+  assert.ok(/class="su-row" data-uid="\{\{p\.uid\}\}" bindtap="openPlayer"/.test(read('pages/draw-view/draw-view.wxml')), '活动详情报名名单点球员也不加按下反馈');
   assert.ok(/class="rate-fill" style/.test(rkw), '胜率条不要生长动画');
   assert.ok(!/\.rate-fill \{[^}]*transition/.test(fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8')), '胜率条不要宽度过渡');
   // 战绩页 onHide 保留 Anim.covered / Anim.LEAVE_MS（不漏消息判定是否切走 tab，和动画无关）
