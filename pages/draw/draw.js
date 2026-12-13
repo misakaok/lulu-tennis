@@ -50,7 +50,7 @@ function toView(d, matches, myId, signed, now) {
     if (!signing && role.entrant) roleTags.push(finished ? '参加过' : '参加中');
   }
   const modeText = E.isRotation(d) ? E.MODES.rotation : d.mode === 'groups_ko' ? E.MODES.groups_ko : isG ? E.MODES.groups : E.MODES.bracket;
-  const typeText = (E.categoryText(d) && E.categoryOf(d) !== 'mixed' ? E.categoryText(d) : '') + (E.categoryOf(d) === 'mixed' ? '混双' : cfg.type === 'double' ? '双打' : '单打');
+  const typeText = (E.categoryText(d) && E.categoryOf(d) !== 'mixed' ? E.categoryText(d) : '') + (E.categoryOf(d) === 'mixed' ? '混双' : cfg.type === 'team' ? '遭遇赛' : cfg.type === 'double' ? '双打' : '单打');
   const first = E.isRotation(d) ? E.categoryText(d) : typeText; // 四人轮换名字里已经有「双打」
   // 卡片标签（2026-12-01 改版，用户看过设计图后定的「简化版」）：组别单双打 · 积分活动写「LULU 积分 · 周赛」、
   //   普通活动写活动形式（积分活动的形式在详情页看）；建议水平、种子数只在详情页看

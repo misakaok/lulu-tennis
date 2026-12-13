@@ -582,7 +582,7 @@ test('活动详情的性别角标（场次列表、积分榜 / 对阵表）：�
   run('components/draw-board/draw-board.js', { Component: (c) => { comp = c; } });
   const board = Object.assign({ data: JSON.parse(JSON.stringify(comp.data)), setData(p) { Object.assign(this.data, p); } }, comp.methods);
   const avs = () => { const o = {}; board.data.rounds.forEach((r) => r.matches.forEach((m) => ['a', 'b'].forEach((k) => m[k].avs.forEach((p) => { o[p.name] = p.gender; })))); return o; };
-  const obs = comp.observers['draw, matches, me, genders'];
+  const obs = comp.observers['draw, matches, me, genders, picks'];
   obs.call(board, draw, [], '小明', v.data.genders);
   assert.deepStrictEqual(avs(), want, '对阵表用页面传进来的，不读本机存储');
   // 没传 genders：按本机球员资料找（读不到就没有角标，这就是修之前的问题；读得到照常）

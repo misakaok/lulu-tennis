@@ -27,10 +27,53 @@ function avatarsOf(d, ent) {
   const uidOf = (d && d.uidOf) || {};
   return E.membersOf(d, ent).map((name) => ({ name, uid: uidOf[name] || '', gender: gOf(name, uidOf[name]) }));
 }
+// 遭遇赛积分榜：一队三人各占一行。这一队还没打完的对抗里，按轮次第一次阵容已公布的（没有就看本队交了、还没公布的那次），
+// 把打单打的排第一行、标「单打」，另外两人标「双打」：公布了大家都看得到（on）；没公布时只有本队自己看得到自己交的（own，虚线，picks 是云端只发给本队的）；
+// 这次打完标签就收起，下一次按新的阵容标
+function teamMembers(d, row, fixtures, picks) {
+  const avs = avatarsOf(d, row.name);
+  const open = fixtures.filter((x) => (x.a === row.name || x.b === row.name) && x.ready && !x.void && !x.done);
+  let single = '', mode = '';
+  for (const f of open) {
+    const lu = E.lineupOf(d, f.key, f.a, f.b);
+    if (lu) { single = lu.s[f.a === row.name ? 0 : 1][0]; mode = 'on'; break; }
+  }
+  if (!mode) {
+    const f = open.find((x) => picks && picks[x.key] && E.membersOf(d, row.name).indexOf(picks[x.key]) >= 0);
+    if (f) { single = picks[f.key]; mode = 'own'; }
+  }
+  return memsOf(avs, single, mode);
+}
+// 一队三人按阵容排好：打单打的在第一行
+function memsOf(avs, single, mode) {
+  const list = single ? avs.filter((a) => a.name === single).concat(avs.filter((a) => a.name !== single)) : avs;
+  return list.map((a, i) => Object.assign({}, a, { role: single ? (a.name === single ? '单打' : '双打') : '', chip: mode && (a.name === single ? 's' : 'd') + ' ' + mode, first: i === 0 }));
+}
+// 单淘汰对阵卡里的一队（遭遇赛）：同样三人各占一行；这次对抗还没打完、阵容定了就标「单打 / 双打」
+function tieMembers(d, m, k, picks) {
+  const x = m[k];
+  if (!x.avs.length) return [];
+  let single = '', mode = '';
+  if (!m.done && !m.auto && !m.hasBye && m.a.name && m.b.name && !m.a.tbd && !m.b.tbd) {
+    const lu = E.lineupOf(d, m.key, m.a.name, m.b.name);
+    if (lu) { single = lu.s[k === 'a' ? 0 : 1][0]; mode = 'on'; }
+    else if (picks && picks[m.key] && E.membersOf(d, x.name).indexOf(picks[m.key]) >= 0) { single = picks[m.key]; mode = 'own'; }
+  }
+  return memsOf(x.avs, single, mode);
+}
+// 遭遇赛「头像 | 名字 | 单打双打」的名字栏宽度（rpx）：整张积分榜（所有组、所有队）或整张对阵表用同一个宽度，
+// 所有队的标签都在同一条竖线上（12-13 用户要求）。按最长的那一行估算（汉字 1 个字宽、英文数字约 0.6 个，第一行带种子号的加上种子号），
+// 最多 cap（格子放得下的宽度，再长的名字省略）；rpx 跟屏幕宽度等比，各机型一样
+function memWidth(teams, font, seedW, cap) {
+  const textW = (s) => Array.from(String(s || '')).reduce((w, ch) => w + (ch.charCodeAt(0) < 256 ? 0.6 : 1), 0) * font;
+  let w = 0;
+  teams.forEach((t) => (t.mems || []).forEach((m) => { w = Math.max(w, textW(m.name) + (m.first && t.seed ? seedW : 0)); }));
+  return Math.min(cap, Math.ceil(w) + 4);
+}
 function refreshGender(map) { gOf = map ? (name) => map[name] || '' : S.genderFinder(db.cachedPlayersFull()); }
 
 // 补齐单淘汰对阵卡展示数据（轮次和三四名共用）
-function decorateMatch(d, m, isMe) {
+function decorateMatch(d, m, isMe, picks) {
   const hasSets = !!(m.sets && m.sets.length);
   ['a', 'b'].forEach((k) => {
     const x = m[k];
@@ -46,6 +89,7 @@ function decorateMatch(d, m, isMe) {
   m.hasSets = hasSets;
   m.done = !!(m.a.win || m.b.win);
   m.lit = !!((m.a && m.a.name) || (m.b && m.b.name));
+  if (E.isTeam(d)) ['a', 'b'].forEach((k) => { m[k].mems = tieMembers(d, m, k, picks); });
   return m;
 }
 
@@ -77,15 +121,17 @@ Component({
     editable: { type: Boolean, value: false }, // 点比赛能否进入录分
     me: { type: String, value: '' },           // 当前用户昵称，用来高亮
     genders: { type: Object, value: null },    // { 名字: '男' / '女' }：页面按这次读到的球员算好传进来（只含这个活动里的人）
+    picks: { type: Object, value: null },      // 遭遇赛：本队交了、还没公布的阵容 { 对抗 key: 打单打的人 }（云端只发给本队）
   },
-  data: { rounds: [], champion: null, third: null, groups: [], colH: 0, isDouble: false, activeRound: 0, scrollInto: '' },
+  data: { rounds: [], champion: null, third: null, groups: [], colH: 0, isDouble: false, isTeam: false, memW: 0, pmemW: 0, activeRound: 0, scrollInto: '' },
   observers: {
-    'draw, matches, me, genders'(d, matches, me, genders) {
+    'draw, matches, me, genders, picks'(d, matches, me, genders, picks) {
       if (!d) return;
       refreshGender(genders);
       const isMe = (ent) => !!me && E.membersOf(d, ent).indexOf(me) >= 0;
-      const isDouble = E.cfgOf(d).type === 'double';
-      let groups = [], rounds = [], champion = null, third = null, colH = 0, koPending = false;
+      const isDouble = E.cfgOf(d).type !== 'single'; // 双打、遭遇赛：对阵格子放得下两三个头像
+      const isTeam = E.isTeam(d);
+      let groups = [], rounds = [], champion = null, third = null, colH = 0, koPending = false, memW = 0, pmemW = 0;
       const raw = E.hasGroups(d) ? E.groupsFor(d, matches || []) : [];
       // 循环＋淘汰：先排出单淘汰，补空位的最佳第 N 名在积分榜上也标「进入下一轮」
       const v = E.hasKo(d) ? (d.mode === 'groups_ko' ? E.knockoutFor(d, matches || [], raw) : E.bracketFor(d, matches || [])) : null;
@@ -95,6 +141,7 @@ Component({
         groups = raw.map((g) => {
           const table = g.table.map((r) => Object.assign({}, r, {
             avs: avatarsOf(d, r.name),
+            mems: isTeam ? teamMembers(d, r, g.fixtures, picks) : null,
             mine: isMe(r.name),
             q: !!(adv && r.rank && (r.rank <= adv || wild.indexOf(r.name) >= 0)),
             wdText: r.withdrawn === 'void' ? '退赛·成绩取消' : r.withdrawn ? '退赛' : '',
@@ -107,14 +154,19 @@ Component({
           };
         });
       }
+      if (isTeam && groups.length) {
+        const rows = [];
+        groups.forEach((g) => g.table.forEach((r) => rows.push(r)));
+        memW = memWidth(rows, 26, 48, 180);
+      }
       if (v) {
         koPending = d.mode === 'groups_ko' && !v.complete;
         v.rounds.forEach((rd, rIdx) => {
           rd.id = `rd-${rIdx}`;
-          rd.matches.forEach((m) => decorateMatch(d, m, isMe));
+          rd.matches.forEach((m) => decorateMatch(d, m, isMe, picks));
         });
         if (v.third) {
-          third = decorateMatch(d, v.third, isMe);
+          third = decorateMatch(d, v.third, isMe, picks);
           third.a.rankTag = third.done ? (third.a.win ? '第 3 名' : '第 4 名') : '';
           third.b.rankTag = third.done ? (third.b.win ? '第 3 名' : '第 4 名') : '';
         }
@@ -130,11 +182,16 @@ Component({
             m.cpIn = rIdx > 0 && (m.a.name === cn || m.b.name === cn);
           }));
         }
-        colH = (rounds.length ? rounds[0].matches.length : 0) * 168;
+        colH = (rounds.length ? rounds[0].matches.length : 0) * (isTeam ? 300 : 168); // 遭遇赛一队三行，格子高一些
+        if (isTeam) {
+          const sides = [];
+          rounds.concat(third ? [{ matches: [third] }] : []).forEach((rd) => rd.matches.forEach((m) => sides.push(m.a, m.b)));
+          pmemW = memWidth(sides, 22, 44, 160);
+        }
       }
       const activeRound = this.data.activeRound < rounds.length ? this.data.activeRound : 0;
       const next = {
-        groups, rounds, champion, third, colH, isDouble, activeRound,
+        groups, rounds, champion, third, colH, isDouble, isTeam, activeRound, memW, pmemW,
         both: d.mode === 'groups_ko', koPending, entryText: d.mode === 'groups_ko' ? E.koEntryText(d) : '',
       };
       const sig = JSON.stringify(next);

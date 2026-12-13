@@ -28,8 +28,6 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .in-acts { display: flex; align-items: center; }
 .in-gap { margin-right: 10rpx; }
 .in-edit { margin-left: 10rpx; }
-.count { font-size: 26rpx; color: #6E6EA3; font-weight: 600; }
-.su-card .count { padding-right: 32rpx; } /* = 名单行右边「›」的宽度 + 间距，人数和等级一列右对齐 */
 .muted { color: #70708C; font-size: 24rpx; padding: 10rpx 0; }
 .muted-ph { min-height: 36rpx; }
 .joined { display: flex; align-items: center; padding: 22rpx 24rpx; background: #F6F6FB; border-radius: 20rpx; }
@@ -131,7 +129,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .hr-edit { padding: 8rpx 0 8rpx 16rpx; }
 .hr-row { display: flex; font-size: 24rpx; line-height: 1.7; }
 .hr-row.hl { font-weight: 600; }
-.hr-k { width: 220rpx; flex: none; opacity: 0.8; }
+.hr-k { width: 260rpx; padding-right: 20rpx; box-sizing: border-box; flex: none; opacity: 0.8; } /* 「单淘汰（8 强、4 强）」约 230rpx：留够宽度再空一点，不和右边贴着（12-13） */
 .hr-v { flex: 1; }
 .sch-rule { margin-top: 8rpx; font-size: 24rpx; color: #70708C; }
 .sch-rule.hl { color: #6E6EA3; font-weight: 600; }
@@ -279,3 +277,22 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .wt-i-overcast { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAxOGgxMGE0IDQgMCAwIDAgLjQtOCA2IDYgMCAwIDAtMTEuMyAxLjZBMy4yIDMuMiAwIDAgMCA3IDE4eiIvPjwvc3ZnPg=="); }
 .wt-i-rain { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAxNGgxMGE0IDQgMCAwIDAgLjQtOCA2IDYgMCAwIDAtMTEuMyAxLjZBMy4yIDMuMiAwIDAgMCA3IDE0eiIvPjxwYXRoIGQ9Ik05IDE3bC0xIDNNMTMgMTdsLTEgM00xNyAxN2wtMSAzIi8+PC9zdmc+"); }
 .wt-i-snow { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAxNGgxMGE0IDQgMCAwIDAgLjQtOCA2IDYgMCAwIDAtMTEuMyAxLjZBMy4yIDMuMiAwIDAgMCA3IDE0eiIvPjxwYXRoIGQ9Ik04IDE4LjVoLjAxTTEyIDE3LjVoLjAxTTE2IDE4LjVoLjAxTTEwIDIxaC4wMU0xNCAyMWguMDEiIHN0cm9rZS13aWR0aD0iMi40Ii8+PC9zdmc+"); }
+/* 遭遇赛：对抗头（两队 + 对抗比分 + 阵容状态），下面跟这次对抗的单打、双打两张场次卡 */
+.tie-h { padding: 16rpx 8rpx 12rpx; margin-top: 8rpx; }
+.tie-top { display: flex; justify-content: space-between; align-items: center; font-size: 24rpx; margin-bottom: 6rpx; }
+.tie-score { font-size: 28rpx; color: #4F4F7D; font-weight: 800; }
+.tie-n { font-size: 28rpx; color: #2E2E4A; line-height: 1.5; }
+.tie-n.w { font-weight: 600; color: #587400; }
+.tie-pick { margin-top: 10rpx; align-self: flex-start; display: inline-block; }
+/* 统一公布阵容 */
+.reveal { display: flex; align-items: center; justify-content: space-between; }
+.reveal-t { font-size: 30rpx; font-weight: 600; color: #2E2E4A; }
+.reveal-s { font-size: 24rpx; color: #5C5C76; font-weight: 400; margin-left: 12rpx; }
+/* 遭遇赛本队阵容：每次还没公布的对抗一行，右边选谁打单打 */
+.lu-row { display: flex; align-items: center; padding: 16rpx 0; }
+.lu-row + .lu-row { border-top: 1rpx solid #EFEFF6; }
+.lu-row:last-child { padding-bottom: 0; }
+.lu-main { flex: 1; min-width: 0; margin-right: 16rpx; }
+.lu-stage { font-size: 24rpx; color: #70708C; }
+.lu-opp { font-size: 28rpx; color: #2E2E4A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lu-btn { flex-shrink: 0; }

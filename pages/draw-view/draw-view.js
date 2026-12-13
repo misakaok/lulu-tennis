@@ -42,11 +42,11 @@ function wRemember(id, v) { // v 为 null 就删掉；顺带清掉过期的，�
 const weatherSig = (d, plan) => { const l = E.locationOf(d.location); return l ? JSON.stringify([plan, l.latitude.toFixed(1), l.longitude.toFixed(1)]) : ''; };
 const TOOLS = [{ t: '场边记分', url: '/pkg-manage/scorer/scorer' }, { t: '排班与冲场', url: '/pkg-tools/mixer/mixer' }];
 
-// 头卡说明行：对阵生成后不再写「每组前 N 名进入下一轮」（下面积分榜标题里有），日期也不写（时间地点卡里有）——2026-11-29 用户看到这一行太长、日期被拆成两行
-function modeText(d, signing) {
+// 头卡说明行：不写「每组前 N 名进入下一轮」（12-13 报名中也不写了，用户说不需要；对阵生成后积分榜标题里有），日期也不写（时间地点卡里有）——2026-11-29 用户看到这一行太长、日期被拆成两行
+function modeText(d) {
   if (d.mode === 'rotation') return `${E.MODES.rotation} · 三轮换搭档`;
   if (d.mode === 'groups') return `${E.MODES.groups} · ${d.groupCount} 组`;
-  if (d.mode === 'groups_ko') return `${E.MODES.groups_ko} · ${d.groupCount} 组` + (signing ? ` · 每组前 ${d.advance === 1 ? 1 : 2} 名进入下一轮` : '');
+  if (d.mode === 'groups_ko') return `${E.MODES.groups_ko} · ${d.groupCount} 组`;
   return `${E.MODES.bracket} · ${d.size} 签`;
 }
 // 每一项内部用不换行空格：只在「 · 」之间换行，「8 人」「2 组」不会拆开（和活动列表卡片一样）
@@ -106,7 +106,7 @@ Page({
     isDouble: false, signups: [], rkW: 1, wdW: 0, signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
-    matches: [], best: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null,
+    matches: [], best: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, myLineups: [], reveal: null, lineupPicks: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
     courts: E.COURTS.map((c) => c || '沿用活动场地'),
   },
@@ -251,13 +251,13 @@ Page({
     const endReason = ended && E.REASONS.close.indexOf(d.endReason) >= 0 ? d.endReason : '';
     const cfg = E.cfgOf(d);
     const n = (d.entrants || []).length;
-    const unit = cfg.type === 'double' && !E.isRotation(d) ? '队' : '人';
-    const meta = keepTogether(modeText(d, signing) + (E.categoryText(d) ? ' · ' + E.categoryText(d) : '') + (ended ? ' · 已结束' : signing ? '' : ` · ${n} ${unit}`));
+    const unit = E.unitSize(d) > 1 && !E.isRotation(d) ? '队' : '人';
+    const meta = keepTogether(modeText(d) + (E.categoryText(d) ? ' · ' + E.categoryText(d) : '') + (ended ? ' · 已结束' : signing ? '' : ` · ${n} ${unit}`));
     // 「报名中」单独放：名额满了不写（下面一行已经写「已满」，2026-12-02 用户要求），和活动首页卡片右上角改成「已满」一致
     const metaSign = signing && !ended ? ' · 报名中' : '';
     // 种子名单（旧活动也一样）：单打「种子选手」、双打「种子队伍」，按顺序显示「1 号种子 张三」
     const seedRows = (Array.isArray(d.seeds) ? d.seeds : []).filter((s) => typeof s === 'string' && s).map((name, i) => ({ no: i + 1, name }));
-    const seedLabel = cfg.type === 'double' ? '种子队伍' : '种子选手';
+    const seedLabel = cfg.type === 'single' ? '种子选手' : '种子队伍';
     const matches = all.filter((m) => m.drawId === this.id);
     // 随机生成仍由发起人操作；管理员也可手动排对阵。
     const isAdmin = require('../../utils/member').isAdminLocal();
@@ -282,7 +282,8 @@ Page({
     const posterBtnText = naturallyDone ? '生成战果图' : '生成对阵图';
     const top = {
       draw: d, meta, metaSign, levelText: E.levelRangeText(d), cupTag: C.drawCupText(d), seedLabel, seedRows, error: '', signing, ended, endReason, myName: (me && me.name) || '', myId,
-      formatText: cfg.type === 'double' ? '双打' : '单打', rulesSum: E.rulesSummary(d), isDouble: cfg.type === 'double', isRot: E.isRotation(d), matches,
+      formatText: E.typeText(d), rulesSum: E.rulesSummary(d), isDouble: cfg.type === 'double', isRot: E.isRotation(d), matches,
+      solo: E.soloSignup(d), isTeam: E.isTeam(d), // 每人单独报名（四人轮转、随机搭档、遭遇赛）；遭遇赛三人一队
       isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, canFill, fillOn, fillBtn, canAddCup, posterBtnText, info: this.infoOf(d),
     };
     // 性别角标：按这次读到的球员算，不在画的时候读本机存储（超过 24 小时没校验成员资格、或第一次打开时本机缓存读不到，角标会缺）；
@@ -323,6 +324,7 @@ Page({
       this.signupSeq = (this.signupSeq || 0) + 1; // 已出签表：取消此前还在路上的报名名单刷新
       this.shareCounts = { entrants: n, unit };
       this.makeCover();
+      if (fresh.bundle && 'lineup' in fresh.bundle) this.lineup = fresh.bundle.lineup; // 遭遇赛：哪些队交了阵容、本队交的单打
       this.renderSchedule();
       // 退赛申请和积分结算随 drawDetail 一起回来，不靠战绩：拿到就直接画（和 ready 同时出来，不再等二次云函数）。
       // 旧版云函数没带 cup / requests 时，等最新战绩回来的那一遍再兜底单独查，免得 early 阶段调两次
@@ -467,10 +469,10 @@ Page({
       this.setData({
         wdPending, wdW: wdNameWidth((r.withdrawals || []).concat(wdPending).map((x) => x.entrant)),
         myWd: r.list.find((x) => x.type === 'withdraw' && !r.owner) || null,
-        canWithdraw: !r.owner || r.myEntrants.length ? r.myEntrants.some((e) => !wd[e]) : false,
+        canWithdraw: E.isTeam(this.d) ? false : !r.owner || r.myEntrants.length ? r.myEntrants.some((e) => !wd[e]) : false, // 遭遇赛不登记整队退赛
         withdrawn: (r.withdrawals || []).map((w) => ({ entrant: w.entrant, text: w.stage === 'group' ? POL[w.policy] || '' : w.stage === 'rotation' ? '没打的轮次判弃权负' : '单淘汰阶段退赛，下一场对手弃权胜' })),
         wdOwner: r.owner,
-        wdCandidates: (this.d.entrants || []).filter((e) => !wd[e]),
+        wdCandidates: E.isTeam(this.d) ? [] : (this.d.entrants || []).filter((e) => !wd[e]),
       });
     }
   },
@@ -673,7 +675,7 @@ Page({
 
   // 管理员代报名（补录外部活动）：多选正式成员（双打选完一队回到选人界面接着选，可以不带搭档），确定后按顺序逐条调
   //   云端 adminAddSignup 按本人报名同一套规则校验（组别、性别、重名、搭档），并留档。已在名单里的（含被带的搭档）不出现
-  adminPair() { return this.data.isDouble && !this.data.isRot; },
+  adminPair() { return this.data.isDouble && !this.data.solo; }, // 随机搭档、遭遇赛、四人轮转：每人单独报名
   showAdminSheet() {
     const pair = this.adminPair();
     this.adminPlayer = null;
@@ -911,7 +913,7 @@ Page({
     return this.once('quitLock', async () => {
       const ok = await new Promise((resolve) => wx.showModal({
         title: '取消报名？',
-        content: this.data.isDouble && !this.data.isRot ? '会连同你的搭档一起取消' : '',
+        content: this.data.isDouble && !this.data.solo ? '会连同你的搭档一起取消' : '',
         success: (r) => resolve(!!r.confirm), fail: () => resolve(false),
       }));
       if (!ok) return;
@@ -983,6 +985,9 @@ Page({
         return { v: Number.isFinite(v) ? String(v) : '', w: Number.isFinite(v) && Number.isFinite(o) && v > o, tb: tb !== undefined && tb !== null && tb !== '' ? String(tb) : '' };
       });
     };
+    const team = E.isTeam(d), lu = this.lineup || { sent: {}, mine: {} };
+    const myIds = (names) => ID.idsFor(names, this.uidOf);
+    const inTeam = (ent) => !!this.data.myId && !!ent && myIds(E.membersOf(d, ent)).indexOf(this.data.myId) >= 0;
     const items = list.map((x) => {
       const hasSets = !!(x.sets && x.sets.length);
       const scoreNote = x.done ? (x.outcome && x.outcome !== 'normal' ? (x.outcomeText || x.score || '') : (hasSets ? '' : (x.score || ''))) : '';
@@ -995,6 +1000,25 @@ Page({
         status: x.done ? 'done' : x.ready ? 'ready' : 'tbd',
       });
     });
+    // 遭遇赛：每次对抗的单打前面加一行对抗头（两队、对抗比分、阵容交了没有）；「只看我的」按队算（本队的两场都留着）
+    if (team) {
+      items.forEach((x) => {
+        const t = x.tie;
+        x.play = x.mine; // 我上场的这一场（待录分的小红点按这个算）
+        x.mine = inTeam(t.a) || inTeam(t.b);
+        if (t.sub !== 's') return;
+        const myTeam = inTeam(t.a) ? t.a : inTeam(t.b) ? t.b : '';
+        const sent = (lu.sent && lu.sent[t.key]) || [];
+        const picked = (lu.mine && lu.mine[t.key]) || '';
+        const open = t.ready && !t.shown && !d.endedAt;
+        x.tieHead = {
+          key: t.key, a: t.tbdA ? t.labelA || '待定' : t.a, b: t.tbdB ? t.labelB || '待定' : t.b, winner: t.winner,
+          score: t.result ? E.tieText(t.result) : '',
+          lineup: !t.ready ? '' : t.shown ? '阵容已公布' : `阵容 ${sent.length}/2 队已交`,
+          pick: open && myTeam ? (picked ? `本队已交：${picked} 打单打 · 改` : '选谁打单打 ›') : '', team: myTeam, picked: !!picked,
+        };
+      });
+    }
     const done = items.filter((x) => x.done).length;
     const p = E.progressOf(d, this.data.matches);
     this.items = items;
@@ -1028,11 +1052,74 @@ Page({
       wdView: { entrants: only ? wv.entrants.filter((x) => x.mine) : wv.entrants, rows: only ? wv.rows.filter((x) => x.mine) : wv.rows },
       wdCount: wv.count,
       schedule: this.data.onlyMine ? items.filter((x) => x.mine) : items,
-      todo: ended ? 0 : items.filter((x) => x.mine && x.ready && !x.done).length,
+      todo: ended ? 0 : items.filter((x) => (team ? x.play : x.mine) && x.ready && !x.done).length,
+      reveal: team ? this.revealView(items) : null,
+      myLineups: team ? this.myLineupsOf(items) : [],
+      lineupPicks: team ? ((this.lineup && this.lineup.mine) || {}) : null,
       // 头卡进度：一场都还没打时不写「已完成 0 / N 场」（2026-12-04，开打前只是噪音），录了第一场才出现；打完换成冠军
       progress: p.champion ? (p.thirdPending && !ended ? `冠军：${p.champion} · 第 3、4 名待打` : `冠军：${p.champion}`) : ended ? `已提前结束 · 完赛 ${done} / ${items.length} 场` : done ? `已完成 ${done} / ${items.length} 场` : '',
     });
     this.focusFixture(preview);
+  },
+  // 遭遇赛「本队阵容」（12-13 用户说只在场次里选不显眼）：对阵一出来，本队每次还没公布的对抗都列在标签下面，直接选谁打单打
+  myLineupsOf(items) {
+    if (this.d.endedAt) return [];
+    return items.filter((x) => x.tieHead && x.tieHead.pick).map((x) => {
+      const h = x.tieHead;
+      return { key: h.key, stage: x.stage.replace(/ · 单打$/, ''), opp: h.team === x.tie.a ? h.b : h.a, picked: h.picked ? ((this.lineup && this.lineup.mine) || {})[h.key] || '' : '' };
+    });
+  },
+  // 遭遇赛「统一公布」（发起人、管理员）：两队都交了的对抗有几次、还在等的有几次
+  revealView(items) {
+    if (!this.data.canManage || this.d.endedAt) return null;
+    const lu = this.lineup || { sent: {} };
+    let go = 0, wait = 0;
+    items.forEach((x) => {
+      if (!x.tieHead || x.tie.shown || !x.tie.ready) return;
+      if (((lu.sent || {})[x.tie.key] || []).length >= 2) go++; else wait++;
+    });
+    return go || wait ? { go, wait } : null;
+  },
+  // 遭遇赛：本队选谁打单打（另外两人打双打）。公布前只有本队看得到，可以改
+  pickLineup(e) {
+    const x = (this.items || []).find((i) => i.tieHead && i.tieHead.key === e.currentTarget.dataset.key);
+    if (!x || !x.tieHead.team || this.data.busy) return;
+    const names = E.membersOf(this.d, x.tieHead.team);
+    wx.showActionSheet({
+      alertText: '选谁打单打（另外两人打双打）', itemList: names,
+      success: async (r) => {
+        const single = names[r.tapIndex];
+        if (!single) return;
+        this.setData({ busy: true });
+        try {
+          await cloud.call('submitLineup', { drawId: this.id, key: x.tie.key, single });
+          wx.showToast({ title: '已交，统一公布前只有本队看得到', icon: 'none' });
+          try { await this.load(); } catch (err) { wx.showToast({ title: '已交，刷新失败，请下拉刷新', icon: 'none' }); }
+        } catch (err) { wx.showModal({ title: '没交上', content: err.message || '请稍后再试', showCancel: false }); }
+        finally { this.setData({ busy: false }); }
+      },
+    });
+  },
+  // 统一公布：两队都交了的对抗一起公布，之后才能录分、不能再改
+  revealLineups() {
+    const r = this.data.reveal;
+    if (!r || this.data.busy) return;
+    if (!r.go) { wx.showToast({ title: '还没有两队都交了阵容的对抗', icon: 'none' }); return; }
+    wx.showModal({
+      title: `公布 ${r.go} 次对抗的阵容？`,
+      content: '公布后大家都能看到谁打单打、谁打双打，不能再改' + (r.wait ? `。还有 ${r.wait} 次对抗有队伍没交，交齐后再公布` : ''),
+      confirmText: '公布',
+      success: async (m) => {
+        if (!m.confirm) return;
+        this.setData({ busy: true });
+        try {
+          const res = await cloud.call('revealLineups', { drawId: this.id });
+          wx.showToast({ title: `已公布 ${res.revealed} 次对抗`, icon: 'none' });
+          try { await this.load(); } catch (err) { wx.showToast({ title: '已公布，刷新失败，请下拉刷新', icon: 'none' }); }
+        } catch (err) { wx.showModal({ title: '公布失败', content: err.message || '请稍后再试', showCancel: false }); }
+        finally { this.setData({ busy: false }); }
+      },
+    });
   },
   // preview：本机缓存画的，找不到这一场先不放弃，等云端读完再找一次
   focusFixture(preview) {
@@ -1117,10 +1204,24 @@ Page({
   },
 
   // 点签表 / 积分榜 / 赛程里的某一场 → 录分页（已录的可以查看或修改）
-  onOpen(e) { this.openMatch(e.detail.key, e.detail.ready); },
+  onOpen(e) {
+    const key = e.detail.key;
+    // 遭遇赛：对阵表里点的是一次对抗，跳到「场次」里这次对抗的单打、双打
+    if (this.d && E.isTeam(this.d) && !E.isSubKey(key)) {
+      this.focusKey = key + 's';
+      this.setData({ tab: 'schedule', tabSeg: 'schedule', schFilter: 'all', schSeg: 'all', onlyMine: false });
+      this.renderSchedule();
+      return;
+    }
+    this.openMatch(key, e.detail.ready);
+  },
   // 四人轮换：从这一轮直接进场边记分（录分页加载完自动打开记分器，完赛后带回这一轮、核对后正式提交）
   openRotScorer(e) { wx.navigateTo({ url: `/pkg-manage/score/score?drawId=${this.id}&key=${e.currentTarget.dataset.key}&start=scorer` }); },
-  tapItem(e) { const x = this.items.find((i) => i.key === e.currentTarget.dataset.key); if (x) this.openMatch(x.key, x.ready); },
+  tapItem(e) {
+    const x = this.items.find((i) => i.key === e.currentTarget.dataset.key);
+    if (E.lineupPending(x)) { wx.showToast({ title: '这次对抗的阵容还没公布', icon: 'none' }); return; }
+    if (x) this.openMatch(x.key, x.ready);
+  },
   openMatch(key, ready) {
     if (!ready) { wx.showToast({ title: '对手还没确定，等上一轮打完', icon: 'none' }); return; }
     wx.navigateTo({ url: `/pkg-manage/score/score?drawId=${this.id}&key=${key}` });

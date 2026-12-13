@@ -78,6 +78,13 @@
 }
 .pl-av.sm { width: 28rpx; height: 28rpx; font-size: 14rpx; } /* 双打两人叠放的小头像首字，例外 */
 .pl-av.ov { margin-left: -8rpx; border: 2rpx solid #fff; }
+/* 遭遇赛：一队三人各占一行（不叠头像），格子变高；比分格竖直居中 */
+.col.team { width: 360rpx; }
+.pl.tm { height: auto; padding-top: 12rpx; padding-bottom: 12rpx; }
+.pl-mems { flex: 1; min-width: 0; display: grid; justify-content: start; align-items: center; column-gap: 10rpx; row-gap: 6rpx; }
+.pl-av.mem { width: 28rpx; height: 28rpx; font-size: 14rpx; } /* 小头像首字，例外 */
+.pl-mems .mem-t { font-size: 22rpx; }
+.seed.after { margin: 0 0 0 8rpx; }
 
 /* 轻量化编号标：弱化色块重量，视觉优先给名字和比分（对阵树格子窄，字号例外用 18rpx） */
 .seed {
@@ -161,6 +168,23 @@
 }
 .t-av.sm { width: 32rpx; height: 32rpx; font-size: 15rpx; } /* 双打两人叠放的小头像首字，例外 */
 .t-av.ov { margin-left: -10rpx; border: 2rpx solid #fff; }
+/* 遭遇赛：一队三人各占一行，行高跟着内容走 */
+.t-row.team { height: auto; padding: 16rpx 0; }
+.t-row.team.mine { padding: 16rpx 10rpx; }
+.t-mems { display: grid; justify-content: start; align-items: center; column-gap: 12rpx; row-gap: 8rpx; }
+.t-av.mem { width: 30rpx; height: 30rpx; font-size: 15rpx; } /* 小头像首字，例外 */
+/* 一队三人：三栏网格「头像 | 名字 | 标签」，名字栏宽度由组件按整张表最长的名字算好写在 style 里（放不下才省略）：
+   所有队的「单打 / 双打」上下对齐、离名字也不远（12-13 用户要求：所有队对齐，间距也别太开） */
+.mem-n { display: flex; align-items: center; min-width: 0; }
+.mem-t { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-mems .mem-t { font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
+.mem-c { display: flex; align-items: center; }
+.mem-c .lu-chip { margin-left: 0; }
+/* 阵容标签：公布后「单打」实心紫、「双打」淡紫；没公布时只有本队看得到，虚线框 */
+.lu-chip { flex: none; margin-left: 10rpx; padding: 0 10rpx; border-radius: 8rpx; font-size: 20rpx; font-weight: 600; line-height: 32rpx; box-sizing: border-box; } /* 小标签，例外 20rpx */
+.lu-chip.s.on { background: #8484B6; color: #fff; }
+.lu-chip.d.on { background: #EFEFF6; color: #6E6EA3; }
+.lu-chip.own { border: 2rpx dashed #A3A3CB; color: #6E6EA3; line-height: 28rpx; }
 .t-c { width: 52rpx; flex: none; text-align: center; color: #5C5C76; font-size: 26rpx; }
 .t-c.w { width: 90rpx; }
 .t-head .t-c { font-size: 22rpx; color: #70708C; } /* 表头小一号：原来跟数字一样 26rpx，「净胜盘」「净胜局」挤在一起 */

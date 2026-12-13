@@ -137,6 +137,7 @@ function bracketView(lines, results, lookup, prefix, opts) {
       matches.push({
         key, r, i: i / 2, auto, hasBye, sets: hit ? hit.sets : [], recordId: hit ? hit.id : '',
         outcome: hit ? hit.outcome || 'normal' : '', resolution: hit ? hit.resolution || null : null, virtual: !!(hit && hit.virtual),
+        tie: hit && hit.tie ? hit.tie : null, // 遭遇赛：这次对抗的结果（赢几场、总局数）
         ready: !!(known(a) && known(b)),
         a: Object.assign({}, a, { win: w === 'a', lose: w === 'b' }),
         b: Object.assign({}, b, { win: w === 'b', lose: w === 'a' }),

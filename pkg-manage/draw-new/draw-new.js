@@ -14,8 +14,10 @@ const nav = require('../../utils/nav');
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const SIZES = [8, 12, 16, 24, 32];
 const GROUPS = [1, 2, 3, 4, 6, 8]; // 1 组 = 全员单循环（所有人在一组里互相打一场）
-// 分组循环的报名上限（单打按人、双打按队）；双打多一个「2 队」= 4 人，凑一场双打用
-const LIMITS = { single: [0, 6, 8, 12, 16, 24, 32], double: [0, 2, 6, 8, 12, 16, 24, 32] };
+// 分组循环的报名上限（单打按人、双打和遭遇赛按队）；双打多一个「2 队」= 4 人，凑一场双打用；遭遇赛三人一队（3 队一组 × 4 组 = 12 队）
+const LIMITS = { single: [0, 6, 8, 12, 16, 24, 32], double: [0, 2, 6, 8, 12, 16, 24, 32], team: [0, 3, 4, 6, 8, 9, 12, 16] };
+const limitsOf = (type) => LIMITS[type] || LIMITS.single;
+const TIER_OPTS = E.TIERS.map((t) => ({ v: t, t: E.tierText(t) }));
 const CFG_KEY = 'last_event_rules';
 const DEF_RULE = { setGames: 4, noAd: true, bestOf: 1 };
 
@@ -25,11 +27,12 @@ const PLACE_DROPPED = { title: '已创建。地点名称没通过安全检测，
 Page({
   data: {
     canPublish: false, authError: '', denied: false, title: '', mode: 'bracket', size: 8, groupCount: 4, entry: 'signup',
-    type: 'single', advance: 2, fillByes: false, canFill: false, byRound: false, koInfo: '',
+    type: 'single', pairing: 'fixed', advance: 2, fillByes: false, canFill: false, byRound: false, koInfo: '',
     category: '', limit: 0, limits: LIMITS.single, waitInfo: '',
     rules: { group: DEF_RULE, ko: DEF_RULE, rounds: {} }, koRoundList: [],
     sizes: SIZES, groupOpts: GROUPS,
     chips: [], seedChips: [], seedList: [], teamList: [],
+    tierOn: false, tierList: [], tierSum: '', tierOpts: TIER_OPTS, // 随机搭档、遭遇赛：按水平分档（2.5～4.0），再按档配对 / 组队
     info: '', seedInfo: '', canDraw: false, preview: null, manualOpts: [], manualIndexes: [], manualLabels: [], saving: false,
     manualOnly: false, editingMatchups: false,
     pre: [], preSheet: null, // 开放报名时先加入的球友：[{ key, ids, who, playerId, partnerId, text, names }]；preSheet 是选人弹层
@@ -56,6 +59,7 @@ Page({
     this.selected = []; // 选中的球员（双打按顺序两两组队）
     this.seeds = [];    // 种子（参赛单位：单打是名字，双打是「张三 / 李四」）
     this.players = [];
+    this.tiers = {};    // 分档：{ 名字: 2.5 | 3 | 3.5 | 4 }，没分的按水平分算
     if (editingSettings) {
       this.drawId = options.id;
       this.setData({ editingSettings: true, settingsLoading: true });
@@ -68,7 +72,7 @@ Page({
     // 记住上次的赛制设置（含分阶段 / 分轮次规则）
     const st = E.stageRules(last);
     const lastType = E.cfgOf(last).type;
-    this.setData({ type: lastType, limits: LIMITS[lastType === 'double' ? 'double' : 'single'], rules: st, byRound: Object.keys(st.rounds).length > 0 });
+    this.setData({ type: lastType, pairing: lastType === 'double' && last.pairing === 'random' ? 'random' : 'fixed', limits: limitsOf(lastType), rules: st, byRound: Object.keys(st.rounds).length > 0 });
     if (options && options.id) {
       this.drawId = options.id;
       this.setData({ fromSignup: true, entry: 'pick', manualOnly: options.manual === '1' });
@@ -102,8 +106,8 @@ Page({
     const rules = E.stageRules(d), cup = C.drawCupOf(d);
     const view = {
       title: d.title, mode: d.mode, size: d.size || 8, groupCount: d.groupCount || 4, advance: d.advance === 1 ? 1 : 2, fillByes: d.fillByes === true,
-      type, category: E.categoryOf(d), rules, byRound: Object.keys(rules.rounds).length > 0,
-      limit: d.limit || 0, limits: LIMITS[type], fixedRotation: E.isRotation(d),
+      type, pairing: E.isRandomPair(d) ? 'random' : 'fixed', category: E.categoryOf(d), rules, byRound: Object.keys(rules.rounds).length > 0,
+      limit: d.limit || 0, limits: limitsOf(type), fixedRotation: E.isRotation(d),
       cupOn: !!cup, cupKind: cup ? cup.kind : 'weekly', cupFloor: !!(cup && cup.floorOnly), cupText: C.drawCupText(d),
     };
     const sig = JSON.stringify([d.settingsVersion || 0, view]);
@@ -138,7 +142,7 @@ Page({
     const modeLabel = E.MODES[latest.mode] || '活动';
     return {
       title: latest.title || '上次活动',
-      meta: `${modeLabel} · ${cfg.type === 'double' ? '双打' : '单打'} · ${E.ruleText(cfg)}`,
+      meta: `${modeLabel} · ${E.typeText(latest)} · ${E.ruleText(cfg)}`,
     };
   },
   loadRecentPlaces() {
@@ -155,7 +159,7 @@ Page({
     const isRot = E.isRotation(d);
     const type = isRot ? 'double' : E.cfgOf(d).type;
     const rules = E.stageRules(d);
-    const limits = LIMITS[type === 'double' ? 'double' : 'single'];
+    const limits = limitsOf(type);
     const limit = limits.indexOf(d.limit || 0) >= 0 ? (d.limit || 0) : 0;
     const formInit = {
       date: this.date,
@@ -171,7 +175,7 @@ Page({
       groupCount: GROUPS.indexOf(d.groupCount) >= 0 ? d.groupCount : 4,
       advance: d.advance === 1 ? 1 : 2,
       fillByes: d.fillByes === true,
-      type,
+      type, pairing: E.isRandomPair(d) ? 'random' : 'fixed',
       category: isRot && E.categoryOf(d) === 'mixed' ? '' : E.categoryOf(d),
       limit: isRot || d.mode === 'bracket' ? 0 : limit,
       limits,
@@ -202,6 +206,7 @@ Page({
       advance: d.advance,
       fillByes: d.fillByes,
       type: d.type,
+      pairing: d.pairing,
       category: d.category,
       limit: d.limit,
       rules: d.rules,
@@ -226,9 +231,9 @@ Page({
     const t = list.find((x) => x.id === id);
     if (!t) return;
     const isRot = t.mode === 'rotation';
-    const type = isRot ? 'double' : (t.type === 'double' ? 'double' : 'single');
+    const type = isRot ? 'double' : (t.type === 'double' || t.type === 'team' ? t.type : 'single');
     const rules = E.stageRules({ mode: t.mode, type, rules: t.rules });
-    const limits = LIMITS[type === 'double' ? 'double' : 'single'];
+    const limits = limitsOf(type);
     const limit = limits.indexOf(t.limit || 0) >= 0 ? (t.limit || 0) : 0;
     const formInit = {
       date: this.date,
@@ -244,13 +249,13 @@ Page({
       groupCount: GROUPS.indexOf(t.groupCount) >= 0 ? t.groupCount : 4,
       advance: t.advance === 1 ? 1 : 2,
       fillByes: t.fillByes === true,
-      type,
-      category: isRot && t.category === 'mixed' ? '' : (t.category || ''),
+      type, pairing: type === 'double' && !isRot && t.pairing === 'random' ? 'random' : 'fixed',
+      category: (isRot || type === 'team') && t.category === 'mixed' ? '' : (t.category || ''),
       limit: isRot || t.mode === 'bracket' ? 0 : limit,
       limits,
       rules,
       byRound: Object.keys(rules.rounds || {}).length > 0,
-      cupOn: !isRot && !!t.cupOn && !C.drawCupError({ mode: t.mode }, t.cupKind, !!t.cupFloor),
+      cupOn: !isRot && !!t.cupOn && !C.drawCupError({ mode: t.mode, type }, t.cupKind, !!t.cupFloor),
       cupKind: C.kindText(t.cupKind) ? t.cupKind : 'weekly',
       cupFloor: !!t.cupFloor,
       cupPointGroup: C.pointGroupText(t.cupPointGroup) ? t.cupPointGroup : 'open',
@@ -349,7 +354,7 @@ Page({
     const inList = signups.filter((s) => !wait[s._id]), waiting = signups.filter((s) => wait[s._id]);
     if (editingMatchups) {
       (draw.entrants || []).forEach((ent) => E.membersOf(draw, ent).forEach(push));
-    } else if (cfg.type === 'double') {
+    } else if (cfg.type === 'double' && !E.soloSignup(draw)) {
       inList.filter((s) => s.partner).forEach((s) => { push(s.name); push(s.partner); });
       let solos = inList.filter((s) => !s.partner).map((s) => s.name);
       // 混双：没搭档的按「一男一女」交替排，按顺序两两配对时尽量凑成混双（性别读个人资料）
@@ -362,37 +367,55 @@ Page({
         solos = mixed.concat(men, women, rest);
       }
       solos.forEach(push);
-    } else inList.forEach((s) => push(s.name));
+    } else inList.forEach((s) => { push(s.name); push(s.partner); }); // 每人单独报名的（四人轮转、随机搭档、遭遇赛）没有 partner
     names.forEach((n) => { if (this.players.indexOf(n) < 0) this.players.push(n); });
     waiting.forEach((s) => [s.name, s.partner].forEach((n) => { if (n && this.players.indexOf(n) < 0) this.players.push(n); }));
+    const before = this.selected.slice(); // 按档配好的顺序：名单再读一次时沿用，不悄悄重新随机
     this.selected = names.slice();
     this.setData({
       category: E.categoryOf(draw), limit: draw.limit || 0, cupText: C.drawCupText(draw),
       waitInfo: !editingMatchups && waiting.length ? `有 ${waiting.length} 条候补报名没有选上` : '',
       editingMatchups,
       title: draw.title, mode: draw.mode, size: draw.size || 8, groupCount: draw.groupCount || 4, advance: draw.advance === 1 ? 1 : 2, fillByes: draw.fillByes === true,
-      type: cfg.type, limits: LIMITS[cfg.type === 'double' ? 'double' : 'single'], rules: st, byRound: Object.keys(st.rounds).length > 0,
+      type: cfg.type, pairing: E.isRandomPair(draw) ? 'random' : 'fixed', limits: limitsOf(cfg.type), rules: st, byRound: Object.keys(st.rounds).length > 0,
     });
     if (editingMatchups) {
       this.seeds = (draw.seeds || []).slice();
       wx.setNavigationBarTitle({ title: '手动调整对阵' });
       this.refresh();
       if (this.data.canDraw) this.doDraw();
+    } else if (this.tierMode()) {
+      // 随机搭档、遭遇赛：第一次打开先按水平分档配好一次，管理员可以调整分档后重新配。
+      //   之后名单再读到（云端比先画的新）：配好的不动；名单变了（有人报名 / 取消）只把新来的排到后面、标成要重新配，不自动重新随机
+      if (!this.tierPaired) { this.tierPaired = true; this.tierPair(true); }
+      else {
+        const same = before.length === names.length && names.every((n) => before.indexOf(n) >= 0);
+        if (same) this.selected = before;
+        else { this.selected = before.filter((n) => names.indexOf(n) >= 0).concat(names.filter((n) => before.indexOf(n) < 0)); this.tierDirty = true; }
+        this.setData({ preview: null });
+        this.refresh();
+      }
     } else {
       this.recommendSeeds(true);
     }
   },
 
   isDouble() { return this.data.type === 'double'; },
+  // 一队几人：单打 1、双打 2、遭遇赛 3（四人轮换的参加者是 4 位球员，按 1 算）
+  unitN() { return this.isRot() ? 1 : this.data.type === 'team' ? E.TEAM_SIZE : this.isDouble() ? 2 : 1; },
+  // 按水平分档配对 / 组队：双打随机搭档、遭遇赛（选人或按报名名单生成对阵时）
+  tierMode() { return !this.isRot() && (this.data.type === 'team' || (this.isDouble() && this.data.pairing === 'random')); },
+  tierOfName(name) { return this.tiers[name] || E.tierOf(this.levelOf(name)); },
 
-  // 参赛单位和双打队伍
+  // 参赛单位和双打 / 遭遇赛队伍：按选的顺序每 2 人（遭遇赛 3 人）一队
   entrants() {
-    if (!this.isDouble() || this.isRot()) { this.teams = null; return this.selected.slice(); } // 四人轮换：参加者是 4 位球员，搭档每轮由公式定
+    const n = this.unitN();
+    if (n === 1) { this.teams = null; return this.selected.slice(); } // 四人轮换：参加者是 4 位球员，搭档每轮由公式定
     const out = [], teams = {};
-    for (let i = 0; i + 1 < this.selected.length; i += 2) {
-      const pair = [this.selected[i], this.selected[i + 1]];
-      const label = E.teamLabel(pair);
-      teams[label] = pair;
+    for (let i = 0; i + n <= this.selected.length; i += n) {
+      const team = this.selected.slice(i, i + n);
+      const label = E.teamLabel(team);
+      teams[label] = team;
       out.push(label);
     }
     this.teams = teams;
@@ -414,8 +437,8 @@ Page({
   },
   recSeeds(n) { if (this.isRot()) return 0; return Math.min(this.maxSeeds(n), this.isGroups() ? this.data.groupCount : D.nextPow2(this.data.size) / 4); },
   // 种子的叫法：单打「N 位种子选手」，双打「N 支种子队伍」（只在种子设置相关的界面用「种子」）
-  seedUnit() { return this.isDouble() ? '支' : '位'; },
-  seedName() { return this.isDouble() ? '种子队伍' : '种子选手'; },
+  seedUnit() { return this.unitN() > 1 ? '支' : '位'; },
+  seedName() { return this.unitN() > 1 ? '种子队伍' : '种子选手'; },
 
   // 按水平分推荐种子
   recommendSeeds(silent) {
@@ -429,14 +452,14 @@ Page({
 
   // 顶部概要：形式 · 签数 / 组数 · 参加方式；日期 · 时间 · 单双打 · 组别
   setHero() {
-    const { mode, size, groupCount, entry, type, category, fromSignup } = this.data;
+    const { mode, size, groupCount, entry, type, pairing, category, fromSignup } = this.data;
     const i = this.info || {};
     const top = mode === 'rotation' ? [E.MODES.rotation, '4 人', fromSignup ? '' : '公开报名']
       : [E.MODES[mode], mode === 'bracket' ? `${size} 签` : (groupCount === 1 ? '全员单循环' : `${groupCount} 组`), fromSignup ? '' : (entry === 'signup' ? '公开报名' : '邀请球友')];
     if (this.data.editingSettings && this.data.cupText) top.unshift(this.data.cupText);
     else if (this.data.cupOn && !fromSignup) top.unshift(C.drawCupText({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupFloor ? 'open' : this.data.cupPointGroup, floorOnly: this.data.cupFloor } }));
     const cat = { m: '男子', f: '女子', mixed: '混双' }[category] || '';
-    const sub = (fromSignup ? [] : [E.dayText(i.date) || '日期待定', i.startTime || '时间待定']).concat([type === 'double' ? '双打' : '单打', cat]);
+    const sub = (fromSignup ? [] : [E.dayText(i.date) || '日期待定', i.startTime || '时间待定']).concat([E.typeText({ type, pairing, mode }), cat]);
     const heroTop = top.filter(Boolean).join(' · '), heroSub = sub.filter(Boolean).join(' · ');
     if (heroTop !== this.data.heroTop || heroSub !== this.data.heroSub) this.setData({ heroTop, heroSub });
   },
@@ -444,12 +467,14 @@ Page({
     this.setHero();
     this.checkCup();
     const { mode, size, groupCount, entry } = this.data;
-    const dbl = this.isDouble();
+    const per = this.unitN(), dbl = per > 1;
     const ents = this.entrants();
     const n = ents.length, unit = dbl ? '队' : '人';
     const max = this.maxSeeds(n);
     this.seeds = this.seeds.filter((s) => ents.indexOf(s) >= 0).slice(0, max);
-    const odd = dbl && !this.isRot() && this.selected.length % 2 === 1;
+    const rest = dbl ? this.selected.length % per : 0;
+    const odd = rest > 0;
+    const tiered = this.tierMode() && (entry === 'pick' || this.data.fromSignup);
 
     let info = '', ok = false;
     const rot = this.isRot();
@@ -458,7 +483,8 @@ Page({
     else if (rot) {
       ok = n === E.ROTATION_SIZE;
       info = ok ? '已选 4 位' : `已选 ${n} 位，四人轮转双打要正好 4 位`;
-    } else if (odd) info = `已选 ${this.selected.length} 人，双打还差 1 人才能凑成一队`;
+    } else if (odd) info = `已选 ${this.selected.length} 人，${per === 3 ? '遭遇赛' : '双打'}还差 ${per - rest} 人才能凑成一队`;
+    else if (tiered && this.tierDirty) info = `分档或名单改了，请点「${per === 3 ? '按档随机组队' : '按档随机配对'}」`;
     else if (mode === 'bracket') {
       const byes = D.nextPow2(size) - n;
       if (n < 2) info = dbl ? `最多 ${size} 队` : `最多 ${size} 人`;
@@ -477,15 +503,21 @@ Page({
       name: ent, level: lv(this.levelOfEnt(ent)),
     });
 
+    // 分档：每档几人；遭遇赛 / 随机搭档一般分 2～4 档
+    const tierList = tiered ? this.selected.map((name) => ({ name, level: lv(this.levelOf(name)), tier: this.tierOfName(name) })) : [];
+    const cnt = {};
+    tierList.forEach((x) => { cnt[x.tier] = (cnt[x.tier] || 0) + 1; });
+    const tierSum = E.TIERS.slice().reverse().filter((t) => cnt[t]).map((t) => `${E.tierText(t)} 档 ${cnt[t]} 人`).join(' · ');
     this.setData(Object.assign({
       chips: this.players.map((p) => {
         const i = this.selected.indexOf(p);
-        return { name: p, level: lv(this.levelOf(p)), on: i >= 0, team: dbl && !this.isRot() && i >= 0 ? Math.floor(i / 2) + 1 : 0 };
+        return { name: p, level: lv(this.levelOf(p)), on: i >= 0, team: dbl && i >= 0 && !(tiered && this.tierDirty) ? Math.floor(i / per) + 1 : 0 };
       }),
-      teamList: dbl && !this.isRot() ? ents.map((t, i) => ({ no: i + 1, name: t, level: lv(this.levelOfEnt(t)) })).concat(odd ? [{ no: ents.length + 1, name: this.selected[this.selected.length - 1] + ' / ？', level: '' }] : []) : [],
+      tierOn: tiered, tierList, tierSum,
+      teamList: dbl && !(tiered && this.tierDirty) ? ents.map((t, i) => ({ no: i + 1, name: t, level: lv(this.levelOfEnt(t)) })).concat(odd ? [{ no: ents.length + 1, name: this.selected.slice(this.selected.length - rest).concat(Array(per - rest).fill('？')).join(' / '), level: '' }] : []) : [],
       seedChips: this.isRot() ? [] : ents.map((p) => Object.assign(chip(p), { seed: this.seeds.indexOf(p) + 1 })),
       seedList: this.seeds.map((p, i) => Object.assign(chip(p), { seed: i + 1 })),
-      info, seedInfo, canDraw: ok,
+      info, seedInfo, canDraw: ok && !(tiered && this.tierDirty),
     }, this.ruleView()));
   },
 
@@ -518,7 +550,7 @@ Page({
   },
   saveCfg() {
     if (this.isRot()) return; // 四人轮换固定双打，不记进「上次的设置」（不然下次普通活动默认成双打）
-    try { wx.setStorageSync(CFG_KEY, Object.assign(this.cfg(), { rules: this.draft().rules })); } catch (e) {}
+    try { wx.setStorageSync(CFG_KEY, Object.assign(this.cfg(), { rules: this.draft().rules, pairing: this.data.pairing })); } catch (e) {}
   },
   changed(data) {
     if (this.data.fromSignup) return; // 报名时就定好了，不能再改
@@ -590,13 +622,13 @@ Page({
     if (this.data.editingSettings && (this.data.fixedRotation || mode === 'rotation')) return;
     if (mode !== 'rotation') { this.changed({ mode }); return; }
     this.seeds = [];
-    this.changed({ mode, type: 'double', limits: LIMITS.double, entry: 'signup', limit: 0, cupOn: false, category: this.data.category === 'mixed' ? '' : this.data.category });
+    this.changed({ mode, type: 'double', pairing: 'fixed', limits: LIMITS.double, entry: 'signup', limit: 0, cupOn: false, category: this.data.category === 'mixed' ? '' : this.data.category });
   },
   setSize(e) { this.changed({ size: Number(e.currentTarget.dataset.v) }); },
   setGroups(e) {
     const groupCount = Number(e.currentTarget.dataset.v), { limit, entry } = this.data;
     if (limit && entry === 'signup' && groupCount * 2 > limit) {
-      wx.showToast({ title: `报名上限 ${limit} ${this.isDouble() ? '队' : '人'}，最多分 ${GROUPS.filter((g) => g * 2 <= limit).pop() || 1} 组`, icon: 'none' });
+      wx.showToast({ title: `报名上限 ${limit} ${this.unitN() > 1 ? '队' : '人'}，最多分 ${GROUPS.filter((g) => g * 2 <= limit).pop() || 1} 组`, icon: 'none' });
       return;
     }
     this.changed({ groupCount });
@@ -604,12 +636,55 @@ Page({
   setType(e) {
     if (this.isRot() || this.data.editingSettings) return;
     const type = e.currentTarget.dataset.v;
+    if (type === this.data.type) return;
     this.seeds = [];
-    const next = { type, limits: LIMITS[type === 'double' ? 'double' : 'single'] };
-    if (type !== 'double' && this.data.category === 'mixed') next.category = ''; // 单打没有混双
+    this.tierDirty = this.selected.length > 0; // 一队几人变了：选好的人要重新配
+    const next = { type, limits: limitsOf(type) };
+    if (type !== 'double' && this.data.category === 'mixed') next.category = ''; // 单打、遭遇赛没有混双
     if (next.limits.indexOf(this.data.limit) < 0) next.limit = 0; // 「2 队」只有双打有
     this.changed(next);
   },
+  // 双打搭档：固定搭档（带搭档报名）/ 随机搭档（每人单独报名，生成对阵时按水平分档、高低档互补配对）
+  setPairing(e) {
+    if (this.isRot() || this.data.editingSettings || this.data.fromSignup) return;
+    const pairing = e.currentTarget.dataset.v === 'random' ? 'random' : 'fixed';
+    if (pairing === this.data.pairing) return;
+    this.tierDirty = pairing === 'random' && this.selected.length > 0;
+    this.changed({ pairing });
+  },
+  // 分档：点一位球员的档位
+  setTier(e) {
+    const { name } = e.currentTarget.dataset, tier = Number(e.currentTarget.dataset.t);
+    if (!name || E.TIERS.indexOf(tier) < 0 || this.tierOfName(name) === tier) return;
+    this.tiers[name] = tier;
+    this.tierDirty = true;
+    this.setData({ preview: null });
+    this.refresh();
+  },
+  // 按档配对 / 组队：每档内随机，高低档互补（E.tierTeams；混双是强的男球员配弱的女球员）
+  tierPair(silent) {
+    const n = this.unitN(), sel = this.selected.slice();
+    const toast = (title) => { if (!silent) wx.showToast({ title, icon: 'none' }); };
+    if (!sel.length || sel.length % n) { this.tierDirty = sel.length > 0; this.refresh(); toast(`人数要是 ${n} 的倍数，现在 ${sel.length} 人`); return; }
+    const people = sel.map((name) => ({ name, tier: this.tierOfName(name) }));
+    let teams;
+    try {
+      if (n === 2 && this.data.category === 'mixed') {
+        const gOf = require('../../utils/stats').genderFinder(this.fullPlayers || []);
+        const uid = (x) => (this.signUid || {})[x] || (this.nameUid || {})[x];
+        const men = people.filter((p) => gOf(p.name, uid(p.name)) === '男'), women = people.filter((p) => gOf(p.name, uid(p.name)) === '女');
+        if (men.length + women.length !== people.length) throw new Error('有球员没选性别，混双没法按男女配对');
+        teams = E.mixedPairs(men, women, D.shuffle);
+      } else teams = E.tierTeams(people, n, D.shuffle);
+    } catch (err) { this.tierDirty = true; this.refresh(); toast(err.message); return; }
+    this.selected = [].concat(...teams);
+    this.tierDirty = false;
+    this.seeds = [];
+    this.setData({ preview: null });
+    this.recommendSeeds(true);
+    toast(n === 3 ? '已按档随机组队' : '已按档随机配对');
+  },
+  tierPairTap() { this.tierPair(false); },
   setCategory(e) { if (!this.data.editingSettings) this.changed({ category: e.currentTarget.dataset.v }); },
   // 报名上限：分的组数要放得下（每组至少 2 队 / 人），否则截止报名后生成不了，组数跟着减少（例如「2 队」只能 1 组）
   setLimit(e) {
@@ -618,7 +693,7 @@ Page({
     const next = { limit };
     if (limit && this.data.groupCount * 2 > limit) {
       next.groupCount = GROUPS.filter((g) => g * 2 <= limit).pop() || 1;
-      wx.showToast({ title: `报名上限 ${limit} ${this.isDouble() ? '队' : '人'}，最多分 ${next.groupCount} 组`, icon: 'none' });
+      wx.showToast({ title: `报名上限 ${limit} ${this.unitN() > 1 ? '队' : '人'}，最多分 ${next.groupCount} 组`, icon: 'none' });
     }
     this.changed(next);
   },
@@ -647,11 +722,12 @@ Page({
     const i = this.selected.indexOf(name);
     if (i >= 0) this.selected.splice(i, 1);
     else this.selected.push(name);
+    if (this.tierMode()) this.tierDirty = true;
     this.setData({ preview: null });
     this.refresh();
   },
-  selectAll() { this.selected = this.players.slice(); this.setData({ preview: null }); this.refresh(); },
-  clearAll() { this.selected = []; this.seeds = []; this.setData({ preview: null }); this.refresh(); },
+  selectAll() { this.selected = this.players.slice(); this.tierDirty = this.tierMode(); this.setData({ preview: null }); this.refresh(); },
+  clearAll() { this.selected = []; this.seeds = []; this.tierDirty = false; this.setData({ preview: null }); this.refresh(); },
 
   // 双打：把已选球员随机重新配对
   shufflePairs() {
@@ -698,6 +774,7 @@ Page({
     if (E.hasKo(d)) E.koRounds(d).forEach((r) => { if (d.rules.rounds[r.players]) rules.rounds[r.players] = d.rules.rounds[r.players]; });
     const extra = {};
     if (this.data.category && (this.data.category !== 'mixed' || this.isDouble())) extra.category = this.data.category;
+    if (this.isDouble() && !this.isRot() && this.data.pairing === 'random') extra.pairing = 'random';
     if (this.data.limit && d.mode !== 'bracket' && this.data.entry === 'signup') extra.limit = this.data.limit;
     if (!this.data.fromSignup && !this.data.editingSettings && this.data.cupOn) {
       extra.cup = C.drawCupOf({ cup: { kind: this.data.cupKind, pointGroup: this.data.cupFloor ? 'open' : this.data.cupPointGroup, floorOnly: this.data.cupFloor, scoreVersion: C.SCORE_VERSION } }); // 只记保底不分组别
@@ -823,7 +900,7 @@ Page({
   // 开放报名时先加入的球友（2026-11-24 用户要求；2026-11-30 改成多选）：已经确定参加的先选好，活动创建后逐条代报名
   //   （云端 adminAddSignup，按本人报名同一套规则校验组别、性别、重名、搭档，留档）；按选的顺序报名，名额满了的进候补。
   //   双打可以带搭档；改成单打 / 四人轮换时，选好的搭档拆成各自单独报名
-  prePair() { return this.data.type === 'double' && !this.isRot(); },
+  prePair() { return this.data.type === 'double' && !this.isRot() && this.data.pairing !== 'random'; }, // 随机搭档、遭遇赛每人单独报名
   showPreSheet() {
     const pair = this.prePair();
     this.prePlayer = null;
@@ -899,7 +976,7 @@ Page({
   removePre(e) { const pre = this.data.pre.slice(); pre.splice(Number(e.currentTarget.dataset.i), 1); this.setData({ pre }); },
   // 活动建好后逐条代报名，返回没加进去的「名字：原因」
   async addPreSignups(drawId) {
-    const pairs = this.data.type === 'double' && !this.isRot();
+    const pairs = this.prePair();
     const rows = pairs ? this.data.pre : this.data.pre.flatMap((x) => x.ids.map((id, k) => ({ playerId: id, partnerId: '', text: x.who[k] })));
     const fails = [];
     for (const x of rows) {

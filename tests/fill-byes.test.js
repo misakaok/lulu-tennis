@@ -262,7 +262,7 @@ test('对阵表组件：标题写「每组前 2 名和 2 个最佳第 3 名」�
   let def;
   loadScript('components/draw-board/draw-board.js', {}, null, { Component: (x) => { def = x; } });
   const comp = Object.assign({ data: plain(def.data), setData(o) { Object.assign(this.data, o); } }, def.methods);
-  const obs = def.observers['draw, matches, me, genders'];
+  const obs = def.observers['draw, matches, me, genders, picks'];
   const d = base({ fillByes: true });
   obs.call(comp, d, groupMatches(d, { a3: [6, 4], b3: [6, 1], c3: [6, 2] }), '');
   assert.strictEqual(comp.data.entryText, '每组前 2 名和 2 个最佳第 3 名进入单淘汰');

@@ -55,7 +55,7 @@ function writeAll(list) {
 
 function defaultLabel(cfg) {
   const modeLbl = E.MODES[cfg.mode] || '活动';
-  const typeLbl = cfg.mode === 'rotation' ? '双打' : (cfg.type === 'double' ? '双打' : '单打');
+  const typeLbl = cfg.mode === 'rotation' ? '双打' : (cfg.type === 'double' ? '双打' : cfg.type === 'team' ? '遭遇赛' : '单打');
   const lv = E.levelRangeText({ level: cfg.level });
   const parts = [cfg.startTime, lv, `${typeLbl}${modeLbl}`].filter(Boolean);
   return parts.join(' · ').slice(0, 20) || `${typeLbl}${modeLbl}`;
@@ -63,7 +63,7 @@ function defaultLabel(cfg) {
 
 function describe(t) {
   const modeLbl = E.MODES[t.mode] || '活动';
-  const typeLbl = t.mode === 'rotation' ? '双打' : (t.type === 'double' ? '双打' : '单打');
+  const typeLbl = t.mode === 'rotation' ? '双打' : (t.type === 'double' ? (t.pairing === 'random' ? '双打 · 随机搭档' : '双打') : t.type === 'team' ? '遭遇赛' : '单打');
   const rule = E.normRule(t.mode === 'bracket' ? (t.rules && t.rules.ko) : (t.rules && t.rules.group));
   const parts = [modeLbl, typeLbl, E.ruleText(rule)];
   const lv = E.levelRangeText({ level: t.level });
@@ -77,7 +77,7 @@ function buildTemplate(input) {
   const x = input || {};
   const isRot = x.mode === 'rotation';
   const mode = E.MODES[x.mode] ? x.mode : 'bracket';
-  const type = isRot ? 'double' : (x.type === 'double' ? 'double' : 'single');
+  const type = isRot ? 'double' : (x.type === 'double' ? 'double' : x.type === 'team' ? 'team' : 'single');
   const rawTitle = String(x.title || '').trim();
   const isAutoTitle = /^\d{1,2}月\d{1,2}日\s*内部赛$/.test(rawTitle);
   const rules = E.stageRules({ mode, type, rules: x.rules });
@@ -92,7 +92,8 @@ function buildTemplate(input) {
     advance: x.advance === 1 ? 1 : 2,
     fillByes: mode === 'groups_ko' && x.fillByes === true, // 单淘汰空位由最佳第 N 名补上（没有空位时不生效，见 E.koFill）
     type,
-    category: isRot && x.category === 'mixed' ? '' : (x.category || ''),
+    pairing: type === 'double' && !isRot && x.pairing === 'random' ? 'random' : '', // 双打随机搭档（2026-12-13）
+    category: (isRot || type === 'team') && x.category === 'mixed' ? '' : (x.category || ''),
     limit: isRot || mode === 'bracket' ? 0 : (Number(x.limit) || 0),
     rules,
     startTime: x.startTime || '',
@@ -100,7 +101,7 @@ function buildTemplate(input) {
     location: E.locationOf(x.location),
     place: x.location ? E.placeOf(x.place) : null,
     level: E.levelRangeOf(x.level),
-    cupOn: !isRot && !!x.cupOn && !C.drawCupError({ mode }, x.cupKind, x.cupFloor === true),
+    cupOn: !isRot && !!x.cupOn && !C.drawCupError({ mode, type }, x.cupKind, x.cupFloor === true),
     cupKind: C.kindText(x.cupKind) ? x.cupKind : 'weekly',
     cupFloor: x.cupFloor === true,
     cupPointGroup: C.pointGroupText(x.cupPointGroup) ? x.cupPointGroup : 'open',

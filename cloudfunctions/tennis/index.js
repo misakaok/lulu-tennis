@@ -316,7 +316,9 @@ async function confirmResult({ matchId }, uid) {
   if (!side) deny('只有这场比赛的参加者本人可以确认比分');
   if (await supersededBy(m)) deny('这条比分已被新的记录取代，请确认最新比分');
   const st = await confirmState(m, ids);
-  if (st.sides[side]) deny(st.recorderSide === side ? '比分是你这一方录入的，需要对方确认' : '你这一方已经确认过了');
+  const autoLocked = ['a', 'b'].some((x) => st.sides[x] && st.sides[x].by === 'auto');
+  if (st.sides[side]) deny(autoLocked ? '录完 3 天没人改，比分已经自动锁定；如果比分有误，请「申请修改比分」'
+    : st.recorderSide === side ? '比分是你这一方录入的，需要对方确认' : '你这一方已经确认过了');
   // 确认和改分核对同一份版本（2026-12-04）：事务里再读一次比赛记录，读完之后比分刚被改过 / 撤销了就不确认旧比分；
   //   确认写进去的同时版本加一，在途的改分提交时发现版本变了就拒绝
   await db.runTransaction(async (tx) => {
@@ -474,7 +476,7 @@ async function signUp({ drawId, partnerId }, uid, addedBy, attempts = 0) {
   if (nameTaken(me.name, uid)) deny('报名名单里已经有同名的球友，请先改昵称');
 
   const double = E.cfgOf(draw).type === 'double';
-  if (E.isRotation(draw) && partnerId) deny('四人轮转双打每人单独报名，不用选搭档');
+  if (E.soloSignup(draw) && partnerId) deny(E.isRotation(draw) ? '四人轮转双打每人单独报名，不用选搭档' : '这个活动每人单独报名，搭档或队友在生成对阵时按水平分配');
   let partner = null;
   if (double && partnerId) {
     if (typeof partnerId !== 'string') deny('搭档不对');
@@ -1021,7 +1023,9 @@ function cleanLevel(v) {
 function cleanSettings(s) {
   s = s || {};
   if (!E.MODES[s.mode]) deny('请选择活动形式');
-  const out = { mode: s.mode, type: s.type === 'double' || s.mode === 'rotation' ? 'double' : 'single' };
+  // 遭遇赛（team，三人一队）；双打可选随机搭档（pairing: 'random'，每人单独报名、生成对阵时按档配对）
+  const out = { mode: s.mode, type: s.mode === 'rotation' || s.type === 'double' ? 'double' : s.type === 'team' ? 'team' : 'single' };
+  if (s.pairing === 'random' && out.type === 'double' && out.mode !== 'rotation') out.pairing = 'random';
   const size = intOr(s.size, 2, 128), gc = intOr(s.groupCount, 1, 16), adv = intOr(s.advance, 1, 2);
   if (size !== undefined) out.size = size;
   if (gc !== undefined) out.groupCount = gc;
@@ -1047,19 +1051,21 @@ async function cleanStructure(drawId, settings, p, uid, priorUids = {}) {
   p = p || {};
   const ents = Array.isArray(p.entrants) ? p.entrants : [];
   if (settings.mode === 'rotation') return cleanRotation(drawId, ents, p, uid);
-  if (ents.length < 2 || ents.length > 128 || ents.some((e) => typeof e !== 'string' || !e || e.length > 50)) deny('参加名单不对');
+  if (ents.length < 2 || ents.length > 128 || ents.some((e) => typeof e !== 'string' || !e || e.length > 70)) deny('参加名单不对');
   if (new Set(ents).size !== ents.length) deny('参加名单里有重复的名字');
   const isEnt = (n) => ents.indexOf(n) >= 0;
   const teams = {};
-  if (settings.type === 'double') {
+  const team = settings.type === 'team'; // 遭遇赛：每队正好 3 人
+  if (settings.type === 'double' || team) {
     ents.forEach((e) => {
       const t = plainObj(p.teams) ? p.teams[e] : null;
-      if (!Array.isArray(t) || !t.length || t.length > 2 || t.some((n) => typeof n !== 'string' || !n || n.length > 20)) deny(`「${e}」的搭档不对`);
+      if (!Array.isArray(t) || !t.length || t.length > (team ? E.TEAM_SIZE : 2) || (team && t.length !== E.TEAM_SIZE) ||
+        t.some((n) => typeof n !== 'string' || !n || n.length > 20)) deny(team ? `「${e}」不是三人一队` : `「${e}」的搭档不对`);
       if (e !== E.teamLabel(t)) deny('双打队伍名必须由队员名字组成');
       teams[e] = t.slice();
     });
   }
-  const people = settings.type === 'double' ? [].concat(...Object.values(teams)) : ents.slice();
+  const people = settings.type === 'double' || team ? [].concat(...Object.values(teams)) : ents.slice();
   if (new Set(people).size !== people.length) deny('同一名球员不能出现在两个位置');
   const seeds = (Array.isArray(p.seeds) ? p.seeds : []).filter(isEnt);
   const slot = (x) => {
@@ -1197,6 +1203,7 @@ async function generateDraw({ drawId, draw, manual }, uid) {
   const settings = cleanSettings(d);
   const s = await cleanStructure(drawId, settings, p, uid, manualDraw ? d.uidOf || {} : {});
   const data = Object.assign({}, s, { status: 'drawn', thirdPlace: false, results: _.set({}), teams: _.set(s.teams), avatars: _.set(s.avatars), uidOf: _.set(s.uidOf), drawVersion: (d.drawVersion || 0) + 1 });
+  if (d.lineups) data.lineups = _.remove(); // 遭遇赛重新排对阵：公布过的阵容作废（没公布的按 drawVersion 认不出来，也不再算）
   if (!manualDraw || d.status === 'signup') data.slots = _.set({});
   if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); } // 四人轮换：没有签位和分组
   await db.runTransaction(async (tx) => {
@@ -1227,7 +1234,7 @@ async function updateDrawSettings({ drawId, settings, settingsVersion }, uid) {
     const version = d.settingsVersion || 0;
     if (settingsVersion !== version) deny('活动规则已有更新，请重新打开页面后修改');
     if (E.isRotation(d) !== (input.mode === 'rotation')) deny('四人轮转双打的报名方式固定，不能与其他形式互换');
-    const next = cleanSettings(Object.assign({}, input, { type: d.type, category: d.category }));
+    const next = cleanSettings(Object.assign({}, input, { type: d.type, category: d.category, pairing: d.pairing })); // 单双打、遭遇赛、搭档方式建好就固定
     // 旧版小程序不带 fillByes：保留原来的选择（新版总会带 true / false）
     if (input.fillByes === undefined && d.fillByes === true && E.canFillByes(next)) next.fillByes = true;
     if (next.mode === 'bracket' && !next.size) deny('请选择签数');
@@ -1553,7 +1560,7 @@ async function recordEventMatch({ drawId, key, date, sets, confirmImpact, reason
   const ctx = await loadFixture(drawId, key);
   const { draw, f } = ctx;
   if (drawVersion !== undefined && drawVersion !== (draw.drawVersion || 0)) deny('对阵已更新，请重新打开场次录分');
-  if (!f.ready) deny(f.void ? '这场比赛因退赛已取消' : '对手还没确定，等上一轮打完再录分');
+  if (!f.ready) deny(f.void ? '这场比赛因退赛已取消' : E.lineupPending(f) ? '这次对抗的阵容还没公布，公布后再录分' : '对手还没确定，等上一轮打完再录分');
   checkSeen(seen, f);
   const ended = '这个活动已提前结束，未打场次不再录分';
   if (draw.endedAt && !f.done) deny(ended);
@@ -1595,7 +1602,7 @@ async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, co
   const ctx = await loadFixture(drawId, key);
   const { draw, f } = ctx;
   if (draw._openid !== uid) deny('只有活动发起人可以判弃权 / 退赛');
-  if (!f.ready) deny(f.void ? '这场比赛因退赛已取消' : '对手还没确定，不能处理');
+  if (!f.ready) deny(f.void ? '这场比赛因退赛已取消' : E.lineupPending(f) ? '这次对抗的阵容还没公布，不能处理' : '对手还没确定，不能处理');
   checkSeen(seen, f);
   const ended = '这个活动已提前结束，未打场次不再处理';
   if (draw.endedAt && !f.done) deny(ended);
@@ -1830,9 +1837,11 @@ async function entrantsOf(draw, uid) {
   const teams = draw.teams || {};
   return (draw.entrants || []).filter((e) => (teams[e] || [e]).some((n) => map[n] === uid));
 }
+const TEAM_WD = '遭遇赛不登记整队退赛，有人来不了请发起人在那一场判弃权';
 async function requestWithdraw({ drawId, reason }, uid) {
   const draw = await loadDraw(drawId);
   if (draw.status === 'signup') deny('还在报名阶段，直接「取消报名」即可');
+  if (E.isTeam(draw)) deny(TEAM_WD);
   if (draw.endedAt) deny('这个活动已提前结束');
   const ents = await entrantsOf(draw, uid);
   if (!ents.length) deny('你不在这个活动的参加名单里');
@@ -1852,6 +1861,7 @@ async function requestWithdraw({ drawId, reason }, uid) {
 async function handleWithdraw({ drawId, entrant, requestId, approve, policy, reason, confirmImpact }, uid) {
   const draw = await loadDraw(drawId);
   if (draw._openid !== uid) deny('只有活动发起人可以处理退赛');
+  if (E.isTeam(draw)) deny(TEAM_WD);
   if (draw.endedAt) deny('这个活动已提前结束');
   const why = cleanReason(reason, true);
   let req = null;
@@ -1980,6 +1990,80 @@ async function loadDraw(drawId) {
   return d;
 }
 // 活动详情页一次取齐（只读）：活动、报名名单、我的资料、退赛申请。
+/* ---------- 遭遇赛阵容（2026-12-13 用户要求） ---------- */
+// 每次对抗开打前，两队各自选谁打单打（另外两人打双打），存在 lineups（仅管理端，不进网关），只有本队的人看得到自己队交的；
+// 别人只知道哪队交了。发起人或管理员「统一公布」：两队都交了的对抗一起写进 draws.lineups，之后才能录分、不能再改。
+// 阵容按对阵版本（drawVersion）和对手（vs）认：重新排过对阵、或者前面改了比分这次对抗换了对手，之前交的都不算，要重新交
+const LINEUPS = 'lineups';
+const luId = (drawId, key, team) => 'lu_' + md5(`${drawId}#${key}#${team}`);
+async function teamDraw(drawId) {
+  const d = await loadDraw(drawId);
+  if (!E.isTeam(d)) deny('只有遭遇赛要交阵容');
+  if (d.status === 'signup') deny('对阵生成后才能交阵容');
+  if (d.endedAt) deny('这个活动已提前结束');
+  return d;
+}
+async function submitLineup({ drawId, key, single }, uid) {
+  const d = await teamDraw(drawId);
+  if (typeof key !== 'string' || !key || typeof single !== 'string' || !single) deny('请选择打单打的球员');
+  const [list, map] = await Promise.all([officialEventMatches(drawId), drawUidMap(drawId, {})]);
+  const t = E.tiesOf(d, list).find((x) => x.key === key);
+  if (!t) deny('找不到这次对抗，对阵表可能已经重新生成');
+  if (!t.ready) deny('对手还没确定，等上一轮打完再交阵容');
+  if (E.lineupOf(d, key, t.a, t.b)) deny('这次对抗的阵容已经公布，不能再改');
+  const team = [t.a, t.b].find((e) => E.membersOf(d, e).some((n) => map[n] === uid));
+  if (!team) deny('只有这次对抗两队的球员可以交阵容');
+  if (E.membersOf(d, team).indexOf(single) < 0) deny('打单打的球员要是本队的');
+  const vs = team === t.a ? t.b : t.a;
+  await db.collection(LINEUPS).doc(luId(drawId, key, team)).set({ data: { drawId, key, team, vs, single, by: uid, drawVersion: d.drawVersion || 0, at: db.serverDate() } });
+  return { key, team, single };
+}
+// 这个活动现在有效的阵容记录：对阵版本对得上、这次对抗现在还是这两队（单淘汰前面改了比分、换了对手的不算）、还没公布、单打球员是本队的
+async function lineupDocs(d, list) {
+  const [docs, matches] = await Promise.all([allDocs(LINEUPS, { drawId: d._id }), list || officialEventMatches(d._id)]);
+  const open = {};
+  E.tiesOf(d, matches).forEach((t) => { if (t.ready && !t.void && !E.lineupOf(d, t.key, t.a, t.b)) open[t.key] = t; });
+  return docs.filter((x) => {
+    const t = open[x.key];
+    return !!t && (x.drawVersion || 0) === (d.drawVersion || 0) && [t.a, t.b].sort().join('\n') === [x.team, x.vs].sort().join('\n') &&
+      E.membersOf(d, x.team).indexOf(x.single) >= 0;
+  });
+}
+// 活动详情用：sent { 对抗 key: [已交的队名] }（大家都能看到）；mine { 对抗 key: 本队交的单打 }（只有本队的人）
+async function lineupState(d, uid) {
+  const [docs, map] = await Promise.all([lineupDocs(d), drawUidMap(d._id, {})]);
+  const myTeams = (d.entrants || []).filter((e) => E.membersOf(d, e).some((n) => map[n] === uid));
+  const sent = {}, mine = {};
+  docs.forEach((x) => {
+    (sent[x.key] = sent[x.key] || []).push(x.team);
+    if (myTeams.indexOf(x.team) >= 0) mine[x.key] = x.single;
+  });
+  return { sent, mine };
+}
+async function revealLineups({ drawId }, uid) {
+  await manageDraw(drawId, uid);
+  const d = await teamDraw(drawId);
+  const list = await officialEventMatches(drawId);
+  const docs = await lineupDocs(d, list);
+  const single = (t, team) => (docs.find((x) => x.key === t.key && x.team === team) || {}).single || '';
+  const open = E.tiesOf(d, list).filter((t) => t.ready && !t.void && !E.lineupOf(d, t.key, t.a, t.b));
+  const go = open.filter((t) => single(t, t.a) && single(t, t.b));
+  if (!go.length) deny(open.length ? '还没有两队都交了阵容的对抗' : '现在没有要公布的阵容');
+  const data = { updatedAt: db.serverDate() };
+  go.forEach((t) => { data['lineups.' + t.key] = _.set({ teams: [t.a, t.b], singles: [single(t, t.a), single(t, t.b)] }); });
+  if (d.lineups !== undefined && !plainObj(d.lineups)) deny('活动数据不对，请联系管理员');
+  await db.runTransaction(async (tx) => {
+    const ref = tx.collection('draws').doc(drawId);
+    const cur = await readOptionalDoc(ref);
+    // 期间有人录了 / 改了比分（fixtureVersion 变了）：单淘汰的对手可能换了，重新读一遍再公布
+    if (!cur || cur.deleted || cur.endedAt || (cur.drawVersion || 0) !== (d.drawVersion || 0) ||
+        (cur.fixtureVersion || 0) !== (d.fixtureVersion || 0)) deny('对阵或比分刚有更新，请刷新后再公布');
+    await ref.update({ data });
+    await logAction({ type: 'revealLineups', drawId, by: uid, keys: go.map((t) => t.key) }, tx);
+  });
+  return { revealed: go.length, waiting: open.length - go.length };
+}
+
 async function drawDetail({ drawId }, uid) {
   if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
   const draw = await getDoc('draws', drawId);
@@ -1988,17 +2072,20 @@ async function drawDetail({ drawId }, uid) {
     if (!(e instanceof Deny)) console.error(e);
     return { err: e instanceof Deny ? e.message : '服务器出错，请稍后再试' };
   });
-  const [signups, profs, requests, cup] = await Promise.all([
+  draw._id = drawId;
+  const [signups, profs, requests, cup, lineup] = await Promise.all([
     allDocs('signups', { drawId }).then((rows) => rows.sort((a, b) => tsOf(a) - tsOf(b))),
     db.collection('players').where({ _openid: uid, self: true }).limit(100).get().then((r) => r.data),
     draw.status === 'signup' ? null : soft(drawRequests({ drawId }, uid)),
     draw.status === 'signup' || !isAdmin(uid) || !CUP.drawCupOf(draw) ? null : soft(cupFromDraw({ drawId }, uid, draw)),
+    draw.status === 'signup' || !E.isTeam(draw) ? null : soft(lineupState(draw, uid)),
   ]);
   return {
     draw: E.publicDraw(draw), signups,
     profile: (profs.sort((a, b) => tsOf(a) - tsOf(b)).map(publicPlayer))[0] || null, // 和前端一样：取最早的那条本人资料
     requests: (requests && requests.v) || null,
     cup: (cup && cup.v) || null,
+    lineup: (lineup && lineup.v) || null, // 遭遇赛：哪些队交了阵容、本队交的单打
   };
 }
 
@@ -3121,7 +3208,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, createInvite, revokeInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

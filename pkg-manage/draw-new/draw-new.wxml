@@ -156,6 +156,15 @@
       <view class="seg {{fromSignup || mode === 'rotation' ? 'locked' : ''}}">
         <view class="seg-item {{type === 'single' ? 'on' : ''}}" data-v="single" bindtap="setType">单打</view>
         <view class="seg-item {{type === 'double' ? 'on' : ''}}" data-v="double" bindtap="setType">双打</view>
+        <view wx:if="{{mode !== 'rotation'}}" class="seg-item {{type === 'team' ? 'on' : ''}}" data-v="team" bindtap="setType">遭遇赛</view>
+      </view>
+    </view>
+    <!-- 双打搭档（2026-12-13）：固定搭档带搭档报名；随机搭档每人单独报名，生成对阵时按水平分档配对 -->
+    <view wx:if="{{type === 'double' && mode !== 'rotation'}}" class="field">
+      <text class="label">搭档</text>
+      <view class="seg {{fromSignup || editingSettings ? 'locked' : ''}}">
+        <view class="seg-item {{pairing === 'random' ? '' : 'on'}}" data-v="fixed" bindtap="setPairing">固定搭档</view>
+        <view class="seg-item {{pairing === 'random' ? 'on' : ''}}" data-v="random" bindtap="setPairing">随机搭档</view>
       </view>
     </view>
     <view wx:if="{{!editingSettings}}" class="field">
@@ -171,7 +180,7 @@
     <view wx:if="{{mode !== 'bracket' && mode !== 'rotation' && entry === 'signup' && !fromSignup}}" class="field">
       <text class="label">报名上限</text>
       <view class="pills">
-        <view wx:for="{{limits}}" wx:key="*this" class="pill {{limit === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setLimit">{{item ? item + (type === 'double' ? ' 队' : ' 人') : '不限'}}</view>
+        <view wx:for="{{limits}}" wx:key="*this" class="pill {{limit === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setLimit">{{item ? item + (type === 'single' ? ' 人' : ' 队') : '不限'}}</view>
       </view>
       
     </view>
@@ -228,13 +237,29 @@
       <view class="info {{canDraw ? 'ok' : ''}}">{{info}}</view>
     </view>
 
-    <!-- 双打配对 -->
-    <view wx:if="{{type === 'double' && teamList.length}}" class="card">
+    <!-- 按水平分档（随机搭档、遭遇赛）：每人点一个档位，再按档随机配对 / 组队 -->
+    <view wx:if="{{tierOn && tierList.length}}" class="card">
       <view class="card-title row">
-        <text>双打配对</text>
-        <view class="btn-line mini" hover-class="tap-on" bindtap="shufflePairs">随机配对</view>
+        <text>按水平分档</text>
+        <view class="btn-line mini" hover-class="tap-on" bindtap="tierPairTap">{{type === 'team' ? '按档随机组队' : '按档随机配对'}}</view>
       </view>
-      <view class="muted small top">按点选顺序每 2 人一队</view>
+      <view class="muted small top">{{tierSum}}</view>
+      <view wx:for="{{tierList}}" wx:key="name" class="tier-row">
+        <text class="tier-n">{{item.name}}</text>
+        <text wx:if="{{item.level}}" class="seed-lv">{{item.level}}</text>
+        <view class="tier-pills">
+          <text wx:for="{{tierOpts}}" wx:key="v" wx:for-item="o" class="tier-p num {{item.tier === o.v ? 'on' : ''}}" data-name="{{item.name}}" data-t="{{o.v}}" bindtap="setTier">{{o.t}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 双打配对 / 遭遇赛分队 -->
+    <view wx:if="{{type !== 'single' && teamList.length}}" class="card">
+      <view class="card-title row">
+        <text>{{type === 'team' ? '遭遇赛分队' : '双打配对'}}</text>
+        <view wx:if="{{!tierOn}}" class="btn-line mini" hover-class="tap-on" bindtap="shufflePairs">随机配对</view>
+      </view>
+      <view wx:if="{{!tierOn}}" class="muted small top">按点选顺序每 2 人一队</view>
       <view wx:for="{{teamList}}" wx:key="no" class="team-line">
         <text class="tl-no">{{item.no}} 队</text>
         <text class="tl-name">{{item.name}}</text>
@@ -245,7 +270,7 @@
     <!-- 种子 -->
     <view wx:if="{{seedChips.length}}" class="card">
       <view class="card-title row">
-        <text>{{type === 'double' ? '种子队伍' : '种子选手'}}</text>
+        <text>{{type === 'single' ? '种子选手' : '种子队伍'}}</text>
         <view class="btn-line mini" hover-class="tap-on" bindtap="autoSeeds">按水平推荐</view>
       </view>
       <view class="muted small top">按点选顺序排种子号</view>
@@ -301,14 +326,14 @@
     <view class="card pre-card">
       <view class="pre-head">
         <view class="pre-t">
-          <view class="pre-h">先加入的球友<text class="pre-opt">{{pre.length ? '已选 ' + pre.length + (type === 'double' && mode !== 'rotation' ? ' 队' : ' 人') : '选填'}}</text></view>
+          <view class="pre-h">先加入的球友<text class="pre-opt">{{pre.length ? '已选 ' + pre.length + (type === 'double' && mode !== 'rotation' && pairing !== 'random' ? ' 队' : ' 人') : '选填'}}</text></view>
         </view>
         <view class="btn-line mini" hover-class="tap-on" bindtap="openPre">＋ 添加</view>
       </view>
       <view wx:if="{{pre.length}}" class="pre-list">
       <view wx:for="{{pre}}" wx:key="key" class="pre-row">
         <text class="pre-no">{{index + 1}}</text>
-        <text class="pre-n">{{type === 'double' && mode !== 'rotation' ? item.text : item.names}}</text>
+        <text class="pre-n">{{type === 'double' && mode !== 'rotation' && pairing !== 'random' ? item.text : item.names}}</text>
         <text class="pre-x" data-i="{{index}}" bindtap="removePre">✕</text>
       </view>
       </view>

@@ -483,4 +483,22 @@ test('自绘标签栏（12-13 方案 B）：和 app.json 的 tab 顺序、图标
   delete global.wx;
 });
 
+test('自绘标签栏浮在页面最底下（12-13 用户说「我的」页最后一行「运营统计」被挡住）：5 个 tab 页最后留同样高的 .tb-gap；排行筛选弹层、球拍挂件从标签栏上面算', () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+  const bar = /\.tb \{[^}]*height: (\d+)rpx;[^}]*padding-bottom: env\(safe-area-inset-bottom\)/.exec(read('custom-tab-bar/index.wxss'));
+  assert.ok(bar, '标签栏：固定高度 + 底部安全区');
+  const h = Number(bar[1]);
+  assert.ok(new RegExp(`\\.tb-gap \\{ height: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\); \\}`).test(read('app.wxss')), '留白和标签栏一样高');
+  const app = JSON.parse(read('app.json'));
+  for (const t of app.tabBar.list) {
+    const xml = read(t.pagePath + '.wxml').trimEnd();
+    assert.ok(/<view class="tb-gap"><\/view>(\n<\/block>)?$/.test(xml), t.pagePath + ' 页尾留出标签栏的高度');
+  }
+  // 活动首页：访客 / 朋友圈单页藏着标签栏，留白只在成员那一支
+  const dx = read('pages/draw/draw.wxml');
+  assert.ok(dx.indexOf('tb-gap') > dx.indexOf('<block wx:else>'));
+  assert.ok(new RegExp(`\\.fs \\{[^}]*bottom: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/rank/rank.wxss')), '筛选弹层贴在标签栏上面');
+  assert.ok(new RegExp(`\\.ball-dock \\{[^}]*bottom: calc\\(${h + 64}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/racket/racket.wxss')), '颠球挂件在标签栏上面 64rpx');
+});
+
 module.exports = T;

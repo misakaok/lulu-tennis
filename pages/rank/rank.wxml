@@ -155,3 +155,5 @@
     </view>
   </block>
 </view>
+<!-- 自绘标签栏浮在页面最底下：留出同样高的空白，最后一行不被挡住（app.wxss .tb-gap） -->
+<view class="tb-gap"></view>

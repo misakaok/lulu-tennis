@@ -15,7 +15,7 @@ function board() {
   let def;
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: Module.createRequire(file), Component: (d) => { def = d; }, console });
   const inst = Object.assign({ data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } }, def.methods);
-  return (draw, matches) => { def.observers['draw, matches, me, genders'].call(inst, draw, matches, '', {}); return inst.data; };
+  return (draw, matches) => { def.observers['draw, matches, me, genders, picks'].call(inst, draw, matches, '', {}); return inst.data; };
 }
 
 const d4 = { _id: 'cd', mode: 'bracket', size: 4, status: 'drawn', lines: [{ name: '小雨', seed: 1 }, { name: '阿哲' }, { name: '林晨' }, { name: '大维' }] };

@@ -258,6 +258,7 @@ const drawCupText = (d) => {
 function drawCupError(s, kind, floorOnly) {
   s = s || {};
   if (!kindText(kind)) return '请选择有效积分类别';
+  if (s.type === 'team') return '三人一队的遭遇赛暂不能在活动里结算积分，打完后请在「LULU 积分」里补录';
   if (floorOnly === undefined) floorOnly = !!(s.cup && s.cup.floorOnly === true);
   if (floorOnly) return s.mode === 'rotation' ? '四人轮转双打不计 LULU 积分' : '';
   return s.mode === 'bracket' || s.mode === 'groups_ko' ? '' : `${kindText(kind)}要有最后一轮，请把活动形式改成「循环＋淘汰」或「单淘汰」`;

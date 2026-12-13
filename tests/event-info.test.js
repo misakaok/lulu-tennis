@@ -552,7 +552,7 @@ test('种子选手（单打手选）：点选、取消、上移调整顺序，1�
   p.autoSeeds();
   assert.strictEqual(toasts.pop(), '已按水平推荐 2 位种子选手');
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/draw-new/draw-new.wxml'), 'utf8');
-  assert.ok(/\{\{type === 'double' \? '种子队伍' : '种子选手'\}\}/.test(xml) && /\{\{item\.seed\}\} 号种子/.test(xml) && !/分开排位|号位/.test(xml));
+  assert.ok(/\{\{type === 'single' \? '种子选手' : '种子队伍'\}\}/.test(xml) && /\{\{item\.seed\}\} 号种子/.test(xml) && !/分开排位|号位/.test(xml));
 });
 
 test('补录活动：历史日期和手动调整后的签位原样保存，交换轮空不会丢掉球员', async () => {

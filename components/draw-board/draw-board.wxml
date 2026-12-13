@@ -7,12 +7,22 @@
       <text class="g-count">已赛 {{g.done}} / {{g.total}} 场</text>
     </view>
     <view class="t-row t-head">
-      <text class="t-rank">#</text><text class="t-name">球员</text>
-      <text class="t-c">胜</text><text class="t-c">负</text><text class="t-c w">净胜盘</text><text class="t-c w">净胜局</text>
+      <text class="t-rank">#</text><text class="t-name">{{isTeam ? '队伍' : '球员'}}</text>
+      <!-- 遭遇赛：胜负按对抗算，「净胜场」是两场里赢的减输的（1:1 时看净胜局） -->
+      <text class="t-c">胜</text><text class="t-c">负</text><text class="t-c w">{{isTeam ? '净胜场' : '净胜盘'}}</text><text class="t-c w">净胜局</text>
     </view>
-    <view wx:for="{{g.table}}" wx:key="name" wx:for-item="p" class="t-row {{p.mine ? 'mine' : ''}} {{p.q ? 'q' : ''}}">
+    <view wx:for="{{g.table}}" wx:key="name" wx:for-item="p" class="t-row {{p.mine ? 'mine' : ''}} {{p.q ? 'q' : ''}} {{isTeam ? 'team' : ''}}">
       <text class="t-rank num {{p.rank === 1 && p.played ? 'first' : ''}}">{{p.rank || '—'}}</text>
-      <view class="t-name">
+      <!-- 遭遇赛：三人各占一行（名字写全、头像不叠放）；正在打的这次对抗阵容定了，打单打的排第一行，标「单打 / 双打」 -->
+      <view wx:if="{{isTeam}}" class="t-name t-mems" style="grid-template-columns: auto {{memW}}rpx auto">
+        <!-- 三栏网格「头像 | 名字 | 标签」：名字栏宽度整张积分榜统一（memW），所有队的标签上下对齐 -->
+        <block wx:for="{{p.mems}}" wx:key="name" wx:for-item="av">
+          <pl-av class="t-av mem" uid="{{av.uid}}" name="{{av.name}}" gender="{{av.gender}}" />
+          <view class="mem-n"><text class="mem-t">{{av.name}}</text><text wx:if="{{av.first && p.seed}}" class="g-seed num">{{p.seed}}</text><text wx:if="{{av.first && p.wdText}}" class="wd-tag">{{p.wdText}}</text></view>
+          <view class="mem-c"><text wx:if="{{av.role}}" class="lu-chip {{av.chip}}">{{av.role}}</text></view>
+        </block>
+      </view>
+      <view wx:else class="t-name">
         <view class="t-avs">
           <pl-av wx:for="{{p.avs}}" wx:key="name" wx:for-item="av" wx:for-index="ai" class="t-av {{p.avs.length > 1 ? 'sm' : ''}} {{ai ? 'ov' : ''}}" uid="{{av.uid}}" name="{{av.name}}" gender="{{av.gender}}" />
         </view>
@@ -55,29 +65,49 @@
 
   <scroll-view scroll-x scroll-into-view="{{scrollInto}}" class="scroller" enhanced show-scrollbar="{{false}}">
     <view class="bracket">
-      <view wx:for="{{rounds}}" wx:key="id" wx:for-item="rd" wx:for-index="r" id="{{rd.id}}" class="col {{isDouble ? 'dbl' : ''}}">
+      <view wx:for="{{rounds}}" wx:key="id" wx:for-item="rd" wx:for-index="r" id="{{rd.id}}" class="col {{isDouble ? 'dbl' : ''}} {{isTeam ? 'team' : ''}}">
         <view wx:if="{{!(rounds.length > 2 || isDouble)}}" class="col-title">{{rd.name}}</view>
         <view class="col-body" style="height:{{colH}}rpx">
           <view wx:for="{{rd.matches}}" wx:key="key" wx:for-item="m" class="cell {{r > 0 ? 'has-in' : ''}} {{r > 0 && m.lit ? 'lit' : ''}} {{m.cpIn ? 'cp-in' : ''}}">
             <view class="match {{!m.auto && !m.hasBye && editable ? 'tappable' : ''}} {{m.ready && !m.done ? 'pending' : ''}}" hover-class="{{!m.auto && !m.hasBye && editable ? 'tap-row-on' : ''}}" data-r="{{r}}" data-i="{{index}}" bindtap="tapMatch">
-              <view class="pl {{m.a.win ? 'win' : ''}} {{m.a.lose ? 'lose' : ''}} {{m.a.mine ? 'mine' : ''}} {{m.a.cw ? 'cw' : ''}}">
+              <view class="pl {{isTeam && m.a.mems.length ? 'tm' : ''}} {{m.a.win ? 'win' : ''}} {{m.a.lose ? 'lose' : ''}} {{m.a.mine ? 'mine' : ''}} {{m.a.cw ? 'cw' : ''}}">
+                <!-- 遭遇赛：一队三人各占一行（不叠头像），阵容定了标「单打 / 双打」，和积分榜一样 -->
+                <view wx:if="{{isTeam && m.a.mems.length}}" class="pl-mems" style="grid-template-columns: auto {{pmemW}}rpx auto">
+                  <block wx:for="{{m.a.mems}}" wx:key="name" wx:for-item="av">
+                    <pl-av class="pl-av mem" uid="{{av.uid}}" name="{{av.name}}" gender="{{av.gender}}" />
+                    <view class="mem-n"><text class="mem-t nm">{{av.name}}</text><text wx:if="{{av.first && m.a.seed}}" class="seed num after">{{m.a.seed}}</text></view>
+                    <view class="mem-c"><text wx:if="{{av.role}}" class="lu-chip {{av.chip}}">{{av.role}}</text></view>
+                  </block>
+                </view>
+                <block wx:else>
                 <view wx:if="{{m.a.avs.length}}" class="pl-avs">
                   <pl-av wx:for="{{m.a.avs}}" wx:key="name" wx:for-item="av" wx:for-index="ai" class="pl-av {{m.a.avs.length > 1 ? 'sm' : ''}} {{ai ? 'ov' : ''}}" uid="{{av.uid}}" name="{{av.name}}" gender="{{av.gender}}" />
                 </view>
                 <text wx:if="{{m.a.seed}}" class="seed num">{{m.a.seed}}</text>
                 <text class="nm {{m.a.bye ? 'bye' : ''}} {{m.a.tbd ? 'tbd' : ''}}">{{m.a.bye ? '轮空' : m.a.tbd ? (m.a.label || '待定') : m.a.name}}</text>
+                </block>
                 <text wx:if="{{m.a.tag}}" class="otag {{m.a.win ? 'w' : ''}}">{{m.a.tag}}</text>
                 <view wx:if="{{m.hasSets}}" class="gms">
                   <view wx:for="{{m.a.setCols}}" wx:key="index" wx:for-item="sc" class="gm-c num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="gm-tb">{{sc.tb}}</text></view>
                 </view>
                 <text wx:elif="{{m.a.win && !m.a.tag}}" class="tick">✓</text>
               </view>
-              <view class="pl {{m.b.win ? 'win' : ''}} {{m.b.lose ? 'lose' : ''}} {{m.b.mine ? 'mine' : ''}} {{m.b.cw ? 'cw' : ''}}">
+              <view class="pl {{isTeam && m.b.mems.length ? 'tm' : ''}} {{m.b.win ? 'win' : ''}} {{m.b.lose ? 'lose' : ''}} {{m.b.mine ? 'mine' : ''}} {{m.b.cw ? 'cw' : ''}}">
+                <!-- 遭遇赛：一队三人各占一行（不叠头像），阵容定了标「单打 / 双打」，和积分榜一样 -->
+                <view wx:if="{{isTeam && m.b.mems.length}}" class="pl-mems" style="grid-template-columns: auto {{pmemW}}rpx auto">
+                  <block wx:for="{{m.b.mems}}" wx:key="name" wx:for-item="av">
+                    <pl-av class="pl-av mem" uid="{{av.uid}}" name="{{av.name}}" gender="{{av.gender}}" />
+                    <view class="mem-n"><text class="mem-t nm">{{av.name}}</text><text wx:if="{{av.first && m.b.seed}}" class="seed num after">{{m.b.seed}}</text></view>
+                    <view class="mem-c"><text wx:if="{{av.role}}" class="lu-chip {{av.chip}}">{{av.role}}</text></view>
+                  </block>
+                </view>
+                <block wx:else>
                 <view wx:if="{{m.b.avs.length}}" class="pl-avs">
                   <pl-av wx:for="{{m.b.avs}}" wx:key="name" wx:for-item="av" wx:for-index="ai" class="pl-av {{m.b.avs.length > 1 ? 'sm' : ''}} {{ai ? 'ov' : ''}}" uid="{{av.uid}}" name="{{av.name}}" gender="{{av.gender}}" />
                 </view>
                 <text wx:if="{{m.b.seed}}" class="seed num">{{m.b.seed}}</text>
                 <text class="nm {{m.b.bye ? 'bye' : ''}} {{m.b.tbd ? 'tbd' : ''}}">{{m.b.bye ? '轮空' : m.b.tbd ? (m.b.label || '待定') : m.b.name}}</text>
+                </block>
                 <text wx:if="{{m.b.tag}}" class="otag {{m.b.win ? 'w' : ''}}">{{m.b.tag}}</text>
                 <view wx:if="{{m.hasSets}}" class="gms">
                   <view wx:for="{{m.b.setCols}}" wx:key="index" wx:for-item="sc" class="gm-c num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="gm-tb">{{sc.tb}}</text></view>

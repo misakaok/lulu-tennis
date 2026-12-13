@@ -87,7 +87,7 @@ Page({
     const owner = !!myId && d._openid === myId; // 活动文档已经读到了，不用再查一次
     const f = E.findFixture(d, matches, this.key);
     if (!f) throw new Error('找不到这场比赛，对阵表可能已经重新生成');
-    if (!f.ready) throw new Error(f.void ? '这场比赛因退赛已取消（成绩不计）' : '对手还没确定，等上一轮打完再来录分');
+    if (!f.ready) throw new Error(f.void ? '这场比赛因退赛已取消（成绩不计）' : E.lineupPending(f) ? '这次对抗的阵容还没公布，公布后再来录分' : '对手还没确定，等上一轮打完再来录分');
 
     // 参赛者按用户 ID 判断（报名记录 / 签表快照），不看昵称；旧签表里没绑定 ID 的只能由发起人录
     const uidOf = ID.drawUids(d, signups);

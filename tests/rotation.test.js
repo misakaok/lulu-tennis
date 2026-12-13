@@ -222,7 +222,7 @@ test('活动详情：按轮次显示我这轮的搭档、对手和状态；还�
   assert.ok(/start=scorer/.test(read('pages/draw-view/draw-view.js')));
   const sc = read('pkg-manage/score/score.js');
   assert.ok(/options\.start === 'scorer'/.test(sc) && /this\.data\.scorerOk && !this\.pendingScorer\) this\.openScorer\(\)/.test(sc), '只给能录这一轮的人自动打开');
-  assert.ok(/!isRot && myName/.test(w), '四人轮换报名不选搭档');
+  assert.ok(/isDouble && !solo && myName/.test(w) && /solo: E\.soloSignup\(d\)/.test(read('pages/draw-view/draw-view.js')) && E.soloSignup({ mode: 'rotation' }), '四人轮换报名不选搭档（和随机搭档、遭遇赛一样每人单独报名）');
 });
 
 test('创建页：选「四人轮转」后固定双打、公开报名，不显示签位数 / 分组 / 报名上限 / LULU 积分；按报名名单正好 4 位才能排三轮', () => {

@@ -18,7 +18,8 @@ function cfgOf(d) {
   const bestOf = d.bestOf === 3 ? 3 : 1;
   const setGames = d.setGames === 6 ? 6 : d.setGames === 8 ? 8 : 4;
   return {
-    type: d.type === 'double' || d.mode === 'rotation' ? 'double' : 'single', // 四人轮换一定是双打
+    // 四人轮换一定是双打；遭遇赛（'team'，2026-12-13）三人一队，每次对抗打 1 场单打 + 1 场双打
+    type: d.mode === 'rotation' || d.type === 'double' ? 'double' : d.type === 'team' ? 'team' : 'single',
     setGames,
     noAd: d.noAd !== false,
     bestOf,
@@ -58,6 +59,113 @@ const isRotation = (d) => !!d && d.mode === 'rotation';
 const isRotationKey = (key) => /^t\d$/.test(key || '');
 // 三四名的场次 key：单淘汰 'p3'，循环＋淘汰 'kp3'
 const isThirdKey = (key) => key === 'p3' || key === 'kp3';
+
+/* ---------- 随机搭档、遭遇赛（2026-12-13 用户要求） ---------- */
+// 双打搭档：draws.pairing = 'random' 随机搭档（每人单独报名，生成对阵时按水平分档、高低档互补配对）；没有这个字段是固定搭档（带搭档报名）
+// 遭遇赛：draws.type = 'team'，每人单独报名，生成对阵时按档随机组成三人一队（每档抽 1 人）；
+//   两队相遇是一次「对抗」（场次 key 照旧：'g0-1-2'、'0-1'、'k1-0'），由 1 场单打（key + 's'）和 1 场双打（key + 'd'）组成，
+//   比分各录各的（正式战绩照常计入）。谁打单打由各队自己选、别人看不到（集合 lineups，只经云函数），
+//   发起人或管理员「统一公布」后写进 draws.lineups[对抗 key] = { 队名: 单打球员 }，另外两人打双打。
+//   对抗胜负：先比赢几场，1:1 比两场的总局数，局数也一样算双打赢的那队赢（tieOf）
+const TEAM_SIZE = 3;
+const isTeam = (d) => !!d && d.type === 'team' && d.mode !== 'rotation';
+const isRandomPair = (d) => !!d && d.pairing === 'random' && d.type === 'double' && d.mode !== 'rotation';
+// 每人单独报名、不带搭档：四人轮转、随机搭档、遭遇赛
+const soloSignup = (d) => isRotation(d) || isRandomPair(d) || isTeam(d);
+const unitSize = (d) => (isTeam(d) ? TEAM_SIZE : cfgOf(d).type === 'double' ? 2 : 1);
+// 「单打 / 双打 / 双打 · 随机搭档 / 遭遇赛」
+const typeText = (d) => (isTeam(d) ? '遭遇赛' : cfgOf(d).type === 'double' ? (isRandomPair(d) ? '双打 · 随机搭档' : '双打') : '单打');
+// 水平分档：只用这 4 档，2～4 档由管理员按实际人数分
+const TIERS = [2.5, 3, 3.5, 4];
+function tierOf(level) {
+  const v = Number(level);
+  if (!Number.isFinite(v)) return TIERS[1];
+  return TIERS.reduce((best, t) => (Math.abs(t - v) < Math.abs(best - v) ? t : best), TIERS[0]);
+}
+const tierText = (t) => Number(t).toFixed(1);
+/**
+ * 按档组队（随机搭档 size = 2，遭遇赛 size = 3）。people: [{ name, tier }]；shuffle 打乱一个数组（D.shuffle）。
+ * 每档内先打乱，按档从高到低排成一列，平均切成 size 段；第 i 队从每段各取 1 人，奇数段倒着取：
+ *   size = 2 就是第 i 个配倒数第 i 个（4 档 4.0＋2.5、3.5＋3.0；2 档高＋低；3 档时中间那档里两两配），
+ *   size = 3 就是最强段、中间段、最弱段各出 1 人。人数要正好是 size 的倍数。返回 [[名字…]…]
+ */
+function tierTeams(people, size, shuffle) {
+  const list = (people || []).slice();
+  if (!size || list.length % size) throw new Error(`人数要是 ${size} 的倍数`);
+  const byTier = {};
+  list.forEach((p) => { (byTier[p.tier] = byTier[p.tier] || []).push(p.name); });
+  const L = [].concat(...Object.keys(byTier).map(Number).sort((x, y) => y - x).map((t) => shuffle(byTier[t])));
+  const k = L.length / size, out = [];
+  for (let i = 0; i < k; i++) {
+    const team = [];
+    for (let j = 0; j < size; j++) team.push(L[j * k + (j % 2 ? k - 1 - i : i)]);
+    out.push(team);
+  }
+  return out;
+}
+// 混双随机搭档：男女各自按档排好（档内打乱），强的男球员配弱的女球员。男女人数要一样
+function mixedPairs(men, women, shuffle) {
+  if (men.length !== women.length) throw new Error(`混双要男女人数一样（现在男 ${men.length} 人、女 ${women.length} 人）`);
+  const sorted = (arr) => [].concat(...[...new Set(arr.map((p) => p.tier))].sort((x, y) => y - x).map((t) => shuffle(arr.filter((p) => p.tier === t).map((p) => p.name))));
+  const M = sorted(men), W = sorted(women).reverse();
+  return M.map((m, i) => [m, W[i]]);
+}
+
+// 对抗里的单打 / 双打场次 key
+const SUB_KEYS = { s: '单打', d: '双打' };
+const isSubKey = (key) => /^(g\d+-\d+-\d+|k?\d+-\d+)[sd]$/.test(key || '');
+const tieKeyOf = (key) => (isSubKey(key) ? key.slice(0, -1) : key);
+// 公布过的阵容（draws.lineups[对抗 key] = { teams: [队名, 队名], singles: [单打, 单打] }，队名不当字段名：昵称里可能有「.」）：
+//   这次对抗两队都在、单打球员是本队的人才算，否则当没公布（例如前面改了比分，对抗双方变了）
+function lineupOf(d, key, ta, tb) {
+  const l = d && d.lineups && d.lineups[key];
+  if (!l || !Array.isArray(l.teams) || !Array.isArray(l.singles) || !ta || !tb) return null;
+  const single = (team) => { const i = l.teams.indexOf(team); return i >= 0 ? l.singles[i] : ''; };
+  const sa = single(ta), sb = single(tb), ma = membersOf(d, ta), mb = membersOf(d, tb);
+  if (ma.length !== TEAM_SIZE || mb.length !== TEAM_SIZE || ma.indexOf(sa) < 0 || mb.indexOf(sb) < 0) return null;
+  return {
+    s: [[sa], [sb]],
+    d: [ma.filter((n) => n !== sa), mb.filter((n) => n !== sb)],
+  };
+}
+// 弃权的一场按这一场规则打满算局数（一盘 4 局制 = 4:0），不弃权的照实际局数（中途退赛的也照算）
+function gamesOf(res, rule) {
+  const sets = res.sets || [];
+  if (res.outcome === 'walkover' && !sets.length) {
+    const g = (rule.setGames || 4) * (rule.bestOf === 3 ? 2 : 1);
+    return res.winner === 'a' ? [g, 0] : [0, g];
+  }
+  return sets.reduce((acc, x) => (x.mtb === true ? acc : [acc[0] + (Number(x.a) || 0), acc[1] + (Number(x.b) || 0)]), [0, 0]);
+}
+// 一次对抗的结果（按 ta 在前）：两场都有结果才算；没公布阵容、还差一场都是 null
+function tieOf(d, idx, key, ta, tb) {
+  const lu = lineupOf(d, key, ta, tb);
+  if (!lu) return null;
+  const rs = resultFor(idx[key + 's'], teamLabel(lu.s[0]), teamLabel(lu.s[1]));
+  const rd = resultFor(idx[key + 'd'], teamLabel(lu.d[0]), teamLabel(lu.d[1]));
+  if (!rs || !rd) return null;
+  const rule = ruleFor(d, key + 's');
+  const gs = gamesOf(rs, rule), gd = gamesOf(rd, rule);
+  const winsA = (rs.winner === 'a' ? 1 : 0) + (rd.winner === 'a' ? 1 : 0);
+  const ga = gs[0] + gd[0], gb = gs[1] + gd[1];
+  const winner = winsA === 2 ? 'a' : winsA === 0 ? 'b' : ga !== gb ? (ga > gb ? 'a' : 'b') : rd.winner;
+  return {
+    winner, id: '', outcome: 'normal', resolution: null,
+    sets: [{ a: winsA, b: 2 - winsA }], // 对阵表里显示成「赢了几场」
+    tie: { wins: [winsA, 2 - winsA], games: [ga, gb], byGames: winsA === 1 && ga !== gb, byDouble: winsA === 1 && ga === gb },
+  };
+}
+// 遭遇赛的单打 / 双打：两队都定了、只是阵容还没公布（录分、判弃权时按这个提示，不说「对手还没确定」）
+const lineupPending = (f) => !!(f && f.tie && f.tie.ready && !f.tie.shown && !f.void);
+// 这次对抗的比分说明：「2:0」「1:1 · 局数 9:7」「1:1 · 局数 8:8 · 双打胜」
+function tieText(t) {
+  if (!t) return '';
+  return `${t.wins[0]}:${t.wins[1]}` + (t.wins[0] === 1 ? ` · 局数 ${t.games[0]}:${t.games[1]}` + (t.byDouble ? ' · 看双打' : '') : '');
+}
+// 活动里某一场的结果：遭遇赛按对抗算，其他就是这一场的比分记录
+function fixtureResult(d, idx, key, a, b) {
+  return isTeam(d) ? tieOf(d, idx, key, a, b) : resultFor(idx[key], a, b);
+}
 
 /* ---------- 四人轮换双打（2026-11-23 用户要求）：固定 4 位球员，每人单独报名，三轮换搭档 ---------- */
 // entrants 是 4 位球员 [A, B, C, D]（按生成对阵时的顺序）：第 1 轮 A＋B 对 C＋D，第 2 轮 A＋C 对 B＋D，第 3 轮 A＋D 对 B＋C。
@@ -200,6 +308,7 @@ function stageRules(d) {
 
 // 某一场比赛适用的规则（录分时自动使用）
 function ruleFor(d, key) {
+  if (isTeam(d) && isSubKey(key)) return Object.assign(ruleFor(d, tieKeyOf(key)), { type: key.slice(-1) === 's' ? 'single' : 'double' });
   const type = cfgOf(d).type;
   const s = stageRules(d);
   if (/^g/.test(key || '')) return Object.assign({ type, stage: MODES.groups }, s.group);
@@ -251,7 +360,7 @@ const categoryText = (d) => CATEGORIES[categoryOf(d)] || '';
 function capacityOf(d) {
   if (isRotation(d)) return ROTATION_SIZE; // 固定 4 个个人名额
   const n = d && (d.mode === 'bracket' ? d.size : d.limit);
-  return n > 0 ? n * (cfgOf(d).type === 'double' ? 2 : 1) : 0;
+  return n > 0 ? n * unitSize(d) : 0;
 }
 // 候补：按报名先后排队，名额用完之后报名的都是候补（前面有人取消，后面的自动递补，不用存状态）。
 // 返回 { 报名记录 _id: 1 }
@@ -279,7 +388,7 @@ function signupStatus(d, signups) {
   let text, note = '';
   if (!waiting) {
     text = left ? `已报名 ${used}/${cap} 人 · 还差 ${left} 人` : `已报名 ${used}/${cap} 人 · 已满`;
-    if (left === 1 && cfgOf(d).type === 'double' && !isRotation(d)) note = '只剩 1 个名额：单人报名可以直接报上，带搭档报名会进候补';
+    if (left === 1 && cfgOf(d).type === 'double' && !soloSignup(d)) note = '只剩 1 个名额：单人报名可以直接报上，带搭档报名会进候补';
   } else if (!left) text = `已满 · 候补 ${waiting} 人`;
   else {
     text = `已报名 ${used}/${cap} 人 · 候补 ${waiting} 人`;
@@ -383,7 +492,7 @@ function thirdOn(d, idx) {
 function koLookup(d, idx) {
   const wd = withdrawalsOf(d);
   return (key, a, b) => {
-    const hit = resultFor(idx[key], a.name, b.name);
+    const hit = fixtureResult(d, idx, key, a.name, b.name);
     if (hit) return hit;
     const wa = wd[a.name], wb = wd[b.name];
     if (!wa && !wb) return null;
@@ -432,6 +541,11 @@ function standings(members, fixtures, wd) {
     const A = row[f.a], B = row[f.b];
     A.played++; B.played++;
     if (f.winner === 'a') { A.win++; B.lose++; } else { B.win++; A.lose++; }
+    if (f.tie) { // 遭遇赛：「盘」记成赢的场数，局是两场的总局数
+      A.setW += f.tie.wins[0]; A.setL += f.tie.wins[1]; B.setW += f.tie.wins[1]; B.setL += f.tie.wins[0];
+      A.gameW += f.tie.games[0]; A.gameL += f.tie.games[1]; B.gameW += f.tie.games[1]; B.gameL += f.tie.games[0];
+      return;
+    }
     if (f.outcome === 'walkover') { (f.winner === 'a' ? B : A).wo++; return; }
     const lastOpen = f.outcome === 'retired' ? f.sets.length - 1 : -1; // 中途退赛：最后一盘没打完，只算局不算盘
     f.sets.forEach((s, si) => {
@@ -478,13 +592,13 @@ function groupsFor(d, matches) {
     const fixtures = [];
     roundRobin(members.length).forEach((pairs, r) => pairs.forEach(([i, j]) => {
       const a = members[i].name, b = members[j].name, key = `g${gi}-${i}-${j}`;
-      const res = resultFor(idx[key], a, b);
+      const res = fixtureResult(d, idx, key, a, b);
       const v = voided(a) || voided(b); // 成绩取消的球员参与的场次：不再进行，也不计入积分榜
-      fixtures.push({
+      fixtures.push(Object.assign({
         key, round: r + 1, stage: `${g.name} · 第 ${r + 1} 轮`, a, b, ready: !v,
         done: !!res || v, void: v, winner: res && !v ? res.winner : '', sets: res ? res.sets : [], recordId: res ? res.id : '',
         outcome: v ? 'void' : res ? res.outcome : '', resolution: res ? res.resolution : null,
-      });
+      }, res && res.tie && !v ? { tie: res.tie } : {}));
     }));
     return { name: g.name, members, fixtures, table: standings(members, fixtures, wd), done: fixtures.filter((f) => f.done).length };
   });
@@ -627,8 +741,8 @@ function outcomeText(x) {
 function item(d, x) {
   const ot = outcomeText(x);
   return Object.assign(x, {
-    aMembers: x.tbdA ? [] : membersOf(d, x.a),
-    bMembers: x.tbdB ? [] : membersOf(d, x.b),
+    aMembers: x.aMembers || (x.tbdA ? [] : membersOf(d, x.a)),
+    bMembers: x.bMembers || (x.tbdB ? [] : membersOf(d, x.b)),
     score: [x.outcome === 'walkover' || x.outcome === 'void' ? '' : scoreText(x.sets), ot].filter(Boolean).join(' · '),
     outcomeText: ot,
   });
@@ -636,13 +750,13 @@ function item(d, x) {
 
 function koItems(d, view, stagePrefix) {
   const out = [];
-  const push = (m, stage) => out.push(item(d, {
+  const push = (m, stage) => out.push(item(d, Object.assign({
     key: m.key, round: m.r + 1, stage,
     a: m.a.name || '', b: m.b.name || '', tbdA: !m.a.name, tbdB: !m.b.name,
     labelA: m.a.label || '', labelB: m.b.label || '', // 小组赛还没打完时显示「A 组第 1」
     ready: m.ready, done: !!(m.a.win || m.b.win), winner: m.a.win ? 'a' : m.b.win ? 'b' : '',
     sets: m.sets || [], recordId: m.recordId || '', outcome: m.outcome || '', resolution: m.resolution || null, virtual: !!m.virtual,
-  }));
+  }, m.tie ? { tie: m.tie } : {})));
   view.rounds.forEach((rd, rIdx) => {
     // 三四名排在 4 强之后、最后一轮之前
     if (view.third && rIdx === view.rounds.length - 1) push(view.third, stagePrefix + (view.third.name || '第 3、4 名'));
@@ -652,6 +766,27 @@ function koItems(d, view, stagePrefix) {
     });
   });
   return out;
+}
+// 遭遇赛：所有对抗（和 scheduleOf 同样的顺序，没有轮空），每项是一次对抗（tie 是结果）
+function tiesOf(d, matches) {
+  if (!isTeam(d) || !d || d.status === 'signup') return [];
+  return baseSchedule(d, matches);
+}
+// 遭遇赛的一次对抗展开成单打、双打两场：没公布阵容前双方都是「待公布」，不能录分
+function subItems(d, idx, x) {
+  const lu = x.ready && !x.void ? lineupOf(d, x.key, x.a, x.b) : null;
+  return Object.keys(SUB_KEYS).map((k) => {
+    const key = x.key + k, pa = lu ? lu[k][0] : [], pb = lu ? lu[k][1] : [];
+    const a = teamLabel(pa), b = teamLabel(pb);
+    const res = lu ? resultFor(idx[key], a, b) : null;
+    return item(d, {
+      key, round: x.round, stage: `${x.stage} · ${SUB_KEYS[k]}`, a, b, tbdA: !lu, tbdB: !lu,
+      labelA: lu ? '' : '待公布', labelB: lu ? '' : '待公布', aMembers: pa, bMembers: pb,
+      ready: !!lu, done: !!res || !!x.void, void: !!x.void, winner: res ? res.winner : '', sets: res ? res.sets : [], recordId: res ? res.id : '',
+      outcome: x.void ? 'void' : res ? res.outcome : '', resolution: res ? res.resolution : null, virtual: false,
+      tie: { key: x.key, a: x.a, b: x.b, tbdA: !!x.tbdA, tbdB: !!x.tbdB, labelA: x.labelA || '', labelB: x.labelB || '', ready: !!x.ready && !x.void, shown: !!lu, done: !!x.done, winner: x.winner || '', result: x.tie || null, sub: k },
+    });
+  });
 }
 
 function withRule(d, x) {
@@ -681,6 +816,13 @@ function slotText(s) {
 
 function scheduleOf(d, matches) {
   if (!d || d.status === 'signup') return [];
+  if (isTeam(d)) { // 遭遇赛：能录分的是每次对抗里的单打、双打
+    const idx = indexFor(matches, d._id);
+    return [].concat(...baseSchedule(d, matches).map((x) => subItems(d, idx, x))).map((x) => withRule(d, x));
+  }
+  return baseSchedule(d, matches);
+}
+function baseSchedule(d, matches) {
   let out = [];
   if (isRotation(d)) out = rotationFor(d, matches).map((f) => item(d, f));
   else if (hasGroups(d)) {
@@ -756,6 +898,8 @@ module.exports = {
   CATEGORIES, categoryOf, categoryText, capacityOf, waitingOf, signupStatus, LEVELS, levelRangeOf, levelRangeText, levelError,
   TEAM_SEP, cfgOf, formatText, mtbText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,
   bracketFor, roundRobin, standings, groupsFor, scheduleOf, findFixture, progressOf,
+  TEAM_SIZE, isTeam, isRandomPair, soloSignup, unitSize, typeText, TIERS, tierOf, tierText, tierTeams, mixedPairs,
+  SUB_KEYS, isSubKey, tieKeyOf, lineupOf, tieOf, tieText, tiesOf, lineupPending,
   isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
   withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, thirdOn, koSpare, canFillByes, koFill, koEntryText,
 };

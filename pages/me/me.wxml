@@ -42,3 +42,5 @@
     <view class="me-arow" hover-class="tap-on" data-tab="ops" bindtap="openMembers"><view class="me-ic me-ic-ops"></view><text class="me-an">运营统计</text><text class="me-ago">›</text></view>
   </view>
 </view>
+<!-- 自绘标签栏浮在页面最底下：留出同样高的空白，最后一行不被挡住（app.wxss .tb-gap） -->
+<view class="tb-gap"></view>

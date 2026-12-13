@@ -125,7 +125,7 @@ function nextMatch(draws, matches, myId, signups, today) {
 function viewOf(b, myId) {
   const { d, x, side, uidOf, date, time, slot } = b;
   const other = side === 'a' ? 'b' : 'a';
-  const double = E.cfgOf(d).type === 'double';
+  const double = ((x.rule && x.rule.type) || E.cfgOf(d).type) === 'double'; // 遭遇赛里单打、双打各算各的
   const mine = side === 'a' ? x.aMembers : x.bMembers;
   const theirs = other === 'a' ? x.aMembers : x.bMembers;
   const partners = double ? mine.filter((n) => uidOf[n] !== myId) : [];

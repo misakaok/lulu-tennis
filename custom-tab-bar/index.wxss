@@ -2,7 +2,8 @@
 .tb { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; display: flex; height: 100rpx; padding-bottom: env(safe-area-inset-bottom); background: #fff; box-shadow: 0 -1rpx 0 #F0F0F7; }
 .tb-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .tb-ic { width: 48rpx; height: 48rpx; }
-.tb-t { display: flex; align-items: center; margin-top: 4rpx; font-size: 22rpx; line-height: 1.2; color: #8C8CA3; }
+.tb-t { position: relative; margin-top: 4rpx; font-size: 22rpx; line-height: 1.2; color: #8C8CA3; }
 .tb-t.on { color: #6E6EA3; }
 .tb-t.alert { color: #4F4F7D; font-weight: 600; }
-.tb-dot { width: 10rpx; height: 10rpx; margin-right: 6rpx; border-radius: 50%; background: #E0B34A; flex: none; }
+/* 小点挂在名字左边、不占位：名字照旧和图标居中对齐（12-13 用户说占位后名字和图标对不齐） */
+.tb-dot { position: absolute; right: 100%; top: 50%; width: 10rpx; height: 10rpx; margin: -5rpx 6rpx 0 0; border-radius: 50%; background: #E0B34A; }

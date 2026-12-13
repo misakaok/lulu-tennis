@@ -448,7 +448,7 @@ test('对阵表组件与长图导出：旧活动第 3、4 名没打不显示，�
     { _id: 'm2', drawId: 'bd1', drawKey: '0-1', ea: '林晨', eb: '大维', winner: 'a', sets: [{ a: 4, b: 2 }], outcome: 'normal' },
     { _id: 'm3', drawId: 'bd1', drawKey: '1-0', ea: '小雨', eb: '林晨', winner: 'a', sets: [{ a: 4, b: 1 }], outcome: 'normal' },
   ];
-  const obs = compDef.observers['draw, matches, me, genders'];
+  const obs = compDef.observers['draw, matches, me, genders, picks'];
   obs.call(comp, d4, mSemi, '阿哲');
   assert.strictEqual(comp.data.third, null, '没打的第 3、4 名不显示（2026-12-06）');
 

@@ -143,6 +143,9 @@ page {
 .load-dots { display: flex; justify-content: center; align-items: center; height: 90rpx; }
 .load-dots view { width: 14rpx; height: 14rpx; margin: 0 8rpx; border-radius: 50%; background: #8484B6; }
 /* 按下变淡、松手恢复（不缩小、不渐变：2026-12-06） */
+/* 5 个 tab 页最后放一个 .tb-gap：自绘标签栏（custom-tab-bar，高 100rpx + 底部安全区）浮在页面最底下，留出同样高的空白，最后一行不被挡住。
+   tab 页里贴底的东西（底部弹层、悬浮挂件）也要从这个高度往上算 */
+.tb-gap { height: calc(100rpx + env(safe-area-inset-bottom)); }
 .tap-on { opacity: 0.86; }
 .tap-row-on { opacity: 0.5; }
 .disabled.tap-on, .dis.tap-on { opacity: 0.45; }

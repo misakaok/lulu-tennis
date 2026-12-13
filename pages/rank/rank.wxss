@@ -97,7 +97,7 @@
 .flt-ar { flex: none; margin-left: 10rpx; color: #A5A5BA; }
 /* 筛选弹层：和 components/member-sheet 同一套底部弹层样式；面板也拦住滑动，背后的榜单不跟着滚 */
 .fs-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }
-.fs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 32rpx 40rpx; } /* tab 页底部有标签栏挡着安全区，不再加 safe-area 留白 */
+.fs { position: fixed; left: 0; right: 0; bottom: calc(100rpx + env(safe-area-inset-bottom)); z-index: 21; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 32rpx 40rpx; } /* 贴在自绘标签栏上面（和原生标签栏时一样），不被它挡住；安全区在标签栏里，不再加留白 */
 .fs-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
 .fs-k { margin: 28rpx 0 12rpx; font-size: 24rpx; color: #70708C; }
 .fs-chips { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }

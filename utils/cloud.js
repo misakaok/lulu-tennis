@@ -45,6 +45,8 @@ const WRITES = {
   pinDraw: ['draws', 'requests'], // 置顶 / 取消置顶：只改活动的 pinnedAt
   closeDraw: ['draws', 'requests'], // 提前结束 / 恢复活动：只改 endedAt / endReason 与挂起的退赛申请
   restoreDraw: ['draws', 'signups', 'requests', 'matches'], // 撤回删除：活动、被作废的申请和这个活动的战绩恢复
+  submitLineup: ['draws'], // 遭遇赛交阵容：只改 lineups（活动详情重新读）
+  revealLineups: ['draws'], // 遭遇赛公布阵容：只改活动的 lineups
 };
 function invalidateAfter(action) {
   const memo = require('./memo');

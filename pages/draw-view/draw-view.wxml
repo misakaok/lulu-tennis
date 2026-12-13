@@ -108,16 +108,15 @@
         </view>
         <view wx:if="{{info.canNav}}" class="nav-btn" hover-class="tap-on" bindtap="openMap">打开地图导航</view>
       </block>
-      <view wx:else class="muted">还没有填写场地</view>
+      <!-- 没填地点：和「时间」一样左边写「地点」，右边淡色字（12-13 用户要求） -->
+      <view wx:else class="in-row"><text class="in-k">地点</text><text class="in-v none">还没有填写场地</text></view>
     </view>
 
     <!-- 报名中 -->
     <block wx:if="{{signing}}">
       <view class="card su-card rk{{rkW}}">
-        <view class="card-title row">
-          <text>报名名单</text>
-          <text class="count">{{signCount}}</text>
-        </view>
+        <!-- 标题不写人数（12-13 用户要求）：头卡底部「已报名 N/M 人 · 还差 / 已满 / 候补」已经写了 -->
+        <view class="card-title">报名名单</view>
         <!-- 本机已有该活动名单缓存（signupsKnown）或云端已读完（ready）且为 0 人时首帧直接显示空提示；完全没读过名单时先预留单行占位高度避免跳动 -->
         <view wx:if="{{!ready && !signupsKnown && !signups.length}}" class="muted muted-ph"></view>
         <view wx:elif="{{(ready || signupsKnown) && !signups.length}}" class="muted">还没有人报名</view>
@@ -134,7 +133,7 @@
             <view class="su-lv2 {{p.level === '暂无' ? 'none' : ''}}"><view class="su-lv-n num">{{p.lvNum}}</view><view wx:if="{{p.lvNote}}" class="su-lv-t">{{p.lvNote}}</view></view>
             <text class="su-go">›</text>
           </view>
-          <view wx:if="{{!item.waiting && isDouble && !isRot && item.solo}}" class="su-solo">找搭档中</view>
+          <view wx:if="{{!item.waiting && isDouble && !solo && item.solo}}" class="su-solo">找搭档中</view>
         </view>
         <block wx:if="{{!ended}}"><view wx:if="{{canEdit && (ready || btnReady)}}" class="su-add"><view class="btn-line mini {{adminBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="openAdminSignup">{{adminBusy ? '读取成员…' : '＋ 添加报名'}}</view><view wx:if="{{signups.length}}" class="btn-danger mini su-rm {{adminBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="openAdminRemove">移除报名</view></view></block>
       </view>
@@ -160,6 +159,25 @@
         <view class="seg-item tab {{tabSeg === 'board' ? 'on' : ''}}" data-v="board" bindtap="setTab">{{isRot ? '三轮对阵' : draw.mode === 'groups' ? '积分榜' : draw.mode === 'groups_ko' ? '积分榜 · 对阵表' : '对阵表'}}</view>
         <view class="seg-item tab {{tabSeg === 'schedule' ? 'on' : ''}}" data-v="schedule" bindtap="setTab">场次<text wx:if="{{todo}}" class="dot">{{todo}}</text></view>
         <view wx:if="{{plan.count}}" class="seg-item tab {{tabSeg === 'courts' ? 'on' : ''}}" data-v="courts" bindtap="setTab">场地</view>
+      </view>
+
+      <!-- 遭遇赛本队阵容：对阵一出来就能选，每次还没公布的对抗一行（积分榜和场次两个标签都看得到） -->
+      <view wx:if="{{myLineups.length && tab !== 'courts'}}" class="card my-lu">
+        <view class="card-title">本队阵容</view>
+        <view wx:for="{{myLineups}}" wx:key="key" class="lu-row">
+          <view class="lu-main">
+            <view class="lu-stage">{{item.stage}}</view>
+            <view class="lu-opp">对 {{item.opp}}</view>
+          </view>
+          <view wx:if="{{item.picked}}" class="btn-line mini lu-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="pickLineup">{{item.picked}} 打单打 · 改</view>
+          <view wx:else class="btn-primary mini lu-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="pickLineup">选谁打单打</view>
+        </view>
+      </view>
+
+      <!-- 遭遇赛统一公布阵容（发起人、管理员）：两队都交了的对抗一起公布，之后才能录分 -->
+      <view wx:if="{{reveal}}" class="card reveal">
+        <view class="reveal-t">阵容<text class="reveal-s">{{reveal.go}} 次对抗两队都交了{{reveal.wait ? ' · ' + reveal.wait + ' 次还在等' : ''}}</text></view>
+        <view class="btn-primary mini {{reveal.go && !busy ? '' : 'disabled'}}" hover-class="tap-on" bindtap="revealLineups">统一公布</view>
       </view>
 
       <!-- 场地：按场地 × 开打时间看某一天的场次（有一场单独排过时间或场地才显示；开打时间只认单场安排，没有的在「时间待定」一行；场地没单独排的沿用活动场地）；只看不改 -->
@@ -219,7 +237,7 @@
       <block wx:elif="{{tab === 'board'}}">
         <view wx:if="{{(ready || btnReady) && canEditMatchups}}" class="btn-line matchup-edit" hover-class="tap-on" bindtap="editDrawMatchups">手动调整对阵</view>
         <view wx:if="{{(ready || btnReady) && canFill}}" class="btn-line matchup-edit {{fillBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="toggleFill">{{fillBtn}}</view>
-        <draw-board draw="{{draw}}" matches="{{matches}}" genders="{{genders}}" me="{{myName}}" editable="{{true}}" bind:open="onOpen" />
+        <draw-board draw="{{draw}}" matches="{{matches}}" genders="{{genders}}" me="{{myName}}" picks="{{lineupPicks}}" editable="{{true}}" bind:open="onOpen" />
       </block>
 
       <view wx:elif="{{tab === 'schedule'}}">
@@ -254,7 +272,15 @@
 
         <block wx:else>
         <view wx:if="{{!schedule.length}}" class="muted center">{{onlyMine ? '你在这个活动里没有比赛' : '还没有比赛'}}</view>
-        <view wx:for="{{schedule}}" wx:key="key" id="sch-{{item.key}}" class="sch {{item.status}} {{item.mine ? 'mine' : ''}} {{focus === item.key ? 'focus' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapItem">
+        <block wx:for="{{schedule}}" wx:key="key">
+        <!-- 遭遇赛对抗头：两队、对抗比分（赢几场 · 1:1 看局数）、阵容交了没有；本队还能选谁打单打 -->
+        <view wx:if="{{item.tieHead}}" class="tie-h">
+          <view class="tie-top"><text class="sch-stage">{{item.tieHead.lineup}}</text><text wx:if="{{item.tieHead.score}}" class="tie-score num">{{item.tieHead.score}}</text></view>
+          <view class="tie-n {{item.tieHead.winner === 'a' ? 'w' : ''}}">{{item.tieHead.a}}</view>
+          <view class="tie-n {{item.tieHead.winner === 'b' ? 'w' : ''}}">{{item.tieHead.b}}</view>
+          <view wx:if="{{item.tieHead.pick}}" class="btn-line mini tie-pick {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.tieHead.key}}" bindtap="pickLineup">{{item.tieHead.pick}}</view>
+        </view>
+        <view id="sch-{{item.key}}" class="sch {{item.status}} {{item.mine ? 'mine' : ''}} {{focus === item.key ? 'focus' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapItem">
           <view class="sch-top">
             <text class="sch-stage">{{item.stage}}</text>
             <text class="sch-st">{{item.status === 'done' ? '已完赛' : ended ? '未进行' : item.status === 'ready' ? (item.mine ? '待录分 ›' : '待赛') : '待定'}}</text>
@@ -295,11 +321,12 @@
           </view>
         </view>
         </block>
+        </block>
       </view>
     </block>
 
     <!-- 退赛 -->
-    <view wx:if="{{!signing && (withdrawn.length || wdOwner || canWithdraw || myWd)}}" class="card wd">
+    <view wx:if="{{!signing && !isTeam && (withdrawn.length || wdOwner || canWithdraw || myWd)}}" class="card wd">
       <view class="card-title">退赛</view>
       <view wx:for="{{withdrawn}}" wx:key="entrant" class="wd-row"><text class="wd-n" style="min-width:{{wdW}}rpx">{{item.entrant}}</text><text class="wd-t">已退赛 · {{item.text}}</text></view>
       <block wx:if="{{wdOwner}}">
@@ -348,7 +375,7 @@
     <view class="acts">
     <view class="act-row">
       <block wx:if="{{!ended}}"><block wx:if="{{(ready || btnReady) && signing && !joined}}">
-        <picker wx:if="{{isDouble && !isRot && myName}}" class="act-cell" range="{{partnerOpts}}" bindchange="joinDouble">
+        <picker wx:if="{{isDouble && !solo && myName}}" class="act-cell" range="{{partnerOpts}}" bindchange="joinDouble">
           <view class="btn-primary act-btn {{busy ? 'disabled' : ''}}">{{full ? '排队候补' : '我要报名'}}</view>
         </picker>
         <view wx:else class="act-cell"><view class="btn-primary act-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="join">{{full ? '排队候补' : '我要报名'}}</view></view>

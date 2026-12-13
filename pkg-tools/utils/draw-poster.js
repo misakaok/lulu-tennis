@@ -66,7 +66,7 @@ function buildModel(draw, matches, opts) {
   const mem = (ent) => (who ? E.membersOf(d, ent).map(who) : E.membersOf(d, ent));
   const ent = (e) => (who && e ? E.teamLabel(mem(e)) : e);
   const cfg = E.cfgOf(d);
-  const isDouble = cfg.type === 'double';
+  const isDouble = cfg.type !== 'single'; // 双打、遭遇赛（三人一队）：按队算、表头写「队伍」
   const isRot = E.isRotation(d);
   const progress = E.progressOf(d, ms);
   const ended = !!d.endedAt;
@@ -210,7 +210,7 @@ function buildModel(draw, matches, opts) {
     }
   }
 
-  const subParts = [modeLbl, isDouble ? '双打' : '单打', catLbl, entCnt ? `${entCnt} ${unit}` : '', when].filter(Boolean);
+  const subParts = [modeLbl, E.typeText(d), catLbl, entCnt ? `${entCnt} ${unit}` : '', when].filter(Boolean);
   return {
     title: E.titleOf(d),
     subtitle: subParts.join(' · '),

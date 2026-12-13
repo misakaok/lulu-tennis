@@ -1972,6 +1972,9 @@ test('球员录的活动比分：录完 3 天没人改，对方没确认也自�
   assert.deepStrictEqual([st.confirmed, st.sides.a, st.sides.b, st.canRequestChange], [true, '录入', '3 天自动锁定', true]);
   const sb = ok(await env.call(ub, 'matchState', { matchId: id }));
   assert.deepStrictEqual([sb.confirmed, sb.canConfirm, sb.canRequestChange], [true, false, true]);
+  // 对方页面还停在锁定前、点了确认：说清楚是自动锁定了，不写「你这一方已经确认过了」
+  no(await env.call(ub, 'confirmResult', { matchId: id }), /自动锁定/);
+  no(await env.call(ua, 'confirmResult', { matchId: id }), /自动锁定/);
   // 锁了：录的人不能直接改、不能撤销，要申请；比分不变
   no(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 1, b: 4 }] }), /申请修改比分/);
   no(await env.call(ua, 'revokeMatch', { matchId: id }), /申请修改比分/);
