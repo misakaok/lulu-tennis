@@ -1,0 +1,6 @@
+<view wx:if="{{!hidden}}" class="tb">
+  <view wx:for="{{list}}" wx:key="path" class="tb-item" data-i="{{index}}" bindtap="go">
+    <image class="tb-ic" src="{{selected === index ? item.on : item.icon}}" mode="aspectFit" />
+    <view class="tb-t {{selected === index ? 'on' : ''}} {{dots[index] ? 'alert' : ''}}"><view wx:if="{{dots[index]}}" class="tb-dot"></view>{{item.text}}</view>
+  </view>
+</view>

@@ -1950,6 +1950,39 @@ function bracketD5() {
   const rec = (env) => Object.values(env.coll('matches')).find((m) => m.drawId === 'd5' && m.drawKey === f.key) || null;
   return { make, f, g, rec, ua: f.aMembers[0].toLowerCase(), ub: f.bMembers[0].toLowerCase() };
 }
+test('球员录的活动比分：录完 3 天没人改，对方没确认也自动锁定（2026-12-13）；中间改过从改的时候重新算，不满 3 天照旧能改、能撤销', async () => {
+  const { make, f, rec, ua, ub } = bracketD5();
+  const DAY = 24 * 3600 * 1000;
+  const env = make();
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
+  const id = rec(env)._id;
+  assert.ok(typeof rec(env).recordedAt === 'number' && Math.abs(rec(env).recordedAt - Date.now()) < 5000, '录分时记下录入时间');
+  // 不满 3 天：照旧没锁，对方那一格空着（显示「未锁定」），录的人能改
+  rec(env).recordedAt = Date.now() - 2 * DAY;
+  let st = ok(await env.call(ua, 'matchState', { matchId: id }));
+  assert.deepStrictEqual([st.confirmed, st.sides.b], [false, '']);
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 2 }] }));
+  // 改过之后从改的时候重新算：原来的录入时间作废
+  assert.ok(Date.now() - rec(env).recordedAt < 5000, '改分后重新计时');
+  st = ok(await env.call(ua, 'matchState', { matchId: id }));
+  assert.strictEqual(st.confirmed, false);
+  // 满 3 天没人改：自动锁定，对方那一格写「3 天自动锁定」，对方不再有确认按钮，双方都能申请修改
+  rec(env).recordedAt = Date.now() - 3 * DAY - 1000;
+  st = ok(await env.call(ua, 'matchState', { matchId: id }));
+  assert.deepStrictEqual([st.confirmed, st.sides.a, st.sides.b, st.canRequestChange], [true, '录入', '3 天自动锁定', true]);
+  const sb = ok(await env.call(ub, 'matchState', { matchId: id }));
+  assert.deepStrictEqual([sb.confirmed, sb.canConfirm, sb.canRequestChange], [true, false, true]);
+  // 锁了：录的人不能直接改、不能撤销，要申请；比分不变
+  no(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 1, b: 4 }] }), /申请修改比分/);
+  no(await env.call(ua, 'revokeMatch', { matchId: id }), /申请修改比分/);
+  assert.deepStrictEqual([rec(env).sets[0].a, rec(env).sets[0].b], [4, 2]);
+  // 和对方确认一样是真的锁：发起人也要撤销后重新录
+  no(await env.call('owner', 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 1, b: 4 }] }), /撤销赛果后重新录分/);
+  // 录入时间不下发
+  const dm = ok(await env.call(ub, 'matchState', { matchId: id, detail: true })).match;
+  assert.ok(dm && dm.sets && !('recordedAt' in dm));
+});
+
 test('确认和改分交错（2026-12-04）：对方确认成功之后，已经读过「还没确认」的在途改分提交时被拒，不能翻转胜方；改分先提交的，确认旧比分被拒', async () => {
   const { make, f, rec, ua, ub } = bracketD5();
   const edits = (env) => Object.values(env.coll('requests')).filter((x) => x.type === 'edit');

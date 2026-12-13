@@ -69,7 +69,11 @@ function cupStateOf(d, items, r) {
   // 云端结果没到时按本页场次先判断，口径同 C.fromDraw：只记参加保底的提前结束也算可以结算
   const done = (r && r.fresh && typeof r.fresh.done === 'boolean') ? r.fresh.done : (list.length > 0 && list.every((x) => x.done)) || (ended && !!(cup && cup.floorOnly));
   const s = r && r.stop;
-  if (r && !s && r.manual) return { cupBox: null, canEditCup: false };
+  // 已在「LULU 积分」手动补录过同一站：不给结算按钮，写明是哪天那一站（以前整张卡藏起来，管理员不知道为什么没有结算，12-13）
+  if (r && !s && r.manual) {
+    const md = /^\d{4}-(\d{2})-(\d{2})$/.exec(r.manual.date || '');
+    return { cupBox: { note: `已手动补录过${md ? ` ${Number(md[1])}月${Number(md[2])}日` : ''}那一站积分，不用再结算`, btn: '' }, canEditCup: false };
+  }
   if (r && r.removed) return { cupBox: { note: '这个活动的积分已经撤下', btn: '' }, canEditCup: false };
   // 已经发布过、后来又有场次被撤销 / 重新打开：积分照旧有效，留着入口好更正
   if (!done) return { cupBox: s && s.status === 'published' ? { note: '有场次撤销或重新打开，已发布的积分照旧有效', warn: true, btn: '查看积分', primary: false } : wait, canEditCup: !s };

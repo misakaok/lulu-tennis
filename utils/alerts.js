@@ -15,6 +15,7 @@ const E = require('./event');
 const ID = require('./ident');
 
 const KEY = 'alerts_seen_v1';
+const TB = require('./tabbar');
 const ACT_TAB = 0; // 底部第 1 个「活动」（和 utils/rackets.js 的 RACKET_TAB、utils/member.js 的 ME_TAB 一起改）
 const MATCH_TAB = 1; // 底部第 2 个「战绩」
 const MAX_MATCHES = 200; // 只记最近录入的这么多场我参加的比赛
@@ -235,23 +236,14 @@ function seeMatches(myId) {
 let shownBadge = { act: -1, dot: -1 };
 let viewing = false; // 正在看战绩页：小红点先收起
 function viewMatches(on) { viewing = !!on; applyBadges(); }
-// force：tab 页 onShow 时照样重设一次（上一次在非 tab 页设置，失败回调可能晚到，不能只看记下的值）
+// force：tab 页 onShow 时照样重设一次，顺带显示回访客时藏起的标签栏、重查「我的」小红点
 function applyBadges(force) {
   if (force) { shownBadge = { act: -1, dot: -1 }; try { const M = require('./member'); M.showTabs(); M.refreshPending(); M.meDot(true); } catch (e) {} } // 访客时藏起的标签栏：成为成员后进 tab 页显示回来；管理员顺带查新的加入申请
   const act = Object.keys(last.draws).length ? 1 : 0;
   const dot = !viewing && Object.keys(last.matches).length ? 1 : 0;
-  // 当前不在 tab 页（比如从分享的活动链接进来）时设置会失败：失败就不记，下次再设
-  const retry = (k) => () => { shownBadge[k] = -1; };
-  if (act !== shownBadge.act) {
-    shownBadge.act = act;
-    if (act) call('showTabBarRedDot', { index: ACT_TAB, fail: retry('act') });
-    else call('hideTabBarRedDot', { index: ACT_TAB, fail: retry('act') });
-  }
-  if (dot !== shownBadge.dot) {
-    shownBadge.dot = dot;
-    if (dot) call('showTabBarRedDot', { index: MATCH_TAB, fail: retry('dot') });
-    else call('hideTabBarRedDot', { index: MATCH_TAB, fail: retry('dot') });
-  }
+  // 自绘标签栏（utils/tabbar.js）：不在 tab 页时也能设，进 tab 页时标签栏直接读到
+  if (act !== shownBadge.act) { shownBadge.act = act; TB.dot(ACT_TAB, act); }
+  if (dot !== shownBadge.dot) { shownBadge.dot = dot; TB.dot(MATCH_TAB, dot); }
 }
 
 // 打开小程序停在别的页面（比如从分享的活动链接进来）也能看到角标：成员校验通过后读一次（都是共享的 60 秒缓存，和首页同时读不会重复请求）

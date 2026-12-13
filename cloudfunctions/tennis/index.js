@@ -77,7 +77,7 @@ const sigOf = (m) => md5(JSON.stringify({ a: m.a || [], b: m.b || [], aIds: m.aI
 //   不会出现「对方已经确认成功，在途的改分又把胜方翻过来」。只在云端用，不下发
 const revOf = (m) => (m && Number.isInteger(m.rev) ? m.rev : 0);
 // 下发的比赛记录不带版本（确认不改比分，带上的话每确认一次所有人都要重新下载战绩）；比赛详情、dataset、网关分页读取都走这里，结果一致
-const publicMatch = (m) => { const o = E.publicMatch(m); if (o) delete o.rev; return o; };
+const publicMatch = (m) => { const o = E.publicMatch(m); if (o) { delete o.rev; delete o.recordedAt; } return o; };
 // 一场活动比分现在的样子（比分、双方、正常 / 弃权 / 退赛、裁定锁定）；还没录分是 ''。录分时用来核对期间有没有别人录过、改过、确认过
 const resultSig = (m) => (m ? [sigOf(m), m.outcome || 'normal', m.rulingSig || ''].join('|') : '');
 const fixtureSig = (m) => (m ? resultSig(m) + '|' + revOf(m) : '');
@@ -186,6 +186,12 @@ async function supersededBy(m, cache) {
   return latest && latest._id !== m._id ? latest._id : null;
 }
 
+// 录完多久没人改就自动锁定（confirmState）
+const AUTO_LOCK_MS = 3 * 24 * 3600 * 1000;
+// 这条比分是什么时候录的：writeFixture 写的 recordedAt（毫秒）；之前的旧记录用数据库写入时间 createdAt
+//   （云数据库返回的是时间对象；测试里的内存库是自增的小整数，不当成时间）
+const recordedAtOf = (m) => (typeof m.recordedAt === 'number' ? m.recordedAt : m.createdAt && typeof m.createdAt !== 'number' ? tsOf(m) : 0);
+
 // 确认状态：每一方至少有一人「录入或确认」了当前比分，才算双方确认（都按用户 ID）
 async function confirmState(m, ids, cache) {
   const sig = sigOf(m);
@@ -217,6 +223,12 @@ async function confirmState(m, ids, cache) {
     if (v && v.adminSig === sig) { sides.a = sides.a || { by: 'admin', uid: '' }; sides.b = sides.b || { by: 'admin', uid: '' }; }
   }
   valid.forEach((c) => { if (!sides[c.side]) sides[c.side] = { by: 'confirm', uid: c.openid }; });
+  // 球员自己录的活动比分：录完 3 天没人改（期间没有重新录过），对方没确认也自动锁定（2026-12-13 用户要求）。
+  //   和对方确认一样是真的锁：球员要改走申请，发起人也不能直接改（撤销或管理员更正）
+  if (recorderSide && m.drawId && !m._openid && !(sides.a && sides.b)) {
+    const at = recordedAtOf(m);
+    if (at && Date.now() - at >= AUTO_LOCK_MS) sides[recorderSide === 'a' ? 'b' : 'a'] = { by: 'auto', uid: '' };
+  }
   return { sig, recorderSide, sides, organizer, confirmed: !!(sides.a && sides.b) };
 }
 
@@ -279,7 +291,7 @@ async function matchState({ matchId, detail }, uid, cache) {
     if (detail === true && !m.drawId) base.status = 'official'; // 返回本次补齐快照后的状态
   }
   const names = cache.names = cache.names || {};
-  const ROLE = { recorder: '录入', ruling: '发起人裁定', admin: '管理员更正', owner: '发起人录入', adminEntry: '管理员录入' };
+  const ROLE = { recorder: '录入', ruling: '发起人裁定', admin: '管理员更正', owner: '发起人录入', adminEntry: '管理员录入', auto: '3 天自动锁定' };
   const textOf = async (s) => (!s ? '' : ROLE[s.by] || nameOf(s.uid, '已确认', names));
   const [ta, tb] = await Promise.all([textOf(st.sides.a), textOf(st.sides.b)]); // 两方的名字一起查
   const sideText = { a: ta, b: tb };
@@ -1514,7 +1526,7 @@ async function writeFixture({ draw, list, f }, data, opts) {
       deny(!base ? '这场刚有人录了比分，请返回刷新后查看' : !latest ? '这场比分刚被撤销，请返回刷新后再录'
         : resultSig(latest) === resultSig(base) ? '这场比分刚被确认或重新录过，请返回刷新后查看' : '这场比分刚被别人改过，请返回刷新后查看');
     }
-    await mref.set({ data: Object.assign(doc, { rev: revOf(latest) + 1, createdAt: db.serverDate() }) });
+    await mref.set({ data: Object.assign(doc, { rev: revOf(latest) + 1, recordedAt: Date.now(), createdAt: db.serverDate() }) }); // recordedAt：3 天自动锁定从这时算
     await ref.update({ data: { fixtureVersion: (current.fixtureVersion || 0) + 1 } });
     if (opts.adminRecorder) await logAction({ type: 'adminRecordEventMatch', drawId: draw._id, drawKey: f.key, matchId: id, by: opts.adminRecorder, byAdmin: true }, tx);
   });
@@ -2901,8 +2913,9 @@ async function drawCupCtx(drawId, prefetched) {
 // 如果尚未结算，且管理员此前已在「LULU 积分」手动补录过同一场（同一年同形式、未撤下、非活动结算的站，满足以下任一条）：
 //   1. 同日且类别、组别一致；
 //   2. 同日、已发布，且冠军或亚军与活动推出的一致；
-//   3. 已发布（不限同一天），且冠军和亚军都与活动推出的一致；
-// 则返回 manual，活动详情不再提示结算。
+//   3. 已发布、日期前后 3 天内，且冠军和亚军都与活动推出的一致（补录时日期填错的情况；2026-12-13 起不再全年都算：
+//      种子两站决赛碰上同一对很常见，第 2 站被当成第 1 站的补录、结算卡被藏掉）；
+// 则返回 manual，活动详情写明已补录、不再给结算按钮。
 async function cupFromDraw({ drawId }, uid, prefetched) {
   if (!isAdmin(uid)) deny('只有管理员可以操作');
   if (typeof drawId !== 'string' || !drawId) deny('缺少活动');
@@ -2926,7 +2939,8 @@ async function cupFromDraw({ drawId }, uid, prefetched) {
       const xc = teamOf(x.places && x.places.champion);
       const xr = teamOf(x.places && x.places.runnerUp);
       if (sameDay && ((champ && xc === champ) || (runner && xr === runner))) return true;
-      return !!(champ && runner && xc === champ && xr === runner);
+      const near = Math.abs(Date.parse(x.date + 'T00:00:00Z') - Date.parse(fresh.date + 'T00:00:00Z')) <= 3 * 86400000;
+      return !!(near && champ && runner && xc === champ && xr === runner);
     }) || null;
   }
   return {

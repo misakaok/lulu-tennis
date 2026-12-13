@@ -132,13 +132,13 @@ function viewOf(b, myId) {
   const people = (names) => names.map((n) => ({ name: n, uid: uidOf[n] || '' })); // 首字圆 / 照片（<pl-av>）
   const oppTbd = !!(other === 'a' ? x.tbdA : x.tbdB) || !theirs.length;
   // 本场没有单独定开打时间：活动开始时间只是集合时间，不当成本场时间；改到别的日子的场次不提活动时间
-  let note = '';
-  if (!time) note = d.startTime && (!slot.date || slot.date === d.date) ? `活动 ${d.startTime} 开始 · 本场时间待定` : '本场时间待定';
+  // 卡片大字：本场排了时间用本场的；没排就用活动开始时间（改到别的日子的场次不借用），都没有写「待定」
+  const clock = time || (d.startTime && (!slot.date || slot.date === d.date) ? d.startTime : '');
   return {
     drawId: d._id, key: x.key,
     title: E.titleOf(d), stage: x.stage, double,
     dateText: date ? E.dayText(date) : '日期待定',
-    time, note,
+    time, clock,
     court: slot.court || d.venue || '场地待定',
     partner: partners.join(E.TEAM_SEP),
     partnerP: people(partners),

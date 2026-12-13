@@ -417,8 +417,8 @@ test('管理员及时看到新的加入申请（2026-12-05：成员被移除后�
   const dots = [];
   global.wx = {
     getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; }, removeStorageSync: (k) => { delete store[k]; },
-    showTabBarRedDot: (o) => dots.push(['show', o.index]), hideTabBarRedDot: (o) => dots.push(['hide', o.index]),
   };
+  const offTB = require('../utils/tabbar').watch((st, ev) => { if ('index' in ev) dots.push([ev.on ? 'show' : 'hide', ev.index]); }); // 自绘标签栏（12-13）
   const mp = require.resolve('../utils/member'), cp = require.resolve('../utils/cloud'), rp = require.resolve('../utils/rackets'), ap = require.resolve('../utils/alerts');
   const saved = [cp, rp, ap].map((k) => [k, require.cache[k]]);
   const fake = (k, exports) => { require.cache[k] = { id: k, filename: k, loaded: true, exports }; };
@@ -443,6 +443,7 @@ test('管理员及时看到新的加入申请（2026-12-05：成员被移除后�
     assert.strictEqual(calls, 1);
     store.is_admin = false;
   } finally {
+    offTB();
     memo.invalidate();
     delete require.cache[mp];
     saved.forEach(([k, v]) => { if (v) require.cache[k] = v; else delete require.cache[k]; });
@@ -512,8 +513,8 @@ test('缺照片一直提醒（2026-12-08 用户要求）：开了公开展示、
   const dots = [];
   global.wx = {
     getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; }, removeStorageSync: (k) => { delete store[k]; },
-    showTabBarRedDot: (o) => dots.push(['show', o.index]), hideTabBarRedDot: (o) => dots.push(['hide', o.index]),
   };
+  const offTB = require('../utils/tabbar').watch((st, ev) => { if ('index' in ev) dots.push([ev.on ? 'show' : 'hide', ev.index]); }); // 自绘标签栏（12-13）
   const mp = require.resolve('../utils/member'), np = require.resolve('../utils/photo-nudge'), pp = require.resolve('../utils/photo');
   const saved = [mp, np, pp].map((k) => [k, require.cache[k]]);
   const fake = (k, exports) => { require.cache[k] = { id: k, filename: k, loaded: true, exports }; };
@@ -530,6 +531,7 @@ test('缺照片一直提醒（2026-12-08 用户要求）：开了公开展示、
     lacks = false; fn();
     assert.deepStrictEqual(dots.pop(), ['hide', 4], '传了照片：红点收起');
   } finally {
+    offTB();
     delete require.cache[mp];
     saved.forEach(([k, v]) => { if (v) require.cache[k] = v; else delete require.cache[k]; });
     if (had) global.wx = old; else delete global.wx;

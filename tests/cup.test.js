@@ -1303,7 +1303,7 @@ test('授权说明：写明 LULU 积分榜和各站积分明细，没同意时�
   assert.ok(/成员保存的对阵图里也会有，可能被转发到小程序以外/.test(pf), '资料页写明会进保存的对阵图（2026-11-26 说明第 2 版）');
 });
 
-test('已手动补录 LULU 积分的同日活动：cupFromDraw 识别 manual，活动详情不再提示结算，结算页拦截重复录入', async () => {
+test('已手动补录 LULU 积分的同日活动：cupFromDraw 识别 manual，活动详情写明已补录、不给结算按钮，结算页拦截重复录入', async () => {
   const env = setup();
   cupDraw(env, 'dwm1');
   await playAll(env, 'dwm1');
@@ -1323,7 +1323,7 @@ test('已手动补录 LULU 积分的同日活动：cupFromDraw 识别 manual，�
   const fd = await fromDrawOf(env, 'dwm1');
   assert.ok(fd.manual && fd.manual.id === 'manual1122s', '识别出已手动录入的同日站');
   await view.loadCupBox(true);
-  assert.deepStrictEqual([view.data.cupBox, view.data.canEditCup], [null, false], '活动详情不再提示结算');
+  assert.deepStrictEqual([view.data.cupBox, view.data.canEditCup], [{ note: '已手动补录过 11月22日那一站积分，不用再结算', btn: '' }, false], '活动详情写明已补录，不给结算按钮');
 
   // 直接打开结算页也会拦截重复结算
   const def = loadDef('pkg-manage/cup-edit/cup-edit.js', { '../../utils/member': { status: async () => ({ status: 'active', isAdmin: true }) }, '../../utils/cloud': viaCloud, '../../utils/pick': {} },
@@ -1380,7 +1380,7 @@ test('遭遇赛活动按同一套规则结算（旧活动没有 scoreVersion 也
   assert.deepStrictEqual([totalOf(list, 2026, 'encounter', 'alice'), totalOf(list, 2026, 'single', 'alice')], [10, 0], '进遭遇赛榜，不进单打年终榜');
 });
 
-test('已手动补录识别：同一年不同日期且已发布、冠亚军均一致也算已补录；仅冠军一致、草稿或不同年不算；撤下后恢复提示', async () => {
+test('已手动补录识别：前后 3 天内已发布、冠亚军均一致也算已补录（相隔更久的不算，12-13）；仅冠军一致、草稿或不同年不算；撤下后恢复提示', async () => {
   const env = setup();
   cupDraw(env, 'dwm2');
   await playAll(env, 'dwm2');
@@ -1391,6 +1391,12 @@ test('已手动补录识别：同一年不同日期且已发布、冠亚军均�
   const viaCloud = viaCall({ call: async (a, d) => { const r = await asAdmin(env, a, d); if (!r.ok) throw new Error(r.error); return r; } });
   const dv = loadDef('pages/draw-view/draw-view.js', { '../../utils/db': {}, '../../utils/cloud': viaCloud, '../../utils/pick': {}, '../../utils/share-card': {} }, {});
   const view = { id: 'dwm2', d: env.coll('draws').dwm2, items: schOf(env, 'dwm2'), data: { cupBox: null }, setData(o) { Object.assign(this.data, plain(o)); }, loadCupBox: dv.loadCupBox };
+
+  // 0) 同年、已发布、冠亚军都一样但相隔超过 3 天（2026-12-13：种子两站决赛碰上同一对，第 2 站被当成补录藏掉）：不算
+  ok(await save(env, 'manFarDay01', { date: '2026-11-15', kind: 'weekly', format: 'single', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: champ, runnerUp: runner, semis: [], floor: [] } }));
+  assert.strictEqual((await fromDrawOf(env, 'dwm2')).manual, null);
+  await view.loadCupBox(true);
+  assert.strictEqual(view.data.cupBox.btn, '结算 LULU 积分');
 
   // 1) 同年不同日、已发布、只有冠军一样且亚军不一样：不算
   ok(await save(env, 'manDiffRun1', { date: '2026-11-18', kind: 'weekly', format: 'single', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: champ, runnerUp: [other], semis: [], floor: [] } }));
@@ -1413,9 +1419,9 @@ test('已手动补录识别：同一年不同日期且已发布、冠亚军均�
   // 4) 同一年另一天（2026-11-21）、已发布、冠亚军都一样：识别为已补录，活动详情不显示结算卡
   ok(await save(env, 'manDiffDay1', { date: '2026-11-21', kind: 'weekly', format: 'single', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, places: { champion: champ, runnerUp: runner, semis: [], floor: [] } }));
   const fd = await fromDrawOf(env, 'dwm2');
-  assert.ok(fd.manual && fd.manual.id === 'manDiffDay1', '同年不同日且冠亚军一致的已发布补录站应识别为 manual');
+  assert.ok(fd.manual && fd.manual.id === 'manDiffDay1', '前后 3 天内、冠亚军一致的已发布补录站应识别为 manual');
   await view.loadCupBox(true);
-  assert.deepStrictEqual([view.data.cupBox, view.data.canEditCup], [null, false], '活动详情不显示结算卡');
+  assert.deepStrictEqual([view.data.cupBox, view.data.canEditCup], [{ note: '已手动补录过 11月21日那一站积分，不用再结算', btn: '' }, false], '活动详情写明已补录，不给结算按钮');
 
   // 5) 撤下该补录站后：恢复结算提示
   ok(await asAdmin(env, 'cupRemove', { id: 'manDiffDay1', reason: '录错了这一站' }));

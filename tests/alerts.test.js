@@ -15,9 +15,15 @@ function fresh(store) {
     getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = JSON.parse(JSON.stringify(v)); },
     setTabBarBadge: (o) => { badges.calls.push(['set', o.index]); },
     removeTabBarBadge: (o) => { badges.calls.push(['remove', o.index]); },
-    showTabBarRedDot: (o) => { badges[o.index === 0 ? 'act' : 'dot'] = true; badges.calls.push(['dot', o.index]); },
-    hideTabBarRedDot: (o) => { badges[o.index === 0 ? 'act' : 'dot'] = false; badges.calls.push(['nodot', o.index]); },
   };
+  // 自绘标签栏（12-13）：提醒经 utils/tabbar.js，不再调原生 showTabBarRedDot；每个测试一份新的状态，订阅它记下设置
+  const tb = require.resolve('../utils/tabbar');
+  delete require.cache[tb];
+  require(tb).watch((st, ev) => {
+    if (!('index' in ev)) return;
+    if (ev.index === 0 || ev.index === 1) badges[ev.index === 0 ? 'act' : 'dot'] = ev.on;
+    badges.calls.push([ev.on ? 'dot' : 'nodot', ev.index]);
+  });
   const file = require.resolve('../utils/alerts');
   delete require.cache[file];
   return { A: require(file), store, badges };
@@ -441,6 +447,40 @@ test('tab 下标和 app.json 一致；页面接上了（首页卡片 / 我的下
   const words = Object.values(A.TAGS).map((t) => t.text).concat(Object.values(A.MATCH_TAGS)).join('');
   assert.ok(!/赛事|晋级|决赛|签表|通知|消息|推送/.test(words), words);
   done();
+});
+
+test('自绘标签栏（12-13 方案 B）：和 app.json 的 tab 顺序、图标一致；有提醒的名字前琥珀小点、名字加深；访客时藏起来；红点和隐藏都经 utils/tabbar.js，不再调原生接口', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+  assert.strictEqual(app.tabBar.custom, true);
+  global.wx = {};
+  global.Component = (def) => { global.__tb = def; };
+  const cp = require.resolve('../custom-tab-bar/index');
+  delete require.cache[cp];
+  require(cp);
+  const def = global.__tb;
+  delete global.Component; delete global.__tb;
+  assert.deepStrictEqual(def.data.list.map((x) => [x.path, x.text, x.icon.slice(1), x.on.slice(1)]), app.tabBar.list.map((x) => [x.pagePath, x.text, x.iconPath, x.selectedIconPath]));
+  const xml = fs.readFileSync(path.join(root, 'custom-tab-bar/index.wxml'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'custom-tab-bar/index.wxss'), 'utf8');
+  assert.ok(/wx:if="\{\{!hidden\}\}" class="tb"/.test(xml), '访客时整条藏起来');
+  assert.ok(/<view wx:if="\{\{dots\[index\]\}\}" class="tb-dot"><\/view>\{\{item\.text\}\}/.test(xml), '小点在名字前');
+  assert.ok(/\.tb-dot \{[^}]*background: #E0B34A/.test(css) && /\.tb-t\.alert \{[^}]*font-weight: 600/.test(css));
+  assert.ok(!/hover-class|transition|animation/.test(xml + css), '不加按下效果和动画');
+  for (const f of ['utils/alerts.js', 'utils/member.js', 'utils/rackets.js']) {
+    assert.ok(!/TabBarRedDot/.test(fs.readFileSync(path.join(root, f), 'utf8')), f + ' 不再调原生红点');
+  }
+  // 状态：没在 tab 页时设的提醒，标签栏挂上来就能读到；取消订阅后不再收到
+  const tp = require.resolve('../utils/tabbar');
+  delete require.cache[tp];
+  const TB = require(tp);
+  TB.dot(3, true); TB.hide(true);
+  const seen = [];
+  const off = TB.watch((st) => seen.push(JSON.stringify(st)));
+  assert.deepStrictEqual(TB.state(), { dots: { 3: true }, hidden: true });
+  TB.dot(3, false); off(); TB.hide(false);
+  assert.deepStrictEqual(seen, [JSON.stringify({ dots: { 3: false }, hidden: true })]);
+  delete require.cache[tp];
+  delete global.wx;
 });
 
 module.exports = T;

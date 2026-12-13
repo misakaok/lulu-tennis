@@ -2,8 +2,8 @@
 <view class="pcard bg-host {{mine ? 'pcard-me' : ''}} {{view.profile ? '' : 'pcard-empty'}} {{view.profile && statsKnown && view.stats.matches === '暂无' ? 'pcard-new' : ''}}">
   <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
 
-  <!-- 「我的」页（2026-12-10 改版）：头像小、名字下面写加入天数；「比赛等级」小字那行右边是自评等级；
-       比赛等级大数字（上一场涨跌跟在旁边），近 5 场靠右；底部一条排名 · 场数 · 胜率。别人的主页照旧用下面的样子 -->
+  <!-- 「我的」页（2026-12-10 改版，12-13 精简为方案 A）：头像小、名字下面写加入天数；「比赛等级」小字下面是大数字，
+       近 5 场靠右（上面写「近 5 场」）；不放自评等级、上一场涨跌和「定级中」标签；底部一条排名 · 场数 · 胜率。别人的主页照旧用下面的样子 -->
   <block wx:if="{{mine}}">
     <view class="pm-top">
       <view class="pc-photo-wrap pm-photo-wrap"><pl-av wx:if="{{view.profile}}" class="pm-photo init" uid="{{view.profile.uid}}" name="{{view.profile.name}}" gender="{{view.profile.gender}}" preview /><view wx:else class="pm-photo init" style="background:#C5C5DA"></view></view>
@@ -14,16 +14,13 @@
       <view wx:if="{{isSelf}}" class="pc-edit" hover-class="tap-on" catchtap="edit">{{view.profile ? '编辑资料' : '完善资料'}}</view>
     </view>
     <view wx:if="{{view.profile}}" class="pm-body">
-      <view class="pm-lbl">
-        <view class="pm-lbl-l"><text class="cap on-dark">比赛等级</text><text wx:if="{{view.level.provisional}}" class="pc-tag hl pm-tag">定级中 {{view.level.played}}/{{view.level.need}}</text></view>
-        <view class="pm-self">自评等级 <text class="b num {{view.level.self === '待定级' ? 'none' : ''}}">{{view.level.self}}</text></view>
-      </view>
+      <text class="cap on-dark">比赛等级</text>
       <view class="pm-mid">
-        <view class="pm-lvrow">
-          <text class="pm-lv num {{view.level.match === '待定级' ? 'none' : ''}}">{{view.level.match}}</text>
-          <text wx:if="{{view.level.last}}" class="pc-last pm-last {{view.level.up ? 'up' : ''}} {{view.level.down ? 'down' : ''}}">上一场 {{view.level.last}}</text>
+        <text class="pm-lv num {{view.level.match === '待定级' ? 'none' : ''}}">{{view.level.match}}</text>
+        <view wx:if="{{form.length}}" class="pm-fwrap">
+          <text class="pm-fl">近 {{form.length}} 场</text>
+          <view class="pm-form"><view wx:for="{{form}}" wx:key="i" class="pc-fd {{item.w ? 'w' : ''}}">{{item.w ? '胜' : '负'}}</view></view>
         </view>
-        <view wx:if="{{form.length}}" class="pm-form"><view wx:for="{{form}}" wx:key="i" class="pc-fd {{item.w ? 'w' : ''}}">{{item.w ? '胜' : '负'}}</view></view>
       </view>
       <!-- 排名 · 场数 · 胜率：卡片底部一条（12-10 用户选的方案 A），细线隔开，不套半透明框；没打过正式比赛的不画（数据还没读到时照画、格子空着） -->
       <view wx:if="{{!statsKnown || view.stats.matches !== '暂无'}}" class="pm-strip">

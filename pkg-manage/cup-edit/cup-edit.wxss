@@ -36,3 +36,6 @@
 .ce-del { margin: 0 0 48rpx; }
 .seg.locked { opacity: 0.6; } /* 从活动结算：类别、单打 / 双打跟活动走 */
 .cup-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 「这一站」和「已发布」标签：垂直居中、隔开一点（12-13 用户说没对齐、太近） */
+.ce-title { display: flex; align-items: center; }
+.ce-pub { margin-left: 16rpx; }

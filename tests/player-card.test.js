@@ -31,6 +31,15 @@ for (let i = 0; i < 6; i++) {
 raw.push(m('d0', ['Dan'], ['Cat'], ['dan'], ['cat'], 'a', '2026-10-20'));
 const ms = ID.normalizeMatches(raw, players);
 
+test('「我的」球员卡（12-13 方案 A）：不放自评等级、上一场涨跌和「定级中」标签；近 5 场上面写「近 5 场」；别人的主页照旧有自评等级和上一场', () => {
+  const xml = read('components/player-home/player-home.wxml');
+  const mine = xml.slice(xml.indexOf('<block wx:if="{{mine}}">'), xml.indexOf('<block wx:else>'));
+  const other = xml.slice(xml.indexOf('<block wx:else>'));
+  assert.ok(!/自评等级|上一场|定级中|view\.level\.self|view\.level\.last|provisional/.test(mine), '「我的」卡不放自评等级、上一场、定级中');
+  assert.ok(/<text class="pm-fl">近 \{\{form\.length\}\} 场<\/text>/.test(mine));
+  assert.ok(/上一场 \{\{view\.level\.last\}\}/.test(other), '别人的主页照旧');
+});
+
 test('「我的」头卡写「加入 LULU 第 N 天」：只给本人、按北京时间的日期算（加入当天是第 1 天）；第一帧用本机记着的，退出成员身份时一起清掉', () => {
   const xml = read('components/player-home/player-home.wxml'), js = read('components/player-home/player-home.js');
   assert.ok(/<view wx:if="\{\{isSelf && joinDays\}\}" class="pm-join">加入 LULU 第 <text class="pm-join-n">\{\{joinDays\}\}<\/text> 天<\/view>/.test(xml), '「我的」球员卡：名字下面');

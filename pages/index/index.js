@@ -269,14 +269,14 @@ Page({
     });
   },
 
-  // 我的战绩卡：水平分、名次、场次、胜负、胜率、最近 6 场（只算正式战绩里正常完赛的）
+  // 我的战绩卡：水平分、名次、场次、胜负、胜率、最近 5 场（只算正式战绩里正常完赛的）
   meCard(all, st, players) {
     const uid = this.myId, s = uid && st.map[uid];
     if (!s) return null;
     const p = players.find((x) => x.uid === uid) || {};
     const name = p.name || '';
     const recent = all.filter((m) => isNormal(m) && ((m.aKeys || []).indexOf(uid) >= 0 || (m.bKeys || []).indexOf(uid) >= 0))
-      .slice(0, 6).map((m, i) => ({ i, w: m.winner === ((m.aKeys || []).indexOf(uid) >= 0 ? 'a' : 'b') }));
+      .slice(0, 5).map((m, i) => ({ i, w: m.winner === ((m.aKeys || []).indexOf(uid) >= 0 ? 'a' : 'b') }));
     return {
       name, uid, initial: initialOf(name), color: colorOf(name),
       level: R.fmt(s.level), levelLbl: s.provisional ? '定级中' : '水平分',

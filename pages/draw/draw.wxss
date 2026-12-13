@@ -87,26 +87,24 @@
 .draw.done .d-pb-fill { background: #C5C5DA; }
 .draw.done .d-pb-t { color: #70708C; font-weight: 600; }
 
-/* 我的下一场：开打时间用记分牌式大数字，待定用灰色 */
+/* 我的下一场：左边活动名、轮次、日期 · 场地，右边开打时间大字（待定灰色）；分隔线下是搭档、对手和「加到手机日历」 */
 .nx { padding: 28rpx 28rpx 24rpx; }
-.nx-head { display: flex; align-items: baseline; flex-wrap: wrap; }
-.nx-title { font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #2E2E4A; word-break: break-all; margin-right: 16rpx; }
-.nx-stage { font-size: 26rpx; color: #6E6EA3; }
+.nx-head { display: flex; align-items: center; }
+.nx-hl { flex: 1; min-width: 0; }
+.nx-title { font-size: 32rpx; font-weight: 600; line-height: 1.35; color: #2E2E4A; overflow-wrap: break-word; }
+.nx-stage { margin-top: 4rpx; font-size: 24rpx; color: #6E6EA3; }
 .nx-moved { margin-left: 12rpx; }
-.nx-when { display: flex; align-items: center; margin-top: 20rpx; }
-.nx-time { flex: none; font-size: 64rpx; font-weight: 800; line-height: 1; color: #6E6EA3; letter-spacing: -0.03em; }
-.nx-time.tbd { font-size: 40rpx; color: #70708C; }
-.nx-wd { flex: 1; min-width: 0; margin-left: 24rpx; display: flex; flex-direction: column; }
-.nx-date { font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
-.nx-court { margin-top: 4rpx; font-size: 26rpx; color: #70708C; }
-.nx-note { margin-top: 14rpx; font-size: 24rpx; color: #70708C; background: #F6F6FB; border-radius: 12rpx; padding: 8rpx 16rpx; }
-.nx-row { display: flex; align-items: center; margin-top: 18rpx; font-size: 28rpx; color: #2E2E4A; }
+.nx-meta { margin-top: 16rpx; font-size: 26rpx; color: #5C5C76; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-time { flex: none; margin-left: 24rpx; font-size: 80rpx; font-weight: 700; line-height: 1; color: #4F4F7D; }
+.nx-time.tbd { font-size: 44rpx; font-weight: 600; color: #B5B5CA; }
+.nx-people { margin-top: 24rpx; border-top: 1rpx solid #E9E9F4; }
+.nx-row { display: flex; align-items: center; min-height: 56rpx; margin-top: 18rpx; font-size: 28rpx; color: #2E2E4A; }
+.nx-row + .nx-row { margin-top: 12rpx; }
 .nx-k { flex: none; width: 72rpx; font-size: 24rpx; color: #70708C; }
-.nx-av { width: 44rpx; height: 44rpx; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22rpx; font-weight: 700; color: #2E2E4A; margin-right: 8rpx; }
+.nx-av { width: 48rpx; height: 48rpx; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22rpx; font-weight: 700; color: #2E2E4A; margin-right: 8rpx; }
 .nx-v { flex: 1; min-width: 0; margin-left: 4rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .nx-v.tbd { color: #70708C; font-weight: 400; }
-.nx-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 22rpx; }
-/* 整张卡点了就进详情，右下只写一行淡色「查看 ›」提示，不再做成按钮 */
+.nx-cal { flex: none; margin-left: 16rpx; }
 .nx-go { margin-left: auto; font-size: 24rpx; color: #70708C; }
 .nx-stale { margin-bottom: 16rpx; padding: 14rpx 20rpx; border-radius: 20rpx; font-size: 24rpx; color: #6B5200; background: #FBF0C8; } /* 和 .ui-tag.warn 同色 */
 .nx-stale-s { margin-top: 8rpx; font-size: 24rpx; color: #70708C; }

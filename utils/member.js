@@ -27,13 +27,17 @@ function queryOf(options) {
 let guest = false, tabHidden = false;
 const isGuest = () => guest;
 const hasWx = (name) => typeof wx !== 'undefined' && typeof wx[name] === 'function';
+// 自绘标签栏（12-13）：显示 / 隐藏由 utils/tabbar.js 的状态控制（原生 hideTabBar 对它不一定起作用），原生接口照旧调一次
 function hideTabs() {
   tabHidden = true;
+  require('./tabbar').hide(true);
   if (hasWx('hideTabBar')) wx.hideTabBar({ animation: false, fail() {} });
 }
 function showTabs() {
-  if (!tabHidden || guest || !hasWx('showTabBar')) return;
-  wx.showTabBar({ animation: false, success: () => { tabHidden = false; }, fail() {} }); // 不在 tab 页时会失败：下次进 tab 页再显示
+  if (!tabHidden || guest) return;
+  tabHidden = false;
+  require('./tabbar').hide(false);
+  if (hasWx('showTabBar')) wx.showTabBar({ animation: false, fail() {} });
 }
 
 let kicking = false;
@@ -87,7 +91,7 @@ async function fetchStatus(light) {
 
 // 底部「我的」小红点：管理员有新的加入申请待审核（处理完自动消失），或者本人开了公开展示、还没有照片
 //   （2026-12-08 用户要求：点进「我的」也不消失，传了照片才消失；判断见 utils/photo-nudge.js 的 lacking()）。
-//   当前不在 tab 页时设置会失败：失败就不记，tab 页 onShow（utils/alerts.js 的 applyBadges(true)）再设
+//   自绘标签栏（utils/tabbar.js）：不在 tab 页时也能设
 const ME_TAB = 4; // 底部第 5 个（活动、战绩、排行、球拍、我的）
 let pendingN = 0, meShown = -1, meWatch = false;
 function applyBadge(r) {
@@ -100,9 +104,7 @@ function meDot(force) {
     const on = pendingN > 0 || require('./photo-nudge').lacking() ? 1 : 0;
     if (on === meShown && !force) return;
     meShown = on;
-    const fail = () => { meShown = -1; };
-    if (on) wx.showTabBarRedDot({ index: ME_TAB, fail });
-    else wx.hideTabBarRedDot({ index: ME_TAB, fail });
+    require('./tabbar').dot(ME_TAB, on); // 自绘标签栏（12-13），不在 tab 页也能设
   } catch (e) {}
 }
 

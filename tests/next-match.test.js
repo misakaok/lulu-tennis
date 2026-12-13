@@ -35,20 +35,20 @@ test('单打：显示活动名、轮次、日期、单场时间和场号、对�
   const n = NX.nextMatch([single({ slots: { '0-0': { date: TODAY, time: '15:20', court: '3 号场' } } })], [], 'me', [], TODAY);
   assert.strictEqual(n.drawId, 's1'); assert.strictEqual(n.key, '0-0');
   assert.strictEqual(n.title, '周六单打'); assert.strictEqual(n.stage, '4 强');
-  assert.strictEqual(n.time, '15:20'); assert.strictEqual(n.court, '3 号场'); assert.strictEqual(n.note, '');
+  assert.strictEqual(n.time, '15:20'); assert.strictEqual(n.court, '3 号场'); assert.strictEqual(n.clock, '15:20');
   assert.ok(n.dateText && n.dateText !== '日期待定');
   assert.strictEqual(n.opponent, '阿杰'); assert.strictEqual(n.oppTbd, false); assert.strictEqual(n.double, false); assert.strictEqual(n.partner, '');
   assert.deepStrictEqual(plain(n.oppP), [{ name: '阿杰', uid: 'jie' }]);
 });
 
-test('只有活动开始时间：不当成本场开打时间；场地缺失显示「场地待定」，有活动场地就沿用', () => {
+test('只有活动开始时间：大字用活动开始时间（本场 time 仍为空）；改到别的日子不借用；场地缺失显示「场地待定」，有活动场地就沿用', () => {
   let n = NX.nextMatch([single()], [], 'me', [], TODAY);
-  assert.strictEqual(n.time, ''); assert.strictEqual(n.note, '活动 14:00 开始 · 本场时间待定'); assert.strictEqual(n.court, '场地待定');
+  assert.strictEqual(n.time, ''); assert.strictEqual(n.clock, '14:00'); assert.strictEqual(n.court, '场地待定');
   n = NX.nextMatch([single({ venue: '5 号场', startTime: '' })], [], 'me', [], TODAY);
-  assert.strictEqual(n.note, '本场时间待定'); assert.strictEqual(n.court, '5 号场');
+  assert.strictEqual(n.clock, ''); assert.strictEqual(n.court, '5 号场');
   // 改到别的日子但没定时间：不提活动的集合时间
   n = NX.nextMatch([single({ slots: { '0-0': { date: day(3), time: '', court: '' } } })], [], 'me', [], TODAY);
-  assert.strictEqual(n.note, '本场时间待定');
+  assert.strictEqual(n.clock, '');
   // 没有日期
   n = NX.nextMatch([single({ date: '' })], [], 'me', [], TODAY);
   assert.strictEqual(n.dateText, '日期待定');
@@ -188,7 +188,7 @@ test('活动首页：三个选项卡「全部活动 / 我的活动 / 我的下�
   const xml = fs.readFileSync(path.join(__dirname, '../pages/draw/draw.wxml'), 'utf8');
   const tabs = [...xml.matchAll(/class="seg-item[^"]*" data-v="(\w+)"[^>]*>([^<{]+)/g)].map((m) => [m[1], m[2]]);
   assert.deepStrictEqual(tabs, [['all', '全部活动'], ['mine', '我的活动'], ['next', '我的下一场']]);
-  assert.ok(/暂无下一场/.test(xml) && /查看场次 ›/.test(xml));
+  assert.ok(/暂无下一场/.test(xml) && !/查看场次 ›/.test(xml), '整张卡能点进去，卡里不放「查看 ›」');
   const all = ['js', 'wxml', 'wxss'].map((x) => fs.readFileSync(path.join(__dirname, '../pages/draw/draw.' + x), 'utf8')).join('\n');
   const rest = all.replace(/加到手机日历|手机日历|日历权限/g, '');
   assert.ok(!/日历|cal-|applyCal|calMove|calPick/.test(rest), '旧的首页日历视图已移除，只允许「加到手机日历」');

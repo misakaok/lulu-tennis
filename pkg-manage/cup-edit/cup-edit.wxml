@@ -9,7 +9,7 @@
       <view wx:if="{{from.stale}}" class="ce-add"><view class="btn-line mini" hover-class="tap-on" bindtap="refill">按最新对阵重新带入</view></view>
     </view>
     <view class="card">
-      <view class="card-title">这一站<text wx:if="{{published}}" class="ui-tag solid">已发布{{fixes ? ' · 更正过 ' + fixes + ' 次' : ''}}</text></view>
+      <view class="card-title ce-title">这一站<text wx:if="{{published}}" class="ui-tag solid ce-pub">已发布{{fixes ? ' · 更正过 ' + fixes + ' 次' : ''}}</text></view>
       <view class="ce-row">
         <text class="label">比赛日期</text>
         <picker mode="date" value="{{date}}" end="{{today}}" bindchange="setDate"><view class="ce-pick">{{date}} ›</view></picker>

@@ -192,7 +192,8 @@ function buildModel(draw, matches, opts) {
       };
       rounds = (v.rounds || []).map((rd) => ({
         name: rd.name,
-        matches: (rd.matches || []).map((m, mi) => koItem(m, rd.matches.length === 1 ? rd.name : `第 ${mi + 1} 场`)),
+        // 只有一场的轮次（最后一轮）：上面的轮次标签已经写了名字，卡片标题不再重复，只留右边的状态（12-13）
+        matches: (rd.matches || []).map((m, mi) => koItem(m, rd.matches.length === 1 ? '' : `第 ${mi + 1} 场`)),
       }));
       if (v.third) {
         third = koItem(v.third, v.third.name || '第 3、4 名');
@@ -236,6 +237,7 @@ const HERO_H_BASE = 224;
 const CHAMP_H = 112;
 const MATCH_H = 122;
 const MATCH_GAP = 14;
+const HALF_W = (CARD_W - MATCH_GAP) / 2; // 单淘汰对阵卡一律半宽
 const SEC_GAP = 22;
 
 function measureHeight(m) {
@@ -746,7 +748,7 @@ function paintBody(ctx, model, genDate) {
     });
   }
 
-  // ── 3C. 单淘汰各轮对阵（2 列网格，最后一轮居中全宽展示） ──
+  // ── 3C. 单淘汰各轮对阵（2 列网格；只有一场的轮次和上面的卡一样半宽、居中，12-13 用户嫌整行太大） ──
   if (m.rounds && m.rounds.length) {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#323252';
@@ -771,12 +773,13 @@ function paintBody(ctx, model, genDate) {
       y += 42;
 
       const cols = rd.matches.length === 1 ? 1 : 2;
-      const colW = cols === 1 ? CARD_W : (CARD_W - MATCH_GAP) / 2;
+      const colW = HALF_W;
+      const left = cols === 1 ? PAD + (CARD_W - colW) / 2 : PAD;
       const rows = Math.ceil(rd.matches.length / cols);
       rd.matches.forEach((item, mi) => {
         const col = mi % cols;
         const row = Math.floor(mi / cols);
-        const mx = PAD + col * (colW + MATCH_GAP);
+        const mx = left + col * (colW + MATCH_GAP);
         const my = y + row * (MATCH_H + MATCH_GAP);
         drawMatchCard(ctx, item, mx, my, colW, MATCH_H, isFinal);
       });
@@ -796,7 +799,7 @@ function paintBody(ctx, model, genDate) {
       ctx.font = `20px ${FONT}`;
       ctx.fillText(m.third.done ? '已决出' : '1 场', PAD + 148, y + 17);
       y += 42;
-      drawMatchCard(ctx, m.third, PAD, y, CARD_W, MATCH_H, false);
+      drawMatchCard(ctx, m.third, PAD + (CARD_W - HALF_W) / 2, y, HALF_W, MATCH_H, false); // 和最后一轮一样半宽居中
       y += MATCH_H + 18;
     }
   }

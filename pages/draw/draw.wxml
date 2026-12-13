@@ -53,32 +53,27 @@
   <block wx:if="{{tab === 'next'}}">
     <view wx:if="{{nextStale && (next || signed.length)}}" class="nx-stale">网络异常，下拉刷新重试</view>
     <view wx:if="{{next}}" class="card nx" bindtap="openNext">
+      <!-- 左边活动名、轮次、日期 · 场地，右边开打时间大字（本场没排时间用活动开始时间，都没有写「待定」）；线下是搭档、对手 -->
       <view class="nx-head">
-        <text class="nx-title">{{next.title}}</text>
-        <text class="nx-stage">{{next.stage}}</text>
-        <text wx:if="{{next.moved}}" class="ui-tag warn nx-moved">时间有变</text>
-      </view>
-      <view class="nx-when">
-        <text class="nx-time num {{next.time ? '' : 'tbd'}}">{{next.time || '待定'}}</text>
-        <view class="nx-wd">
-          <text class="nx-date">{{next.dateText}}</text>
-          <text class="nx-court">{{next.court}}</text>
+        <view class="nx-hl">
+          <view class="nx-title">{{next.title}}</view>
+          <view class="nx-stage">{{next.stage}}<text wx:if="{{next.moved}}" class="ui-tag warn nx-moved">时间有变</text></view>
+          <view class="nx-meta">{{next.dateText}} · {{next.court}}</view>
         </view>
+        <text class="nx-time {{next.clock ? 'num' : 'tbd'}}">{{next.clock || '待定'}}</text>
       </view>
-      <view wx:if="{{next.note}}" class="nx-note">{{next.note}}</view>
-      <view wx:if="{{next.double && next.partner}}" class="nx-row">
-        <text class="nx-k">搭档</text>
-        <pl-av wx:for="{{next.partnerP}}" wx:key="name" wx:for-item="p" class="nx-av" uid="{{p.uid}}" name="{{p.name}}" />
-        <text class="nx-v">{{next.partner}}</text>
-      </view>
-      <view class="nx-row">
-        <text class="nx-k">对手</text>
-        <pl-av wx:for="{{next.oppP}}" wx:key="name" wx:for-item="p" class="nx-av" uid="{{p.uid}}" name="{{p.name}}" />
-        <text class="nx-v {{next.oppTbd ? 'tbd' : ''}}">{{next.opponent}}</text>
-      </view>
-      <view class="nx-foot">
-        <view wx:if="{{next.cal}}" class="btn-line mini nx-cal" hover-class="tap-on" data-from="next" catchtap="addCalendar">加到手机日历</view>
-        <text class="nx-go">查看场次 ›</text>
+      <view class="nx-people">
+        <view wx:if="{{next.double && next.partner}}" class="nx-row">
+          <text class="nx-k">搭档</text>
+          <pl-av wx:for="{{next.partnerP}}" wx:key="name" wx:for-item="p" class="nx-av" uid="{{p.uid}}" name="{{p.name}}" />
+          <text class="nx-v">{{next.partner}}</text>
+        </view>
+        <view class="nx-row">
+          <text class="nx-k">对手</text>
+          <pl-av wx:for="{{next.oppP}}" wx:key="name" wx:for-item="p" class="nx-av" uid="{{p.uid}}" name="{{p.name}}" />
+          <text class="nx-v {{next.oppTbd ? 'tbd' : ''}}">{{next.opponent}}</text>
+          <view wx:if="{{next.cal}}" class="btn-line mini nx-cal" hover-class="tap-on" data-from="next" catchtap="addCalendar">加到手机日历</view>
+        </view>
       </view>
     </view>
     <block wx:if="{{signed.length}}">

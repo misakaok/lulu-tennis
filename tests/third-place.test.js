@@ -471,6 +471,7 @@ test('对阵表组件与长图导出：旧活动第 3、4 名没打不显示，�
   const modDone = DP.buildModel(d4, mAll, { nameOf: mask });
   const modOld = DP.buildModel(d4, mSemi, { nameOf: mask });
   assert.deepStrictEqual([modDone.statusText, modDone.statusLime, modDone.rounds.length], ['最终战果', true, 2]);
+  assert.deepStrictEqual(modDone.rounds.map((r) => r.matches.map((m) => m.label)), [['第 1 场', '第 2 场'], ['']], '最后一轮只有一场：卡片标题不重复写轮次名');
   assert.strictEqual(modDone.third.aName, '球友', '没同意授权的人在三四名里同样换成「球友」');
   assert.strictEqual(modDone.third.bName, '大维');
   assert.deepStrictEqual([modDone.third.rankA, modDone.third.rankB], ['第 4 名', '第 3 名']);

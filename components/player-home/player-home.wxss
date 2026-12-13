@@ -68,18 +68,12 @@
 .pm-join { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 24rpx; font-weight: 600; color: rgba(255, 255, 255, 0.94); } /* 天数放大加粗；在句子里，不用 .num 窄体 */
 .pm-join-n { margin: 0 6rpx; font-size: 32rpx; font-weight: 800; color: #fff; }
 .pm-body { margin-top: 30rpx; }
-.pm-lbl { display: flex; align-items: center; justify-content: space-between; }
-.pm-lbl-l { display: flex; align-items: center; }
-.pm-tag { margin: 0 0 0 12rpx; }
-.pm-self { font-size: 22rpx; color: rgba(255, 255, 255, 0.9); }
-.pm-self .b { margin-left: 6rpx; font-size: 30rpx; font-weight: 800; color: #fff; }
-.pm-self .b.none { font-size: 24rpx; font-weight: 600; }
-.pm-mid { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; } /* 大数字 + 上一场 + 近 5 场一行放不下（窄屏）时，近 5 场换到下一行 */
-.pm-lvrow { display: flex; align-items: flex-end; min-width: 0; }
-.pm-lv { font-size: 128rpx; font-weight: 800; line-height: 0.96; letter-spacing: -0.03em; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.18); }
+.pm-mid { margin-top: 14rpx; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; } /* 大数字 + 近 5 场一行放不下（窄屏）时，近 5 场换到下一行；上边距 14rpx：安卓数字字形顶得高，太贴「比赛等级」 */
+.pm-lv { font-size: 128rpx; font-weight: 800; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.18); }
 .pm-lv.none { font-size: 60rpx; line-height: 1.1; margin-top: 10rpx; opacity: 0.9; }
-.pm-last { flex: none; margin: 0 0 12rpx 16rpx; }
-.pm-form { flex: none; display: flex; margin: 0 0 12rpx 16rpx; }
+.pm-fwrap { flex: none; display: flex; flex-direction: column; align-items: flex-end; margin: 0 0 12rpx 16rpx; }
+.pm-fl { margin-bottom: 10rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.84); }
+.pm-form { display: flex; }
 .pm-form .pc-fd { width: 36rpx; height: 36rpx; margin-right: 6rpx; }
 .pm-form .pc-fd:last-child { margin-right: 0; }
 .pm-strip { display: flex; margin-top: 26rpx; padding-top: 22rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.24); }

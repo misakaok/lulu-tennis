@@ -94,7 +94,7 @@
             <block wx:else>
               <view class="wt-top"><text class="wt-t">{{weather.title}}</text><text wx:if="{{weather.rain}}" class="wt-rain">{{weather.rain}}</text></view>
               <view class="wt-hours">
-                <!-- 一小时一行：整点、图标、天气、温度，降水概率靠右 -->
+                <!-- 一小时一行：整点、图标、天气、温度、降水概率，各列定宽靠左排 -->
                 <view wx:for="{{weather.cells}}" wx:key="t" class="wt-h">
                   <text class="wt-h-t num">{{item.t}}</text>
                   <view class="wt-ic wt-h-ic wt-i-{{item.icon}}"></view>
