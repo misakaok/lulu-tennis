@@ -423,8 +423,8 @@ test('报名名单与报名按钮秒出：有本机名单、60 秒详情或我�
   const old = [{ _id: 's1', name: '小明', _openid: 'me', createdAt: 1 }, { _id: 's2', name: '阿杰', _openid: 'jie', createdAt: 2 }];
   const v = viewPage({ cachedDraws: () => [signupDraw()], cachedDrawSignups: (id) => (id === 'd1' ? old : null), fetchDrawDetail: () => detail.p });
   v.onLoad({ id: 'd1' });
-  assert.deepStrictEqual([v.data.signups.length, v.data.signCount, v.data.ready, v.data.btnReady, v.data.joined], [2, '2 人', false, true, true], '首帧同步出名单和按钮');
-  assert.ok(v.data.signText, '报名情况文字也先显示');
+  assert.deepStrictEqual([v.data.signups.length, v.data.ready, v.data.btnReady, v.data.joined], [2, false, true, true], '首帧同步出名单和按钮');
+  assert.ok(/2/.test(v.data.signText), '报名情况文字也先显示');
   // 首次点进新活动（还没有名单缓存，但活动列表已缓存过我的报名）：同样首帧秒出「我要报名」等按钮
   const freshNew = viewPage({ cachedDraws: () => [signupDraw()], cachedMySignups: () => [], fetchDrawDetail: () => new Promise(() => {}) });
   freshNew.onLoad({ id: 'd1' });
@@ -432,7 +432,8 @@ test('报名名单与报名按钮秒出：有本机名单、60 秒详情或我�
   // 云端读完按最新的更正（阿杰取消了）
   detail.ok({ draw: signupDraw(), profile: { name: '小明' }, signups: old.slice(0, 1) });
   for (let i = 0; i < 4; i++) await tick();
-  assert.deepStrictEqual([v.data.signups.length, v.data.signCount, v.data.ready, v.data.joined], [1, '1 人', true, true]);
+  assert.deepStrictEqual([v.data.signups.length, v.data.ready, v.data.joined], [1, true, true]);
+  assert.ok(/1/.test(v.data.signText));
   // 60 秒内读过（内存里的详情）：优先用它
   const peek = { draw: signupDraw(), profile: { name: '小明' }, signups: old };
   const p = viewPage({ peekDrawDetail: () => peek, cachedDrawSignups: () => [], fetchDrawDetail: () => new Promise(() => {}) });
@@ -445,7 +446,7 @@ test('报名名单与报名按钮秒出：有本机名单、60 秒详情或我�
   // 本机什么报名缓存都没有：名单先空着、按钮等云端
   const q = viewPage({ cachedDraws: () => [signupDraw()], fetchDrawDetail: () => new Promise(() => {}) });
   q.onLoad({ id: 'd1' });
-  assert.deepStrictEqual([q.data.signups.length, q.data.signCount, q.data.signupsKnown, q.data.btnReady], [0, '', false, false]);
+  assert.deepStrictEqual([q.data.signups.length, q.data.signText, q.data.signupsKnown, q.data.btnReady], [0, '', false, false]);
 });
 
 test('活动首页首帧不抖动：onLoad 用本机 cachedOpenid / cachedMySignups 立即算出「我发起 / 已报名」和我的活动数，不先画矮卡片再突然撑高', () => {
@@ -477,7 +478,8 @@ test('报名名单不等全部战绩：drawDetail 先回来就先用本机的比
   });
   v.onLoad({ id: 'd1' });
   for (let i = 0; i < 4; i++) await tick();
-  assert.deepStrictEqual([v.data.signCount, v.data.signups.length, v.data.ready, v.data.joined], ['1 人', 1, true, true], '全部战绩还在读，名单已经出来');
+  assert.deepStrictEqual([v.data.signups.length, v.data.ready, v.data.joined], [1, true, true], '全部战绩还在读，名单已经出来');
+  assert.ok(/1/.test(v.data.signText));
   assert.strictEqual(v.data.signups[0].played, '暂无');
   // 全部战绩和球员回来：按最新的重算场数
   const rec = { _id: 'm1', date: '2026-11-01', a: ['小明'], b: ['阿杰'], aIds: ['me'], bIds: ['jie'], aKeys: ['me'], bKeys: ['jie'], winner: 'a', sets: [{ a: 6, b: 2 }], type: 'single' };

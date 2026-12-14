@@ -1282,11 +1282,67 @@ async function generateDraw({ drawId, draw, manual }, uid) {
     if ((d.withdrawals || []).length) deny('已经登记过退赛，不能重新生成对阵表');
     if (Object.keys(d.results || {}).length || (await officialEventMatches(drawId)).length) deny('已经有比赛录分了，不能重新生成对阵表');
   }
-  const settings = cleanSettings(d);
+  const baseSettings = cleanSettings(d);
+  const settings = Object.assign({}, baseSettings);
+  let layoutChanged = false;
+  // 已生成对阵、未开打前（0 录分、0 退赛、未结算积分）：允许管理员改组数 / 签数 / 每组进入人数 / 单淘汰空位并重新分组或排对阵（2026-12-14 方案 A）；
+  // 活动形式、单双打、搭档方式、组别、计分规则、LULU 积分设置保持不变
+  if (d.status !== 'signup' && !E.isRotation(d)) {
+    if (E.hasGroups(d)) {
+      if (p.groupCount !== undefined) {
+        const gc = intOr(p.groupCount, 1, 16);
+        if (gc === undefined) deny('分组数量不对');
+        settings.groupCount = gc;
+      }
+      if (d.mode === 'groups_ko') {
+        if (p.advance !== undefined) {
+          const adv = intOr(p.advance, 1, 2);
+          if (adv === undefined) deny('每组进入人数不对');
+          settings.advance = adv;
+        }
+        if (settings.groupCount === 1) settings.advance = 2; // 只分 1 组：前 2 名打最后一轮
+      }
+      if (!Array.isArray(p.groups) || p.groups.length !== settings.groupCount) deny('分组数量和对阵表不一致');
+      if (p.groups.some((g) => !plainObj(g) || !Array.isArray(g.members) || g.members.length < 2)) deny('每组至少需要 2 位球员或 2 支队伍');
+      layoutChanged = settings.groupCount !== baseSettings.groupCount ||
+        (d.mode === 'groups_ko' && settings.advance !== baseSettings.advance);
+    } else if (d.mode === 'bracket' && p.size !== undefined) {
+      const sz = intOr(p.size, 2, 128);
+      if (sz === undefined) deny('签位数不对');
+      settings.size = sz;
+      if (Array.isArray(p.entrants) && p.entrants.length > sz) deny(`参加人数超过了 ${sz} 签`);
+      if (!Array.isArray(p.lines) || p.lines.length !== E.koSize({ mode: 'bracket', size: sz })) deny('签位数和对阵表不一致');
+      layoutChanged = settings.size !== baseSettings.size;
+    }
+  }
   const s = await cleanStructure(drawId, settings, p, uid, manualDraw ? E.mergeSafeMap(d.uidOf, d.uidEntries) : {});
   const data = Object.assign({}, s, packDrawMaps(s, true, d), { status: 'drawn', thirdPlace: false, results: _.set({}), drawVersion: (d.drawVersion || 0) + 1 });
+  let nextFill = d.fillByes === true;
+  if (d.status !== 'signup' && !E.isRotation(d)) {
+    if (E.hasGroups(d)) {
+      if (settings.groupCount !== baseSettings.groupCount) data.groupCount = settings.groupCount;
+      if (d.mode === 'groups_ko' && settings.advance !== baseSettings.advance) data.advance = settings.advance;
+      if (d.mode === 'groups_ko') {
+        const wantFill = p.fillByes !== undefined ? p.fillByes === true : d.fillByes === true;
+        nextFill = wantFill && E.canFillByes(Object.assign({}, settings, { groups: s.groups }));
+        if (nextFill !== (d.fillByes === true)) {
+          data.fillByes = nextFill ? true : _.remove();
+          layoutChanged = true;
+        }
+      }
+    } else if (d.mode === 'bracket' && settings.size !== baseSettings.size) {
+      data.size = settings.size;
+    }
+  }
   if (d.lineups) data.lineups = _.remove(); // 遭遇赛重新排对阵：公布过的阵容作废（没公布的按 drawVersion 认不出来，也不再算）
-  if (!manualDraw || d.status === 'signup') data.slots = _.set({});
+  // 结构或各组人数变化后，旧单场时间安排的场次 key 已对不上，一并清空；原结构内微调位置时保留
+  const sameShape = !layoutChanged && (
+    E.hasGroups(d)
+      ? Array.isArray(d.groups) && Array.isArray(s.groups) && d.groups.length === s.groups.length &&
+        d.groups.every((g, i) => (g.members || []).length === (s.groups[i].members || []).length)
+      : Array.isArray(d.lines) && Array.isArray(s.lines) && d.lines.length === s.lines.length
+  );
+  if (!manualDraw || d.status === 'signup' || !sameShape) data.slots = _.set({});
   if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); } // 四人轮换：没有签位和分组
   await db.runTransaction(async (tx) => {
     const ref = tx.collection('draws').doc(drawId);
@@ -1297,10 +1353,21 @@ async function generateDraw({ drawId, draw, manual }, uid) {
       deny('活动已有更新，请重新打开页面再排对阵');
     }
     if (current.endedAt) deny('这个活动已提前结束，如需继续请先恢复活动'); // 读完活动之后刚被提前结束（提前结束不改上面这些版本）
-    if (manualDraw && d.status !== 'signup' && CUP.drawCupOf(current) &&
+    if (d.status !== 'signup' && CUP.drawCupOf(current) &&
         await readOptionalDoc(tx.collection(CUP_STOPS).doc(cupKeyOfDraw(drawId)))) deny('已有关联的积分结算，不能调整对阵');
     await ref.update({ data });
-    if (manualDraw) await logAction({ type: 'manualDraw', drawId, by: uid, byAdmin: true }, tx);
+    if (manualDraw) {
+      const log = { type: 'manualDraw', drawId, by: uid, byAdmin: true };
+      if (layoutChanged) {
+        log.before = E.hasGroups(d)
+          ? Object.assign({ groupCount: baseSettings.groupCount }, d.mode === 'groups_ko' ? { advance: baseSettings.advance, fillByes: d.fillByes === true } : {})
+          : { size: baseSettings.size };
+        log.after = E.hasGroups(d)
+          ? Object.assign({ groupCount: settings.groupCount }, d.mode === 'groups_ko' ? { advance: settings.advance, fillByes: nextFill } : {})
+          : { size: settings.size };
+      }
+      await logAction(log, tx);
+    }
   });
   return { id: drawId };
 }

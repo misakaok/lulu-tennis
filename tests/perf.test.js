@@ -47,22 +47,35 @@ test('打包忽略 .claude 目录（本机的 Claude 设置不进小程序包）
   assert.ok(cfg.packOptions.ignore.some((x) => x.type === 'folder' && x.value === '.claude'));
 });
 
-test('球员主页：渲染层只拿最近 5 场和总场数，全部比赛（rows）不随 view 传过去，逻辑层仍保留', async () => {
+test('球员主页：球友主页渲染层只拿最近 5 场（不传全部 rows）；「我的」页进一步跳过 recent / 重复 report / 未展开的 21 枚徽章，点开弹层再按需传 sheetBadges', async () => {
   const { players, matches } = fixture(30);
   const profiles = profilesOf(players);
-  const def = loadDef('components/player-home/player-home.js', {
-    '../../utils/db': { cachedMatchesOrNull: () => null, cachedProfiles: () => ({}), cachedPlayersFull: () => [], playersShared: async () => players, matchesShared: async () => matches, myOpenid: async () => 'alice', profilesOf: () => profiles },
-  });
-  const c = host(def, { uid: 'alice', mine: true }, def.methods);
-  await c.load();
-  const v = c.sets.map((o) => o.view).filter(Boolean).pop();
-  assert.ok(v && v.profile, '画出了球员卡');
-  assert.ok(!('rows' in v), 'view 里没有全部比赛');
-  assert.ok(c.view.rows.length > 5, '逻辑层还在');
-  assert.strictEqual(c.data.total, c.view.rows.length);
-  assert.deepStrictEqual(c.data.recent.map((x) => x.id), c.view.rows.slice(0, 5).map((x) => x.id));
-  assert.ok(c.sets.every((o) => !o.view || !('rows' in o.view)));
+  const dbMock = { cachedMatchesOrNull: () => null, cachedProfiles: () => ({}), cachedPlayersFull: () => [], playersShared: async () => players, matchesShared: async () => matches, myOpenid: async () => 'alice', profilesOf: () => profiles };
+  const def = loadDef('components/player-home/player-home.js', { '../../utils/db': dbMock });
+  // 1. 球友主页（mine=false）：只传最近 5 场、不传全部 rows
+  const other = host(def, { uid: 'bob', mine: false }, def.methods);
+  await other.load();
+  const ov = other.sets.map((o) => o.view).filter(Boolean).pop();
+  assert.ok(ov && ov.profile && !('rows' in ov), 'view 里没有全部比赛');
+  assert.ok(other.view.rows.length > 5, '逻辑层还在');
+  assert.strictEqual(other.data.total, other.view.rows.length);
+  assert.deepStrictEqual(other.data.recent.map((x) => x.id), other.view.rows.slice(0, 5).map((x) => x.id));
+  assert.ok(Array.isArray(ov.career.badges) && ov.career.badges.length >= 21, '球友主页照常直接展开徽章');
+  assert.ok(other.sets.every((o) => !o.view || !('rows' in o.view)));
+
+  // 2. 「我的」页（mine=true）：跳过 recent、重复 report 和未展开的 21 枚徽章
+  const me = host(def, { uid: 'alice', mine: true }, def.methods);
+  await me.load();
+  const mv = me.sets.map((o) => o.view).filter(Boolean).pop();
+  assert.ok(mv && mv.profile && !('rows' in mv));
+  assert.deepStrictEqual(me.data.recent, [], '「我的」页不展示近期比赛，不传给渲染层');
+  assert.strictEqual(me.data.report, null, '「我的」页球风摘要只经 summary 事件交给页面，组件自己不重复存一份');
+  assert.strictEqual('badges' in mv.career, false, '未开弹层前 21 枚徽章不随 view 传进 setData');
+  assert.deepStrictEqual(me.data.sheetBadges, []);
+  me.openBadges();
+  assert.ok(me.data.sheetBadges.length >= 21, '点开生涯成就弹层才按需下发 21 枚徽章');
   assert.match(read('components/player-home/player-home.wxml'), /wx:for="\{\{recent\}\}"/);
+  assert.match(read('components/player-home/player-home.wxml'), /wx:for="\{\{sheetBadges\}\}"/);
   assert.ok(!/view\.rows/.test(read('components/player-home/player-home.wxml')));
 });
 
@@ -532,4 +545,60 @@ test('活动首页读完数据后趁空闲先算好水平分和亮点（2026-12-
   now = { official: matches.slice(), all: matches, players }; // 等的期间又读到了新的
   timers[1].f();
   assert.strictEqual(calls.length, 2, '期间数据又变了：这次不算，等下次读完');
+});
+
+test('高频组件合并 observers 与单次 setData（pl-av / rk-art / member-sheet）+「我的」页 refreshAll 合流单次 setData', async () => {
+  // 1. <pl-av>：复合 observers，attached 一次同时写入 initial / color / url / wait / g
+  const plDef = loadDef('components/pl-av/pl-av.js', {
+    '../../utils/photo': { ownSrc: () => '', fileOf: () => '', peek: () => '', subs: new Set() },
+  });
+  assert.ok(plDef.observers && plDef.observers['uid, name, gender'], 'pl-av 使用复合 observers');
+  assert.ok(!plDef.properties.uid.observer && !plDef.properties.name.observer && !plDef.properties.gender.observer, 'pl-av 不再写三个独立 observer');
+  const av = host(plDef, { uid: 'u1', name: '小明', gender: '男' }, plDef.methods);
+  plDef.observers['uid, name, gender'].call(av); // 挂载前触发不应 setData
+  assert.strictEqual((av.sets || []).length, 0);
+  plDef.lifetimes.attached.call(av);
+  assert.strictEqual(av.sets.length, 1, '挂载只调 1 次 setData 同时写入首字、颜色和性别角标');
+  assert.deepStrictEqual([av.data.initial, av.data.g], ['小', 'm']);
+
+  // 2. <rk-art>：复合 observers，初始不预生成空拍 SVG，切拍单次 setData
+  const rkDef = loadDef('components/rk-art/rk-art.js');
+  assert.strictEqual(rkDef.data.uri, '', '模块加载时不提前生成会被覆盖的空拍 SVG');
+  assert.ok(rkDef.observers && rkDef.observers['brand, model, look, upright'], 'rk-art 使用复合 observers');
+  const rk = host(rkDef, { brand: 'wilson', model: 'Clash', upright: true }, rkDef.methods);
+  rkDef.observers['brand, model, look, upright'].call(rk);
+  assert.strictEqual((rk.sets || []).length, 0, '挂载前不画');
+  rkDef.lifetimes.attached.call(rk);
+  assert.strictEqual(rk.sets.length, 1, '挂载只画 1 次');
+  assert.ok(/^data:image\/svg\+xml;base64,/.test(rk.data.uri));
+
+  // 3. <member-sheet>：搜索输入与换场景清搜索均合并为单次 setData
+  const msDef = loadDef('components/member-sheet/member-sheet.js');
+  assert.ok(msDef.observers && msDef.observers['title, list']);
+  const sh = host(msDef, { title: '添加报名', list: [{ uid: 'a', name: 'Alice' }, { uid: 'b', name: 'Bob' }] }, msDef.methods);
+  msDef.lifetimes.attached.call(sh);
+  assert.strictEqual(sh.sets.length, 1);
+  sh.onQ({ detail: { value: 'bo' } });
+  assert.strictEqual(sh.sets.length, 2, '输入搜索只 1 次 setData 同时更新 q 与 shown');
+  assert.deepStrictEqual([sh.data.q, sh.data.shown.map((x) => x.uid)], ['bo', ['b']]);
+  sh.data.title = '选择搭档';
+  msDef.observers['title, list'].call(sh);
+  assert.strictEqual(sh.sets.length, 3, '换场景清空搜索词 + 刷新列表合为 1 次 setData');
+  assert.deepStrictEqual([sh.data.q, sh.data.shown.length], ['', 2]);
+
+  // 4. pages/me refreshAll：5 路并发拉取合并成最多 1 次 setData；数据没变再刷 0 次 setData
+  const year = new Date().getFullYear();
+  const meDef = loadDef('pages/me/me.js', {
+    '../../utils/member': { refreshPending: async () => ({ uid: 'u1', isAdmin: true, joinedAt: 100, pendingApply: 2 }), statusCached: async () => ({ uid: 'u1', isAdmin: true, joinedAt: 100, pendingApply: 2 }) },
+    '../../utils/archive': { list: async () => [{ id: 'g1' }], training: async () => ({ goals: [{ year: String(year), matches: 20, level: 0, hours: 0 }], logs: [] }) },
+    '../../utils/cloud': { cached: async () => ({ list: [] }) },
+    '../../utils/db': { myOpenid: async () => 'u1' },
+    '../../utils/rackets': { load: async () => ({ rackets: [{ id: 'r1', no: 1, brand: 'wilson', model: 'Clash', status: 'active', remind: {} }], logs: [] }) },
+  }, { setStorage() {} });
+  const pg = host(meDef);
+  await pg.refreshAll();
+  assert.strictEqual(pg.sets.length, 1, '5 路数据全部合并为 1 次 setData');
+  assert.deepStrictEqual([pg.data.myId, pg.data.isAdmin, pg.data.pendingApply, pg.data.growthSub.num, pg.data.equip.name], ['u1', true, 2, '1', 'Wilson Clash']);
+  await pg.refreshAll();
+  assert.strictEqual(pg.sets.length, 1, '缓存未变再次刷新：0 次 setData');
 });

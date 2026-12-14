@@ -800,7 +800,7 @@ test('我的积分：没开公开展示也能看到自己的总分和明细；�
   me.openCup();
   assert.strictEqual(nav.pop(), '/pkg-manage/cup-mine/cup-mine?year=2025&which=single', '今年没有：打开最近一站那一年');
   const wxml = read('pages/me/me.wxml');
-  assert.ok(!/今年暂无积分|cup\.single|cup\.double/.test(wxml) && /wx:if="\{\{cup\}\}"/.test(wxml)); // 12-04 格子只写名称，不写「单打 N · 双打 N」
+  assert.ok(!/今年暂无积分|cup\.single|cup\.double/.test(wxml) && /bindtap="openCup"/.test(wxml) && /LULU 积分/.test(wxml)); // 12-14 并入三列 Bento 瓷砖常驻对齐，副状态由 cupSub 计算
   // 不分组别直接累计（2026-12-06）：3.5 组、3.0 组、只记保底的站都算进总分
   ok(await save(env, 'stopMine35a', stop({ date: '2026-11-10', pointGroup: '3.5' }, { champion: ['alice'], runnerUp: ['bob'] })));
   ok(await save(env, 'stopMine30a', stop({ date: '2026-11-11', pointGroup: '3.0' }, { champion: ['bob'], runnerUp: ['alice'] })));

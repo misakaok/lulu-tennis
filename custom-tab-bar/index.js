@@ -13,7 +13,8 @@ const sameDots = (a, b) => LIST.every((x, i) => !!a[i] === !!b[i]);
 function currentIndex() {
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   const page = pages.length ? pages[pages.length - 1] : null;
-  return page ? LIST.findIndex((x) => x.path === page.route) : -1;
+  const route = page && page.route ? String(page.route).replace(/^\//, '') : '';
+  return route ? LIST.findIndex((x) => x.path === route) : -1;
 }
 
 Component({
@@ -23,12 +24,13 @@ Component({
       this.sync();
       this.off = TB.watch((st) => this.apply(st));
     },
+    ready() { this.sync(); },
     detached() { if (this.off) this.off(); this.off = null; },
   },
   pageLifetimes: { show() { this.sync(); } },
   methods: {
-    sync() {
-      const i = currentIndex();
+    sync(idx) {
+      const i = typeof idx === 'number' && idx >= 0 && idx < LIST.length ? idx : currentIndex();
       if (i >= 0 && i !== this.data.selected) this.setData({ selected: i });
       this.apply(TB.state());
     },
@@ -42,7 +44,13 @@ Component({
     go(e) {
       if (this.data.hidden || TL.isTimeline()) return;
       const i = Number(e.currentTarget.dataset.i);
-      if (i === this.data.selected || !LIST[i]) return;
+      if (!LIST[i]) return;
+      // 按当前真实页面路由判断是否已在目标 tab，不拿可能滞后的 selected 拦截点击
+      const cur = currentIndex();
+      if (cur === i) {
+        if (i !== this.data.selected) this.setData({ selected: i });
+        return;
+      }
       wx.switchTab({ url: '/' + LIST[i].path });
     },
   },

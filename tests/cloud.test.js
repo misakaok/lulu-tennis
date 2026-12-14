@@ -169,6 +169,86 @@ test('管理员补录外部双打：代报名、调整对阵、为实际球员�
     ['adminAddSignup', 'adminAddSignup', 'manualDraw', 'manualDraw', 'adminRecordEventMatch']);
 });
 
+test('已生成对阵未开打前重新分组与改签数（2026-12-14 方案 A）：4 组×3 人改 3 组×4 人、同步单淘汰空位并清空旧单场安排，拒绝非法结构与开打后改动', async () => {
+  const env = setup();
+  env.put('members', { _id: 'admin', status: 'active' });
+  const names = Array.from({ length: 12 }, (_, i) => `P${i + 1}`);
+  const uidOf = {};
+  names.forEach((n, i) => {
+    const uid = `u${i + 1}`;
+    uidOf[n] = uid;
+    env.put('members', { _id: uid, status: 'active' });
+    env.put('players', { _id: `p_${uid}`, _openid: uid, name: n, self: true, gender: 'm', shown: true });
+  });
+  const baseRule = { setGames: 4, noAd: true, bestOf: 1 };
+  const groups4 = D.makeGroups(names, names.slice(0, 4), 4);
+  const drawId = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '混单周赛', date: '2026-12-19', mode: 'groups_ko', type: 'single', groupCount: 4, advance: 2,
+      rules: { group: baseRule, ko: baseRule, rounds: {} }, cup: { kind: 'weekly', pointGroup: 'open' },
+      entrants: names, seeds: names.slice(0, 4), groups: groups4, uidOf,
+    },
+  })).id;
+  env.coll('draws')[drawId].slots = { 'g3-0-1': { date: '2026-12-19', time: '14:00' } };
+
+  // 校验拒绝：组数和 groups 长度不一致、存在不足 2 人的组、非管理员
+  const groups3 = D.makeGroups(names, names.slice(0, 3), 3);
+  no(await env.call('u1', 'generateDraw', { drawId, draw: { entrants: names, groupCount: 3, advance: 2, groups: groups3, uidOf, drawVersion: 0 }, manual: true }), /管理员/);
+  no(await adminCall(env, 'admin', 'generateDraw', { drawId, draw: { entrants: names, groupCount: 4, advance: 2, groups: groups3, uidOf, drawVersion: 0 }, manual: true }), /不一致/);
+  no(await adminCall(env, 'admin', 'generateDraw', {
+    drawId,
+    draw: { entrants: names, groupCount: 3, advance: 2, groups: [{ members: [{ name: 'P1' }] }, { members: names.slice(1, 7).map((name) => ({ name })) }, { members: names.slice(7).map((name) => ({ name })) }], uidOf, drawVersion: 0 },
+    manual: true,
+  }), /至少需要 2/);
+
+  // 非发起人管理员把 4 组×3 人改成 3 组×4 人并开启最佳第 3 名补上；尝试偷改 mode / rules 不会生效
+  ok(await adminCall(env, 'admin', 'generateDraw', {
+    drawId,
+    draw: {
+      entrants: names, seeds: names.slice(0, 3), groups: groups3, uidOf, drawVersion: 0,
+      groupCount: 3, advance: 2, fillByes: true, mode: 'groups', rules: { group: { setGames: 6, noAd: false, bestOf: 3 } },
+    },
+    manual: true,
+  }));
+  const d1 = env.coll('draws')[drawId];
+  assert.strictEqual(d1.groupCount, 3);
+  assert.strictEqual(d1.groups.length, 3);
+  assert.deepStrictEqual(d1.groups.map((g) => g.members.length), [4, 4, 4]);
+  assert.strictEqual(d1.fillByes, true);
+  assert.strictEqual(d1.mode, 'groups_ko', '活动形式保持锁定');
+  assert.strictEqual(d1.rules.group.setGames, 4, '计分规则保持锁定');
+  assert.deepStrictEqual(d1.slots, {}, '组数变化后旧单场时间安排清空');
+  assert.strictEqual(d1.drawVersion, 1);
+  const log = Object.values(env.coll('requests')).find((r) => r.type === 'manualDraw' && r.drawId === drawId);
+  assert.deepStrictEqual(log.before, { groupCount: 4, advance: 2, fillByes: false });
+  assert.deepStrictEqual(log.after, { groupCount: 3, advance: 2, fillByes: true });
+
+  // 改回 4 组×3 人（单淘汰无空位）：fillByes 自动清除
+  ok(await adminCall(env, 'admin', 'generateDraw', {
+    drawId,
+    draw: { entrants: names, seeds: names.slice(0, 4), groups: groups4, uidOf, drawVersion: 1, groupCount: 4, advance: 2, fillByes: true },
+    manual: true,
+  }));
+  assert.strictEqual(env.coll('draws')[drawId].groupCount, 4);
+  assert.ok(!('fillByes' in env.coll('draws')[drawId]), '无空位时 fillByes 自动移除');
+
+  // 单淘汰活动：8 签扩容成 16 签（新增 2 人变 10 人），校验签数与 lines 一致，清空旧 slots
+  const brId = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '单淘汰', date: '2026-12-19', mode: 'bracket', type: 'single', size: 8,
+      rules: { ko: baseRule, rounds: {} }, entrants: names.slice(0, 8), seeds: [], lines: D.makeBracket(names.slice(0, 8), [], 8), uidOf,
+    },
+  })).id;
+  env.coll('draws')[brId].slots = { '0-0': { date: '2026-12-19', time: '10:00' } };
+  const ten = names.slice(0, 10);
+  no(await adminCall(env, 'admin', 'generateDraw', { drawId: brId, draw: { entrants: ten, size: 8, lines: D.makeBracket(ten, [], 16), uidOf, drawVersion: 0 }, manual: true }), /超过了 8 签/);
+  no(await adminCall(env, 'admin', 'generateDraw', { drawId: brId, draw: { entrants: names.slice(0, 8), size: 16, lines: D.makeBracket(names.slice(0, 8), [], 8), uidOf, drawVersion: 0 }, manual: true }), /不一致/);
+  ok(await adminCall(env, 'admin', 'generateDraw', { drawId: brId, draw: { entrants: ten, size: 16, lines: D.makeBracket(ten, [], 16), uidOf, drawVersion: 0 }, manual: true }));
+  assert.strictEqual(env.coll('draws')[brId].size, 16);
+  assert.strictEqual(env.coll('draws')[brId].lines.length, 16);
+  assert.deepStrictEqual(env.coll('draws')[brId].slots, {});
+});
+
 test('日常比赛录入已停用（2026-12-08）：网关不能新增（管理员也不行）；以前录的照常计入；参加者不能改、不能撤销、不能申请修改，只有管理员能更正、撤销', async () => {
   const env = setup();
   env.put('members', { _id: 'admin', status: 'active' });

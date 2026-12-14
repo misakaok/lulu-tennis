@@ -20,6 +20,8 @@ const limitsOf = (type) => LIMITS[type] || LIMITS.single;
 const TIER_OPTS = E.TIERS.map((t) => ({ v: t, t: E.tierText(t) }));
 const CFG_KEY = 'last_event_rules';
 const DEF_RULE = { setGames: 4, noAd: true, bestOf: 1 };
+// 已生成对阵、未开打前（editingMatchups）允许改动的对阵结构设置（其余如活动形式、单双打、计分规则保持锁定）
+const LAYOUT_KEYS = ['size', 'groupCount', 'advance', 'fillByes'];
 
 // 地点名称没通过内容检测：活动照常创建，只保存了地图位置（提示会带到下一页）
 const PLACE_DROPPED = { title: '已创建。地点名称没通过安全检测，只保存了地图位置', icon: 'none', duration: 2500 };
@@ -403,9 +405,9 @@ Page({
     });
     if (editingMatchups) {
       this.seeds = (draw.seeds || []).slice();
-      wx.setNavigationBarTitle({ title: '手动调整对阵' });
+      wx.setNavigationBarTitle({ title: E.hasGroups(draw) ? '重新分组 / 调整对阵' : '调整对阵' });
       this.refresh();
-      if (this.data.canDraw) this.doDraw();
+      if (this.data.canDraw) this.doDraw(null, true);
     } else if (this.tierMode()) {
       // 随机搭档、遭遇赛：第一次打开先按水平分档配好一次，管理员可以调整分档后重新配。
       //   之后名单再读到（云端比先画的新）：配好的不动；名单变了（有人报名 / 取消）只把新来的排到后面、标成要重新配，不自动重新随机
@@ -583,12 +585,18 @@ Page({
     try { wx.setStorageSync(CFG_KEY, Object.assign(this.cfg(), { rules: this.draft().rules, pairing: this.data.pairing })); } catch (e) {}
   },
   changed(data) {
-    if (this.data.fromSignup) return; // 报名时就定好了，不能再改
+    if (this.data.fromSignup) {
+      if (!this.data.editingMatchups) return; // 报名时就定好了，报名中改规则走「修改规则」页
+      const allow = {};
+      LAYOUT_KEYS.forEach((k) => { if (k in data) allow[k] = data[k]; });
+      if (!Object.keys(allow).length) return;
+      data = allow;
+    }
     const next = Object.assign({}, this.data, data);
-    // 小组赛＋淘汰赛只分 1 组时，只出线第 1 名就没有淘汰赛了：固定前 2 名打决赛
+    // 分组循环＋单淘汰只分 1 组时，只进第 1 名就没有单淘汰了：固定前 2 名打最后一轮
     if (next.mode === 'groups_ko' && next.groupCount === 1 && next.advance !== 2) data = Object.assign({}, data, { advance: 2 });
-    this.setData(Object.assign({ preview: null }, data));
-    if (!this.data.editingSettings) this.saveCfg();
+    this.setData(Object.assign({ preview: null, manualOpts: [], manualIndexes: [], manualLabels: [] }, data));
+    if (!this.data.editingSettings && !this.data.editingMatchups) this.saveCfg();
     this.refresh();
   },
 
@@ -648,6 +656,7 @@ Page({
   },
   // 四人轮换：固定双打、开放报名、没有混双和报名上限，不计 LULU 积分
   setMode(e) {
+    if (this.data.fromSignup) return;
     const mode = e.currentTarget.dataset.v;
     if (this.data.editingSettings && (this.data.fixedRotation || mode === 'rotation')) return;
     if (mode !== 'rotation') { this.changed({ mode }); return; }
@@ -664,7 +673,7 @@ Page({
     this.changed({ groupCount });
   },
   setType(e) {
-    if (this.isRot() || this.data.editingSettings) return;
+    if (this.isRot() || this.data.editingSettings || this.data.fromSignup) return;
     const type = e.currentTarget.dataset.v;
     if (type === this.data.type) return;
     this.seeds = [];
@@ -814,7 +823,7 @@ Page({
     return Object.assign({ mode: d.mode, size: d.size, groupCount: d.groupCount, advance: d.advance, rules }, extra, this.cfg());
   },
 
-  doDraw(e) {
+  doDraw(e, forceManual) {
     if (!this.data.canDraw) { wx.showToast({ title: this.data.info, icon: 'none' }); return; }
     try {
       const ents = this.entrants();
@@ -822,11 +831,14 @@ Page({
         entrants: ents, seeds: this.seeds.slice(), results: {},
         teams: this.teams || {}, uidOf: this.uidsOf(this.selected),
       });
-      const manual = !this.isRot() && (this.data.manualOnly || (e && e.currentTarget.dataset.manual === 'yes'));
+      const manualOnly = this.data.manualOnly && !this.data.editingMatchups;
+      const manual = !this.isRot() && (forceManual === true || manualOnly || (e && e.currentTarget.dataset.manual === 'yes'));
       if (manual) {
         const old = this.originalMatchups;
-        const oldEntrants = old && old.entrants || [];
-        const sameEntrants = oldEntrants.length === ents.length && oldEntrants.every((name) => ents.includes(name));
+        const cur = this.data.preview;
+        const sameList = (arr) => Array.isArray(arr) && arr.length === ents.length && arr.every((name) => ents.includes(name));
+        const sameCur = sameList(cur && cur.entrants);
+        const sameOld = sameList(old && old.entrants);
         if (old && old.avatars) base.avatars = old.avatars;
         const slot = (name) => {
           if (!name) return { bye: true };
@@ -835,11 +847,24 @@ Page({
         };
         let positions, manualLabels;
         if (this.isGroups()) {
-          const groups = sameEntrants && old.groups ? old.groups.map((g) => ({ name: g.name, members: g.members.map((s) => slot(s.name)) }))
-            : Array.from({ length: base.groupCount }, (_, i) => ({
-              name: String.fromCharCode(65 + i) + ' 组',
-              members: ents.filter((_, j) => j % base.groupCount === i).map(slot),
-            }));
+          // 优先沿用刚刚随机出的同组数预览（方便随机后再手动微调），其次沿用原活动的同组数分组；组数或名单变了则按种子蛇形起排
+          const src = sameCur && Array.isArray(cur.groups) && cur.groups.length === base.groupCount ? cur.groups
+            : sameOld && Array.isArray(old.groups) && old.groups.length === base.groupCount ? old.groups : null;
+          let groups;
+          if (src) {
+            groups = src.map((g, i) => ({ name: String.fromCharCode(65 + i) + ' 组', members: g.members.map((s) => slot(s.name)) }));
+          } else {
+            groups = Array.from({ length: base.groupCount }, (_, i) => ({ name: String.fromCharCode(65 + i) + ' 组', members: [] }));
+            base.seeds.forEach((name, i) => {
+              const round = Math.floor(i / base.groupCount), p = i % base.groupCount;
+              groups[round % 2 === 0 ? p : base.groupCount - 1 - p].members.push(slot(name));
+            });
+            ents.filter((x) => base.seeds.indexOf(x) < 0).forEach((name) => {
+              let min = Infinity;
+              groups.forEach((x) => { min = Math.min(min, x.members.length); });
+              groups.find((x) => x.members.length === min).members.push(slot(name));
+            });
+          }
           base.groups = groups;
           positions = groups.flatMap((g) => g.members);
           manualLabels = groups.flatMap((g) => g.members.map((_, i) => `${g.name} · ${i + 1}`));
@@ -851,14 +876,17 @@ Page({
             let k = 0;
             return D.makeBracket(ents, base.seeds, base.size).map((s) => (s.bye || s.seed ? s : { name: rest[k++] }));
           };
-          base.lines = sameEntrants && old.lines ? old.lines.map((s) => slot(s && s.name)) : fresh();
+          const wantLen = D.nextPow2(base.size);
+          const src = sameCur && Array.isArray(cur.lines) && cur.lines.length === wantLen ? cur.lines
+            : sameOld && Array.isArray(old.lines) && old.lines.length === wantLen ? old.lines : null;
+          base.lines = src ? src.map((s) => slot(s && s.name)) : fresh();
           positions = base.lines;
           manualLabels = positions.map((_, i) => `签位 ${i + 1}`);
         }
         const manualOpts = positions.some((s) => s.bye) ? ents.concat('轮空') : ents;
         const manualIndexes = positions.map((s) => s.bye ? ents.length : ents.indexOf(s.name));
         this.setData({ preview: base, manualOpts, manualIndexes, manualLabels });
-        setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 0 }), 50);
+        if (forceManual !== true) setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 0 }), 50);
         return;
       }
       // 四人轮换：按名单顺序排三轮（云端按同一个公式重新算，不信任这里的预览）
@@ -866,7 +894,8 @@ Page({
         : !this.isGroups()
         ? Object.assign(base, { lines: D.makeBracket(ents, this.seeds, this.data.size) })
         : Object.assign(base, { groups: D.makeGroups(ents, this.seeds, this.data.groupCount) });
-      this.setData({ preview, manualOpts: [], manualIndexes: [] });
+      if (this.originalMatchups && this.originalMatchups.avatars) preview.avatars = this.originalMatchups.avatars;
+      this.setData({ preview, manualOpts: [], manualIndexes: [], manualLabels: [] });
       setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 0 }), 50);
     } catch (err) {
       wx.showToast({ title: err.message, icon: 'none' });
@@ -1055,14 +1084,14 @@ Page({
       if (id) {
         await db.generateDraw(id, Object.assign({}, p, {
           settingsVersion: this.settingsVersion || 0, rosterVersion: this.rosterVersion || 0, drawVersion: this.drawVersion || 0,
-        }), this.data.manualOpts.length > 0);
+        }), this.data.editingMatchups || this.data.manualOpts.length > 0);
       } else {
         const r = await db.addDraw(Object.assign({}, p, this.infoFields(), { title, status: 'drawn' }));
         id = r.id; dropped = r.placeDropped;
       }
       this.leaving = true;
       wx.showToast(dropped ? PLACE_DROPPED : { title: this.data.editingMatchups ? '对阵已更新' : '已生成', icon: 'success' });
-      if (this.data.manualOnly) wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }) });
+      if (this.data.manualOnly || this.data.editingMatchups) wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }) });
       else setTimeout(() => { if (nav.stillHere(this)) wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }); }, 600);
     } catch (e) {
       console.error(e);

@@ -267,7 +267,6 @@ T.push({ name: '存进相册只有两处：活动对阵 / 战果长图、本人�
 T.push({ name: '复制到剪贴板的入口都登记过：带球友名字的（双打排班、升降级冲场）经 mask.js 按授权换名', fn() {
   // 新增复制入口时先确认会不会把球友名字带出小程序（见 CLAUDE.md「存图和复制文字」）
   const ALLOW = {
-    'pages/gate/gate.js': '本人的用户 ID',
     'pkg-tools/mixer/mixer.js': '排班表、冲场对阵和战报（经 outNameOf 换名）',
     'pkg-manage/members/members.js': '管理员：运营统计导出（真名，2026-11-26 用户说先不动）、用户 ID、邀请码',
   };

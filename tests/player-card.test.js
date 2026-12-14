@@ -209,15 +209,15 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
   assert.ok(/<player-home id="home" uid="\{\{uid\}\}" \/>/.test(read('pages/player/player.wxml')));
 });
 
-test('「我的」页入口：球风数据一整行 + 两个矮格；不放全部比赛、新人起步卡（12-10 用户要求）', () => {
+test('「我的」页入口：球风数据一整行 + 三列 Bento 瓷砖（LULU 积分 / 成长档案 / 生涯成就）；不放全部比赛、新人起步卡（12-10 / 12-14）', () => {
   const js = read('components/player-home/player-home.js'), xml = read('pages/me/me.wxml'), meJs = read('pages/me/me.js');
-  assert.ok(/triggerEvent\('summary', \{ report \}\)/.test(js));
+  assert.ok(/triggerEvent\('summary', \{ report, career \}\)/.test(js));
   const plain = xml.replace(/<!--[\s\S]*?-->/g, '');
   assert.ok(!/全部比赛/.test(plain), '「我的」页不放全部比赛');
   assert.ok(!/me-new|去看活动|定级进度|home\.fresh/.test(plain) && !/openEvents/.test(meJs), '不放新人起步卡');
-  // 球风数据一整行：雷达 + 五个维度（summary 到之前先列名字，卡片不跳）；LULU 积分、成长档案并排两个矮格
-  assert.ok(/wx:for="\{\{home\.axes\}\}"/.test(xml) && /class="me-duo"/.test(xml));
-  assert.ok(/report\.axes = /.test(js) && /const AXES0 = require\('\.\.\/\.\.\/utils\/player'\)\.styleView\(/.test(meJs));
+  // 球风数据一整行：雷达 + 五个维度（summary 到之前先列名字，卡片不跳）；下面 LULU 积分、成长档案、生涯成就三列等宽 Bento 瓷砖
+  assert.ok(/wx:for="\{\{home\.axes\}\}"/.test(xml) && /class="me-trio"/.test(xml));
+  assert.ok(/report\.axes = /.test(js) && /const AXES0 = PV\.styleView\(/.test(meJs));
 });
 
 T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>.png（3D 图标，不再用 emoji），没达成的灰色变淡', fn() {
@@ -233,14 +233,15 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.ok(/<image class="bd-img" src="\/images\/badges\/\{\{item\.id\}\}\.png" mode="aspectFit" \/>/.test(xml) && !/\{\{item\.icon\}\}/.test(xml));
   assert.ok(/\.bd\.off \.bd-img \{[^}]*grayscale/.test(css));
   assert.ok(/class="bd \{\{item\.got \? 'got' : 'off'\}\}" hover-class/.test(xml) && !/class="bd [^"]*ani-/.test(xml), '徽章不做入场动画（2026-12-06 安卓卡）');
-  // 还没有正式比赛：「我的」照样摆出徽章（都没达成），默认只露第一行 4 个，告诉本人第一个怎么拿；别人的主页不显示
-  assert.ok(/wx:if="\{\{mine && \(loaded \|\| cached\) && !view\.career\.has\}\}"/.test(xml) && /index < 4 \|\| allBadges/.test(xml));
+  // 「我的」页生涯成就并入三列 Bento 瓷砖（点开底部弹层看全部 21 枚）；球友主页仍直接展开
+  assert.ok(/wx:if="\{\{!mine && view\.career\.has\}\}" class="card cr"/.test(xml), '球友主页直接展开生涯成就');
+  assert.ok(/wx:if="\{\{mine && badgeSheet && view && view\.career\}\}"/.test(xml) && /class="cr-sh"/.test(xml), '点击生涯成就瓷砖弹底部弹层看全部徽章');
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
   // 「编辑资料」胶囊只用半透明白底，不用毛玻璃（页面重画时模糊层重算，字看着会跳）
   assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit, \.pc-style \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
-  // 「我的」入口格子（12-03 改版）：图标是 wxss 里的单色线条图（和活动录分页的场边记分入口同一套），不用 emoji
+  // 「我的」入口格子（12-03 / 12-14 改版）：图标是 wxss 里的单色线条图（和活动录分页的场边记分入口同一套），不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
-  ['style', 'cup', 'growth', 'members', 'invite', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '"').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
+  ['style', 'cup', 'growth', 'career', 'members', 'invite', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '(?:\\s|")').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
   assert.ok(!/📈|👥|🏆/.test(me));
 } });
 
@@ -613,16 +614,20 @@ test('新用户（还没设资料、还没比赛）：「我的」页照样显�
   };
   const a = await home(true, {});
   assert.strictEqual(a.c.data.view.profile, null);
-  assert.deepStrictEqual([a.c.data.view.career.has, a.c.data.view.career.got, a.c.data.view.career.badges.length > 0], [false, 0, true], '没资料也有空的生涯成就');
-  assert.deepStrictEqual([a.c.data.report.tag, a.c.data.report.unlocked], ['0/5 场解锁球风', false], '球风数据入口照样显示');
-  assert.ok(a.events.some(([n, d]) => n === 'summary' && d.report), '交给「我的」页显示入口格子');
+  assert.deepStrictEqual([a.c.data.view.career.has, a.c.data.view.career.got, a.c.data.view.career.total >= 21], [false, 0, true], '没资料也有空的生涯成就摘要');
+  a.c.openBadges();
+  assert.ok(a.c.data.sheetBadges.length >= 21, '点开弹层按需加载全部徽章');
+  const sumA = a.events.find(([n, d]) => n === 'summary' && d.report);
+  assert.ok(sumA, '交给「我的」页显示入口格子');
+  assert.deepStrictEqual([sumA[1].report.tag, sumA[1].report.unlocked], ['0/5 场解锁球风', false], '球风数据入口照样显示');
   const b = await home(true, { u1: { name: '阿明', shown: true } });
-  assert.deepStrictEqual([b.c.data.view.career.has, b.c.data.report.tag], [false, '0/5 场解锁球风'], '设了资料还没比赛：一样');
+  const sumB = b.events.find(([n, d]) => n === 'summary' && d.report);
+  assert.deepStrictEqual([b.c.data.view.career.has, sumB[1].report.tag], [false, '0/5 场解锁球风'], '设了资料还没比赛：一样');
   const o = await home(false, {});
   assert.deepStrictEqual([o.c.data.report, o.c.data.view.career], [null, undefined], '看别人没资料的主页：照旧不显示');
   const xml = read('components/player-home/player-home.wxml');
-  const emptyCard = xml.indexOf('<view wx:if="{{mine && (loaded || cached) && !view.career.has}}" class="card cr">');
-  assert.ok(emptyCard > xml.lastIndexOf('</block>', emptyCard) && xml.lastIndexOf('</block>', emptyCard) > xml.indexOf('<block wx:if="{{view.profile}}">'), '空卡不在「有资料才显示」的块里');
+  const sheetBlock = xml.indexOf('<block wx:if="{{mine && badgeSheet && view && view.career}}">');
+  assert.ok(sheetBlock > xml.lastIndexOf('</block>', sheetBlock) && xml.lastIndexOf('</block>', sheetBlock) > xml.indexOf('<block wx:if="{{view.profile}}">'), '「我的」生涯成就弹层不在「有资料才显示」的块里（没资料也能点开看 21 个徽章）');
 
   // 球风数据页
   const report = (myId, prof) => {
@@ -658,4 +663,203 @@ test('头像首字居中：所有 <pl-av> 用的样式类都带居中（2026-12-
   });
   assert.deepStrictEqual(bad, []);
   assert.ok(/"navigationBarTitleText": "球风数据"/.test(read('pkg-tools/report/report.json')) && !/setNavigationBarTitle/.test(read('pkg-tools/report/report.js')), '标题由页面配置写死，页面里不再按名字改');
+});
+
+test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕 + 近 30 天上场点阵 & 赛季目标双格 + 我的主力装备橱窗 + 最强球风高亮', async () => {
+  const xml = read('pages/me/me.wxml'), css = read('pages/me/me.wxss');
+  assert.ok(/\.page::before/.test(css) && /linear-gradient\(180deg, #A3A3CB/.test(css), '顶部淡紫柔幕衔接导航');
+  assert.ok(/class="me-bn-row"/.test(xml) && /wx:for="\{\{recent30\.dots\}\}"/.test(xml) && /class="me-gbar"/.test(xml), 'Bento 双格：30 天点阵与目标进度');
+  const bnBlock = xml.slice(xml.indexOf('class="me-bn-row"'), xml.indexOf('class="me-bx me-eq"'));
+  assert.ok(!/bindtap=|hover-class=|热力图 ›/.test(bnBlock), '近 30 天上场和赛季目标只展示，不绑点击跳转和箭头文案');
+  assert.ok(/class="me-bx me-eq">/.test(xml) && /class="me-eq-go"[^>]*bindtap="openRacket"/.test(xml) && /<rk-art class="me-eq-rk"[^>]*look="\{\{equip\.look\}\}" upright \/>/.test(xml) && /class="me-eq-coil"/.test(xml), '我的装备双格橱窗（两格纯展示不跳转，点右上角球拍管理切 tab）');
+  const eqGrid = xml.slice(xml.indexOf('class="me-eq-grid"'), xml.indexOf('class="me-eq-empty"'));
+  assert.ok(!/bindtap=|hover-class=/.test(eqGrid), '1 号拍与当前球线两个展示格无点击效果');
+  assert.ok(/\.me-ax-fill\.me-ax-top \{ background: #C9E33A; \}/.test(css) && /index === home\.topAxis \? 'me-ax-top' : ''/.test(xml), '球风最强维度黄绿高亮');
+
+  // 跑一遍 pages/me/me.js：首帧缓存、summary 目标 4 种状态、装备主拍排序与 tab 切换
+  const year = String(new Date().getFullYear());
+  const dAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const rMain = { id: 'r1', no: 1, brand: 'wilson', model: 'Blade', status: 'active', remind: {} };
+  const rSpare = { id: 'r2', no: 2, brand: 'head', model: 'Speed', status: 'spare', remind: {} };
+  const logs = [
+    { id: 's1', racketId: 'r1', kind: 'string', date: dAgo(5), main: { brand: 'head', model: 'Hawk Touch' }, mains: 53, crosses: 53, color: 'gray' },
+    { id: 'p1', racketId: 'r1', kind: 'play', date: dAgo(2), minutes: 120 },
+  ];
+  const state = {
+    goals: [{ year, level: 4.5, matches: 0 }],
+    rackets: { rackets: [rSpare, rMain], logs },
+    switched: [],
+  };
+  const file = path.resolve(__dirname, '../pages/me/me.js');
+  let def;
+  const mockReq = (id) => {
+    if (id === '../../utils/member') return { knownActive: () => true, isAdminLocal: () => false, refreshPending: async () => ({ uid: 'u1', isAdmin: false, joinedAt: 1 }), statusCached: async () => ({ uid: 'u1', isAdmin: false, joinedAt: 1 }) };
+    if (id === '../../utils/rackets') return { cachedList: () => state.rackets, load: async () => state.rackets };
+    if (id === '../../utils/archive') return { list: async () => [], peekTraining: () => ({ goals: state.goals, logs: state.logs || [] }), training: async () => ({ goals: state.goals, logs: state.logs || [] }) };
+    return createRequire(file)(id);
+  };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    require: mockReq, Page: (d) => { def = d; }, console, Date,
+    wx: {
+      hideShareMenu() {},
+      getStorageSync: (k) => (k === 'my_openid' ? 'u1' : k === 'joined_at' ? 1 : ''),
+      switchTab: (o) => state.switched.push(o.url),
+      navigateTo() {},
+    },
+  });
+  const pg = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } });
+  pg.onLoad();
+  assert.strictEqual(pg.data.equipReady, true, '首帧读取本机球拍缓存');
+  assert.deepStrictEqual([pg.data.equip.id, pg.data.equip.title, pg.data.equip.name, pg.data.equip.playSub], ['r1', '1 号拍', 'Wilson Blade', '已打 2h'], '主力在役拍排在备用拍前面');
+  assert.deepStrictEqual([pg.data.equip.str.short, pg.data.equip.str.meta], ['Hawk Touch', '53 磅 · 5 天前']);
+
+  // 1. 设了等级目标
+  pg.onHomeSummary({ detail: { report: { axes: [{ k: 'a', l: '胜率', v: 70 }, { k: 'b', l: '关键分', v: 92 }], topAxis: 1, recent30: { dots: Array.from({ length: 30 }, (_, i) => ({ i, lv: i === 29 ? 2 : 0 })), matches: 2, days: 1 }, curLevel: 4.12, yearPlayed: 14 } } });
+  assert.deepStrictEqual([pg.data.home.topAxis, pg.data.recent30.matches, pg.data.recent30.days], [1, 2, 1]);
+  assert.deepStrictEqual([pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.sub, pg.data.goalCard.done], ['4.12', '/ 4.5 档', '差 0.38 达标', false]);
+
+  // 2. 设了年度场次目标
+  state.goals = [{ year, level: 0, matches: 50 }];
+  await pg.loadGoal();
+  assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct, pg.data.goalCard.sub], ['年度目标', '14', '/ 50 场', 28, '还差 36 场']);
+
+  // 2b. 只设了年度训练时长目标
+  state.goals = [{ year, level: 0, matches: 0, hours: 20 }];
+  state.logs = [{ date: `${year}-05-01`, minutes: 150 }, { date: `${year}-05-02`, minutes: 90 }];
+  await pg.loadGoal();
+  assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct, pg.data.goalCard.sub], ['训练目标', '4', '/ 20 小时', 20, '还差 16 小时']);
+
+  // 3. 未设自定义目标：按下一 0.5 档算升档进度（纯展示百分比，不带跳转箭头）
+  state.goals = [];
+  await pg.loadGoal();
+  assert.deepStrictEqual([pg.data.goalCard.unit, pg.data.goalCard.sub, pg.data.goalCard.pctText], ['/ 4.5 档', '差 0.38 升档', '24%']);
+
+  // 4. 空球拍列表 & 跳转球拍 tab
+  state.rackets = { rackets: [], logs: [] };
+  await pg.loadEquip();
+  assert.deepStrictEqual([pg.data.equip, pg.data.equipReady], [null, true]);
+  pg.openRacket();
+  assert.deepStrictEqual(state.switched, ['/pages/racket/racket']);
+
+  // 跑一遍 player-home：mine=true 下发的 summary 带 recent30（排除弃权，按日分 0/1/2 档）与 curLevel / yearPlayed
+  const phFile = path.resolve(__dirname, '../components/player-home/player-home.js');
+  let compDef;
+  const today = dAgo(0), yest = dAgo(1);
+  const phPlayers = [{ uid: 'u1', self: true, name: '阿明', shown: true, level: 3 }, { uid: 'u2', self: true, name: '对手', shown: true, level: 3 }];
+  const phMatches = ID.normalizeMatches([
+    m('m1', ['阿明'], ['对手'], ['u1'], ['u2'], 'a', today),
+    m('m2', ['阿明'], ['对手'], ['u1'], ['u2'], 'a', today),
+    m('m3', ['阿明'], ['对手'], ['u1'], ['u2'], 'a', yest),
+    Object.assign(m('m4', ['阿明'], ['对手'], ['u1'], ['u2'], 'a', yest), { outcome: 'walkover' }),
+  ], phPlayers);
+  const phProfs = { u1: { uid: 'u1', name: '阿明', shown: true, level: 3 }, u2: { uid: 'u2', name: '对手', shown: true, level: 3 } };
+  vm.runInNewContext(fs.readFileSync(phFile, 'utf8'), {
+    require: (id) => (id === '../../utils/db' ? {
+      cachedOpenid: () => 'u1', cachedProfiles: () => phProfs, cachedPlayersFull: () => phPlayers,
+      cachedMatchesOrNull: () => phMatches, profilesOf: () => phProfs,
+      playersShared: async () => phPlayers, matchesShared: async () => phMatches, myOpenid: async () => 'u1',
+    } : createRequire(phFile)(id)),
+    Component: (d) => { compDef = d; }, console, Date, setTimeout: (f) => f(), wx: { nextTick: (f) => f() },
+  });
+  const evs = [];
+  const ph = Object.assign({}, compDef.methods, {
+    data: Object.assign(JSON.parse(JSON.stringify(compDef.data)), { uid: 'u1', mine: true }),
+    setData(o) { Object.assign(this.data, o); },
+    triggerEvent(n, d) { evs.push([n, d]); },
+  });
+  await ph.load();
+  const rep = evs[evs.length - 1][1].report;
+  assert.strictEqual(rep.recent30.dots.length, 30);
+  assert.deepStrictEqual([rep.recent30.matches, rep.recent30.days, rep.recent30.dots[29].lv, rep.recent30.dots[28].lv], [3, 2, 2, 1], '排除弃权，今天 2 场记 lv=2、昨天 1 场记 lv=1');
+  assert.strictEqual(typeof rep.curLevel, 'number');
+  assert.strictEqual(rep.yearPlayed, 3);
+});
+
+test('「我的」页三列 Bento 功能瓷砖（2026-12-14 方案 A）：LULU 积分 / 成长档案 / 生涯成就并排等宽，点生涯成就弹底部 21 徽章弹层且切页自动收起', async () => {
+  const meXml = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
+  const phXml = read('components/player-home/player-home.wxml'), phCss = read('components/player-home/player-home.wxss');
+  assert.ok(/class="me-trio"/.test(meXml) && (meXml.match(/class="me-tri"/g) || []).length === 3, '三列等宽 Bento 瓷砖');
+  assert.ok(/bindtap="openCup"/.test(meXml) && /bindtap="openGrowth"/.test(meXml) && /bindtap="openBadges"/.test(meXml), '三格分别绑定积分、成长档案、生涯成就');
+  assert.ok(meCss.indexOf('.me-ic.me-tri-ic') > meCss.indexOf('.me-ic {'), '.me-tri-ic 在 .me-ic 之后覆盖尺寸');
+  assert.ok(!/class="card cr-bar"/.test(phXml), 'player-home 不再在底部单独画一条生涯成就摘要卡');
+  assert.ok(/\.cr-sh-x \{ width: 88rpx; height: 88rpx; line-height: 88rpx; margin: -16rpx;/.test(phCss), '弹层关闭按钮 88rpx 可点区');
+  assert.ok(/\.cr-sh \{[^}]*bottom: calc\(100rpx \+ env\(safe-area-inset-bottom\)\)/.test(phCss), '弹层贴在自绘标签栏上方');
+
+  // 跑一遍 player-home：summary 透传 career（含 got / total / pct / titles），弹层开关与切页自动收起
+  const phFile = path.resolve(__dirname, '../components/player-home/player-home.js');
+  const runHome = async (mine, matches) => {
+    let compDef;
+    const ps = [{ uid: 'u1', self: true, name: '阿明', shown: true, level: 3 }, { uid: 'u2', self: true, name: '对手', shown: true, level: 3 }];
+    const pf = { u1: { uid: 'u1', name: '阿明', shown: true, level: 3 }, u2: { uid: 'u2', name: '对手', shown: true, level: 3 } };
+    const norm = ID.normalizeMatches(matches, ps);
+    vm.runInNewContext(fs.readFileSync(phFile, 'utf8'), {
+      require: (id) => (id === '../../utils/db' ? {
+        cachedOpenid: () => 'u1', cachedProfiles: () => pf, cachedPlayersFull: () => ps,
+        cachedMatchesOrNull: () => norm, profilesOf: () => pf,
+        playersShared: async () => ps, matchesShared: async () => norm, myOpenid: async () => 'u1',
+      } : createRequire(phFile)(id)),
+      Component: (d) => { compDef = d; }, console, Date, setTimeout: (f) => f(), wx: { nextTick: (f) => f() },
+    });
+    const evs = [];
+    const c = Object.assign({}, compDef.methods, {
+      data: Object.assign(JSON.parse(JSON.stringify(compDef.data)), { uid: 'u1', mine }),
+      setData(o) { Object.assign(this.data, o); },
+      triggerEvent(n, d) { evs.push([n, d]); },
+    });
+    await c.load();
+    return { c, compDef, evs };
+  };
+
+  const empty = await runHome(true, []);
+  const emptyCareer = empty.evs[empty.evs.length - 1][1].career;
+  assert.deepStrictEqual([emptyCareer.got, emptyCareer.titles, empty.c.data.badgeSheet], [0, 0, false]);
+  empty.c.openBadges();
+  assert.deepStrictEqual([empty.c.data.badgeSheet, empty.c.data.badgeOnlyGot], [true, false]);
+  empty.compDef.pageLifetimes.hide.call(empty.c);
+  assert.strictEqual(empty.c.data.badgeSheet, false, '切走 tab 自动收起弹层');
+
+  const win60 = (id, stage) => ({
+    _id: id, a: ['阿明'], b: ['对手'], aIds: ['u1'], bIds: ['u2'], winner: 'a',
+    sets: [{ a: 6, b: 0 }], date: '2026-12-10', createdAt: Number(id.slice(1)),
+    drawId: 'd1', drawTitle: '冬日积分站', stage,
+  });
+  const rich = await runHome(true, [win60('m1', '小组赛'), win60('m2', '半决赛'), win60('m3', '最后一轮')]);
+  const richCareer = rich.evs[rich.evs.length - 1][1].career;
+  assert.ok(richCareer.got >= 6 && richCareer.titles === 1 && richCareer.pct > 0, 'summary 透传已达成徽章数与冠军数');
+  rich.c.openBadges();
+  rich.c.toggleSheetBadges();
+  assert.strictEqual(rich.c.data.badgeOnlyGot, true);
+  rich.c.closeBadges();
+  assert.strictEqual(rich.c.data.badgeSheet, false);
+
+  // 跑一遍 pages/me：三列副文案计算（积分、私人场次、本月训练、生涯成就摘要）与 openBadges 转发
+  const meFile = path.resolve(__dirname, '../pages/me/me.js');
+  let meDef;
+  const ym = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+  const state = { list: [{ id: 'g1' }, { id: 'g2' }], logs: [{ date: `${ym}-02` }], opened: 0 };
+  vm.runInNewContext(fs.readFileSync(meFile, 'utf8'), {
+    require: (id) => {
+      if (id === '../../utils/member') return { knownActive: () => true, isAdminLocal: () => false };
+      if (id === '../../utils/rackets') return { cachedList: () => null };
+      if (id === '../../utils/archive') return { peek: () => null, peekTraining: () => null, list: async () => state.list, training: async () => ({ logs: state.logs, goals: [] }) };
+      return createRequire(meFile)(id);
+    },
+    Page: (d) => { meDef = d; }, console, Date,
+    wx: { hideShareMenu() {}, getStorageSync: () => '' },
+  });
+  const pg = Object.assign({}, meDef, {
+    data: JSON.parse(JSON.stringify(meDef.data)),
+    setData(o) { Object.assign(this.data, o); },
+    selectComponent: () => ({ openBadges() { state.opened++; } }),
+  });
+  await pg.loadGrowth();
+  assert.deepStrictEqual([pg.data.growthSub.num, pg.data.growthSub.text], ['2', ' 场记录']);
+  state.list = [];
+  await pg.loadGrowth();
+  await pg.loadGoal();
+  assert.deepStrictEqual([pg.data.growthSub.num, pg.data.growthSub.text], ['1', ' 次本月训练']);
+  pg.onHomeSummary({ detail: { report: null, career: richCareer } });
+  assert.deepStrictEqual([pg.data.career.got, pg.data.career.titles], [richCareer.got, 1]);
+  pg.openBadges();
+  assert.strictEqual(state.opened, 1);
 });

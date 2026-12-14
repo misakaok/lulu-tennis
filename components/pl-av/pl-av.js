@@ -11,35 +11,42 @@
 const P = require('../../utils/photo');
 const R = require('../../utils/rules');
 
+const genderOf = (v) => (v === 'm' || v === '男' ? 'm' : v === 'f' || v === '女' ? 'f' : '');
+
 Component({
   options: { virtualHost: true, styleIsolation: 'apply-shared' }, // 页面里原来首字圆的样式（含 .r1 .avatar.big 这类组合选择器）照样生效
   externalClasses: ['class'],
   properties: {
-    uid: { type: String, value: '', observer: 'refresh' },
-    name: { type: String, value: '', observer: 'refresh' },
+    uid: { type: String, value: '' },
+    name: { type: String, value: '' },
     preview: { type: Boolean, value: false },
-    gender: { type: String, value: '', observer: 'setG' },
+    gender: { type: String, value: '' },
+  },
+  // 复合监听：uid / name / gender 同时变更时合并为一次 refresh + 单次 setData（挂载前不提前触发）
+  observers: {
+    'uid, name, gender': function () { if (this._ready) this.refresh(); },
   },
   data: { url: '', initial: '', color: '#C9C9DE', g: '', wait: false },
   lifetimes: {
-    attached() { P.subs.add(this); this.setG(this.data.gender); this.refresh(); },
-    detached() { P.subs.delete(this); },
+    attached() { this._ready = true; P.subs.add(this); this.refresh(); },
+    detached() { this._ready = false; P.subs.delete(this); },
   },
   methods: {
-    setG(v) {
-      const g = v === 'm' || v === '男' ? 'm' : v === 'f' || v === '女' ? 'f' : '';
-      if (g !== this.data.g) this.setData({ g });
-    },
     refresh() {
-      const { uid, name } = this.data;
+      const { uid, name, gender } = this.data;
       const own = P.ownSrc(uid, name);
       const fileID = own ? '' : P.fileOf(uid, name);
       this.own = own;
-      const d = { initial: name ? R.initialOf(name) : '', color: name ? R.colorOf(name) : '#C9C9DE', url: own || (fileID ? P.peek(fileID) : '') };
+      const d = {
+        initial: name ? R.initialOf(name) : '',
+        color: name ? R.colorOf(name) : '#C9C9DE',
+        url: own || (fileID ? P.peek(fileID) : ''),
+        g: genderOf(gender),
+      };
       d.wait = !!fileID && !d.url;
       if (fileID !== this.fileID) this.retried = false;
       this.fileID = fileID;
-      if (d.url !== this.data.url || d.initial !== this.data.initial || d.color !== this.data.color || d.wait !== this.data.wait) this.setData(d);
+      if (d.url !== this.data.url || d.initial !== this.data.initial || d.color !== this.data.color || d.wait !== this.data.wait || d.g !== this.data.g) this.setData(d);
       if (fileID && !d.url) {
         P.resolve(fileID).then((url) => {
           if (this.fileID !== fileID) return;

@@ -36,5 +36,4 @@
       <view class="btn-line g-switch" hover-class="tap-on" data-mode="code" bindtap="switchMode">我有邀请码，直接加入</view>
     </block>
   </block>
-  <view wx:if="{{myId}}" class="g-id" bindtap="copyMyId">我的用户 ID：尾号 {{myIdTail}} · 点击复制</view>
 </view>

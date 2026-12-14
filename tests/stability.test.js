@@ -88,7 +88,7 @@ test('选人弹层：代报名选完第一位接着选搭档（同一个弹层�
   sh.onQ({ detail: { value: 'a' } });
   set('title', '先加入的球友');
   assert.strictEqual(sh.data.q, '');
-  assert.match(read('components/member-sheet/member-sheet.js'), /title: \{ type: String, value: '选择球员', observer: 'filter' \}/);
+  assert.match(read('components/member-sheet/member-sheet.js'), /'title, list': function \(\) \{ if \(this\._ready\) this\.filter\(\); \}/);
 });
 
 /* ---------- dataset 退回分页的条件 ---------- */

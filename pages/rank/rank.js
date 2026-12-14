@@ -80,6 +80,7 @@ Page({
     this.render();
   },
   onShow() {
+    require('../../utils/tabbar').sync(this, 2);
     require('../../utils/alerts').applyBadges(true); // 从非 tab 页回来时补设角标（在非 tab 页设会失败）
     if (this.data.view === 'cup') this.setData({ cupTick: this.data.cupTick + 1 }); // 从补录页回来：积分马上更新
     this.load();

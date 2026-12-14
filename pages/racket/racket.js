@@ -7,16 +7,67 @@ const { setChanged } = require('../../utils/set-changed'); // 云端读完只传
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
+function tabLabelOf(r) {
+  if (r.model && r.model !== K.OTHER) return r.model;
+  const b = K.RACKET_BRANDS.find((x) => x.k === r.brand);
+  return b && b.k !== 'other' ? b.n : K.racketTitle(r);
+}
+
+function progOf(r, s, t) {
+  const retired = r.status === 'retired';
+  const hasHours = s.play.target > 0 && !retired;
+  const hours = {
+    hasTarget: hasHours,
+    pct: hasHours ? s.play.pct : 0,
+    pctText: hasHours ? `${s.play.pct}%` : '',
+    state: hasHours ? s.play.state : '',
+    left: s.play.target > 0 ? `已打 ${s.play.hours} / ${s.play.target} 小时` : `${s.lastString ? '这条线' : '累计'}已打 ${s.play.hours} 小时`,
+    right: hasHours ? `${s.play.text} · 提醒已开` : (retired ? '已退役' : '未设时长提醒'),
+  };
+  const every = (r.remind && r.remind.string) || 0;
+  const base = (s.lastString && s.lastString.date) || r.bought || '';
+  const used = base ? Math.max(0, K.daysBetween(base, t)) : 0;
+  let days;
+  if (every > 0 && base && !retired) {
+    const pct = Math.min(100, Math.round((used / every) * 100));
+    const leftDays = every - used;
+    const state = leftDays < 0 ? 'over' : leftDays <= K.SOON_DAYS ? 'soon' : 'ok';
+    days = {
+      hasTarget: true, pct, pctText: `${pct}%`, state,
+      left: `已用 ${used} / ${every} 天`,
+      right: leftDays < 0 ? `已超过 ${-leftDays} 天 · 提醒已开` : leftDays === 0 ? '今天到期 · 提醒已开' : `还有 ${leftDays} 天 · 提醒已开`,
+    };
+  } else {
+    days = {
+      hasTarget: false, pct: 0, pctText: '', state: '',
+      left: base ? `${s.lastString ? '已穿线' : '已使用'} ${used} 天` : '暂无穿线日期',
+      right: retired ? '已退役' : (every > 0 ? '待记录穿线' : '未设天数提醒'),
+    };
+  }
+  return { hours, days, defMode: !hasHours && days.hasTarget ? 'days' : 'hours' };
+}
+
 function cardOf(r, logs, t) {
   const s = K.summary(r, logs, t);
-  return Object.assign({
-    id: r.id, no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), retired: r.status === 'retired',
+  const alerts = s.reminders.filter((x) => x.state === 'over' || x.state === 'soon').slice(0, 3).map((x) => ({ k: x.item, t: `${x.label} · ${x.state === 'over' ? '已到期' : '快到了'}`, cls: x.state === 'over' ? 'bad' : 'warn' }));
+  const subParts = [];
+  if (Array.isArray(r.tags) && r.tags.length) subParts.push(r.tags.slice(0, 3).join(' · '));
+  else if (r.bought) subParts.push(`购于 ${r.bought}`);
+  const prog = progOf(r, s, t);
+  return {
+    id: r.id, no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs),
+    title: K.racketTitle(r), name: K.racketName(r), tabLabel: tabLabelOf(r),
+    sub: subParts.join(' · '),
+    retired: r.status === 'retired',
     status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), // 「在用」是默认状态不标，只标备用 / 已退役（2026-12-03）
     stringCount: s.stringCount, maintCount: s.maintCount,
-    // 右边一栏：这条线（从最近一次穿线算起）打了多少小时；没穿过线算全部打球时长。设了按时长提醒、没退役的才画进度条
+    // 这条线（从最近一次穿线算起）打了多少小时；没穿过线算全部打球时长。设了按时长提醒、没退役的才画进度条
     pl: { label: s.lastString ? '这条线' : '已打', hours: s.play.hours, pct: s.play.target && r.status !== 'retired' ? s.play.pct : -1, state: s.play.state },
-    alerts: s.reminders.filter((x) => x.state === 'over' || x.state === 'soon').slice(0, 3).map((x) => ({ k: x.item, t: `${x.label} · ${x.state === 'over' ? '已到期' : '快到了'}`, cls: x.state === 'over' ? 'bad' : 'warn' })),
-  }); // 球拍卡不写「上次穿线 / 维护 / 打球」那一行（2026-12-08 用户嫌多余；最近一次在球拍详情里看）
+    curStr: s.lastString ? { has: true, text: s.lastString.text, tension: s.lastString.tension, date: s.lastString.date, ago: s.lastString.ago } : { has: false },
+    prog,
+    hasDue: alerts.length > 0,
+    alerts,
+  };
 }
 
 function statsView(rackets, logs, t) {
@@ -44,7 +95,7 @@ function statsView(rackets, logs, t) {
 }
 
 Page({
-  data: { loading: true, error: '', cards: [], o: null, st: null, scrolling: false, paused: false },
+  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, emptyLook: null, progMode: 'hours', curProg: null, o: null, st: null, scrolling: false, paused: false },
 
   onLoad() {
     wx.hideShareMenu(); // 私人数据不能分享
@@ -53,6 +104,7 @@ Page({
     if (c) this.show(c);
   },
   onShow() {
+    require('../../utils/tabbar').sync(this, 3);
     require('../../utils/alerts').applyBadges(true); // 从非 tab 页回来时补设角标（在非 tab 页设会失败）
     if (this.data.paused) this.setData({ paused: false });
     this.load();
@@ -102,7 +154,43 @@ Page({
     // 顶部卡片不做动画（2026-11-25 用户觉得动画太多）：数字直接显示，不滚
     const cards = list.map((r) => cardOf(r, logs, t));
     const o = K.overview(rackets, logs, t);
-    setChanged(this, { loading: false, error: '', cards, o, st: statsView(rackets, logs, t) });
+    let curIdx = this.curId ? cards.findIndex((c) => c.id === this.curId) : 0;
+    if (curIdx < 0) curIdx = 0;
+    const cur = cards[curIdx] || null;
+    this.curId = cur ? cur.id : '';
+    const progMode = cur ? (this.modePicked ? this.data.progMode : cur.prog.defMode) : 'hours';
+    const curProg = cur ? cur.prog[progMode] : null;
+    setChanged(this, { loading: false, error: '', cards, curIdx, cur, progMode, curProg, o, st: statsView(rackets, logs, t) });
+  },
+  selectAt(idx) {
+    const cards = this.data.cards;
+    if (!cards.length) return;
+    const curIdx = ((idx % cards.length) + cards.length) % cards.length;
+    const cur = cards[curIdx];
+    this.curId = cur.id;
+    const progMode = this.modePicked ? this.data.progMode : cur.prog.defMode;
+    setChanged(this, { curIdx, cur, progMode, curProg: cur.prog[progMode] });
+  },
+  pickRacket(e) { this.selectAt(Number(e.currentTarget.dataset.i) || 0); },
+  prevRacket() { this.selectAt(this.data.curIdx - 1); },
+  nextRacket() { this.selectAt(this.data.curIdx + 1); },
+  stStart(e) {
+    const t = e.touches && e.touches[0];
+    this.swipe = t ? { x: t.clientX, y: t.clientY } : null;
+  },
+  stEnd(e) {
+    const s = this.swipe; this.swipe = null;
+    const t = e.changedTouches && e.changedTouches[0];
+    if (!s || !t || this.data.cards.length < 2) return;
+    const dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) this.selectAt(this.data.curIdx + (dx < 0 ? 1 : -1));
+  },
+  setProgMode(e) {
+    const mode = e.currentTarget.dataset.m;
+    const cur = this.data.cur;
+    if (!cur || (mode !== 'hours' && mode !== 'days') || mode === this.data.progMode) return;
+    this.modePicked = true;
+    this.setData({ progMode: mode, curProg: cur.prog[mode] });
   },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },
   // 点击添加球拍（空态按钮与右下角悬浮 LULU 挂件共用）：直接跳转，不打断颠球循环
@@ -111,7 +199,10 @@ Page({
     if (this.data.scrolling) this.setData({ scrolling: false });
     wx.navigateTo({ url: '/pkg-tools/racket-edit/racket-edit' });
   },
-  open(e) { wx.navigateTo({ url: '/pkg-tools/racket-view/racket-view?id=' + encodeURIComponent(e.currentTarget.dataset.id) }); },
+  open(e) {
+    const id = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || (this.data.cur && this.data.cur.id);
+    if (id) wx.navigateTo({ url: '/pkg-tools/racket-view/racket-view?id=' + encodeURIComponent(id) });
+  },
   openLab() { wx.navigateTo({ url: '/pkg-tools/racket-lab/racket-lab' }); },
   openTune() { wx.navigateTo({ url: '/pkg-tools/racket-tune/racket-tune' }); },
 });

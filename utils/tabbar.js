@@ -24,4 +24,12 @@ function watch(fn) {
   return () => { const i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); };
 }
 
-module.exports = { dot, hide, state, watch };
+// 页面 onShow 时显式同步本页自定义标签栏的选中项与状态（微信不保证触发 custom-tab-bar 的 pageLifetimes.show，
+// 新 tab 首次 attached 时 getCurrentPages() 也可能还是上一页）
+function sync(page, idx) {
+  if (!page || typeof page.getTabBar !== 'function') return;
+  const bar = page.getTabBar();
+  if (bar && typeof bar.sync === 'function') bar.sync(idx);
+}
+
+module.exports = { dot, hide, state, watch, sync };

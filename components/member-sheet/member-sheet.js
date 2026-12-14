@@ -8,25 +8,36 @@
 Component({
   options: { addGlobalClass: true }, // 用 app.wxss 的 .btn-line / .btn-primary / .avatar
   properties: {
-    title: { type: String, value: '选择球员', observer: 'filter' },
+    title: { type: String, value: '选择球员' },
     sub: { type: String, value: '点名字选中' },
     multi: { type: Boolean, value: false },
-    list: { type: Array, value: [], observer: 'filter' },
+    list: { type: Array, value: [] },
     empty: { type: String, value: '没有可选的球友' },
     extra: { type: String, value: '' },
   },
+  // 复合监听：title 与 list 同帧切换场景只算一次，并合并 q 与 shown 为单次 setData
+  observers: {
+    'title, list': function () { if (this._ready) this.filter(); },
+  },
   data: { q: '', shown: [] },
-  lifetimes: { attached() { this.filter(); } },
+  lifetimes: {
+    attached() { this._ready = true; this.filter(); },
+    detached() { this._ready = false; },
+  },
   methods: {
-    filter() {
+    filter(nextQ) {
       const list = this.data.list || [];
       const scene = this.data.title + '|' + list.map((x) => x.uid).join(',');
-      if (this.scene !== undefined && scene !== this.scene && this.data.q) this.setData({ q: '' });
+      let qVal = nextQ !== undefined ? nextQ : this.data.q;
+      const patch = {};
+      if (nextQ !== undefined) patch.q = qVal;
+      else if (this.scene !== undefined && scene !== this.scene && qVal) { qVal = ''; patch.q = ''; }
       this.scene = scene;
-      const q = this.data.q.trim().toLowerCase();
-      this.setData({ shown: q ? list.filter((x) => x.name.toLowerCase().indexOf(q) >= 0) : list });
+      const q = String(qVal || '').trim().toLowerCase();
+      patch.shown = q ? list.filter((x) => x.name.toLowerCase().indexOf(q) >= 0) : list;
+      this.setData(patch);
     },
-    onQ(e) { this.setData({ q: e.detail.value }); this.filter(); },
+    onQ(e) { this.filter(e.detail.value); },
     tap(e) { this.triggerEvent('pick', { uid: e.currentTarget.dataset.uid }); },
     confirm() { this.triggerEvent('confirm'); },
     more() { this.triggerEvent('extra'); },

@@ -7,7 +7,7 @@
   <!-- 顶部概要：选项一改就跟着变，边填边确认建的是什么活动；整页唯一的重点色块 -->
   <view class="hero">
     <view class="hero-main">
-      <view class="hero-k">{{editingSettings ? title : fromSignup ? '按报名名单生成对阵' : '新活动'}}</view>
+      <view class="hero-k">{{editingSettings || editingMatchups ? title : fromSignup ? '按报名名单生成对阵' : '新活动'}}</view>
       <view class="hero-t">{{heroTop}}</view>
       <view class="hero-s">{{heroSub}}</view>
     </view>
@@ -83,19 +83,19 @@
     </view>
     <view wx:if="{{mode === 'bracket'}}" class="field">
       <text class="label">签位数</text>
-      <view class="pills {{fromSignup ? 'locked' : ''}}">
+      <view class="pills {{fromSignup && !editingMatchups ? 'locked' : ''}}">
         <view wx:for="{{sizes}}" wx:key="*this" class="pill {{size === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setSize">{{item}} 签</view>
       </view>
     </view>
     <view wx:elif="{{mode !== 'rotation'}}" class="field">
       <text class="label">分几组</text>
-      <view class="pills {{fromSignup ? 'locked' : ''}}">
+      <view class="pills {{fromSignup && !editingMatchups ? 'locked' : ''}}">
         <view wx:for="{{groupOpts}}" wx:key="*this" class="pill {{groupCount === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setGroups">{{item === 1 ? '全员单循环' : item + ' 组'}}</view>
       </view>
     </view>
     <view wx:if="{{mode === 'groups_ko'}}" class="field">
       <text class="label">每组进入下一轮</text>
-      <view class="seg {{fromSignup ? 'locked' : ''}}">
+      <view class="seg {{fromSignup && !editingMatchups ? 'locked' : ''}}">
         <view class="seg-item {{advance === 1 ? 'on' : ''}} {{groupCount === 1 ? 'off' : ''}}" data-v="1" bindtap="setAdvance">第 1 名</view>
         <view class="seg-item {{advance === 2 ? 'on' : ''}}" data-v="2" bindtap="setAdvance">前 2 名</view>
       </view>
@@ -103,7 +103,7 @@
     </view>
     <view wx:if="{{mode === 'groups_ko' && canFill}}" class="field">
       <text class="label">单淘汰空位</text>
-      <view class="seg {{fromSignup ? 'locked' : ''}}">
+      <view class="seg {{fromSignup && !editingMatchups ? 'locked' : ''}}">
         <view class="seg-item {{fillByes ? '' : 'on'}}" data-v="0" bindtap="setFill">轮空</view>
         <view class="seg-item {{fillByes ? 'on' : ''}}" data-v="1" bindtap="setFill">最佳第 {{advance + 1}} 名补上</view>
       </view>
@@ -291,7 +291,7 @@
       <view class="muted small">{{seedInfo}}</view>
     </view>
 
-    <view wx:if="{{!manualOnly}}" class="btn-primary {{canDraw ? '' : 'disabled'}}" hover-class="tap-on" bindtap="doDraw">{{mode === 'rotation' ? '排三轮对阵' : (preview && !manualOpts.length) ? '重新排' : (mode === 'bracket' ? '随机排对阵' : '随机分组')}}</view>
+    <view wx:if="{{!manualOnly || editingMatchups}}" class="btn-primary {{canDraw ? '' : 'disabled'}}" hover-class="tap-on" bindtap="doDraw">{{mode === 'rotation' ? '排三轮对阵' : (preview && !manualOpts.length) ? '重新排' : (mode === 'bracket' ? '随机排对阵' : '随机分组')}}</view>
     <view wx:if="{{mode !== 'rotation' && (!preview || !manualOpts.length)}}" class="btn-line manual-start {{canDraw ? '' : 'disabled'}}" hover-class="tap-on" data-manual="yes" bindtap="doDraw">{{mode === 'bracket' ? '手动排对阵' : '手动分组'}}</view>
 
     <!-- 抽签结果预览 -->

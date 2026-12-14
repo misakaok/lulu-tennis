@@ -1,8 +1,74 @@
 <view class="page me-page">
-  <!-- 从上到下（2026-12-10 方案 B）：球员卡 → 球风数据 + 两个矮格（插槽，排在克星 · 苦主和生涯成就上面）→ 克星 · 苦主 → 生涯成就 → 管理（管理员）。新人起步卡 12-10 用户要求去掉 -->
+  <!-- 从上到下（2026-12-14 Bento 档案升级版）：球员卡 → 近 30 天上场 & 赛季目标双格 → 我的主力装备橱窗 → 球风数据雷达卡 → LULU 积分 / 成长档案 / 生涯成就三列瓷砖 → 克星 · 苦主 → 管理（管理员）。新人起步卡 12-10 用户要求去掉 -->
   <player-home id="home" uid="{{myId}}" joined="{{joinedAt}}" mine bind:summary="onHomeSummary">
-    <!-- 入口格子（12-10 改版）：球风数据一整行（标题旁是球风标签；左边小雷达，右边五个维度的分数和短条，由 player-home 的 summary 给；
-         没解锁只列维度名，分数和条空着）；下面并排两个矮格 LULU 积分（有积分记录才有）、成长档案，只写名称（12-04 用户要求）。
+    <!-- Bento 双格（纯展示，不跳转）：左卡近 30 天打球频率，右卡赛季目标 / 升档进度 -->
+    <view class="me-bn-row">
+      <view class="me-bn">
+        <view class="me-bn-hd">
+          <view class="me-bn-hl"><view class="me-bn-ic me-bn-ic-cal"></view><text class="me-bn-t">近30天上场</text></view>
+          <text class="me-bn-cnt num">{{recent30.matches}}<text class="me-bn-u"> 场</text></text>
+        </view>
+        <view class="me-dgrid">
+          <view wx:for="{{recent30.dots}}" wx:key="i" class="me-dot {{item.lv === 2 ? 'me-lv2' : (item.lv === 1 ? 'me-lv1' : '')}}"></view>
+        </view>
+        <view class="me-bn-ft">
+          <text class="me-bn-sub">活跃 {{recent30.days}} 天</text>
+        </view>
+      </view>
+
+      <view class="me-bn">
+        <view class="me-bn-hd">
+          <view class="me-bn-hl"><view class="me-bn-ic me-bn-ic-goal"></view><text class="me-bn-t">{{goalCard.title}}</text></view>
+        </view>
+        <view class="me-gl-body">
+          <view class="me-gl-val">
+            <text class="me-gl-big num {{goalCard.none ? 'me-gl-none' : ''}}">{{goalCard.big}}</text>
+            <text wx:if="{{goalCard.unit}}" class="me-gl-unit">{{goalCard.unit}}</text>
+          </view>
+          <view class="me-gbar"><view class="me-gfill" style="width:{{goalCard.pct}}%"></view></view>
+        </view>
+        <view class="me-bn-ft">
+          <text class="me-bn-sub">{{goalCard.sub}}</text>
+          <text wx:if="{{goalCard.pctText}}" class="me-gl-pct num">{{goalCard.pctText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 我的主力装备橱窗：左侧主力拍竖立示意图、右侧当前球线信息（两格纯展示不跳转；点右上角「球拍管理 ›」切球拍 tab） -->
+    <view wx:if="{{equip || equipReady}}" class="me-bx me-eq">
+      <view class="me-eq-hd">
+        <view class="me-bn-hl"><view class="me-bn-ic me-bn-ic-bag"></view><text class="me-eq-t">我的装备</text></view>
+        <text class="me-eq-go" hover-class="tap-on" bindtap="openRacket">球拍管理 ›</text>
+      </view>
+      <view wx:if="{{equip}}" class="me-eq-grid">
+        <view class="me-eq-box">
+          <rk-art class="me-eq-rk" brand="{{equip.brand}}" model="{{equip.model}}" look="{{equip.look}}" upright />
+          <view class="me-eq-in">
+            <text class="me-eq-tag me-eq-lime">{{equip.title}}</text>
+            <view class="me-eq-name">{{equip.name}}</view>
+            <view class="me-eq-sub">{{equip.playSub}}</view>
+          </view>
+        </view>
+        <view class="me-eq-box">
+          <view class="me-eq-coil"></view>
+          <view class="me-eq-in">
+            <text class="me-eq-tag">当前球线</text>
+            <block wx:if="{{equip.str}}">
+              <view class="me-eq-name">{{equip.str.short}}</view>
+              <view class="me-eq-sub">{{equip.str.meta}}</view>
+            </block>
+            <block wx:else>
+              <view class="me-eq-name me-eq-dim">暂无穿线</view>
+              <view class="me-eq-sub">暂未记录</view>
+            </block>
+          </view>
+        </view>
+      </view>
+      <view wx:else class="me-eq-empty" hover-class="tap-on" bindtap="openRacket">还没有添加球拍，去球拍页添加 ›</view>
+    </view>
+
+    <!-- 球风数据一整行（标题旁是球风标签；左边小雷达，右边五个维度的分数和短条，最强维用网球黄绿高亮；
+         没解锁只列维度名，分数和条空着）；下面并排三列等宽 Bento 瓷砖（LULU 积分 / 成长档案 / 生涯成就）。
          「我的」页不放「全部比赛」（12-10 用户要求，比赛在战绩页）；场边工具不放「我的」：在活动详情「时间地点」卡 -->
     <view class="me-bx me-play" hover-class="tap-on" bindtap="openReport">
       <view class="me-play-h">
@@ -15,20 +81,46 @@
         <view class="me-axes">
           <view wx:for="{{home.axes}}" wx:key="k" class="me-ax">
             <text class="me-ax-l">{{item.l}}</text>
-            <view class="me-ax-bar"><view class="me-ax-fill" style="width: {{item.v}}%"></view></view>
+            <view class="me-ax-bar"><view class="me-ax-fill {{index === home.topAxis ? 'me-ax-top' : ''}}" style="width: {{item.v}}%"></view></view>
             <text class="me-ax-n num">{{item.v || ''}}</text>
           </view>
         </view>
       </view>
     </view>
-    <view class="me-duo">
-      <view wx:if="{{cup}}" class="me-bx" hover-class="tap-on" bindtap="openCup">
-        <view class="me-ic me-ic-cup"></view>
-        <view class="me-bt">LULU 积分</view>
+    <!-- 三列等宽 Bento 功能瓷砖（2026-12-14 方案 A）：LULU 积分 · 成长档案 · 生涯成就（点开底部 21 徽章弹层） -->
+    <view class="me-trio">
+      <view class="me-tri" hover-class="tap-on" bindtap="openCup">
+        <view class="me-tri-top">
+          <view class="me-ic me-ic-cup me-tri-ic"></view>
+          <text class="me-tri-go">›</text>
+        </view>
+        <view class="me-tri-b">
+          <view class="me-tri-t">LULU 积分</view>
+          <view class="me-tri-sub"><text wx:if="{{cupSub.num}}" class="me-tri-n">{{cupSub.num}}</text>{{cupSub.text}}</view>
+        </view>
       </view>
-      <view class="me-bx" hover-class="tap-on" bindtap="openGrowth">
-        <view class="me-ic me-ic-growth"></view>
-        <view class="me-bt">成长档案</view>
+
+      <view class="me-tri" hover-class="tap-on" bindtap="openGrowth">
+        <view class="me-tri-top">
+          <view class="me-ic me-ic-growth me-tri-ic"></view>
+          <text class="me-tri-go">›</text>
+        </view>
+        <view class="me-tri-b">
+          <view class="me-tri-t">成长档案</view>
+          <view class="me-tri-sub"><text wx:if="{{growthSub.num}}" class="me-tri-n">{{growthSub.num}}</text>{{growthSub.text}}</view>
+        </view>
+      </view>
+
+      <view class="me-tri" hover-class="tap-on" bindtap="openBadges">
+        <view class="me-tri-top">
+          <view class="me-ic me-ic-career me-tri-ic"></view>
+          <text class="me-tri-go">›</text>
+        </view>
+        <view class="me-tri-b">
+          <view class="me-tri-t">生涯成就</view>
+          <view class="me-tri-sub"><text class="me-tri-n">{{career.got}}</text><block wx:if="{{career.titles}}">/{{career.total}} · {{career.titles}}冠</block><block wx:else> / {{career.total}} 徽章</block></view>
+          <view wx:if="{{career.got}}" class="me-tri-bar"><view class="me-tri-fill {{career.pct === 100 ? 'me-tri-full' : ''}}" style="width:{{career.pct}}%"></view></view>
+        </view>
       </view>
     </view>
   </player-home>

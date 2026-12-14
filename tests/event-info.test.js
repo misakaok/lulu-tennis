@@ -962,6 +962,65 @@ test('调整活动对阵：保留现有签位和双打搭档，手动交换后�
   assert.deepStrictEqual(plain(saved.data.lines), [{ bye: true }, { name: 'Ann / Ben' }, { name: 'Cat / Dan' }, { bye: true }]);
 });
 
+test('已生成对阵重新分组（2026-12-14 方案 A）：4 组×3 人改成 3 组×4 人，支持随机分组后手动微调，锁定项点不乱改种子', async () => {
+  const names = Array.from({ length: 12 }, (_, i) => `球友${i + 1}`);
+  const draw = {
+    _id: 'd12', status: 'drawn', mode: 'groups_ko', type: 'single', groupCount: 4, advance: 2, drawVersion: 2, rosterVersion: 5,
+    title: '第3站 混单 周赛', entrants: names, seeds: ['球友1', '球友2', '球友3', '球友4'],
+    groups: [0, 1, 2, 3].map((g) => ({ name: String.fromCharCode(65 + g) + ' 组', members: names.slice(g * 3, g * 3 + 3).map((name) => ({ name })) })),
+  };
+  let saved;
+  const { p } = seedPage({
+    '../../utils/db': {
+      getDraw: async () => draw, fetchPlayersFull: async () => [], fetchSignups: async () => [], fetchMatches: async () => [],
+      generateDraw: async (id, data, manual) => { saved = { id, data, manual }; },
+    },
+  });
+  p.drawId = 'd12';
+  p.setData({ fromSignup: true, manualOnly: true });
+  await p.loadSignups();
+  assert.strictEqual(p.data.editingMatchups, true);
+  assert.strictEqual(p.data.preview.groups.length, 4, '刚进来先显示原 4 组手动预览');
+
+  // 点锁定的活动形式 / 单双打不会生效，也不会清空已选种子
+  p.setMode(tap({ v: 'rotation' }));
+  p.setType(tap({ v: 'double' }));
+  assert.strictEqual(p.data.mode, 'groups_ko');
+  assert.strictEqual(p.data.type, 'single');
+  assert.strictEqual(p.seeds.length, 4, '点锁定选项不能清空种子');
+
+  // 改成 3 组并打开单淘汰空位补人：清空旧 4 组预览、出现空位开关、支持随机分组
+  p.setGroups(tap({ v: 3 }));
+  assert.strictEqual(p.data.groupCount, 3);
+  assert.strictEqual(p.data.preview, null, '改组数后清空旧 4 组预览');
+  assert.strictEqual(p.data.canFill, true, '3 组×4 人进入 8 签有 2 个空位可补');
+  p.setFill(tap({ v: '1' }));
+  assert.strictEqual(p.data.fillByes, true);
+  p.doDraw(); // 随机分组
+  assert.strictEqual(p.data.manualOpts.length, 0);
+  assert.strictEqual(p.data.preview.groups.length, 3);
+  assert.deepStrictEqual(p.data.preview.groups.map((g) => g.members.length), [4, 4, 4]);
+  const seedGroups = ['球友1', '球友2', '球友3'].map((s) => p.data.preview.groups.findIndex((g) => g.members.some((m) => m.name === s)));
+  assert.deepStrictEqual(seedGroups, [0, 1, 2], '1/2/3 号种子分散到 A/B/C 三组');
+
+  // 随机分组后切手动分组：直接沿用刚刚随机出来的 3 组，方便微调
+  const beforeManual = plain(p.data.preview.groups);
+  p.doDraw(tap({ manual: 'yes' }));
+  assert.deepStrictEqual(plain(p.data.preview.groups), beforeManual, '切手动分组沿用刚才随机出的 3 组');
+  assert.strictEqual(p.data.manualOpts.length, 12);
+  p.doDraw(); // 再切回随机分组保存，仍走 manual=true（非发起人管理员可用）
+  await p.save();
+  assert.deepStrictEqual([saved.id, saved.data.groupCount, saved.data.fillByes, saved.data.drawVersion, saved.manual], ['d12', 3, true, 2, true]);
+  assert.strictEqual(saved.data.groups.length, 3);
+
+  // 活动详情按钮文案与模板放行检查
+  const nw = fs.readFileSync(path.resolve(__dirname, '..', 'pkg-manage/draw-new/draw-new.wxml'), 'utf8');
+  assert.ok(/fromSignup && !editingMatchups \? 'locked'/.test(nw));
+  assert.ok(/wx:if="\{\{!manualOnly \|\| editingMatchups\}\}"/.test(nw));
+  const dv = fs.readFileSync(path.resolve(__dirname, '..', 'pages/draw-view/draw-view.js'), 'utf8');
+  assert.ok(/editMatchupsText: E\.hasGroups\(d\) \? '重新分组 \/ 调整对阵' : '调整对阵'/.test(dv));
+});
+
 test('活动详情分享封面（2026-12-06 安卓往上滑卡一下）：进页面不画，点分享时才放上画布现画；同一份内容只画一次，人数变了重画', async () => {
   let drawn = 0, queried = 0;
   const wx = {

@@ -8,15 +8,24 @@ Component({
   options: { virtualHost: true, styleIsolation: 'apply-shared' },
   externalClasses: ['class'],
   properties: {
-    brand: { type: String, value: '', observer: 'paint' },
-    model: { type: String, value: '', observer: 'paint' },
-    look: { type: Object, value: null, observer: 'paint' },
+    brand: { type: String, value: '' },
+    model: { type: String, value: '' },
+    look: { type: Object, value: null },
+    upright: { type: Boolean, value: false },
   },
-  data: { uri: S.uriOf(A.artOf('', '')) },
-  lifetimes: { attached() { this.paint(); } },
+  // 复合监听：切拍时 brand / model / look / upright 同时变只生成一次 SVG、只调一次 setData
+  observers: {
+    'brand, model, look, upright': function () { if (this._ready) this.paint(); },
+  },
+  data: { uri: '' },
+  lifetimes: {
+    attached() { this._ready = true; this.paint(); },
+    detached() { this._ready = false; },
+  },
   methods: {
     paint() {
-      const uri = S.uriOf(A.artFor(this.data.brand, this.data.model, this.data.look));
+      const c = A.artFor(this.data.brand, this.data.model, this.data.look);
+      const uri = S.uriOf(this.data.upright ? Object.assign({}, c, { u: 1 }) : c);
       if (uri !== this.data.uri) this.setData({ uri });
     },
   },

@@ -146,6 +146,7 @@ Page({
     if (M.knownActive() && M.isAdminLocal()) this.setData({ canPublish: true });
   },
   onShow() {
+    require('../../utils/tabbar').sync(this, 0);
     if (this.guest) { this.guestCheck(); return; }
     if (this.timeline) return;
     this.heroStart();

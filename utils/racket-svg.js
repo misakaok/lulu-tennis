@@ -35,7 +35,6 @@ function geom(z, w) {
   return {
     outer, inner, hole, bed: { yT, yB, hw },
     bumper: `M${P(32.2, 12.9)}C${P(36.6, 7.4)} ${P(43, 4.1)} ${P(50, 4.1)}C${P(57, 4.1)} ${P(63.4, 7.4)} ${P(67.8, 12.9)}`, // 拍头顶上的护框条
-    shine: `M${P(29.4, 16.5)}C${P(28.6, 19.8)} ${P(28.3, 23.2)} ${P(28.4, 27)}`, // 拍框左侧的高光
   };
 }
 
@@ -105,9 +104,9 @@ function svgOf(c) {
     `<clipPath id="b"><path d="${g.inner}"/></clipPath>` +
     `<clipPath id="w"><path d="${GRIP}"/></clipPath>` +
     '</defs>' +
-    '<g transform="translate(53 50.5) rotate(-20) scale(0.95) translate(-50 -52)">' + // 整支拍（拍头顶 3 到柄尾 101）居中、斜放，占的范围和原来一样
+    (c.u ? '<g transform="translate(50 50) scale(0.98) translate(-50 -52)">' : '<g transform="translate(53 50.5) rotate(-20) scale(0.95) translate(-50 -52)">') + // 默认斜放，展台传 u: 1 竖直居中
     // 落在底上的淡影
-    `<g transform="translate(1.4 1.8)" fill="#28285A" fill-opacity="0.09"><path d="${g.outer}${g.hole}" fill-rule="evenodd"/><path d="${GRIP}"/></g>` +
+    `<g transform="translate(1.4 1.8)" fill="${c.u ? '#2E2E4A' : '#28285A'}" fill-opacity="${c.u ? '0.18' : '0.09'}"><path d="${g.outer}${g.hole}" fill-rule="evenodd"/><path d="${GRIP}"/></g>` +
     // 手柄（浅色手胶的斜纹用暗线）、拍杆、拍喉、拍框
     `<path d="${GRIP}" fill="${c.g}" ${paleGrip ? EDGE_PALE : edge}/>` +
     `<path d="${wraps()}" clip-path="url(#w)" fill="none" stroke="${paleGrip ? '#000' : '#fff'}" stroke-opacity="${paleGrip ? 0.08 : 0.15}" stroke-width="0.9"/>` +
@@ -124,7 +123,6 @@ function svgOf(c) {
     `<path d="${g.inner}" fill="#F7F7FB"/>` +
     stringPath(st.c, c.sc || c.sm) + stringPath(st.m, c.sm) +
     `<path d="${g.bumper}" fill="none" stroke="#14141E" stroke-opacity="0.32" stroke-width="1.3" stroke-linecap="round"/>` +
-    (c.m ? '' : `<path d="${g.shine}" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="0.8" stroke-linecap="round"/>`) + // 哑光的不画高光
     '</g></svg>';
 }
 
@@ -142,7 +140,7 @@ function b64(s) {
 const cache = {};
 /** 配色、形状、拍线颜色 → data URI（同一套只生成一次） */
 function uriOf(c) {
-  const key = [c.f, c.a, c.g, c.p, c.m, c.s, c.z, c.w, c.sm || '', c.sc || '', c.gu || ''].join('|');
+  const key = [c.f, c.a, c.g, c.p, c.m, c.s, c.z, c.w, c.sm || '', c.sc || '', c.gu || '', c.u ? 1 : 0].join('|');
   if (!cache[key]) cache[key] = 'data:image/svg+xml;base64,' + b64(svgOf(c));
   return cache[key];
 }

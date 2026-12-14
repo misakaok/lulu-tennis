@@ -4,6 +4,7 @@
   "enableShareAppMessage": false,
   "enableShareTimeline": false,
   "usingComponents": {
-    "player-home": "/components/player-home/player-home"
+    "player-home": "/components/player-home/player-home",
+    "rk-art": "/components/rk-art/rk-art"
   }
 }

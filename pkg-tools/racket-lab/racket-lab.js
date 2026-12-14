@@ -88,7 +88,6 @@ Page({
           head: sp.head,
           pattern: sp.pattern,
           ref: sp.ref || '', generic: sp.generic,
-          stringInfo: s.lastString ? `${s.lastString.tension}` : '',
         };
       });
 
@@ -129,7 +128,7 @@ Page({
       [side]: {
         name: p.label, brand: p.brand, model: p.model,
         weight: String(p.weight), balance: String(p.balance), sw: '',
-        head: p.head, pattern: p.pattern, top: 0, side: 0, handle: 0, stringInfo: '',
+        head: p.head, pattern: p.pattern, top: 0, side: 0, handle: 0,
       },
     }, () => this.recalcCompare());
   },

@@ -8,68 +8,117 @@
   </view>
 
   <block wx:else>
-    <!-- 顶部概览紫卡静止不动（2026-11-25 用户觉得动画太多）：不滑入、数字不滚；去掉旧版右侧通用球拍图（和列表球拍及底部颠球按钮重复），改用极淡斜向球线暗纹 -->
-    <view class="hero">
-      <view class="hero-main">
-        <view class="hero-row">
-          <view class="hc"><view class="hc-n num">{{o.inUse}}</view><view class="hc-l">在用球拍</view></view>
-          <view class="hc"><view class="hc-n num">{{o.stringCount}}</view><view class="hc-l">累计穿线</view></view>
-          <view class="hc"><view class="hc-n num">{{o.maintCount}}</view><view class="hc-l">累计维护</view></view>
+    <!-- 多支球拍时顶部快切胶囊条（2026-12-14 方案 B）：一眼看全并直点切拍，有到期提醒的拍右上带琥珀小点 -->
+    <scroll-view wx:if="{{cards.length > 1}}" scroll-x enhanced show-scrollbar="{{false}}" class="rk-tabs-scroll">
+      <view class="rk-tabs">
+        <view wx:for="{{cards}}" wx:key="id" class="rk-tab {{index === curIdx ? 'on' : ''}} {{item.retired ? 'off' : ''}}" data-i="{{index}}" bindtap="pickRacket">
+          <text class="rk-tab-n num">{{item.no}}</text><text>{{item.tabLabel}}</text>
+          <view wx:if="{{item.hasDue}}" class="rk-tab-dot"></view>
         </view>
-        <!-- 底下那行只在有穿线 / 维护到期时显示；不写最近一次穿线是几天前（2026-12-10 用户说不需要，在球拍详情头卡里看） -->
-        <view wx:if="{{o.due}}" class="hero-foot"><text class="hero-due">{{o.due}} 项到期或快到了</text></view>
+      </view>
+    </scroll-view>
+
+    <!-- 淡紫球拍展台（方案 B）：居中竖立 <rk-art> 矢量球拍 + 左右切拍 / 滑动切拍 + 底部型号与黄绿「查看详情」 -->
+    <view wx:if="{{cur}}" class="hero {{cur.retired ? 'off' : ''}}" bindtouchstart="stStart" bindtouchend="stEnd">
+      <view class="hero-main">
+        <view class="st-top">
+          <view class="st-pill">
+            <view wx:if="{{!cur.status}}" class="st-dot"></view>
+            <text>{{cur.title}}</text>
+            <text wx:if="{{cur.status}}" class="st-st">· {{cur.status}}</text>
+          </view>
+          <text class="st-cnt">穿线 {{cur.stringCount}} 次 · 维护 {{cur.maintCount}} 次</text>
+        </view>
+        <view class="st-stage">
+          <view wx:if="{{cards.length > 1}}" class="st-arr l" hover-class="tap-on" catchtap="prevRacket">‹</view>
+          <view class="st-glow"></view>
+          <view class="st-art-wrap" data-id="{{cur.id}}" bindtap="open">
+            <rk-art class="st-art" brand="{{cur.brand}}" model="{{cur.model}}" look="{{cur.look}}" upright />
+          </view>
+          <view wx:if="{{cards.length > 1}}" class="st-arr r" hover-class="tap-on" catchtap="nextRacket">›</view>
+        </view>
+        <view class="st-foot">
+          <view class="st-fl">
+            <view class="st-name">{{cur.name}}</view>
+            <view wx:if="{{cur.sub}}" class="st-sub">{{cur.sub}}</view>
+          </view>
+          <view class="st-cta" hover-class="tap-on" data-id="{{cur.id}}" bindtap="open">查看详情</view>
+        </view>
       </view>
     </view>
 
-    <!-- 还没有球拍：和有球拍时同一个样子（列表标题「0 支」、装备统计照常显示），列表位置放一张薄卡，点了添加（2026-12-05 用户要求） -->
-    <view class="sec-hd"><text class="sec-t">球拍列表</text><text class="sec-c">{{cards.length}} 支</text></view>
-    <view wx:if="{{!cards.length}}" class="card rk-none" hover-class="tap-on" bindtap="add">还没有球拍，点击添加</view>
-      <view wx:for="{{cards}}" wx:key="id" class="card rk {{item.retired ? 'off' : ''}}" data-id="{{item.id}}" bindtap="open">
-        <view class="rk-main">
-          <rk-art class="rk-ph" brand="{{item.brand}}" model="{{item.model}}" look="{{item.look}}" />
-          <view class="rk-body">
-            <view class="rk-top">
-              <text class="rk-no">{{item.title}}</text>
-              <text class="rk-name">{{item.name}}</text>
-              <text wx:if="{{item.status}}" class="ui-tag">{{item.status}}</text>
-            </view>
-            <!-- 名字一行占满宽度；下面左边是次数，右边一栏是这条线打了多久 -->
-            <view class="rk-row">
-              <view class="rk-left">
-                <view class="rk-mid">
-                  <text class="rk-n num">{{item.stringCount}}</text><text class="rk-u">次穿线</text>
-                  <text class="rk-n num">{{item.maintCount}}</text><text class="rk-u">次维护</text>
-                </view>
-              </view>
-              <view class="rk-pl">
-                <view class="rk-pl-l">{{item.pl.label}}</view>
-                <view class="rk-pl-n"><text class="rk-n num">{{item.pl.hours}}</text><text class="rk-pl-u">h</text></view>
-                <view wx:if="{{item.pl.pct >= 0}}" class="rk-pl-bar"><view class="rk-pl-fill {{item.pl.state}}" style="width:{{item.pl.pct}}%"></view></view>
-              </view>
-            </view>
+    <!-- 还没有球拍：同款淡紫展台引导添加 -->
+    <view wx:else class="hero hero-empty" hover-class="tap-on" bindtap="add">
+      <view class="hero-main">
+        <view class="st-stage st-stage-empty">
+          <view class="st-glow"></view>
+          <rk-art class="st-art" brand="" model="" look="{{emptyLook}}" upright />
+        </view>
+        <view class="st-empty-t">还没有球拍</view>
+        <view class="st-empty-btn">＋ 添加第一支球拍</view>
+      </view>
+    </view>
+
+    <!-- 高对比白卡：当前穿线与使用进度（支持时长 / 天数切换） -->
+    <view wx:if="{{cur}}" class="card str-card">
+      <view class="str-top">
+        <text class="str-t">{{cur.curStr.has ? '当前穿线 · 使用进度' : '使用进度'}}</text>
+        <view class="str-tr">
+          <view class="pg-tog">
+            <text class="pg-ti {{progMode === 'hours' ? 'on' : ''}}" data-m="hours" bindtap="setProgMode">时长</text>
+            <text class="pg-ti {{progMode === 'days' ? 'on' : ''}}" data-m="days" bindtap="setProgMode">天数</text>
           </view>
-        </view>
-        <view wx:if="{{item.alerts.length}}" class="rk-alerts"><text wx:for="{{item.alerts}}" wx:key="k" wx:for-item="a" class="ui-tag {{a.cls}} rk-a">{{a.t}}</text></view>
-      </view>
-      <!-- 装备年度花费与换线 / 断线统计（纯私人数据，从穿线 / 维护 / 使用时长自动汇总） -->
-      <view wx:if="{{st}}" class="card eq-card">
-        <view class="eq-hd">
-          <text class="eq-t">{{st.year}} 装备统计</text>
-          <text wx:if="{{st.badge}}" class="eq-badge">{{st.badge}}</text>
-        </view>
-        <view class="eq-grid">
-          <view class="eq-c"><view class="eq-n num">{{st.costText}}</view><view class="eq-l">今年花费</view></view>
-          <view class="eq-c eq-bl"><view class="eq-n num {{st.avgText === '—' ? 'none' : ''}}">{{st.avgText}}</view><view class="eq-l">平均换线</view></view>
-          <view class="eq-c eq-bl"><view class="eq-n num">{{st.hoursText}}</view><view class="eq-l">今年时长</view></view>
-        </view>
-        <view wx:if="{{st.chips.length}}" class="eq-chips">
-          <text wx:for="{{st.chips}}" wx:key="*this" class="eq-chip">{{item}}</text>
-        </view>
-        <view class="eq-tools">
-          <view class="btn-line eq-tool" hover-class="tap-on" bindtap="openLab">装备实验室 ›</view>
-          <view class="btn-line eq-tool" hover-class="tap-on" bindtap="openTune">铅片配重 ›</view>
+          <text wx:if="{{curProg && curProg.pctText}}" class="pg-pct num">{{curProg.pctText}}</text>
         </view>
       </view>
+      <view wx:if="{{curProg && curProg.hasTarget}}" class="pg-bar">
+        <view class="pg-fill {{curProg.state}}" style="width:{{curProg.pct}}%"></view>
+      </view>
+      <view wx:if="{{curProg}}" class="pg-sub">
+        <text>{{curProg.left}}</text>
+        <text class="pg-sub-r {{curProg.state}}">{{curProg.right}}</text>
+      </view>
+
+      <view class="str-body" data-id="{{cur.id}}" bindtap="open">
+        <view class="str-coil"></view>
+        <view class="str-info">
+          <block wx:if="{{cur.curStr.has}}">
+            <view class="str-hd"><text class="str-nm">{{cur.curStr.text}}</text><text class="str-tn num">{{cur.curStr.tension}}</text></view>
+            <view class="str-meta">穿线于 {{cur.curStr.date}} · {{cur.curStr.ago}}</view>
+          </block>
+          <block wx:else>
+            <view class="str-nm none">还没有穿线记录</view>
+            <view class="str-meta">点击进入详情记录穿线与提醒</view>
+          </block>
+        </view>
+        <text wx:if="{{cur.status}}" class="ui-tag">{{cur.status}}</text>
+        <text wx:else class="str-go">›</text>
+      </view>
+
+      <view wx:if="{{cur.alerts.length}}" class="rk-alerts">
+        <text wx:for="{{cur.alerts}}" wx:key="k" wx:for-item="a" class="ui-tag {{a.cls}} rk-a">{{a.t}}</text>
+      </view>
+    </view>
+
+    <!-- 装备年度花费与换线 / 断线统计（纯私人数据，从穿线 / 维护 / 使用时长自动汇总） -->
+    <view wx:if="{{st}}" class="card eq-card">
+      <view class="eq-hd">
+        <text class="eq-t">{{st.year}} 装备统计</text>
+        <text wx:if="{{st.badge}}" class="eq-badge">{{st.badge}}</text>
+      </view>
+      <view class="eq-grid">
+        <view class="eq-c"><view class="eq-n num">{{st.costText}}</view><view class="eq-l">今年花费</view></view>
+        <view class="eq-c eq-bl"><view class="eq-n num {{st.avgText === '—' ? 'none' : ''}}">{{st.avgText}}</view><view class="eq-l">平均换线</view></view>
+        <view class="eq-c eq-bl"><view class="eq-n num">{{st.hoursText}}</view><view class="eq-l">今年时长</view></view>
+      </view>
+      <view wx:if="{{st.chips.length}}" class="eq-chips">
+        <text wx:for="{{st.chips}}" wx:key="*this" class="eq-chip">{{item}}</text>
+      </view>
+      <view class="eq-tools">
+        <view class="btn-line eq-tool" hover-class="tap-on" bindtap="openLab">装备实验室 ›</view>
+        <view class="btn-line eq-tool" hover-class="tap-on" bindtap="openTune">铅片配重 ›</view>
+      </view>
+    </view>
   </block>
 </view>
 <!-- 右下角悬浮 LULU 颠球挂件：静止时在右下角持续轻轻颠球，上下滑动时自动半隐贴边，停滑后滑回；点击直接进入添加球拍页，不打断颠球循环。

@@ -191,8 +191,8 @@
     </view>
   </view>
 
-  <!-- 生涯成就：由正式战绩自动计算 -->
-  <view wx:if="{{view.career.has}}" class="card cr">
+  <!-- 生涯成就（球友主页直接展开，由正式战绩自动计算） -->
+  <view wx:if="{{!mine && view.career.has}}" class="card cr">
     <view class="cr-head">
       <text class="cr-title">生涯成就</text>
       <view class="cr-cnt"><text class="l">徽章</text><text class="b">{{view.career.got}}</text><text class="t">/ {{view.career.total}}</text></view>
@@ -219,7 +219,7 @@
       <view wx:if="{{!view.career.got && !allBadges}}" class="bd-none">还没有达成的徽章</view>
     </view>
 
-    <!-- 只列冠军；「我的」页不放「全部比赛」入口（12-10 用户要求，比赛在战绩页） -->
+    <!-- 只列冠军 -->
     <view wx:if="{{view.career.titles.length}}" class="cr-list">
       <view wx:for="{{view.career.titles}}" wx:key="index" class="cr-line"><view class="cr-k"><text class="ui-tag lime">冠军</text></view><text class="cr-v">{{item.title}}</text><text class="cr-d">{{item.date}}</text></view>
     </view>
@@ -227,21 +227,46 @@
 
 </block>
 
-  <!-- 还没有正式比赛（只在「我的」，没设资料也显示，2026-12-05）：照样摆出徽章（都没达成），告诉本人第一个怎么拿；默认只露第一行。本机有缓存就先显示（cached），不等云端 -->
-  <view wx:if="{{mine && (loaded || cached) && !view.career.has}}" class="card cr">
-    <view class="cr-head">
-      <text class="cr-title">生涯成就</text>
-      <view class="cr-cnt"><text class="l">徽章</text><text class="b">0</text><text class="t">/ {{view.career.total}}</text></view>
-    </view>
-    <view class="bd-grid cr-first">
-      <block wx:for="{{view.career.badges}}" wx:key="id">
-        <view wx:if="{{index < 4 || allBadges}}" class="bd off" hover-class="tap-on" data-i="{{index}}" bindtap="badgeTip">
-          <view class="bd-in">
-            <view class="bd-ic"><image class="bd-img" src="/images/badges/{{item.id}}.png" mode="aspectFit" /></view>
-            <text class="bd-n">{{item.name}}</text>
+  <!-- 「我的」页生涯成就底部弹层（由 pages/me 三列瓷砖点开，贴在自绘标签栏上方，默认看全部 21 枚徽章与进度、冠军列表） -->
+  <block wx:if="{{mine && badgeSheet && view && view.career}}">
+    <view class="cr-sh-mask" bindtap="closeBadges" catchtouchmove="noop"></view>
+    <view class="cr-sh" catchtap="noop">
+      <view class="cr-sh-top">
+        <view class="cr-sh-hd">
+          <view class="cr-sh-hl">
+            <text class="cr-title">生涯成就</text>
+            <view class="cr-cnt cr-sh-cnt"><text class="b num">{{view.career.got}}</text><text class="t num">/ {{view.career.total}}</text></view>
+          </view>
+          <text class="cr-sh-x" hover-class="tap-on" bindtap="closeBadges">✕</text>
+        </view>
+        <view wx:if="{{view.career.has}}" class="cr-prog"><view class="cr-prog-in {{view.career.pct === 100 ? 'full' : ''}}" style="width:{{view.career.pct}}%"></view></view>
+        <view wx:if="{{view.career.has}}" class="cr-sum">
+          <block wx:for="{{view.career.cells}}" wx:key="l"><text wx:if="{{index}}" class="cr-dot">·</text><text class="cr-l">{{item.l}}</text><text class="cr-n num {{item.cls}} {{item.n === '暂无' ? 'none' : ''}}">{{item.n}}</text></block>
+        </view>
+        <view wx:else class="cr-sh-note">按 LULU 正式比赛自动点亮，轻点徽章看条件</view>
+      </view>
+      <scroll-view scroll-y class="cr-sh-body">
+        <view class="cr-sh-in">
+          <view class="cr-sec cr-sh-sec">
+            <text>{{badgeOnlyGot ? '已达成徽章' : '全部徽章'}}</text>
+            <text wx:if="{{view.career.got > 0 && view.career.got < view.career.total}}" class="more" bindtap="toggleSheetBadges">{{badgeOnlyGot ? '看全部' : '只看已达成'}} ›</text>
+          </view>
+          <view class="bd-grid">
+            <block wx:for="{{sheetBadges}}" wx:key="id">
+              <view wx:if="{{!badgeOnlyGot || item.got}}" class="bd {{item.got ? 'got' : 'off'}}" hover-class="tap-on" data-i="{{index}}" bindtap="badgeTip">
+                <view class="bd-in">
+                  <view class="bd-ic"><image class="bd-img" src="/images/badges/{{item.id}}.png" mode="aspectFit" /></view>
+                  <text class="bd-n">{{item.name}}</text>
+                  <view wx:if="{{!item.got}}" class="bd-bar"><view class="bd-bar-in" style="width:{{item.pct}}%"></view></view>
+                  <text wx:if="{{!item.got}}" class="bd-p">{{item.progress}}</text>
+                </view>
+              </view>
+            </block>
+          </view>
+          <view wx:if="{{view.career.titles.length}}" class="cr-list cr-sh-list">
+            <view wx:for="{{view.career.titles}}" wx:key="index" class="cr-line"><view class="cr-k"><text class="ui-tag lime">冠军</text></view><text class="cr-v">{{item.title}}</text><text class="cr-d">{{item.date}}</text></view>
           </view>
         </view>
-      </block>
+      </scroll-view>
     </view>
-    <view class="cr-more"><view class="btn-line mini" hover-class="tap-on" bindtap="toggleBadges">{{allBadges ? '收起' : '看全部 ' + view.career.total + ' 个徽章'}}</view></view>
-  </view>
+  </block>

@@ -151,6 +151,7 @@ Page({
     this.render();
   },
   onShow() {
+    require('../../utils/tabbar').sync(this, 1);
     // 不漏消息：正在看战绩时 tab 上的小红点收起；读到的「新 / 比分有改动」马上记成看过，但页面自己留一份（this.unread），
     // 这次停留里卡片照常显示；点进某场详情再回来只去掉那一场；切到别的 tab 再回来才全部去掉（退到后台、进球员主页回来照常显示）
     this.visible = true;

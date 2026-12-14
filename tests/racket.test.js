@@ -174,11 +174,12 @@ test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方
       assert.strictEqual(S.uriOf(Object.assign({}, c)), uri, '同一配色只生成一次');
     }
   }
-  // 18×20 比 16×19 多画拍线（竖线是 V、横线是 H 线段）；哑光不画左侧高光
+  // 18×20 比 16×19 多画拍线（竖线是 V、横线是 H 线段）；亮漆与哑光由横向受光渐变区分，不再画会超出拍框的左侧白线
   const lines = (svg) => [(svg.match(/M[\d.]+ [\d.]+V[\d.]+/g) || []).length, (svg.match(/M[\d.]+ [\d.]+H[\d.]+/g) || []).length];
   assert.deepStrictEqual(lines(S.svgOf(A.artOf('head', 'Prestige'))), [18, 20]);
   assert.deepStrictEqual(lines(S.svgOf(A.artOf('head', 'Speed'))), [16, 19]);
-  assert.ok(/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Clash'))) && !/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Pro Staff'))), '哑光不画高光');
+  assert.ok(/stop-opacity="0\.34"/.test(S.svgOf(A.artOf('wilson', 'Clash'))) && /stop-opacity="0\.14"/.test(S.svgOf(A.artOf('wilson', 'Pro Staff'))), '亮漆与哑光由横向高光渐变区分');
+  assert.ok(!/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Clash'))), '不再画超出拍框边缘的左侧白线');
   ['a', 'ab', 'abc', 'abcd'].forEach((x) => assert.strictEqual(S.b64(x), Buffer.from(x).toString('base64')));
   const xml = fs.readFileSync(path.join(__dirname, '../components/rk-art/rk-art.wxml'), 'utf8');
   assert.ok(!/<image\b/.test(xml) && /background-image:url\(\{\{uri\}\}\)/.test(xml), '画成背景图，页面上不放图片标签');
@@ -671,7 +672,30 @@ test('球拍列表卡片右边一栏：这条线（从最近一次穿线算起�
   assert.deepStrictEqual(pl('r2'), { label: '已打', hours: '0.8', pct: -1, state: '' }, '没穿过线：算全部打球时长；没设时长提醒不画进度条');
   assert.strictEqual(pl('r3').pct, -1, '已退役不画进度条');
   const xml = require('fs').readFileSync(require('path').join(__dirname, '../pages/racket/racket.wxml'), 'utf8');
-  assert.ok(/class="rk-pl"/.test(xml) && /wx:if="\{\{item\.pl\.pct >= 0\}\}" class="rk-pl-bar"/.test(xml));
+  assert.ok(/class="pg-bar"/.test(xml) && /wx:if="\{\{curProg && curProg\.hasTarget\}\}" class="pg-bar"/.test(xml), '展台下方穿线白卡按目标画进度条');
+  assert.strictEqual(p.data.cur.id, 'r1');
+  assert.deepStrictEqual([p.data.progMode, p.data.curProg.hasTarget, p.data.curProg.pct], ['hours', true, 35]);
+  // 切换到「天数」和切到第 2 支拍（未设提醒不画进度条）
+  p.setProgMode({ currentTarget: { dataset: { m: 'days' } } });
+  assert.strictEqual(p.data.progMode, 'days');
+  p.pickRacket({ currentTarget: { dataset: { i: 1 } } });
+  assert.deepStrictEqual([p.data.curIdx, p.data.cur.id, p.data.curProg.hasTarget], [1, 'r2', false]);
+  p.prevRacket();
+  assert.strictEqual(p.data.cur.id, 'r1');
+  p.nextRacket();
+  assert.strictEqual(p.data.cur.id, 'r2');
+  // 横向滑动切拍
+  p.stStart({ touches: [{ clientX: 200, clientY: 100 }] });
+  p.stEnd({ changedTouches: [{ clientX: 100, clientY: 108 }] });
+  assert.strictEqual(p.data.cur.id, 'r3');
+  // 重新加载后保留当前选中的球拍
+  p.show({ rackets, logs });
+  assert.strictEqual(p.data.cur.id, 'r3');
+  // 竖立展台 SVG 和列表斜放 SVG 缓存分离且不旋转
+  const A = require('../utils/racket-art'), S = require('../utils/racket-svg');
+  const baseArt = A.artFor('wilson', 'Blade', null);
+  const upSvg = S.svgOf(Object.assign({}, baseArt, { u: 1 }));
+  assert.ok(!/rotate\(-20\)/.test(upSvg) && S.uriOf(Object.assign({}, baseArt, { u: 1 })) !== S.uriOf(baseArt));
 });
 
 test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }，只认同一账号；内容没变不重复写；读的期间有过作废不写；退出成员身份时清掉', async () => {
@@ -717,7 +741,7 @@ test('球拍列表页：有上次的记录就直接画出来（不显示「正�
   // 顶部卡片静止（用户觉得动画太多）：数字直接是实际值，不滑入、配图不动
   assert.strictEqual(p.sets[0].o.inUse, 1); assert.ok(!('o.inUse' in p.sets[0]), '数字不滚');
   const rxml = require('fs').readFileSync(require('path').join(__dirname, '../pages/racket/racket.wxml'), 'utf8');
-  assert.match(rxml, /<view class="hero">/);
+  assert.match(rxml, /class="hero /);
   assert.ok(!/art-in|art-box/.test(rxml));
   p.onShow();
   await tickR();
@@ -815,26 +839,22 @@ test('球拍详情：时间线和球拍信息同一次画出来，有记录的�
   assert.strictEqual(p.data.shown.length, 1);
 });
 
-test('球拍页：还没有球拍时和有球拍时同一个样子（2026-12-05）：顶部 0 / 0 / 0、「球拍列表 0 支」、一张薄卡点了添加、装备统计照常；有球拍显示到期提醒；球拍卡不写最近一条记录', () => {
+test('球拍页方案 B（2026-12-14）：顶部快切胶囊 + 淡紫竖立球拍展台 + 高对比白卡当前穿线与时长/天数进度 + 装备统计；空状态走同款淡紫展台引导添加', () => {
   const fs = require('fs'), path = require('path');
   const xml = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxss'), 'utf8');
-  assert.ok(/<view wx:if="\{\{o\.due\}\}" class="hero-foot">/.test(xml) && !/上次穿线|暂无穿线记录|lastAgo/.test(xml), '头卡底下那行只写到期提醒，不写上次穿线（2026-12-10）');
-  assert.ok(/<view wx:if="\{\{!cards\.length\}\}" class="card rk-none" hover-class="tap-on" bindtap="add">还没有球拍，点击添加<\/view>/.test(xml));
-  assert.ok(xml.indexOf('class="sec-hd"') < xml.indexOf('rk-none') && !/wx:if="\{\{[^}]*cards[^}]*\}\}" class="sec-hd"/.test(xml) && /<view wx:if="\{\{st\}\}" class="card eq-card">/.test(xml), '列表标题和装备统计没有球拍也显示');
-  assert.ok(!/empty-card|art-ball/.test(xml), '不再放大插画空卡');
+  assert.ok(/class="rk-tabs"/.test(xml) && /bindtap="pickRacket"/.test(xml) && /catchtap="prevRacket"/.test(xml) && /catchtap="nextRacket"/.test(xml), '顶部快切胶囊与左右切拍');
+  assert.ok(/<rk-art class="st-art"[^>]*upright \/>/.test(xml), '展台竖立矢量球拍');
+  assert.ok(/class="hero hero-empty"[^>]*bindtap="add"/.test(xml) && /还没有球拍/.test(xml), '空状态淡紫展台引导添加');
+  assert.ok(/class="card str-card"/.test(xml) && /bindtap="setProgMode"/.test(xml) && /class="str-coil"/.test(xml), '高对比白卡当前穿线 + 时长/天数切换 + 矢量球线盘');
   assert.ok(!/clearAll|清除全部球拍|danger-zone/.test(xml + css), '球拍列表页不放清除全部按钮，在每支球拍详情里按拍删除');
-  assert.ok(/class="rk-n num"/.test(xml), '穿线和维护次数用记分牌窄体数字');
-  assert.ok(!/class="card rk [^"]*"[^>]*hover-class="tap-on"/.test(xml), '球拍卡片点击直接进详情，不做缩放抖动');
   assert.ok(/\.page::before \{[^}]*#A3A3CB 0%/.test(css), '顶部柔紫幕');
-  const foot = css.match(/\.hero-foot \{[^}]*\}/)[0];
-  assert.ok(/border-top: 1rpx solid/.test(foot) && !/backdrop-filter|background|border-radius/.test(foot), '紫色头卡底部那行用细分隔线，不套半透明框（2026-12-03）');
-  assert.ok(/<text wx:if="\{\{item\.status\}\}" class="ui-tag">/.test(xml) && !/'solid'/.test(xml), '「在用」不标，备用 / 已退役用普通小标签');
+  assert.ok(/<text wx:if="\{\{cur\.status\}\}" class="ui-tag">/.test(xml) && !/'solid'/.test(xml), '「在用」不标，备用 / 已退役用普通小标签');
   const vxml = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.wxml'), 'utf8');
   const vjs = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.js'), 'utf8');
   assert.ok(/<text wx:if="\{\{r\.status\}\}" class="hero-st">/.test(vxml) && /status: r\.status === 'active' \? ''/.test(vjs), '详情页头卡也不标「在用」（2026-12-08）');
   assert.ok(/\.ball-add \.ball-btn \{[^}]*rk-idle-ball/.test(css) && /\.ball-add \.ball-sh \{[^}]*rk-idle-sh/.test(css) && /\.ball-add \.ball-rk \{[^}]*rk-idle-rk/.test(css), '右下角 LULU 挂件持续颠球且球影、LULU 同步微动');
-  assert.ok(/class="card eq-card"/.test(xml) && /装备统计/.test(xml), '球拍列表页展示装备年度花费与换线统计卡');
+  assert.ok(/class="card eq-card"/.test(xml) && /装备统计/.test(xml), '球拍页展示装备年度花费与换线统计卡');
 });
 
 test('装备年度花费与换线 / 断线周期统计（K.yearlyStats）：拆解穿线与维护花费、计算相邻穿线平均天数与时长、统计断线与常用球线', () => {

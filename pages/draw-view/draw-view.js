@@ -95,8 +95,8 @@ Page({
   data: {
     draw: null, meta: '', metaSign: '', levelText: '', formatText: '', seedLabel: '', seedRows: [], error: '', myName: '', myId: '',
     cupTag: '', cupBox: null, canEditCup: false, cupKindBusy: false, isRot: false, rotRounds: [],
-    ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图',
-    isDouble: false, signups: [], rkW: 1, wdW: 0, signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
+    ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图', editMatchupsText: '调整对阵',
+    isDouble: false, signups: [], rkW: 1, wdW: 0, signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
     matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, myLineups: [], reveal: null, lineupPicks: null,
@@ -285,7 +285,7 @@ Page({
       draw: d, meta, metaSign, levelText: E.levelRangeText(d), cupTag: C.drawCupText(d), seedLabel, seedRows, error: '', signing, ended, endReason, myName: (me && me.name) || '', myId,
       formatText: E.typeText(d), rulesSum: E.rulesSummary(d), isDouble: cfg.type === 'double', isRot: E.isRotation(d), matches,
       solo: E.soloSignup(d), isTeam: E.isTeam(d), // 每人单独报名（四人轮转、随机搭档、遭遇赛）；遭遇赛三人一队
-      isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, canFill, fillOn, fillBtn, canAddCup, posterBtnText, info: this.infoOf(d),
+      isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, editMatchupsText: E.hasGroups(d) ? '重新分组 / 调整对阵' : '调整对阵', canFill, fillOn, fillBtn, canAddCup, posterBtnText, info: this.infoOf(d),
     };
     // 性别角标：按这次读到的球员算，不在画的时候读本机存储（超过 24 小时没校验成员资格、或第一次打开时本机缓存读不到，角标会缺）；
     //   本机缓存画的预览没有球员，沿用这页上次读到的
@@ -639,7 +639,6 @@ Page({
       metaHide: capP > 0 && people - waitPeople >= capP, // 名额真的占满了就不写「· 报名中」（和活动首页卡片的「已满」同一个口径；只剩 1 位、候补是两人一组的不算）
       signText: st.text, signNote: st.note,
       myWaiting: !!mine && !!wait[mine._id] || signups.some((x) => x.waiting && x.members.some((p) => p.uid && p.uid === myId)),
-      signCount: (capP ? `${people - waitPeople} / ${capP} 人` : `${people} 人`) + (waitPeople ? ` · 候补 ${waitPeople} 人` : ''),
     };
   },
 

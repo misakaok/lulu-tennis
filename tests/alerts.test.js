@@ -498,6 +498,7 @@ test('自绘标签栏浮在页面最底下（12-13 用户说「我的」页最�
   const dx = read('pages/draw/draw.wxml');
   assert.ok(dx.indexOf('tb-gap') > dx.indexOf('<block wx:else>'));
   assert.ok(new RegExp(`\\.fs \\{[^}]*bottom: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/rank/rank.wxss')), '筛选弹层贴在标签栏上面');
+  assert.ok(new RegExp(`\\.cr-sh \\{[^}]*bottom: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('components/player-home/player-home.wxss')), '「我的」页生涯成就弹层贴在标签栏上面');
   assert.ok(new RegExp(`\\.ball-dock \\{[^}]*bottom: calc\\(${h + 64}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/racket/racket.wxss')), '颠球挂件在标签栏上面 64rpx');
 });
 
@@ -519,6 +520,51 @@ test('P0-4 · 朋友圈单页模式（场景 1154）隐藏自绘标签栏且拦�
   assert.deepStrictEqual(switched, [], '单页模式点击不触发 switchTab');
   def.lifetimes.detached.call(inst);
   assert.ok(/if \(TL\.isTimeline\(\)\) \{ this\.timeline = true; M\.hideTabs\(\);/.test(fs.readFileSync(path.join(root, 'pages/draw/draw.js'), 'utf8')));
+  delete require.cache[tp]; delete require.cache[cp];
+  delete global.wx; delete global.getCurrentPages;
+});
+
+test('自绘标签栏点击与选中态同步（2026-12-14）：5 个 tab 页 onShow 显式 getTabBar().sync(idx)，点击按当前真实页面路由判断、不被滞后的 selected 拦截', () => {
+  const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+  const app = JSON.parse(read('app.json'));
+  app.tabBar.list.forEach((t, i) => {
+    const js = read(t.pagePath + '.js');
+    assert.ok(new RegExp(`require\\('\\.\\.\\/\\.\\.\\/utils\\/tabbar'\\)\\.sync\\(this, ${i}\\)`).test(js), `${t.pagePath} onShow 应显式同步标签栏下标 ${i}`);
+  });
+
+  const switched = [];
+  let route = 'pages/draw/draw';
+  global.wx = { getLaunchOptionsSync: () => ({ scene: 1001 }), switchTab: (o) => switched.push(o.url) };
+  global.getCurrentPages = () => [{ route }];
+  global.Component = (def) => { global.__tb = def; };
+  const tp = require.resolve('../utils/tabbar');
+  const cp = require.resolve('../custom-tab-bar/index');
+  delete require.cache[tp]; delete require.cache[cp];
+  const TB = require(tp);
+  require(cp);
+  const def = global.__tb;
+  delete global.Component; delete global.__tb;
+
+  const inst = Object.assign({ data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } }, def.methods);
+  // 模拟真机切到「我的」时 attached 拿到的还是上一页（活动=0）
+  def.lifetimes.attached.call(inst);
+  assert.strictEqual(inst.data.selected, 0);
+  // 路由其实已经切到「我的(4)」，即使 selected 仍滞留在 0，点「活动(0)」也不能被拦截
+  route = 'pages/me/me';
+  inst.go({ currentTarget: { dataset: { i: 0 } } });
+  assert.deepStrictEqual(switched, ['/pages/draw/draw'], '滞后的 selected=0 不应拦死点回「活动」');
+  // 点当前页「我的(4)」：不重复 switchTab，同时自愈纠正 selected=4
+  inst.go({ currentTarget: { dataset: { i: 4 } } });
+  assert.deepStrictEqual(switched, ['/pages/draw/draw']);
+  assert.strictEqual(inst.data.selected, 4);
+  // 页面 onShow 通过 TB.sync(page, idx) 同步选中态（含前导 / 路由兼容）
+  route = '/pages/racket/racket';
+  TB.sync({ getTabBar: () => inst }, 3);
+  assert.strictEqual(inst.data.selected, 3);
+  inst.go({ currentTarget: { dataset: { i: 3 } } });
+  assert.deepStrictEqual(switched, ['/pages/draw/draw'], '带前导斜杠的 route 也能准确识别当前页');
+
+  def.lifetimes.detached.call(inst);
   delete require.cache[tp]; delete require.cache[cp];
   delete global.wx; delete global.getCurrentPages;
 });
