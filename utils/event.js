@@ -128,14 +128,34 @@ function lineupOf(d, key, ta, tb) {
     d: [ma.filter((n) => n !== sa), mb.filter((n) => n !== sb)],
   };
 }
-// 弃权的一场按这一场规则打满算局数（一盘 4 局制 = 4:0），不弃权的照实际局数（中途退赛的也照算）
+// 弃权的一场按这一场规则打满算局数（一盘 4 局制 = 4:0）；
+// 中途退赛：退赛方保留已打局数，获胜方按至少赢下所需盘局补齐（如一盘 4 局制 1:0 退赛记 4:0，0:3 领先方退赛记 4:3），防止落后方借退赛反抢 1:1 胜利
 function gamesOf(res, rule) {
   const sets = res.sets || [];
+  const sg = (rule && rule.setGames) || 4;
+  const needSets = rule && rule.bestOf === 3 ? 2 : 1;
   if (res.outcome === 'walkover' && !sets.length) {
-    const g = (rule.setGames || 4) * (rule.bestOf === 3 ? 2 : 1);
+    const g = sg * needSets;
     return res.winner === 'a' ? [g, 0] : [0, g];
   }
-  return sets.reduce((acc, x) => (x.mtb === true ? acc : [acc[0] + (Number(x.a) || 0), acc[1] + (Number(x.b) || 0)]), [0, 0]);
+  const got = sets.reduce((acc, x) => (x.mtb === true ? acc : [acc[0] + (Number(x.a) || 0), acc[1] + (Number(x.b) || 0)]), [0, 0]);
+  if (res.outcome === 'retired' && (res.winner === 'a' || res.winner === 'b')) {
+    const wi = res.winner === 'a' ? 0 : 1;
+    const wKey = wi === 0 ? 'a' : 'b', lKey = wi === 0 ? 'b' : 'a';
+    let wonSets = 0;
+    const last = sets.length - 1;
+    sets.forEach((s, i) => {
+      const sw = Number(s[wKey]) || 0, sl = Number(s[lKey]) || 0;
+      if (s.mtb === true) { if (i === last || sw > sl) wonSets++; return; }
+      const done = i < last && sw !== sl;
+      if (done) { if (sw > sl) wonSets++; return; }
+      const target = Math.max(sg, sl + 1);
+      if (sw < target) got[wi] += target - sw;
+      wonSets++;
+    });
+    if (wonSets < needSets) got[wi] += (needSets - wonSets) * sg;
+  }
+  return got;
 }
 // 一次对抗的结果（按 ta 在前）：两场都有结果才算；没公布阵容、还差一场都是 null
 function tieOf(d, idx, key, ta, tb) {
@@ -236,11 +256,32 @@ const reasonOf = (v) => (typeof v === 'string' && ALL_REASONS.indexOf(v.trim()) 
 function titleOf(d) {
   return d && typeof d.title === 'string' && d.title.trim() ? d.title.trim() : '网球活动';
 }
+// 昵称禁止含「.」「$」开头或「 / 」（MongoDB 对象键和双打队名分隔符）；库里已有的老昵称按数组条目读写兼容
+const UNSAFE_DB_KEY = /(^\$|\.)/;
+const BAD_NICK_RE = /(\.|^\$|\s\/\s)/;
+const nickError = (nm) => (BAD_NICK_RE.test(String(nm || '')) ? '昵称不能包含 .、$ 开头或「 / 」，可用「·」代替' : '');
+function splitSafeMap(obj) {
+  const map = {}, entries = [];
+  Object.keys(obj || {}).forEach((k) => {
+    if (UNSAFE_DB_KEY.test(k)) entries.push([k, obj[k]]);
+    else map[k] = obj[k];
+  });
+  return { map, entries };
+}
+function mergeSafeMap(obj, entries) {
+  const out = Object.assign({}, obj || {});
+  if (Array.isArray(entries)) entries.forEach((p) => { if (Array.isArray(p) && typeof p[0] === 'string') out[p[0]] = p[1]; });
+  return out;
+}
 function publicDraw(d) {
   if (!d) return d;
   const location = locationOf(d.location);
   const out = Object.assign({}, d, { title: titleOf(d), venue: courtOf(d.venue), location, place: location ? placeOf(d.place) : null });
   delete out.address;
+  if (Array.isArray(d.teamEntries)) out.teams = mergeSafeMap(d.teams, d.teamEntries);
+  if (Array.isArray(d.uidEntries)) out.uidOf = mergeSafeMap(d.uidOf, d.uidEntries);
+  if (Array.isArray(d.avatarEntries)) out.avatars = mergeSafeMap(d.avatars, d.avatarEntries);
+  delete out.teamEntries; delete out.uidEntries; delete out.avatarEntries;
   const level = levelRangeOf(d.level); // 建议水平：不合法的旧值按没设置处理
   if (level) out.level = level; else delete out.level;
   // LULU 积分活动（draws.cup，只由管理员创建时设置）：只认三种类别，不合法的按普通活动处理
@@ -345,7 +386,14 @@ function rulesSummary(d) {
 }
 
 const teamLabel = (names) => names.filter(Boolean).join(TEAM_SEP);
-const membersOf = (d, ent) => (d && d.teams && d.teams[ent]) || [ent];
+function membersOf(d, ent) {
+  if (d && d.teams && d.teams[ent]) return d.teams[ent];
+  if (d && Array.isArray(d.teamEntries)) {
+    const hit = d.teamEntries.find((p) => Array.isArray(p) && p[0] === ent);
+    if (hit && Array.isArray(hit[1])) return hit[1];
+  }
+  return [ent];
+}
 
 // 活动组别（按个人资料里的性别限制报名）：'' 不限 | 'm' 男子 | 'f' 女子 | 'mixed' 混双（只有双打才有，搭档必须一男一女）
 const CATEGORIES = { m: '男子', f: '女子', mixed: '混双' };
@@ -413,7 +461,7 @@ function levelError(v) {
   if (typeof v !== 'object' || LEVELS.indexOf(v.min) < 0 || LEVELS.indexOf(v.max) < 0) return '建议水平只能从选项里选';
   return v.min > v.max ? '建议水平的最低不能高于最高' : '';
 }
-const levelNum = (x) => x.toFixed(1); // 选项本身就是 0.5 一档，和 R.fmt 的结果相同
+const levelNum = (x) => x.toFixed(1); // 选项本身就是 0.5 一档，和 R.fmtTier 的结果相同
 // 「2.5–3.0」，上下限相同只写「3.0」，没设置返回 ''
 function levelRangeText(d) {
   const r = levelRangeOf(d && d.level);
@@ -593,11 +641,11 @@ function groupsFor(d, matches) {
     roundRobin(members.length).forEach((pairs, r) => pairs.forEach(([i, j]) => {
       const a = members[i].name, b = members[j].name, key = `g${gi}-${i}-${j}`;
       const res = fixtureResult(d, idx, key, a, b);
-      const v = voided(a) || voided(b); // 成绩取消的球员参与的场次：不再进行，也不计入积分榜
+      const v = voided(a) || voided(b); // 成绩取消的球员参与的场次：不再进行，已打记录在退赛时一并作废，不计入积分榜和战绩
       fixtures.push(Object.assign({
         key, round: r + 1, stage: `${g.name} · 第 ${r + 1} 轮`, a, b, ready: !v,
-        done: !!res || v, void: v, winner: res && !v ? res.winner : '', sets: res ? res.sets : [], recordId: res ? res.id : '',
-        outcome: v ? 'void' : res ? res.outcome : '', resolution: res ? res.resolution : null,
+        done: !!res || v, void: v, winner: res && !v ? res.winner : '', sets: res && !v ? res.sets : [], recordId: res && !v ? res.id : '',
+        outcome: v ? 'void' : res ? res.outcome : '', resolution: res && !v ? res.resolution : null,
       }, res && res.tie && !v ? { tie: res.tie } : {}));
     }));
     return { name: g.name, members, fixtures, table: standings(members, fixtures, wd), done: fixtures.filter((f) => f.done).length };
@@ -899,7 +947,8 @@ module.exports = {
   TEAM_SEP, cfgOf, formatText, mtbText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,
   bracketFor, roundRobin, standings, groupsFor, scheduleOf, findFixture, progressOf,
   TEAM_SIZE, isTeam, isRandomPair, soloSignup, unitSize, typeText, TIERS, tierOf, tierText, tierTeams, mixedPairs,
-  SUB_KEYS, isSubKey, tieKeyOf, lineupOf, tieOf, tieText, tiesOf, lineupPending,
+  SUB_KEYS, isSubKey, tieKeyOf, lineupOf, gamesOf, tieOf, tieText, tiesOf, lineupPending,
+  nickError, splitSafeMap, mergeSafeMap,
   isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
   withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, thirdOn, koSpare, canFillByes, koFill, koEntryText,
 };

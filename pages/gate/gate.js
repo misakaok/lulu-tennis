@@ -5,6 +5,7 @@
 //   mode：code 用邀请码加入 / apply 提交申请 / wait 已申请、等审核
 const cloud = require('../../utils/cloud');
 const member = require('../../utils/member');
+const E = require('../../utils/event');
 const { copyFail } = require('../../utils/privacy'); // 剪切板是隐私接口：没同意隐私指引就停止这次复制
 const SHARE_IMAGE = require('../../utils/share-card').FALLBACK; // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 
@@ -55,6 +56,8 @@ Page({
     if (this.data.busy) return;
     if (this.preview) { wx.showToast({ title: '预览模式，不会提交', icon: 'none' }); return; }
     if (!this.data.name.trim()) { wx.showToast({ title: '请填写你的昵称', icon: 'none' }); return; }
+    const err = E.nickError(this.data.name.trim());
+    if (err) { wx.showToast({ title: err, icon: 'none' }); return; }
     this.setData({ busy: true });
     try { await cloud.call('applyMember', { name: this.data.name }); wx.showToast({ title: '已提交申请', icon: 'success' }); await this.load(); }
     catch (e) { wx.showModal({ title: '提交失败', content: e.message, showCancel: false }); }
@@ -66,6 +69,8 @@ Page({
     const code = this.data.invite || (this.data.code || '').replace(/\s+/g, '').toLowerCase(); // 邀请码是小写字母数字，容忍手动输入时的空格和大写
     if (!code) { wx.showToast({ title: '请填写邀请码', icon: 'none' }); return; }
     if (!this.data.name.trim()) { wx.showToast({ title: '请填写你的昵称', icon: 'none' }); return; }
+    const err = E.nickError(this.data.name.trim());
+    if (err) { wx.showToast({ title: err, icon: 'none' }); return; }
     this.setData({ busy: true });
     try { await cloud.call('acceptInvite', { code, name: this.data.name }); this.joined = true; await this.load(); if (this.data.status === 'active') this.enter(); } // 邀请码有效就直接成为正式成员并进入小程序，不需要管理员审核，也不用再点一次
     catch (e) { wx.showModal({ title: '无法加入', content: e.message, showCancel: false }); }

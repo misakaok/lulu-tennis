@@ -208,14 +208,19 @@ function paint(ctx, annual, genDate, avatarImg, courtImg, netImg) {
   ctx.lineWidth = 4;
   ctx.stroke();
 
-  ctx.font = `bold 44px ${FONT}`;
-  text(ctx, fitText(ctx, a.name || 'LULU 球友', 290), M + 130, avY - 20, `bold 44px ${FONT}`, '#FFFFFF');
-  ctx.font = `24px ${FONT}`;
-  text(ctx, fitText(ctx, a.tier || a.headline || '', 290), M + 130, avY + 28, `24px ${FONT}`, 'rgba(255, 255, 255, 0.94)');
-
-  // 比赛等级：数字（2.5）用大号 DIN；「待定级」这类文字用小号
+  // 比赛等级：数字（2.50 / 3.67）用大号 DIN；「待定级」这类文字用小号；先量右列宽度，保证左列长昵称留出 24px 间距不贴边
   const lvStr = String(a.level || '待定级');
-  if (/^\d/.test(lvStr)) text(ctx, lvStr, W - M, avY - 8, `bold 104px ${NUM}`, '#FFFFFF', 'right');
+  const isNumLv = /^\d/.test(lvStr);
+  ctx.font = isNumLv ? `bold 104px ${NUM}` : `bold 44px ${FONT}`;
+  const lvW = ctx.measureText(lvStr).width;
+  const nameMaxW = Math.max(180, Math.min(290, W - M - lvW - 24 - (M + 130)));
+
+  ctx.font = `bold 44px ${FONT}`;
+  text(ctx, fitText(ctx, a.name || 'LULU 球友', nameMaxW), M + 130, avY - 20, `bold 44px ${FONT}`, '#FFFFFF');
+  ctx.font = `24px ${FONT}`;
+  text(ctx, fitText(ctx, a.tier || a.headline || '', nameMaxW), M + 130, avY + 28, `24px ${FONT}`, 'rgba(255, 255, 255, 0.94)');
+
+  if (isNumLv) text(ctx, lvStr, W - M, avY - 8, `bold 104px ${NUM}`, '#FFFFFF', 'right');
   else text(ctx, lvStr, W - M, avY + 6, `bold 44px ${FONT}`, '#FFFFFF', 'right'); // 文字比数字矮，往下靠近「比赛等级」
   text(ctx, '比赛等级', W - M, avY + 50, `24px ${FONT}`, 'rgba(255, 255, 255, 0.94)', 'right');
 

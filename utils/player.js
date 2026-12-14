@@ -68,7 +68,7 @@ function trendView(history) {
   const span = hi - lo;
   const pos = (x) => Math.round(((x - lo) / span) * 1000) / 10; // 离底线的百分比（一位小数）
   const ticks = [];
-  for (let t = lo; t <= hi + 1e-9; t += step) ticks.push({ v: R.fmt(t), pos: pos(t), base: t === lo });
+  for (let t = lo; t <= hi + 1e-9; t += step) ticks.push({ v: R.fmtTier(t), pos: pos(t), base: t === lo });
   const from = (h[0].date || '').slice(5), to = (h[h.length - 1].date || '').slice(5);
   return {
     bars: h.map((x, i) => ({ i, h: pos(x.level), up: x.delta > 0, down: x.delta < 0, last: i === h.length - 1 })),
@@ -442,7 +442,7 @@ function playerView(profiles, players, matches, uid) {
     level: {
       // 比赛等级（由正式比赛算）和自评等级（资料里填的）分开标注；没有就是「待定级」
       match: r ? R.fmt(r.level) : UNRATED,
-      self: selfLv !== null ? R.fmt(selfLv) : UNRATED,
+      self: selfLv !== null ? R.fmtTier(selfLv) : UNRATED,
       tier: r ? R.tierOf(r.level) + '球员' : selfLv !== null ? R.tierOf(selfLv) + '球员（自评）' : '',
       provisional: !!r && r.provisional, played: r ? r.played : 0, need: R.PROVISIONAL,
       last: last === null ? '' : R.fmtDelta(last), up: last > 0, down: last < 0,

@@ -501,4 +501,26 @@ test('自绘标签栏浮在页面最底下（12-13 用户说「我的」页最�
   assert.ok(new RegExp(`\\.ball-dock \\{[^}]*bottom: calc\\(${h + 64}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/racket/racket.wxss')), '颠球挂件在标签栏上面 64rpx');
 });
 
+test('P0-4 · 朋友圈单页模式（场景 1154）隐藏自绘标签栏且拦截跳转', () => {
+  const switched = [];
+  global.wx = { getLaunchOptionsSync: () => ({ scene: 1154 }), switchTab: (o) => switched.push(o.url) };
+  global.getCurrentPages = () => [{ route: 'pages/draw/draw' }];
+  global.Component = (def) => { global.__tb = def; };
+  const tp = require.resolve('../utils/tabbar');
+  const cp = require.resolve('../custom-tab-bar/index');
+  delete require.cache[tp]; delete require.cache[cp];
+  require(cp);
+  const def = global.__tb;
+  delete global.Component; delete global.__tb;
+  const inst = Object.assign({ data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } }, def.methods);
+  def.lifetimes.attached.call(inst);
+  assert.strictEqual(inst.data.hidden, true, '单页模式挂载即隐藏标签栏');
+  inst.go({ currentTarget: { dataset: { i: 1 } } });
+  assert.deepStrictEqual(switched, [], '单页模式点击不触发 switchTab');
+  def.lifetimes.detached.call(inst);
+  assert.ok(/if \(TL\.isTimeline\(\)\) \{ this\.timeline = true; M\.hideTabs\(\);/.test(fs.readFileSync(path.join(root, 'pages/draw/draw.js'), 'utf8')));
+  delete require.cache[tp]; delete require.cache[cp];
+  delete global.wx; delete global.getCurrentPages;
+});
+
 module.exports = T;

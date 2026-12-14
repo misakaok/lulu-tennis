@@ -104,7 +104,10 @@ function championOf(d, champ, rounds) {
     const o = side === 'a' ? 'b' : 'a';
     finalOpp = m[o].name || '';
     if (m.outcome === 'walkover') finalTag = '对手弃权';
-    else {
+    else if (m.tie) {
+      const t = side === 'a' ? m.tie : { wins: [m.tie.wins[1], m.tie.wins[0]], games: [m.tie.games[1], m.tie.games[0]], byGames: m.tie.byGames, byDouble: m.tie.byDouble };
+      finalScore = E.tieText(t);
+    } else {
       if (m.outcome === 'retired') finalTag = '对手退赛';
       finalScore = (m.sets || []).filter((x) => Number.isFinite(Number(x[side])) && Number.isFinite(Number(x[o])))
         .map((x) => `${x[side]}–${x[o]}`).join(' ');

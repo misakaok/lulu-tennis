@@ -402,6 +402,7 @@ test('积分标签不闪：报名中的积分活动第一帧（本机缓存）�
     { call: (a) => (a === 'cupFromDraw' ? (gate ? gate.p : Promise.resolve({ stop: null })) : Promise.resolve({})) });
   w.onLoad({ id: 'd2' });
   assert.strictEqual(w.data.canEditCup, false, '还不知道有没有结算：先按不能点');
+  assert.deepStrictEqual(plain(w.data.cupBox), { note: '全部场次结束后结算', btn: '' }, '还没打完：结算卡第一帧就画出来，不等云端（12-14）');
   for (let i = 0; i < 6; i++) await tick();
   assert.strictEqual(w.data.canEditCup, true, '云端说还没结算：能点');
   gate = later();

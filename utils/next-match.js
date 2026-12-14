@@ -77,12 +77,12 @@ function buildCal(d, date, time, court, description) {
 }
 
 // 下一场写进手机日历的参数
-function calOf(d, x, date, time, slot) {
+function calOf(d, x, date, time, slot, stage) {
   const slotTime = parseTime(time);
   const sameDay = !slot.date || slot.date === d.date;
   const actTime = sameDay ? parseTime(d.startTime) : '';
   const timeNote = slotTime ? '' : actTime ? `本场时间待定，活动 ${actTime} 开始` : '本场时间待定';
-  return buildCal(d, date, slotTime || actTime, slot.court || d.venue || '', [x.stage, timeNote].filter(Boolean).join(' · '));
+  return buildCal(d, date, slotTime || actTime, slot.court || d.venue || '', [stage || x.stage, timeNote].filter(Boolean).join(' · '));
 }
 
 function cmp(x, y) {
@@ -108,9 +108,13 @@ function nextMatch(draws, matches, myId, signups, today) {
     const wd = E.withdrawalsOf(d);
     E.scheduleOf(d, byDraw[d._id] || []).forEach((x, xi) => {
       if (x.done) return;
-      const aIds = ID.idsFor(x.aMembers, uidOf), bIds = ID.idsFor(x.bMembers, uidOf);
+      const unshown = !!(x.tie && !x.tie.shown);
+      const aM = unshown ? (x.tie.tbdA ? [] : E.membersOf(d, x.tie.a)) : x.aMembers;
+      const bM = unshown ? (x.tie.tbdB ? [] : E.membersOf(d, x.tie.b)) : x.bMembers;
+      const aIds = ID.idsFor(aM, uidOf), bIds = ID.idsFor(bM, uidOf);
       const side = aIds.indexOf(myId) >= 0 ? 'a' : bIds.indexOf(myId) >= 0 ? 'b' : '';
-      if (!side || wd[x[side]]) return;
+      const ent = x.tie ? x.tie[side] : x[side];
+      if (!side || wd[ent]) return;
       const slot = x.slot || {};
       const date = slot.date || d.date || '';
       if (date && date < today) return;
@@ -125,27 +129,30 @@ function nextMatch(draws, matches, myId, signups, today) {
 function viewOf(b, myId) {
   const { d, x, side, uidOf, date, time, slot } = b;
   const other = side === 'a' ? 'b' : 'a';
-  const double = ((x.rule && x.rule.type) || E.cfgOf(d).type) === 'double'; // 遭遇赛里单打、双打各算各的
-  const mine = side === 'a' ? x.aMembers : x.bMembers;
-  const theirs = other === 'a' ? x.aMembers : x.bMembers;
+  const unshown = !!(x.tie && !x.tie.shown);
+  const double = !unshown && ((x.rule && x.rule.type) || E.cfgOf(d).type) === 'double'; // 遭遇赛里单打、双打各算各的；没公布阵容前还没定谁打双打
+  const mine = unshown ? [] : (side === 'a' ? x.aMembers : x.bMembers);
+  const oppTeam = unshown ? (other === 'a' ? x.tie.a : x.tie.b) : '';
+  const oppTbd = unshown ? (!!(other === 'a' ? x.tie.tbdA : x.tie.tbdB) || !oppTeam) : (!!(other === 'a' ? x.tbdA : x.tbdB) || !(other === 'a' ? x.aMembers : x.bMembers).length);
+  const theirs = oppTbd ? [] : (unshown ? E.membersOf(d, oppTeam) : (other === 'a' ? x.aMembers : x.bMembers));
   const partners = double ? mine.filter((n) => uidOf[n] !== myId) : [];
   const people = (names) => names.map((n) => ({ name: n, uid: uidOf[n] || '' })); // 首字圆 / 照片（<pl-av>）
-  const oppTbd = !!(other === 'a' ? x.tbdA : x.tbdB) || !theirs.length;
+  const stage = unshown ? `${x.stage.replace(/ · (单打|双打)$/, '')} · 阵容待公布` : x.stage;
   // 本场没有单独定开打时间：活动开始时间只是集合时间，不当成本场时间；改到别的日子的场次不提活动时间
   // 卡片大字：本场排了时间用本场的；没排就用活动开始时间（改到别的日子的场次不借用），都没有写「待定」
   const clock = time || (d.startTime && (!slot.date || slot.date === d.date) ? d.startTime : '');
   return {
     drawId: d._id, key: x.key,
-    title: E.titleOf(d), stage: x.stage, double,
+    title: E.titleOf(d), stage, double,
     dateText: date ? E.dayText(date) : '日期待定',
     time, clock,
     court: slot.court || d.venue || '场地待定',
     partner: partners.join(E.TEAM_SEP),
     partnerP: people(partners),
-    opponent: oppTbd ? '待定' : theirs.join(E.TEAM_SEP),
+    opponent: oppTbd ? '待定' : (unshown ? oppTeam : theirs.join(E.TEAM_SEP)),
     oppP: oppTbd ? [] : people(theirs),
     oppTbd,
-    cal: calOf(d, x, date, time, slot),
+    cal: calOf(d, x, date, time, slot, stage),
   };
 }
 

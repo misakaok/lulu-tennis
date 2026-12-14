@@ -20,7 +20,7 @@ test('本场之最（2026-12-08）：最大冷门、最长一场、送蛋王、�
   const ratings = { pre: { m3: { a: 3.0, b: 3.6, prov: false } } }; // 李四赛前低 0.6 赢了：爆冷
   const best = EB.bestOf(ms, ratings);
   assert.deepStrictEqual(best.map((x) => x.k), ['upset', 'long', 'give', 'take', 'comeback', 'tb']);
-  assert.deepStrictEqual([pick(best, 'upset').n, pick(best, 'upset').unit, pick(best, 'upset').who], ['3.0', '胜 3.5', '李四']);
+  assert.deepStrictEqual([pick(best, 'upset').n, pick(best, 'upset').unit, pick(best, 'upset').who], ['3.00', '胜 3.60', '李四']);
   assert.deepStrictEqual([pick(best, 'long').n, pick(best, 'long').who, pick(best, 'long').line], ['23', '王五 对 张三', '腿还在吗']);
   // 最长一场的调侃按局数换（2026-12-08：短盘活动 8 局配「腿还在吗」太夸张）
   assert.deepStrictEqual([EB.longLine(8), EB.longLine(12), EB.longLine(13), EB.longLine(19), EB.longLine(20)],

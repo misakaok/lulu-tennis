@@ -9,6 +9,7 @@ const RU = require('../../utils/rules');
 const P = require('../../utils/photo');
 const Nudge = require('../../utils/photo-nudge');
 const C = require('../../utils/consent');
+const E = require('../../utils/event');
 const nav = require('../../utils/nav');
 
 const STATE_TEXT = {
@@ -240,6 +241,8 @@ Page({
     const name = (this.data.name || '').trim();
     if (!name) { wx.showToast({ title: '请填写昵称', icon: 'none' }); return; }
     if (name.length > 10) { wx.showToast({ title: '昵称最多 10 个字', icon: 'none' }); return; }
+    const nickErr = (this.data.isNew || (this.edited && this.edited.name)) ? E.nickError(name) : '';
+    if (nickErr) { wx.showToast({ title: nickErr, icon: 'none' }); return; }
     if (this.data.gender !== 'm' && this.data.gender !== 'f') { wx.showToast({ title: '请选择性别', icon: 'none' }); return; }
     if (this.data.saving || this.leaving) return; // 保存好了、等着离开：再点不重复保存
     this.setData({ saving: true }); // 先上锁：连点「完成」不会弹两个询问框

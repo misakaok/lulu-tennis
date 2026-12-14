@@ -178,7 +178,15 @@ Page({
       if (wm && wp && wm.sig === weatherSig(d, wp) && Date.now() - wm.at < WEATHER_MEMO_MS) { this.wSig = wm.sig; this.setData({ weather: wm.w }); }
       // 天气不等活动详情：本机有这个活动就马上去查（和 drawDetail 同时读），云端读完详情再调一次也是接着这一个请求（cloud.cached 正在读的不重复发）
       this.loadWeather(d);
-      if (d.status !== 'signup' && peekCup && require('../../utils/member').isAdminLocal() && C.drawCupOf(d)) this.applyCup(peekCup);
+      if (d.status !== 'signup' && require('../../utils/member').isAdminLocal() && C.drawCupOf(d)) {
+        if (peekCup) this.applyCup(peekCup);
+        else if (!this.data.cupBox) {
+          // 内存里没有结算情况：还没打完的（只会是「全部场次结束后结算」）先按本页场次画出来，不等云端（12-14 用户嫌每次延迟出来）；
+          //   本页看着已打完的要看云端有没有结算过，照旧等云端，不先画「结算」按钮；标签能不能点（canEditCup）照旧等云端
+          const { cupBox } = cupStateOf(d, this.items, null);
+          if (cupBox && !cupBox.btn) this.setData({ cupBox });
+        }
+      }
     } catch (e) { console.warn('[活动详情] 本机缓存画不出来，等云端', e); }
   },
 
@@ -241,8 +249,8 @@ Page({
   // fresh：云端结果 { bundle, signups }；null 表示只是本机缓存的预览
   async show(d, all, me, myId, fresh, stale, previewExtra) {
     const signups = fresh ? fresh.signups : [];
+    d = Object.assign({}, d, { _id: d._id || this.id }); // 不原地修改共享缓存里的活动对象
     this.uidOf = ID.drawUids(d, signups); // 「我的比赛」按用户 ID 判断
-    d._id = d._id || this.id;
     this.d = d;
     this.allMatches = all;
     wx.setNavigationBarTitle({ title: d.title || '活动' });
@@ -277,8 +285,8 @@ Page({
     // 积分标签能不能点（管理员更正类别）：报名中一定还没结算，第一帧就定下来；已生成对阵的由 loadCupBox 按云端结果更正，
     // 这里不先清成 false（否则每次回到这页标签都会先变样再变回来）。顶部所有内容一次 setData，不分几帧蹦出来
     const cupOn = isAdmin && !!C.drawCupOf(d);
-    // 建活动时忘了选积分：管理员补选（2026-12-06，云端 setDrawCup 再核对；四人轮转双打不计积分）
-    const canAddCup = isAdmin && !C.drawCupOf(d) && !E.isRotation(d);
+    // 建活动时忘了选积分：管理员补选（2026-12-06，云端 setDrawCup 再核对；四人轮转双打、遭遇赛不在活动里结算积分）
+    const canAddCup = isAdmin && !C.drawCupOf(d) && !E.isRotation(d) && !E.isTeam(d);
     const posterBtnText = naturallyDone ? '生成战果图' : '生成对阵图';
     const top = {
       draw: d, meta, metaSign, levelText: E.levelRangeText(d), cupTag: C.drawCupText(d), seedLabel, seedRows, error: '', signing, ended, endReason, myName: (me && me.name) || '', myId,
@@ -1171,7 +1179,7 @@ Page({
       const r = await db.setFixtureSlot(this.id, key, slot);
       const slots = Object.assign({}, this.d.slots || {});
       if (r.slot) slots[key] = r.slot; else delete slots[key];
-      this.d.slots = slots;
+      this.d = Object.assign({}, this.d, { slots });
       this.setData({ slotEdit: null });
       this.renderSchedule();
       wx.showToast({ title: r.slot ? '已保存安排' : '已清除安排', icon: 'none' });

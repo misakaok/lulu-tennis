@@ -97,7 +97,7 @@ Page({
     goalPanel: false, goalSheet: false, goalForm: { matches: 50, hours: 20, level: 3.5 },
     goalMatchOpts: TR.GOAL_MATCH_OPTS, goalHourOpts: TR.GOAL_HOUR_OPTS,
     // 等级档位按 0.5 档写一位小数（3.0、4.0），不能在 wxml 里直接显示数字（会写成 3、4）
-    goalLevelOpts: TR.GOAL_LEVEL_OPTS.map((v) => ({ v, t: v ? R.fmt(v) : '暂不设' })),
+    goalLevelOpts: TR.GOAL_LEVEL_OPTS.map((v) => ({ v, t: v ? R.fmtTier(v) : '暂不设' })),
   },
 
   onLoad() {

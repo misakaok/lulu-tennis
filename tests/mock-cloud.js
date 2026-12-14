@@ -12,13 +12,23 @@ const WEATHER_PATH = path.resolve(__dirname, '../cloudfunctions/tennis/weather-a
 
 module.exports = function createEnv() {
   const env = { store: {}, openid: '', queries: 0, clock: 1000, deletedFiles: [], deleteFails: [], textChecks: [], mediaChecks: [] };
-  const IN = Symbol('in'), NEQ = Symbol('neq'), GT = Symbol('gt'), REMOVE = Symbol('remove'), INC = Symbol('inc');
+  const IN = Symbol('in'), NIN = Symbol('nin'), NEQ = Symbol('neq'), GT = Symbol('gt'), REMOVE = Symbol('remove'), INC = Symbol('inc');
   const SD = { serverDate: true };
   const coll = (n) => (env.store[n] = env.store[n] || {});
   const clone = (o) => JSON.parse(JSON.stringify(o));
+  // 模拟真实 MongoDB / 微信云数据库：嵌套对象键不能含「.」或以「$」开头
+  const checkBson = (v) => {
+    if (!v || typeof v !== 'object' || v === SD) return;
+    if (Array.isArray(v)) { v.forEach(checkBson); return; }
+    Object.keys(v).forEach((k) => {
+      if (k.indexOf('.') >= 0 || k[0] === '$') throw new Error(`invalid key name: ${k}`);
+      checkBson(v[k]);
+    });
+  };
   const match = (doc, w) => Object.keys(w || {}).every((k) => {
     const v = w[k], d = doc[k];
     if (v && v[IN]) return v.list.includes(d);
+    if (v && v[NIN]) return !v.list.includes(d);
     if (v && v[NEQ]) return JSON.stringify(d) !== JSON.stringify(v.v);
     if (v && v[GT]) return (typeof d === 'number' || typeof d === 'string') && typeof d === typeof v.v && d > v.v;
     if (Array.isArray(d) && !Array.isArray(v)) return d.includes(v);
@@ -29,17 +39,22 @@ module.exports = function createEnv() {
       const v = data[k];
       // 'a.b' 和真实数据库一样只改嵌套字段（中间没有对象时建一个）
       const ks = k.split('.'); let t = doc;
+      if (ks.some((x) => !x || x[0] === '$')) throw new Error(`invalid key name: ${k}`);
       ks.slice(0, -1).forEach((x) => { if (!t[x] || typeof t[x] !== 'object') t[x] = {}; t = t[x]; });
       const last = ks[ks.length - 1];
       if (v && v[REMOVE]) delete t[last];
       else if (v && v[INC]) t[last] = (typeof t[last] === 'number' ? t[last] : 0) + v.n;
-      else t[last] = v === SD ? ++env.clock : v && v.__set ? clone(v.v) : clone(v === undefined ? null : v);
+      else {
+        const val = v === SD ? ++env.clock : v && v.__set ? clone(v.v) : clone(v === undefined ? null : v);
+        checkBson(val);
+        t[last] = val;
+      }
     });
     return doc;
   };
   const cmp = (x, y) => (x === y ? 0 : x === undefined || x === null ? -1 : y === undefined || y === null ? 1 : x < y ? -1 : 1);
-  function query(n, st) {
-    const q = (m) => query(n, Object.assign({}, st, m));
+  function query(n, st, throwOnNotFound = true) {
+    const q = (m) => query(n, Object.assign({}, st, m), throwOnNotFound);
     const rows = () => {
       const r = Object.values(coll(n)).filter((d) => match(d, st.where));
       const orders = st.orders || [];
@@ -68,7 +83,10 @@ module.exports = function createEnv() {
         get: async () => {
           env.queries++;
           if (env.beforeDocGet) await env.beforeDocGet(n, id);
-          if (!coll(n)[id]) throw new Error('document not exist');
+          if (!coll(n)[id]) {
+            if (!throwOnNotFound) return { data: null };
+            throw new Error('document not exist');
+          }
           const data = clone(coll(n)[id]);
           if (env.afterDocGet) await env.afterDocGet(n, id);
           return { data };
@@ -80,14 +98,14 @@ module.exports = function createEnv() {
     };
   }
   const command = {
-    in: (list) => ({ [IN]: true, list }), neq: (v) => ({ [NEQ]: true, v }), gt: (v) => ({ [GT]: true, v }),
+    in: (list) => ({ [IN]: true, list }), nin: (list) => ({ [NIN]: true, list }), neq: (v) => ({ [NEQ]: true, v }), gt: (v) => ({ [GT]: true, v }),
     set: (v) => ({ __set: 1, v }), remove: () => ({ [REMOVE]: true }), inc: (n) => ({ [INC]: true, n }),
   };
   let transactions = Promise.resolve();
   const runTransaction = (fn) => {
     const run = transactions.then(async () => {
       const before = clone(env.store);
-      try { return await fn({ collection: (n) => query(n, {}) }); }
+      try { return await fn({ collection: (n) => query(n, {}, true) }); }
       catch (e) { env.store = before; throw e; }
     });
     transactions = run.catch(() => {});
@@ -95,7 +113,10 @@ module.exports = function createEnv() {
   };
   const sdk = {
     DYNAMIC_CURRENT_ENV: 'dyn', init() {},
-    database: () => ({ collection: (n) => query(n, {}), serverDate: () => SD, command, runTransaction }),
+    database: (opts) => {
+      const throwOnNotFound = !(opts && opts.throwOnNotFound === false);
+      return { collection: (n) => query(n, {}, throwOnNotFound), serverDate: () => SD, command, runTransaction };
+    },
     getWXContext: () => ({ OPENID: env.openid, ENV: env.env === undefined ? 'env1' : env.env, SOURCE: env.source || '' }),
     downloadFile: async ({ fileID }) => ({ fileContent: Buffer.from((env.fileContents || {})[fileID] || fileID) }),
     uploadFile: async ({ cloudPath, fileContent }) => {

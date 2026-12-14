@@ -69,6 +69,13 @@ function get(path) {
   return new Promise((resolve, reject) => {
     let auth;
     try { auth = token(); } catch (e) { reject(Object.assign(new Error('天气接口私钥不对：' + e.message), { status: 401 })); return; }
+    let settled = false, hardTimer = null;
+    const finish = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      if (hardTimer) clearTimeout(hardTimer);
+      fn(val);
+    };
     const req = https.get({
       host, path, headers: { Authorization: 'Bearer ' + auth, 'Accept-Encoding': 'gzip' }, timeout: TIMEOUT_MS,
     }, (res) => {
@@ -77,15 +84,17 @@ function get(path) {
       res.on('end', () => {
         let json = null;
         try { json = parse(Buffer.concat(chunks), res.headers['content-encoding']); } catch (e) { json = null; }
-        if (res.statusCode >= 200 && res.statusCode < 300 && json) resolve(json);
+        if (res.statusCode >= 200 && res.statusCode < 300 && json) finish(resolve, json);
         else {
           const why = json && json.error ? `${json.error.title || ''} ${json.error.detail || ''}`.trim() : '';
-          reject(Object.assign(new Error(`天气接口返回 ${res.statusCode}${why ? '：' + why : ''}`), { status: res.statusCode }));
+          finish(reject, Object.assign(new Error(`天气接口返回 ${res.statusCode}${why ? '：' + why : ''}`), { status: res.statusCode }));
         }
       });
+      res.on('error', (err) => finish(reject, err));
     });
+    hardTimer = setTimeout(() => { req.destroy(new Error('天气接口超时')); }, TIMEOUT_MS + 500);
     req.on('timeout', () => req.destroy(new Error('天气接口超时')));
-    req.on('error', reject);
+    req.on('error', (err) => finish(reject, err));
   });
 }
 

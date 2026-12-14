@@ -312,7 +312,9 @@ Page({
     }
     if (!list || !list.length) return false;
     const K = require('../../utils/racket');
-    const el = draft && draft.startedAt && draft.endedAt ? Math.round((draft.endedAt - draft.startedAt) / 60000) : 0;
+    const t0 = draft && (draft.startedAt || draft.createdAt);
+    const t1 = draft && (draft.endedAt || draft.updatedAt);
+    const el = t0 && t1 ? Math.round((t1 - t0) / 60000) : 0;
     const est = el >= 5 && el <= 600 ? el : K.estimateMatchMins(sets);
     this.setData({ rkOpen: true, rkBusy: false, rkList: list, rkId: list[0].id, rkMin: String(est), rkDate: date });
     return true;

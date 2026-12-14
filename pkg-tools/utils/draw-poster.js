@@ -67,15 +67,25 @@ function buildModel(draw, matches, opts) {
   const ent = (e) => (who && e ? E.teamLabel(mem(e)) : e);
   const cfg = E.cfgOf(d);
   const isDouble = cfg.type !== 'single'; // 双打、遭遇赛（三人一队）：按队算、表头写「队伍」
+  const isTeam = E.isTeam(d);
   const isRot = E.isRotation(d);
   const progress = E.progressOf(d, ms);
   const ended = !!d.endedAt;
   const allDone = progress.total > 0 && ((!!progress.champion && !progress.thirdPending) || progress.done === progress.total);
 
   const slotsMap = Object.create(null);
+  const tieSlots = Object.create(null);
   E.scheduleOf(d, ms).forEach((item) => {
-    if (item && item.key && item.slotText) slotsMap[item.key] = item.slotText;
+    if (!item || !item.key || !item.slotText) return;
+    slotsMap[item.key] = item.slotText;
+    if (item.tie && item.tie.key) (tieSlots[item.tie.key] = tieSlots[item.tie.key] || []).push(item.slotText);
   });
+  Object.keys(tieSlots).forEach((tk) => {
+    const uniq = Array.from(new Set(tieSlots[tk]));
+    if (uniq.length) slotsMap[tk] = uniq.join(' / ');
+  });
+  const tieNoteOf = (t) => (t && t.wins && t.wins[0] === 1
+    ? `局数 ${t.games[0]}:${t.games[1]}${t.byDouble ? ' · 看双打' : ''}` : '');
 
   const modeLbl = E.MODES[d.mode] || E.MODES.bracket;
   const catLbl = E.categoryText(d);
@@ -145,6 +155,7 @@ function buildModel(draw, matches, opts) {
         fixtures: compact ? [] : g.fixtures.map((f) => ({
           label: `R${f.round || 1}`,
           slot: slotsMap[f.key] || '',
+          tieNote: tieNoteOf(f.tie),
           aName: ent(f.a),
           bName: ent(f.b),
           aMembers: mem(f.a),
@@ -175,6 +186,7 @@ function buildModel(draw, matches, opts) {
         return {
           label,
           slot: m.key ? (slotsMap[m.key] || '') : '',
+          tieNote: tieNoteOf(m.tie),
           aName,
           bName,
           aMembers: !m.a.bye && !m.a.tbd && m.a.name ? mem(m.a.name) : [],
@@ -219,6 +231,7 @@ function buildModel(draw, matches, opts) {
     statusText,
     statusLime,
     isDouble,
+    isTeam,
     isRot,
     hasGroups: groups.length > 0,
     champion: progress.champion ? ent(progress.champion) : '',
@@ -310,7 +323,7 @@ function drawPhoto(ctx, img, x, cy, r) {
 }
 
 function drawAvatars(ctx, members, cx, cy, r) {
-  const list = (members || []).slice(0, 2);
+  const list = (members || []).slice(0, 3);
   if (!list.length) return 0;
   const step = r * 1.45;
   list.forEach((name, idx) => {
@@ -341,7 +354,7 @@ function drawAvatars(ctx, members, cx, cy, r) {
     ctx.fillText(initialOf(name), x, cy + 0.5);
   });
   ctx.textAlign = 'left';
-  return list.length === 2 ? r * 2 + step : r * 2;
+  return r * 2 + (list.length - 1) * step;
 }
 
 // 绘制单张 TNNS Live 风格对阵卡片
@@ -360,10 +373,10 @@ function drawMatchCard(ctx, m, x, y, w, h, spotlight) {
   ctx.font = `bold 19px ${FONT}`;
   ctx.fillText(m.label || '', x + 18, y + 22);
 
-  const rightHint = m.slot || (m.auto ? '轮空' : m.done ? '已完赛' : '待打');
+  const rightHint = (m.done && m.tieNote) || m.slot || (m.auto ? '轮空' : m.done ? '已完赛' : '待打');
   ctx.textAlign = 'right';
-  ctx.fillStyle = m.slot ? '#6E6EA3' : (m.done ? '#70708C' : '#A4A4BC');
-  ctx.font = `${m.slot ? 'bold ' : ''}18px ${FONT}`;
+  ctx.fillStyle = (m.done && m.tieNote) || m.slot ? '#6E6EA3' : (m.done ? '#70708C' : '#A4A4BC');
+  ctx.font = `${(m.done && m.tieNote) || m.slot ? 'bold ' : ''}18px ${FONT}`;
   ctx.fillText(fitText(ctx, rightHint, w - 120), x + w - 18, y + 22);
   ctx.textAlign = 'left';
 
@@ -662,7 +675,7 @@ function paintBody(ctx, model, genDate) {
       ctx.textAlign = 'right';
       ctx.fillStyle = '#84849E';
       ctx.font = `20px ${FONT}`;
-      ctx.fillText(`${g.done}/${g.total} 场`, PAD + CARD_W - 24, y + 37);
+      ctx.fillText(`${g.done}/${g.total} ${m.isTeam ? '对抗' : '场'}`, PAD + CARD_W - 24, y + 37);
       ctx.textAlign = 'left';
 
       // 表头
@@ -769,7 +782,7 @@ function paintBody(ctx, model, genDate) {
       ctx.textAlign = 'left';
       ctx.fillStyle = '#84849E';
       ctx.font = `20px ${FONT}`;
-      ctx.fillText(`${rd.matches.length} 场`, PAD + 128, y + 17);
+      ctx.fillText(`${rd.matches.length} ${m.isTeam ? '对抗' : '场'}`, PAD + 128, y + 17);
       y += 42;
 
       const cols = rd.matches.length === 1 ? 1 : 2;

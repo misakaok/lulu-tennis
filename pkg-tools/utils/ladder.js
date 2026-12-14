@@ -41,11 +41,13 @@ function normRoster(raw) {
     const id = String(p.id || p.uid || `p${i + 1}`);
     if (seen[id]) return;
     seen[id] = 1;
+    const lv = typeof p.level === 'number' && isFinite(p.level) ? p.level : R.DEFAULT_LEVEL;
     out.push({
       id,
       uid: p.uid || (String(id).startsWith('q') ? '' : id),
       name: String(p.name || `${i + 1} 号球友`),
-      lv: typeof p.level === 'number' && isFinite(p.level) ? p.level : R.DEFAULT_LEVEL,
+      lv,
+      lvText: typeof p.lvText === 'string' && p.lvText ? p.lvText : (p.rated === false || String(id).startsWith('q') ? R.fmtTier(lv) : R.fmt(lv)),
     });
   });
   return out;
@@ -89,7 +91,7 @@ function statsFromHistory(roster, history) {
   const partnerCnt = Object.create(null);
   roster.forEach((p, idx) => {
     byId[p.id] = {
-      id: p.id, uid: p.uid, name: p.name, lv: p.lv, lvText: R.fmt(p.lv), order: idx,
+      id: p.id, uid: p.uid, name: p.name, lv: p.lv, lvText: p.lvText || R.fmt(p.lv), order: idx,
       played: 0, rest: 0, win: 0, lose: 0, tie: 0,
       pf: 0, pa: 0, diff: 0,
       topPlayed: 0, topWin: 0,

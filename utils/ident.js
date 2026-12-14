@@ -82,6 +82,7 @@ function idsFor(names, uidOf) { return (names || []).map((n) => (uidOf && uidOf[
 // 云函数用完全相同的规则在服务端重新计算，不信任前端写进比赛记录的 ID
 function drawUids(draw, signups) {
   const out = Object.assign({}, (draw && draw.uidOf) || {});
+  if (draw && Array.isArray(draw.uidEntries)) draw.uidEntries.forEach((p) => { if (Array.isArray(p) && typeof p[0] === 'string') out[p[0]] = p[1]; });
   (signups || []).forEach((s) => {
     if (s.partner && s.partnerId) out[s.partner] = s.partnerId;
   });

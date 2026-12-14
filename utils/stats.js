@@ -57,7 +57,7 @@ function display(stats, name, profile, uid) {
     // 报名名单显示「4 胜 1 负」（2026-12-01 用户要求，原来的「场数 N 场 胜率 X%」在窄屏上会折到第二行）
     record: s && s.played ? `${s.win} 胜 ${s.played - s.win} 负` : NONE,
     rank: rankText(s, (n) => `第 ${n} 名`),
-    level: s && s.played ? R.fmt(s.level) + (s.provisional ? ' 定级中' : '') : self !== null ? `${R.fmt(self)} 自评` : NONE,
+    level: s && s.played ? R.fmt(s.level) + (s.provisional ? ' 定级中' : '') : self !== null ? `${R.fmtTier(self)} 自评` : NONE,
   };
 }
 
@@ -92,7 +92,7 @@ function boards(matches, ratings, type, month) {
 //   返回 { champ, bagel, egg }，各自是 { 统计身份: 数值 }
 function tally(matches, type) {
   const { isNormal } = require('./rules');
-  const { isFinal } = require('./career');
+  const { isFinal, teamFinals } = require('./career');
   const H = require('./highlight');
   const champ = {}, bagel = {}, egg = {};
   const add = (o, m, side, v) => { if (v) (m[side] || []).forEach((n, i) => { const k = (m[side + 'Keys'] || [])[i] || n; o[k] = (o[k] || 0) + v; }); };
@@ -101,6 +101,9 @@ function tally(matches, type) {
     if (!isNormal(m)) return;
     ['a', 'b'].forEach((side) => { const n = H.bagelSets(m, side); add(bagel, m, side, n); add(egg, m, side === 'a' ? 'b' : 'a', n); });
   });
+  if (type === 'all') {
+    teamFinals(matches).forEach((tf) => { add(champ, tf, tf.winner, 1); });
+  }
   return { champ, bagel, egg };
 }
 

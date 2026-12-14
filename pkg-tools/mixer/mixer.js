@@ -118,13 +118,15 @@ Page({
     if (!this.demoMode) (this.data.picked || []).forEach((p) => { pickedMap[p.id] = 1; });
     if (!this.ldDemoMode) (this.data.ldPicked || []).forEach((p) => { ldPickedMap[p.id] = 1; });
     const list = (players || []).filter((p) => p && p.name && p.uid && !p.left).map((p) => {
+      const rated = !!R.ratingOf(ratings, p.name, players, p.uid);
       const lv = R.levelOf(ratings, p.name, players, p.uid);
       return {
         id: p.uid,
         uid: p.uid,
         name: p.name,
         level: lv,
-        lvText: R.fmt(lv),
+        rated,
+        lvText: rated ? R.fmt(lv) : R.fmtTier(lv),
         on: !!pickedMap[p.uid],
         ldOn: !!ldPickedMap[p.uid],
       };
@@ -352,7 +354,7 @@ Page({
     if (!r.ok) { wx.showToast({ title: r.msg, icon: 'none' }); return; }
     LD.saveSession(r.session);
     this.syncLadder(r.session);
-    wx.showToast({ title: `已生成第 ${r.session.current.round} 轮`, icon: 'success' });
+    wx.showToast({ title: `已生成第 ${r.session.current.round} 轮`, icon: 'none' });
   },
 
   undoLdRound() {

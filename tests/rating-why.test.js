@@ -26,9 +26,9 @@ function settled(levels) {
   return { pre, start };
 }
 const why = (list, start, id, key) => { const r = R.computeRatings(list, start); return { r, w: R.whyOf(r, id, key), x: r.explain[id][key] }; };
-const noNumbers = (w) => [w.reason, w.tierText].concat(w.notes).forEach((t) => assert.ok(!/\d\.\d\d|[+-]\d/.test(t), '界面文字不显示水平分的变化数字：' + t));
+const noNumbers = (w) => [w.reason].concat(w.notes).forEach((t) => assert.ok(!/[+-]\d/.test(t), '涨跌只给箭头，不写变化的数字：' + t));
 
-test('输球涨分：输了但得局率高于赛前预期，水平分上升；档位变了写「2.5 → 3.0」', () => {
+test('输球涨分：输了但得局率高于赛前预期，水平分上升；比赛等级写两位小数「2.50 → 2.79」', () => {
   const m = one(['me'], ['op'], 'b', [{ a: 4, b: 6 }]);
   const { w, x } = why([m], { me: 2.5, op: 3.5 }, m._id, 'me');
   assert.strictEqual(x.share, 0.4);
@@ -36,10 +36,10 @@ test('输球涨分：输了但得局率高于赛前预期，水平分上升；�
   assert.ok(x.share > x.expected && x.delta > 0 && !x.won);
   assert.deepStrictEqual([w.dir, w.arrow, w.title], ['up', '↑', '水平分上升']);
   assert.strictEqual(w.reason, '这场输了，但你的得局率高于赛前预期，水平分上升了');
-  assert.strictEqual(w.tierText, `显示档位 2.5 → ${R.fmt(x.after)}`);
-  assert.notStrictEqual(R.fmt(x.after), '2.5');
+  assert.strictEqual(w.tierText, `比赛等级 2.50 → ${R.fmt(x.after)}`);
+  assert.ok(/^\d\.\d\d$/.test(R.fmt(x.after)) && R.fmt(x.after) !== '2.50');
   assert.deepStrictEqual([w.shareText, w.expectedText], ['4/10 局 · 40%', `${Math.round(x.expected * 100)}%`]);
-  assert.deepStrictEqual([w.mineLv, w.oppLv], ['2.5', '3.5']);
+  assert.deepStrictEqual([w.mineLv, w.oppLv], ['2.50', '3.50']);
   noNumbers(w);
 });
 
@@ -136,17 +136,17 @@ test('到了下限：战绩列表的箭头（deltas）、走势（history）和�
   assert.strictEqual(R.fmtDelta(r.deltas[m._id].me), '');
 });
 
-test('档位未变：内部水平分变了，按 0.5 档显示还是 3.0，写「本场水平分有变化，显示档位仍为 3.0」', () => {
+test('比赛等级两位小数：变了写「比赛等级 3.00 → 3.xx」，没变写「比赛等级仍为 3.00」', () => {
   const { pre, start } = settled({ me: 3.0, op: 3.0 });
   const m = one(['me'], ['op'], 'a', [{ a: 6, b: 4 }]);
   const { w, x } = why(pre.concat(m), start, m._id, 'me');
-  assert.ok(x.after !== x.before && R.fmt(x.after) === '3.0' && R.fmt(x.before) === '3.0');
-  assert.strictEqual(w.tierText, '本场水平分有变化，显示档位仍为 3.0');
+  assert.ok(x.after > x.before);
+  assert.strictEqual(w.tierText, `比赛等级 3.00 → ${R.fmt(x.after)}`);
   assert.strictEqual(w.reason, '这场赢了，你的得局率也高于赛前预期，水平分上升了');
   // 得局率和预期一样：没有变化
   const even = one(['me'], ['op'], 'a', [{ a: 5, b: 5 }]);
   const e = why(pre.concat(even), start, even._id, 'me');
-  assert.deepStrictEqual([e.w.dir, e.w.tierText], ['flat', '显示档位仍为 3.0']);
+  assert.deepStrictEqual([e.w.dir, e.w.tierText], ['flat', '比赛等级仍为 3.00']);
   assert.strictEqual(e.w.reason, '你的得局率和赛前预期几乎一样，水平分基本没有变化');
 });
 
@@ -158,7 +158,7 @@ test('双打：用双方队伍水平（两人平均）解释，「你们」，�
   assert.ok(Math.abs(x.expected - R.expectedShare(2.5, 3.0)) < 1e-12);
   assert.strictEqual(r.explain[m._id].pa.delta, x.delta, '同队两人变化相同');
   assert.ok(w.double);
-  assert.deepStrictEqual([w.mineLv, w.oppLv], ['2.5', '3.0']);
+  assert.deepStrictEqual([w.mineLv, w.oppLv], ['2.50', '3.00']);
   assert.strictEqual(w.reason, '这场赢了，你们的得局率也高于赛前预期，水平分上升了');
   assert.ok(w.notes.some((t) => /两人平均/.test(t)));
   // 对方队伍：输了且得局率低于预期
@@ -267,7 +267,7 @@ test('比赛详情页：只给本人看自己参加的正式比赛；弃权、�
   assert.ok(!/delta\.toFixed|level\.toFixed|after\.toFixed|before\.toFixed/.test(js));
 });
 
-test('水平分模拟（simulateMatch）与赛前交手预览（matchupPreview）：与正式计算同公式、只按 0.5 档与箭头展示', () => {
+test('水平分模拟（simulateMatch）与赛前交手预览（matchupPreview）：与正式计算同公式、等级两位小数、涨跌只给箭头', () => {
   const { pre, start } = settled({ me: 2.5, op: 3.5, hi: 4.0 });
   const players = [
     { name: '我', uid: 'me', self: true, level: 2.5 },
@@ -277,9 +277,10 @@ test('水平分模拟（simulateMatch）与赛前交手预览（matchupPreview�
   const ratings = R.computeRatings(pre, start);
   // 输成 4:6 但高于预期 → 水平分上升
   const simUp = R.simulateMatch(ratings, players, { aKeys: ['me'], bKeys: ['op'], aNames: ['我'], bNames: ['强手'], mySide: 'a', myKey: 'me', gamesA: 4, gamesB: 6 });
-  assert.deepStrictEqual([simUp.dir, simUp.arrow, simUp.beforeTier], ['up', '↑', '2.5']);
+  assert.deepStrictEqual([simUp.dir, simUp.arrow, simUp.beforeTier, simUp.tierUp], ['up', '↑', '2.50', true]);
   assert.match(simUp.summary, /虽败犹荣/);
-  assert.ok(!/\d\.\d\d|[+-]\d/.test(simUp.summary + simUp.tierText), '不暴露两位小数或涨跌数字');
+  assert.strictEqual(simUp.tierText, `比赛等级 2.50 → ${simUp.afterTier}`);
+  assert.ok(!/[+-]\d/.test(simUp.summary + simUp.tierText), '不写涨跌数字');
   // 分差大赢 6:0：照常小幅上升（2026-12-04 去掉「高出 0.5 不加分」）
   const simBig = R.simulateMatch(ratings, players, { aKeys: ['hi'], bKeys: ['me'], aNames: ['高手'], bNames: ['我'], mySide: 'a', myKey: 'hi', gamesA: 6, gamesB: 0 });
   assert.deepStrictEqual([simBig.dir, simBig.arrow], ['up', '↑']);

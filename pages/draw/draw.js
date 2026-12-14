@@ -132,8 +132,8 @@ const HERO_MS = 3000; // 每张停 3 秒（2026-11-23 用户嫌 4 秒慢）
 Page({
   data: { shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', tabSeg: 'all', mineCount: 0, next: null, signed: [], nextStale: false, canPublish: false, slide: 0 },
   onLoad() {
-    // 朋友圈单页模式：只显示固定介绍，不读缓存、不调云函数（见 utils/timeline.js）
-    if (TL.isTimeline()) { this.timeline = true; this.setData({ timeline: true, loading: false }); return; }
+    // 朋友圈单页模式：只显示固定介绍，隐藏自绘标签栏，不读缓存、不调云函数（见 utils/timeline.js）
+    if (TL.isTimeline()) { this.timeline = true; M.hideTabs(); this.setData({ timeline: true, loading: false }); return; }
     // 访客（不是正式成员，在准入页点了左上角主页）：显示同样的固定介绍和「用邀请码加入」，不读缓存、不调受保护的云函数（见 utils/member.js）
     if (M.isGuest()) { this.guest = true; this.setData({ guest: true, loading: false }); return; }
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';

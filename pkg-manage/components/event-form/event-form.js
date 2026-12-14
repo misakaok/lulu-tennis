@@ -79,7 +79,7 @@ Component({
 
     // 建议水平：只选了一头时另一头跟着取同一档；最低选得比最高还高（或反过来）时，另一头跟过去，保证最低 ≤ 最高
     levelView(l) {
-      return l ? { min: R.fmt(l.min), max: R.fmt(l.max), minIndex: LEVEL_VALUES.indexOf(l.min), maxIndex: LEVEL_VALUES.indexOf(l.max) } : null;
+      return l ? { min: R.fmtTier(l.min), max: R.fmtTier(l.max), minIndex: LEVEL_VALUES.indexOf(l.min), maxIndex: LEVEL_VALUES.indexOf(l.max) } : null;
     },
     setLevel(level) {
       const l = E.levelRangeOf(level);

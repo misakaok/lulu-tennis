@@ -69,9 +69,13 @@ function drawSig(d, myId, mine, matches, waiting) {
   if (entrant) {
     E.scheduleOf(d, matches || []).forEach((x) => {
       if (x.done) return;
-      const aIds = ID.idsFor(x.aMembers, uidOf), bIds = ID.idsFor(x.bMembers, uidOf);
+      const unshown = !!(x.tie && !x.tie.shown);
+      const aM = unshown ? (x.tie.tbdA ? [] : E.membersOf(d, x.tie.a)) : x.aMembers;
+      const bM = unshown ? (x.tie.tbdB ? [] : E.membersOf(d, x.tie.b)) : x.bMembers;
+      const aIds = ID.idsFor(aM, uidOf), bIds = ID.idsFor(bM, uidOf);
       const side = aIds.indexOf(myId) >= 0 ? 'a' : bIds.indexOf(myId) >= 0 ? 'b' : '';
-      if (side && !wd[x[side]]) slots[x.key] = x.slotText || '';
+      const ent = x.tie ? x.tie[side] : x[side];
+      if (side && !wd[ent]) slots[x.key] = x.slotText || '';
     });
   }
   return {

@@ -65,11 +65,12 @@ function courtPlan(d, items, day, today) {
 
 function block(x) {
   const st = x.done ? 'done' : x.mine ? 'mine' : x.ready ? 'ready' : 'tbd';
+  const unshown = !!(x.tie && !x.tie.shown);
   return {
     key: x.key,
     stage: x.stage || '',
-    a: x.aText || x.a || '待定',
-    b: x.bText || x.b || '待定',
+    a: unshown ? (x.tie.tbdA ? x.tie.labelA || '待定' : x.tie.a || '待定') : (x.aText || x.a || '待定'),
+    b: unshown ? (x.tie.tbdB ? x.tie.labelB || '待定' : x.tie.b || '待定') : (x.bText || x.b || '待定'),
     score: x.done ? x.score || '' : '',
     st,
     mine: !!x.mine,

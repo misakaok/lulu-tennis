@@ -1218,3 +1218,78 @@ test('对阵长图：从活动详情点进来（这次启动 60 秒内刚从云�
   assert.deepStrictEqual((await run(true, 'cloud://b.jpg')).all, [true, true], '核对回来照片换了：重画');
   assert.deepStrictEqual(await run(false, 'cloud://a.jpg'), { first: [false], all: [false, true] }, '内存里没有：先画占位版，核对完再画');
 });
+
+test('P2 · 场边记分草稿时长读取 createdAt/updatedAt、排班与冲场 0 场自评按 0.5 档展示、年度战报图两位小数等级防贴边', () => {
+  // 1. 录分页 openRkPrompt 读取 scorer.js 草稿的 createdAt / updatedAt 算出真实分钟数
+  const SC = require('../pkg-manage/utils/scorer');
+  const scoreFile = path.resolve(__dirname, '../pkg-manage/score/score.js');
+  let scoreDef;
+  vm.runInNewContext(fs.readFileSync(scoreFile, 'utf8'), {
+    require: createRequire(scoreFile), Page: (d) => { scoreDef = d; }, wx: {}, console,
+  });
+  const t0 = 1700000000000;
+  let draft = SC.start({ setGames: 4, noAd: true, bestOf: 1 }, t0);
+  draft = SC.addPoint(draft, 'a', t0 + 43 * 60000);
+  const pg = Object.assign({}, scoreDef, {
+    liveRks: [{ id: 'rk1', name: '主力拍' }],
+    data: JSON.parse(JSON.stringify(scoreDef.data)),
+    setData(o) { Object.assign(this.data, o); },
+  });
+  assert.strictEqual(pg.openRkPrompt([{ a: 4, b: 2 }], '2026-12-14', draft), true);
+  assert.strictEqual(pg.data.rkMin, '43', '按场边记分起止时间算出 43 分钟，而非退回局数估算');
+
+  // 2. 双打排班与升降级冲场：有正式比赛的显示两位小数（R.fmt），0 场自评显示一位小数档位（R.fmtTier）
+  const R = require('../utils/rating');
+  const players = [
+    { uid: 'u1', name: '已定级', level: 3.0, self: true },
+    { uid: 'u2', name: '零场自评', level: 3.0, self: true },
+    { uid: 'u3', name: '对手甲', level: 3.0, self: true },
+    { uid: 'u4', name: '对手乙', level: 3.0, self: true },
+  ];
+  const matches = [
+    { _id: 'm1', date: '2026-12-01', type: 'single', a: ['已定级'], b: ['对手甲'], aKeys: ['u1'], bKeys: ['u3'], sets: [{ a: 4, b: 1 }], winner: 'a', outcome: 'normal', createdAt: 1 },
+  ];
+  const mixerFile = path.resolve(__dirname, '../pkg-tools/mixer/mixer.js');
+  let mxDef;
+  vm.runInNewContext(fs.readFileSync(mixerFile, 'utf8'), {
+    require: createRequire(mixerFile), Page: (d) => { mxDef = d; }, wx: { hideShareMenu() {} }, console,
+  });
+  const mp = Object.assign({}, mxDef, { data: JSON.parse(JSON.stringify(mxDef.data)), setData(o) { Object.assign(this.data, o); } });
+  mp.buildList(players, matches);
+  const pRated = mp.data.all.find((x) => x.uid === 'u1');
+  const pSelf = mp.data.all.find((x) => x.uid === 'u2');
+  assert.strictEqual(pRated.lvText, R.fmt(pRated.level));
+  assert.strictEqual(pSelf.lvText, '3.0', '0 场正式比赛的自评档位显示 3.0 而非 3.00');
+  const sch = MX.schedule(mp.data.all, { rounds: 1, courts: 1 });
+  assert.strictEqual(sch.summary.find((x) => x.id === 'u2').lv, '3.0');
+  const lds = LD.startSession(mp.data.all, { mode: 'king', preset: 'g4' });
+  assert.strictEqual(LD.standings(lds).find((x) => x.id === 'u2').lvText, '3.0');
+
+  // 3. 年度战报图：4 字符两位小数等级（如 3.67）在宽字体下自动收窄左列长昵称，留出至少 24px 间距
+  const Poster = require('../pkg-tools/utils/poster');
+  const noop = () => {};
+  const drawn = [];
+  const wideCtx = {
+    font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, textAlign: 'left', textBaseline: 'middle',
+    createLinearGradient: () => ({ addColorStop: noop }),
+    beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, arcTo: noop, quadraticCurveTo: noop,
+    fillRect: noop, rect: noop, fill: noop, stroke: noop, save: noop, restore: noop, clip: noop, setLineDash: noop, drawImage: noop,
+    measureText(s) {
+      const px = /(\d+)px/.exec(this.font);
+      const size = px ? Number(px[1]) : 24;
+      return { width: String(s || '').length * (size >= 100 ? 66 : size * 0.95) };
+    },
+    fillText(s, x, y) { drawn.push({ t: String(s || ''), font: this.font, x, y, w: this.measureText(s).width }); },
+  };
+  Poster.paint(wideCtx, {
+    year: '2026', name: '一个特别特别长的十个字昵称', initial: '一', color: '#A3A3CB', tier: '中高级球员',
+    level: '3.67', played: 6, win: 4, lose: 2, rate: '67%', days: 3, gamesWon: 24, gamesLost: 14, bestStreak: 3, bestMonth: '12月 · 6 场',
+    style: PV.styleView([], 'u1'),
+  }, '2026-12-14');
+  const nmDraw = drawn.find((d) => d.t.startsWith('一个'));
+  const lvDraw = drawn.find((d) => d.t === '3.67');
+  assert.ok(nmDraw && lvDraw);
+  const nameRight = nmDraw.x + nmDraw.w;
+  const lvLeft = lvDraw.x - lvDraw.w;
+  assert.ok(lvLeft - nameRight >= 24 - 1e-6, `昵称右缘(${nameRight})与等级左缘(${lvLeft})至少留 24px 间距`);
+});

@@ -12,13 +12,15 @@ const test = (name, fn) => T.push({ name, fn });
 const m = (id, a, b, aIds, bIds, winner, ga, gb, date) => ({ _id: id, a, b, aIds, bIds, winner, sets: [{ a: ga, b: gb }], date, createdAt: id.length });
 const profiles = (list) => { const o = {}; list.forEach((p) => { if (p.uid) o[p.uid] = p; }); return o; };
 
-test('等级显示：按 0.5 一档四舍五入（内部精确值不变）；涨跌只显示箭头', () => {
-  const cases = [[3.03, '3.0'], [2.93, '3.0'], [2.55, '2.5'], [2.74, '2.5'], [2.75, '3.0'], [3.24, '3.0'], [3.25, '3.5'], [2.5, '2.5'], [1.0, '1.0'], [7.0, '7.0']];
+test('等级显示：比赛等级两位小数（2.67、3.12），自评等档位 0.5 一档（fmtTier）；涨跌只显示箭头', () => {
+  const cases = [[3.03, '3.03'], [2.674, '2.67'], [3.125, '3.13'], [2.5, '2.50'], [1.0, '1.00'], [7.0, '7.00']];
   for (const [x, t] of cases) assert.strictEqual(R.fmt(x), t, String(x));
-  R.SELF_LEVELS.forEach((l) => assert.strictEqual(R.fmt(l.v), l.v.toFixed(1)));
+  const tiers = [[3.03, '3.0'], [2.93, '3.0'], [2.55, '2.5'], [2.74, '2.5'], [2.75, '3.0'], [3.24, '3.0'], [3.25, '3.5']];
+  for (const [x, t] of tiers) assert.strictEqual(R.fmtTier(x), t, String(x));
+  R.SELF_LEVELS.forEach((l) => assert.strictEqual(R.fmtTier(l.v), l.v.toFixed(1)));
   assert.deepStrictEqual([R.fmtDelta(0.03), R.fmtDelta(-0.07), R.fmtDelta(0)], ['↑', '↓', '']);
   const r = R.computeRatings([m('x1', ['A'], ['B'], [], [], 'a', 6, 4, '2026-11-01')], {});
-  assert.ok(r.players.A.level !== 2.5 && R.fmt(r.players.A.level) === '2.5', '内部仍是两位小数，显示按档');
+  assert.ok(r.players.A.level !== 2.5 && R.fmt(r.players.A.level) === r.players.A.level.toFixed(2), '比赛等级显示两位小数');
 });
 
 test('两个账号同名：统计分开，各自主页只有自己的比赛', () => {
@@ -107,7 +109,7 @@ test('交手记录：按用户 ID、只算分在两边的比赛（搭档不算�
   assert.strictEqual(PV.h2hView(ms, '', '', 'bob', 'Bob'), null);
   assert.deepStrictEqual(PV.h2hView(ms, 'cat', 'Cat', 'dan', 'Dan').rows.map((x) => x.id), ['h4']); // h3 是搭档，只有 h4 是对手
 });
-test('等级走势：取最近 30 场，和等级历史一致；刻度和柱子同一把尺（0.5 一档）；不足 2 场不显示', () => {
+test('等级走势：取最近 30 场，和等级历史一致；刻度和柱子同一把尺（刻度 0.5 一档，首尾和最高写两位小数）；不足 2 场不显示', () => {
   const players = [{ name: 'Ann', uid: 'ann', self: true, level: 3 }, { name: 'Bob', uid: 'bob', self: true, level: 3 }];
   const raw = [];
   for (let i = 0; i < 34; i++) raw.push(m('t' + String(i).padStart(2, '0'), ['Ann'], ['Bob'], ['ann'], ['bob'], i % 3 ? 'a' : 'b', i % 3 ? 4 : 1, i % 3 ? 1 : 4, '2026-09-' + String(1 + (i % 28)).padStart(2, '0')));
@@ -135,7 +137,7 @@ test('等级走势：取最近 30 场，和等级历史一致；刻度和柱子�
   const day = PV.trendView([{ level: 1.5, delta: 0, date: '2026-11-25' }, { level: 1.7, delta: 0.2, date: '2026-11-25' }, { level: 2.0, delta: 0.3, date: '2026-11-25' }]);
   assert.deepStrictEqual(day.ticks.map((x) => [x.v, x.pos]), [['2.0', 100], ['1.5', 50], ['1.0', 0]], '1.5 正好在整档上：底线往下多留一档');
   assert.deepStrictEqual(day.bars.map((b) => b.h), [50, 70, 100], '1.5 的柱顶正好落在 1.5 那条线上');
-  assert.deepStrictEqual([day.sameDay, day.from, day.few, day.last, day.bars[0].up, day.bars[2].up], [true, '11-25', true, '2.0', false, true]);
+  assert.deepStrictEqual([day.sameDay, day.from, day.few, day.last, day.bars[0].up, day.bars[2].up], [true, '11-25', true, '2.00', false, true]);
   const span = PV.trendView([{ level: 1.0, delta: 0, date: '2026-01-02' }, { level: 4.2, delta: 1, date: '2026-03-04' }]);
   assert.deepStrictEqual(span.ticks.map((x) => x.v), ['4.5', '3.5', '2.5', '1.5', '0.5'], '跨度大时每 1.0 一条线');
   assert.deepStrictEqual([span.sameDay, span.from, span.to], [false, '01-02', '03-04']);

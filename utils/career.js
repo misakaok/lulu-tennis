@@ -2,7 +2,8 @@
 //   场数、胜负、胜率只算正常完赛的比赛（isNormal），和排行榜、球员主页同一个口径；
 //   冠军 / 亚军看活动决赛的比赛记录（弃权胜也算夺冠）；活动删除后它的比赛不下发，冠军也不算。
 const { isNormal } = require('./rules');
-const { tsOf } = require('./event');
+const E = require('./event');
+const { tsOf } = E;
 const SE = require('./season');
 const H = require('./highlight');
 
@@ -15,6 +16,48 @@ function sideOf(m, key, name) {
   return '';
 }
 const isFinal = (m) => !!m.drawId && /(^|· )(决赛|最后一轮)$/.test(m.stage || ''); // 旧记录存的是「决赛」，现在叫「最后一轮」
+const isTeamFinalSub = (m) => !!m.drawId && E.isSubKey(m.drawKey) && /(^|· )(决赛|最后一轮) · (单打|双打)$/.test(m.stage || '');
+// 遭遇赛最后一轮（1 单 1 双配对算整场对抗胜负）：两场都打完才决出冠亚军，冠亚军全队 3 人都计入最后一轮与冠军
+function teamFinals(matches) {
+  const groups = {};
+  (matches || []).forEach((m) => {
+    if (!isTeamFinalSub(m) || (m.winner !== 'a' && m.winner !== 'b')) return;
+    const gk = m.drawId + '#' + E.tieKeyOf(m.drawKey);
+    const sub = m.drawKey.slice(-1);
+    const g = groups[gk] || (groups[gk] = {});
+    if (!g[sub] || tsOf(m) >= tsOf(g[sub])) g[sub] = m;
+  });
+  const out = [];
+  const ruleOf = (m) => ({ setGames: m.setGames === 6 ? 6 : 4, bestOf: m.bestOf === 3 ? 3 : 1 });
+  const mergeSide = (ms, md, s) => {
+    const names = [], keys = [], seen = {};
+    [ms, md].forEach((m) => {
+      const ks = m[s + 'Keys'];
+      (m[s] || []).forEach((n, i) => {
+        const k = (ks && ks[i]) || n;
+        if (!k || seen[k]) return;
+        seen[k] = 1; names.push(n); keys.push(k);
+      });
+    });
+    return { names, keys };
+  };
+  Object.keys(groups).forEach((gk) => {
+    const ms = groups[gk].s, md = groups[gk].d;
+    if (!ms || !md) return;
+    const gs = E.gamesOf(ms, ruleOf(ms)), gd = E.gamesOf(md, ruleOf(md));
+    const winsA = (ms.winner === 'a' ? 1 : 0) + (md.winner === 'a' ? 1 : 0);
+    const ga = gs[0] + gd[0], gb = gs[1] + gd[1];
+    const winner = winsA === 2 ? 'a' : winsA === 0 ? 'b' : ga !== gb ? (ga > gb ? 'a' : 'b') : md.winner;
+    const sa = mergeSide(ms, md, 'a'), sb = mergeSide(ms, md, 'b');
+    const date = String(md.date || '') >= String(ms.date || '') ? (md.date || ms.date || '') : (ms.date || '');
+    out.push({
+      drawId: ms.drawId, drawTitle: md.drawTitle || ms.drawTitle || '活动', date,
+      ts: Math.max(tsOf(ms), tsOf(md)), season: SE.seasonOf(md) || SE.seasonOf(ms),
+      winner, a: sa.names, aKeys: sa.keys, b: sb.names, bKeys: sb.keys, s: ms, d: md,
+    });
+  });
+  return out.sort((x, y) => String(x.date || '').localeCompare(String(y.date || '')) || x.ts - y.ts);
+}
 const pct = (win, played) => (played ? Math.round((win / played) * 100) : 0);
 
 const REVENGE_AFTER = 3; // 复仇：对同一位对手连输几场后赢回来
@@ -68,7 +111,7 @@ function career(matches, key, name, history, pre) {
     if (m.drawId) draws[m.drawId] = 1;
     if (isFinal(m)) {
       c.finals++;
-      if (won) { c.titles.push({ title: m.drawTitle || '活动', date: m.date || '', season }); if (season) seasonRow(season).titles++; }
+      if (won) { c.titles.push({ title: m.drawTitle || '活动', date: m.date || '', season, _ts: tsOf(m) }); if (season) seasonRow(season).titles++; }
     }
     if (!isNormal(m)) return; // 弃权、中途退赛：不算场数、胜负和连胜
     c.played++;
@@ -99,6 +142,18 @@ function career(matches, key, name, history, pre) {
     });
     if (revenge) c.revenges++;
   });
+  // 遭遇赛最后一轮：从全量战绩配对 1 单 1 双算出对抗胜负，全队 3 人都计入最后一轮与冠军
+  teamFinals(matches).forEach((tf) => {
+    const side = sideOf(tf, key, name);
+    if (!side) return;
+    c.finals++;
+    if (tf.winner === side) {
+      c.titles.push({ title: tf.drawTitle, date: tf.date, season: tf.season, _ts: tf.ts });
+      if (tf.season) seasonRow(tf.season).titles++;
+    }
+  });
+  c.titles.sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || (y._ts || 0) - (x._ts || 0));
+  c.titles = c.titles.map(({ title, date, season }) => ({ title, date, season }));
   c.lose = c.played - c.win;
   c.rate = pct(c.win, c.played);
   c.events = Object.keys(draws).length;
@@ -114,7 +169,6 @@ function career(matches, key, name, history, pre) {
   c.partners = Object.keys(mates).length;
   let run = 0, prev = null;
   Object.keys(weeks).map(Number).sort((x, y) => x - y).forEach((w) => { run = prev !== null && w === prev + 1 ? run + 1 : 1; prev = w; if (run > c.bestWeeks) c.bestWeeks = run; });
-  c.titles.reverse(); // 最近的冠军在前
   c.seasons = Object.keys(bySeason).sort().reverse().map((s) => {
     const r = bySeason[s];
     return Object.assign(r, { lose: r.played - r.win, rate: pct(r.win, r.played) });
@@ -127,4 +181,4 @@ function career(matches, key, name, history, pre) {
   return c;
 }
 
-module.exports = { career, sideOf, isFinal, BADGES };
+module.exports = { career, sideOf, isFinal, isTeamFinalSub, teamFinals, BADGES };

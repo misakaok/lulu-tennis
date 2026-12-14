@@ -196,9 +196,9 @@ function goalsProgress(goals, stats) {
     });
   }
   if (g.level > 0) {
-    const targetText = R.fmt(g.level);
+    const targetText = R.fmtTier(g.level);
     const curText = curLevel !== null ? R.fmt(curLevel) : '待定级';
-    const done = curLevel !== null && Number(R.fmt(curLevel)) >= g.level;
+    const done = curLevel !== null && Number(R.fmt(curLevel)) >= g.level; // 按显示的两位小数比，3.45 不算达到 3.5
     // 进度条以 1.5 为起点映射到目标等级
     const pct = curLevel === null ? 0 : (done ? 100 : Math.max(8, Math.min(96, Math.round(((curLevel - 1.5) / Math.max(0.5, g.level - 1.5)) * 100))));
     items.push({
@@ -207,7 +207,7 @@ function goalsProgress(goals, stats) {
       valText: `${curText} → ${targetText}`,
       pct,
       done,
-      sub: curLevel === null ? '还没有比赛等级' : (done ? '已达到目标档位 ✓' : ''),
+      sub: curLevel === null ? '还没有比赛等级' : (done ? '已达到目标 ✓' : ''),
     });
   }
 

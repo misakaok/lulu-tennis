@@ -158,6 +158,9 @@ Page({
     if (!d || this.data.fromSignup || this.data.editingSettings) return;
     const isRot = E.isRotation(d);
     const type = isRot ? 'double' : E.cfgOf(d).type;
+    const pairing = !isRot && E.isRandomPair(d) ? 'random' : 'fixed';
+    const groupCount = GROUPS.indexOf(d.groupCount) >= 0 ? d.groupCount : 4;
+    const advance = d.mode === 'groups_ko' && groupCount === 1 ? 2 : (d.advance === 1 ? 1 : 2);
     const rules = E.stageRules(d);
     const limits = limitsOf(type);
     const limit = limits.indexOf(d.limit || 0) >= 0 ? (d.limit || 0) : 0;
@@ -169,21 +172,24 @@ Page({
       place: d.location ? E.placeOf(d.place) : null,
       level: E.levelRangeOf(d.level),
     };
-    this.setData({
+    this.seeds = [];
+    this.tierDirty = !isRot && (type === 'team' || (type === 'double' && pairing === 'random')) && this.selected.length > 0;
+    this.setData(Object.assign({
       mode: d.mode,
       size: SIZES.indexOf(d.size) >= 0 ? d.size : 8,
-      groupCount: GROUPS.indexOf(d.groupCount) >= 0 ? d.groupCount : 4,
-      advance: d.advance === 1 ? 1 : 2,
+      groupCount,
+      advance,
       fillByes: d.fillByes === true,
-      type, pairing: E.isRandomPair(d) ? 'random' : 'fixed',
-      category: isRot && E.categoryOf(d) === 'mixed' ? '' : E.categoryOf(d),
+      type, pairing,
+      category: (isRot || type === 'team') && E.categoryOf(d) === 'mixed' ? '' : E.categoryOf(d),
       limit: isRot || d.mode === 'bracket' ? 0 : limit,
       limits,
       rules,
       byRound: Object.keys(rules.rounds || {}).length > 0,
       cupOn: false, cupFloor: false, // 积分默认不计，不沿用上次的积分设置
+      preview: null, manualOpts: [], manualIndexes: [],
       formInit,
-    });
+    }, isRot ? { entry: 'signup' } : {}));
     this.refresh();
     wx.showToast({ title: '已复用上次活动设置，日期保持今天', icon: 'none' });
   },
@@ -232,6 +238,9 @@ Page({
     if (!t) return;
     const isRot = t.mode === 'rotation';
     const type = isRot ? 'double' : (t.type === 'double' || t.type === 'team' ? t.type : 'single');
+    const pairing = type === 'double' && !isRot && t.pairing === 'random' ? 'random' : 'fixed';
+    const groupCount = GROUPS.indexOf(t.groupCount) >= 0 ? t.groupCount : 4;
+    const advance = t.mode === 'groups_ko' && groupCount === 1 ? 2 : (t.advance === 1 ? 1 : 2);
     const rules = E.stageRules({ mode: t.mode, type, rules: t.rules });
     const limits = limitsOf(type);
     const limit = limits.indexOf(t.limit || 0) >= 0 ? (t.limit || 0) : 0;
@@ -243,13 +252,15 @@ Page({
       place: t.location ? E.placeOf(t.place) : null,
       level: E.levelRangeOf(t.level),
     };
+    this.seeds = [];
+    this.tierDirty = !isRot && (type === 'team' || (type === 'double' && pairing === 'random')) && this.selected.length > 0;
     const patch = {
       mode: t.mode,
       size: SIZES.indexOf(t.size) >= 0 ? t.size : 8,
-      groupCount: GROUPS.indexOf(t.groupCount) >= 0 ? t.groupCount : 4,
-      advance: t.advance === 1 ? 1 : 2,
+      groupCount,
+      advance,
       fillByes: t.fillByes === true,
-      type, pairing: type === 'double' && !isRot && t.pairing === 'random' ? 'random' : 'fixed',
+      type, pairing,
       category: (isRot || type === 'team') && t.category === 'mixed' ? '' : (t.category || ''),
       limit: isRot || t.mode === 'bracket' ? 0 : limit,
       limits,
@@ -259,9 +270,11 @@ Page({
       cupKind: C.kindText(t.cupKind) ? t.cupKind : 'weekly',
       cupFloor: !!t.cupFloor,
       cupPointGroup: C.pointGroupText(t.cupPointGroup) ? t.cupPointGroup : 'open',
+      preview: null, manualOpts: [], manualIndexes: [],
       formInit,
       tplOpen: false,
     };
+    if (isRot) patch.entry = 'signup';
     if (t.title) patch.title = t.title;
     this.setData(patch);
     this.refresh();
@@ -306,7 +319,12 @@ Page({
         // 这次启动已经读到过就用内存里的共享数据（只读，水平分按引用缓存，和下面云端读完那次同一批），还没读到过才读本机缓存（2026-12-08 提速）
         const now = db.sharedNow ? db.sharedNow() : null;
         const m0 = (now ? now.official : db.cachedMatches && db.cachedMatches()) || [];
-        if (!this.blocked(pre.draw, m0)) { this.applySignups(pre.draw, pre.signups, (now ? now.players : db.cachedPlayersFull && db.cachedPlayersFull()) || [], m0); this.signSig = this.sigOfSignups(pre.draw, pre.signups); }
+        const p0 = (now ? now.players : db.cachedPlayersFull && db.cachedPlayersFull()) || [];
+        if (!this.blocked(pre.draw, m0)) {
+          this.tierUnseeded = !p0.length;
+          this.applySignups(pre.draw, pre.signups, p0, m0);
+          this.signSig = this.sigOfSignups(pre.draw, pre.signups);
+        }
       } catch (e) { this.signSig = ''; }
     }
     try {
@@ -315,11 +333,15 @@ Page({
       ]);
       if (this.blocked(draw, matches)) throw new Error('当前活动不能调整对阵');
       if (this.signSig && this.sigOfSignups(draw, signups) === this.signSig) {
-        // 和先画的一样：只换上最新的球员和水平分（之后排种子用），不动名单、勾选和种子
+        // 和先画的一样：换上最新的球员和水平分；冷启动首帧没拿到球员资料时重按真实水平分档一次
         this.setPlayers(full);
         this.ratings = this.ratingsFor(matches, full);
+        const reseed = this.tierMode() && this.tierUnseeded && !this.tierTouched && full.length > 0;
+        this.tierUnseeded = false;
+        if (reseed) this.tierPair(true); else this.refresh();
         return;
       }
+      this.tierUnseeded = false;
       this.applySignups(draw, signups, full, matches);
       this.signSig = this.sigOfSignups(draw, signups);
     } catch (e) {
@@ -423,7 +445,14 @@ Page({
   },
   membersOf(ent) { return (this.teams && this.teams[ent]) || [ent]; },
 
-  levelOf(name) { return this.ratings ? R.levelOf(this.ratings, name, this.fullPlayers || []) : R.DEFAULT_LEVEL; },
+  uidOfName(name) { return (this.signUid || {})[name] || (this.nameUid || {})[name] || ''; },
+  ratingOfName(name) { return this.ratings ? R.ratingOf(this.ratings, name, this.fullPlayers || [], this.uidOfName(name)) : null; },
+  levelOf(name) { return this.ratings ? R.levelOf(this.ratings, name, this.fullPlayers || [], this.uidOfName(name)) : R.DEFAULT_LEVEL; },
+  levelTextOf(name) {
+    if (!this.ratings) return '';
+    const v = this.levelOf(name);
+    return this.ratingOfName(name) ? R.fmt(v) : R.fmtTier(v);
+  },
   levelOfEnt(ent) {
     const ms = this.membersOf(ent);
     return ms.reduce((s, n) => s + this.levelOf(n), 0) / ms.length;
@@ -500,25 +529,26 @@ Page({
     const seedInfo = `建议选 ${this.recSeeds(n)} ${su}，最多 ${max} ${su}`;
     const lv = (x) => (this.ratings ? R.fmt(x) : '');
     const chip = (ent) => ({
-      name: ent, level: lv(this.levelOfEnt(ent)),
+      name: ent, level: dbl ? lv(this.levelOfEnt(ent)) : this.levelTextOf(ent),
     });
 
     // 分档：每档几人；遭遇赛 / 随机搭档一般分 2～4 档
-    const tierList = tiered ? this.selected.map((name) => ({ name, level: lv(this.levelOf(name)), tier: this.tierOfName(name) })) : [];
+    const tierList = tiered ? this.selected.map((name) => ({ name, level: this.levelTextOf(name), tier: this.tierOfName(name) })) : [];
     const cnt = {};
     tierList.forEach((x) => { cnt[x.tier] = (cnt[x.tier] || 0) + 1; });
     const tierSum = E.TIERS.slice().reverse().filter((t) => cnt[t]).map((t) => `${E.tierText(t)} 档 ${cnt[t]} 人`).join(' · ');
+    const flatPre = this.syncPre();
     this.setData(Object.assign({
       chips: this.players.map((p) => {
         const i = this.selected.indexOf(p);
-        return { name: p, level: lv(this.levelOf(p)), on: i >= 0, team: dbl && i >= 0 && !(tiered && this.tierDirty) ? Math.floor(i / per) + 1 : 0 };
+        return { name: p, level: this.levelTextOf(p), on: i >= 0, team: dbl && i >= 0 && !(tiered && this.tierDirty) ? Math.floor(i / per) + 1 : 0 };
       }),
       tierOn: tiered, tierList, tierSum,
       teamList: dbl && !(tiered && this.tierDirty) ? ents.map((t, i) => ({ no: i + 1, name: t, level: lv(this.levelOfEnt(t)) })).concat(odd ? [{ no: ents.length + 1, name: this.selected.slice(this.selected.length - rest).concat(Array(per - rest).fill('？')).join(' / '), level: '' }] : []) : [],
       seedChips: this.isRot() ? [] : ents.map((p) => Object.assign(chip(p), { seed: this.seeds.indexOf(p) + 1 })),
       seedList: this.seeds.map((p, i) => Object.assign(chip(p), { seed: i + 1 })),
       info, seedInfo, canDraw: ok && !(tiered && this.tierDirty),
-    }, this.ruleView()));
+    }, flatPre ? { pre: flatPre } : {}, this.ruleView()));
   },
 
   // 当前设置组成的「草稿活动」，用来计算淘汰赛轮次和赛制一览
@@ -657,6 +687,7 @@ Page({
     const { name } = e.currentTarget.dataset, tier = Number(e.currentTarget.dataset.t);
     if (!name || E.TIERS.indexOf(tier) < 0 || this.tierOfName(name) === tier) return;
     this.tiers[name] = tier;
+    this.tierTouched = true;
     this.tierDirty = true;
     this.setData({ preview: null });
     this.refresh();
@@ -684,7 +715,7 @@ Page({
     this.recommendSeeds(true);
     toast(n === 3 ? '已按档随机组队' : '已按档随机配对');
   },
-  tierPairTap() { this.tierPair(false); },
+  tierPairTap() { this.tierTouched = true; this.tierPair(false); },
   setCategory(e) { if (!this.data.editingSettings) this.changed({ category: e.currentTarget.dataset.v }); },
   // 报名上限：分的组数要放得下（每组至少 2 队 / 人），否则截止报名后生成不了，组数跟着减少（例如「2 队」只能 1 组）
   setLimit(e) {
@@ -901,6 +932,17 @@ Page({
   //   （云端 adminAddSignup，按本人报名同一套规则校验组别、性别、重名、搭档，留档）；按选的顺序报名，名额满了的进候补。
   //   双打可以带搭档；改成单打 / 四人轮换时，选好的搭档拆成各自单独报名
   prePair() { return this.data.type === 'double' && !this.isRot() && this.data.pairing !== 'random'; }, // 随机搭档、遭遇赛每人单独报名
+  // 从固定搭档切到每人单独报名时，把已绑定的成对项拆回单人一条，保证「已选 N 人」与单独删减一致
+  syncPre() {
+    if (this.prePair() || !(this.data.pre || []).some((x) => (x.ids || []).length > 1)) return null;
+    const seen = {}, out = [];
+    (this.data.pre || []).forEach((x) => (x.ids || []).forEach((uid, i) => {
+      if (!uid || seen[uid]) return;
+      seen[uid] = 1;
+      out.push(SP.row({ uid, name: (x.who || [])[i] || '' }, null));
+    }));
+    return out;
+  },
   showPreSheet() {
     const pair = this.prePair();
     this.prePlayer = null;

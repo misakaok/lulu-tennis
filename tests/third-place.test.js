@@ -506,7 +506,7 @@ test('E.rulesSummary：单独设置过、规则一样的相邻轮次合成一行
   const all = { mode: 'bracket', size: 8, type: 'single', rules: { group: g, ko, rounds: { 8: same, 4: same, 2: fin } } };
   const a = E.rulesSummary(all);
   assert.deepStrictEqual(a.map((x) => x.stage), ['8 强、4 强', '最后一轮']);
-  assert.ok(a.every((x) => !x.hl), '没有默认规则那一行可对比，不加粗');
+  assert.ok(a.every((x) => !x.hl), '没有默认规则那一行可对比，不突出');
   const part = { mode: 'bracket', size: 8, type: 'single', rules: { group: g, ko, rounds: { 2: fin } } };
   const b = E.rulesSummary(part);
   assert.deepStrictEqual(b.map((x) => [x.stage, !!x.hl]), [['单淘汰（8 强、4 强）', false], ['最后一轮', true]]);

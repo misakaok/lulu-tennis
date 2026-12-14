@@ -406,4 +406,219 @@ test('生成对阵页 · 遭遇赛：第一次打开按档配好；名单再读�
   assert.ok(!/每档各出|高档配低档/.test(read('pkg-manage/draw-new/draw-new.wxml')), '分队卡不放说明小字');
 });
 
+test('P0-3 · 遭遇赛决出冠军后，生涯成就与排行榜冠军榜按整场对抗胜负给夺冠全队 3 人计冠军与最后一轮', () => {
+  const CR = require('../utils/career');
+  const S = require('../utils/stats');
+  // 最后一轮 1:1，T1 单打 Alice 2:4 输给 Dora，但双打 Bob/Carl 4:0 赢 Eve/Finn → T1 总局数 6:4 夺冠
+  const ms = [
+    { _id: 'm1', drawId: 'd1', drawKey: '1-0s', drawTitle: '周末遭遇赛', stage: '最后一轮 · 单打', type: 'single', date: '2026-12-20', setGames: 4, bestOf: 1, a: ['Alice'], b: ['Dora'], aKeys: ['alice'], bKeys: ['dora'], sets: [{ a: 2, b: 4 }], winner: 'b', outcome: 'normal', createdAt: 1 },
+    { _id: 'm2', drawId: 'd1', drawKey: '1-0d', drawTitle: '周末遭遇赛', stage: '最后一轮 · 双打', type: 'double', date: '2026-12-20', setGames: 4, bestOf: 1, a: ['Bob', 'Carl'], b: ['Eve', 'Finn'], aKeys: ['bob', 'carl'], bKeys: ['eve', 'finn'], sets: [{ a: 4, b: 0 }], winner: 'a', outcome: 'normal', createdAt: 2 },
+  ];
+  // 只有单打打完时不算夺冠
+  assert.strictEqual(CR.career([ms[0]], 'dora', 'Dora').titles.length, 0);
+  // 两场都打完：T1 全员（含单打输球的 Alice）拿 1 冠 1 最后一轮；T2 全员 0 冠 1 最后一轮
+  for (const [k, n] of [['alice', 'Alice'], ['bob', 'Bob'], ['carl', 'Carl']]) {
+    const c = CR.career(ms, k, n);
+    assert.deepStrictEqual([c.finals, c.titles.length, c.badges.find((b) => b.id === 'champ').got], [1, 1, true], n + ' 应计 1 冠');
+  }
+  for (const [k, n] of [['dora', 'Dora'], ['eve', 'Eve'], ['finn', 'Finn']]) {
+    const c = CR.career(ms, k, n);
+    assert.deepStrictEqual([c.finals, c.titles.length], [1, 0], n + ' 应为亚军');
+  }
+  const t = S.tally(ms, 'all');
+  assert.deepStrictEqual(t.champ, { alice: 1, bob: 1, carl: 1 });
+  // 1:1 局数相同看双打赢的那队（T2 双打 4:2 赢，单打 2:4 输 → 局数 6:6 看双打，T2 夺冠）
+  const ms2 = [
+    { _id: 'm3', drawId: 'd2', drawKey: 'k1-0s', drawTitle: '第二站', stage: '单淘汰 · 最后一轮 · 单打', type: 'single', date: '2026-12-21', setGames: 4, bestOf: 1, a: ['Alice'], b: ['Dora'], aKeys: ['alice'], bKeys: ['dora'], sets: [{ a: 4, b: 2 }], winner: 'a', outcome: 'normal', createdAt: 3 },
+    { _id: 'm4', drawId: 'd2', drawKey: 'k1-0d', drawTitle: '第二站', stage: '单淘汰 · 最后一轮 · 双打', type: 'double', date: '2026-12-21', setGames: 4, bestOf: 1, a: ['Bob', 'Carl'], b: ['Eve', 'Finn'], aKeys: ['bob', 'carl'], bKeys: ['eve', 'finn'], sets: [{ a: 2, b: 4 }], winner: 'b', outcome: 'normal', createdAt: 4 },
+  ];
+  assert.deepStrictEqual(S.tally(ms2, 'all').champ, { dora: 1, eve: 1, finn: 1 });
+});
+
+test('P1-11 · 遭遇赛周边全链路：未公布阵容时的下一场 / 排期冲突 / 改期提醒 / 场地表，退赛筛选结论，中途退赛补局防反抢，长图与冠军卡，撤销清旧阵容', async () => {
+  const NX = require('../utils/next-match');
+  const SC = require('../utils/slot-conflict');
+  const CP = require('../utils/court-plan');
+  const WV = require('../utils/withdraw-view');
+  const DP = require('../pkg-tools/utils/draw-poster');
+  const A = require('../utils/alerts');
+
+  // 11c: 中途退赛按赢下所需盘局补齐局数，落后方 0:1 退赛不能反抢 1:1 胜利
+  const dRet = { _id: 'r', type: 'team', mode: 'groups', status: 'drawn', entrants: [T1, T2], teams: TEAMS, groups: [{ name: 'A 组', members: [{ name: T1 }, { name: T2 }] }], lineups: { 'g0-0-1': { teams: [T1, T2], singles: ['Alice', 'Dora'] } } };
+  const retRes = E.tieOf(dRet, E.indexFor([
+    { _id: 'rs', drawId: 'r', drawKey: 'g0-0-1s', ea: 'Alice', eb: 'Dora', sets: [{ a: 1, b: 0 }], winner: 'a', outcome: 'retired', createdAt: 1 },
+    { _id: 'rd', drawId: 'r', drawKey: 'g0-0-1d', ea: 'Bob / Carl', eb: 'Eve / Finn', sets: [{ a: 2, b: 4 }], winner: 'b', outcome: 'normal', createdAt: 2 },
+  ], 'r'), 'g0-0-1', T1, T2);
+  assert.deepStrictEqual([retRes.winner, retRes.tie.games], ['a', [6, 4]], 'Dora 0:1 退赛按 Alice 4:0 计，T1 总局数 6:4 胜');
+
+  // 11a: 阵容公布前，下一场、排期冲突、改期提醒、场地表均可识别队伍成员
+  const d1 = {
+    _id: 'tm1', type: 'team', mode: 'groups', status: 'drawn', title: '周末遭遇赛', date: '2026-12-25', startTime: '14:00', venue: '1 号场',
+    entrants: [T1, T2, T3], teams: TEAMS, uidOf: uidMap(NAMES),
+    groups: [{ name: 'A 组', members: [{ name: T1 }, { name: T2 }, { name: T3 }] }],
+    slots: { 'g0-0-1s': { date: '2026-12-25', time: '14:00', court: '1 号场' } },
+  };
+  const next = NX.nextMatch([d1], [], 'alice', [], '2026-12-20');
+  assert.ok(next && next.drawId === 'tm1' && next.opponent === T2 && /阵容待公布/.test(next.stage));
+  // 同一次对抗的单打与双打排同一时间不同场地：不误报球员冲突；排同一片场地报场地冲突
+  assert.strictEqual(SC.slotConflicts(d1, [], d1.uidOf, 'g0-0-1d', { date: '2026-12-25', time: '14:00', court: '2 号场' }).length, 0);
+  assert.strictEqual(SC.slotConflicts(d1, [], d1.uidOf, 'g0-0-1d', { date: '2026-12-25', time: '14:00', court: '1 号场' })[0].court, true);
+  // 不同对抗（T1 vs T3）排同一时间：按整队识别球员冲突且显示队名而非「待公布」
+  const hit = SC.slotConflicts(d1, [], d1.uidOf, 'g0-0-2s', { date: '2026-12-25', time: '14:00', court: '2 号场' });
+  assert.strictEqual(hit.length, 1);
+  assert.deepStrictEqual([hit[0].a, hit[0].b, hit[0].players.length], [T1, T2, 3]);
+  // 场地表显示队名而非「待公布 vs 待公布」
+  const plan = CP.courtPlan(d1, E.scheduleOf(d1, []), '2026-12-25', '2026-12-25');
+  assert.deepStrictEqual([plan.rows[0].cells[0].list[0].a, plan.rows[0].cells[0].list[0].b], [T1, T2]);
+  // 改期提醒：未公布阵容前修改 slot 也能在 drawSig 里追踪到
+  const sig1 = A.drawSig(d1, 'alice', [], [], null);
+  const d1b = Object.assign({}, d1, { slots: { 'g0-0-1s': { date: '2026-12-25', time: '15:00', court: '2 号场' } } });
+  const sig2 = A.drawSig(d1b, 'alice', [], [], null);
+  assert.strictEqual(A.drawTag(sig1, sig2), 'moved');
+
+  // 11b & 11d: 4 队单淘汰遭遇赛：半决赛弃权不误报「赢下最后一轮」，决赛 1:1 冠军卡与长图含局数说明、排期和 3 人头像
+  const T4 = 'Jack / Kate / Leo';
+  const teams4 = Object.assign({ [T4]: ['Jack', 'Kate', 'Leo'] }, TEAMS);
+  const dKo = {
+    _id: 'ko1', type: 'team', mode: 'bracket', size: 4, status: 'drawn', title: '淘汰遭遇赛', date: '2026-12-26',
+    entrants: [T1, T2, T3, T4], teams: teams4, uidOf: uidMap(NAMES.concat(['Jack', 'Kate', 'Leo'])),
+    lines: [T1, T2, T3, T4].map((name) => ({ name })),
+    slots: { '0-0s': { date: '2026-12-26', time: '10:00', court: '1 号场' } },
+    lineups: {
+      '0-0': { teams: [T1, T2], singles: ['Alice', 'Dora'] },
+      '0-1': { teams: [T3, T4], singles: ['Gus', 'Jack'] },
+      '1-0': { teams: [T1, T3], singles: ['Alice', 'Gus'] },
+    },
+  };
+  const koMs = [
+    { _id: 'k1', drawId: 'ko1', drawKey: '0-0s', ea: 'Alice', eb: 'Dora', sets: [], winner: 'a', outcome: 'walkover', createdAt: 1 },
+    { _id: 'k2', drawId: 'ko1', drawKey: '0-0d', ea: 'Bob / Carl', eb: 'Eve / Finn', sets: [{ a: 4, b: 1 }], winner: 'a', outcome: 'normal', createdAt: 2 },
+    { _id: 'k3', drawId: 'ko1', drawKey: '0-1s', ea: 'Gus', eb: 'Jack', sets: [{ a: 4, b: 1 }], winner: 'a', outcome: 'normal', createdAt: 3 },
+    { _id: 'k4', drawId: 'ko1', drawKey: '0-1d', ea: 'Hana / Ivy', eb: 'Kate / Leo', sets: [{ a: 4, b: 1 }], winner: 'a', outcome: 'normal', createdAt: 4 },
+    { _id: 'k5', drawId: 'ko1', drawKey: '1-0s', ea: 'Alice', eb: 'Gus', sets: [{ a: 2, b: 4 }], winner: 'b', outcome: 'normal', createdAt: 5 },
+    { _id: 'k6', drawId: 'ko1', drawKey: '1-0d', ea: 'Bob / Carl', eb: 'Hana / Ivy', sets: [{ a: 4, b: 0 }], winner: 'a', outcome: 'normal', createdAt: 6 },
+  ];
+  const wv = WV.withdrawView(dKo, E.scheduleOf(dKo, koMs), () => false);
+  assert.strictEqual(wv.rows.length, 1);
+  assert.ok(!/赢下最后一轮/.test(wv.rows[0].impact) && /进入下一轮/.test(wv.rows[0].impact), '半决赛弃权不能误报赢下最后一轮：' + wv.rows[0].impact);
+  const bd = boardOf()(dKo, koMs, null);
+  assert.strictEqual(bd.champion.finalScore, '1:1 · 局数 6:4', '冠军卡写出 1:1 局数说明');
+  const pm = DP.buildModel(dKo, koMs);
+  assert.strictEqual(pm.isTeam, true);
+  assert.ok(pm.rounds[0].matches[0].slot.includes('10:00'), '长图带上子场次排期');
+  assert.strictEqual(pm.rounds[1].matches[0].tieNote, '局数 6:4', '长图 1:1 对阵卡带局数说明');
+  assert.strictEqual(pm.championMembers.length, 3);
+
+  // 11e: 撤销遭遇赛半决赛比分时，递增 fixtureVersion 且清理失效的后续已公布阵容
+  const env = setup();
+  env.members([['jack', 'Jack'], ['kate', 'Kate'], ['leo', 'Leo']]);
+  const id = ok(await asAdmin(env, 'createDraw', {
+    draw: {
+      title: '淘汰遭遇赛', mode: 'bracket', size: 4, type: 'team',
+      entrants: [T1, T2, T3, T4], teams: teams4, uidOf: uidMap(NAMES.concat(['Jack', 'Kate', 'Leo'])),
+      lines: [T1, T2, T3, T4].map((name) => ({ name })),
+    },
+  })).id;
+  for (const [key, a, b, sa, sb] of [['0-0', 'alice', 'dora', 'Alice', 'Dora'], ['0-1', 'gus', 'jack', 'Gus', 'Jack']]) {
+    ok(await env.call(a, 'submitLineup', { drawId: id, key, single: sa }));
+    ok(await env.call(b, 'submitLineup', { drawId: id, key, single: sb }));
+  }
+  ok(await asAdmin(env, 'revealLineups', { drawId: id }));
+  const m00s = ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '0-0s', sets: [{ a: 4, b: 1 }] })).matchId;
+  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '0-0d', sets: [{ a: 4, b: 1 }] }));
+  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '0-1s', sets: [{ a: 4, b: 1 }] }));
+  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: '0-1d', sets: [{ a: 4, b: 1 }] }));
+  ok(await env.call('alice', 'submitLineup', { drawId: id, key: '1-0', single: 'Alice' }));
+  ok(await env.call('gus', 'submitLineup', { drawId: id, key: '1-0', single: 'Gus' }));
+  ok(await asAdmin(env, 'revealLineups', { drawId: id }));
+  assert.ok(env.coll('draws')[id].lineups['1-0']);
+  const fvBefore = env.coll('draws')[id].fixtureVersion || 0;
+  ok(await asAdmin(env, 'revokeMatch', { matchId: m00s, reason: '比分录错了' }));
+  assert.ok((env.coll('draws')[id].fixtureVersion || 0) > fvBefore, '撤销比分后递增 fixtureVersion');
+  assert.strictEqual(env.coll('draws')[id].lineups['1-0'], undefined, '撤销半决赛后失效的决赛已公布阵容被清理');
+  assert.ok(env.coll('draws')[id].lineups['0-0'], '本场半决赛已公布阵容保留');
+});
+
+test('P1-9 & P1-10 · 创建页套模板/复刻重置 entry 与 preview；生成对阵页冷启动缺球员资料时云端回来后自动重按真实水平分档', async () => {
+  // P1-9: 先在 pick 模式生成预览，再套用四人轮转模板或复刻上次，自动清 preview/seeds 并把轮转切回 signup
+  const p = newPage();
+  p.setData({
+    entry: 'pick', mode: 'bracket', size: 4, type: 'single',
+    preview: { entrants: ['Alice', 'Bob'] }, manualOpts: ['a'], manualIndexes: [0],
+    tplBuiltins: [{ id: 'rot', name: '四人轮转', mode: 'rotation', type: 'double' }],
+  });
+  p.seeds = ['Alice'];
+  p.applyTemplate({ currentTarget: { dataset: { id: 'rot' } } });
+  assert.deepStrictEqual([p.data.entry, p.data.preview, p.seeds.length], ['signup', null, 0]);
+  p.setData({ entry: 'pick', preview: { entrants: ['Alice', 'Bob'] } });
+  p.lastDrawRaw = { title: '上次轮转', mode: 'rotation', type: 'double' };
+  p.copyLastDraw();
+  assert.deepStrictEqual([p.data.entry, p.data.preview], ['signup', null]);
+
+  // P1-10: 冷启动 peekDrawDetail 命中但本机无球员资料（混双随机搭档首帧报缺性别、canDraw=false），云端真实球员返回后自动重配解锁
+  const draw = { _id: 'mx1', status: 'signup', type: 'double', pairing: 'random', category: 'mixed', mode: 'groups', groupCount: 1, title: '混双随机' };
+  const signups = ['Alice', 'Bob', 'Carl', 'Dora'].map((name, i) => ({ _id: 's' + i, drawId: 'mx1', name, _openid: name.toLowerCase(), createdAt: i + 1 }));
+  const realPlayers = [
+    { name: 'Alice', uid: 'alice', self: true, gender: 'f', level: 4 },
+    { name: 'Bob', uid: 'bob', self: true, gender: 'm', level: 4 },
+    { name: 'Carl', uid: 'carl', self: true, gender: 'm', level: 2.5 },
+    { name: 'Dora', uid: 'dora', self: true, gender: 'f', level: 2.5 },
+  ];
+  const def = loadDef('pkg-manage/draw-new/draw-new.js', {
+    '../../utils/db': {
+      peekDrawDetail: () => ({ draw, signups }),
+      sharedNow: () => null,
+      cachedMatches: () => [],
+      cachedPlayersFull: () => [],
+      getDraw: async () => draw,
+      fetchSignups: async () => signups,
+      playersShared: async () => realPlayers,
+      matchesShared: async () => [],
+    },
+    '../utils/places': {},
+  }, { setStorageSync() {}, showToast() {}, pageScrollTo() {}, setNavigationBarTitle() {} });
+  const p2 = Object.assign({}, def, { data: plain(def.data), setData(o) { Object.assign(this.data, plain(o)); } });
+  Object.assign(p2, { drawId: 'mx1', players: [], selected: [], seeds: [], tiers: {}, info: {}, date: '2026-12-13' });
+  p2.setData({ fromSignup: true });
+  await p2.loadSignups();
+  assert.strictEqual(p2.data.canDraw, true, '云端真实资料回来后自动重分档配对成功');
+  assert.strictEqual(p2.data.teamList.length, 2);
+});
+
+test('P2 · 创建与生成对阵页：报名后改名仍按 uid 取到真实等级、0 场自评显示 3.0 档位、固定搭档切单人报名自动拆开成对预填项', () => {
+  const R = require('../utils/rating');
+  const SP = require('../utils/sign-picks');
+  const p = newPage();
+  const full = [
+    { uid: 'alice', name: 'Alice新名', formerNames: ['Alice'], level: 3.0, gender: 'f', self: true },
+    { uid: 'bob', name: 'Bob', level: 3.5, gender: 'm', self: true },
+  ];
+  const ms = [
+    { _id: 'm1', date: '2026-12-01', type: 'single', a: ['Alice新名'], b: ['路人'], aKeys: ['alice'], bKeys: ['n:路人'], sets: [{ a: 4, b: 0 }], winner: 'a', outcome: 'normal', createdAt: 1 },
+  ];
+  // 报名记录里还是改名前的旧昵称 Alice，signUid 能把 Alice 关联到 uid='alice'
+  const su = [
+    { _id: 's1', drawId: 'x', name: 'Alice', _openid: 'alice', createdAt: 1 },
+    { _id: 's2', drawId: 'x', name: 'Bob', _openid: 'bob', createdAt: 2 },
+  ];
+  p.drawId = 'x';
+  p.setData({ fromSignup: true });
+  p.applySignups({ _id: 'x', status: 'signup', type: 'single', mode: 'bracket', size: 4, title: '改名测试' }, su, full, ms);
+  const chipA = p.data.chips.find((c) => c.name === 'Alice');
+  const chipB = p.data.chips.find((c) => c.name === 'Bob');
+  assert.strictEqual(chipA.level, R.fmt(p.ratings.players.alice.level), '改名后仍按 uid 拿到两位小数比赛等级');
+  assert.strictEqual(chipB.level, '3.5', '0 场正式比赛的自评档位显示 3.5 而非 3.50');
+
+  // 固定搭档双打选了成对的「先加入的球友」，切到随机搭档 / 遭遇赛 / 单打时自动拆成单人一条
+  const pCreate = newPage();
+  pCreate.setData({
+    entry: 'signup', type: 'double', pairing: 'fixed',
+    pre: [SP.row({ uid: 'alice', name: 'Alice' }, { uid: 'bob', name: 'Bob' })],
+  });
+  assert.strictEqual(pCreate.data.pre.length, 1);
+  pCreate.setPairing({ currentTarget: { dataset: { v: 'random' } } });
+  assert.strictEqual(pCreate.data.pre.length, 2, '切随机搭档后拆成 2 条单人预填');
+  assert.deepStrictEqual(pCreate.data.pre.map((x) => [x.playerId, x.partnerId]), [['alice', ''], ['bob', '']]);
+});
+
 module.exports = T;

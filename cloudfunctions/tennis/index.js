@@ -16,7 +16,7 @@ const CUP = require('./shared/cup');
 const WAPI = require('./weather-api'); // 和风天气（活动天气）：只有这里发外网请求
 
 cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
-const db = cloud.database();
+const db = cloud.database({ throwOnNotFound: false });
 const _ = db.command;
 
 const SEC_TIMEOUT_MS = 4000; // 内容安全检测超时（云函数超时时间请在控制台调到 10 秒）
@@ -28,8 +28,14 @@ class Deny extends Error {}
 const deny = (msg) => { throw new Deny(msg); };
 
 /* ---------- 读取 ---------- */
+const isNotFoundErr = (e) => {
+  if (!e) return false;
+  const code = e.errCode !== undefined ? e.errCode : e.code;
+  if (code === 'DATABASE_DOCUMENT_NOT_EXIST' || code === -502005 || String(code) === '-502005') return true;
+  return /cannot find document|document.*(not exist|not found)|does not exist|DATABASE_DOCUMENT_NOT_EXIST/i.test(String(e.errMsg || e.message || e));
+};
 async function getDoc(col, id) {
-  try { const r = await db.collection(col).doc(id).get(); return r.data || null; } catch (e) { return null; }
+  try { const r = await db.collection(col).doc(id).get(); return (r && r.data) || null; } catch (e) { return null; }
 }
 // 按一组值批量查（每批 100 个值，结果超过 1000 条自动翻页）
 async function byIds(col, values, field) {
@@ -88,7 +94,7 @@ async function drawUidMap(drawId, cache) {
   const c = cache || {};
   if (!c['draw:' + drawId]) {
     const [draw, su] = await Promise.all([getDoc('draws', drawId), db.collection('signups').where({ drawId }).limit(1000).get()]);
-    const out = Object.assign({}, (draw && draw.uidOf) || {});
+    const out = E.mergeSafeMap(draw && draw.uidOf, draw && draw.uidEntries);
     su.data.forEach((s) => { if (s.partner && s.partnerId) out[s.partner] = s.partnerId; });
     su.data.forEach((s) => { if (s.name && s._openid) out[s.name] = s._openid; });
     c['draw:' + drawId] = out;
@@ -207,6 +213,13 @@ async function confirmState(m, ids, cache) {
     const by = m.lastChange && m.lastChange.how === 'admin' ? 'admin' : 'ruling'; // 管理员更正的活动比分也记在这里
     sides.a = sides.a || { by, uid: m.ruledBy || '' }; sides.b = sides.b || { by, uid: m.ruledBy || '' };
   }
+  // 管理员更正过的日常比分：双方都算确认。只认 verified 里云函数写的 adminSig（比赛记录里的 lastChange 只用来决定要不要查）
+  if (!m.drawId && m.lastChange && m.lastChange.how === 'admin') {
+    const v = await cget(cache, 'verified', m._id);
+    if (v && v.adminSig === sig) { sides.a = sides.a || { by: 'admin', uid: '' }; sides.b = sides.b || { by: 'admin', uid: '' }; }
+  }
+  // 先读球员确认（包括发起人代录后经双方球员申请改分并同意的新比分），避免 organizer 锁覆盖双方球员确认锁
+  valid.forEach((c) => { if (!sides[c.side]) sides[c.side] = { by: 'confirm', uid: c.openid }; });
   // 发起人 / 管理员录的活动比分（录入人不是这场的球员）：录完就算双方确认、直接锁定（2026-12-09 用户要求）。
   //   只认云函数写的活动记录（没有 _openid 时 recordedBy 才可信）；发起人按活动的 _openid 认，管理员按 ADMIN_OPENIDS。
   //   球员自己录的照旧：录入方算确认，等对方确认才锁定。organizer 标出「是因为发起人 / 管理员录入才锁定的」：
@@ -217,12 +230,6 @@ async function confirmState(m, ids, cache) {
     organizer = dr && dr._openid === recorder ? 'owner' : isAdmin(recorder) ? 'adminEntry' : '';
     if (organizer) { sides.a = { by: organizer, uid: recorder }; sides.b = { by: organizer, uid: recorder }; }
   }
-  // 管理员更正过的日常比分：双方都算确认。只认 verified 里云函数写的 adminSig（比赛记录里的 lastChange 只用来决定要不要查）
-  if (!m.drawId && m.lastChange && m.lastChange.how === 'admin') {
-    const v = await cget(cache, 'verified', m._id);
-    if (v && v.adminSig === sig) { sides.a = sides.a || { by: 'admin', uid: '' }; sides.b = sides.b || { by: 'admin', uid: '' }; }
-  }
-  valid.forEach((c) => { if (!sides[c.side]) sides[c.side] = { by: 'confirm', uid: c.openid }; });
   // 球员自己录的活动比分：录完 3 天没人改（期间没有重新录过），对方没确认也自动锁定（2026-12-13 用户要求）。
   //   和对方确认一样是真的锁：球员要改走申请，发起人也不能直接改（撤销或管理员更正）
   if (recorderSide && m.drawId && !m._openid && !(sides.a && sides.b)) {
@@ -237,6 +244,10 @@ async function loadMatch(matchId, uid, cache) {
   if (!matchId || typeof matchId !== 'string') deny('缺少比赛');
   const m = await cget(cache, 'matches', matchId);
   let fin = finishedReason(m);
+  if (!fin && m.drawId) {
+    const dr = await cget(cache, 'draws', m.drawId);
+    if (dr && dr.deleted) fin = '所属活动已删除';
+  }
   if (!fin && (await statusOfMatch(m, cache)) === 'invalid') fin = '这条活动比分不是从活动录分写入的，不予认可';
   const ids = m ? await sidesOf(m, cache) : { a: [], b: [] };
   return { m, fin, ids, side: sideOf(ids, uid) };
@@ -403,9 +414,13 @@ async function revokeMatch({ matchId, reason, confirmImpact }, uid) {
   if (!owner && !recorder && !admin) deny('只有录入人、活动发起人或管理员可以撤销');
   const ids = await sidesOf(m, {});
   const pend = await getDoc('requests', 'sc_' + m._id);
-  const open = isOpenReq(pend);
+  let open = isOpenReq(pend);
+  if (open && pend.baseSig && pend.baseSig !== sigOf(m)) {
+    await finish(pend._id, { status: 'stale' }).catch(() => {});
+    open = false;
+  }
   if (open && !admin) deny('这场有待处理的改分申请，处理完之前不能撤销');
-  if (isBusyClaim(pend)) deny('这场的改分申请正在处理中，请稍后再试');
+  if (open && isBusyClaim(pend)) deny('这场的改分申请正在处理中，请稍后再试');
   // 管理员撤销时，待处理的改分申请一并失效（原子领取，避免和对方同时处理）
   const closeReq = async () => { if (open) await finish(pend._id, { status: 'stale', handledBy: uid, handleNote: '管理员已撤销这场比赛' }); };
   const normal = (m.outcome || 'normal') === 'normal' && !m.walkover;
@@ -423,11 +438,11 @@ async function revokeMatch({ matchId, reason, confirmImpact }, uid) {
 
   // 活动比赛：同一场的所有记录（含升级前的旧记录）一起撤销；只有正式记录才会影响签表晋级
   const recs = (await db.collection('matches').where({ drawId: m.drawId, drawKey: m.drawKey }).get()).data;
-  let impact = [];
+  let impact = [], listBefore = [];
   if (draw) {
     draw._id = m.drawId;
-    const list = await officialEventMatches(m.drawId);
-    if (list.some((x) => x.drawKey === m.drawKey)) impact = E.impactOf(draw, list, draw, list.filter((x) => x.drawKey !== m.drawKey), m.drawKey);
+    listBefore = await officialEventMatches(m.drawId);
+    if (listBefore.some((x) => x.drawKey === m.drawKey)) impact = E.impactOf(draw, listBefore, draw, listBefore.filter((x) => x.drawKey !== m.drawKey), m.drawKey);
   }
   if (!owner && !admin) {
     if (!normal) deny('这场已由发起人按弃权 / 退赛处理，如有异议请联系发起人');
@@ -441,6 +456,11 @@ async function revokeMatch({ matchId, reason, confirmImpact }, uid) {
   if (open && !(await claim(pend._id, uid))) deny('这场的改分申请正在处理中，请稍后再试');
   const removed = await voidRecords(recs.map((r) => r._id));
   const voided = impact.length ? await voidRecords(impact.map((x) => x.recordId)) : [];
+  if (draw) {
+    const goneKeys = new Set([m.drawKey].concat(impact.map((x) => x.key)));
+    const luPatch = staleLineupPatch(draw, listBefore.filter((x) => !goneKeys.has(x.drawKey)));
+    await db.collection('draws').doc(m.drawId).update({ data: Object.assign({ fixtureVersion: _.inc(1) }, luPatch || {}) }).catch(() => {});
+  }
   await closeReq();
   await logAction(Object.assign({ type: 'revoke', drawId: m.drawId, drawKey: m.drawKey, matchId: m._id, by: uid, reason: why, removed, voided }, !owner && admin ? { byAdmin: true } : {}));
   return { removed: removed.length, voided };
@@ -639,13 +659,18 @@ async function saveProfile({ name, avatar, level, gender, shown, shownVer }, uid
   if (former.data.some(isOtherUser(uid))) deny('这个昵称是其他球友以前用过的，为避免混淆请换一个');
   const docs = mineR.data.sort((a, b) => tsOf(a) - tsOf(b));
   const mine = docs[0] || null;
-  if (!mine || mine.name !== nm) await requireSafeText(nm, uid, '昵称');
+  if (!mine || mine.name !== nm) {
+    const nickErr = E.nickError(nm);
+    if (nickErr) deny(nickErr);
+    await requireSafeText(nm, uid, '昵称');
+  }
   // 旧头像（没经过检测）只保留原值，不展示；旧版客户端不能借这里换照片。
   const av = mine && mine.avatar || '';
   if (typeof avatar === 'string' && avatar && avatar !== av) deny('请升级小程序后在资料页上传照片'); // 照片改走 setPhoto（要过图片检测）
   const lv = typeof level === 'number' && level >= 1 && level <= 7 && Math.round(level * 2) === level * 2 ? level : null;
   const data = { name: nm, avatar: av, level: lv, gender, updatedAt: db.serverDate() };
   if (typeof shown === 'boolean') Object.assign(data, shownPatch(mine, shown, shownVer) || {});
+  let savedDoc = mine;
   if (mine) {
     // 改名：旧昵称记进 formerNames，留给本人（历史记录按用户 ID 跟着走，昵称只是展示）
     if (mine.name && mine.name !== nm) {
@@ -656,11 +681,20 @@ async function saveProfile({ name, avatar, level, gender, shown, shownVer }, uid
     await col.doc(mine._id).update({ data });
     for (const d of docs.slice(1)) await col.doc(d._id).remove().catch(() => {}); // 网络重试多出来的重复资料
   } else {
-    await col.add({ data: Object.assign({ _openid: uid, self: true, createdAt: db.serverDate() }, data) });
+    const id = 'pf_' + md5('profile:' + uid).slice(0, 24);
+    try {
+      await col.add({ data: Object.assign({ _id: id, _openid: uid, self: true, createdAt: db.serverDate() }, data) });
+      savedDoc = { _id: id, _openid: uid, self: true };
+    } catch (e) { // 并发首次保存或管理员刚补建了资料：按已有记录更新，避免生成重复资料
+      const now = await profileOf(uid);
+      if (!now) throw e;
+      await col.doc(now._id).update({ data });
+      savedDoc = now;
+    }
   }
   // 成员名单里的昵称（准入时填的）跟着资料昵称走，两边保持一致；只更新已有的成员记录，不新建
   await db.collection('members').where({ _id: uid, name: _.neq(nm) }).update({ data: { name: nm } }).catch(() => {});
-  return { profile: publicPlayer(Object.assign({}, mine || {}, data, { updatedAt: Date.now() })) };
+  return { profile: publicPlayer(Object.assign({}, savedDoc || {}, data, { updatedAt: Date.now() })) };
 }
 
 // 公开展示授权：开启 / 关闭（启动时的授权弹窗、资料页的勾选）。关闭后照片保留但不再下发，重新开启后恢复显示
@@ -880,9 +914,9 @@ async function setPhoto({ fileID }, uid) {
 
 // 微信图片检测结果：状态、请求版本和公开照片在同一事务内更新，重复或过期回调不能恢复已清除的照片。
 async function getPhotoCheck(trace) {
-  try { return (await db.collection('avatar_checks').doc(trace).get()).data || null; }
+  try { const r = await db.collection('avatar_checks').doc(trace).get(); return (r && r.data) || null; }
   catch (e) {
-    if (/document.*(not exist|not found)|DATABASE_DOCUMENT_NOT_EXIST/i.test((e && (e.errMsg || e.message)) || '')) return null;
+    if (isNotFoundErr(e)) return null;
     throw e;
   }
 }
@@ -1144,6 +1178,21 @@ async function manageDraw(drawId, uid) {
 // 新生成的对阵是否带三四名（2026-11-29 用户要求）：单淘汰和循环＋淘汰，只要淘汰阶段有 4 强那一轮（签数 >= 4）
 // 第 3、4 名：2026-12-06 起新对阵不再生成（用户要求），旧活动的见 E.thirdOn
 
+// MongoDB 对象键禁止含「.」或以「$」开头：含特殊字符的老昵称拆入 *Entries 数组，避免写入云库报错
+function packDrawMaps(s, forUpdate, cur) {
+  const out = {};
+  const put = (key, eKey, raw) => {
+    const sp = E.splitSafeMap(raw);
+    out[key] = forUpdate ? _.set(sp.map) : sp.map;
+    if (sp.entries.length) out[eKey] = forUpdate ? _.set(sp.entries) : sp.entries;
+    else if (forUpdate && cur && cur[eKey]) out[eKey] = _.remove();
+  };
+  put('teams', 'teamEntries', s.teams);
+  put('uidOf', 'uidEntries', s.uidOf);
+  put('avatars', 'avatarEntries', s.avatars);
+  return out;
+}
+
 // 新建活动：只有设置（开放报名），或连同签表一起（直接生成）
 async function createDraw({ draw }, uid) {
   const p = plainObj(draw) ? draw : {};
@@ -1168,7 +1217,7 @@ async function createDraw({ draw }, uid) {
   if (Array.isArray(p.entrants) && settings.mode === 'rotation') deny('四人轮转双打要先公开报名，满 4 人后再生成对阵');
   if (Array.isArray(p.entrants)) {
     const s = await cleanStructure('', settings, p, uid);
-    Object.assign(doc, s, { status: 'drawn' });
+    Object.assign(doc, s, packDrawMaps(s, false), { status: 'drawn' });
   } else doc.status = 'signup';
   const r = await db.collection('draws').add({ data: Object.assign(doc, { _openid: uid, createdAt: db.serverDate() }) });
   return { id: r._id, placeDropped: !!pl.placeDropped };
@@ -1201,8 +1250,8 @@ async function generateDraw({ drawId, draw, manual }, uid) {
     if (Object.keys(d.results || {}).length || (await officialEventMatches(drawId)).length) deny('已经有比赛录分了，不能重新生成对阵表');
   }
   const settings = cleanSettings(d);
-  const s = await cleanStructure(drawId, settings, p, uid, manualDraw ? d.uidOf || {} : {});
-  const data = Object.assign({}, s, { status: 'drawn', thirdPlace: false, results: _.set({}), teams: _.set(s.teams), avatars: _.set(s.avatars), uidOf: _.set(s.uidOf), drawVersion: (d.drawVersion || 0) + 1 });
+  const s = await cleanStructure(drawId, settings, p, uid, manualDraw ? E.mergeSafeMap(d.uidOf, d.uidEntries) : {});
+  const data = Object.assign({}, s, packDrawMaps(s, true, d), { status: 'drawn', thirdPlace: false, results: _.set({}), drawVersion: (d.drawVersion || 0) + 1 });
   if (d.lineups) data.lineups = _.remove(); // 遭遇赛重新排对阵：公布过的阵容作废（没公布的按 drawVersion 认不出来，也不再算）
   if (!manualDraw || d.status === 'signup') data.slots = _.set({});
   if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); } // 四人轮换：没有签位和分组
@@ -1422,13 +1471,14 @@ const finish = (id, data) => db.collection('requests').doc(id).update({ data: Ob
 // 同一个锁 id 上一次的申请已经处理完：先归档，再给新申请用。读、归档、删除在同一个事务里：
 // 两人同时提交不会重复归档；读完到删除之间别人刚放进来的新申请也不会被误删（事务冲突时整体失败）。
 // 归档编号由原记录内容算出，同一条记录只会归档成一份
-async function freeLock(id) {
+async function freeLock(id, curSig) {
   await db.runTransaction(async (tx) => {
     const ref = tx.collection('requests').doc(id);
     const old = await readOptionalDoc(ref);
     if (!old) return;
-    if (isOpenReq(old)) deny('已经有一条待处理的申请，请等对方处理');
-    const copy = Object.assign({}, old); delete copy._id;
+    const stale = !!(curSig && old.baseSig && old.baseSig !== curSig);
+    if (isOpenReq(old) && !stale) deny('已经有一条待处理的申请，请等对方处理');
+    const copy = Object.assign({}, old, stale ? { status: 'stale' } : {}); delete copy._id;
     const archiveId = id + '_ar_' + md5(JSON.stringify(copy)).slice(0, 16);
     if (!(await readOptionalDoc(tx.collection('requests').doc(archiveId)))) {
       await tx.collection('requests').doc(archiveId).set({ data: Object.assign(copy, { archivedFrom: id }) });
@@ -1437,7 +1487,7 @@ async function freeLock(id) {
   });
 }
 
-// 受影响的后续比赛记录：删除（连同确认和快照），快照写进处理记录里留底
+// 受影响的后续比赛记录：删除（连同确认、快照及待处理改分申请），快照写进处理记录里留底
 async function voidRecords(ids) {
   const out = [];
   for (const id of ids) {
@@ -1447,8 +1497,24 @@ async function voidRecords(ids) {
     await db.collection('matches').doc(id).remove();
     await db.collection('confirms').where({ matchId: id }).remove();
     await db.collection('verified').doc(id).remove().catch(() => {});
+    const pend = await getDoc('requests', 'sc_' + id);
+    if (pend && (pend.status === 'pending' || pend.status === 'processing')) {
+      await finish(pend._id, { status: 'stale', handleNote: '比赛记录已作废' }).catch(() => {});
+    }
   }
   return out;
+}
+
+// 遭遇赛改分 / 撤销后，后续对抗若已换对手或变成待定，把不再匹配的已公布阵容一并清掉
+function staleLineupPatch(draw, afterMatches) {
+  if (!draw || !E.isTeam(draw) || !plainObj(draw.lineups)) return null;
+  const keys = Object.keys(draw.lineups);
+  if (!keys.length) return null;
+  const valid = {};
+  E.tiesOf(draw, afterMatches).forEach((t) => { if (t.ready && !t.void && E.lineupOf(draw, t.key, t.a, t.b)) valid[t.key] = 1; });
+  const patch = {};
+  keys.forEach((k) => { if (!valid[k]) patch['lineups.' + k] = _.remove(); });
+  return Object.keys(patch).length ? patch : null;
 }
 
 function parseSets(sets, partial) {
@@ -1533,8 +1599,9 @@ async function writeFixture({ draw, list, f }, data, opts) {
       deny(!base ? '这场刚有人录了比分，请返回刷新后查看' : !latest ? '这场比分刚被撤销，请返回刷新后再录'
         : resultSig(latest) === resultSig(base) ? '这场比分刚被确认或重新录过，请返回刷新后查看' : '这场比分刚被别人改过，请返回刷新后查看');
     }
+    const luPatch = staleLineupPatch(Object.assign({ _id: draw._id }, current), after);
     await mref.set({ data: Object.assign(doc, { rev: revOf(latest) + 1, recordedAt: Date.now(), createdAt: db.serverDate() }) }); // recordedAt：3 天自动锁定从这时算
-    await ref.update({ data: { fixtureVersion: (current.fixtureVersion || 0) + 1 } });
+    await ref.update({ data: Object.assign({ fixtureVersion: (current.fixtureVersion || 0) + 1 }, luPatch || {}) });
     if (opts.adminRecorder) await logAction({ type: 'adminRecordEventMatch', drawId: draw._id, drawKey: f.key, matchId: id, by: opts.adminRecorder, byAdmin: true }, tx);
   });
   // 升级前小程序端写的同一场旧记录：删掉，保证一场只有一条
@@ -1578,7 +1645,10 @@ async function recordEventMatch({ drawId, key, date, sets, confirmImpact, reason
       if (cs.confirmed && !(owner && cs.organizer)) deny(owner ? '比分已经锁定，如需修改请在比赛详情里撤销赛果后重新录分，或找管理员更正' : '比分已经锁定，如需修改请在比赛详情里「申请修改比分」');
     }
     const pend = await getDoc('requests', 'sc_' + cur._id);
-    if (pend && (pend.status === 'pending' || pend.status === 'processing')) deny('这场有待处理的改分申请，处理完之前不能改比分');
+    if (pend && (pend.status === 'pending' || pend.status === 'processing')) {
+      if (pend.baseSig && pend.baseSig !== sigOf(cur)) await finish(pend._id, { status: 'stale' }).catch(() => {});
+      else deny('这场有待处理的改分申请，处理完之前不能改比分');
+    }
   }
   const rule = E.ruleFor(draw, key);
   const res = checkedScore(sets, rule);
@@ -1625,6 +1695,9 @@ async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, co
     if (!played.length) deny('中途退赛请填写实际已打的局分');
   }
   const winner = loser === 'a' ? 'b' : 'a';
+  const pendId = f.recordId ? 'sc_' + f.recordId : 'sc_' + evId(drawId, key);
+  const pend = await getDoc('requests', pendId);
+  if (isBusyClaim(pend)) deny('这场的改分申请正在处理中，请稍后再试');
   const r = await writeFixture(ctx, {
     date: /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : today(),
     bestOf: rule.bestOf, setGames: rule.setGames, noAd: rule.noAd,
@@ -1632,6 +1705,12 @@ async function resolveFixture({ drawId, key, kind, loser, reason, sets, date, co
     resolution: { type: kind, side: loser, reason: why, by: uid, at: Date.now() },
   }, { owner: true, confirmImpact, reason: why, endedMsg: ended });
   if (r.needConfirm) return r;
+  if (pend && isOpenReq(pend)) await finish(pend._id, { status: 'stale', handledBy: uid, handleNote: '发起人已按弃权 / 退赛处理' }).catch(() => {});
+  const curPend = 'sc_' + r.matchId;
+  if (curPend !== pendId) {
+    const p2 = await getDoc('requests', curPend);
+    if (p2 && isOpenReq(p2)) await finish(p2._id, { status: 'stale', handledBy: uid, handleNote: '发起人已按弃权 / 退赛处理' }).catch(() => {});
+  }
   await logAction({ type: kind, drawId, drawKey: key, matchId: r.matchId, by: uid, side: loser, entrant: loser === 'a' ? f.a : f.b, reason: why, previous: r.previous, voided: r.voided });
   return r;
 }
@@ -1701,7 +1780,7 @@ async function requestScoreChange({ matchId, sets, reason }, uid) {
   const res = checkedScore(sets, await ruleOfMatch(m));
   if (OF.canon(res.sets) === OF.canon(m.sets || []) && res.winner === m.winner) deny('新比分和原比分一样');
   const id = 'sc_' + m._id;
-  await freeLock(id);
+  await freeLock(id, st.sig);
   try {
     await db.collection('requests').add({
       data: {
@@ -1755,9 +1834,9 @@ async function loadRequest(requestId, type) {
   if (req.status !== 'pending' && !isStaleClaim(req)) deny('这条申请已经处理过了'); // 处理中断（超时）的可以重新处理
   return req;
 }
-// 比分在申请之后又变了：申请失效（避免拿旧申请覆盖新比分）
+// 比分在申请之后又变了：申请失效（避免拿旧申请覆盖新比分）；用 readOptionalDoc 区分「真被删了」和「数据库暂时超时」
 async function stillSame(req) {
-  const m = await getDoc('matches', req.matchId);
+  const m = await readOptionalDoc(db.collection('matches').doc(req.matchId));
   if (!m || sigOf(m) !== req.baseSig) { await finish(req._id, { status: 'stale' }); return null; }
   return m;
 }
@@ -1767,6 +1846,10 @@ async function respondScoreChange({ requestId, accept, note }, uid) {
   const req = await loadRequest(requestId, 'score');
   const m0 = await getDoc('matches', req.matchId);
   if (!m0) deny('比赛记录不存在');
+  if (m0.drawId) {
+    const dr = await getDoc('draws', m0.drawId);
+    if (dr && dr.deleted) deny('所属活动已删除');
+  }
   const ids = await sidesOf(m0, {});
   const my = sideOf(ids, uid);
   if (!my || my === req.requesterSide) deny('只有对方球员可以同意或拒绝这条申请');
@@ -1790,7 +1873,8 @@ async function ruleScoreChange({ requestId, accept, reason, confirmImpact }, uid
   const req = await loadRequest(requestId, 'score');
   if (!req.drawId) deny('日常比赛没有活动发起人，只能由对方同意或拒绝');
   const draw = await getDoc('draws', req.drawId);
-  if (!draw || draw._openid !== uid) deny('只有活动发起人可以裁定');
+  if (!draw || draw.deleted) deny('活动已删除');
+  if (draw._openid !== uid) deny('只有活动发起人可以裁定');
   const why = cleanReason(reason, true);
   if (!(await claim(requestId, uid))) deny('这条申请已经处理过了');
   try {
@@ -1819,6 +1903,7 @@ async function cancelScoreChange({ requestId }, uid) {
 async function requestView(m, ids, uid, cache) {
   const req = await cget(cache, 'requests', 'sc_' + m._id);
   if (!req || (req.status !== 'pending' && req.status !== 'processing')) return null;
+  if (req.baseSig && req.baseSig !== sigOf(m)) return null;
   const draw = m.drawId ? await cget(cache, 'draws', m.drawId) : null;
   const my = sideOf(ids, uid);
   const canSeeReason = req.requesterId === uid || !!my || (!!draw && draw._openid === uid);
@@ -1834,8 +1919,7 @@ async function requestView(m, ids, uid, cache) {
 // 报名阶段：直接取消报名（小程序端 cancelSignup）。签表生成后：球员提交申请，由发起人处理；发起人也可以直接登记
 async function entrantsOf(draw, uid) {
   const map = await drawUidMap(draw._id, {});
-  const teams = draw.teams || {};
-  return (draw.entrants || []).filter((e) => (teams[e] || [e]).some((n) => map[n] === uid));
+  return (draw.entrants || []).filter((e) => E.membersOf(draw, e).some((n) => map[n] === uid));
 }
 const TEAM_WD = '遭遇赛不登记整队退赛，有人来不了请发起人在那一场判弃权';
 async function requestWithdraw({ drawId, reason }, uid) {
@@ -1944,7 +2028,7 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
       for (const r of mrefs) latest.push(await readOptionalDoc(r));
       if (wos.some((w, i) => fixtureSig(latest[i]) !== fixtureSig(w.base))) deny(again);
       for (let i = 0; i < wos.length; i++) await mrefs[i].set({ data: Object.assign(wos[i].doc, { rev: revOf(latest[i]) + 1, createdAt: db.serverDate() }) });
-      await ref.update({ data: Object.assign({ withdrawals: draw2.withdrawals }, wos.length ? { fixtureVersion: (current.fixtureVersion || 0) + 1 } : {}) });
+      await ref.update({ data: Object.assign({ withdrawals: draw2.withdrawals }, (wos.length || impact.length) ? { fixtureVersion: (current.fixtureVersion || 0) + 1 } : {}) });
       return true;
     });
     if (!registered) deny('这个活动已提前结束');
@@ -2457,6 +2541,9 @@ async function applyMember({ name }, uid) {
   const nm = typeof name === 'string' ? name.trim() : '';
   if (nm.length < 1) deny('请填写你的昵称，方便管理员确认');
   if (nm.length > NAME_MAX) deny(`昵称最多 ${NAME_MAX} 个字`);
+  if (/[\u0000-\u001f\u007f]/.test(nm)) deny('昵称里有不支持的字符');
+  const nickErr = E.nickError(nm);
+  if (nickErr) deny(nickErr);
   await requireSafeText(nm, uid, '昵称'); // 管理员会看到；申请说明（note）不再接收
   const data = { status: 'pending', name: nm, note: '', appliedAt: db.serverDate(), source: 'apply', reason: '' };
   await db.collection('members').doc(uid).set({ data: Object.assign({}, m.status === 'none' ? {} : { history: (m.history || []).concat([{ status: m.status, reason: m.reason || '', at: Date.now() }]).slice(-10) }, data) });
@@ -2469,6 +2556,11 @@ async function acceptInvite({ code, name }, uid) {
   if (m.status === 'active') return { status: 'active' };
   const typed = typeof name === 'string' ? name.trim() : '';
   if (typed.length > NAME_MAX) deny(`昵称最多 ${NAME_MAX} 个字`);
+  if (typed) {
+    if (/[\u0000-\u001f\u007f]/.test(typed)) deny('昵称里有不支持的字符');
+    const nickErr = E.nickError(typed);
+    if (nickErr) deny(nickErr);
+  }
   const nm = typed || m.name || ''; // 没填时沿用申请时填过的昵称
   if (!nm) deny('请填写你的昵称，方便管理员确认');
   await requireSafeText(nm, uid, '昵称'); // 先检测再占用邀请码：检测不过时邀请码还能用
@@ -2561,10 +2653,13 @@ async function removeMember({ uid: target, reason }, uid) {
 //   重新申请、用邀请码加入时成员记录整条重写（archived 随之去掉），照常出现在待审核 / 成员里；再被拒绝 / 移除时重新显示
 async function clearMemberHistory(_d, uid) {
   if (!isAdmin(uid)) deny('只有管理员可以操作');
-  const list = (await db.collection('members').limit(1000).get()).data
-    .filter((m) => (m.status === 'rejected' || m.status === 'removed') && !m.archived && !isAdmin(m._id));
-  for (const m of list) await db.collection('members').doc(m._id).update({ data: { archived: true, archivedBy: uid, archivedAt: db.serverDate() } });
-  if (list.length) await logAction({ type: 'adminClearMembers', by: uid, byAdmin: true, count: list.length, uids: list.map((m) => m._id) });
+  const rows = await allDocs('members', { status: _.in(['rejected', 'removed']) });
+  const list = rows.filter((m) => !m.archived && !isAdmin(m._id));
+  const uids = list.map((m) => m._id);
+  const chunks = [];
+  for (let i = 0; i < uids.length; i += 100) chunks.push(uids.slice(i, i + 100));
+  await Promise.all(chunks.map((chunk) => db.collection('members').where({ _id: _.in(chunk) }).update({ data: { archived: true, archivedBy: uid, archivedAt: db.serverDate() } })));
+  if (list.length) await logAction({ type: 'adminClearMembers', by: uid, byAdmin: true, count: list.length, uids });
   return { cleared: list.length };
 }
 
@@ -2655,10 +2750,22 @@ async function dataGateway({ op, coll, where, orders, skip, limit, id }) {
   if (op === 'get' || op === 'count') {
     const w = where || {};
     if (typeof w !== 'object' || Object.keys(w).some((k) => !isPlain(w[k]))) deny('查询条件不支持');
-    const w2 = coll === 'draws' ? Object.assign({}, w, { deleted: _.neq(true) }) : w; // 已删除的活动不返回
+    let w2 = coll === 'draws' ? Object.assign({}, w, { deleted: _.neq(true) }) : w; // 已删除的活动不返回
+    if (coll === 'matches') {
+      // 已软删除活动的比赛不下发（和 dataset 一致，分页回退时也不能让已删战绩复活）
+      const gone = await allDocs('draws', { deleted: true });
+      if (gone.length) {
+        const goneIds = gone.map((d) => d._id);
+        if (typeof w.drawId === 'string') {
+          if (goneIds.indexOf(w.drawId) >= 0) return op === 'count' ? { total: 0 } : { data: [] };
+        } else w2 = Object.assign({}, w, { drawId: _.nin(goneIds) });
+      }
+    }
     let q = Object.keys(w2).length ? col.where(w2) : col;
     if (op === 'count') return { total: (await q.count()).total };
-    (Array.isArray(orders) ? orders : []).slice(0, 3).forEach((o) => { if (Array.isArray(o) && typeof o[0] === 'string') q = q.orderBy(o[0], o[1] === 'desc' ? 'desc' : 'asc'); });
+    const ord = (Array.isArray(orders) ? orders : []).slice(0, 3).filter((o) => Array.isArray(o) && typeof o[0] === 'string');
+    ord.forEach((o) => { q = q.orderBy(o[0], o[1] === 'desc' ? 'desc' : 'asc'); });
+    if (!ord.some((o) => o[0] === '_id')) q = q.orderBy('_id', 'asc'); // 兜底稳定排序，防止跨 100 条分页时漏读 / 重读
     if (int(skip) > 0) q = q.skip(int(skip));
     const rows = (await q.limit(Math.min(100, Math.max(1, int(limit) || 20))).get()).data.map(visible);
     if (coll === 'draws') await attachSignBrief(rows);
@@ -2928,9 +3035,9 @@ const cupKeyOfDraw = (drawId) => 'd' + md5('draw:' + drawId).slice(0, 24);
 const DRAW_CUP_KEY = /^d[0-9a-f]{24}$/;
 // 只有文档确实不存在才返回 null，其他错误不能当成没结算。
 async function readOptionalDoc(ref) {
-  try { return (await ref.get()).data || null; }
+  try { const r = await ref.get(); return (r && r.data) || null; }
   catch (e) {
-    if (/document not exist|document with _id .* does not exist/i.test(String(e && (e.message || e.errMsg) || e))) return null;
+    if (isNotFoundErr(e)) return null;
     throw e;
   }
 }

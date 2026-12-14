@@ -2925,4 +2925,204 @@ test('以前的日常比赛 8 局一盘与决胜盘抢十：管理员更正按�
   no(await env.call('alice', 'growthSave', { record: { date: '2026-11-30', type: 'single', kind: 'formal', setGames: 4, noAd: true, bestOf: 3, mtb: true, sets: [{ a: 4, b: 2 }, { a: 2, b: 4 }, { a: 1, b: 0, tbA: 10, tbB: 8 }], tags: [] } }), /规则不对/);
 });
 
+/* ---------- P0 / P1 代码审查回归测试 ---------- */
+test('P0-1 · 昵称禁止「.」「$」开头和「 / 」；已有带「.」老昵称可保留并安全生成对阵（不写非法 MongoDB 键名）', async () => {
+  const env = setup();
+  // 新建资料 / 改名 / 准入申请 / 邀请加入都拒绝含「.」、「$」开头和「 / 」
+  for (const bad of ['3.5老王', '$vip', 'A / B']) {
+    no(await env.call('alice', 'saveProfile', { name: bad, gender: 'f' }), /昵称不能包含/);
+    no(await env.call('new1', 'applyMember', { name: bad }), /昵称不能包含/);
+  }
+  const code = ok(await adminCall(env, 'owner', 'createInvite', { days: 7 })).code;
+  no(await env.call('new1', 'acceptInvite', { code, name: 'Mr.Li' }), /昵称不能包含/);
+  // 库里已有带「.」的老昵称：只改性别 / 等级不强制改名；报名、建对阵、读详情、录分全链路通过（mock-cloud 严格校验 BSON 键名）
+  env.put('members', { _id: 'old1', status: 'active', name: '3.5老王' });
+  env.put('players', { _id: 'p_old1', _openid: 'old1', self: true, name: '3.5老王', gender: 'm', level: 3.5, createdAt: 1 });
+  ok(await env.call('old1', 'saveProfile', { name: '3.5老王', gender: 'm', level: 4 }));
+  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '老昵称双打', mode: 'groups', groupCount: 1, type: 'double' } })).id;
+  ok(await env.call('old1', 'signUp', { drawId: id, partnerId: 'alice' }));
+  ok(await env.call('bob', 'signUp', { drawId: id, partnerId: 'carl' }));
+  const t1 = '3.5老王 / Alice', t2 = 'Bob / Carl';
+  ok(await adminCall(env, 'owner', 'generateDraw', {
+    drawId: id,
+    draw: {
+      entrants: [t1, t2],
+      teams: { [t1]: ['3.5老王', 'Alice'], [t2]: ['Bob', 'Carl'] },
+      uidOf: { '3.5老王': 'old1', Alice: 'alice', Bob: 'bob', Carl: 'carl' },
+      groups: [{ members: [{ name: t1 }, { name: t2 }] }],
+    },
+  }));
+  // 底层存储里没有含「.」的对象键；通过 drawDetail / dataGateway 返回时自动还原为标准对象
+  const raw = env.coll('draws')[id];
+  assert.ok(!('3.5老王' in raw.uidOf) && Array.isArray(raw.uidEntries) && Array.isArray(raw.teamEntries));
+  const pub = ok(await env.call('old1', 'drawDetail', { drawId: id })).draw;
+  assert.strictEqual(pub.uidOf['3.5老王'], 'old1');
+  assert.deepStrictEqual(pub.teams[t1], ['3.5老王', 'Alice']);
+  assert.strictEqual('uidEntries' in pub, false);
+  // 老昵称成员本人可正常录分
+  ok(await env.call('old1', 'recordEventMatch', { drawId: id, key: 'g0-0-1', sets: [{ a: 4, b: 2 }] }));
+  assert.strictEqual(Object.values(env.coll('matches')).length, 1);
+});
+
+test('P0-2 · 分组循环退赛选「取消全部小组成绩（policy: void）」时，已打完的小组赛记录被作废删除、不再进入 dataset 战绩', async () => {
+  const env = setup();
+  const ents = ['Alice', 'Bob', 'Carl'];
+  const id = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '循环退赛测试', mode: 'groups', groupCount: 1, type: 'single',
+      entrants: ents, uidOf: { Alice: 'alice', Bob: 'bob', Carl: 'carl' },
+      groups: [{ members: ents.map((name) => ({ name })) }],
+    },
+  })).id;
+  // 先打完 Alice vs Bob、Bob vs Carl 两场
+  ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: 'g0-0-1', sets: [{ a: 4, b: 1 }] }));
+  ok(await env.call('bob', 'recordEventMatch', { drawId: id, key: 'g0-1-2', sets: [{ a: 4, b: 2 }] }));
+  assert.strictEqual(Object.keys(env.coll('matches')).length, 2);
+  const v0 = env.coll('draws')[id].fixtureVersion || 0;
+  // 登记 Alice 退赛并取消全部小组成绩：先返回影响清单（含 g0-0-1），确认后删除该条记录
+  const ask = ok(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Alice', approve: true, policy: 'void', reason: '受伤' }));
+  assert.strictEqual(ask.needConfirm, true);
+  assert.deepStrictEqual(ask.impact.map((x) => x.key), ['g0-0-1']);
+  const done = ok(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Alice', approve: true, policy: 'void', reason: '受伤', confirmImpact: true }));
+  assert.strictEqual(done.voided.length, 1);
+  assert.strictEqual(done.voided[0].drawKey, 'g0-0-1');
+  assert.ok((env.coll('draws')[id].fixtureVersion || 0) > v0, '作废记录后递增 fixtureVersion');
+  // 剩余只有 Bob vs Carl 一场，dataset 不再下发被取消的 g0-0-1
+  const ds = ok(await env.call('bob', 'dataset', {}));
+  assert.deepStrictEqual(ds.matches.map((m) => m.drawKey), ['g0-1-2']);
+});
+
+test('P1-5 · setPhoto 与事务读不存在文档：识别 TCB 多种 not-found 错误（不误删照片），非 not-found 错误照旧抛出', async () => {
+  const env = setup();
+  env.put('players', { _id: 'p_alice', _openid: 'alice', self: true, name: 'Alice', gender: 'f', shown: true, createdAt: 1 });
+  // 模拟真实 TCB 返回 `cannot find document with _id ...`（EARLY + trace 不存在）
+  env.beforeDocGet = (coll, id) => {
+    if (coll === 'avatar_checks' && String(id).indexOf('early_') === 0) {
+      throw Object.assign(new Error('cannot find document with _id ' + id + ', please make sure that the document exists'), { errCode: -502005 });
+    }
+  };
+  const r = ok(await env.call('alice', 'setPhoto', { fileID: 'cloud://env1.x/avatars/alice/a.jpg' }));
+  assert.strictEqual(r.state, 'checking');
+  assert.ok(r.pending && !env.deletedFiles.includes(r.pending), '不能误删刚上传的照片快照');
+  env.beforeDocGet = null;
+});
+
+test('P1-6 · 级联作废场次（voidRecords）与判弃权（resolveFixture）自动关闭待处理改分申请，新场次不被死锁也不窜场', async () => {
+  const env = setup();
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+  const id = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '单淘汰级联', mode: 'bracket', size: 4, type: 'single',
+      entrants: ents, uidOf: { Alice: 'alice', Bob: 'bob', Carl: 'carl', Eve: 'eve' },
+      lines: ents.map((name) => ({ name })),
+    },
+  })).id;
+  // 半决赛 Alice 胜 Bob、Carl 胜 Eve；决赛 Alice 胜 Carl，双方确认后提交改分申请
+  ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 1 }] }));
+  ok(await env.call('carl', 'recordEventMatch', { drawId: id, key: '0-1', sets: [{ a: 4, b: 2 }] }));
+  const finId = ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: '1-0', sets: [{ a: 4, b: 1 }] })).matchId;
+  ok(await env.call('carl', 'confirmResult', { matchId: finId }));
+  ok(await env.call('alice', 'requestScoreChange', { matchId: finId, sets: [{ a: 4, b: 2 }], reason: '局数录错了' }));
+  assert.strictEqual(env.coll('requests')['sc_' + finId].status, 'pending');
+  // 发起人改判半决赛 0-0 为 Bob 胜（级联作废原决赛 1-0）
+  ok(await env.call('owner', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 1, b: 4 }], confirmImpact: true, reason: '比分录反了' }));
+  assert.strictEqual(env.coll('requests')['sc_' + finId].status, 'stale', '级联作废后旧改分申请必须置 stale');
+  // 新决赛 Bob vs Carl 录分（复用同一个 ev_ matchId），修改比分与详情均不被旧申请卡死或串场
+  const fin2 = ok(await env.call('bob', 'recordEventMatch', { drawId: id, key: '1-0', sets: [{ a: 4, b: 3, tbA: 7, tbB: 5 }] })).matchId;
+  assert.strictEqual(fin2, finId);
+  const st = ok(await env.call('bob', 'matchState', { matchId: fin2 }));
+  assert.strictEqual(st.request, null);
+  ok(await env.call('bob', 'recordEventMatch', { drawId: id, key: '1-0', sets: [{ a: 4, b: 2 }] }));
+  // 确认后提交新申请，再由发起人直接判弃权（resolveFixture）：旧申请一并置 stale
+  ok(await env.call('carl', 'confirmResult', { matchId: fin2 }));
+  ok(await env.call('bob', 'requestScoreChange', { matchId: fin2, sets: [{ a: 4, b: 1 }], reason: '局数录错了' }));
+  ok(await env.call('owner', 'resolveFixture', { drawId: id, key: '1-0', kind: 'walkover', loser: 'b', reason: '受伤' }));
+  assert.strictEqual(env.coll('requests')['sc_' + fin2].status, 'stale');
+});
+
+test('P1-7 · 发起人代录比分后经双方球员申请改分并同意，不再算 organizer 锁，发起人不能无理由直接覆盖或撤销', async () => {
+  const env = setup();
+  const id = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '锁定测试', mode: 'bracket', size: 2, type: 'single',
+      entrants: ['Alice', 'Bob'], uidOf: { Alice: 'alice', Bob: 'bob' },
+      lines: [{ name: 'Alice' }, { name: 'Bob' }],
+    },
+  })).id;
+  // 非参赛发起人先录分（organizer 锁：发起人自己还能直接改）
+  const mid = ok(await env.call('owner', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 1 }] })).matchId;
+  ok(await env.call('owner', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 2 }] }));
+  // Alice 申请改分，Bob 同意 → 双方球员确认的新比分
+  const reqId = ok(await env.call('alice', 'requestScoreChange', { matchId: mid, sets: [{ a: 4, b: 3, tbA: 7, tbB: 4 }], reason: '局数录错了' })).requestId;
+  ok(await env.call('bob', 'respondScoreChange', { requestId: reqId, accept: true }));
+  // 此时发起人不能再直接改分，撤销也必须走需要原因的流程
+  no(await env.call('owner', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 0 }] }), /比分已经锁定/);
+  const rev = ok(await env.call('owner', 'revokeMatch', { matchId: mid }));
+  assert.strictEqual(rev.needReason, true);
+  assert.strictEqual(rev.confirmed, true);
+});
+
+test('P1-8 & P1-12 · 软删除活动的比赛在 dataGateway 分页与 loadMatch 均被过滤；clearMemberHistory 突破 1000 条截断', async () => {
+  const env = setup();
+  const id = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '即将删除', mode: 'bracket', size: 2, type: 'single',
+      entrants: ['Alice', 'Bob'], uidOf: { Alice: 'alice', Bob: 'bob' },
+      lines: [{ name: 'Alice' }, { name: 'Bob' }],
+    },
+  })).id;
+  const mid = ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 1 }] })).matchId;
+  ok(await adminCall(env, 'owner', 'removeDraw', { drawId: id, reason: '活动取消' }));
+  // dataGateway 分页回退和 count 均不返回已软删除活动的比赛
+  assert.strictEqual(ok(await env.call('alice', 'data', { op: 'get', coll: 'matches', limit: 100 })).data.length, 0);
+  assert.strictEqual(ok(await env.call('alice', 'data', { op: 'count', coll: 'matches' })).total, 0);
+  assert.strictEqual(ok(await env.call('alice', 'data', { op: 'get', coll: 'matches', where: { drawId: id }, limit: 100 })).data.length, 0);
+  // 确认 / 改分申请 / 管理员更正均拒绝已删活动的比赛
+  no(await env.call('bob', 'confirmResult', { matchId: mid }), /所属活动已删除/);
+  no(await env.call('alice', 'requestScoreChange', { matchId: mid, sets: [{ a: 4, b: 2 }], reason: '局数录错了' }), /所属活动已删除/);
+  no(await adminCall(env, 'owner', 'adminFixScore', { matchId: mid, sets: [{ a: 4, b: 2 }] }), /所属活动已删除/);
+  // clearMemberHistory：超过 1000 条正式/已归档成员时仍能清空新增的 rejected/removed 记录
+  for (let i = 0; i < 1005; i++) env.put('members', { _id: 'act_' + String(i).padStart(4, '0'), status: 'active' });
+  env.put('members', { _id: 'z_rej1', status: 'rejected', archived: false });
+  env.put('members', { _id: 'z_rem1', status: 'removed', archived: false });
+  const cleared = ok(await adminCall(env, 'owner', 'clearMemberHistory', {}));
+  assert.strictEqual(cleared.cleared, 2);
+  assert.strictEqual(env.coll('members').z_rej1.archived, true);
+  assert.strictEqual(env.coll('members').z_rem1.archived, true);
+});
+
+test('P2 · 首次 saveProfile 使用确定性 ID 防并发重复建档；stillSame 遇数据库临时故障不把有效改分申请误标 stale', async () => {
+  const env = setup();
+  env.put('members', { _id: 'fresh1', status: 'active', name: '新球友' });
+  const [r1, r2] = await Promise.all([
+    env.call('fresh1', 'saveProfile', { name: '新球友', gender: 'm', level: 3 }),
+    env.call('fresh1', 'saveProfile', { name: '新球友', gender: 'm', level: 3.5 }),
+  ]);
+  ok(r1); ok(r2);
+  const profs = Object.values(env.coll('players')).filter((p) => p._openid === 'fresh1' && p.self);
+  assert.strictEqual(profs.length, 1, '并发首次保存只生成唯一一条 pf_ 资料');
+  assert.match(profs[0]._id, /^pf_/);
+
+  // stillSame：处理改分申请时若读 matches 遇临时超时，申请应回退到 pending，不能被误判为已删而永久置 stale
+  const id = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '防误标测试', mode: 'bracket', size: 2, type: 'single',
+      entrants: ['Alice', 'Bob'], uidOf: { Alice: 'alice', Bob: 'bob' },
+      lines: [{ name: 'Alice' }, { name: 'Bob' }],
+    },
+  })).id;
+  const mid = ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 1 }] })).matchId;
+  ok(await env.call('bob', 'confirmResult', { matchId: mid }));
+  const reqId = ok(await env.call('alice', 'requestScoreChange', { matchId: mid, sets: [{ a: 4, b: 2 }], reason: '局数录错了' })).requestId;
+  let reads = 0;
+  env.beforeDocGet = (coll, docId) => {
+    if (coll === 'matches' && docId === mid && ++reads === 2) throw new Error('database timeout');
+  };
+  no(await env.call('bob', 'respondScoreChange', { requestId: reqId, accept: true }), /服务器出错/);
+  env.beforeDocGet = null;
+  assert.strictEqual(env.coll('requests')[reqId].status, 'pending', '临时故障后申请保持 pending 可重试');
+  ok(await env.call('bob', 'respondScoreChange', { requestId: reqId, accept: true }));
+  assert.strictEqual(env.coll('requests')[reqId].status, 'accepted');
+});
+
 module.exports = T;

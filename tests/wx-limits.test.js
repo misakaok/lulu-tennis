@@ -20,16 +20,35 @@ const jsFiles = () => {
 // 汉字算 1 个字，字母数字算半个
 const width = (s) => Array.from(s).reduce((n, c) => n + (c.charCodeAt(0) > 127 ? 1 : 0.5), 0);
 
+// 提取 showToast({ ... }) 完整对象字面量（正确跨过模板字符串里的 ${...}，避免在第一个 } 提前截断）
+function toastObjects(src) {
+  const out = [];
+  let i = 0;
+  while ((i = src.indexOf('showToast({', i)) >= 0) {
+    let j = i + 'showToast('.length, depth = 0, q = '';
+    for (; j < src.length; j++) {
+      const c = src[j];
+      if (q) { if (c === '\\') j++; else if (c === q) q = ''; continue; }
+      if (c === '\'' || c === '"' || c === '`') { q = c; continue; }
+      if (c === '{') depth++;
+      else if (c === '}' && --depth === 0) { out.push(src.slice(i + 'showToast({'.length, j)); break; }
+    }
+    i = j + 1;
+  }
+  return out;
+}
+
 test('带图标的 showToast 标题不超过 7 个字，showModal 按钮不超过 4 个字', () => {
   const bad = [];
   jsFiles().forEach((f) => {
     const t = fs.readFileSync(f, 'utf8');
     const rel = path.relative(root, f);
-    for (const m of t.matchAll(/showToast\(\{([^}]*)\}/g)) {
-      const icon = /icon\s*:\s*'(\w+)'/.exec(m[1]);
-      const title = /title\s*:\s*(['"`])([^'"`]*)\1/.exec(m[1]);
-      if (title && !(icon && icon[1] === 'none') && width(title[2].replace(/\$\{[^}]*\}/g, '')) > 7) bad.push(rel + ' 提示「' + title[2] + '」');
-    }
+    toastObjects(t).forEach((body) => {
+      const icon = /icon\s*:\s*'(\w+)'/.exec(body);
+      const title = /title\s*:\s*(['"`])([^'"`]*)\1/.exec(body);
+      // 模板字符串里的 ${...} 按至少 2 个字符宽度（1 个汉字宽）保守估算
+      if (title && !(icon && icon[1] === 'none') && width(title[2].replace(/\$\{[^}]*\}/g, '00')) > 7) bad.push(rel + ' 提示「' + title[2] + '」');
+    });
     for (const m of t.matchAll(/(confirmText|cancelText)\s*:\s*(['"`])([^'"`]*)\2/g)) {
       if (width(m[3]) > 4) bad.push(rel + ' 按钮「' + m[3] + '」');
     }

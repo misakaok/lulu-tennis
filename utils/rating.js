@@ -1,4 +1,4 @@
-// 水平分（类似 NTRP）：内部按两位小数精确计算（如 2.55 / 2.95 / 3.14），界面上按 0.5 一档显示（2.5 / 3.0 / 3.5，见 fmt）
+// 水平分（类似 NTRP）：内部按两位小数精确计算（如 2.55 / 2.95 / 3.14），比赛等级在界面上也显示两位小数（见 fmt）；自评、建议水平等档位按 0.5 一档（fmtTier）
 //
 // 算法（参考 UTR 的「按局数」思路）：
 //   1. 每人有一个起始水平：自评水平，没有自评的默认 2.50
@@ -162,9 +162,10 @@ function tierOf(level) {
   return '精英';
 }
 
-// 显示：等级四舍五入到 0.5 一档（3.03 → 3.0、3.27 → 3.5，2026-11-18 用户要求）；排序、比较、计算一律用精确值。
-// 涨跌只显示方向箭头，不显示数字（一场通常只动零点零几，和 0.5 一档的等级对不上）；没变化显示空
-const fmt = (x) => (Math.round(x * 2) / 2).toFixed(1);
+// 显示：比赛等级显示两位小数（2.67、3.12，看得到差距）；自评等级、建议水平、目标、走势刻度这类档位按 0.5 一档（fmtTier）。
+// 涨跌只显示方向箭头，不显示数字；没变化显示空
+const fmt = (x) => round2(x).toFixed(2);
+const fmtTier = (x) => (Math.round(x * 2) / 2).toFixed(1);
 const fmtDelta = (d) => (d > 0 ? '↑' : d < 0 ? '↓' : '');
 
 /**
@@ -172,7 +173,7 @@ const fmtDelta = (d) => (d > 0 ? '↑' : d < 0 ? '↓' : '');
  * 方向和战绩列表的 ↑ / ↓ 一致（同一个 deltas 值）；只有计算结果支持的原因才写：
  *   涨 / 跌看实际得局率和赛前预期谁高；对手第一次比赛（定级程度为 0）时这场不变化，说明是这个原因；
  *   到了上下限、局数少（不到 10 局按比例）、对手定级中按比例、定级中、双打按两人平均，各自确有其事时才附上说明。
- * 等级只经 fmt 按 0.5 档显示，不显示变化的数字。没有这场的计算数据返回 null（由页面说明不计分的原因）
+ * 等级经 fmt 显示两位小数，涨跌只给箭头。没有这场的计算数据返回 null（由页面说明不计分的原因）
  */
 const pctOf = (x, digits) => (Math.round(x * Math.pow(10, 2 + digits)) / Math.pow(10, digits)).toFixed(digits) + '%';
 function whyOf(ratings, matchId, key) {
@@ -193,7 +194,7 @@ function whyOf(ratings, matchId, key) {
   else if (dir === 'down') reason = x.won ? `${result}，但${you}拿到的局数低于赛前预期，水平分下降了` : `${result}，${you}的得局率低于赛前预期，水平分下降了`;
   else reason = `${you}的得局率和赛前预期几乎一样，水平分基本没有变化`;
   const t0 = fmt(x.before), t1 = fmt(x.after);
-  const tierText = t0 !== t1 ? `显示档位 ${t0} → ${t1}` : dir === 'flat' ? `显示档位仍为 ${t0}` : `本场水平分有变化，显示档位仍为 ${t0}`;
+  const tierText = t0 !== t1 ? `比赛等级 ${t0} → ${t1}` : `比赛等级仍为 ${t0}`;
   const total = x.games + x.oppGames;
   const notes = [];
   if (x.clamped && dir !== 'flat') notes.push(`水平分到了${x.after >= MAX_LEVEL ? '上限 ' + MAX_LEVEL.toFixed(1) : '下限 ' + MIN_LEVEL.toFixed(1)}，变化在这里停住`);
@@ -247,7 +248,7 @@ function ratingsOf(matches, players) {
   return r;
 }
 
-/* ---------- 赛前交手预览 & 「如果打成 X:Y」水平分模拟（纯计算，不改正式算法，不暴露两位小数或涨跌数字） ---------- */
+/* ---------- 赛前交手预览 & 「如果打成 X:Y」水平分模拟（纯计算，不改正式算法；等级两位小数，涨跌只给箭头） ---------- */
 function curStateOf(ratings, startLevels, key, name) {
   const r = ratings && ratings.players && key ? ratings.players[key] : null;
   if (r) return { rating: typeof r.rating === 'number' ? r.rating : r.level, played: r.played || 0 };
@@ -271,7 +272,7 @@ function scorePresets(setGames) {
 
 /**
  * 模拟一场假设比分对某一方水平分的影响（严格复用 computeRatings 的公式、定级期和对手定级程度的规则）。
- * 界面只展示 fmt 的 0.5 档位和 ↑ / ↓ 箭头，不暴露两位小数或涨跌数字。
+ * 界面展示 fmt 的两位小数等级和 ↑ / ↓ 箭头。
  */
 function simulateMatch(ratings, players, opts) {
   if (!opts) return null;
@@ -323,9 +324,7 @@ function simulateMatch(ratings, players, opts) {
   else if (dir === 'down') summary = won ? '赢了但拿到的局数低于赛前预期，水平分下降' : '得局率低于赛前预期，水平分下降';
   else summary = '得局率接近赛前预期，水平分基本不变';
 
-  const tierText = t0 !== t1
-    ? `${tierUp ? '升档' : '降档'} ${t0} → ${t1}`
-    : dir === 'flat' ? `显示档位仍为 ${t0}` : `水平分微调，显示档位仍为 ${t0}`;
+  const tierText = t0 !== t1 ? `比赛等级 ${t0} → ${t1}` : `比赛等级仍为 ${t0}`;
 
   return {
     side, dir, arrow: fmtDelta(d),
@@ -400,6 +399,6 @@ function matchupPreview(ratings, players, matches, opts) {
 
 module.exports = {
   DEFAULT_LEVEL, PROVISIONAL, SELF_LEVELS,
-  expectedShare, computeRatings, ratingsOf, startLevelsFrom, ratingOf, levelOf, tierOf, fmt, fmtDelta, whyOf, unratedOf,
+  expectedShare, computeRatings, ratingsOf, startLevelsFrom, ratingOf, levelOf, tierOf, fmt, fmtTier, fmtDelta, whyOf, unratedOf,
   simulateMatch, matchupPreview, scorePresets,
 };

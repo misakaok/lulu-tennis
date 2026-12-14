@@ -1578,7 +1578,7 @@ test('建活动时忘了选积分：管理员在活动详情补选计入 LULU �
   // 页面：只给管理员、没有积分标签时显示入口
   const w = read('pages/draw-view/draw-view.wxml');
   assert.match(w, /wx:if="{{!cupTag && canAddCup && ready}}"[\s\S]*?bindtap="addCup"><text>计入 LULU 积分<\/text>/);
-  assert.match(read('pages/draw-view/draw-view.js'), /const canAddCup = isAdmin && !C\.drawCupOf\(d\) && !E\.isRotation\(d\);/);
+  assert.match(read('pages/draw-view/draw-view.js'), /const canAddCup = isAdmin && !C\.drawCupOf\(d\) && !E\.isRotation\(d\) && !E\.isTeam\(d\);/);
   assert.match(read('utils/cloud.js'), /setDrawCup: \['draws', 'requests'\]/);
 });
 

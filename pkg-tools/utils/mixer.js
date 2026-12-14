@@ -59,11 +59,15 @@ function balanceTag(gap) {
  * opts: { rounds: 1..6, courts: 1|2, seed: 0.. }
  */
 function schedule(rawRoster, opts) {
-  const roster = (rawRoster || []).slice(0, 8).map((p, i) => ({
-    id: String(p.id || 'p' + i),
-    name: String(p.name || `${i + 1} 号`),
-    lv: typeof p.level === 'number' && isFinite(p.level) ? p.level : R.DEFAULT_LEVEL,
-  }));
+  const roster = (rawRoster || []).slice(0, 8).map((p, i) => {
+    const lv = typeof p.level === 'number' && isFinite(p.level) ? p.level : R.DEFAULT_LEVEL;
+    return {
+      id: String(p.id || 'p' + i),
+      name: String(p.name || `${i + 1} 号`),
+      lv,
+      lvText: typeof p.lvText === 'string' && p.lvText ? p.lvText : (p.rated === false ? R.fmtTier(lv) : R.fmt(lv)),
+    };
+  });
   if (roster.length < 4) return null;
   const o = opts || {};
   const courts = o.courts === 2 && roster.length >= 8 ? 2 : 1;
@@ -137,7 +141,7 @@ function schedule(rawRoster, opts) {
     });
   }
 
-  const summary = roster.map((p) => ({ id: p.id, name: p.name, lv: R.fmt(p.lv), played: played[p.id], rest: rested[p.id] }));
+  const summary = roster.map((p) => ({ id: p.id, name: p.name, lv: p.lvText, played: played[p.id], rest: rested[p.id] }));
   return { count: roster.length, courts, roundCount, rounds, summary };
 }
 

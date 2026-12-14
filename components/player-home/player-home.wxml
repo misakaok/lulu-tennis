@@ -3,7 +3,7 @@
   <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
 
   <!-- 「我的」页（2026-12-10 改版，12-13 精简为方案 A）：头像小、名字下面写加入天数；「比赛等级」小字下面是大数字，
-       近 5 场靠右（上面写「近 5 场」）；不放自评等级、上一场涨跌和「定级中」标签；底部一条排名 · 场数 · 胜率。别人的主页照旧用下面的样子 -->
+       近 5 场靠右（上面写「近 5 场」）；不放自评等级、上一场涨跌和「定级中」标签；底部一条排名 · 场数 · 胜率。别人的主页也不放上一场 -->
   <block wx:if="{{mine}}">
     <view class="pm-top">
       <view class="pc-photo-wrap pm-photo-wrap"><pl-av wx:if="{{view.profile}}" class="pm-photo init" uid="{{view.profile.uid}}" name="{{view.profile.name}}" gender="{{view.profile.gender}}" preview /><view wx:else class="pm-photo init" style="background:#C5C5DA"></view></view>
@@ -74,8 +74,6 @@
         </view>
         <view class="pc-lv-side">
           <view class="pc-self">自评等级 <text class="b num {{view.level.self === '待定级' ? 'none' : ''}}">{{view.level.self}}</text></view>
-          <view wx:if="{{view.level.last}}" class="pc-last {{view.level.up ? 'up' : ''}} {{view.level.down ? 'down' : ''}}">上一场 {{view.level.last}}</view>
-        
         </view>
       </view>
       <!-- 没打过正式比赛的不画数据框（「待定级」和下面的近期比赛已经说明了），卡片矮一截。

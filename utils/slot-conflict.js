@@ -17,11 +17,18 @@ function slotConflicts(d, matches, uidOf, key, slot) {
   const self = list.find((x) => x.key === key);
   if (!self) return [];
   const people = (x) => {
-    const names = (x.aMembers || []).concat(x.bMembers || []);
+    const names = x.tie && !x.tie.shown
+      ? (x.tie.tbdA ? [] : E.membersOf(d, x.tie.a)).concat(x.tie.tbdB ? [] : E.membersOf(d, x.tie.b))
+      : (x.aMembers || []).concat(x.bMembers || []);
     const ids = ID.idsFor(names, uidOf);
     const out = {};
     names.forEach((n, i) => { if (ids[i] && !out[ids[i]]) out[ids[i]] = n; });
     return out; // 用户 ID → 名字（没有账号的不查）
+  };
+  const labelOf = (x, s) => {
+    const T = s === 'a' ? 'A' : 'B';
+    if (x.tie && !x.tie.shown) return x.tie['tbd' + T] ? x.tie['label' + T] || '待定' : x.tie[s] || '待定';
+    return x['tbd' + T] ? x['label' + T] || '待定' : x[s];
   };
   const mine = people(self);
   const out = [];
@@ -32,13 +39,15 @@ function slotConflicts(d, matches, uidOf, key, slot) {
     const reasons = [];
     const xCourt = E.courtOf(t.court);
     if (court && xCourt === court) reasons.push(`同一片场地（${court}）`);
-    const theirs = people(x);
+    // 遭遇赛同一次对抗的单打与双打由不同队员上场，未公布阵容前可排同一时间（不误报球员冲突）；不同对抗则按整队查
+    const sameTieUnshown = !!(self.tie && x.tie && self.tie.key === x.tie.key && (!self.tie.shown || !x.tie.shown));
+    const theirs = sameTieUnshown ? {} : people(x);
     const both = Object.keys(mine).filter((u) => theirs[u]).map((u) => mine[u]);
     if (both.length) reasons.push(`${both.join('、')} 同时在这两场`);
     if (reasons.length) {
       out.push({
         key: x.key, stage: x.stage,
-        a: x.tbdA ? x.labelA || '待定' : x.a, b: x.tbdB ? x.labelB || '待定' : x.b,
+        a: labelOf(x, 'a'), b: labelOf(x, 'b'),
         reasons, court: reasons[0].indexOf('同一片场地') === 0, players: both,
       });
     }

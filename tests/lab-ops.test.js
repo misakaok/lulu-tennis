@@ -217,7 +217,11 @@ test('成长档案 2.0：训练打卡、按月高频短板 Top3（合并比赛�
   assert.strictEqual(prog.items.length, 3);
   assert.strictEqual(prog.items[0].pct, 50);
   assert.strictEqual(prog.items[1].pct, 50);
-  assert.strictEqual(prog.items[2].done, true, '3.52 按 0.5 档为 3.5，达成 3.5 目标');
+  assert.deepStrictEqual([prog.items[2].done, prog.items[2].valText, prog.items[2].sub], [true, '3.52 → 3.5', '已达到目标 ✓'], '3.52 达成 3.5 目标');
+  const near = TR.goalsProgress(g, { yearMatches: 25, yearTrainingMin: 600, currentLevel: 3.45 }).items[2];
+  assert.deepStrictEqual([near.done, near.valText, near.sub], [false, '3.45 → 3.5', ''], '按实际等级比：3.45 还没达到 3.5（不再按 0.5 档四舍五入）');
+  assert.ok(near.pct < 100);
+  assert.strictEqual(TR.goalsProgress(g, { yearMatches: 25, yearTrainingMin: 600, currentLevel: 3.5 }).items[2].done, true, '正好 3.50 算达成');
   assert.ok(/只算正式战绩/.test(prog.items[0].sub) && /正式比赛/.test(prog.items[0].label));
   // 场次目标只算正式战绩，不加私人记录（分开统计、不相加；私人记录里的「正式比赛」多半也录进了正式战绩）
   const gjs = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.js'), 'utf8');
@@ -225,7 +229,7 @@ test('成长档案 2.0：训练打卡、按月高频短板 Top3（合并比赛�
   // 目标等级的选项按 0.5 档写一位小数（3.0 不写成 3）
   const gx = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.wxml'), 'utf8');
   assert.ok(/wx:for="\{\{goalLevelOpts\}\}"[^>]*>\{\{item\.t\}\}</.test(gx), '等级选项显示 item.t');
-  assert.ok(/goalLevelOpts: TR\.GOAL_LEVEL_OPTS\.map\(\(v\) => \(\{ v, t: v \? R\.fmt\(v\) : '暂不设' \}\)\)/.test(gjs));
+  assert.ok(/goalLevelOpts: TR\.GOAL_LEVEL_OPTS\.map\(\(v\) => \(\{ v, t: v \? R\.fmtTier\(v\) : '暂不设' \}\)\)/.test(gjs));
 });
 
 test('管理员提效：常用活动模板库（最多 5 套、同名覆盖、预设内置、删除与校验）', () => {

@@ -20,6 +20,21 @@ function nextKey(key) {
 
 function impactOf(x, byKey) {
   const W = x.winner === 'a' ? x.a : x.b, L = x.winner === 'a' ? x.b : x.a;
+  if (x.tie) {
+    const sub = x.tie.sub === 'd' ? '双打' : '单打';
+    const wTeam = x.winner === 'a' ? x.tie.a : x.tie.b;
+    const part = x.outcome === 'walkover' ? `这场${sub}判 ${W} 弃权胜（按打满算局数），计入 ${wTeam} 本次对抗`
+      : `这场${sub}判 ${W} 胜，计入 ${wTeam} 本次对抗`;
+    if (!x.tie.done || !x.tie.winner) return `${part}（等另一场打完决出对抗胜负）`;
+    const tw = x.tie.winner === 'a' ? x.tie.a : x.tie.b;
+    if (/^g/.test(x.tie.key)) return `${part}；本次对抗 ${tw} 胜，计入积分榜`;
+    const nk = nextKey(x.tie.key), next = nk && (byKey[nk + 's'] || byKey[nk]);
+    if (!next) return `${part}；${tw} 赢下最后一轮`;
+    const nt = next.tie || next;
+    const opp = nt.a === tw ? (nt.tbdB ? '' : nt.b) : nt.b === tw ? (nt.tbdA ? '' : nt.a) : '';
+    const stg = (next.stage || '').replace(/ · (单打|双打)$/, '');
+    return `${part}；${tw} 进入下一轮：${stg}${opp ? ` 对 ${opp}` : '，对手待定'}`;
+  }
   if (E.isRotationKey(x.key)) return x.outcome === 'walkover' ? `这一轮记 ${W} 胜（弃权），不算局分` : `这一轮记 ${W} 胜`; // 四人轮换：没有总名次
   if (/^g/.test(x.key)) { // 分组循环：按积分榜现有算法（E.standings）
     if (x.outcome === 'void') return '这场成绩取消，不计入积分榜';
