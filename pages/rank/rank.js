@@ -60,7 +60,7 @@ Page({
     sorts: [{ label: '按水平', value: 'level' }, { label: '按胜场', value: 'win' }, { label: '冠军', value: 'champ' }, { label: '本月活跃', value: 'active' }, { label: '连胜', value: 'streak' }, { label: '本月进步', value: 'gain' }],
     genders: [{ label: '不限', value: 'all' }, { label: '男', value: '男' }, { label: '女', value: '女' }],
     types: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }],
-    top: [], ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
+    top: [], lead: null, runners: [], stageScope: '生涯 · 全部', ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
     view: 'level', viewSeg: 'level', cupTick: 0, // 水平排行 / LULU 农场（吃蛋 · 送蛋）/ LULU 积分；cupTick 加一让积分组件重新读取
     eggBoards: [], eggNone: false, eggFlt: '', eggMe: null, // 吃蛋榜、送蛋榜（中间那一栏，两张名单卡，不用领奖台）；eggMe 我的蛋账
@@ -88,7 +88,7 @@ Page({
     // LULU 积分：只刷新积分，等积分组件读完（onCupLoaded）才停下拉
     if (this.data.view === 'cup') { this.cupPulling = true; this.setData({ cupTick: this.data.cupTick + 1 }); return; }
     this.limit = PAGE; this.stopMore();
-    this.load().then(() => { if (this.list) this.setData({ ranked: this.list.slice(0, this.limit), more: this.list.length > this.limit }); wx.stopPullDownRefresh(); }); },
+    this.load().then(() => { const pool = this.rest || []; this.setData({ ranked: pool.slice(0, this.limit), more: pool.length > this.limit }); wx.stopPullDownRefresh(); }); },
   onCupLoaded() { if (this.cupPulling) { this.cupPulling = false; wx.stopPullDownRefresh(); } },
   setView(e) {
     const v = ['egg', 'cup'].indexOf(e.currentTarget.dataset.v) >= 0 ? e.currentTarget.dataset.v : 'level';
@@ -100,18 +100,20 @@ Page({
     this.loadMore();
   },
   loadMore() {
-    if (!this.data.more || !this.list || this.moreTimer) return; // 正在加载这一批：不重复触发
+    const pool = this.rest || [];
+    if (!this.data.more || !pool.length || this.moreTimer) return; // 正在加载这一批：不重复触发
     this.setData({ moreLoading: true });
     this.moreTimer = setTimeout(() => {
       this.moreTimer = null;
-      if (!this.list) return;
+      const cur = this.rest || [];
+      if (!cur.length) return;
       const from = this.limit || PAGE;
       this.limit = from + PAGE;
-      const patch = { moreLoading: false, more: this.list.length > this.limit };
+      const patch = { moreLoading: false, more: cur.length > this.limit };
       // 只传新加的这一批（ranked[10]、ranked[11]…），已经显示的名次不再重传；对不上（刚换过数据）就整段重传
-      if (this.data.ranked.length === Math.min(from, this.list.length)) {
-        this.list.slice(from, this.limit).forEach((row, k) => { patch['ranked[' + (from + k) + ']'] = row; });
-      } else patch.ranked = this.list.slice(0, this.limit);
+      if (this.data.ranked.length === Math.min(from, cur.length)) {
+        cur.slice(from, this.limit).forEach((row, k) => { patch['ranked[' + (from + k) + ']'] = row; });
+      } else patch.ranked = cur.slice(0, this.limit);
       this.setData(patch);
     }, MORE_MS);
   },
@@ -280,15 +282,24 @@ Page({
       else { p.mainText = p.rate + '%'; p.mainLbl = '胜率'; }
       p.colText = board ? p.mainText : p.levelText;
     });
-    const top = list.length >= 3 ? [list[1], list[0], list[2]] : list.slice(0, 3);
-    // 榜单先显示前 limit 名，滑到底再加载
+    const top = list.slice(0, 3);
+    const lead = top[0] || null;
+    const runners = top.slice(1);
+    const rest = list.slice(3);
+    // 顶部播报卡的范围标签：赛季（多赛季时标出；趣味榜不分赛季）· 全部/单打/双打（· 性别）
+    const typeLbl = (this.data.types.find((x) => x.value === this.data.filter) || {}).label || '全部';
+    const seasonLbl = seasonless ? '' : (this.data.season === SE.ALL ? '生涯' : this.data.season + ' 赛季');
+    const genderLbl = this.data.gender === 'all' ? '' : this.data.gender;
+    const stageScope = [seasonLbl, typeLbl, genderLbl].filter(Boolean).join(' · ');
+    // 榜单从第 4 名起排（前三名在上方紧凑播报台展示，零重复）；先显示前 limit 名，滑到底再加载
     const limit = this.limit || PAGE;
     const scope = this.data.season === 'all' ? '' : '这个赛季';
     const emptyText = sort === 'active' ? '这个月还没有比赛' : sort === 'streak' ? '现在没有人在连胜' : sort === 'gain' ? '这个月还没有人涨分'
       : sort === 'champ' ? scope + '还没有人拿过冠军'
       : scope ? '这个赛季还没有比赛' : '还没有比赛数据';
-    this.apply(list, {
-      top, ranked: list.slice(0, limit), more: list.length > limit, totalCount: list.length, myKey: this.myId || '', none: !list.length, board, seasonless, meHidden,
+    this.apply(list, rest, {
+      top, lead, runners, stageScope,
+      ranked: rest.slice(0, limit), more: rest.length > limit, totalCount: list.length, myKey: this.myId || '', none: !list.length, board, seasonless, meHidden,
       fltText: this.fltTextOf(seasonless),
       colLbl: sort === 'active' ? '本月' : sort === 'streak' ? '连胜' : sort === 'gain' ? '涨幅' : sort === 'champ' ? '冠军' : '水平',
       emptyText: this.data.gender !== 'all' && !list.length ? '没有符合条件的球员' : emptyText,
@@ -296,9 +307,10 @@ Page({
   },
 
   // 把算好的榜单画上去：内容和已经画着的一样就不再 setData（2026-12-05 安卓打开排行页「卡一下」）。
-  //   领奖台不再有入场动画（2026-12-06），云端结果变了马上画
-  apply(list, payload) {
+  //   播报台不做入场动画（2026-12-06），云端结果变了马上画
+  apply(list, rest, payload) {
     this.list = list;
+    this.rest = rest;
     const sig = JSON.stringify(payload);
     if (sig === this.appliedSig) return;
     this.appliedSig = sig;

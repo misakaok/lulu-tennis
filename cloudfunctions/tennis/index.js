@@ -643,6 +643,35 @@ const shownPatch = (mine, on, ver) => {
   return !mine || mine.shown !== true || (mine.shownVer || 1) < want ? { shown: true, shownVer: want, shownAt: db.serverDate() } : null;
 };
 
+const DEFAULT_RATING_START = 2.5;
+async function hasRatedMatch(uid, name) {
+  const qs = [
+    db.collection('matches').where({ aIds: uid }).limit(20).get(),
+    db.collection('matches').where({ bIds: uid }).limit(20).get(),
+  ];
+  if (name) {
+    qs.push(db.collection('matches').where({ a: name }).limit(20).get());
+    qs.push(db.collection('matches').where({ b: name }).limit(20).get());
+  }
+  const rs = await Promise.all(qs);
+  const map = {};
+  rs.forEach((r) => r.data.forEach((m) => { map[m._id] = m; }));
+  const cand = Object.values(map).filter((m) => {
+    if (m.walkover || (m.outcome && m.outcome !== 'normal')) return false;
+    if ((m.aIds || []).includes(uid) || (m.bIds || []).includes(uid)) return true;
+    const anyIds = (m.aIds || []).some(Boolean) || (m.bIds || []).some(Boolean);
+    return !anyIds && !!name && ((m.a || []).includes(name) || (m.b || []).includes(name));
+  });
+  if (!cand.length) return false;
+  const drawIds = [...new Set(cand.map((m) => m.drawId).filter(Boolean))];
+  const [vmap, drawList] = await Promise.all([
+    verifiedMap(cand.map((m) => m._id)),
+    drawIds.length ? byIds('draws', drawIds) : Promise.resolve([]),
+  ]);
+  const del = new Set(drawList.filter((d) => d && d.deleted).map((d) => d._id));
+  return cand.some((m) => (!m.drawId || !del.has(m.drawId)) && OF.statusOf(m, vmap) === 'official');
+}
+
 async function saveProfile({ name, avatar, level, gender, shown, shownVer }, uid) {
   const nm = typeof name === 'string' ? name.trim() : '';
   if (!nm) deny('请填写昵称');
@@ -669,6 +698,10 @@ async function saveProfile({ name, avatar, level, gender, shown, shownVer }, uid
   if (typeof avatar === 'string' && avatar && avatar !== av) deny('请升级小程序后在资料页上传照片'); // 照片改走 setPhoto（要过图片检测）
   const lv = typeof level === 'number' && level >= 1 && level <= 7 && Math.round(level * 2) === level * 2 ? level : null;
   const data = { name: nm, avatar: av, level: lv, gender, updatedAt: db.serverDate() };
+  // 已有正式计分比赛后再改自评等级：锁定首次参赛时的起始等级快照（startLevel），避免事后改资料回溯篡改历史起点或反向炸鱼
+  if (mine && typeof mine.startLevel !== 'number' && (mine.level ?? null) !== lv && await hasRatedMatch(uid, mine.name)) {
+    data.startLevel = typeof mine.level === 'number' ? mine.level : DEFAULT_RATING_START;
+  }
   if (typeof shown === 'boolean') Object.assign(data, shownPatch(mine, shown, shownVer) || {});
   let savedDoc = mine;
   if (mine) {
@@ -1600,7 +1633,8 @@ async function writeFixture({ draw, list, f }, data, opts) {
         : resultSig(latest) === resultSig(base) ? '这场比分刚被确认或重新录过，请返回刷新后查看' : '这场比分刚被别人改过，请返回刷新后查看');
     }
     const luPatch = staleLineupPatch(Object.assign({ _id: draw._id }, current), after);
-    await mref.set({ data: Object.assign(doc, { rev: revOf(latest) + 1, recordedAt: Date.now(), createdAt: db.serverDate() }) }); // recordedAt：3 天自动锁定从这时算
+    const keptCreated = latest && latest.createdAt ? latest.createdAt : db.serverDate();
+    await mref.set({ data: Object.assign(doc, { rev: revOf(latest) + 1, recordedAt: Date.now(), createdAt: keptCreated }) }); // recordedAt：3 天自动锁定从这时算；改分保留首次录入顺序 createdAt
     await ref.update({ data: Object.assign({ fixtureVersion: (current.fixtureVersion || 0) + 1 }, luPatch || {}) });
     if (opts.adminRecorder) await logAction({ type: 'adminRecordEventMatch', drawId: draw._id, drawKey: f.key, matchId: id, by: opts.adminRecorder, byAdmin: true }, tx);
   });
@@ -2374,7 +2408,7 @@ const ping = async () => ({}); // 现在的小程序不再调用；保留给旧�
 const DATASET_MAX_BYTES = 900 * 1024;
 const datasetMax = () => Number(process.env.DATASET_MAX_BYTES_TEST) || DATASET_MAX_BYTES; // 测试里调小上限用，线上不设
 const DATASET_MAX_PARTS = 8;
-const DATASET_PLAYER_FIELDS = ['_id', '_openid', 'name', 'photo', 'gender', 'level', 'formerNames', 'self', 'createdAt', 'shown', 'shownVer'];
+const DATASET_PLAYER_FIELDS = ['_id', '_openid', 'name', 'photo', 'gender', 'level', 'startLevel', 'formerNames', 'self', 'createdAt', 'shown', 'shownVer'];
 // 切好的分段在这个云函数实例里留一份（2026-12-04）：第 0 段每次都重新读库、重新算指纹；后面几段带着第 0 段的指纹来取，
 //   指纹对得上、还在 DATASET_KEEP_MS 内就直接从这份里取，不再把 4 个集合全部重读一遍。按指纹取的一定是第 0 段那一刻的同一份内容，
 //   拼起来和整包一次下发一样新（比分修改、成员移除、撤回公开展示在下一次第 0 段就生效；照片只在第 0 段里）。

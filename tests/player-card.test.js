@@ -244,14 +244,11 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.ok(!/📈|👥|🏆/.test(me));
 } });
 
-T.push({ name: '排行榜前三：金银铜奖牌图标 images/medal-1/2/3.png（图片，不用 emoji 字符），每张不超过 12KB', fn() {
+T.push({ name: '排行榜前三（2026-12-14 方案 C）：冠军用网球黄绿 NO.1 胶囊、第 2 / 3 名用纯样式数字徽标（不用 emoji 字符）', fn() {
   const fs = require('fs'), path = require('path');
-  for (const n of [1, 2, 3]) {
-    const f = path.join(__dirname, '../images/medal-' + n + '.png');
-    assert.ok(fs.existsSync(f), f); assert.ok(fs.statSync(f).size <= 12 * 1024, f);
-  }
   const xml = fs.readFileSync(path.join(__dirname, '../pages/rank/rank.wxml'), 'utf8');
-  assert.ok(/<image class="medal-img[^"]*"[^>]* src="\/images\/medal-\{\{item\.rank\}\}\.png" mode="aspectFit" \/>/.test(xml));
+  assert.ok(/class="c-crown num">NO\.1<\/text>/.test(xml) && /class="c-rno r\{\{item\.rank\}\} num">\{\{item\.rank\}\}<\/text>/.test(xml));
+  assert.ok(!/[\u{1F947}-\u{1F949}]/u.test(xml), '不用彩色奖牌 emoji');
 } });
 
 test('按水平只看水平高低（2026-11-25 用户选的）：定级中的也有名次、也上领奖台，只标「定级中」；球员卡 / 报名名单 / 战绩页卡片同一口径', () => {
@@ -288,7 +285,10 @@ test('按水平只看水平高低（2026-11-25 用户选的）：定级中的也
   page.onLoad();
   assert.deepStrictEqual(page.list.map((p) => [p.name, p.rank, p.provisional]), [['花椰菜', 1, true], ['大芋头', 2, true], ['Ethan', 3, false], ['路人', 4, true]], '不管定级与否，水平高的在前');
   assert.ok(page.list.every((p, i) => !i || page.list[i - 1].level >= p.level), '按水平从高到低');
-  assert.strictEqual(JSON.stringify(page.data.top.map((p) => [p.name, p.rank, p.mainLbl])), JSON.stringify([['大芋头', 2, '定级中'], ['花椰菜', 1, '定级中'], ['Ethan', 3, '水平']]), '领奖台按名次放，定级中的标「定级中」');
+  assert.strictEqual(JSON.stringify(page.data.top.map((p) => [p.name, p.rank, p.mainLbl])), JSON.stringify([['花椰菜', 1, '定级中'], ['大芋头', 2, '定级中'], ['Ethan', 3, '水平']]), '播报台前三按名次放（1 / 2 / 3），定级中的标「定级中」');
+  assert.strictEqual(page.data.lead.name, '花椰菜');
+  assert.deepStrictEqual(page.data.runners.map((p) => p.name), ['大芋头', 'Ethan']);
+  assert.deepStrictEqual(page.data.ranked.map((p) => [p.name, p.rank]), [['路人', 4]], '下方列表从第 4 名起排，不与前三重复');
   assert.ok(!('noRated' in page.data) && !/tr-sec|no-rated/.test(read('pages/rank/rank.wxml')), '不再分段');
   page.data.sort = 'win'; page.render();
   assert.ok(page.list.every((p, i) => p.rank === i + 1));
@@ -508,16 +508,16 @@ test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）
     Object.keys(p).forEach((k) => { const a = /^(\w+)\[(\d+)\]$/.exec(k); if (a) this.data[a[1]][Number(a[2])] = p[k]; else this.data[k] = p[k]; });
   } });
   page.onLoad();
-  assert.deepStrictEqual([page.data.ranked.length, page.data.more, page.data.totalCount], [10, true, 15], '默认显示前 10 人');
+  assert.deepStrictEqual([page.data.top.length, page.data.ranked.length, page.data.more, page.data.totalCount], [3, 10, true, 15], '前三在播报台，列表默认显示第 4～13 名（10 人）');
   page.onReachBottom();
-  assert.deepStrictEqual([page.data.ranked.length, page.data.moreLoading], [10, true], '上拉：先出跳动的小点，名单还没加');
+  assert.deepStrictEqual([page.data.ranked.length, page.data.moreLoading], [10, true], '上拉：先出小点，名单还没加');
   page.onReachBottom(); // 正在加载时再触底不重复加
   await clock.wait(599);
   assert.strictEqual(page.data.ranked.length, 10, '不到 0.6 秒还没出来');
   await clock.wait(1);
-  assert.deepStrictEqual([page.data.ranked.length, page.data.more, page.data.moreLoading], [15, false, false], '0.6 秒后加载其余 5 人');
-  assert.deepStrictEqual(sent[sent.length - 1].filter((k) => /^ranked/.test(k)), ['ranked[10]', 'ranked[11]', 'ranked[12]', 'ranked[13]', 'ranked[14]'], '只传新加的 5 人，已显示的 10 人不重传');
-  assert.strictEqual(page.data.ranked[10].key, page.list[10].key);
+  assert.deepStrictEqual([page.data.ranked.length, page.data.more, page.data.moreLoading], [12, false, false], '0.6 秒后加载其余 2 人（第 14、15 名）');
+  assert.deepStrictEqual(sent[sent.length - 1].filter((k) => /^ranked/.test(k)), ['ranked[10]', 'ranked[11]'], '只传新加的 2 人，已显示的 10 人不重传');
+  assert.strictEqual(page.data.ranked[10].key, page.list[13].key);
   page.setSort({ currentTarget: { dataset: { v: 'win' } } });
   assert.deepStrictEqual([page.data.ranked.length, page.data.more], [10, true], '切换排序重置回前 10 人');
   page.onReachBottom();

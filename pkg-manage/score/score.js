@@ -135,12 +135,14 @@ Page({
         this.simCtx = {
           ratings, players: ps, aKeys, bKeys, aNames: f.aMembers, bNames: f.bMembers,
           myKey: myInA || myInB ? myId : '', aLabel: f.a, bLabel: f.b, presets: pre.presets,
+          setGames: cfg.setGames, bestOf: cfg.bestOf,
         };
         const def = pre.presets[simIdx] || pre.presets[0];
         if (def) {
           simRes = RT.simulateMatch(ratings, ps, {
             aKeys, bKeys, aNames: f.aMembers, bNames: f.bMembers,
             mySide: simSide, myKey: this.simCtx.myKey, gamesA: def.a, gamesB: def.b,
+            setGames: cfg.setGames, bestOf: cfg.bestOf,
           });
         }
       }
@@ -188,6 +190,7 @@ Page({
     const res = RT.simulateMatch(c.ratings, c.players, {
       aKeys: c.aKeys, bKeys: c.bKeys, aNames: c.aNames, bNames: c.bNames,
       mySide: side, myKey: c.myKey, gamesA: p.a, gamesB: p.b,
+      setGames: c.setGames, bestOf: c.bestOf,
     });
     const label = c.myKey ? '你' : (side === 'a' ? c.aLabel : c.bLabel);
     this.setData({ simIdx: idx, simSide: side, simSideLabel: label, simRes: res });

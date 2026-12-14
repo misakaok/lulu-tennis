@@ -66,6 +66,10 @@ test('冠军路线：冠军赢下的每一场标 cp、冠军那一行标 cw，�
   const css = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxss'), 'utf8');
   assert.ok(/\{\{m\.cp \? 'cp' : ''\}\}/.test(xml) && /\{\{m\.cpIn \? 'cp-in' : ''\}\}/.test(xml) && /\{\{m\.a\.cw \? 'cw' : ''\}\}/.test(xml) && /\{\{m\.b\.cw \? 'cw' : ''\}\}/.test(xml));
   assert.ok(/\.link\.cp \{[^}]*#A4C41B/.test(css) && /\.cell\.has-in\.cp-in::before \{[^}]*#A4C41B/.test(css) && /\.pl\.win\.cw::before \{[^}]*#A4C41B/.test(css), '冠军路线用黄绿');
+  // 冠军连线交点严丝合缝：4rpx 线居中在 36rpx 列距的中轴（16..20rpx），上下支路和进线在交点完全重叠 4×4rpx 且 z-index 叠在普通线上方
+  assert.ok(/\.link\.cp \{[^}]*z-index: 2;[^}]*right: -20rpx;[^}]*width: 20rpx;/.test(css), '冠军竖线居中对齐中轴并置顶');
+  assert.ok(/\.link\.down\.cp \{[^}]*bottom: -2rpx;/.test(css) && /\.link\.up\.cp \{[^}]*top: -2rpx;/.test(css), '上下支路延伸过交点');
+  assert.ok(/\.cell\.has-in\.cp-in::before \{[^}]*z-index: 2;[^}]*left: -20rpx;[^}]*width: 20rpx;/.test(css), '右侧进线水平重叠交点');
 });
 
 test('轮次胶囊：三轮以上或双打才显示（单打两列一屏放得下）', () => {

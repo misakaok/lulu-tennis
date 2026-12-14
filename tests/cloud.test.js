@@ -3125,4 +3125,44 @@ test('P2 · 首次 saveProfile 使用确定性 ID 防并发重复建档；stillS
   assert.strictEqual(env.coll('requests')[reqId].status, 'accepted');
 });
 
+test('水平分起点快照锁定与改分保留原录入顺序：参赛前改自评直接更新起点；已有正式比赛后再改自评锁定 startLevel 不回溯篡改历史等级', async () => {
+  const env = setup();
+  const R = require('../utils/rating');
+  const ID = require('../utils/ident');
+  // 1. 参赛前改自评（3.0 → 3.5）：没有正式比赛，不锁 startLevel，起点跟着新自评走
+  ok(await env.call('alice', 'saveProfile', { name: 'Alice', gender: 'f', level: 3.0, shown: true }));
+  ok(await env.call('alice', 'saveProfile', { name: 'Alice', gender: 'f', level: 3.5, shown: true }));
+  ok(await env.call('bob', 'saveProfile', { name: 'Bob', gender: 'm', level: 2.5, shown: true }));
+  const profBefore = Object.values(env.coll('players')).find((p) => p._openid === 'alice');
+  assert.strictEqual(profBefore.startLevel, undefined, '参赛前改自评不锁定快照');
+
+  // 2. 打完一场正式比赛后，Alice 把资料页自评从 3.5 改成 1.5（试图反向炸鱼）：startLevel 被锁定为 3.5，历史与当前比赛等级完全不变
+  const drawId = ok(await adminCall(env, 'owner', 'createDraw', {
+    draw: {
+      title: '起点锁定赛', mode: 'bracket', size: 2, type: 'single',
+      entrants: ['Alice', 'Bob'], uidOf: { Alice: 'alice', Bob: 'bob' },
+      lines: [{ name: 'Alice' }, { name: 'Bob' }],
+    },
+  })).id;
+  const mid = ok(await env.call('alice', 'recordEventMatch', { drawId, key: '0-0', sets: [{ a: 4, b: 1 }] })).matchId;
+  const firstCreated = env.coll('matches')[mid].createdAt;
+
+  const ds1 = ok(await env.call('alice', 'dataset', { chunked: true }));
+  const normP = (list) => list.map((p) => Object.assign({ uid: p._openid }, p));
+  const lvBeforeEdit = R.computeRatings(ID.normalizeMatches(ds1.matches, normP(ds1.players)), R.startLevelsFrom(normP(ds1.players))).players.alice.level;
+
+  ok(await env.call('alice', 'saveProfile', { name: 'Alice', gender: 'f', level: 1.5, shown: true }));
+  const profAfter = Object.values(env.coll('players')).find((p) => p._openid === 'alice');
+  assert.strictEqual(profAfter.level, 1.5, '自评展示档位照常更新');
+  assert.strictEqual(profAfter.startLevel, 3.5, '首次参赛时的起始等级被锁定为 3.5');
+
+  const ds2 = ok(await env.call('alice', 'dataset', { chunked: true }));
+  const lvAfterEdit = R.computeRatings(ID.normalizeMatches(ds2.matches, normP(ds2.players)), R.startLevelsFrom(normP(ds2.players))).players.alice.level;
+  assert.strictEqual(lvAfterEdit, lvBeforeEdit, '事后改资料自评不会回溯篡改比赛等级');
+
+  // 3. 改分保留首次录入顺序时间戳 createdAt，同时刷新 recordedAt
+  ok(await env.call('alice', 'recordEventMatch', { drawId, key: '0-0', sets: [{ a: 4, b: 2 }] }));
+  assert.strictEqual(env.coll('matches')[mid].createdAt, firstCreated, '改分不篡改该场的首次录入顺序 createdAt');
+});
+
 module.exports = T;

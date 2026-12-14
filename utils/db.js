@@ -494,6 +494,7 @@ function buildPlayers(list, hash) {
       self: !!p.self, uid: p.self ? p._openid || '' : '', formerNames: p.self ? p.formerNames || [] : [], photo: p.self ? p.photo || '' : '',
       shown: !!p.self && p.shown === true, // 本人同意公开展示（排行榜只显示这些人）
     };
+    if (typeof p.startLevel === 'number') item.startLevel = p.startLevel; // 首次参赛后锁定的水平分起点快照
     if (p.self && p.left === true) item.left = true; // 已不是正式成员：选人的地方不列出（历史照常显示）
     if (!cur) { map[p.name] = item; order.push(p.name); }
     else if (item.self && cur.self && item.uid !== cur.uid) { cur.uid = ''; cur.ambiguous = true; }

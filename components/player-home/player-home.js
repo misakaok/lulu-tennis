@@ -138,7 +138,7 @@ Component({
       const p = presets[i];
       const res = RT.simulateMatch(c.ratings, c.players, {
         aKeys: [c.myId], bKeys: [c.oppId], aNames: [c.myName], bNames: [c.oppName],
-        mySide: 'a', myKey: c.myId, gamesA: p.a, gamesB: p.b,
+        mySide: 'a', myKey: c.myId, gamesA: p.a, gamesB: p.b, setGames: sg,
       });
       return { simGames: sg, simPresets: presets, simIdx: i, simRes: res };
     },

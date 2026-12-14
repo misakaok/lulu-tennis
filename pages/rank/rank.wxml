@@ -91,32 +91,55 @@
     <view>{{emptyText}}</view>
   </view>
 
-  <!-- 前三名领奖台：包在「舞台卡」里，三个底座长在卡片底边上；
-       stage-court 是透视网球场的淡线条（样式里的矢量线），只填空白处的氛围 -->
-  <view wx:if="{{top.length}}" class="card stage">
-  <view class="stage-court"></view>
-  <view class="podium {{top.length >= 3 ? '' : 'few'}}">
-    <view wx:for="{{top}}" wx:key="key" class="pod r{{item.rank}}" data-key="{{item.key}}" bindtap="tapPlayer">
-      <image class="medal-img" src="/images/medal-{{item.rank}}.png" mode="aspectFit" />
-      <view class="pod-av"><pl-av class="avatar big" uid="{{item.uid}}" name="{{item.name}}" /></view>
-      <view class="pod-name">{{item.name}}</view>
-      <view class="pod-rec">{{item.win}} 胜 {{item.lose}} 负</view>
-      <view class="pod-base">
-        <text class="pod-rate num {{board ? 'sm' : ''}}">{{item.mainText}}</text>
-        <text class="pod-lbl cap on-dark">{{item.mainLbl}}</text>
+  <!-- 前三名紧凑型体育播报台（2026-12-14 方案 C）：冠军顶部大横幅 + 第 2、3 名下方并排双格，
+       复用淡紫球场纹理 bg-card.jpg 与淡白色透视球场线条，省下垂直高度、首屏直接露出第 4～10 名 -->
+  <view wx:if="{{lead}}" class="stage bg-host">
+    <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
+    <view class="stage-court"></view>
+    <view class="c-hero {{runners.length ? '' : 'solo'}}" data-key="{{lead.key}}" bindtap="tapPlayer">
+      <view class="c-avwrap">
+        <pl-av class="avatar c-av" uid="{{lead.uid}}" name="{{lead.name}}" />
+      </view>
+      <view class="c-who">
+        <view class="c-tagrow">
+          <text class="c-crown num">NO.1</text>
+          <text wx:if="{{stageScope}}" class="c-scope">{{stageScope}}</text>
+          <text wx:if="{{lead.key === myKey}}" class="c-me">我</text>
+        </view>
+        <view class="c-hname">{{lead.name}}</view>
+        <view class="c-meta">{{lead.win}} 胜 {{lead.lose}} 负 · 胜率 {{lead.rate}}%</view>
+      </view>
+      <view class="c-score">
+        <view class="c-score-v num {{board ? 'sm' : ''}}">{{lead.mainText}}</view>
+        <view class="c-score-l cap on-dark">{{lead.mainLbl}}</view>
+      </view>
+    </view>
+    <view wx:if="{{runners.length}}" class="c-runners">
+      <view wx:for="{{runners}}" wx:key="key" class="c-run" data-key="{{item.key}}" bindtap="tapPlayer">
+        <view class="c-ravwrap">
+          <pl-av class="avatar c-rav" uid="{{item.uid}}" name="{{item.name}}" />
+          <text class="c-rno r{{item.rank}} num">{{item.rank}}</text>
+        </view>
+        <view class="c-rinfo">
+          <view class="c-rname">{{item.name}}</view>
+          <view class="c-rrec">{{item.win}} 胜 {{item.lose}} 负</view>
+        </view>
+        <view class="c-rval">
+          <text class="c-rlv num {{board ? 'sm' : ''}}">{{item.mainText}}</text>
+          <text wx:if="{{item.provisional && !board}}" class="c-rprov">定级中</text>
+        </view>
       </view>
     </view>
   </view>
-  </view>
 
-  <!-- 完整榜单 -->
+  <!-- 完整榜单（从第 4 名起排，避免与上方前三播报台重复） -->
   <view wx:if="{{ranked.length}}" class="card table">
     <view class="tr th">
       <text class="c-rank">#</text><text class="c-name">球员</text>
       <text class="c-n">{{colLbl}}</text><text class="c-n">胜-负</text><text class="c-n">胜率</text>
     </view>
     <view wx:for="{{ranked}}" wx:key="key" class="tr {{item.key === myKey ? 'me' : ''}}" data-key="{{item.key}}" bindtap="tapPlayer">
-      <text class="c-rank num {{item.rank > 3 ? '' : 'gold'}}">{{item.rank}}</text>
+      <text class="c-rank num">{{item.rank}}</text>
       <view class="c-name">
         <pl-av class="avatar sm" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" />
         <!-- 性别在头像右下角的角标里。名字和标签在同一段文字里：名字长换行时，「我」跟在名字后面到第二行。
@@ -130,7 +153,7 @@
   </view>
 
   <view wx:if="{{more && moreLoading}}" class="load-dots"><view></view><view></view><view></view></view>
-  <view wx:elif="{{more}}" class="more-bar" hover-class="tap-on" bindtap="loadMore">上拉加载更多（已显示 {{ranked.length}} / {{totalCount}} 人）</view>
+  <view wx:elif="{{more}}" class="more-bar" hover-class="tap-on" bindtap="loadMore">上拉加载更多（已显示 {{top.length + ranked.length}} / {{totalCount}} 人）</view>
   </block>
 
   

@@ -15,7 +15,6 @@ const SP = require('../../utils/sign-picks');
 const Nudge = require('../../utils/photo-nudge'); // 报名成功后提醒加照片（只提醒、有次数限制）
 const { colorOf, initialOf } = require('../../utils/rules');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
-const EB = require('../../utils/event-best'); // 「本场之最」：活动打完后从这个活动的正式战绩里挑几项之最（实时算，不存库）
 const { setChanged } = require('../../utils/set-changed'); // 预览、云端两次内容一样时不再整块传（对阵表、赛程有十几 KB，对阵组件也不用重算）
 
 const NO_PARTNER = '暂时没有搭档（由发起人配对）';
@@ -84,12 +83,6 @@ function cupStateOf(d, items, r) {
   return { cupBox: { note: '已发布' + (s.fixes ? ` · 更正过 ${s.fixes} 次` : ''), btn: '查看积分', primary: false }, canEditCup: false };
 }
 
-// 本场之最的每一项：送蛋、吃蛋带表情蛋图（data URI，只传用到的那几张）
-function bestView(matches, ratings) {
-  const faces = require('../../utils/egg-face').uris();
-  return EB.bestOf(matches, ratings).map((x) => Object.assign({}, x, { faceUri: x.face ? faces[x.face] : '' }));
-}
-
 // 退赛名单名字一格的最小宽度（rpx）：按最长的名字估（26rpx 粗体：汉字 26、字母数字约 17），说明文字从同一位置开始。
 // 最多留 182rpx（7 个汉字），更长的照常往后推、不截断；估少了也只是往后推，不会叠字
 function wdNameWidth(names) {
@@ -106,7 +99,7 @@ Page({
     isDouble: false, signups: [], rkW: 1, wdW: 0, signCount: '', signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
-    matches: [], best: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, myLineups: [], reveal: null, lineupPicks: null,
+    matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, myLineups: [], reveal: null, lineupPicks: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
     courts: E.COURTS.map((c) => c || '沿用活动场地'),
   },
@@ -299,15 +292,6 @@ Page({
     const gPlayers = (fresh && fresh.players && fresh.players.players) || this.gPlayers || db.cachedPlayersFull();
     this.gPlayers = gPlayers;
     top.genders = gendersOf(d, this.uidOf, S.genderFinder(gPlayers));
-    // 本场之最：打完（决出冠军或全部完赛）或提前结束后才有。爆冷要赛前等级，得把全部战绩算一遍水平分：只在拿到共享的战绩和球员时算
-    //   （和排行榜、球员主页同一个数组，按引用缓存，不重算）；本机缓存画的预览、共享数据还在路上的那一遍不算水平分（本机缓存每次读出来
-    //   都是新数组，缓存不命中会整库重算），先画别的几项，这页算过完整的就沿用完整的
-    if (!signing && (naturallyDone || ended)) {
-      const now = db.sharedNow ? db.sharedNow() : null;
-      const full = !!(fresh && !fresh.early && fresh.players && fresh.players.shared) || !!(now && all === now.official && gPlayers === now.players);
-      if (full) this.bestFull = { id: d._id, best: bestView(matches, require('../../utils/rating').ratingsOf(all, gPlayers || [])) };
-      top.best = this.bestFull && this.bestFull.id === d._id ? this.bestFull.best : bestView(matches, null);
-    } else top.best = [];
     if (signing) { top.canEditCup = cupOn; top.cupBox = null; this.cupSeq = (this.cupSeq || 0) + 1; } // 报名中：取消还在路上的结算查询
     else if (!cupOn) top.canEditCup = false;
     // 头卡「· 报名中」满了不写（metaHide）：名单还不知道时先看活动列表带的 signBrief（和首页卡片同一个口径），

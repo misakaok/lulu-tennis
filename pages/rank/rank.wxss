@@ -1,97 +1,117 @@
 
-/* 领奖台「舞台卡」（2026-11-25）：白 → 极淡雾紫渐变 + 顶部极淡冷紫聚光（不放黄绿底光，免得第 1 名延迟入场前空白处露一团绿）；
-   底部不留内边距，三个底座直接长在卡片底边上，不再飘在灰底上 */
-.stage {
-  position: relative; overflow: hidden; padding: 34rpx 20rpx 0; margin-bottom: 24rpx;
-  background:
-    radial-gradient(ellipse 46% 36% at 50% 29%, rgba(163, 163, 203, 0.16) 0%, rgba(163, 163, 203, 0.06) 44%, rgba(163, 163, 203, 0) 74%),
-    linear-gradient(180deg, #FFFFFF 0%, #F9F9FE 56%, #EFEFF6 100%);
+/* 顶部淡紫柔幕（与战绩页同款）：导航栏下面一道弧形淡紫幕布柔和衔接页面，不再一刀切进平灰 */
+page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) no-repeat; background-size: 100% 460rpx; }
+.page { position: relative; z-index: 0; }
+.page::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 224rpx; pointer-events: none; z-index: -1;
+  border-radius: 0 0 50% 50% / 0 0 44rpx 44rpx;
+  background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 20%, #DCDCEA 70%, #E9E9F4 100%);
 }
-/* 透视网球场（2026-11-25 精修）：站在近端底线后看过去的真实比例球场（10.97m × 23.77m），
-   双打 / 单打边线往下展开，远端底线 y=18、远端发球线 y=57.8、球网虚线 y=130（抬到第 2、3 名奖牌上方，横向渐变在中间避让第 1 名头像）；
-   省掉近端发球线、中线止于球网，避免横切名字与战绩。线条 1.6 宽、四段渐隐（0.14 → 0.22 → 0.07 → 0.02），
-   顶部固定 520rpx 锚定不随卡片高度拉伸变形。SVG base64 矢量线，无图片文件、无 <image> */
-.stage-court { position: absolute; left: 0; right: 0; top: 0; height: 520rpx; pointer-events: none; z-index: 0;
-  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MDIgNTIwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjAiIHkyPSI1MjAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdG9wLWNvbG9yPSIjQTNBM0NCIiBzdG9wLW9wYWNpdHk9IjAuMTQiLz48c3RvcCBvZmZzZXQ9IjI4JSIgc3RvcC1jb2xvcj0iI0EzQTNDQiIgc3RvcC1vcGFjaXR5PSIwLjIyIi8+PHN0b3Agb2Zmc2V0PSI1NiUiIHN0b3AtY29sb3I9IiNBM0EzQ0IiIHN0b3Atb3BhY2l0eT0iMC4wNyIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI0EzQTNDQiIgc3RvcC1vcGFjaXR5PSIwLjAyIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Im4iIHgxPSI3OS4xIiB5MT0iMCIgeDI9IjYyMi45IiB5Mj0iMCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCUiIHN0b3AtY29sb3I9IiNBM0EzQ0IiIHN0b3Atb3BhY2l0eT0iMC4xNCIvPjxzdG9wIG9mZnNldD0iMjQlIiBzdG9wLWNvbG9yPSIjQTNBM0NCIiBzdG9wLW9wYWNpdHk9IjAuMjgiLz48c3RvcCBvZmZzZXQ9IjUwJSIgc3RvcC1jb2xvcj0iI0EzQTNDQiIgc3RvcC1vcGFjaXR5PSIwLjEwIi8+PHN0b3Agb2Zmc2V0PSI3NiUiIHN0b3AtY29sb3I9IiNBM0EzQ0IiIHN0b3Atb3BhY2l0eT0iMC4yOCIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI0EzQTNDQiIgc3RvcC1vcGFjaXR5PSIwLjE0Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ1cmwoI2cpIiBzdHJva2Utd2lkdGg9IjEuNiI+PGxpbmUgeDE9IjIwMS4wIiB5MT0iMTguMCIgeDI9Ii0xNzEuMyIgeTI9IjUyMC4wIi8+PGxpbmUgeDE9IjUwMS4wIiB5MT0iMTguMCIgeDI9Ijg3My4zIiB5Mj0iNTIwLjAiLz48bGluZSB4MT0iMjM4LjUiIHkxPSIxOC4wIiB4Mj0iLTQwLjkiIHkyPSI1MjAuMCIvPjxsaW5lIHgxPSI0NjMuNSIgeTE9IjE4LjAiIHgyPSI3NDIuOSIgeTI9IjUyMC4wIi8+PGxpbmUgeDE9IjIwMS4wIiB5MT0iMTguMCIgeDI9IjUwMS4wIiB5Mj0iMTguMCIvPjxsaW5lIHgxPSIyMTYuMyIgeTE9IjU3LjgiIHgyPSI0ODUuNyIgeTI9IjU3LjgiLz48bGluZSB4MT0iMzUxLjAiIHkxPSI1Ny44IiB4Mj0iMzUxLjAiIHkyPSIxMzAuMCIvPjwvZz48bGluZSB4MT0iNzkuMSIgeTE9IjEzMC4wIiB4Mj0iNjIyLjkiIHkyPSIxMzAuMCIgc3Ryb2tlPSJ1cmwoI24pIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWRhc2hhcnJheT0iNSA1Ii8+PC9zdmc+") no-repeat center top / 100% 520rpx; }
-.podium { position: relative; z-index: 1; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 0; }
-.pod { flex: 1; display: flex; flex-direction: column; align-items: center; max-width: 230rpx; }
-/* 名次奖牌：金银铜图标 images/medal-1/2/3.png（2026-11-24 用户要求，照 🥇🥈🥉 画成图片，不直接用 emoji 字符） */
-.medal-img { display: block; width: 64rpx; height: 64rpx; margin-bottom: 4rpx; }
-.r1 .medal-img { position: relative; z-index: 1; width: 76rpx; height: 76rpx; }
-.pod-av { position: relative; z-index: 0; display: inline-flex; align-items: center; justify-content: center; }
-.avatar.big { width: 100rpx; height: 100rpx; font-size: 40rpx; border: 5rpx solid #fff; box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, 0.1); }
-.r1 .avatar.big { width: 124rpx; height: 124rpx; font-size: 48rpx; box-shadow: 0 0 0 5rpx #C9E33A, 0 6rpx 18rpx rgba(110, 110, 163, 0.2); } /* 第 1 名：白内环（头像白边）+ 黄绿外环 */
-/* 名字长时换到第二行（最多两行，居中），不在第一行就截成省略号 */
-.pod-name { font-size: 28rpx; font-weight: 600; margin-top: 12rpx; max-width: 200rpx; text-align: center; line-height: 1.35; word-break: break-all; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-/* 只写战绩（「3 胜 1 负」）；领奖台不显示性别（下面的榜单有，2026-12-01 用户看真机嫌字太多）；和底座之间多留一点，不挤在一起 */
-.pod-rec { font-size: 24rpx; color: #70708C; margin: 6rpx 0 22rpx; }
-.pod-base {
-  position: relative; overflow: hidden;
-  width: 100%; border-radius: 20rpx 20rpx 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  color: #fff; background: linear-gradient(180deg, #B3B3D6, #8484B6);
-  box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.45), 0 4rpx 12rpx rgba(110, 110, 163, 0.12); /* 顶面受光 + 轻侧影：底座长在舞台卡底边上，不用重投影 */
-}
-/* 冠军台：更高、更有纵深的渐变 + 顶面亮一点的内高光 */
-.r1 .pod-base { height: 170rpx; background: linear-gradient(180deg, #B9B9DF, #8484B6); box-shadow: inset 0 2rpx 0 rgba(255, 255, 255, 0.58), 0 6rpx 16rpx rgba(110, 110, 163, 0.16); }
-/* 领奖台不做入场动画（2026-12-06 用户要求去掉：排行页不要动画效果） */
-.pod-rate, .pod-lbl { position: relative; z-index: 1; }
-.r2 .pod-base { height: 130rpx; }
-.r3 .pod-base { height: 100rpx; }
-.pod-rate { font-size: 40rpx; font-weight: 800; color: #fff; }
-.pod-lbl { margin-top: 2rpx; }
-.podium.few .pod-base { height: 120rpx; }
 
-.table { padding: 10rpx 24rpx; overflow: hidden; } /* 「我」那一行的底色铺满到卡片边上：按卡片圆角裁掉，不露出直角 */
-.tr { display: flex; align-items: center; min-height: 92rpx; border-top: 1rpx solid #EFEFF6; font-size: 28rpx; }
-.th { min-height: 64rpx; border-top: 0; color: #70708C; font-size: 22rpx; }
-.c-rank { width: 50rpx; color: #70708C; font-weight: 600; }
-.c-rank.gold { color: #d79b00; }
-.c-name { flex: 1; display: flex; align-items: center; overflow: hidden; }
-.c-name .avatar { margin-right: 14rpx; }
-/* 名字长时换到第二行（最多两行），性别、「我」标签跟在名字后面一起折行 */
-/* 名字 + 性别 / 「我」标签：不用 -webkit-line-clamp。标签是 inline-block，iOS 上和行数截断一起用会算错行高，
-   标签换到第二行时后面多出一个「…」（2026-11-25 用户看到）。昵称最多 10 个字，最多折成两行，不用截断 */
-.nm { flex: 1; min-width: 0; margin: 10rpx 0; font-weight: 600; line-height: 1.4; word-break: break-all; } /* 上下留一点：名字折成多行把这一行撑高时不贴分隔线 */
-.c-n { width: 120rpx; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* 前三名紧凑型体育播报台（2026-12-14 方案 C）：淡紫球场纹理 bg-card.jpg + 淡白透视球场线条，
+   冠军顶部大横幅 + 第 2、3 名下方烟熏冷紫毛玻璃双格（0.16），不做任何入场动画与按下反馈 */
+.stage {
+  padding: 30rpx 28rpx 28rpx; margin-bottom: 24rpx; border-radius: 36rpx;
+  color: #fff; background: #9A9AC6;
+  box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.22);
+}
+.stage::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background: linear-gradient(148deg, rgba(163, 163, 203, 0.46) 0%, rgba(132, 132, 182, 0.72) 100%);
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.48), inset 0 0 0 1rpx rgba(255, 255, 255, 0.16);
+}
+/* 紧凑版透视网球场淡白矢量线条（4 条边线 + 中线 + 球网虚线），无图片文件、无文字 */
+.stage-court {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; z-index: 0;
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MDIgMzYwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS1vcGFjaXR5PSIwLjEyIiBzdHJva2Utd2lkdGg9IjEuNiI+PGxpbmUgeDE9IjE2MCIgeTE9IjAiIHgyPSItNjAiIHkyPSIzNjAiLz48bGluZSB4MT0iNTQyIiB5MT0iMCIgeDI9Ijc2MiIgeTI9IjM2MCIvPjxsaW5lIHgxPSIyMDUiIHkxPSIwIiB4Mj0iNDUiIHkyPSIzNjAiLz48bGluZSB4MT0iNDk3IiB5MT0iMCIgeDI9IjY1NyIgeTI9IjM2MCIvPjxsaW5lIHgxPSIxMjAiIHkxPSIxNDAiIHgyPSI1ODIiIHkyPSIxNDAiIHN0cm9rZS1kYXNoYXJyYXk9IjYgNiIgc3Ryb2tlLW9wYWNpdHk9IjAuMjIiLz48bGluZSB4MT0iMzUxIiB5MT0iMCIgeDI9IjM1MSIgeTI9IjE0MCIvPjwvZz48L3N2Zz4=") no-repeat center top / 100% 100%;
+}
+.c-hero, .c-runners { position: relative; z-index: 1; }
+.c-hero { display: flex; align-items: center; padding-bottom: 26rpx; }
+.c-hero.solo { padding-bottom: 0; }
+.c-avwrap { flex: none; margin-right: 24rpx; display: flex; align-items: center; justify-content: center; }
+.avatar.c-av { width: 116rpx; height: 116rpx; font-size: 46rpx; border: 5rpx solid #fff; box-shadow: 0 0 0 5rpx #C9E33A, 0 8rpx 24rpx rgba(46, 46, 74, 0.22); }
+.c-who { flex: 1; min-width: 0; }
+.c-tagrow { display: flex; align-items: center; margin-bottom: 6rpx; }
+.c-crown { display: inline-block; padding: 2rpx 14rpx; border-radius: 999rpx; background: #C9E33A; color: #2E3600; font-size: 22rpx; font-weight: 700; line-height: 1.4; }
+.c-scope { margin-left: 12rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.84); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-me { margin-left: 10rpx; padding: 0 10rpx; border-radius: 10rpx; background: rgba(255, 255, 255, 0.24); color: #fff; font-size: 22rpx; font-weight: 600; line-height: 1.45; }
+.c-hname { font-size: 36rpx; font-weight: 700; color: #fff; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-meta { margin-top: 6rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.88); }
+.c-score { flex: none; text-align: right; padding-left: 16rpx; }
+.c-score-v { font-size: 72rpx; font-weight: 800; line-height: 0.95; color: #fff; }
+.c-score-v.sm { font-size: 50rpx; line-height: 1.05; }
+.c-score-l { margin-top: 8rpx; }
+
+/* 第 2、3 名并排毛玻璃双格（与战绩页 .ms、球员卡 .pc-stats 同款 0.16 烟熏冷紫底） */
+.c-runners { display: flex; }
+.c-run {
+  flex: 1; min-width: 0; display: flex; align-items: center;
+  padding: 18rpx 20rpx; border-radius: 24rpx;
+  background: rgba(56, 54, 108, 0.16);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1rpx solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.2);
+}
+.c-run + .c-run { margin-left: 18rpx; }
+.c-ravwrap { position: relative; flex: none; margin-right: 16rpx; }
+.avatar.c-rav { width: 68rpx; height: 68rpx; font-size: 28rpx; border: 3rpx solid rgba(255, 255, 255, 0.88); }
+.c-rno {
+  position: absolute; left: -6rpx; top: -6rpx;
+  width: 32rpx; height: 32rpx; line-height: 32rpx; text-align: center; border-radius: 50%;
+  font-size: 22rpx; font-weight: 800; box-shadow: 0 2rpx 6rpx rgba(46, 46, 74, 0.22);
+}
+.c-rno.r2 { background: #fff; color: #4F4F7D; }
+.c-rno.r3 { background: #FBF0C8; color: #9a6a00; }
+.c-rinfo { flex: 1; min-width: 0; }
+.c-rname { font-size: 26rpx; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-rrec { margin-top: 2rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.82); white-space: nowrap; }
+.c-rval { flex: none; text-align: right; margin-left: 8rpx; display: flex; flex-direction: column; align-items: flex-end; }
+.c-rlv { font-size: 36rpx; font-weight: 800; line-height: 1.05; color: #fff; }
+.c-rlv.sm { font-size: 26rpx; }
+.c-rprov { margin-top: 2rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.78); }
+
+.table { padding: 0 26rpx 10rpx; overflow: hidden; } /* 表头轻紫底铺满顶边，「我」那一行的底色铺满到卡片边上：按卡片圆角裁掉，不露出直角 */
+.tr { display: flex; align-items: center; min-height: 98rpx; border-top: 1rpx solid #EFEFF6; font-size: 28rpx; }
+.th { min-height: 62rpx; margin: 0 -26rpx; padding: 0 26rpx; border-top: 0; background: #F6F6FB; color: #70708C; font-size: 22rpx; font-weight: 600; }
+.c-rank { width: 52rpx; font-size: 26rpx; color: #70708C; font-weight: 700; }
+.c-name { flex: 1; display: flex; align-items: center; overflow: hidden; color: #2E2E4A; font-size: 28rpx; }
+.th .c-name { color: #70708C; font-size: 22rpx; font-weight: 600; }
+.c-name .avatar { margin-right: 16rpx; }
+/* 名字长时换到第二行（最多两行），「我」标签跟在名字后面一起折行；不用 -webkit-line-clamp，避免 iOS inline-block 截断异常 */
+.nm { flex: 1; min-width: 0; margin: 10rpx 0; color: #2E2E4A; font-size: 28rpx; font-weight: 600; line-height: 1.4; word-break: break-all; }
+.c-n { width: 124rpx; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .th .c-n { display: block; }
-/* 「水平」这一列和领奖台第 1 名的底座对齐（都在卡片正中，12-08）：后两列各宽 131rpx，球员列相应窄一点。
-   卡片内容宽 644rpx（页面左右 28、卡片左右 24、描边 1）：25 + 名次 50 + 球员 212 + 半列 60 = 347 = 卡片正中 */
-.c-n + .c-n { width: 131rpx; }
+.c-n + .c-n { width: 120rpx; }
 .b { font-weight: 600; }
-/* 胜率：数字在上（和左边几列的数字在同一条线上）、细条在下 */
-.rate-bar { width: 80rpx; height: 6rpx; margin-top: 6rpx; border-radius: 3rpx; background: #E9E9F4; overflow: hidden; }
-.rate-fill { height: 100%; background: #A3A3CB; border-radius: 3rpx; }
-.rate-t { font-size: 28rpx; color: #2E2E4A; }
+/* 胜率：数字在上、极细柔和进度条在下 */
+.rate-bar { width: 80rpx; height: 6rpx; margin-top: 8rpx; border-radius: 4rpx; background: #EFEFF6; overflow: hidden; }
+.rate-fill { height: 100%; background: #A3A3CB; border-radius: 4rpx; }
+.rate-t { font-size: 26rpx; font-weight: 600; color: #2E2E4A; line-height: 1.1; }
 .more-bar { margin-top: 16rpx; padding: 20rpx 0; border-radius: 20rpx; background: rgba(132, 132, 200, 0.16); text-align: center; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 
-.lv { font-weight: 700; color: #4F4F7D; font-size: 30rpx; }
-.prov { font-size: 22rpx; color: #70708C; margin-top: 2rpx; }
-.tr.me { background: #F6F6FB; margin: 0 -24rpx; padding: 0 24rpx; }
-/* 「我」在最后一行：底色一直铺到卡片底边，不在下面留一条白边（2026-11-25 用户看到右下、左下角显示异常） */
-.tr.me:last-child { min-height: 102rpx; margin-bottom: -10rpx; padding-bottom: 10rpx; box-sizing: border-box; }
+.lv { font-weight: 700; color: #4F4F7D; font-size: 30rpx; line-height: 1.1; }
+.prov { margin-top: 4rpx; padding: 0 10rpx; border-radius: 12rpx; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 600; line-height: 1.45; }
+.tr.me { background: #F6F6FB; margin: 0 -26rpx; padding: 0 26rpx; }
+/* 「我」在最后一行：底色一直铺到卡片底边，不在下面留一条白边 */
+.tr.me:last-child { min-height: 108rpx; margin-bottom: -10rpx; padding-bottom: 10rpx; box-sizing: border-box; }
 .me-tag { display: inline-block; vertical-align: middle; line-height: 1.45; font-weight: 600; font-size: 22rpx; background: #A3A3CB; color: #fff; border-radius: 10rpx; padding: 0 10rpx; }
-
-
-/* 性别（个人资料里填了才显示）：和全站名字旁边一样写淡色小字（.gd 同色），不套框 */
-
-.pod-rate.sm { font-size: 32rpx; }
 
 /* 本人没开启公开展示的提示条 */
 .hide-note { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24rpx; padding: 20rpx 24rpx; border-radius: 20rpx; background: #EFEFF6; font-size: 26rpx; color: #5E5E96; }
 .hn-t { flex: 1; margin-right: 16rpx; }
 .hn-b { flex: none; padding: 6rpx 22rpx; border-radius: 999rpx; background: #A3A3CB; color: #fff; font-weight: 600; }
 
-/* 水平排行 / LULU 积分 */
-.view-seg { margin-bottom: 18rpx; }
+/* 水平排行 / LULU 农场 / LULU 积分（垫在淡紫柔幕上：用轻透霜白槽，不压暗顶部） */
+.view-seg { margin-bottom: 18rpx; background: rgba(255, 255, 255, 0.52); box-shadow: inset 0 0 0 1rpx rgba(255, 255, 255, 0.35); }
 
 /* 第二行：左边「全部 / 单打 / 双打」，右边筛选按钮（生涯 / 赛季、排序、性别收在弹层里） */
 .flt-row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 18rpx; }
 /* 全部 / 单打 / 双打：没有灰槽，选中的是白底淡紫字（和上面分段选中的样子一致），比上面的分段轻一级 */
 .type-chips { display: flex; flex: none; }
-.type-chip { height: 60rpx; line-height: 60rpx; padding: 0 22rpx; border-radius: 30rpx; font-size: 24rpx; color: #5C5C76; }
+.type-chip { height: 56rpx; line-height: 56rpx; padding: 0 22rpx; border-radius: 28rpx; font-size: 24rpx; color: #5C5C76; }
 .type-chip + .type-chip { margin-left: 4rpx; }
-.type-chip.on { background: #fff; color: #6E6EA3; font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(80, 80, 140, 0.1), 0 1rpx 2rpx rgba(80, 80, 140, 0.06); }
-.flt-btn { display: flex; align-items: center; min-width: 0; margin-left: 16rpx; height: 60rpx; padding: 0 22rpx; border-radius: 30rpx; background: #E9E9F4; font-size: 24rpx; }
+.type-chip.on { background: #fff; color: #4F4F7D; font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(80, 80, 140, 0.1), 0 1rpx 2rpx rgba(80, 80, 140, 0.06); }
+.flt-btn { display: flex; align-items: center; min-width: 0; margin-left: 16rpx; height: 56rpx; padding: 0 22rpx; border-radius: 28rpx; background: rgba(255, 255, 255, 0.68); font-size: 24rpx; }
 .flt-k { flex: none; color: #70708C; margin-right: 12rpx; }
 .flt-v { min-width: 0; color: #2E2E4A; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 选项多时写不下就省略，不挤掉左边 */
 .flt-ar { flex: none; margin-left: 10rpx; color: #A5A5BA; }

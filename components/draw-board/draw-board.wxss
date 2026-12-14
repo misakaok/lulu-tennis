@@ -108,18 +108,18 @@
 .gm-c.w { color: #2E2E4A; font-weight: 700; background: #E9E9F4; }
 .gm-tb { font-size: 16rpx; font-weight: 600; vertical-align: super; margin-left: 1rpx; color: inherit; opacity: 0.85; } /* 抢七小分上标，例外 */
 
-/* 对阵树连线：已决出胜者与进入下一轮的一侧微微加深 */
-.link { position: absolute; right: -18rpx; width: 18rpx; border-right: 2rpx solid #DCDCEA; box-sizing: border-box; }
-.cell.has-in::before { content: ""; position: absolute; left: -18rpx; top: 50%; width: 18rpx; border-top: 2rpx solid #DCDCEA; }
-.link.down { top: 50%; height: 50%; border-top: 2rpx solid #DCDCEA; border-top-right-radius: 10rpx; }
-.link.up { bottom: 50%; height: 50%; border-bottom: 2rpx solid #DCDCEA; border-bottom-right-radius: 10rpx; }
+/* 对阵树连线：列间距 36rpx，中轴在列右 + 18rpx；所有连线围绕中轴与中点对称并重叠交点，避免加粗或高分屏下 T 字接口错位 / 断开 */
+.link { position: absolute; right: -19rpx; width: 19rpx; border-right: 2rpx solid #DCDCEA; box-sizing: border-box; }
+.cell.has-in::before { content: ""; position: absolute; left: -19rpx; top: 50%; margin-top: -1rpx; width: 19rpx; border-top: 2rpx solid #DCDCEA; }
+.link.down { top: calc(50% - 1rpx); bottom: -1rpx; border-top: 2rpx solid #DCDCEA; border-top-right-radius: 10rpx; }
+.link.up { top: -1rpx; bottom: calc(50% - 1rpx); border-bottom: 2rpx solid #DCDCEA; border-bottom-right-radius: 10rpx; }
 .link.done { border-color: #A3A3CB; }
 .cell.has-in.lit::before { border-top-color: #A3A3CB; }
-/* 冠军路线：冠军赢下的每一场，连线加粗变黄绿、冠军那一行的左竖条变黄绿（黄绿只给冠军这类正向状态） */
-.link.cp { border-color: #A4C41B; border-right-width: 5rpx; }
-.link.down.cp { border-top-width: 5rpx; }
-.link.up.cp { border-bottom-width: 5rpx; }
-.cell.has-in.cp-in::before { border-top: 5rpx solid #A4C41B; margin-top: -2rpx; }
+/* 冠军路线：冠军赢下的每一场，连线加粗变黄绿（4rpx 偶数居中对齐中轴，上下支路延伸过交点并叠在普通线上方，避免接口断开）、冠军那一行左竖条变黄绿 */
+.link.cp { z-index: 2; right: -20rpx; width: 20rpx; border-color: #A4C41B; border-right-width: 4rpx; }
+.link.down.cp { top: calc(50% - 2rpx); bottom: -2rpx; border-top-width: 4rpx; }
+.link.up.cp { top: -2rpx; bottom: calc(50% - 2rpx); border-bottom-width: 4rpx; }
+.cell.has-in.cp-in::before { z-index: 2; left: -20rpx; width: 20rpx; border-top: 4rpx solid #A4C41B; margin-top: -2rpx; }
 .pl.win.cw::before { background: #A4C41B; }
 
 

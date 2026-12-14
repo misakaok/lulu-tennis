@@ -60,6 +60,7 @@
         <view wx:if="{{whyOpen}}" class="why-d">
           <view class="why-row"><text class="why-k">实际得局率</text><text class="why-v">{{why.shareText}}</text></view>
           <view class="why-row"><text class="why-k">赛前预期得局率</text><text class="why-v">{{why.expectedText}}</text></view>
+          <view wx:if="{{why.perfText}}" class="why-row"><text class="why-k">综合表现（含胜负）</text><text class="why-v">{{why.perfText}} · 预期 {{why.expPerfText}}</text></view>
           <view class="why-row"><text class="why-k">{{why.double ? '赛前队伍水平（两人平均）' : '赛前水平'}}</text><text class="why-v">{{why.double ? '你们' : '你'}} {{why.mineLv}} · 对方 {{why.oppLv}}</text></view>
           <view wx:if="{{why.provNote}}" class="why-foot">{{why.provNote}}</view>
         </view>

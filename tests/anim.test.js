@@ -38,17 +38,17 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   assert.ok(/setChanged\(this, patch\);/.test(gj));
   // 比赛卡片列表不做入场动画也不做按下缩放回弹（2026-11-25 用户要求取消）
   assert.ok(/class="mc win-\{\{item\.winner\}\}" data-id/.test(idx) && !/class="mc [^"]*"[^>]*hover-class="tap-on"/.test(idx), '战绩页比赛卡片不要入场动画和按下缩放');
-  // 排行页不做动画（2026-12-06 用户要求去掉领奖台入场）；表格（名次行、胜率条）也不做（2026-11-25 用户要求取消）
+  // 排行页不做动画（2026-12-06 用户要求去掉领奖台入场；12-14 改版为方案 C 紧凑型体育播报台）；表格（名次行、胜率条）也不做
   const rkw = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxml'), 'utf8');
-  assert.ok(/class="pod r\{\{item\.rank\}\}"/.test(rkw) && /class="medal-img" src/.test(rkw) && /class="pod-base">/.test(rkw) && !/animation-delay|pod-in|medal-in|base-in|ani-/.test(rkw), '排行榜领奖台不做入场动画');
+  assert.ok(/class="stage bg-host"/.test(rkw) && /class="c-hero /.test(rkw) && /class="c-run"/.test(rkw) && !/animation-delay|pod-in|medal-in|base-in|ani-/.test(rkw), '排行榜播报台不做入场动画');
   // 球拍页的球拍卡片不做入场动画（2026-12-06 用户要求去掉）；右下角小狗颠球照旧
   // 球拍详情也不做动画（2026-12-06 用户要求：点进去不要动画）
   assert.ok(!/ani-|animation/.test(read('pkg-tools/racket-view/racket-view.wxml') + read('pkg-tools/racket-view/racket-view.wxss')), '球拍详情不做动画');
   const rkx = read('pages/racket/racket.wxml');
   assert.ok(!/ani-|animation-delay/.test(rkx) && /animation: rk-idle-ball/.test(read('pages/racket/racket.wxss')), '球拍卡片不做入场动画，小狗照旧颠球');
   assert.ok(/class="tr \{\{item\.key === myKey \? 'me' : ''\}\}" data-key/.test(rkw), '排行榜表格行不要入场动画');
-  // 点球员进主页不加按下反馈（2026-12-13 用户说点头像闪一下白：行按下变淡到一半，跳转时还没恢复）：领奖台、榜单行、蛋榜名字
-  assert.ok(!/class="(?:tr|pod|eg-p) [^"]*"[^>]*hover-class/.test(rkw) && (rkw.match(/bindtap="tapPlayer"/g) || []).length === 3, '排行页点球员不加按下反馈');
+  // 点球员进主页不加按下反馈（2026-12-13 用户说点头像闪一下白：行按下变淡到一半，跳转时还没恢复）：播报台（冠军 / 亚季军）、榜单行、蛋榜名字
+  assert.ok(!/class="(?:tr|c-hero|c-run|eg-p)[^"]*"[^>]*hover-class/.test(rkw) && (rkw.match(/bindtap="tapPlayer"/g) || []).length === 4, '排行页点球员不加按下反馈');
   assert.ok(/class="su-row" data-uid="\{\{p\.uid\}\}" bindtap="openPlayer"/.test(read('pages/draw-view/draw-view.wxml')), '活动详情报名名单点球员也不加按下反馈');
   assert.ok(/class="rate-fill" style/.test(rkw), '胜率条不要生长动画');
   assert.ok(!/\.rate-fill \{[^}]*transition/.test(fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8')), '胜率条不要宽度过渡');
@@ -93,7 +93,7 @@ test('只留四处动画（2026-12-06 用户要求）：活动首页顶部轮播
   assert.match(css, /\.num \{ font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif;/);
   // 毛玻璃块：半透明底不低于 0.16（不支持模糊的老机型照样看得清）。
   // 底色是半透白（.hero-tag）或烟熏冷紫 rgba(56, 54, 108, …)（球员卡数据条、战绩页 .ms、比赛详情 .hset，2026-11-25 统一）
-  [['pkg-manage/match/match.wxss', ['hset', 'hero-tag']], ['pages/index/index.wxss', ['ms']], ['components/player-home/player-home.wxss', ['pc-stats']]].forEach(([f, ks]) => {
+  [['pkg-manage/match/match.wxss', ['hset', 'hero-tag']], ['pages/index/index.wxss', ['ms']], ['pages/rank/rank.wxss', ['c-run']], ['components/player-home/player-home.wxss', ['pc-stats']]].forEach(([f, ks]) => {
     const x = fs.readFileSync(path.join(root, f), 'utf8');
     ks.forEach((k) => {
       const rule = x.match(new RegExp('\\n\\.' + k + ' \\{([^}]*)\\}'))[1];
@@ -105,7 +105,7 @@ test('只留四处动画（2026-12-06 用户要求）：活动首页顶部轮播
   });
   assert.ok(!/ani-sheen|\.pod-base::after/.test(fs.readFileSync(path.join(root, 'pages/rank/rank.wxss'), 'utf8')), '领奖台底座没有高光扫过');
   // .bg-host 卡片的第一个子元素仍是 .bg-img
-  ['pages/index/index.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml'].forEach((f) => {
+  ['pages/index/index.wxml', 'pages/rank/rank.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml'].forEach((f) => {
     const x = fs.readFileSync(path.join(root, f), 'utf8');
     const re = /<view [^>]*class="[^"]*\bbg-host\b[^"]*"[^>]*>\s*(<[^>]*>)/g;
     let m, n = 0;
@@ -185,29 +185,25 @@ test('活动首页卡片：进行中的活动有进度条（已完成场数 / �
   assert.ok(/class="card draw [^"]*"[^>]*bindtap="open"/.test(xml) && !/class="card (?:draw|nx)[^"]*"[^>]*hover-class="tap-on"/.test(xml), '活动卡片不要按下缩放反馈');
 });
 
-test('排行榜领奖台包在「舞台卡」里（2026-11-25）：透视网球场底纹、底座长在卡片底边；筛选收进弹层', () => {
+test('排行榜前三紧凑型体育播报台（2026-12-14 方案 C）：淡紫柔幕衔接导航、bg-card.jpg 淡紫球场质感 + 淡白透视球场线条、冠军横幅 + 亚季军毛玻璃双格；筛选收进弹层', () => {
   const fs = require('fs'), path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const xml = read('pages/rank/rank.wxml'), css = read('pages/rank/rank.wxss');
-  const stage = xml.slice(xml.indexOf('<view wx:if="{{top.length}}" class="card stage">'), xml.indexOf('<!-- 完整榜单 -->'));
-  assert.ok(stage.length > 0 && /<view class="stage-court"><\/view>/.test(stage));
-  // 透视网球场（方向 B）：样式里的 base64 矢量线，只有线条（边线、底线、发球线、中线 + 球网虚线），没有图片 / 文字
+  const stage = xml.slice(xml.indexOf('<view wx:if="{{lead}}" class="stage bg-host">'), xml.indexOf('<!-- 完整榜单'));
+  assert.ok(stage.length > 0 && /<image class="bg-img" src="\/images\/bg-card\.jpg" mode="aspectFill" \/>/.test(stage) && /<view class="stage-court"><\/view>/.test(stage));
+  // 透视网球场：样式里的 base64 淡白矢量线，只有线条（边线、中线 + 球网虚线），没有图片 / 文字
   const m = css.match(/\.stage-court \{[^}]*url\("data:image\/svg\+xml;base64,([A-Za-z0-9+\/=]+)"\)/);
   assert.ok(m, '球场线写在样式里');
   const svg = Buffer.from(m[1], 'base64').toString('utf8');
   assert.ok(/^<svg /.test(svg) && !/<image|<text|href=/.test(svg), '只有矢量线条');
-  assert.strictEqual((svg.match(/<line /g) || []).length, 8, '4 条边线 + 远端底线 + 远端发球线 + 远半场中线 + 球网（省掉近端发球线，不穿名字）');
-  assert.ok(/stroke-dasharray="5 5"/.test(svg) && /id="n"/.test(svg) && /stop-opacity="0\.22"/.test(svg) && /stop-opacity="0\.02"/.test(svg), '球网是横向渐淡虚线，普通线四段渐隐');
-  assert.ok(!/sc-arc|sc-mid/.test(xml + css), 'Gemini 版的中圈 / 中线已去掉');
-  assert.ok(/<view class="podium \{\{top\.length >= 3 \? '' : 'few'\}\}">/.test(stage), '领奖台本身不再单独判断 top.length');
-  assert.strictEqual((stage.match(/<image /g) || []).length, 1, '舞台卡里只有奖牌图标，不加图片');
-  assert.ok(/\.stage \{[^}]*padding: 34rpx 20rpx 0;/.test(css) && /ellipse 46% 36% at 50% 29%/.test(css), '底部不留内边距，底座长在卡片底边；聚光对齐球网中点与第 1 名头像');
-  assert.ok(!/\.stage \{[^}]*201,\s*227,\s*58/.test(css), '舞台卡静置背景不放黄绿底光，避免第 1 名延迟入场前空白处发绿');
-  assert.ok(/\.stage-court \{[^}]*height: 520rpx; pointer-events: none; z-index: 0;/.test(css) && /\.podium \{ position: relative; z-index: 1;/.test(css));
-  // 2026-11-29 克制改版：第 1 名头像水纹光环（ani-ring / ani-ring-sub）已去掉，保留领奖台、奖牌和透视球场线
-  assert.ok(!/\.r1 \.pod-av::(before|after)/.test(css), 'rank.wxss 已去掉第 1 名头像水纹光环');
-  assert.ok(!/ani-ring/.test(css) && !/ani-ring/.test(read('app.wxss')), 'rank.wxss 和 app.wxss 不再有 ani-ring / ani-ring-sub');
-  // 生涯 / 赛季、排序、性别收进「筛选」弹层；领奖台前只有两行控件：「水平排行 / 吃蛋 · 送蛋 / LULU 积分」分段，下面一行左边「全部 / 单打 / 双打」、右边筛选（2026-12-07）；底座名次水印（pod-wm）已去掉
+  assert.strictEqual((svg.match(/<line /g) || []).length, 6, '4 条边线 + 中线 + 球网虚线');
+  assert.ok(/stroke-dasharray="6 6"/.test(svg), '球网是虚线');
+  assert.ok(/\.page::before \{[^}]*#A3A3CB 0%/.test(css), '页顶淡紫柔幕衔接导航栏');
+  assert.ok(/class="c-hero \{\{runners\.length \? '' : 'solo'\}\}"/.test(stage) && /wx:if="\{\{runners\.length\}\}" class="c-runners"/.test(stage), '冠军顶部大横幅 + 亚季军并排双格');
+  assert.ok(/class="c-hname"/.test(stage) && !/\.c-name \{[^}]*color:\s*#fff/i.test(css), '冠军名字用 .c-hname，不与列表 .c-name 冲突导致白字隐身');
+  assert.strictEqual((stage.match(/<image /g) || []).length, 1, '播报台里只有一张背景纹理图，不加多余图片');
+  assert.ok(!/ani-ring|ani-sheen/.test(css) && !/ani-ring/.test(read('app.wxss')), '不做水纹光环与高光扫过');
+  // 生涯 / 赛季、排序、性别收进「筛选」弹层；播报台前只有两行控件：「水平排行 / LULU 农场 / LULU 积分」分段，下面一行左边「全部 / 单打 / 双打」、右边筛选
   const rkw = read('pages/rank/rank.wxml');
   assert.ok(!/sort-row|season-row|pod-wm|top-seg/.test(rkw + css));
   assert.ok(/<view class="flt-row">\s*<view class="type-chips">[\s\S]*?bindtap="setFilter"[\s\S]*?<\/view>\s*<view class="flt-btn"/.test(rkw), '全部 / 单打 / 双打和筛选在同一行');
@@ -296,7 +292,7 @@ test('全局质感与对比度（2026-11-29）：.card 28rpx 单层淡阴影、.
   assert.ok(/class="pc-lv-lbl cap on-dark"/.test(read('components/player-home/player-home.wxml')));
   assert.ok(/class="l cap on-dark"/.test(read('components/player-home/player-home.wxml')));
   assert.ok(/class="ms-l cap on-dark"/.test(read('pages/index/index.wxml')));
-  assert.ok(/class="pod-lbl cap on-dark"/.test(read('pages/rank/rank.wxml')));
+  assert.ok(/class="c-score-l cap on-dark"/.test(read('pages/rank/rank.wxml')));
   assert.ok(/class="hset-l cap on-dark"/.test(read('pkg-manage/match/match.wxml')));
   // .num 字距 -0.03em；大数字放大约 8%（偶数 rpx）
   assert.ok(/\.num \{[^}]*letter-spacing:\s*-0\.03em;/.test(css));
