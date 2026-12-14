@@ -37,7 +37,7 @@
         </view>
         <view wx:for="{{rulesSum}}" wx:key="stage" class="hr-row {{item.hl ? 'hl' : ''}}"><text class="hr-k">{{item.stage}}</text><text class="hr-v">{{item.text}}</text></view>
       </view>
-      <view wx:if="{{seedRows.length}}" class="h-seeds"><text class="h-lbl">{{seedLabel}}</text><text wx:for="{{seedRows}}" wx:key="no" class="h-seed">{{item.no}} 号种子 {{item.name}}</text></view>
+      <view wx:if="{{seedRows.length}}" class="h-seeds"><text class="h-lbl">{{seedLabel}}</text><view class="h-seed-grid"><text wx:for="{{seedRows}}" wx:key="no" class="h-seed">{{item.no}} 号种子 {{item.name}}</text></view></view>
       <view wx:if="{{!signing && progress}}" class="h-prog">{{progress}}</view>
       <view wx:if="{{signing && signText}}" class="h-prog">{{signText}}</view>
       <view wx:if="{{signing && signNote}}" class="h-note">{{signNote}}</view>
@@ -233,7 +233,8 @@
           <view class="seg-item {{schSeg === 'wd' ? 'on' : ''}}" data-v="wd" bindtap="setSchFilter">退赛／弃权{{wdCount ? ' ' + wdCount : ''}}</view>
         </view>
         <view class="sch-bar">
-          <text class="muted"></text>
+          <view wx:if="{{canAutoSlot && schFilter === 'all'}}" class="btn-line mini as-trigger" hover-class="tap-on" bindtap="openAutoSlot">一键排场</view>
+          <text wx:else class="muted"></text>
           <text class="mine-tg {{onlyMine ? 'on' : ''}}" bindtap="toggleMine">{{onlyMine ? '✓ ' : ''}}只看我的</text>
         </view>
 
@@ -333,7 +334,7 @@
     </view>
 
     <!-- 单场安排（发起人） -->
-    <view wx:if="{{slotEdit}}" class="sheet-mask" bindtap="slotCancel"></view>
+    <view wx:if="{{slotEdit}}" class="sheet-mask" bindtap="slotCancel" catchtouchmove="noop"></view>
     <view wx:if="{{slotEdit}}" class="sheet">
       <view class="sheet-t">安排这场比赛</view>
       <view class="sheet-s">{{slotEdit.title}}</view>
@@ -354,6 +355,58 @@
         <view wx:if="{{slotEdit.had}}" class="btn-line sheet-a" hover-class="tap-on" bindtap="slotClear">清除安排</view>
         <view class="btn-line sheet-a" hover-class="tap-on" bindtap="slotCancel">取消</view>
         <view class="btn-primary sheet-a {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="slotSave">保存</view>
+      </view>
+    </view>
+
+    <!-- 一键智能排场（发起人） -->
+    <view wx:if="{{autoSlot}}" class="sheet-mask" bindtap="autoSlotCancel" catchtouchmove="noop"></view>
+    <view wx:if="{{autoSlot}}" class="sheet as-sheet">
+      <view class="sheet-t">一键智能排场</view>
+      <view class="sheet-s">自动避开同人撞场，尽量减少连打</view>
+      <view class="sheet-row">
+        <text class="label">日期</text>
+        <picker mode="date" value="{{autoSlot.date}}" bindchange="autoSlotDate"><view class="sheet-pick">{{autoSlot.date || '选择日期'}} ›</view></picker>
+      </view>
+      <view class="sheet-row">
+        <text class="label">开打时间</text>
+        <picker mode="time" value="{{autoSlot.startTime}}" bindchange="autoSlotTime"><view class="sheet-pick num">{{autoSlot.startTime}} ›</view></picker>
+      </view>
+      <view class="as-blk">
+        <view class="as-lbl">单场时长</view>
+        <view class="as-chips">
+          <view wx:for="{{stepOpts}}" wx:key="*this" class="as-chip {{autoSlot.stepMins === item ? 'on' : ''}}" data-m="{{item}}" bindtap="autoSlotStep"><text class="num">{{item}}</text> 分</view>
+        </view>
+      </view>
+      <view class="as-blk">
+        <view class="as-lbl">可用场地（已选 {{autoSlot.courts.length}} 片）</view>
+        <view class="as-courts">
+          <view wx:for="{{autoSlot.courtChips}}" wx:key="name" class="as-court {{item.on ? 'on' : ''}}" data-c="{{item.name}}" bindtap="autoSlotCourt">{{item.name}}</view>
+        </view>
+      </view>
+      <view wx:if="{{autoSlot.hasFixed}}" class="as-blk as-mode-row">
+        <view class="as-lbl">安排范围</view>
+        <view class="as-modes">
+          <view class="as-mode {{!autoSlot.overwrite ? 'on' : ''}}" data-v="0" bindtap="autoSlotMode">仅排未安排</view>
+          <view class="as-mode {{autoSlot.overwrite ? 'on' : ''}}" data-v="1" bindtap="autoSlotMode">重排全部</view>
+        </view>
+      </view>
+      <view class="as-prev">
+        <view class="as-prev-s">{{autoSlot.preview.summary}}</view>
+        <view wx:if="{{autoSlot.preview.overflow}}" class="as-prev-warn">有 {{autoSlot.preview.overflow}} 场超出当天 23:59，请调早时间或增加场地</view>
+        <scroll-view wx:if="{{autoSlot.preview.waves.length}}" scroll-y="{{true}}" class="as-prev-list">
+          <view wx:for="{{autoSlot.preview.waves}}" wx:key="time" wx:for-item="w" class="as-wave">
+            <text class="as-wt num">{{w.time}}</text>
+            <view class="as-wi">
+              <view wx:for="{{w.items}}" wx:key="key" wx:for-item="it" class="as-wline">
+                <text class="as-wc">{{it.court}}</text><text class="as-ws">{{it.stage}} · {{it.vs}}</text>
+              </view>
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+      <view class="sheet-acts">
+        <view class="btn-line sheet-a" hover-class="tap-on" bindtap="autoSlotCancel">取消</view>
+        <view class="btn-primary sheet-a {{busy || !autoSlot.preview.count ? 'disabled' : ''}}" hover-class="tap-on" bindtap="autoSlotApply">确认排场{{autoSlot.preview.count ? '（' + autoSlot.preview.count + '场）' : ''}}</view>
       </view>
     </view>
 

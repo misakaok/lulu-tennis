@@ -71,6 +71,39 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
 .rk-pl { display: block; margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
 .rk-go { flex: none; width: 24rpx; margin-left: 10rpx; text-align: right; font-size: 34rpx; line-height: 1; color: #C5C5DA; }
 
+/* 穿线配方（球线 + 磅数）× 实战胜率 */
+.rc-row { display: flex; align-items: center; padding: 18rpx 0; }
+.rc-row + .rc-row { border-top: 1rpx solid #EFEFF6; }
+.rc-row:last-child { padding-bottom: 0; }
+.rc-m { flex: 1; min-width: 0; margin-right: 12rpx; }
+.rc-top { display: flex; align-items: center; flex-wrap: wrap; }
+.rc-nm { font-size: 26rpx; font-weight: 700; color: #2E2E4A; margin-right: 10rpx; }
+.rc-ten { padding: 2rpx 12rpx; border-radius: 10rpx; background: #EFEFF6; color: #4F4F7D; font-size: 22rpx; font-weight: 600; margin-right: 8rpx; }
+.rc-best { padding: 2rpx 12rpx; border-radius: 10rpx; background: #E9F5BE; color: #3F5B00; font-size: 22rpx; font-weight: 600; }
+.rc-stat { margin-top: 6rpx; font-size: 22rpx; color: #5C5C76; }
+.rc-feel { color: #6E6EA3; font-weight: 600; }
+.rc-sub { margin-top: 4rpx; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rc-r { flex: none; width: 104rpx; margin-right: 34rpx; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.rc-rate { font-size: 32rpx; font-weight: 700; color: #4F4F7D; line-height: 1.05; }
+.rc-rate.best { color: #587400; }
+.rc-rate.none { color: #C5C5DA; font-weight: 600; }
+.rc-bar { width: 80rpx; height: 6rpx; margin-top: 6rpx; border-radius: 3rpx; background: #EFEFF6; overflow: hidden; }
+.rc-fill { height: 100%; border-radius: 3rpx; background: #A3A3CB; }
+.rc-fill.best { background: #C9E33A; }
+.rc-pl { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
+
+/* 磅数区间实战对比 */
+.tb-grid { display: flex; margin: 0 -6rpx; }
+.tb-box { flex: 1; min-width: 0; margin: 0 6rpx; padding: 18rpx 10rpx; border-radius: 20rpx; text-align: center; background: #F6F6FB; }
+.tb-box.best { background: #F4F9E3; }
+.tb-box.empty { opacity: 0.56; }
+.tb-lbl { font-size: 22rpx; font-weight: 600; color: #5C5C76; }
+.tb-box.best .tb-lbl { color: #587400; }
+.tb-rate { margin-top: 6rpx; font-size: 36rpx; font-weight: 800; color: #4F4F7D; line-height: 1.1; }
+.tb-box.best .tb-rate { color: #3F5B00; }
+.tb-sub { margin-top: 6rpx; font-size: 22rpx; color: #5C5C76; }
+.tb-sub2 { margin-top: 2rpx; font-size: 22rpx; color: #70708C; }
+
 /* 球线表 */
 .st-row { display: flex; align-items: center; padding: 16rpx 0; }
 .st-row + .st-row { border-top: 1rpx solid #EFEFF6; }

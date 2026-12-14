@@ -1,7 +1,9 @@
 /* 自绘标签栏：尺寸、颜色照原生（白底、未选 #8C8CA3、选中 #6E6EA3）；有提醒的名字前琥珀小点（色板琥珀填充 #E0B34A）、名字加深加粗 */
 .tb { position: fixed; left: 0; right: 0; bottom: 0; z-index: 100; display: flex; height: 100rpx; padding-bottom: env(safe-area-inset-bottom); background: #fff; box-shadow: 0 -1rpx 0 #F0F0F7; }
 .tb-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.tb-ic { width: 48rpx; height: 48rpx; }
+.tb-ic-wrap { position: relative; width: 48rpx; height: 48rpx; }
+.tb-ic { position: absolute; left: 0; top: 0; width: 48rpx; height: 48rpx; }
+.tb-ic.off { opacity: 0; }
 .tb-t { position: relative; margin-top: 4rpx; font-size: 22rpx; line-height: 1.2; color: #8C8CA3; }
 .tb-t.on { color: #6E6EA3; }
 .tb-t.alert { color: #4F4F7D; font-weight: 600; }

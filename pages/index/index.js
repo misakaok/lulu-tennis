@@ -2,7 +2,6 @@ const db = require('../../utils/db');
 const R = require('../../utils/rating');
 const { colorOf, initialOf, isNormal } = require('../../utils/rules');
 const S = require('../../utils/stats');
-const H = require('../../utils/highlight');
 const Anim = require('../../utils/anim');
 const A = require('../../utils/alerts');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
@@ -89,7 +88,7 @@ function scoreOf(m) {
   };
 }
 
-function toView(m, deltas, gOf, tagsOf) {
+function toView(m, deltas, gOf) {
   const d = deltas[m._id] || {};
   const side = (k) => (m[k] || []).map((n, i) => ({ name: n, uid: (m[k + 'Ids'] || [])[i] || '', initial: initialOf(n), color: colorOf(n), gender: gOf ? gOf(n, (m[k + 'Ids'] || [])[i]) : '' }));
   // 一队一个箭头：同队两人涨跌方向一致（同一个得局率），但一人还在定级期或有定级折扣时幅度可能不同、甚至一人不变，取先有变化的那位
@@ -99,12 +98,21 @@ function toView(m, deltas, gOf, tagsOf) {
     return vs.length ? (vs.find((v) => v) || 0) : undefined;
   };
   const deltaText = (k) => { const v = teamDelta(k); return v === undefined ? '' : R.fmtDelta(v); };
+  // 卡片标题行（2026-12-14 方案 A）：去掉「单打 / 双打」胶囊与冗余的「单淘汰 · 」前缀，活动名与轮次分开显示；
+  // 右边不放亮点标签（连胜、抢七、爆冷…，2026-12-14 用户要求取消），只在有未读提醒时放「新 / 比分有改动」
+  const stage = String(m.stage || '').replace(/^单淘汰\s*·\s*/, '').trim();
+  const typeText = m.type === 'double' ? '双打' : '单打';
+  const eventTitle = m.drawId ? (m.drawTitle || '活动') : typeText;
+  const eventStageParts = m.drawId && stage ? stage.split(/\s*·\s*/).filter(Boolean) : []; // 「A 组 · 第 3 轮」拆开画，每个分隔点都用同样的淡灰
+  const eventStage = eventStageParts.join(' · ');
   return {
     _id: m._id,
     drawId: m.drawId || '',
-    tags: (tagsOf && tagsOf[m._id]) || [],
-    eventText: m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '',
-    typeText: m.type === 'double' ? '双打' : '单打',
+    eventTitle,
+    eventStage,
+    eventStageParts,
+    eventText: eventStage ? `${eventTitle} · ${eventStage}` : eventTitle,
+    typeText,
     formatText: (m.bestOf === 1 ? '一盘' : '三盘两胜') + ` · ${m.setGames || 4}局制`
       + (m.noAd === false ? ' · 占先' : ' · 金球')
       + (m.mtb === true && m.bestOf === 3 ? (m.mtbTo === 7 ? ' · 决胜盘抢七' : ' · 决胜盘抢十') : ''),
@@ -194,7 +202,7 @@ Page({
     try {
       // 共享数据（不复制，只读）：数据没变时是同一个数组，比较引用就知道要不要重算
       // 正式战绩也拿共享版（和 matchesAllShared 同一次整理的结果，不多读）：排行榜、球员主页、比赛详情传的是同一个数组，
-      // 水平分（R.ratingsOf）、球员统计（S.playerStats）、亮点标签（H.tagsOf）全站只算一次
+      // 水平分（R.ratingsOf）、球员统计（S.playerStats）全站只算一次
       const [m, p, id, official] = await Promise.all([db.matchesAllShared(), db.playersShared(), db.myOpenid().catch(() => ''), db.matchesShared ? db.matchesShared() : null]);
       const myId = id || this.myId || '';
       // 不漏消息：别人录了 / 改了我参加的比赛（只用这次云端读到的正式战绩和身份算，身份没读到不用上次的）
@@ -232,7 +240,6 @@ Page({
       dates,
       me: this.meCard(all, st, players || []),
       deltas: st.ratings.deltas,
-      tags: H.tagsOf(all, st.ratings), // 亮点标签（爆冷、逆转…）：只在数据变化时算一次，和比赛详情共用
       stat: { total: all.length, month: all.filter((m) => (m.date || '').indexOf(month) === 0).length, players: Object.keys(names).length },
     };
     return true;
@@ -240,7 +247,7 @@ Page({
 
   // 列表显示正式战绩 + 待对手确认的日常比赛；按筛选条件过滤后按页切片展示（每页 PAGE 场）
   render() {
-    const { shown, deltas, stat, me, tags, dates } = this.src || { shown: [], deltas: {}, stat: this.data.stat, me: null, tags: {}, dates: [] };
+    const { shown, deltas, stat, me, dates } = this.src || { shown: [], deltas: {}, stat: this.data.stat, me: null, dates: [] };
     const who = (this.who !== undefined ? this.who : this.data.who).trim();
     const filter = this.data.filter;
     const pickDate = this.data.pickDate || '';
@@ -257,7 +264,7 @@ Page({
     list.slice(start, start + PAGE).forEach((m) => {
       let g = groups[groups.length - 1];
       if (!g || g.date !== m.date) { g = { date: m.date, label: dateLabel(m.date), items: [] }; groups.push(g); }
-      g.items.push(Object.assign(toView(m, deltas, this.gOf, tags), { alert: (this.unread || {})[m._id] || '' }));
+      g.items.push(Object.assign(toView(m, deltas, this.gOf), { alert: (this.unread || {})[m._id] || '' }));
     });
     this.unreadShown = JSON.stringify(this.unread || {});
     const pageOpts = [];

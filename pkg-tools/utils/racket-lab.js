@@ -8,6 +8,21 @@ const { tsOf } = require('../../utils/event');
 
 const FRESH_HOURS = 8; // 球线新鲜期分界（小时）：0～8h vs 8h+
 const MIN_N = 5;       // 两边各满 5 场才写对比的话；不够只列数字（2026-12-05：两三场就下结论站不住，胜负和对手关系更大）
+const MIN_RECIPE = 3;  // 穿线配方满 3 场才标「顺手」
+
+// 从穿线记录提取代表磅数（有横竖线取均值，否则取竖线），用于磅数区间归档
+function tensionNumOf(log) {
+  const m = Number(log && log.mains);
+  const c = Number(log && log.crosses);
+  if (m > 0 && c > 0) return Math.round(((m + c) / 2) * 10) / 10;
+  return m > 0 ? m : (c > 0 ? c : 0);
+}
+function tensionBandOf(t) {
+  if (!t || t <= 0) return '';
+  if (t < 48) return 'low';
+  if (t <= 51.5) return 'mid';
+  return 'high';
+}
 
 // 常见系列的空拍（未穿线）参考参数：按各系列一款主流型号（ref）的厂商公布参数，只作默认初值，用户按自己实测改。
 //   同一系列不同型号差别大（如 Blade 98 / 104），所以页面上写明「按哪一款」；拿不准的系列不列（2026-12-05 核对：
@@ -89,9 +104,25 @@ function pct(w, t) { return t ? Math.round((w / t) * 100) : 0; }
 const r1 = (n) => Math.round(n * 10) / 10;
 
 /* =========================================================================
- * 1. 「球拍 / 球线 × 实战战绩」交叉分析
+ * 1. 「球拍 / 球线 × 实战战绩」交叉分析（按输入引用做单槽缓存，返回只读）
  * ========================================================================= */
+let crossMemo = null;
 function crossAnalyze(rackets, logs, matches, uid, todayStr) {
+  const rn = rackets ? rackets.length : 0;
+  const ln = logs ? logs.length : 0;
+  const mn = matches ? matches.length : 0;
+  if (crossMemo
+    && crossMemo.rackets === rackets && crossMemo.logs === logs && crossMemo.matches === matches
+    && crossMemo.uid === uid && crossMemo.todayStr === todayStr
+    && crossMemo.rn === rn && crossMemo.ln === ln && crossMemo.mn === mn) {
+    return crossMemo.res;
+  }
+  const res = computeCrossAnalyze(rackets, logs, matches, uid, todayStr);
+  crossMemo = { rackets, logs, matches, uid, todayStr, rn, ln, mn, res };
+  return res;
+}
+
+function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
   const rkList = (rackets || []).slice().sort((a, b) => (a.status === 'retired') - (b.status === 'retired') || (a.no || 0) - (b.no || 0));
   const rkById = Object.create(null);
   rkList.forEach((r) => { rkById[r.id] = r; });
@@ -152,21 +183,52 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
     name, count: 0, broken: 0, dayGaps: [], minGaps: [], played: 0, win: 0, lose: 0,
   });
 
-  // 先统计每种球线的穿线次数、断线与寿命
+  // 穿线配方（球线 + 磅数）与单条穿线记录在位实战
+  const recipePerf = Object.create(null);
+  const recipeKeyOf = (log) => `${K.stringText(log)}|${K.tensionText(log) || ''}`;
+  const ensureRecipe = (log) => {
+    const k = recipeKeyOf(log);
+    if (!recipePerf[k]) {
+      recipePerf[k] = {
+        key: k,
+        string: K.stringText(log),
+        tension: K.tensionText(log) || '',
+        tensionNum: tensionNumOf(log),
+        count: 0, broken: 0, dayGaps: [], minGaps: [],
+        feels: [], rackets: Object.create(null),
+        played: 0, win: 0, lose: 0, gamesW: 0, gamesL: 0,
+      };
+    }
+    return recipePerf[k];
+  };
+  const logPerf = Object.create(null);
+  const ensureLog = (id) => logPerf[id] || (logPerf[id] = { played: 0, win: 0, lose: 0, gamesW: 0, gamesL: 0 });
+  const bandPerf = {
+    low: { k: 'low', label: '<48 磅', sub: '偏低磅', played: 0, win: 0, lose: 0, gamesW: 0, gamesL: 0 },
+    mid: { k: 'mid', label: '48～51.5 磅', sub: '常用中磅', played: 0, win: 0, lose: 0, gamesW: 0, gamesL: 0 },
+    high: { k: 'high', label: '52 磅+', sub: '偏高磅', played: 0, win: 0, lose: 0, gamesW: 0, gamesL: 0 },
+  };
+
+  // 先统计每种球线、每套配方的穿线次数、断线、手感与寿命
   rkList.forEach((r) => {
     const strs = strsByRk[r.id] || [];
     const pls = playsByRk[r.id] || [];
+    const rkTag = `${K.racketTitle(r)} ${K.racketName(r)}`.trim();
     strs.forEach((s, idx) => {
       const sn = K.stringText(s);
       const st = ensureStr(sn);
+      const rc = ensureRecipe(s);
       st.count++;
-      if ((s.tags || []).indexOf('断线重穿') >= 0) st.broken++;
+      rc.count++;
+      rc.rackets[rkTag] = (rc.rackets[rkTag] || 0) + 1;
+      if (s.feel > 0) rc.feels.push(s.feel);
+      if ((s.tags || []).indexOf('断线了') >= 0) { st.broken++; rc.broken++; }
       if (idx + 1 < strs.length) {
         const nextDate = strs[idx + 1].date;
         const d = K.daysBetween(s.date, nextDate);
-        if (d > 0) st.dayGaps.push(d);
+        if (d > 0) { st.dayGaps.push(d); rc.dayGaps.push(d); }
         const mins = pls.filter((p) => p.date >= s.date && p.date < nextDate).reduce((acc, p) => acc + (p.minutes || 0), 0);
-        if (mins > 0) st.minGaps.push(mins);
+        if (mins > 0) { st.minGaps.push(mins); rc.minGaps.push(mins); }
       }
     });
   });
@@ -216,6 +278,29 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
       const sp = ensureStr(sn);
       sp.played++;
       if (won) sp.win++; else sp.lose++;
+
+      // 穿线配方（球线 + 磅数）实战累加
+      const rc = ensureRecipe(curStr);
+      rc.played++;
+      if (won) rc.win++; else rc.lose++;
+      rc.gamesW += gw; rc.gamesL += gl;
+
+      // 单盘穿线记录在位实战累加
+      if (curStr.id) {
+        const lp = ensureLog(curStr.id);
+        lp.played++;
+        if (won) lp.win++; else lp.lose++;
+        lp.gamesW += gw; lp.gamesL += gl;
+      }
+
+      // 磅数区间实战累加
+      const bk = tensionBandOf(tensionNumOf(curStr));
+      if (bk && bandPerf[bk]) {
+        const bd = bandPerf[bk];
+        bd.played++;
+        if (won) bd.win++; else bd.lose++;
+        bd.gamesW += gw; bd.gamesL += gl;
+      }
 
       const minsBefore = (playsByRk[rid] || [])
         .filter((p) => p.date >= curStr.date && (!m.date || p.date <= m.date))
@@ -290,6 +375,85 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
     };
   }).sort((a, b) => b.played - a.played || b.count - a.count);
 
+  // 穿线配方排行（球线 + 磅数）
+  const recipeRows = Object.keys(recipePerf).map((k) => {
+    const s = recipePerf[k];
+    const gTot = s.gamesW + s.gamesL;
+    const avgDays = s.dayGaps.length ? Math.round(s.dayGaps.reduce((a, b) => a + b, 0) / s.dayGaps.length) : null;
+    const avgHrs = s.minGaps.length ? K.hoursText(Math.round(s.minGaps.reduce((a, b) => a + b, 0) / s.minGaps.length)) : '';
+    const avgFeel = s.feels.length ? r1(s.feels.reduce((a, b) => a + b, 0) / s.feels.length) : 0;
+    const rkNames = Object.keys(s.rackets).sort((a, b) => s.rackets[b] - s.rackets[a]);
+    const mainRacket = rkNames.length === 1 ? rkNames[0] : (rkNames.length > 1 ? `${rkNames[0]} 等 ${rkNames.length} 支拍` : '');
+    const rate = pct(s.win, s.played);
+    return {
+      key: s.key,
+      string: s.string,
+      tension: s.tension,
+      count: s.count,
+      broken: s.broken,
+      played: s.played,
+      win: s.win,
+      lose: s.lose,
+      rate,
+      rateText: s.played ? `${rate}%` : '—',
+      gameShare: gTot ? `${Math.round((s.gamesW / gTot) * 100)}%` : '—',
+      diff: s.gamesW - s.gamesL,
+      feelText: avgFeel ? `${avgFeel}★` : '',
+      lifeText: avgHrs ? `均打 ${avgHrs}h` : (avgDays !== null ? `均换 ${avgDays} 天` : ''),
+      racketText: mainRacket,
+      best: false,
+    };
+  }).sort((a, b) => b.played - a.played || b.rate - a.rate || b.count - a.count);
+
+  // 至少有 2 套配方打过实战时，为满 MIN_RECIPE 场且胜率最高的配方标「实战顺手」
+  const playedRecipes = recipeRows.filter((x) => x.played > 0);
+  if (playedRecipes.length >= 2) {
+    const cands = recipeRows.filter((x) => x.played >= MIN_RECIPE)
+      .slice()
+      .sort((a, b) => b.rate - a.rate || b.win - a.win || b.diff - a.diff);
+    if (cands.length) cands[0].best = true;
+  }
+
+  // 磅数区间对比（至少 2 个区间有实战记录才展示）
+  const tensionBands = ['low', 'mid', 'high'].map((k) => {
+    const b = bandPerf[k];
+    const gTot = b.gamesW + b.gamesL;
+    const rate = pct(b.win, b.played);
+    return {
+      k: b.k, label: b.label, sub: b.sub,
+      played: b.played, win: b.win, lose: b.lose,
+      rate, rateText: b.played ? `${rate}%` : '—',
+      gameShare: gTot ? `${Math.round((b.gamesW / gTot) * 100)}%` : '—',
+      best: false,
+    };
+  });
+  const activeBands = tensionBands.filter((b) => b.played > 0);
+  const hasTensionCompare = activeBands.length >= 2;
+  if (hasTensionCompare) {
+    const topBand = activeBands.filter((b) => b.played >= MIN_RECIPE).slice().sort((a, b) => b.rate - a.rate || b.win - a.win)[0];
+    if (topBand) topBand.best = true;
+  }
+
+  // 单条穿线记录在位实战摘要映射（给球拍详情时间线复用）
+  const logStats = Object.create(null);
+  Object.keys(logPerf).forEach((id) => {
+    const x = logPerf[id];
+    const rate = pct(x.win, x.played);
+    const diff = x.gamesW - x.gamesL;
+    const gTot = x.gamesW + x.gamesL;
+    logStats[id] = {
+      played: x.played,
+      win: x.win,
+      lose: x.lose,
+      rate,
+      rateText: `${rate}%`,
+      gameShare: gTot ? `${Math.round((x.gamesW / gTot) * 100)}%` : '',
+      diff,
+      good: x.played >= 2 && rate >= 60,
+      text: `实战 ${x.played} 场 · ${x.win} 胜 ${x.lose} 负（${rate}%）`,
+    };
+  });
+
   return {
     totalMyMatches: myMatches.length,
     linkedMatches,
@@ -300,7 +464,25 @@ function crossAnalyze(rackets, logs, matches, uid, todayStr) {
     worn: wornView,
     decayNote,
     stringRows,
+    recipeRows,
+    showStringSummary: stringRows.length > 0 && stringRows.length < recipeRows.length,
+    tensionBands,
+    hasTensionCompare,
+    logStats,
   };
+}
+
+// 供单支球拍详情页使用：返回该支球拍每条穿线记录在位期间的实战战绩，以及最新一盘线的实战摘要
+function stringLogStats(rackets, logs, matches, uid, racketId, todayStr) {
+  if (!racketId || !uid || !(matches && matches.length)) return { byId: {}, current: null };
+  const res = crossAnalyze(rackets, logs, matches, uid, todayStr);
+  const byId = res.logStats || {};
+  const strs = (logs || [])
+    .filter((l) => l && l.racketId === racketId && l.kind === 'string')
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0));
+  const latest = strs[0];
+  const current = latest && latest.id && byId[latest.id] ? byId[latest.id] : null;
+  return { byId, current };
 }
 
 /* =========================================================================
@@ -407,6 +589,7 @@ function recommendTension(input) {
 module.exports = {
   FRESH_HOURS,
   MIN_N,
+  MIN_RECIPE,
   RACKET_SPECS,
   COMPARE_PRESETS,
   HEAD_OPTS,
@@ -417,6 +600,7 @@ module.exports = {
   ARM_OPTS,
   specOfRacket,
   crossAnalyze,
+  stringLogStats,
   compareRackets,
   recommendTension,
 };

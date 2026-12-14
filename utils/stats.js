@@ -121,4 +121,58 @@ function rankText(s, fmt) {
   return fmt(s.boardRank);
 }
 
-module.exports = { rankOrder, playerStats, display, rankText, genderFinder, boards, tally, GENDER, NONE, HIDDEN };
+// 黄金搭档榜（双打组合排行）：只数正式正常完赛的双打比赛（含双打活动、四人轮换、遭遇赛双打）。
+//   同一对组合无论报名/录分先后顺序，按两位球员的统计身份归一化合并；默认搭档满 PAIR_MIN 场入榜。
+//   公开展示过滤由页面按双人 shown 口径处理，这里返回全部达标组合的原始统计
+const PAIR_MIN = 3;
+function pairRank(matches, minPlayed) {
+  const { isNormal } = require('./rules');
+  const { tsOf } = require('./event');
+  const min = Number.isFinite(minPlayed) && minPlayed > 0 ? minPlayed : PAIR_MIN;
+  const map = {};
+  const gamesOf = (sets, side) => {
+    const opp = side === 'a' ? 'b' : 'a';
+    let gf = 0, ga = 0;
+    (sets || []).forEach((s) => {
+      const x = Number(s[side]), y = Number(s[opp]);
+      if (Number.isFinite(x) && Number.isFinite(y)) { gf += x; ga += y; }
+    });
+    return gf - ga;
+  };
+  (matches || []).filter(isNormal).forEach((m) => {
+    const dStr = String(m.date || '');
+    const ts = tsOf(m);
+    ['a', 'b'].forEach((side) => {
+      const names = m[side] || [];
+      if (names.length !== 2 || !names[0] || !names[1]) return;
+      const ks = m[side + 'Keys'] || m[side + 'Ids'] || [];
+      const u0 = ks[0] || ('n:' + names[0]), u1 = ks[1] || ('n:' + names[1]);
+      if (!u0 || !u1 || u0 === u1) return;
+      const pA = { key: u0, uid: String(u0).indexOf('n:') === 0 ? '' : u0, name: names[0] };
+      const pB = { key: u1, uid: String(u1).indexOf('n:') === 0 ? '' : u1, name: names[1] };
+      const [first, second] = String(pA.key) <= String(pB.key) ? [pA, pB] : [pB, pA];
+      const pk = first.key + '|' + second.key;
+      let r = map[pk];
+      if (!r) {
+        r = map[pk] = { key: pk, p1: first, p2: second, _d: dStr, _ts: ts, played: 0, win: 0, lose: 0, diff: 0 };
+      } else if (dStr > r._d || (dStr === r._d && ts >= r._ts)) {
+        // 无论输入正序还是倒序，始终保留较新一场比赛里的最新名字
+        r.p1 = first; r.p2 = second; r._d = dStr; r._ts = ts;
+      }
+      r.played++;
+      if (m.winner === side) r.win++; else r.lose++;
+      r.diff += gamesOf(m.sets, side);
+    });
+  });
+  return Object.keys(map)
+    .map((k) => {
+      const r = map[k];
+      delete r._d; delete r._ts;
+      r.rate = r.played ? Math.round((r.win / r.played) * 100) : 0;
+      r.label = `${r.p1.name} / ${r.p2.name}`;
+      return r;
+    })
+    .filter((r) => r.played >= min);
+}
+
+module.exports = { rankOrder, playerStats, display, rankText, genderFinder, boards, tally, pairRank, PAIR_MIN, GENDER, NONE, HIDDEN };

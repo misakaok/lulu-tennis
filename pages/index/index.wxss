@@ -100,14 +100,17 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .date::before { content: ''; width: 6rpx; height: 22rpx; border-radius: 3rpx; background: #A3A3CB; margin-right: 12rpx; } /* 日期前的小淡紫竖标 */
 
 /* 每场一张小记分牌 */
-.mc { margin-bottom: 18rpx; padding: 18rpx 26rpx 22rpx; border-radius: 28rpx; background: #fff; border: 1rpx solid rgba(132, 132, 182, 0.16); box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06); position: relative; overflow: hidden; }
+.mc { margin-bottom: 18rpx; padding: 24rpx 26rpx 22rpx; border-radius: 28rpx; background: #fff; border: 1rpx solid rgba(132, 132, 182, 0.16); box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06); position: relative; overflow: hidden; }
 /* 胜方不再画侧边竖条和微光（2026-12-01 用户要求去掉：右边胜时竖条像滚动条），靠名字加粗、比分深色和名字旁的黄绿小圆点认出来 */
-/* 记分牌顶条：和下面的对阵分栏；单打 / 双打是极淡冷紫小胶囊 */
-.mc-meta { display: flex; align-items: center; font-size: 24rpx; color: #70708C; padding-bottom: 14rpx; border-bottom: 1rpx solid rgba(132, 132, 182, 0.11); }
-.mc-type { flex: none; margin-right: 12rpx; padding: 2rpx 12rpx; border-radius: 12rpx; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 600; }
-.mc-ev { flex: 1; min-width: 0; color: #6E6EA3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mc-tag { flex: none; margin-left: 8rpx; padding: 0 12rpx; font-size: 22rpx; }
-.mc-body { position: relative; display: flex; align-items: flex-start; margin-top: 16rpx; }
+/* 卡片标题行（2026-12-14 方案 A · 轻标签）：不铺顶带，直接写在白卡里；活动名淡字在前（太长省略），轮次跟在 · 后面用紫色加粗字（不加框，
+   一行只留右边一个胶囊）；右边不放亮点标签（连胜、抢七等，2026-12-14 取消），只在有未读提醒时放 .ui-tag 小胶囊（新 深紫 / 比分有改动 琥珀） */
+.mc-meta { display: flex; align-items: center; }
+.mc-ev { flex: 1; min-width: 0; display: flex; align-items: center; }
+.mc-ev-t { display: block; min-width: 0; font-size: 24rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mc-ev-s { flex: none; font-size: 24rpx; font-weight: 600; color: #6E6EA3; white-space: nowrap; }
+.mc-ev-dot { margin: 0 10rpx; font-weight: 400; color: #A5A5BA; } /* 活动名后面和轮次里面的分隔点一样淡 */
+.mc-hl { flex: none; margin-left: 16rpx; font-weight: 600; white-space: nowrap; }
+.mc-body { position: relative; display: flex; align-items: flex-start; margin-top: 20rpx; }
 /* 每一方：头像在上、名字在下（居中），名字能用满这一侧的宽度；单打最多两行，双打每人一行 */
 .sd { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; color: #70708C; }
 .sd-avs { flex: none; display: flex; }
@@ -130,7 +133,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 /* 等级涨跌：涨淡紫、跌淡砖红（和等级走势同一套，不用红绿；2026-12-03） */
 .dl.up { color: #6E6EA3; background: #EFEFF6; }
 .dl.down { color: #b34d4d; background: rgba(179, 77, 77, 0.1); }
-.sc { flex: none; min-width: 120rpx; padding: 0 8rpx; margin-top: 8rpx; text-align: center; }
+.sc { flex: none; align-self: center; min-width: 120rpx; padding: 0 8rpx 6rpx; text-align: center; }
 .sc-big { font-size: 60rpx; font-weight: 800; line-height: 1.1; color: #4F4F7D; letter-spacing: -0.03em; }
 .sc-big .dim { color: #B5B5CA; font-weight: 600; }
 .sc-c { margin: 0 8rpx; color: #C5C5DA; }

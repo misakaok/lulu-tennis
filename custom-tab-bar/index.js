@@ -10,11 +10,26 @@ const LIST = [
   { path: 'pages/me/me', text: '我的', icon: '/images/tab/me.png', on: '/images/tab/me-on.png' },
 ];
 const sameDots = (a, b) => LIST.every((x, i) => !!a[i] === !!b[i]);
+function routeIndex(page) {
+  const route = page && page.route ? String(page.route).replace(/^\//, '') : '';
+  return route ? LIST.findIndex((x) => x.path === route) : -1;
+}
 function currentIndex() {
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   const page = pages.length ? pages[pages.length - 1] : null;
-  const route = page && page.route ? String(page.route).replace(/^\//, '') : '';
-  return route ? LIST.findIndex((x) => x.path === route) : -1;
+  return routeIndex(page);
+}
+// 反查本标签栏组件实例归属的页面下标：避免切换过渡期 getCurrentPages() 仍指向上一页导致选中项闪跳
+function ownerIndex(bar) {
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+  for (let k = pages.length - 1; k >= 0; k--) {
+    const p = pages[k];
+    if (p && typeof p.getTabBar === 'function' && p.getTabBar() === bar) {
+      const i = routeIndex(p);
+      if (i >= 0) return i;
+    }
+  }
+  return -1;
 }
 
 Component({
@@ -30,13 +45,30 @@ Component({
   pageLifetimes: { show() { this.sync(); } },
   methods: {
     sync(idx) {
-      const i = typeof idx === 'number' && idx >= 0 && idx < LIST.length ? idx : currentIndex();
-      if (i >= 0 && i !== this.data.selected) this.setData({ selected: i });
-      this.apply(TB.state());
+      let i = -1;
+      if (typeof idx === 'number' && idx >= 0 && idx < LIST.length) {
+        this._owner = idx;
+        TB.clearExpected();
+        i = idx;
+      } else if (typeof this._owner === 'number' && this._owner >= 0) {
+        // 本实例归属已锁定：不再读取可能滞后的 getCurrentPages()，彻底避免切回旧 tab 时先闪成上一页再跳回
+        i = this._owner;
+      } else {
+        const owned = ownerIndex(this);
+        if (owned >= 0) {
+          this._owner = owned;
+          i = owned;
+        } else {
+          const exp = TB.peekExpected();
+          i = exp >= 0 ? exp : currentIndex();
+        }
+      }
+      this.apply(TB.state(), i);
     },
-    apply(st) {
+    apply(st, nextSel) {
       const hidden = !!(st.hidden || TL.isTimeline());
       const up = {};
+      if (typeof nextSel === 'number' && nextSel >= 0 && nextSel !== this.data.selected) up.selected = nextSel;
       if (!sameDots(st.dots, this.data.dots)) up.dots = Object.assign({}, st.dots);
       if (hidden !== this.data.hidden) up.hidden = hidden;
       if (Object.keys(up).length) this.setData(up);
@@ -48,10 +80,12 @@ Component({
       // 按当前真实页面路由判断是否已在目标 tab，不拿可能滞后的 selected 拦截点击
       const cur = currentIndex();
       if (cur === i) {
+        this._owner = i;
         if (i !== this.data.selected) this.setData({ selected: i });
         return;
       }
-      wx.switchTab({ url: '/' + LIST[i].path });
+      TB.expect(i);
+      wx.switchTab({ url: '/' + LIST[i].path, fail() { TB.clearExpected(); } });
     },
   },
 });

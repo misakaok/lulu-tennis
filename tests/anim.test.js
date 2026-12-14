@@ -48,7 +48,7 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   assert.ok(!/ani-|animation-delay/.test(rkx) && /animation: rk-idle-ball/.test(read('pages/racket/racket.wxss')), '球拍卡片不做入场动画，小狗照旧颠球');
   assert.ok(/class="tr \{\{item\.key === myKey \? 'me' : ''\}\}" data-key/.test(rkw), '排行榜表格行不要入场动画');
   // 点球员进主页不加按下反馈（2026-12-13 用户说点头像闪一下白：行按下变淡到一半，跳转时还没恢复）：播报台（冠军 / 亚季军）、榜单行、蛋榜名字
-  assert.ok(!/class="(?:tr|c-hero|c-run|eg-p)[^"]*"[^>]*hover-class/.test(rkw) && (rkw.match(/bindtap="tapPlayer"/g) || []).length === 4, '排行页点球员不加按下反馈');
+  assert.ok(!/class="(?:tr|c-hero|c-lead|c-run|eg-p)[^"]*"[^>]*hover-class/.test(rkw) && (rkw.match(/bindtap="tapPlayer"/g) || []).length === 4, '排行页点球员不加按下反馈');
   assert.ok(/class="su-row" data-uid="\{\{p\.uid\}\}" bindtap="openPlayer"/.test(read('pages/draw-view/draw-view.wxml')), '活动详情报名名单点球员也不加按下反馈');
   assert.ok(/class="rate-fill" style/.test(rkw), '胜率条不要生长动画');
   assert.ok(!/\.rate-fill \{[^}]*transition/.test(fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8')), '胜率条不要宽度过渡');
@@ -190,16 +190,28 @@ test('排行榜前三紧凑型体育播报台（2026-12-14 方案 C）：淡紫�
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const xml = read('pages/rank/rank.wxml'), css = read('pages/rank/rank.wxss');
   const stage = xml.slice(xml.indexOf('<view wx:if="{{lead}}" class="stage bg-host">'), xml.indexOf('<!-- 完整榜单'));
-  assert.ok(stage.length > 0 && /<image class="bg-img" src="\/images\/bg-card\.jpg" mode="aspectFill" \/>/.test(stage) && /<view class="stage-court"><\/view>/.test(stage));
-  // 透视网球场：样式里的 base64 淡白矢量线，只有线条（边线、中线 + 球网虚线），没有图片 / 文字
+  assert.ok(stage.length > 0 && /<image class="bg-img" src="\/images\/bg-card\.jpg" mode="aspectFill" \/>/.test(stage) && /<view class="stage-court \{\{runners\.length \? '' : 'solo'\}\}"><\/view>/.test(stage));
+  // 透视网球场：样式里的 base64 淡白矢量线，只有线条（边线、中线 + 球网虚线），没有图片 / 文字；球网在冠军和第 2、3 名之间，只有冠军一人时不画
   const m = css.match(/\.stage-court \{[^}]*url\("data:image\/svg\+xml;base64,([A-Za-z0-9+\/=]+)"\)/);
   assert.ok(m, '球场线写在样式里');
   const svg = Buffer.from(m[1], 'base64').toString('utf8');
   assert.ok(/^<svg /.test(svg) && !/<image|<text|href=/.test(svg), '只有矢量线条');
   assert.strictEqual((svg.match(/<line /g) || []).length, 6, '4 条边线 + 中线 + 球网虚线');
   assert.ok(/stroke-dasharray="6 6"/.test(svg), '球网是虚线');
+  assert.ok(/<line x1="44" y1="190" x2="658" y2="190" stroke-dasharray="6 6"/.test(svg) && /<line x1="351" y1="0" x2="351" y2="190"\/>/.test(svg), '球网在冠军和第 2、3 名之间（y=190），两头接上外侧边线，中线画到球网');
+  const solo = css.match(/\.stage-court\.solo \{[^}]*url\("data:image\/svg\+xml;base64,([A-Za-z0-9+\/=]+)"\)/);
+  assert.ok(solo, '只有冠军一人时换一张没有球网的线稿');
+  const soloSvg = Buffer.from(solo[1], 'base64').toString('utf8');
+  assert.ok((soloSvg.match(/<line /g) || []).length === 4 && !/stroke-dasharray/.test(soloSvg), '只有冠军一人：只画 4 条边线，不画球网和中线');
+  assert.ok(/\.c-rno\.r3 \{ background: #fff; color: #4F4F7D; \}/.test(css) && /\.pr-rno\.r3 \{ background: #fff; color: #4F4F7D; \}/.test(css), '第 2、3 名名次圆同一个样式（白底深紫字）');
+  const table = xml.slice(xml.indexOf('<!-- 完整榜单'));
+  assert.ok(/<view class="c-n"><text class="lv num">\{\{item\.colText\}\}<\/text><\/view>/.test(table) && !/定级中/.test(xml) && !/\.(?:prov|nm-sub|c-rprov) \{/.test(css), '排行页不标「定级中」，水平一列只放数字、上下对齐');
   assert.ok(/\.page::before \{[^}]*#A3A3CB 0%/.test(css), '页顶淡紫柔幕衔接导航栏');
   assert.ok(/class="c-hero \{\{runners\.length \? '' : 'solo'\}\}"/.test(stage) && /wx:if="\{\{runners\.length\}\}" class="c-runners"/.test(stage), '冠军顶部大横幅 + 亚季军并排双格');
+  // 第一名点击热区收在左侧头像 + 信息块（.c-lead），右侧空白、分数（.c-score）与下方空隙不误跳第一名主页
+  assert.ok(/<view class="c-hero \{\{runners\.length \? '' : 'solo'\}\}">\s*<view class="c-lead" data-key="\{\{lead\.key\}\}" bindtap="tapPlayer">/.test(stage), '第一名仅左侧头像信息块触发跳转，不绑在整行 .c-hero 上');
+  assert.ok(/\.c-hero \{[^}]*margin-bottom:\s*26rpx/.test(css) && !/\.c-hero \{[^}]*padding-bottom/.test(css), '上下排间距用 margin-bottom，空隙不吃点击');
+  assert.ok(/\.c-lead \{[^}]*flex:\s*0 1 auto/.test(css) && /\.c-who \{[^}]*flex:\s*0 1 auto/.test(css), '左侧信息块按内容宽度收缩，不拉满右侧空白区');
   assert.ok(/class="c-hname"/.test(stage) && !/\.c-name \{[^}]*color:\s*#fff/i.test(css), '冠军名字用 .c-hname，不与列表 .c-name 冲突导致白字隐身');
   assert.strictEqual((stage.match(/<image /g) || []).length, 1, '播报台里只有一张背景纹理图，不加多余图片');
   assert.ok(!/ani-ring|ani-sheen/.test(css) && !/ani-ring/.test(read('app.wxss')), '不做水纹光环与高光扫过');

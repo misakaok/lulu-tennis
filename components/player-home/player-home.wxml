@@ -100,10 +100,21 @@
 
 <block wx:if="{{view.profile}}">
 
-  <!-- 我和 TA 的交手记录（只在别人的主页显示） -->
+  <!-- 我和 TA 的交手与搭档速览（只在别人的主页显示） -->
   <view wx:if="{{loaded && !isSelf && h2h}}" class="card">
-    <view class="card-title row-t"><text>我和 TA 的交手</text><text wx:if="{{h2h.played}}" class="h2h-sum">{{h2h.played}} 场 · 我 {{h2h.win}} 胜 {{h2h.lose}} 负</text></view>
-    <view wx:if="{{!h2h.total}}" class="muted">还没有交手过</view>
+    <view class="card-title row-t">
+      <text>我和 TA</text>
+      <text wx:if="{{h2h.played}}" class="h2h-sum">交手 {{h2h.played}} 场 · 我 {{h2h.win}} 胜 {{h2h.lose}} 负</text>
+      <text wx:elif="{{h2h.partner && h2h.partner.played}}" class="h2h-sum">搭档 {{h2h.partner.played}} 场 · {{h2h.partner.win}} 胜 {{h2h.partner.lose}} 负</text>
+    </view>
+    <view wx:if="{{h2h.chips && h2h.chips.length}}" class="h2h-chips">
+      <view wx:for="{{h2h.chips}}" wx:key="k" class="h2h-chip {{item.tone}}">
+        <view class="h2h-cl">{{item.label}}</view>
+        <view class="h2h-cv">{{item.text}}</view>
+        <view class="h2h-cs">{{item.sub}}</view>
+      </view>
+    </view>
+    <view wx:if="{{!h2h.total}}" class="muted">{{h2h.partner && h2h.partner.played ? '还没有隔网交手过' : '还没有交手过'}}</view>
     <view wx:for="{{h2h.rows}}" wx:key="id" class="mr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
       <view class="mr-top"><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.md}}</text><text class="mr-ev {{item.isEvent ? 'ev' : ''}}">{{item.event}}</text></view>
       <view class="mr-main">

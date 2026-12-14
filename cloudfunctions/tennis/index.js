@@ -1450,22 +1450,54 @@ async function updateDrawInfo({ drawId, info }, uid) {
   return { placeDropped: !!pl.placeDropped };
 }
 
-// 单场安排：这一场具体哪天、几点、哪片场地（draws.slots，按场次位置存）。只有发起人能排；
+// 单场 / 批量安排：这一场（或一键排场的一批场次）具体哪天、几点、哪片场地（draws.slots，按场次位置存）。只有发起人能排；
 // 对阵还没确定的场次也可以先排。三项都清空 = 取消这一场的安排（沿用活动的日期、时间和场地）
-async function setFixtureSlot({ drawId, key, slot }, uid) {
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const cleanSlot = (slot) => {
+  const s = plainObj(slot) ? slot : {};
+  const c = { date: isDate(s.date) ? s.date : '', time: typeof s.time === 'string' && TIME_RE.test(s.time) ? s.time : '', court: E.courtOf(s.court) };
+  return (c.date || c.time || c.court) ? c : null;
+};
+async function setFixtureSlot({ drawId, key, slot, slots, drawVersion }, uid) {
   const d = await ownDraw(drawId, uid);
   if (d.status === 'signup') deny('对阵表生成后才能安排比赛');
   if (d.endedAt) deny('这个活动已提前结束，不能再安排时间场地');
+  if (drawVersion !== undefined && Number(d.drawVersion || 0) !== Number(drawVersion)) {
+    deny('对阵表刚被调整过，请刷新后重新排场');
+  }
+  const ms = await officialEventMatches(drawId);
+  if (slots !== undefined) {
+    if (!plainObj(slots)) deny('安排数据无效');
+    const keys = Object.keys(slots);
+    if (!keys.length) deny('没有可安排的比赛');
+    if (keys.length > 128) deny('单次最多安排 128 场比赛');
+    const valid = new Set(E.scheduleOf(d, ms).map((x) => x.key));
+    const dot = {}, saved = {};
+    for (const k of keys) {
+      if (!/^[\w-]{1,40}$/.test(k) || !valid.has(k)) deny('找不到这场比赛，对阵表可能已经重新生成');
+      const c = cleanSlot(slots[k]);
+      saved[k] = c;
+      dot['slots.' + k] = c ? _.set(c) : _.remove();
+    }
+    let data;
+    if (d.slots === undefined || plainObj(d.slots)) {
+      data = dot;
+    } else {
+      const next = {};
+      Object.keys(saved).forEach((k) => { if (saved[k]) next[k] = saved[k]; });
+      data = { slots: _.set(next) };
+    }
+    await db.collection('draws').doc(drawId).update({ data });
+    return { slots: saved, count: keys.length };
+  }
   if (typeof key !== 'string' || !key) deny('缺少比赛');
-  if (!E.findFixture(d, await officialEventMatches(drawId), key)) deny('找不到这场比赛，对阵表可能已经重新生成');
+  if (!E.findFixture(d, ms, key)) deny('找不到这场比赛，对阵表可能已经重新生成');
   if (!/^[\w-]{1,40}$/.test(key)) deny('找不到这场比赛，对阵表可能已经重新生成'); // 只用作 slots 下的字段名
-  const s = plainObj(slot) ? slot : {};
-  const clean = { date: isDate(s.date) ? s.date : '', time: typeof s.time === 'string' && /^\d{2}:\d{2}$/.test(s.time) ? s.time : '', court: E.courtOf(s.court) };
-  const has = !!(clean.date || clean.time || clean.court);
+  const clean = cleanSlot(slot);
   // 只改这一场（slots.<key>），不覆盖整个 slots：两人同时排不同场次不会互相冲掉（旧活动缺少 slots 字段也一样走点路径，仅当 slots 为非对象异常值时整体重写）
-  const data = d.slots === undefined || plainObj(d.slots) ? { ['slots.' + key]: has ? _.set(clean) : _.remove() } : { slots: _.set(has ? { [key]: clean } : {}) };
+  const data = d.slots === undefined || plainObj(d.slots) ? { ['slots.' + key]: clean ? _.set(clean) : _.remove() } : { slots: _.set(clean ? { [key]: clean } : {}) };
   await db.collection('draws').doc(drawId).update({ data });
-  return { slot: has ? clean : null };
+  return { slot: clean };
 }
 
 // 删除活动：软删除（签表从所有列表消失；已录比分的记录不删，但 dataset 不再下发，不计入战绩，撤回删除后照常计入）。

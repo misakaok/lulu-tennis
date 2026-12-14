@@ -34,7 +34,6 @@ function geom(z, w) {
   const hole = `M${r2(50 - cx)} ${r2(cy)}Q50 ${r2(ty)} ${r2(50 + cx)} ${r2(cy)}Q${r2(50 + sx)} ${r2(sy)} 51 ${r2(ay)}L49 ${r2(ay)}Q${r2(50 - sx)} ${r2(sy)} ${r2(50 - cx)} ${r2(cy)}Z`;
   return {
     outer, inner, hole, bed: { yT, yB, hw },
-    bumper: `M${P(32.2, 12.9)}C${P(36.6, 7.4)} ${P(43, 4.1)} ${P(50, 4.1)}C${P(57, 4.1)} ${P(63.4, 7.4)} ${P(67.8, 12.9)}`, // 拍头顶上的护框条
   };
 }
 
@@ -122,7 +121,6 @@ function svgOf(c) {
     // 拍线区和拍线（先横线后竖线）
     `<path d="${g.inner}" fill="#F7F7FB"/>` +
     stringPath(st.c, c.sc || c.sm) + stringPath(st.m, c.sm) +
-    `<path d="${g.bumper}" fill="none" stroke="#14141E" stroke-opacity="0.32" stroke-width="1.3" stroke-linecap="round"/>` +
     '</g></svg>';
 }
 

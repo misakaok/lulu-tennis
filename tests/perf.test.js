@@ -318,13 +318,13 @@ test('战绩页、比赛详情、排行榜共用同一次水平分计算，战�
   const ih = host(idx);
   assert.strictEqual(ih.setSource(all, players, 'alice', matches), true);
   assert.strictEqual(ih.src.deltas, ratings.deltas, '和排行榜同一次水平分');
-  assert.strictEqual(ih.src.tags, tags, '亮点标签同一次');
+  assert.strictEqual(ih.src.tags, undefined, '战绩卡不放亮点标签（2026-12-14），不再算');
   assert.strictEqual(ih.src.shown, all, '列表照样含待确认的');
   assert.strictEqual(ih.setSource(all, players, 'alice', matches), false, '引用都没变：不重算');
   // 本机缓存先画（还没有共享的正式战绩）：自己筛
   const ih2 = host(idx);
   ih2.setSource(all, players, 'alice');
-  assert.deepStrictEqual(ih2.src.tags, tags);
+  assert.strictEqual(ih2.src.tags, undefined);
   assert.ok(/db\.matchesShared \? db\.matchesShared\(\) : null/.test(read('pages/index/index.js')), 'load 里取共享的正式战绩');
   // 比赛详情：同样的共享数组照常读完；头卡不放亮点标签（2026-12-07），不再算
   const id = Object.keys(tags)[0];

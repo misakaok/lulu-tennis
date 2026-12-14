@@ -3,6 +3,10 @@
 //   原生的 showTabBarRedDot / hideTabBar 对自绘标签栏不起作用，一律经这里，每个 tab 页自己那份标签栏订阅同一份状态
 let st = { dots: {}, hidden: false };
 const subs = [];
+// 点击切 tab 时记下即将进入的目标下标（短暂有效）：新 tab 首次 attached 时若 getCurrentPages() 还滞留在上一页，
+// 直接用目标下标初始化，避免先亮上一页再跳到本页的闪烁
+let expected = -1, expectedAt = 0;
+const EXPECT_TTL_MS = 1500;
 
 function emit(ev) { subs.slice().forEach((f) => { try { f(st, ev); } catch (e) {} }); }
 
@@ -24,6 +28,17 @@ function watch(fn) {
   return () => { const i = subs.indexOf(fn); if (i >= 0) subs.splice(i, 1); };
 }
 
+function expect(index) {
+  expected = typeof index === 'number' && index >= 0 ? index : -1;
+  expectedAt = expected >= 0 ? Date.now() : 0;
+}
+function peekExpected() {
+  if (expected < 0) return -1;
+  if (Date.now() - expectedAt > EXPECT_TTL_MS) { expected = -1; expectedAt = 0; return -1; }
+  return expected;
+}
+function clearExpected() { expected = -1; expectedAt = 0; }
+
 // 页面 onShow 时显式同步本页自定义标签栏的选中项与状态（微信不保证触发 custom-tab-bar 的 pageLifetimes.show，
 // 新 tab 首次 attached 时 getCurrentPages() 也可能还是上一页）
 function sync(page, idx) {
@@ -32,4 +47,4 @@ function sync(page, idx) {
   if (bar && typeof bar.sync === 'function') bar.sync(idx);
 }
 
-module.exports = { dot, hide, state, watch, sync };
+module.exports = { dot, hide, state, watch, sync, expect, peekExpected, clearExpected };

@@ -15,7 +15,7 @@
         <view class="hero-grid">
           <view class="hg"><view class="hg-n num">{{cross.racketRows.length}}</view><view class="hg-l">名下球拍</view></view>
           <view class="hg hg-bl"><view class="hg-n num hi">{{cross.linkedMatches}}</view><view class="hg-l">已关联战绩</view></view>
-          <view class="hg hg-bl"><view class="hg-n num">{{cross.stringRows.length}}</view><view class="hg-l">记录球线</view></view>
+          <view class="hg hg-bl"><view class="hg-n num">{{cross.recipeRows.length}}</view><view class="hg-l">穿线配方</view></view>
         </view>
         <view wx:if="{{cross.decayNote}}" class="hero-note">{{cross.decayNote}}</view>
       </view>
@@ -63,9 +63,53 @@
       </view>
     </view>
 
-    <!-- 球线寿命与实战表 -->
-    <view wx:if="{{cross.stringRows.length}}" class="card">
-      <view class="card-title row-t"><text>球线寿命与胜率</text></view>
+    <!-- 穿线配方（球线 + 磅数）× 实战胜率 -->
+    <view wx:if="{{cross.recipeRows.length}}" class="card">
+      <view class="card-title row-t">
+        <text>穿线配方 × 实战胜率</text>
+        <text class="sub-t">按球线 + 磅数汇总</text>
+      </view>
+      <view wx:for="{{cross.recipeRows}}" wx:key="key" class="rc-row">
+        <view class="rc-m">
+          <view class="rc-top">
+            <text class="rc-nm">{{item.string}}</text>
+            <text wx:if="{{item.tension}}" class="rc-ten">{{item.tension}}</text>
+            <text wx:if="{{item.best}}" class="rc-best">顺手</text>
+          </view>
+          <view class="rc-stat">
+            <text wx:if="{{item.played}}">{{item.win}}胜 {{item.lose}}负 · 得局 {{item.gameShare}}</text>
+            <text wx:else>暂未关联正式比赛</text>
+            <text wx:if="{{item.feelText}}" class="rc-feel"> · {{item.feelText}}</text>
+          </view>
+          <view class="rc-sub">穿线 {{item.count}} 次{{item.lifeText ? ' · ' + item.lifeText : ''}}{{item.broken ? ' · 断线 ' + item.broken + ' 次' : ''}}{{item.racketText ? ' · ' + item.racketText : ''}}</view>
+        </view>
+        <view class="rc-r">
+          <text class="rc-rate num {{item.best ? 'best' : item.played ? '' : 'none'}}">{{item.rateText}}</text>
+          <view wx:if="{{item.played}}" class="rc-bar"><view class="rc-fill {{item.best ? 'best' : ''}}" style="width:{{item.rate}}%"></view></view>
+          <text class="rc-pl">{{item.played}} 场</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 磅数区间实战对比（至少 2 个磅数档位有实战才展示） -->
+    <view wx:if="{{cross.hasTensionCompare}}" class="card">
+      <view class="card-title row-t">
+        <text>磅数区间实战表现</text>
+        <text class="sub-t">按穿线均值分档</text>
+      </view>
+      <view class="tb-grid">
+        <view wx:for="{{cross.tensionBands}}" wx:key="k" class="tb-box {{item.best ? 'best' : ''}} {{!item.played ? 'empty' : ''}}">
+          <view class="tb-lbl">{{item.label}}</view>
+          <view class="tb-rate num">{{item.rateText}}</view>
+          <view class="tb-sub">{{item.played ? item.win + ' 胜 ' + item.lose + ' 负' : '暂无记录'}}</view>
+          <view class="tb-sub2">{{item.played ? '得局 ' + item.gameShare : '—'}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 同款球线穿过多种磅数时，补充按球线型号的汇总寿命与胜率 -->
+    <view wx:if="{{cross.showStringSummary}}" class="card">
+      <view class="card-title row-t"><text>按球线型号汇总</text><text class="sub-t">合并不同磅数</text></view>
       <view wx:for="{{cross.stringRows}}" wx:key="name" class="st-row">
         <view class="st-m">
           <view class="st-nm">{{item.name}}</view>

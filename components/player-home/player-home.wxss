@@ -172,8 +172,17 @@
 .cr-sh-sec { margin-top: 16rpx; }
 .cr-sh-list { margin-bottom: 0; }
 
-/* 交手记录 */
+/* 交手与搭档速览 */
 .h2h-sum { font-size: 24rpx; color: #6E6EA3; font-weight: 600; }
+.h2h-chips { display: flex; gap: 12rpx; margin-bottom: 16rpx; }
+.h2h-chip { flex: 1; min-width: 0; padding: 14rpx 16rpx; border-radius: 20rpx; background: #F6F6FB; box-sizing: border-box; }
+.h2h-chip.lime { background: #F4F9E3; }
+.h2h-cl { font-size: 22rpx; color: #70708C; }
+.h2h-chip.lime .h2h-cl { color: #587400; }
+.h2h-cv { margin-top: 4rpx; font-size: 26rpx; font-weight: 700; color: #2E2E4A; white-space: nowrap; }
+.h2h-chip.lime .h2h-cv { color: #3F5B00; }
+.h2h-cs { margin-top: 2rpx; font-size: 22rpx; color: #70708C; }
+.h2h-chip.lime .h2h-cs { color: #587400; }
 .h2h-more { margin-top: 12rpx; font-size: 22rpx; color: #70708C; text-align: center; }
 
 .mr-tag { flex: none; margin-left: 10rpx; padding: 0 12rpx; font-size: 22rpx; white-space: nowrap; } /* 标签不缩，名字太长先省略名字 */

@@ -47,7 +47,7 @@ test('装备实验室：球拍/球线 × 战绩交叉分析（按拍对比、0~8
     { id: 'p1', racketId: 'r1', kind: 'play', date: '2026-10-02', minutes: 120 },
     { id: 'p2', racketId: 'r1', kind: 'play', date: '2026-10-05', minutes: 120 },
     { id: 'p3', racketId: 'r1', kind: 'play', date: '2026-10-10', minutes: 360 },
-    { id: 's2', racketId: 'r1', kind: 'string', date: '2026-10-20', main: { brand: 'luxilon', model: 'ALU Power' }, mains: 50, crosses: 48, tags: ['断线重穿'] },
+    { id: 's2', racketId: 'r1', kind: 'string', date: '2026-10-20', main: { brand: 'luxilon', model: 'ALU Power' }, mains: 50, crosses: 48, tags: ['断线了'] },
     // r2 在 10-12 穿 RPM Blast 并打 90 分钟
     { id: 's3', racketId: 'r2', kind: 'string', date: '2026-10-12', main: { brand: 'babolat', model: 'RPM Blast' }, mains: 52, crosses: 52 },
     { id: 'p4', racketId: 'r2', kind: 'play', date: '2026-10-12', minutes: 90 },

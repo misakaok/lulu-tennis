@@ -64,7 +64,12 @@ test('各组人数不够补：按实际分组算能补几个，标题和创建�
   const d7 = base({ fillByes: true, groups: uneven });
   assert.strictEqual(E.koFill(d7), 1);
   assert.strictEqual(E.koEntryText(d7), '每组前 2 名和 1 个最佳第 3 名进入单淘汰');
-  assert.deepStrictEqual(firstRound(E.knockoutFor(d7, [])), ['A 组第 1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '最佳第 3 名 vs B 组第 1']);
+  assert.deepStrictEqual(firstRound(E.knockoutFor(d7, [])), ['A 组第 1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '最佳第 3 名（非 B 组） vs B 组第 1']);
+  // 2 / 3 / 2：只有 B 组有第 3 名，不能排 B1 vs B3（或把 C1 拆去打 B1），改由 A1 对 B3、B1 轮空
+  const unevenB = [two[0], { name: 'B 组', members: ['b1', 'b2', 'b3'].map((name) => ({ name })) }, two[2]];
+  const d7b = base({ fillByes: true, groups: unevenB });
+  assert.deepStrictEqual(firstRound(E.knockoutFor(d7b, [])), ['A 组第 1 vs 最佳第 3 名（非 A 组）', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '轮空 vs B 组第 1']);
+  assert.deepStrictEqual(firstRound(E.knockoutFor(d7b, groupMatches(d7b))), ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', '轮空 vs b1']);
   // 退赛的不算人数
   assert.strictEqual(E.koFill(base({ fillByes: true, withdrawals: [{ entrant: 'a4', policy: 'walkover' }, { entrant: 'b4', policy: 'walkover' }] })), 2);
   assert.strictEqual(E.koFill(base({ fillByes: true, groups: uneven, withdrawals: [{ entrant: 'a3', policy: 'walkover' }] })), 0);
@@ -73,12 +78,12 @@ test('各组人数不够补：按实际分组算能补几个，标题和创建�
   assert.deepStrictEqual([0, 6, 7, 8, 9, 12].map((n) => E.koFill(cfg, n)), [2, 0, 1, 2, 2, 2]);
 });
 
-test('没开补位：对阵和原来完全一样（A1、B1 轮空）；开了、分组循环没打完：对着 A1、B1 写「最佳第 3 名」', () => {
+test('没开补位：对阵和原来完全一样（A1、B1 轮空）；开了、分组循环没打完：对着 A1、B1 写明避开同组', () => {
   const off = E.knockoutFor(base(), []);
   assert.deepStrictEqual(firstRound(off), ['A 组第 1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '轮空 vs B 组第 1']);
   assert.deepStrictEqual(off.wild, []);
   const on = E.knockoutFor(base({ fillByes: true }), []);
-  assert.deepStrictEqual(firstRound(on), ['A 组第 1 vs 最佳第 3 名', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '最佳第 3 名 vs B 组第 1']);
+  assert.deepStrictEqual(firstRound(on), ['A 组第 1 vs 最佳第 3 名（非 A 组）', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '最佳第 3 名（非 B 组） vs B 组第 1']);
   assert.ok(on.rounds[0].matches.every((m) => !m.hasBye && !m.ready), '8 强四场都要打，等分组循环打完');
   // 场次里也多了这两场（轮空不算场次）
   const ko = E.scheduleOf(base({ fillByes: true }), []).filter((x) => /^k0-/.test(x.key));
@@ -96,15 +101,21 @@ test('分组循环打完：取成绩最好的两个第 3 名，较差的对 A1�
   // 按成绩 c3 该对 A1、b3 对 B1，但 b3 不能首轮碰 B1：换成 A1 对 b3、B1 对 c3
   assert.deepStrictEqual(firstRound(v), ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'c3 vs b1']);
 
-  // a3、b3 最好：较差的 b3 对 A1，a3 对 B1（都不同组，不用换）
-  const v2 = E.knockoutFor(d, groupMatches(d, { a3: [6, 1], b3: [6, 2], c3: [6, 4] }));
-  assert.deepStrictEqual(firstRound(v2), ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']);
-  // a3、c3 最好：较差的 a3 碰上 A1，换成 A1 对 c3、B1 对 a3
-  const v3 = E.knockoutFor(d, groupMatches(d, { a3: [6, 2], b3: [6, 4], c3: [6, 1] }));
-  assert.deepStrictEqual(firstRound(v3), ['a1 vs c3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']);
+  // 全部 6 种第 3 名高低顺序：无论哪两组进、谁成绩更好，A1 首轮绝不碰 A3、B1 首轮绝不碰 B3
+  [
+    [{ a3: [6, 1], b3: [6, 2], c3: [6, 4] }, ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']],
+    [{ a3: [6, 2], b3: [6, 1], c3: [6, 4] }, ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']],
+    [{ a3: [6, 1], b3: [6, 4], c3: [6, 2] }, ['a1 vs c3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']],
+    [{ a3: [6, 2], b3: [6, 4], c3: [6, 1] }, ['a1 vs c3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']],
+    [{ a3: [6, 4], b3: [6, 1], c3: [6, 2] }, ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'c3 vs b1']],
+    [{ a3: [6, 4], b3: [6, 2], c3: [6, 1] }, ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'c3 vs b1']],
+  ].forEach(([scores, expect]) => {
+    assert.deepStrictEqual(firstRound(E.knockoutFor(d, groupMatches(d, scores))), expect, JSON.stringify(scores));
+  });
   // 全部一样：按小组顺序，a3、b3
   const v4 = E.knockoutFor(d, groupMatches(d));
   assert.deepStrictEqual(v4.wild.slice().sort(), ['a3', 'b3']);
+  assert.deepStrictEqual(firstRound(v4), ['a1 vs b3', 'b2 vs c2', 'c1 vs a2', 'a3 vs b1']);
 });
 
 test('各组人数不一样按场均比；只取第 1 名时补的是最佳第 2 名', () => {
@@ -258,20 +269,19 @@ function loadScript(relPath, mocks, wxMock, hook) {
   vm.runInNewContext(read(relPath), ctx);
 }
 
-test('对阵表组件：标题写「每组前 2 名和 2 个最佳第 3 名」，补上的第 3 名在积分榜上标进入下一轮', () => {
+test('对阵表组件：分组循环与单淘汰标题都不加副标题提示，补上的第 3 名在积分榜上标进入下一轮', () => {
   let def;
   loadScript('components/draw-board/draw-board.js', {}, null, { Component: (x) => { def = x; } });
   const comp = Object.assign({ data: plain(def.data), setData(o) { Object.assign(this.data, o); } }, def.methods);
   const obs = def.observers['draw, matches, me, genders, picks'];
   const d = base({ fillByes: true });
   obs.call(comp, d, groupMatches(d, { a3: [6, 4], b3: [6, 1], c3: [6, 2] }), '');
-  assert.strictEqual(comp.data.entryText, '每组前 2 名和 2 个最佳第 3 名进入单淘汰');
   const q = {};
   comp.data.groups.forEach((g) => g.table.forEach((r) => { if (r.q) q[r.name] = 1; }));
   assert.deepStrictEqual(Object.keys(q).sort(), ['a1', 'a2', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3']);
   obs.call(comp, base(), groupMatches(d), '');
-  assert.strictEqual(comp.data.entryText, '每组前 2 名进入单淘汰');
-  assert.ok(read('components/draw-board/draw-board.wxml').indexOf('{{entryText}}') >= 0);
+  const wxml = read('components/draw-board/draw-board.wxml');
+  assert.ok(wxml.indexOf('entryText') < 0 && wxml.indexOf('koSub') < 0 && wxml.indexOf('stage-sub') < 0);
 });
 
 test('管理员入口：活动详情有切换按钮、创建页有「单淘汰空位」选项，都在共享函数上判断', () => {

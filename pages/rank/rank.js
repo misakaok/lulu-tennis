@@ -55,11 +55,15 @@ const MORE_MS = 600; // 上拉后先显示跳动的小点，约 0.6 秒再出下
 
 Page({
   data: {
-    // filterSeg / viewSeg 只给选中的样子用（分段的滑块、全部 / 单打 / 双打；点了先动，这一帧画完再换内容，见 utils/seg.js）
+    // filterSeg / viewSeg 只给选中的样子用（分段的滑块、全部 / 单打 / 双打 / 搭档；点了先动，这一帧画完再换内容，见 utils/seg.js）
     filter: 'all', filterSeg: 'all', sort: 'level', gender: 'all', board: false, seasonless: false, colLbl: '水平', emptyText: '',
+    isPair: false, pairSort: 'rate', pairGender: 'all', pairMin: S.PAIR_MIN,
     sorts: [{ label: '按水平', value: 'level' }, { label: '按胜场', value: 'win' }, { label: '冠军', value: 'champ' }, { label: '本月活跃', value: 'active' }, { label: '连胜', value: 'streak' }, { label: '本月进步', value: 'gain' }],
+    pairSorts: [{ label: '按胜率', value: 'rate' }, { label: '按胜场', value: 'win' }, { label: '按场次', value: 'played' }],
     genders: [{ label: '不限', value: 'all' }, { label: '男', value: '男' }, { label: '女', value: '女' }],
-    types: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }],
+    pairGenders: [{ label: '不限', value: 'all' }, { label: '男双', value: 'mm' }, { label: '女双', value: 'ff' }, { label: '混双', value: 'mf' }],
+    types: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }, { label: '搭档', value: 'pair' }],
+    eggTypes: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }],
     top: [], lead: null, runners: [], stageScope: '生涯 · 全部', ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
     view: 'level', viewSeg: 'level', cupTick: 0, // 水平排行 / LULU 农场（吃蛋 · 送蛋）/ LULU 积分；cupTick 加一让积分组件重新读取
@@ -94,7 +98,13 @@ Page({
   setView(e) {
     const v = ['egg', 'cup'].indexOf(e.currentTarget.dataset.v) >= 0 ? e.currentTarget.dataset.v : 'level';
     if (v === this.data.view) return;
-    segSwitch(this, { viewSeg: v }, () => { this.setData({ view: v }); if (v !== 'cup') this.render(); });
+    segSwitch(this, { viewSeg: v }, () => {
+      const patch = { view: v };
+      // LULU 农场按个人吃/送蛋计，不支持「搭档」：若之前在搭档榜切过来，自动切回「全部」
+      if (v === 'egg' && this.data.filter === 'pair') { patch.filter = 'all'; patch.filterSeg = 'all'; }
+      this.setData(patch);
+      if (v !== 'cup') this.render();
+    });
   },
   onReachBottom() {
     if (this.data.view !== 'level' || !this.data.more) return;
@@ -166,6 +176,8 @@ Page({
   setFilter(e) { const v = e.currentTarget.dataset.v; segSwitch(this, { filterSeg: v }, () => { this.limit = PAGE; this.stopMore(); this.setData({ filter: v }); this.render(); }); },
   setSort(e) { this.pick('sort', e); },
   setGender(e) { this.pick('gender', e); },
+  setPairSort(e) { this.pick('pairSort', e); },
+  setPairGender(e) { this.pick('pairGender', e); },
   setSeason(e) { this.pick('season', e); },
   openFlt() { this.setData({ fltOpen: true }); },
   closeFlt() { this.setData({ fltOpen: false }); },
@@ -175,6 +187,9 @@ Page({
   fltTextOf(seasonless, noSort) {
     const d = this.data, label = (list, v) => (list.find((x) => x.value === v) || {}).label || '';
     const season = seasonless || d.seasons.length < 2 ? '' : d.season === SE.ALL ? '生涯' : d.season + ' 赛季';
+    if (!noSort && d.view !== 'egg' && d.filter === 'pair') {
+      return [season, label(d.pairSorts, d.pairSort), d.pairGender === 'all' ? '' : label(d.pairGenders, d.pairGender)].filter(Boolean).join(' · ');
+    }
     return [season, noSort ? '' : label(d.sorts, d.sort), d.gender === 'all' ? '' : d.gender].filter(Boolean).join(' · ');
   },
 
@@ -239,8 +254,76 @@ Page({
     this.setData(sig);
   },
 
+  // 黄金搭档榜（双打组合排行，方案 A）：满 3 场入榜，双人都开启公开展示才参与排行
+  renderPairs() {
+    const pool = SE.inSeason(this.all || [], this.data.season);
+    const genderOf = this.genderOf();
+    const prof = db.profilesOf(this.players || []);
+    const { shown, meHidden } = this.shownOf();
+    const pSort = this.data.pairSort || 'rate';
+    const pGender = this.data.pairGender || 'all';
+    const myId = this.myId || '';
+
+    let list = S.pairRank(pool, S.PAIR_MIN)
+      .filter((x) => shown(x.p1.uid) && shown(x.p2.uid))
+      .map((x) => {
+        const g1 = genderOf(x.p1), g2 = genderOf(x.p2);
+        const n1 = (prof[x.p1.uid] && prof[x.p1.uid].name) || x.p1.name;
+        const n2 = (prof[x.p2.uid] && prof[x.p2.uid].name) || x.p2.name;
+        const kind = g1 && g2 ? (g1 === g2 ? (g1 === '男' ? 'mm' : 'ff') : 'mf') : '';
+        return Object.assign({}, x, {
+          p1: Object.assign({}, x.p1, { name: n1, gender: g1 }),
+          p2: Object.assign({}, x.p2, { name: n2, gender: g2 }),
+          label: `${n1} / ${n2}`,
+          kind,
+          hasMe: !!myId && (x.p1.key === myId || x.p2.key === myId),
+        });
+      });
+
+    if (pGender !== 'all') list = list.filter((x) => x.kind === pGender);
+
+    if (pSort === 'win') {
+      list.sort((a, b) => b.win - a.win || b.rate - a.rate || b.diff - a.diff || b.played - a.played);
+    } else if (pSort === 'played') {
+      list.sort((a, b) => b.played - a.played || b.rate - a.rate || b.win - a.win || b.diff - a.diff);
+    } else {
+      list.sort((a, b) => b.rate - a.rate || b.win - a.win || b.diff - a.diff || b.played - a.played);
+    }
+
+    list.forEach((x, i) => {
+      x.rank = i + 1;
+      if (pSort === 'win') { x.mainText = `${x.win} 胜`; x.mainLbl = '搭档胜场'; }
+      else if (pSort === 'played') { x.mainText = `${x.played} 场`; x.mainLbl = '搭档场次'; }
+      else { x.mainText = `${x.rate}%`; x.mainLbl = '搭档胜率'; }
+    });
+
+    const top = list.slice(0, 3);
+    const lead = top[0] || null;
+    const runners = top.slice(1);
+    const rest = list.slice(3);
+    const seasonLbl = this.data.season === SE.ALL ? '生涯' : this.data.season + ' 赛季';
+    const gLbl = pGender === 'all' ? '' : (this.data.pairGenders.find((g) => g.value === pGender) || {}).label || '';
+    const stageScope = [seasonLbl, '黄金搭档', gLbl].filter(Boolean).join(' · ');
+    const limit = this.limit || PAGE;
+    const scope = this.data.season === SE.ALL ? '' : '这个赛季';
+    const emptyText = pGender !== 'all'
+      ? `还没有符合条件的${gLbl}搭档（满 ${S.PAIR_MIN} 场入榜）`
+      : `${scope}还没有搭档满 ${S.PAIR_MIN} 场的双打组合`;
+
+    this.apply(list, rest, {
+      isPair: true,
+      top, lead, runners, stageScope,
+      ranked: rest.slice(0, limit), more: rest.length > limit, totalCount: list.length,
+      myKey: myId, none: !list.length, board: pSort !== 'rate', seasonless: false, meHidden,
+      fltText: this.fltTextOf(false),
+      colLbl: pSort === 'win' ? '胜场' : pSort === 'played' ? '场次' : '胜率',
+      emptyText,
+    });
+  },
+
   render() {
     if (this.data.view === 'egg') { this.renderEgg(); return; }
+    if (this.data.filter === 'pair') { this.renderPairs(); return; }
     const genderOf = this.genderOf();
     // 趣味榜单（本月活跃 / 连胜 / 本月进步）不分赛季：人从生涯战绩里取，再按榜单数值排
     // 冠军（count）按赛季数次数；它们和趣味榜单一样第一列显示榜单数值、只列数值大于 0 的人
@@ -257,7 +340,7 @@ Page({
       });
     });
     if (sort === 'level') {
-      // 按水平从高到低（定级中的也一样排，只标「定级中」）
+      // 按水平从高到低（定级中的也一样排；排行页上不标「定级中」）
       list.splice(0, list.length, ...S.rankOrder(list)); // 和报名列表里的「排名」用同一个排序
     }
     if (board) {
@@ -279,7 +362,7 @@ Page({
       else if (sort === 'streak') { p.mainText = p.val + ' 连胜'; p.mainLbl = '当前'; }
       else if (sort === 'gain') { p.mainText = R.fmtDelta(p.val); p.mainLbl = '本月'; }
       else if (sort === 'champ') { p.mainText = p.val + ' 次'; p.mainLbl = '冠军'; }
-      else if (sort === 'level') { p.mainText = p.levelText; p.mainLbl = p.provisional ? '定级中' : '水平'; }
+      else if (sort === 'level') { p.mainText = p.levelText; p.mainLbl = '水平'; }
       else { p.mainText = p.rate + '%'; p.mainLbl = '胜率'; }
       p.colText = board ? p.mainText : p.levelText;
     });
@@ -299,6 +382,7 @@ Page({
       : sort === 'champ' ? scope + '还没有人拿过冠军'
       : scope ? '这个赛季还没有比赛' : '还没有比赛数据';
     this.apply(list, rest, {
+      isPair: false,
       top, lead, runners, stageScope,
       ranked: rest.slice(0, limit), more: rest.length > limit, totalCount: list.length, myKey: this.myId || '', none: !list.length, board, seasonless, meHidden,
       fltText: this.fltTextOf(seasonless),
@@ -325,11 +409,28 @@ Page({
 
   // 点球员 → 球员主页（只展示比赛统计）
   // 排行按统计身份：key 不是 'n:' 开头的就是用户 ID
-  tapPlayer(e) {
-    const key = e.currentTarget.dataset.key || '';
+  openPlayer(key) {
     const uid = key && key.indexOf(ID.NAME_KEY) !== 0 ? key : '';
     if (uid && uid === this.myId) { wx.switchTab({ url: '/pages/me/me' }); return; }
     if (!uid) { wx.showToast({ title: '这位球员没有绑定账号', icon: 'none' }); return; }
     wx.navigateTo({ url: '/pages/player/player?uid=' + encodeURIComponent(uid) });
+  },
+  tapPlayer(e) {
+    this.openPlayer(e.currentTarget.dataset.key || '');
+  },
+  // 点双打组合 → 选择查看哪位搭档的主页
+  tapPair(e) {
+    const key = e.currentTarget.dataset.key || '';
+    const item = (this.list || []).find((x) => x.key === key);
+    if (!item || !item.p1 || !item.p2) return;
+    const ps = [item.p1, item.p2];
+    const items = ps.map((p) => (p.uid && p.uid === this.myId ? '我的主页' : `查看 ${p.name} 的主页`));
+    wx.showActionSheet({
+      itemList: items,
+      success: (r) => {
+        const pick = ps[r.tapIndex];
+        if (pick) this.openPlayer(pick.key);
+      },
+    });
   },
 });

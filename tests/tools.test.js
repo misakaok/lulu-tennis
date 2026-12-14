@@ -414,6 +414,32 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   assert.strictEqual(p.data.page, 3);
   p.setFilter({ currentTarget: { dataset: { v: 'single' } } }); // 切筛选回到第 1 页（6 场单打 → 2 页）
   assert.deepStrictEqual([p.data.page, p.data.totalPages, p.data.totalCount, countItems()], [1, 2, 6, 5]);
+
+  // 比赛卡标题行（2026-12-14）：去掉「单打 / 双打」胶囊与「单淘汰 · 」前缀；右边不放亮点标签，只放未读提醒
+  p.setFilter({ currentTarget: { dataset: { v: 'all' } } });
+  const rich = ID.normalizeMatches([
+    { _id: 'r1', date: '2026-11-26', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: '单淘汰 · 4 强', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['u1'], bIds: ['u2'], winner: 'b', sets: [{ a: 0, b: 4 }], createdAt: 4 },
+    { _id: 'r2', date: '2026-11-26', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: 'A 组', type: 'single', a: ['小雨'], b: ['林晨'], aIds: ['u1'], bIds: ['u3'], winner: 'a', sets: [{ a: 4, b: 1 }], createdAt: 3 },
+    { _id: 'r3', date: '2026-11-25', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: 'A 组', type: 'single', a: ['小雨'], b: ['大维'], aIds: ['u1'], bIds: ['u4'], winner: 'a', sets: [{ a: 4, b: 1 }], createdAt: 2 },
+    { _id: 'r4', date: '2026-11-24', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: 'A 组', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['u1'], bIds: ['u2'], winner: 'a', sets: [{ a: 4, b: 1 }], createdAt: 1 },
+  ], players);
+  p.setSource(rich, players, 'u1', rich);
+  p.render();
+  const topItem = p.data.groups[0].items.find((x) => x._id === 'r1');
+  const grpItem = p.data.groups[0].items.find((x) => x._id === 'r2');
+  assert.strictEqual(topItem.eventTitle, '第2站 3.0组周赛');
+  assert.strictEqual(topItem.eventStage, '4 强', '去掉冗余的「单淘汰 · 」前缀');
+  assert.strictEqual(topItem.eventText, '第2站 3.0组周赛 · 4 强');
+  assert.strictEqual(grpItem.eventText, '第2站 3.0组周赛 · A 组', '分组循环阶段照常保留');
+  assert.deepStrictEqual(Array.from(topItem.eventStageParts), ['4 强']); // 页面跑在隔离环境里，数组先换成本环境的再比
+  assert.deepStrictEqual(Array.from(grpItem.eventStageParts), ['A 组']);
+  assert.ok(/wx:for="\{\{item\.eventStageParts\}\}"[\s\S]*?class="mc-ev-dot"/.test(read('pages/index/index.wxml')), '轮次里的「·」拆开画，和活动名后面的分隔点一样淡');
+  assert.ok(!('tags' in topItem) && !('tag' in topItem), '战绩卡不放亮点标签（连胜、抢七、爆冷…，2026-12-14 取消），也不再算');
+  const idxXml = read('pages/index/index.wxml'), idxCss = read('pages/index/index.wxss');
+  assert.ok(idxXml.indexOf('mc-type') < 0 && !/item\.tags?\b/.test(idxXml), '不放单双打胶囊，不放亮点标签');
+  assert.ok(/wx:if="\{\{item\.alert\}\}" class="ui-tag mc-hl /.test(idxXml), '右边只在有未读提醒时放「新 / 比分有改动」');
+  assert.ok(idxXml.indexOf('mc-dot') < 0 && !/\.mc-meta \{[^}]*background/.test(idxCss)
+    && /\.mc-ev-s \{[^}]*font-weight:\s*600/.test(idxCss) && !/\.mc-ev-s \{[^}]*border/.test(idxCss), '方案 A：不铺顶带，活动名淡字 · 轮次紫色加粗字（不加框）');
 });
 
 test('录完比赛顺手记球拍时长（K.estimateMatchMins / K.liveRackets + pages/score）：仅有在役球拍且本人首次录分时弹出', async () => {
@@ -1292,4 +1318,109 @@ test('P2 · 场边记分草稿时长读取 createdAt/updatedAt、排班与冲场
   const nameRight = nmDraw.x + nmDraw.w;
   const lvLeft = lvDraw.x - lvDraw.w;
   assert.ok(lvLeft - nameRight >= 24 - 1e-6, `昵称右缘(${nameRight})与等级左缘(${lvLeft})至少留 24px 间距`);
+});
+
+test('活动完赛「一屏战报图」（mode: summary）：覆盖冠亚军、四强、统计与精彩数据速览，未同意公开展示的人全程脱敏为「球友」', () => {
+  const DP = require('../pkg-tools/utils/draw-poster');
+  const Mask = require('../pkg-tools/utils/mask');
+  const noop = () => {};
+  const makeRec = () => {
+    const texts = [];
+    const ctx = {
+      font: '', fillStyle: '', strokeStyle: '', lineWidth: 1, textAlign: 'left', textBaseline: 'middle',
+      createLinearGradient: () => ({ addColorStop: noop }),
+      beginPath: noop, closePath: noop, moveTo: noop, lineTo: noop, arc: noop, arcTo: noop, quadraticCurveTo: noop,
+      fillRect: noop, strokeRect: noop, rect: noop, fill: noop, stroke: noop, save: noop, restore: noop, clip: noop, setLineDash: noop, drawImage: noop,
+      measureText: (s) => ({ width: String(s || '').length * 14 }),
+      fillText(s) { texts.push(String(s || '')); },
+    };
+    return { ctx, texts };
+  };
+
+  // 4 人单淘汰：u1(同意公开) 夺冠，u2(未同意) 亚军，含抢七与零封
+  const d = {
+    _id: 'sum1', title: '周末 3.5 单打活动', mode: 'bracket', type: 'single', size: 4, status: 'drawn',
+    date: '2026-12-14', startTime: '14:00', entrants: ['张三', '王五', '李四', '赵六'],
+    lines: [{ name: '张三' }, { name: '王五' }, { name: '李四' }, { name: '赵六' }],
+    uidOf: { 张三: 'u1', 李四: 'u2', 王五: 'u3', 赵六: 'u4' },
+  };
+  const ms = [
+    { _id: 'm1', drawId: 'sum1', drawKey: '0-0', type: 'single', a: ['张三'], b: ['王五'], ea: '张三', eb: '王五', winner: 'a', sets: [{ a: 6, b: 0 }] },
+    { _id: 'm2', drawId: 'sum1', drawKey: '0-1', type: 'single', a: ['李四'], b: ['赵六'], ea: '李四', eb: '赵六', winner: 'a', sets: [{ a: 6, b: 4 }] },
+    { _id: 'm3', drawId: 'sum1', drawKey: '1-0', type: 'single', a: ['张三'], b: ['李四'], ea: '张三', eb: '李四', winner: 'a', sets: [{ a: 7, b: 6, tbA: 7, tbB: 5 }] },
+  ];
+  const people = [
+    { id: '张三', uid: 'u1', name: '张三' },
+    { id: '李四', uid: 'u2', name: '李四' },
+    { id: '王五', uid: 'u3', name: '王五' },
+    { id: '赵六', uid: 'u4', name: '赵六' },
+  ];
+  const profiles = {
+    u1: { name: '张三', shown: true, shownVer: 2 },
+    u2: { name: '李四', shown: false },
+    u3: { name: '王五', shown: true, shownVer: 2 },
+    u4: { name: '赵六', shown: false },
+  };
+  const nameOf = Mask.masker(people, profiles, 'viewer');
+
+  const model = DP.buildModel(d, ms, { mode: 'summary', nameOf });
+  assert.strictEqual(model.mode, 'summary');
+  assert.strictEqual(model.champion, '张三');
+  assert.ok(/^球友/.test(model.runnerUp), '未同意公开的亚军必须脱敏');
+  assert.strictEqual(model.summary.finalScore, '7-6(5)');
+  assert.strictEqual(model.summary.semis.length, 2);
+  assert.deepStrictEqual(model.summary.stats.map((x) => x.v), ['4', '3', '29']);
+  assert.ok(model.summary.highlights.some((h) => h.tag === '抢七焦点战'));
+  assert.ok(model.summary.highlights.some((h) => h.tag === '完胜零封'));
+
+  const hSum = DP.measureHeight(model);
+  assert.ok(hSum >= 760 && hSum <= 1400, `一屏战报图高度应在一屏区间内，当前=${hSum}`);
+  const rec = makeRec();
+  const drawnPhotos = [];
+  rec.ctx.drawImage = (img) => drawnPhotos.push(img.who);
+  DP.paint(rec.ctx, model, '2026-12-14', {
+    张三: { width: 100, height: 100, who: '张三' },
+    王五: { width: 100, height: 100, who: '王五' },
+  });
+  const joined = rec.texts.join('\n');
+  assert.ok(joined.includes('本站冠军') && joined.includes('张三') && joined.includes('本站数据速览'));
+  assert.ok(drawnPhotos.includes('张三') && drawnPhotos.includes('王五'), '冠军和四强的已授权头像都要画上');
+  assert.ok(!joined.includes('李四') && !joined.includes('赵六'), '未同意公开的真实名字绝不能出现在一屏战报图任何位置');
+
+  // 四人轮换单站战报：不出冠军、显示「本场积分表现」
+  const rot = {
+    _id: 'rot1', title: '周三轮换', mode: 'rotation', type: 'double', status: 'drawn',
+    date: '2026-12-14', entrants: ['张三', '李四', '王五', '赵六'],
+  };
+  const rotModel = DP.buildModel(rot, [
+    { _id: 'r1', drawId: 'rot1', drawKey: 'rot-0', type: 'double', a: ['张三', '李四'], b: ['王五', '赵六'], winner: 'a', sets: [{ a: 6, b: 4 }] },
+  ], { mode: 'summary', nameOf });
+  assert.strictEqual(rotModel.champion, '');
+  assert.strictEqual(rotModel.summary.topRows.length, 4);
+  const recRot = makeRec();
+  DP.paint(recRot.ctx, rotModel, '2026-12-14');
+  assert.ok(recRot.texts.includes('本场积分表现'));
+  assert.ok(!recRot.texts.join('\n').includes('李四'));
+
+  // 边界 1：B 方夺冠时最后一轮比分从冠军视角翻转（6-4 而非 4-6）；单边抢七缺值不误显示 (0)
+  const bWinMs = [
+    ms[0], ms[1],
+    { _id: 'm3b', drawId: 'sum1', drawKey: '1-0', type: 'single', a: ['张三'], b: ['李四'], ea: '张三', eb: '李四', winner: 'b', sets: [{ a: 4, b: 6 }, { a: 6, b: 7, tbA: 5, tbB: '' }] },
+  ];
+  const bWinModel = DP.buildModel(d, bWinMs, { mode: 'summary' });
+  assert.strictEqual(bWinModel.champion, '李四');
+  assert.strictEqual(bWinModel.summary.finalScore, '6-4 / 7-6', 'B 方夺冠比分翻转且缺省单边抢七不出 (0)');
+  assert.ok(!bWinModel.summary.highlights.some((h) => h.tag === '抢七焦点战'), '缺省单边抢七小分不误标抢七焦点战');
+
+  // 边界 2：已公开展示的球友活动后改过昵称（a 为新昵称、aRaw 为对阵快照名），战报精彩数据与轮换榜均保留真名不误打码；重复 drawKey 去重只算最新一条
+  const renamedMs = [
+    { _id: 'm1_old', drawId: 'sum1', drawKey: '0-0', type: 'single', a: ['张三新名'], b: ['王五'], aRaw: ['张三'], bRaw: ['王五'], ea: '张三', eb: '王五', winner: 'a', sets: [{ a: 6, b: 4 }], createdAt: 100 },
+    { _id: 'm1_new', drawId: 'sum1', drawKey: '0-0', type: 'single', a: ['张三新名'], b: ['王五'], aRaw: ['张三'], bRaw: ['王五'], ea: '张三', eb: '王五', winner: 'a', sets: [{ a: 6, b: 0 }], createdAt: 200 },
+    ms[1],
+    { _id: 'm3_ren', drawId: 'sum1', drawKey: '1-0', type: 'single', a: ['张三新名'], b: ['李四'], aRaw: ['张三'], bRaw: ['李四'], ea: '张三', eb: '李四', winner: 'a', sets: [{ a: 7, b: 6, tbA: 7, tbB: 5 }], createdAt: 300 },
+  ];
+  const rnModel = DP.buildModel(d, renamedMs, { mode: 'summary', nameOf });
+  assert.strictEqual(rnModel.summary.stats[2].v, '29', '同一 drawKey 改过比分去重，只算最新 6-0 + 6-4 + 7-6 = 29 局');
+  assert.ok(rnModel.summary.highlights.every((h) => !h.text.includes('张三新名')), '按对阵快照名匹配授权');
+  assert.ok(rnModel.summary.highlights.some((h) => h.tag === '抢七焦点战' && h.text.includes('张三') && !h.text.includes('李四')), '已公开球友改名后不被误脱敏成「球友」，未公开对手仍脱敏');
 });

@@ -715,10 +715,14 @@ function koLines(d, groups) {
     const cands = [];
     for (let gi = 0; gi < G; gi++) { const row = rowAt(gi, adv + 1); if (row) cands.push({ gi, row }); }
     const k = Math.min(B, cands.length);
-    // 人不够补（有的组没有第 adv+1 名）时，排名靠前的小组第一照旧轮空：补的是对着 B-k+1 … B 号的空位
+    // 人不够补（有的组没有第 adv+1 名）时，排名靠前的小组第一照旧轮空：补的是对着 B-k+1 … B 号的空位；
+    // 若只补 1 位且唯一候选正好和该空位的小组第一同组（如 3 组里仅 B 组有第 3 名），则改对另一个原本轮空的小组第一，不拆散其他组第一
     const seats = [];
     for (let s = B - k + 1; s <= B; s++) seats.push(s);
     const pick = (complete ? cands.sort(crossCmp) : cands).slice(0, k).reverse(); // 成绩最差的对排名最靠前的
+    if (k === 1 && B > 1 && pick[0].gi === seats[0] - 1) {
+      for (let s = B; s >= 1; s--) if (pick[0].gi !== s - 1) { seats[0] = s; break; }
+    }
     const clash = (i, j) => pick[j].gi === seats[i] - 1; // 第 j 位补到 seats[i] 会碰上自己小组第一
     for (let i = 0; i < k; i++) {
       if (!clash(i, i)) continue;
@@ -726,10 +730,12 @@ function koLines(d, groups) {
         if (j !== i && !clash(i, j) && !clash(j, i)) { const t = pick[i]; pick[i] = pick[j]; pick[j] = t; break; }
       }
     }
+    const avoidLabel = k >= 2 || B > 1; // 补位 >= 2 个或有轮空可互换时，首轮必避开对面小组第一所在组
     seats.forEach((s, i) => {
       const c = pick[i];
       if (complete) { wild.push(c.row.name); wildPos.push(pos(s) ^ 1); }
-      lines[pos(s) ^ 1] = complete ? { name: c.row.name, from: `${letter(c.gi)}${adv + 1}` } : { tbd: true, label: `最佳第 ${adv + 1} 名` };
+      lines[pos(s) ^ 1] = complete ? { name: c.row.name, from: `${letter(c.gi)}${adv + 1}` }
+        : { tbd: true, label: avoidLabel ? `最佳第 ${adv + 1} 名（非 ${letter(s - 1)} 组）` : `最佳第 ${adv + 1} 名` };
     });
   }
   if (adv === 2) {

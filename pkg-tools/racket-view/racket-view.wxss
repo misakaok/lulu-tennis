@@ -49,6 +49,8 @@
 .tl-feel { margin-left: 14rpx; color: #8484B6; letter-spacing: 2rpx; }
 .tl-tags { display: flex; flex-wrap: wrap; margin-top: 4rpx; }
 .tl-tag { font-size: 22rpx; color: #70708C; margin-right: 12rpx; }
+.tl-battle { display: inline-block; margin-top: 8rpx; padding: 4rpx 14rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 600; color: #4F4F7D; background: #EFEFF6; }
+.tl-battle.good { color: #3F5B00; background: #F4F9E3; }
 .hero-head { display: flex; align-items: center; }
 .hero-info { flex: 1; min-width: 0; }
 /* 球线使用时长（使用记录） */

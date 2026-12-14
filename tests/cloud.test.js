@@ -2233,6 +2233,31 @@ test('单场安排：只有发起人能排；待定场次也能排；清空即�
   // 三项都空：取消这一场的安排
   assert.strictEqual(ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', key: '0-0', slot: {} })).slot, null);
   assert.deepStrictEqual(Object.keys(env.coll('draws').d5.slots), ['1-0']);
+  // 批量排场（一键智能排场）：只有发起人可调用，校验所有 key 合法性，点路径合并保留其他未改场次
+  no(await env.call('alice', 'setFixtureSlot', { drawId: 'd5', slots: { '0-0': { time: '09:00', court: '1 号场' } } }), /发起人/);
+  no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: {} }), /没有可安排/);
+  no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: { '9-9': { time: '09:00', court: '1 号场' } } }), /找不到/);
+  const tooMany = {};
+  for (let i = 0; i < 129; i++) tooMany['k' + i] = { time: '09:00' };
+  no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: tooMany }), /128/);
+  const batch = ok(await env.call('owner', 'setFixtureSlot', {
+    drawId: 'd5',
+    slots: {
+      '0-0': { date: '2026-11-21', time: '09:00', court: '1 号场', bad: 1 },
+      '0-1': { date: '', time: '09:00', court: '2 号场' },
+    },
+  }));
+  assert.strictEqual(batch.count, 2);
+  assert.deepStrictEqual(env.coll('draws').d5.slots['0-0'], { date: '2026-11-21', time: '09:00', court: '1 号场' });
+  assert.deepStrictEqual(env.coll('draws').d5.slots['0-1'], { date: '', time: '09:00', court: '2 号场' });
+  assert.deepStrictEqual(env.coll('draws').d5.slots['1-0'], { date: '', time: '15:30', court: '' }, '未在本次批次里的场次原样保留');
+  // 非法时间（如 25:99）不会入库；批量提交带 drawVersion 校验，版本不一致时拒绝覆盖
+  const badTime = ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', key: '0-0', slot: { date: '2026-11-21', time: '25:99', court: '1 号场' } }));
+  assert.strictEqual(badTime.slot.time, '', '非法时间 25:99 应被过滤');
+  const curVer = env.coll('draws').d5.drawVersion || 0;
+  no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', drawVersion: curVer + 99, slots: { '0-0': { time: '10:00', court: '1 号场' } } }), /刷新/);
+  ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', drawVersion: curVer, slots: { '0-0': { time: '10:00', court: '1 号场' } } }));
+
   // 重新生成签表：原来的安排作废
   ok(await adminCall(env, 'owner', 'generateDraw', { drawId: 'd5', draw: { entrants: ents, seeds: [], teams: {}, lines: D.makeBracket(ents, [], 4), uidOf: {}, avatars: {} } }));
   assert.deepStrictEqual(env.coll('draws').d5.slots, {});

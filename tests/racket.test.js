@@ -942,4 +942,53 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
   });
 });
 
+test('球拍「穿线配方 × 实战胜率」打通（Lab.crossAnalyze + Lab.stringLogStats）：按球线+磅数拆分配方、标出实战顺手配方、磅数区间对比与单盘线在位战绩', () => {
+  const Lab = require('../pkg-tools/utils/racket-lab');
+  const rackets = [{ id: 'r1', no: 1, brand: 'head', model: 'Speed', status: 'active', bought: '2026-01-01' }];
+  const logs = [
+    // 第 1 盘：RPM Blast 46/46（偏低磅），2 场 1 胜 1 负
+    { id: 's1', racketId: 'r1', kind: 'string', date: '2026-10-01', main: { brand: 'babolat', model: 'RPM Blast' }, mains: 46, crosses: 46, feel: 3 },
+    { id: 'p1', racketId: 'r1', kind: 'play', date: '2026-10-05', minutes: 90 },
+    // 第 2 盘：RPM Blast 50/48（中磅），3 场全胜；打上真实固定标签「断线了」
+    { id: 's2', racketId: 'r1', kind: 'string', date: '2026-10-20', main: { brand: 'babolat', model: 'RPM Blast' }, mains: 50, crosses: 48, feel: 5, tags: ['断线了'] },
+    { id: 'p2', racketId: 'r1', kind: 'play', date: '2026-10-22', minutes: 120 },
+    // 第 3 盘：Polytour Pro 53/53（偏高磅），1 场 0 胜 1 负
+    { id: 's3', racketId: 'r1', kind: 'string', date: '2026-11-10', main: { brand: 'yonex', model: 'Polytour Pro' }, mains: 53, crosses: 53, feel: 4 },
+  ];
+  const mk = (id, date, win, a, b) => ({
+    _id: id, date, type: 'single', a: ['我'], b: ['对手'], aKeys: ['u1'], bKeys: ['u2'],
+    winner: win ? 'a' : 'b', sets: [{ a, b }], createdAt: 1,
+  });
+  const matches = [
+    mk('m1', '2026-10-03', true, 6, 4),
+    mk('m2', '2026-10-10', false, 3, 6),
+    mk('m3', '2026-10-22', true, 6, 2),
+    mk('m4', '2026-10-28', true, 6, 3),
+    mk('m5', '2026-11-02', true, 6, 1),
+    mk('m6', '2026-11-15', false, 2, 6),
+  ];
+
+  const cross = Lab.crossAnalyze(rackets, logs, matches, 'u1', '2026-12-01');
+  assert.strictEqual(cross.recipeRows.length, 3, '同款 RPM Blast 不同磅数拆成 2 套独立配方');
+  assert.strictEqual(cross.showStringSummary, true, '存在同线多磅数时才展示按球线型号汇总');
+  const best = cross.recipeRows.find((x) => x.best);
+  assert.ok(best && /RPM Blast/.test(best.string) && /50.*48/.test(best.tension), '3 场全胜的 50/48 磅配方标为「顺手」');
+  assert.deepStrictEqual([best.played, best.win, best.lose, best.rate, best.feelText, best.broken], [3, 3, 0, 100, '5★', 1]);
+  assert.ok(K.STRING_TAGS.includes('断线了'), '断线标签与 utils/racket.js 固定选项一致');
+
+  assert.strictEqual(cross.hasTensionCompare, true, '三个磅数区间均有实战，展示磅数区间对比');
+  const mid = cross.tensionBands.find((b) => b.k === 'mid');
+  assert.deepStrictEqual([mid.label, mid.played, mid.win, mid.rate, mid.best], ['48～51.5 磅', 3, 3, 100, true]);
+
+  // 相同引用复用缓存，避免球拍详情页重复全量计算
+  assert.strictEqual(Lab.crossAnalyze(rackets, logs, matches, 'u1', '2026-12-01'), cross, '输入引用未变时命中单槽缓存');
+
+  // 单支球拍详情每盘穿线在位实战统计
+  const sl = Lab.stringLogStats(rackets, logs, matches, 'u1', 'r1', '2026-12-01');
+  assert.strictEqual(sl.byId.s2.text, '实战 3 场 · 3 胜 0 负（100%）');
+  assert.strictEqual(sl.byId.s2.good, true);
+  assert.strictEqual(sl.byId.s1.text, '实战 2 场 · 1 胜 1 负（50%）');
+  assert.strictEqual(sl.current.text, '实战 1 场 · 0 胜 1 负（0%）', '最新一盘线 s3 的在位实战摘要');
+});
+
 module.exports = T;

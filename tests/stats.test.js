@@ -108,6 +108,22 @@ test('交手记录：按用户 ID、只算分在两边的比赛（搭档不算�
   assert.strictEqual(PV.h2hView(ms, 'ann', 'Ann', 'ann', 'Ann'), null);
   assert.strictEqual(PV.h2hView(ms, '', '', 'bob', 'Bob'), null);
   assert.deepStrictEqual(PV.h2hView(ms, 'cat', 'Cat', 'dan', 'Dan').rows.map((x) => x.id), ['h4']); // h3 是搭档，只有 h4 是对手
+  // 2026-12-14 球友主页「我和 TA」：拆分单打交手 / 双打交手 / 做搭档统计
+  assert.deepStrictEqual(h.single, { played: 2, win: 1, lose: 1 });
+  assert.deepStrictEqual(h.double, { played: 1, win: 0, lose: 1 });
+  assert.deepStrictEqual(h.partner, { played: 1, win: 1, lose: 0, rate: 100 });
+  assert.deepStrictEqual(h.chips.map((c) => [c.k, c.text, c.sub]), [
+    ['single', '1 胜 1 负', '2 场'],
+    ['double', '0 胜 1 负', '1 场'],
+    ['partner', '1 胜 0 负', '胜率 100%'],
+  ]);
+  assert.strictEqual(h.hasAny, true);
+  // 只有做过搭档、没有隔网交手过：hasAny 为真，chips 只出「做搭档」
+  const onlyPartner = PV.h2hView([ms[2]], 'ann', 'Ann', 'bob', 'Bob');
+  assert.strictEqual(onlyPartner.total, 0);
+  assert.strictEqual(onlyPartner.hasAny, true);
+  assert.deepStrictEqual(onlyPartner.partner, { played: 1, win: 1, lose: 0, rate: 100 });
+  assert.deepStrictEqual(onlyPartner.chips.map((c) => c.k), ['partner']);
 });
 test('等级走势：取最近 30 场，和等级历史一致；刻度和柱子同一把尺（刻度 0.5 一档，首尾和最高写两位小数）；不足 2 场不显示', () => {
   const players = [{ name: 'Ann', uid: 'ann', self: true, level: 3 }, { name: 'Bob', uid: 'bob', self: true, level: 3 }];
@@ -216,6 +232,116 @@ test('冠军榜、送蛋榜、吃蛋榜：冠军看活动最后一轮（弃权�
 test('性别查找：有用户 ID 按 ID，没有按名字；同名多个账号按名字找不到', () => {
   const g = S.genderFinder([{ name: 'Ann', uid: 'ann', gender: 'f' }, { name: 'Bob', uid: 'bob', gender: 'm' }, { name: 'Sam', uid: '', ambiguous: true, gender: 'm' }, { name: 'Zed', uid: 'zed', gender: '' }]);
   assert.deepStrictEqual([g('Ann', 'ann'), g('改过名', 'bob'), g('Ann'), g('Sam'), g('Zed', 'zed'), g('Ann', 'nobody')], ['女', '男', '女', '', '', '']);
+});
+
+test('黄金搭档榜（S.pairRank + pages/rank）：满 3 场入榜、顺序无关合并、双人公开展示才上榜、支持按胜率/胜场/场次和男双/女双/混双筛选', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const vm = require('vm');
+  const { createRequire } = require('module');
+  const players = [
+    { name: '阿炜', uid: 'u1', self: true, gender: 'm', shown: true },
+    { name: 'Jerry', uid: 'u2', self: true, gender: 'm', shown: true },
+    { name: '大芋头', uid: 'u3', self: true, gender: 'f', shown: true },
+    { name: '何嘉璐', uid: 'u4', self: true, gender: 'f', shown: true },
+    { name: '未公开', uid: 'u5', self: true, gender: 'm', shown: false },
+  ];
+  const raw = [
+    // 阿炜/Jerry（男双）3 场：2 胜 1 负（67%），其中第 2 场顺序反着录
+    m('p1', ['阿炜', 'Jerry'], ['大芋头', '何嘉璐'], ['u1', 'u2'], ['u3', 'u4'], 'a', 6, 3, '2026-11-01'),
+    m('p2', ['Jerry', '阿炜'], ['大芋头', '何嘉璐'], ['u2', 'u1'], ['u3', 'u4'], 'a', 6, 4, '2026-11-02'),
+    m('p3', ['阿炜', 'Jerry'], ['大芋头', '何嘉璐'], ['u1', 'u2'], ['u3', 'u4'], 'b', 4, 6, '2026-11-03'),
+    // 大芋头/何嘉璐（女双）再赢 2 场未公开组合：共 5 场 3 胜 2 负（60%）
+    m('p4', ['大芋头', '何嘉璐'], ['阿炜', '未公开'], ['u3', 'u4'], ['u1', 'u5'], 'a', 6, 2, '2026-11-04'),
+    m('p5', ['大芋头', '何嘉璐'], ['阿炜', '未公开'], ['u3', 'u4'], ['u1', 'u5'], 'a', 6, 2, '2026-11-05'),
+    m('p6', ['阿炜', '未公开'], ['大芋头', '何嘉璐'], ['u1', 'u5'], ['u3', 'u4'], 'a', 6, 4, '2026-11-06'),
+    // 弃权不算
+    Object.assign(m('p7', ['阿炜', 'Jerry'], ['大芋头', '何嘉璐'], ['u1', 'u2'], ['u3', 'u4'], 'a', 0, 0, '2026-11-07'), { sets: [], outcome: 'walkover' }),
+    // 混双只有 2 场：未满 3 场不入榜
+    m('p8', ['阿炜', '大芋头'], ['Jerry', '何嘉璐'], ['u1', 'u3'], ['u2', 'u4'], 'a', 6, 2, '2026-11-08'),
+    m('p9', ['阿炜', '大芋头'], ['Jerry', '何嘉璐'], ['u1', 'u3'], ['u2', 'u4'], 'a', 6, 2, '2026-11-09'),
+  ];
+  const ms = ID.normalizeMatches(raw, players);
+  const pr = S.pairRank(ms, 3);
+  assert.strictEqual(pr.length, 3, '三对满 3 场的组合进入原始列表，未满 3 场的混双排除');
+  const ab = pr.find((x) => x.key === 'u1|u2');
+  assert.deepStrictEqual([ab.played, ab.win, ab.lose, ab.rate, ab.diff], [3, 2, 1, 67, 3]);
+
+  // 页面级验证：双人公开展示过滤、按胜率/按场次排序、男双/女双筛选、切到 LULU 农场自动退出搭档模式
+  const filename = path.resolve(__dirname, '../pages/rank/rank.js');
+  const profiles = {};
+  players.forEach((p) => { profiles[p.uid] = { name: p.name, shown: p.shown, gender: p.gender }; });
+  let def;
+  const req = createRequire(filename);
+  const actions = [];
+  const navs = [];
+  vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
+    require: (id) => (id === '../../utils/db' ? { profilesOf: () => profiles } : req(id)),
+    wx: {
+      nextTick: (fn) => fn(),
+      showActionSheet: (o) => { actions.push(o.itemList); o.success({ tapIndex: 1 }); },
+      navigateTo: (o) => navs.push(o.url),
+      switchTab: (o) => navs.push('tab:' + o.url),
+      showToast() {},
+    },
+    Page: (d) => { def = d; }, console, Date, setTimeout, clearTimeout,
+  });
+  const pg = Object.assign({}, def, {
+    data: JSON.parse(JSON.stringify(def.data)),
+    setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); },
+  });
+  pg.setSource(ms, players, 'u1');
+  pg.setFilter({ currentTarget: { dataset: { v: 'pair' } } });
+  assert.strictEqual(pg.data.isPair, true);
+  assert.strictEqual(pg.data.totalCount, 2, '含未公开成员 u5 的组合被过滤，只剩 2 对');
+  assert.strictEqual(pg.data.lead.key, 'u1|u2', '默认按胜率排：67% > 50%');
+  assert.strictEqual(pg.data.lead.hasMe, true);
+  assert.strictEqual(pg.data.runners.length, 1);
+  assert.strictEqual(pg.data.runners[0].key, 'u3|u4');
+
+  // 切按场次排序：u3|u4（6 场）排到第 1
+  pg.setPairSort({ currentTarget: { dataset: { v: 'played' } } });
+  assert.strictEqual(pg.data.lead.key, 'u3|u4');
+  assert.strictEqual(pg.data.lead.mainText, '6 场');
+
+  // 筛女双：只剩 u3|u4
+  pg.setPairGender({ currentTarget: { dataset: { v: 'ff' } } });
+  assert.strictEqual(pg.data.totalCount, 1);
+  assert.strictEqual(pg.data.lead.key, 'u3|u4');
+
+  // 点组合弹出两位搭档主页选择并跳转
+  pg.tapPair({ currentTarget: { dataset: { key: 'u3|u4' } } });
+  assert.deepStrictEqual(Array.from(actions[0]), ['查看 大芋头 的主页', '查看 何嘉璐 的主页']);
+  assert.strictEqual(navs[0], '/pages/player/player?uid=u4');
+
+  // 切到 LULU 农场自动退出搭档模式回到「全部」
+  pg.setView({ currentTarget: { dataset: { v: 'egg' } } });
+  assert.strictEqual(pg.data.filter, 'all');
+
+  // 边界：倒序比赛数组下球友改过昵称，pairRank 保留较新比赛名字；页面再优先同步个人资料最新昵称
+  const renamedRaw = [
+    Object.assign(m('rn3', ['阿炜新名', 'Jerry'], ['大芋头', '何嘉璐'], ['u1', 'u2'], ['u3', 'u4'], 'a', 6, 3, '2026-12-10'), { aKeys: ['u1', 'u2'], bKeys: ['u3', 'u4'] }),
+    Object.assign(m('rn2', ['阿炜中名', 'Jerry'], ['大芋头', '何嘉璐'], ['u1', 'u2'], ['u3', 'u4'], 'a', 6, 4, '2026-11-20'), { aKeys: ['u1', 'u2'], bKeys: ['u3', 'u4'] }),
+    Object.assign(m('rn1', ['阿炜老名', 'Jerry'], ['大芋头', '何嘉璐'], ['u1', 'u2'], ['u3', 'u4'], 'a', 6, 2, '2026-10-01'), { aKeys: ['u1', 'u2'], bKeys: ['u3', 'u4'] }),
+  ];
+  const renamedPr = S.pairRank(renamedRaw, 3);
+  const rnPair = renamedPr.find((x) => x.key === 'u1|u2');
+  assert.strictEqual(rnPair.p1.name, '阿炜新名', '倒序数组下不被最旧比赛的旧名覆盖');
+  assert.strictEqual(rnPair.label, '阿炜新名 / Jerry');
+  profiles.u1.name = '阿炜资料最新名';
+  pg.setView({ currentTarget: { dataset: { v: 'level' } } });
+  pg.setPairGender({ currentTarget: { dataset: { v: 'all' } } });
+  pg.setSource(renamedRaw, players, 'u1');
+  pg.setFilter({ currentTarget: { dataset: { v: 'pair' } } });
+  assert.strictEqual(pg.data.lead.label, '阿炜资料最新名 / Jerry', '页面优先取个人资料最新昵称');
+
+  // 边界：坏数据空名字不产出脏组合
+  const badPr = S.pairRank([
+    m('bad1', ['', 'Jerry'], ['大芋头', '何嘉璐'], ['', 'u2'], ['u3', 'u4'], 'a', 6, 4, '2026-12-01'),
+    m('bad2', ['', 'Jerry'], ['大芋头', '何嘉璐'], ['', 'u2'], ['u3', 'u4'], 'a', 6, 4, '2026-12-02'),
+    m('bad3', ['', 'Jerry'], ['大芋头', '何嘉璐'], ['', 'u2'], ['u3', 'u4'], 'a', 6, 4, '2026-12-03'),
+  ], 3);
+  assert.strictEqual(badPr.some((x) => x.key.includes('n:|') || x.key.endsWith('|n:')), false, '空名字组合被过滤');
 });
 
 module.exports = T;

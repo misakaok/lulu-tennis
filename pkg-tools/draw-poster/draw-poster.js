@@ -22,6 +22,7 @@ Page({
     statusText: '',
     hasGroups: false,
     compact: false,
+    mode: 'full',
     cvH: 1000, // 卡片高度 = 上面那块画布的高度
     cvHs: [1000, 1000], // 两块画布各自的高度
     front: 0, // 显示着的那块
@@ -33,6 +34,8 @@ Page({
     wx.hideShareMenu({ fail() {} });
     this.id = decodeURIComponent((options && options.id) || '');
     if (!this.id) { this.setData({ error: '未指定活动' }); return; }
+    const initMode = options && options.mode === 'summary' ? 'summary' : 'full';
+    if (initMode !== 'full') this.setData({ mode: initMode, compact: false });
     // 先出图，再后台核对云端最新比分。
     // 从活动详情点进来时，活动、报名、球员资料和战绩这次启动 60 秒内刚从云端读过（内存里的，不是本机存储）：
     //   直接按这份最新授权画带照片的图、马上能存；后台核对的结果没变就不重画（2026-12-04 用户嫌每次点进来都闪一下：
@@ -166,26 +169,36 @@ Page({
     return out.join('|');
   },
 
+  setMode(e) {
+    const m = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.v;
+    const next = m === 'summary' ? 'summary' : m === 'compact' ? 'compact' : 'full';
+    if (next === this.data.mode) return;
+    // 旧版留在上面照常显示，新版在下面那块画好再换上来（drawNow）
+    this.setData({ mode: next, compact: next === 'compact' }, () => this.drawNow(true));
+  },
+
   setCompact(e) {
     const v = e.currentTarget.dataset.v === '1';
-    if (v === this.data.compact) return;
+    const next = v ? 'compact' : 'full';
+    if (v === this.data.compact && next === this.data.mode) return;
     // 旧版留在上面照常显示，新版在下面那块画好再换上来（drawNow）
-    this.setData({ compact: v }, () => this.drawNow(true));
+    this.setData({ compact: v, mode: next }, () => this.drawNow(true));
   },
 
   drawNow(force) {
     if (!this.drawDoc) return;
-    const compact = !!this.data.compact;
-    const model = DP.buildModel(this.drawDoc, this.drawMatches || [], { compact, nameOf: this.nameOfFor(this.drawDoc) });
+    const mode = this.data.mode === 'summary' ? 'summary' : (this.data.mode === 'compact' || this.data.compact ? 'compact' : 'full');
+    const compact = mode === 'compact';
+    const model = DP.buildModel(this.drawDoc, this.drawMatches || [], { mode, compact, nameOf: this.nameOfFor(this.drawDoc) });
     // 拿到最新授权后重画一次（这时才画照片）；图上的人换了照片、改了授权也重画
-    const sig = JSON.stringify([compact, model, !!this.profilesFresh, this.photoKey(this.drawDoc)]);
+    const sig = JSON.stringify([mode, compact, model, !!this.profilesFresh, this.photoKey(this.drawDoc)]);
     if (!force && sig === this.renderedSig && (this.posterPath || this.data.busy)) return;
     this.renderedSig = sig;
     this.posterPath = '';
 
     const H = DP.measureHeight(model);
     const cvH = Math.round((STAGE_W_RPX * H) / DP.W);
-    const navTitle = model.statusLime ? '活动战果图' : '活动对阵图';
+    const navTitle = mode === 'summary' ? '单站战报图' : (model.statusLime ? '活动战果图' : '活动对阵图');
     if (navTitle !== this.lastTitle) {
       this.lastTitle = navTitle;
       wx.setNavigationBarTitle({ title: navTitle });
@@ -224,7 +237,7 @@ Page({
           const painted = () => { paintedOk = true; };
           let out;
           try {
-            out = await DP.render(node, this.drawDoc, this.drawMatches || [], { compact, model, genDate: todayStr(), photos, stale, painted });
+            out = await DP.render(node, this.drawDoc, this.drawMatches || [], { mode, compact, model, genDate: todayStr(), photos, stale, painted });
           } catch (err) { swap(); throw err; } // 画好了、只是导出失败：照样换上来给人看
           if (!out || stale()) return; // 又有新的一轮在画：这一轮不碰画布、不出图
           this.posterPath = out.filePath;

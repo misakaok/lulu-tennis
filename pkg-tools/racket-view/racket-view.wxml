@@ -48,6 +48,7 @@
     </view>
     <view wx:if="{{p.target}}" class="pl-bar"><view class="pl-fill {{p.state}}" style="width:{{p.pct}}%"></view></view>
     <view wx:if="{{p.sessions}}" class="pl-s">{{p.since}} · {{p.sessions}} 次</view>
+    <view wx:if="{{p.battle}}" class="tl-battle {{p.battle.good ? 'good' : ''}}">{{p.battle.text}}</view>
     <view wx:if="{{!p.target}}" class="pl-s">没有设置按时长换线的提醒</view>
     <view wx:if="{{!p.rows.length}}" class="none">还没有使用记录</view>
     <view class="pl-list">
@@ -75,6 +76,7 @@
           <view class="tl-top"><text class="tl-date">{{item.date}}</text><text class="tl-k">{{item.kind === 'string' ? '穿线' : '维护'}}</text><text wx:if="{{item.cost}}" class="tl-cost">{{item.cost}}</text></view>
           <view class="tl-t">{{item.title}}</view>
           <view wx:if="{{item.sub || item.feel}}" class="tl-s">{{item.sub}}<text wx:if="{{item.feel}}" class="tl-feel">{{item.feel}}</text></view>
+          <view wx:if="{{item.battle}}" class="tl-battle {{item.battle.good ? 'good' : ''}}">{{item.battle.text}}</view>
           <view wx:if="{{item.tags.length}}" class="tl-tags"><text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="t" class="tl-tag">{{t}}</text></view>
         </view>
       </view>

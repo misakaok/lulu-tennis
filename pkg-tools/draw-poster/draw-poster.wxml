@@ -6,11 +6,17 @@
   </view>
 
   <block wx:elif="{{ready}}">
-    <!-- 分组类活动可切换「完整版 / 精简版」 -->
+    <!-- 分组类活动可切换「完整版 / 精简版 / 单站战报」，其他活动可切换「对阵长图 / 单站战报」 -->
     <view wx:if="{{hasGroups}}" class="seg dp-seg has-thumb">
-      <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{compact ? 100 : 0}}%)" /></view>
-      <view class="seg-item {{!compact ? 'on' : ''}}" data-v="0" bindtap="setCompact">完整版（含组内对阵）</view>
-      <view class="seg-item {{compact ? 'on' : ''}}" data-v="1" bindtap="setCompact">精简版（仅看排名）</view>
+      <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{mode === 'summary' ? 200 : mode === 'compact' ? 100 : 0}}%)" /></view>
+      <view class="seg-item {{mode === 'full' ? 'on' : ''}}" data-v="full" bindtap="setMode">完整版</view>
+      <view class="seg-item {{mode === 'compact' ? 'on' : ''}}" data-v="compact" bindtap="setMode">精简版</view>
+      <view class="seg-item {{mode === 'summary' ? 'on' : ''}}" data-v="summary" bindtap="setMode">单站战报</view>
+    </view>
+    <view wx:else class="seg dp-seg has-thumb">
+      <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{mode === 'summary' ? 100 : 0}}%)" /></view>
+      <view class="seg-item {{mode !== 'summary' ? 'on' : ''}}" data-v="full" bindtap="setMode">对阵长图</view>
+      <view class="seg-item {{mode === 'summary' ? 'on' : ''}}" data-v="summary" bindtap="setMode">单站战报</view>
     </view>
 
     <!-- 顶部操作条（放在画布上方，避免原生画布遮挡按钮） -->

@@ -689,8 +689,13 @@ async function restoreDraw(id) {
 function withoutRemoved(list) {
   return (list || []).some((d) => removedDraws[d._id]) ? list.filter((d) => !removedDraws[d._id]) : list;
 }
-// 单场安排（发起人）：这一场的日期、时间、场地；三项都空 = 清除。返回 { slot }
+// 单场 / 批量安排（发起人）：这一场的日期、时间、场地；三项都空 = 清除。返回 { slot } / { slots, count }
 function setFixtureSlot(id, key, slot) { return cloudCall('setFixtureSlot', { drawId: id, key, slot }); }
+function setFixtureSlots(id, slots, drawVersion) {
+  const body = { drawId: id, slots };
+  if (drawVersion !== undefined) body.drawVersion = drawVersion;
+  return cloudCall('setFixtureSlot', body);
+}
 
 /* ---------- 报名 ---------- */
 async function fetchSignups(drawId) {
@@ -747,7 +752,7 @@ module.exports = {
   fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, removeMatch, getMatch,
   fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
-  cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot,
+  cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,
   _setCachePartBytes,
 };

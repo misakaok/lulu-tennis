@@ -195,7 +195,7 @@ Component({
       const activeRound = this.data.activeRound < rounds.length ? this.data.activeRound : 0;
       const next = {
         groups, rounds, champion, third, colH, isDouble, isTeam, activeRound, memW, pmemW,
-        both: d.mode === 'groups_ko', koPending, entryText: d.mode === 'groups_ko' ? E.koEntryText(d) : '',
+        both: d.mode === 'groups_ko', koPending,
       };
       const sig = JSON.stringify(next);
       if (sig === this._boardSig) return;

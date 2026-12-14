@@ -5,7 +5,8 @@
 .h-pin-top { margin-top: 2rpx; margin-left: 20rpx; } /* 标题行右边：和 40rpx 标题第一行居中 */
 .h-meta { font-size: 26rpx; opacity: 0.85; margin-top: 8rpx; }
 .h-seeds { margin-top: 18rpx; padding-top: 16rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.24); font-size: 24rpx; line-height: 1.7; }
-.h-seed { display: inline-block; margin-right: 24rpx; }
+.h-seed-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20rpx; }
+.h-seed { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .h-lbl { display: block; font-size: 24rpx; font-weight: 600; opacity: 0.95; margin-bottom: 4rpx; }
 
 /* 底部按钮：两行、每行两个，一样高；只有一个时占满一行 */
@@ -157,6 +158,36 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .sheet-acts { display: flex; margin: 24rpx -8rpx 0; }
 .sheet-a { flex: 1; margin: 0 8rpx; height: 84rpx; border-radius: 42rpx; font-size: 28rpx; }
 .btn-primary.sheet-a { line-height: 84rpx; box-shadow: none; }
+
+/* 一键智能排场（发起人底部弹层） */
+.as-trigger { flex: none; padding: 0 22rpx; height: 54rpx; line-height: 54rpx; font-size: 24rpx; }
+.as-sheet { max-height: 86vh; overflow-y: auto; }
+.as-blk { padding: 18rpx 0; border-top: 1rpx solid #EFEFF6; }
+.as-blk:last-child { padding-bottom: 0; }
+.as-lbl { font-size: 24rpx; color: #70708C; margin-bottom: 12rpx; }
+.as-chips { display: flex; gap: 10rpx; }
+.as-chip { flex: 1; height: 58rpx; line-height: 58rpx; text-align: center; border-radius: 16rpx; background: #EFEFF6; font-size: 24rpx; font-weight: 600; color: #5C5C76; }
+.as-chip.on { background: #8484B6; color: #fff; }
+.as-courts { display: flex; flex-wrap: wrap; margin: 0 -6rpx -10rpx; }
+.as-court { width: calc(25% - 12rpx); margin: 0 6rpx 10rpx; height: 58rpx; line-height: 58rpx; text-align: center; border-radius: 16rpx; background: #EFEFF6; font-size: 24rpx; font-weight: 600; color: #5C5C76; box-sizing: border-box; }
+.as-court.on { background: #C9E33A; color: #2E3600; }
+.as-mode-row { display: flex; align-items: center; justify-content: space-between; }
+.as-mode-row .as-lbl { margin-bottom: 0; }
+.as-modes { display: flex; background: #E9E9F4; border-radius: 14rpx; padding: 4rpx; }
+.as-mode { padding: 6rpx 18rpx; border-radius: 10rpx; font-size: 24rpx; font-weight: 600; color: #70708C; }
+.as-mode.on { background: #fff; color: #4F4F7D; }
+.as-prev { margin-top: 16rpx; padding: 18rpx 20rpx; border-radius: 20rpx; background: #F6F6FB; }
+.as-prev-s { font-size: 24rpx; font-weight: 600; color: #4F4F7D; }
+.as-prev-warn { margin-top: 6rpx; font-size: 22rpx; color: #A64848; }
+.as-prev-list { max-height: 220rpx; margin-top: 12rpx; }
+.as-wave { display: flex; align-items: flex-start; padding: 8rpx 0; }
+.as-wave + .as-wave { border-top: 1rpx solid #E9E9F4; }
+.as-wave:last-child { padding-bottom: 0; }
+.as-wt { flex: none; width: 88rpx; font-size: 24rpx; font-weight: 700; color: #4F4F7D; }
+.as-wi { flex: 1; min-width: 0; }
+.as-wline { display: flex; align-items: baseline; font-size: 22rpx; line-height: 1.5; color: #5C5C76; }
+.as-wc { flex: none; margin-right: 10rpx; font-weight: 600; color: #6E6EA3; }
+.as-ws { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* 候补段：前面一条细分隔线（沿用名单行之间的那条线），线下一行小字「候补」，候补从 1 重新编号 */
 .su-team + .su-whead { margin-top: 12rpx; border-top-color: #DCDCEA; } /* 比名单行之间的线深一档，看得出是分段 */

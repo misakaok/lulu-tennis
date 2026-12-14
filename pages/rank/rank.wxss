@@ -20,27 +20,32 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
   background: linear-gradient(148deg, rgba(163, 163, 203, 0.46) 0%, rgba(132, 132, 182, 0.72) 100%);
   box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.48), inset 0 0 0 1rpx rgba(255, 255, 255, 0.16);
 }
-/* 紧凑版透视网球场淡白矢量线条（4 条边线 + 中线 + 球网虚线），无图片文件、无文字 */
+/* 紧凑版透视网球场淡白矢量线条（4 条边线 + 中线 + 球网虚线；球网在冠军和第 2、3 名之间，只有冠军一人时不画），无图片文件、无文字 */
 .stage-court {
   position: absolute; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; z-index: 0;
-  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MDIgMzYwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS1vcGFjaXR5PSIwLjEyIiBzdHJva2Utd2lkdGg9IjEuNiI+PGxpbmUgeDE9IjE2MCIgeTE9IjAiIHgyPSItNjAiIHkyPSIzNjAiLz48bGluZSB4MT0iNTQyIiB5MT0iMCIgeDI9Ijc2MiIgeTI9IjM2MCIvPjxsaW5lIHgxPSIyMDUiIHkxPSIwIiB4Mj0iNDUiIHkyPSIzNjAiLz48bGluZSB4MT0iNDk3IiB5MT0iMCIgeDI9IjY1NyIgeTI9IjM2MCIvPjxsaW5lIHgxPSIxMjAiIHkxPSIxNDAiIHgyPSI1ODIiIHkyPSIxNDAiIHN0cm9rZS1kYXNoYXJyYXk9IjYgNiIgc3Ryb2tlLW9wYWNpdHk9IjAuMjIiLz48bGluZSB4MT0iMzUxIiB5MT0iMCIgeDI9IjM1MSIgeTI9IjE0MCIvPjwvZz48L3N2Zz4=") no-repeat center top / 100% 100%;
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MDIgMzYwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS1vcGFjaXR5PSIwLjEyIiBzdHJva2Utd2lkdGg9IjEuNiI+PGxpbmUgeDE9IjE2MCIgeTE9IjAiIHgyPSItNjAiIHkyPSIzNjAiLz48bGluZSB4MT0iNTQyIiB5MT0iMCIgeDI9Ijc2MiIgeTI9IjM2MCIvPjxsaW5lIHgxPSIyMDUiIHkxPSIwIiB4Mj0iNDUiIHkyPSIzNjAiLz48bGluZSB4MT0iNDk3IiB5MT0iMCIgeDI9IjY1NyIgeTI9IjM2MCIvPjxsaW5lIHgxPSI0NCIgeTE9IjE5MCIgeDI9IjY1OCIgeTI9IjE5MCIgc3Ryb2tlLWRhc2hhcnJheT0iNiA2IiBzdHJva2Utb3BhY2l0eT0iMC4yMiIvPjxsaW5lIHgxPSIzNTEiIHkxPSIwIiB4Mj0iMzUxIiB5Mj0iMTkwIi8+PC9nPjwvc3ZnPg==") no-repeat center top / 100% 100%;
+}
+.stage-court.solo {
+  background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA3MDIgMzYwIiBwcmVzZXJ2ZUFzcGVjdFJhdGlvPSJub25lIj48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS1vcGFjaXR5PSIwLjEyIiBzdHJva2Utd2lkdGg9IjEuNiI+PGxpbmUgeDE9IjE2MCIgeTE9IjAiIHgyPSItNjAiIHkyPSIzNjAiLz48bGluZSB4MT0iNTQyIiB5MT0iMCIgeDI9Ijc2MiIgeTI9IjM2MCIvPjxsaW5lIHgxPSIyMDUiIHkxPSIwIiB4Mj0iNDUiIHkyPSIzNjAiLz48bGluZSB4MT0iNDk3IiB5MT0iMCIgeDI9IjY1NyIgeTI9IjM2MCIvPjwvZz48L3N2Zz4=");
 }
 .c-hero, .c-runners { position: relative; z-index: 1; }
-.c-hero { display: flex; align-items: center; padding-bottom: 26rpx; }
-.c-hero.solo { padding-bottom: 0; }
+.c-hero { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26rpx; }
+.c-hero.solo { margin-bottom: 0; }
+.c-lead { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; }
 .c-avwrap { flex: none; margin-right: 24rpx; display: flex; align-items: center; justify-content: center; }
 .avatar.c-av { width: 116rpx; height: 116rpx; font-size: 46rpx; border: 5rpx solid #fff; box-shadow: 0 0 0 5rpx #C9E33A, 0 8rpx 24rpx rgba(46, 46, 74, 0.22); }
-.c-who { flex: 1; min-width: 0; }
+.c-who { flex: 0 1 auto; min-width: 0; }
 .c-tagrow { display: flex; align-items: center; margin-bottom: 6rpx; }
-.c-crown { display: inline-block; padding: 2rpx 14rpx; border-radius: 999rpx; background: #C9E33A; color: #2E3600; font-size: 22rpx; font-weight: 700; line-height: 1.4; }
-.c-scope { margin-left: 12rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.84); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.c-me { margin-left: 10rpx; padding: 0 10rpx; border-radius: 10rpx; background: rgba(255, 255, 255, 0.24); color: #fff; font-size: 22rpx; font-weight: 600; line-height: 1.45; }
+.c-crown { flex: none; display: inline-block; padding: 2rpx 14rpx; border-radius: 999rpx; background: #C9E33A; color: #2E3600; font-size: 22rpx; font-weight: 700; line-height: 1.4; }
+.c-scope { flex: 0 1 auto; min-width: 0; margin-left: 12rpx; font-size: 22rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-me { flex: none; margin-left: 10rpx; padding: 0 10rpx; border-radius: 10rpx; background: rgba(255, 255, 255, 0.24); color: #fff; font-size: 22rpx; font-weight: 600; line-height: 1.45; }
 .c-hname { font-size: 36rpx; font-weight: 700; color: #fff; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.c-meta { margin-top: 6rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.88); }
+.c-meta { margin-top: 6rpx; font-size: 24rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .c-score { flex: none; text-align: right; padding-left: 16rpx; }
 .c-score-v { font-size: 72rpx; font-weight: 800; line-height: 0.95; color: #fff; }
 .c-score-v.sm { font-size: 50rpx; line-height: 1.05; }
 .c-score-l { margin-top: 8rpx; }
+.c-score-l.on-dark { color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 
 /* 第 2、3 名并排毛玻璃双格（与战绩页 .ms、球员卡 .pc-stats 同款 0.16 烟熏冷紫底） */
 .c-runners { display: flex; }
@@ -61,14 +66,13 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
   font-size: 22rpx; font-weight: 800; box-shadow: 0 2rpx 6rpx rgba(46, 46, 74, 0.22);
 }
 .c-rno.r2 { background: #fff; color: #4F4F7D; }
-.c-rno.r3 { background: #FBF0C8; color: #9a6a00; }
+.c-rno.r3 { background: #fff; color: #4F4F7D; }
 .c-rinfo { flex: 1; min-width: 0; }
 .c-rname { font-size: 26rpx; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.c-rrec { margin-top: 2rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.82); white-space: nowrap; }
+.c-rrec { margin-top: 2rpx; font-size: 24rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); white-space: nowrap; }
 .c-rval { flex: none; text-align: right; margin-left: 8rpx; display: flex; flex-direction: column; align-items: flex-end; }
 .c-rlv { font-size: 36rpx; font-weight: 800; line-height: 1.05; color: #fff; }
 .c-rlv.sm { font-size: 26rpx; }
-.c-rprov { margin-top: 2rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.78); }
 
 .table { padding: 0 26rpx 10rpx; overflow: hidden; } /* 表头轻紫底铺满顶边，「我」那一行的底色铺满到卡片边上：按卡片圆角裁掉，不露出直角 */
 .tr { display: flex; align-items: center; min-height: 98rpx; border-top: 1rpx solid #EFEFF6; font-size: 28rpx; }
@@ -90,7 +94,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .more-bar { margin-top: 16rpx; padding: 20rpx 0; border-radius: 20rpx; background: rgba(132, 132, 200, 0.16); text-align: center; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 
 .lv { font-weight: 700; color: #4F4F7D; font-size: 30rpx; line-height: 1.1; }
-.prov { margin-top: 4rpx; padding: 0 10rpx; border-radius: 12rpx; background: #EFEFF6; color: #6E6EA3; font-size: 22rpx; font-weight: 600; line-height: 1.45; }
 .tr.me { background: #F6F6FB; margin: 0 -26rpx; padding: 0 26rpx; }
 /* 「我」在最后一行：底色一直铺到卡片底边，不在下面留一条白边 */
 .tr.me:last-child { min-height: 108rpx; margin-bottom: -10rpx; padding-bottom: 10rpx; box-sizing: border-box; }
@@ -108,7 +111,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .flt-row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 18rpx; }
 /* 全部 / 单打 / 双打：没有灰槽，选中的是白底淡紫字（和上面分段选中的样子一致），比上面的分段轻一级 */
 .type-chips { display: flex; flex: none; }
-.type-chip { height: 56rpx; line-height: 56rpx; padding: 0 22rpx; border-radius: 28rpx; font-size: 24rpx; color: #5C5C76; }
+.type-chip { height: 56rpx; line-height: 56rpx; padding: 0 18rpx; border-radius: 28rpx; font-size: 24rpx; color: #5C5C76; }
 .type-chip + .type-chip { margin-left: 4rpx; }
 .type-chip.on { background: #fff; color: #4F4F7D; font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(80, 80, 140, 0.1), 0 1rpx 2rpx rgba(80, 80, 140, 0.06); }
 .flt-btn { display: flex; align-items: center; min-width: 0; margin-left: 16rpx; height: 56rpx; padding: 0 22rpx; border-radius: 28rpx; background: rgba(255, 255, 255, 0.68); font-size: 24rpx; }
@@ -185,3 +188,43 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .em-tick { position: absolute; top: 30rpx; width: 8rpx; height: 8rpx; margin-left: -4rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.45); }
 .em-tick.zero { top: 18rpx; width: 4rpx; height: 32rpx; margin-left: -2rpx; border-radius: 2rpx; background: #fff; }
 .em-egg { position: absolute; top: 8rpx; width: 40rpx; height: 50rpx; margin-left: -20rpx; border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%; background: #fff; box-shadow: 0 4rpx 10rpx rgba(46, 46, 74, 0.28); }
+
+/* 黄金搭档榜（2026-12-14 方案 A）：双人轻叠头像 + 播报台第 2、3 名上下两行 + 精简 3 列白卡 */
+.pr-avs { display: flex; align-items: center; flex: none; }
+.pr-avs.lg { margin-right: 22rpx; }
+.pr-avs.md { margin-right: 16rpx; }
+.avatar.pr-av { width: 84rpx; height: 84rpx; font-size: 32rpx; border: 4rpx solid #fff; box-shadow: 0 0 0 4rpx #C9E33A, 0 6rpx 18rpx rgba(46, 46, 74, 0.2); }
+.pr-avs.lg .pr-av2 { margin-left: -22rpx; }
+.avatar.pr-rav { width: 46rpx; height: 46rpx; font-size: 22rpx; border: 3rpx solid rgba(255, 255, 255, 0.9); }
+.pr-avs.sm .pr-av2 { margin-left: -14rpx; }
+.avatar.pr-tav { width: 56rpx; height: 56rpx; font-size: 24rpx; border: 3rpx solid #fff; }
+.pr-avs.md .pr-av2 { margin-left: -16rpx; }
+
+.c-run.pr-run { flex-direction: column; align-items: stretch; padding: 18rpx 20rpx; }
+.pr-rtop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10rpx; }
+.pr-rleft { display: flex; align-items: center; }
+.pr-rno {
+  width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center; border-radius: 50%; margin-right: 10rpx;
+  font-size: 22rpx; font-weight: 800; box-shadow: 0 2rpx 6rpx rgba(46, 46, 74, 0.22);
+}
+.pr-rno.r2 { background: #fff; color: #4F4F7D; }
+.pr-rno.r3 { background: #fff; color: #4F4F7D; }
+
+.pr-table { padding: 0 26rpx 12rpx; }
+.pr-th {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 62rpx; margin: 0 -26rpx; padding: 0 26rpx;
+  background: #F6F6FB; color: #70708C; font-size: 22rpx; font-weight: 600;
+}
+.pr-tr { display: flex; align-items: center; min-height: 104rpx; }
+.pr-tr + .pr-tr { border-top: 1rpx solid #EFEFF6; }
+.pr-tr.me { background: #F6F6FB; margin: 0 -26rpx; padding: 0 26rpx; }
+.pr-who { flex: 1; min-width: 0; margin-right: 12rpx; }
+.pr-nm { font-size: 28rpx; font-weight: 600; color: #2E2E4A; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-sub { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
+.pr-stat { flex: none; text-align: right; min-width: 112rpx; display: flex; flex-direction: column; align-items: flex-end; }
+.pr-val { font-size: 30rpx; font-weight: 700; color: #4F4F7D; line-height: 1.1; }
+.pr-bar { width: 88rpx; margin-top: 8rpx; }
+.pr-rate-sub { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
+.pr-foot { padding: 18rpx 0 6rpx; text-align: center; font-size: 22rpx; color: #70708C; }
+.pr-foot.solo { padding: 4rpx 0 18rpx; }

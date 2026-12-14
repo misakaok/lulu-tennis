@@ -564,6 +564,31 @@ test('自绘标签栏点击与选中态同步（2026-12-14）：5 个 tab 页 on
   inst.go({ currentTarget: { dataset: { i: 3 } } });
   assert.deepStrictEqual(switched, ['/pages/draw/draw'], '带前导斜杠的 route 也能准确识别当前页');
 
+  // 防闪烁（2026-12-14）：
+  // 1. 已锁定归属下标的底栏实例，切回时即使 pageLifetimes.show 拿到过期路由也不闪成上一页（且 0 次 setData）
+  let sets = 0;
+  inst.setData = (o) => { sets++; Object.assign(inst.data, o); };
+  route = 'pages/draw/draw';
+  def.pageLifetimes.show.call(inst);
+  assert.strictEqual(inst.data.selected, 3, '已锁定归属为 3，不被滞后路由 0 覆盖');
+  assert.strictEqual(sets, 0, '状态无变化时不触发多余 setData');
+
+  // 2. 首次点击新 tab：go() 记下目标下标，新 tab 首次 attached 即使路由滞后也一步选中目标，且 selected + dots 合并单次 setData
+  route = 'pages/draw/draw';
+  TB.dot(4, true);
+  inst.go({ currentTarget: { dataset: { i: 2 } } });
+  let sets2 = 0;
+  const inst2 = Object.assign({ data: JSON.parse(JSON.stringify(def.data)), setData(o) { sets2++; Object.assign(this.data, o); } }, def.methods);
+  def.lifetimes.attached.call(inst2);
+  assert.strictEqual(inst2.data.selected, 2, '首次进入「排行」一步高亮 2，不先闪成上一页 0');
+  assert.strictEqual(inst2.data.dots[4], true);
+  assert.strictEqual(sets2, 1, 'selected 与 dots 合并为单次 setData');
+  def.lifetimes.detached.call(inst2);
+
+  // 3. 双图叠放预解码，不动态切 <image src> 引发换图闪白
+  const tbXml = read('custom-tab-bar/index.wxml');
+  assert.ok(/src="\{\{item\.icon\}\}"/.test(tbXml) && /src="\{\{item\.on\}\}"/.test(tbXml) && !/selected === index \? item\.on/.test(tbXml), '未选中与选中图标叠放常驻，不切换 image src');
+
   def.lifetimes.detached.call(inst);
   delete require.cache[tp]; delete require.cache[cp];
   delete global.wx; delete global.getCurrentPages;

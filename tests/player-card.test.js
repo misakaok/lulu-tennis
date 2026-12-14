@@ -286,7 +286,7 @@ test('按水平只看水平高低（2026-11-25 用户选的）：定级中的也
   page.onLoad();
   assert.deepStrictEqual(page.list.map((p) => [p.name, p.rank, p.provisional]), [['花椰菜', 1, true], ['大芋头', 2, true], ['Ethan', 3, false], ['路人', 4, true]], '不管定级与否，水平高的在前');
   assert.ok(page.list.every((p, i) => !i || page.list[i - 1].level >= p.level), '按水平从高到低');
-  assert.strictEqual(JSON.stringify(page.data.top.map((p) => [p.name, p.rank, p.mainLbl])), JSON.stringify([['花椰菜', 1, '定级中'], ['大芋头', 2, '定级中'], ['Ethan', 3, '水平']]), '播报台前三按名次放（1 / 2 / 3），定级中的标「定级中」');
+  assert.strictEqual(JSON.stringify(page.data.top.map((p) => [p.name, p.rank, p.mainLbl])), JSON.stringify([['花椰菜', 1, '水平'], ['大芋头', 2, '水平'], ['Ethan', 3, '水平']]), '播报台前三按名次放（1 / 2 / 3），定级中的也写「水平」，排行页不标「定级中」');
   assert.strictEqual(page.data.lead.name, '花椰菜');
   assert.deepStrictEqual(page.data.runners.map((p) => p.name), ['大芋头', 'Ethan']);
   assert.deepStrictEqual(page.data.ranked.map((p) => [p.name, p.rank]), [['路人', 4]], '下方列表从第 4 名起排，不与前三重复');

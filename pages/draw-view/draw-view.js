@@ -7,6 +7,7 @@ const cloud = require('../../utils/cloud');
 const pick = require('../../utils/pick');
 const C = require('../../utils/cup');
 const SC = require('../../utils/slot-conflict');
+const AS = require('../../utils/auto-slot'); // 发起人一键智能排场（纯计算，保存仍走 setFixtureSlot）
 const CP = require('../../utils/court-plan'); // 「场地」：按场地 × 开打时间看某一天的场次（只是换一种排法，不存数据）
 const WV = require('../../utils/withdraw-view'); // 「退赛／弃权」筛选：只整理现有的赛程和退赛名单
 const Card = require('../../utils/share-card'); // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
@@ -99,9 +100,10 @@ Page({
     isDouble: false, signups: [], rkW: 1, wdW: 0, signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
-    matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, myLineups: [], reveal: null, lineupPicks: null,
+    matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, autoSlot: null, canAutoSlot: false, myLineups: [], reveal: null, lineupPicks: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
     courts: E.COURTS.map((c) => c || '沿用活动场地'),
+    stepOpts: AS.STEP_OPTS,
   },
 
   onLoad(options) {
@@ -1040,6 +1042,7 @@ Page({
     setChanged(this, {
       rotRounds,
       plan, courtDay: plan.day, tab, tabSeg: tab === this.data.tab ? this.data.tabSeg : tab, // 场地标签没了退回场次：滑块跟着
+      canAutoSlot: !!(this.data.isOwner && !ended && d.status !== 'signup' && items.some((x) => !x.done)),
       wdView: { entrants: only ? wv.entrants.filter((x) => x.mine) : wv.entrants, rows: only ? wv.rows.filter((x) => x.mine) : wv.rows },
       wdCount: wv.count,
       schedule: this.data.onlyMine ? items.filter((x) => x.mine) : items,
@@ -1167,6 +1170,115 @@ Page({
       this.renderSchedule();
       wx.showToast({ title: r.slot ? '已保存安排' : '已清除安排', icon: 'none' });
     } catch (e) { wx.showModal({ title: '保存失败', content: e.message || '请稍后再试', showCancel: false }); }
+    finally { this.setData({ busy: false }); }
+  },
+
+  /* ---------- 一键智能排场（发起人）：按可用场地、开打时间、单场时长零冲突批量排定 ---------- */
+  buildAutoPreview(cfg) {
+    const res = AS.autoSchedule(this.d, this.data.matches, this.uidOf, cfg);
+    const hasFixed = res.kept > 0 || (cfg.overwrite && (this.items || []).some((x) => !x.done && x.slot && x.slot.time));
+    const courtChips = AS.COURT_OPTS.map((c) => ({ name: c, on: cfg.courts.includes(c) }));
+    const summary = res.count
+      ? `将排 ${res.count} 场 · ${res.startTime}～${res.finishTime}${res.backToBack ? ` · 连打 ${res.backToBack} 人次` : ' · 零冲突无连打'}`
+      : (res.kept ? '未完赛场次都已排好，可切换「重排全部」' : '当前没有待安排的未完赛场次');
+    return Object.assign({}, cfg, {
+      courtChips,
+      hasFixed,
+      preview: {
+        count: res.count,
+        kept: res.kept,
+        overflow: res.overflow,
+        summary,
+        waves: res.waves,
+      },
+    });
+  },
+  openAutoSlot() {
+    if (!this.data.isOwner || !this.d || this.d.status === 'signup' || this.d.endedAt) return;
+    const defTime = this.d.startTime && /^\d{2}:\d{2}$/.test(this.d.startTime) ? this.d.startTime : '09:00';
+    const base = {
+      date: this.d.date || require('../../utils/next-match').todayOf(),
+      startTime: defTime,
+      stepMins: AS.defaultStep(this.d),
+      courts: AS.defaultCourts(this.d),
+      overwrite: false,
+    };
+    const next = this.buildAutoPreview(base);
+    // 如果未完赛场次已经全排过、默认「仅排未安排」算出 0 场，自动切到「重排全部」方便调整
+    const finalState = !next.preview.count && next.preview.kept
+      ? this.buildAutoPreview(Object.assign({}, base, { overwrite: true }))
+      : next;
+    this.setData({ autoSlot: finalState });
+  },
+  autoSlotCancel() { this.setData({ autoSlot: null }); },
+  noop() {},
+  autoSlotDate(e) {
+    const a = this.data.autoSlot; if (!a) return;
+    this.setData({ autoSlot: this.buildAutoPreview({ date: e.detail.value, startTime: a.startTime, stepMins: a.stepMins, courts: a.courts, overwrite: a.overwrite }) });
+  },
+  autoSlotTime(e) {
+    const a = this.data.autoSlot; if (!a) return;
+    this.setData({ autoSlot: this.buildAutoPreview({ date: a.date, startTime: e.detail.value, stepMins: a.stepMins, courts: a.courts, overwrite: a.overwrite }) });
+  },
+  autoSlotStep(e) {
+    const a = this.data.autoSlot; if (!a) return;
+    const stepMins = Number(e.currentTarget.dataset.m);
+    if (!stepMins || stepMins === a.stepMins) return;
+    this.setData({ autoSlot: this.buildAutoPreview({ date: a.date, startTime: a.startTime, stepMins, courts: a.courts, overwrite: a.overwrite }) });
+  },
+  autoSlotCourt(e) {
+    const a = this.data.autoSlot; if (!a) return;
+    const c = e.currentTarget.dataset.c;
+    if (!c) return;
+    let courts = a.courts.slice();
+    if (courts.includes(c)) {
+      if (courts.length <= 1) { wx.showToast({ title: '至少保留 1 片场地', icon: 'none' }); return; }
+      courts = courts.filter((x) => x !== c);
+    } else {
+      courts.push(c);
+    }
+    this.setData({ autoSlot: this.buildAutoPreview({ date: a.date, startTime: a.startTime, stepMins: a.stepMins, courts, overwrite: a.overwrite }) });
+  },
+  autoSlotMode(e) {
+    const a = this.data.autoSlot; if (!a) return;
+    const overwrite = e.currentTarget.dataset.v === '1';
+    if (overwrite === a.overwrite) return;
+    this.setData({ autoSlot: this.buildAutoPreview({ date: a.date, startTime: a.startTime, stepMins: a.stepMins, courts: a.courts, overwrite }) });
+  },
+  async autoSlotApply() {
+    const a = this.data.autoSlot;
+    if (!a || this.data.busy) return;
+    const res = AS.autoSchedule(this.d, this.data.matches, this.uidOf, a);
+    if (!res.count) { wx.showToast({ title: '没有需要安排的场次', icon: 'none' }); return; }
+    const clearCnt = Object.keys(res.clearSlots || {}).length;
+    if (res.overflow > 0) {
+      const go = await new Promise((done) => wx.showModal({
+        title: `还有 ${res.overflow} 场未排入`,
+        content: `这 ${res.overflow} 场超出当天 23:59 未排入${clearCnt ? '，其原有安排会被清空以避免撞场' : ''}。确认先保存已排好的 ${res.count} 场吗？`,
+        cancelText: '返回修改',
+        confirmText: '继续排场',
+        success: (r) => done(r.confirm),
+        fail: () => done(false),
+      }));
+      if (!go) return;
+    }
+    const payload = Object.assign({}, res.clearSlots || {}, res.slots);
+    this.setData({ busy: true });
+    try {
+      const r = await db.setFixtureSlots(this.id, payload, this.d.drawVersion || 0);
+      const slots = Object.assign({}, this.d.slots || {});
+      const saved = r.slots || payload;
+      Object.keys(saved).forEach((k) => {
+        const v = saved[k];
+        if (v) slots[k] = v; else delete slots[k];
+      });
+      this.d = Object.assign({}, this.d, { slots });
+      this.setData({ autoSlot: null, courtDay: a.date || this.data.courtDay });
+      this.renderSchedule();
+      // 排好之后直接切到「场地」网格，方便发起人一览全场
+      if (this.data.plan && this.data.plan.count) this.setData({ tab: 'courts', tabSeg: 'courts' });
+      wx.showToast({ title: `已排好 ${res.count} 场比赛`, icon: 'none' });
+    } catch (e) { wx.showModal({ title: '排场失败', content: e.message || '请稍后再试', showCancel: false }); }
     finally { this.setData({ busy: false }); }
   },
 

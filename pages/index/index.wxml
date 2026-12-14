@@ -80,10 +80,11 @@
     <block wx:if="{{!pickDate}}"><view class="date">{{g.label}}</view></block>
     <view wx:for="{{g.items}}" wx:key="_id" class="mc win-{{item.winner}}" data-id="{{item._id}}" bindtap="openMatch" bindlongpress="onLong">
       <view class="mc-meta">
-        <text class="mc-type">{{item.typeText}}</text>
-        <text wx:if="{{item.eventText}}" class="mc-ev">{{item.eventText}}</text>
-        <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mc-tag">{{t.t}}</text>
-        <text wx:if="{{item.alert}}" class="ui-tag {{item.alert === '新' ? 'solid' : 'warn'}} mc-tag">{{item.alert}}</text>
+        <view class="mc-ev">
+          <text class="mc-ev-t">{{item.eventTitle}}</text>
+          <view wx:if="{{item.eventStageParts.length}}" class="mc-ev-s"><text wx:for="{{item.eventStageParts}}" wx:key="index" wx:for-item="s"><text class="mc-ev-dot">·</text>{{s}}</text></view>
+        </view>
+        <text wx:if="{{item.alert}}" class="ui-tag mc-hl {{item.alert === '新' ? 'solid' : 'warn'}}">{{item.alert}}</text>
       </view>
       <view class="mc-body">
         <view class="sd {{item.winner === 'a' ? 'w' : ''}}">
