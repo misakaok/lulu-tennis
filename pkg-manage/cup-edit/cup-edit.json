@@ -1,5 +1,7 @@
 {
   "navigationBarTitleText": "补录积分",
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false,
   "usingComponents": {
     "member-sheet": "/components/member-sheet/member-sheet"
   }

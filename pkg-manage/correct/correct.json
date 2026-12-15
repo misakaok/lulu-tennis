@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "修改比分",
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false,
   "usingComponents": { "score-sets": "/pkg-manage/components/score-sets/score-sets" }
 }

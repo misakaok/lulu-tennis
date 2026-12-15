@@ -33,6 +33,7 @@ Page({
   },
 
   onLoad(options) {
+    if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     this.drawId = options.drawId;
     this.key = options.key;
     this.pendingScorer = options.scorer || ''; // 记分页 redirectTo 过来：加载完再预填

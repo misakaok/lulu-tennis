@@ -36,6 +36,7 @@ Page({
   },
 
   onLoad(o) {
+    if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     let last = {};
     try { last = wx.getStorageSync('last_rules') || {}; } catch (e) {}
     this.setData({ cfg: S.cfgOf(last) });

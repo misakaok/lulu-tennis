@@ -40,7 +40,7 @@ function wxStub(store, nav, modal) {
       if (modal.cancel && modal.cancel.includes(o.title)) { (o.complete || o.success || (() => {}))({ confirm: false, cancel: true }); return; }
       (o.complete || o.success || (() => {}))({ confirm: true });
     },
-    showLoading() {}, hideLoading() {}, showActionSheet() {},
+    showLoading() {}, hideLoading() {}, showActionSheet() {}, hideShareMenu() {},
     getAccountInfoSync: () => ({ miniProgram: { envVersion: 'release' } }),
   };
 }
@@ -49,20 +49,28 @@ function gate(state, store, nav) {
   return load('pages/gate/gate.js', wxStub(store, nav), {
     '../../utils/cloud': { call: async (action) => { assert.strictEqual(action, 'acceptInvite'); state.status = 'active'; return {}; } },
     '../../utils/member': { clearProtected() {}, status: async () => ({ status: state.status, hasProfile: state.hasProfile, name: '小林', uid: 'lin' }) },
-    '../../utils/share-card': { FALLBACK: '' },
   });
 }
 
 test('准入页：打开时不清本机数据（正式成员点开邀请链接不丢训练打卡、赛季目标等）；不是正式成员时由 member.status 清（2026-12-03）', async () => {
   const store = { growth_season_goals_v1: { 'lin:2026': { matches: 50 } } }, nav = [];
-  let cleared = 0;
-  const g = load('pages/gate/gate.js', wxStub(store, nav), {
+  let cleared = 0, hidShare = 0;
+  const wx = Object.assign(wxStub(store, nav), { hideShareMenu() { hidShare++; } });
+  const g = load('pages/gate/gate.js', wx, {
     '../../utils/cloud': { call: async () => ({}) },
     '../../utils/member': { clearProtected() { cleared++; }, status: async () => ({ status: 'active', hasProfile: true, name: '小林', uid: 'lin' }) },
-    '../../utils/share-card': { FALLBACK: '' },
   });
   g.onLoad({ invite: 'abc123' });
   await g.load();
+  assert.strictEqual(hidShare, 1, '准入页 onLoad 调用 wx.hideShareMenu');
+  assert.strictEqual(g.onShareAppMessage, undefined, '准入页已关闭分享，邀请统一由成员管理发出');
+  const gateCfg = JSON.parse(fs.readFileSync(path.join(__dirname, '../pages/gate/gate.json'), 'utf8'));
+  assert.strictEqual(gateCfg.enableShareAppMessage, false);
+  assert.strictEqual(gateCfg.enableShareTimeline, false);
+  const drawXml = fs.readFileSync(path.join(__dirname, '../pages/draw/draw.wxml'), 'utf8');
+  assert.ok(/网球对阵与比分统计/.test(drawXml) && /对阵排表与比分统计/.test(drawXml) && !/记录比赛|私人网球活动管理/.test(drawXml), '访客介绍卡使用纯工具表述，避免触发「社交-笔记」误判');
+  const gateJs = fs.readFileSync(path.join(__dirname, '../pages/gate/gate.js'), 'utf8');
+  assert.ok(/网球对阵与比分统计/.test(gateJs) && !/私人网球活动管理/.test(gateJs));
   assert.strictEqual(cleared, 0, '正式成员打开准入页：不清');
   assert.ok(store.growth_season_goals_v1, '本机的赛季目标还在');
   const mem = require('fs').readFileSync(require('path').join(__dirname, '..', 'utils/member.js'), 'utf8');

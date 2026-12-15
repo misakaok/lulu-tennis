@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "比赛详情",
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false,
   "usingComponents": { "match-social": "/pkg-manage/components/match-social/match-social" }
 }

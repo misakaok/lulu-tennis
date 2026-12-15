@@ -13,6 +13,7 @@ Page({
   data: { loading: true, error: '', mode: 'request', aLabel: '', bLabel: '', current: '', ruleText: '', setGames: 4, noAd: true, bestOf: 1, mtb: false, mtbTo: 10, init: [], reason: '', reasons: E.REASONS.score, check: { ok: false, msg: '' }, submitting: false },
 
   onLoad(o) {
+    if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     this.id = o.matchId;
     const mode = o.mode === 'admin' ? 'admin' : 'request';
     this.setData({ mode });

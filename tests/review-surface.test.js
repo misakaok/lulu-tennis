@@ -231,12 +231,17 @@ T.push({ name: '界面：卡片里带分隔线的列表行，第一行上面不�
   assert.deepStrictEqual(firstOfType, []);
 } });
 
-T.push({ name: '只有活动首页能分享：战绩、排行、球拍、我的这 4 个 tab 页不能转发、不能分享到朋友圈（配置关掉、onLoad 隐藏菜单、没有分享处理函数）', fn() {
-  for (const n of ['index', 'rank', 'racket', 'me']) {
-    const cfg = JSON.parse(fs.readFileSync(path.join(root, `pages/${n}/${n}.json`), 'utf8'));
-    const js = fs.readFileSync(path.join(root, `pages/${n}/${n}.js`), 'utf8');
-    assert.strictEqual(cfg.enableShareAppMessage, false, n); assert.strictEqual(cfg.enableShareTimeline, false, n);
-    assert.ok(/wx\.hideShareMenu\(/.test(js) && !/onShareAppMessage|onShareTimeline/.test(js), n);
+T.push({ name: '分享范围守门：只有活动首页、活动详情、成员管理邀请能分享，其余全部注册页面（含准入页）一律关闭分享（配置关掉、onLoad 隐藏菜单、无分享回调）', fn() {
+  const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+  const ALLOW = new Set(['pages/draw/draw', 'pages/draw-view/draw-view', 'pkg-manage/members/members']);
+  for (const p of allPages(app)) {
+    if (ALLOW.has(p)) continue;
+    const cfg = JSON.parse(fs.readFileSync(path.join(root, p + '.json'), 'utf8'));
+    const js = fs.readFileSync(path.join(root, p + '.js'), 'utf8');
+    assert.strictEqual(cfg.enableShareAppMessage, false, p + ' 缺少 enableShareAppMessage: false');
+    assert.strictEqual(cfg.enableShareTimeline, false, p + ' 缺少 enableShareTimeline: false');
+    assert.ok(/wx\.hideShareMenu\(/.test(js), p + ' 缺少 wx.hideShareMenu()');
+    assert.ok(!/onShareAppMessage|onShareTimeline/.test(js), p + ' 不应定义分享回调');
   }
 } });
 

@@ -484,7 +484,7 @@ test('分享封面：只画日期、时间和人数（不画活动名称、昵�
   assert.ok(/imageUrl: this\.cover \|\| Card\.FALLBACK/.test(view) && /promise: this\.drawCover\(\)/.test(view));
   assert.ok(!/COVER_DELAY_MS|setTimeout\(r, COVER/.test(view), '进页面不在后台画封面（2026-12-06 安卓往上滑卡一下）');
   assert.ok(/<canvas wx:if="\{\{cvOn\}\}" type="2d" id="share-cv"/.test(fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.wxml'), 'utf8')), '画布要画时才放上去');
-  for (const p of ['pages/gate/gate.js', 'pkg-manage/members/members.js']) assert.ok(/imageUrl: SHARE_IMAGE/.test(fs.readFileSync(path.join(__dirname, '..', p), 'utf8')), p);
+  assert.ok(/imageUrl: SHARE_IMAGE/.test(fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.js'), 'utf8')), 'pkg-manage/members/members.js');
   assert.ok(fs.existsSync(path.join(__dirname, '..', Card.FALLBACK)));
   // 有底图（界面配图 share-bg）：先铺底图，不再画渐变和左上的小球，文字照旧
   assert.ok(fs.existsSync(path.join(__dirname, '..', Card.BG)) && fs.statSync(path.join(__dirname, '..', Card.BG)).size < 80 * 1024);

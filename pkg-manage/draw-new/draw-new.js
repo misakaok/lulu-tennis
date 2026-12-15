@@ -47,6 +47,7 @@ Page({
   goHome() { wx.reLaunch({ url: '/pages/draw/draw' }); },
 
   async onLoad(options) {
+    if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     const editingSettings = !!(options && options.id && options.settings === '1');
     // 每次打开都实时校验身份；本机记得是管理员（24 小时内确认过）就先显示表单、校验在后台跑，不通过再收起（提交仍由云端校验）
     const M = require('../../utils/member');

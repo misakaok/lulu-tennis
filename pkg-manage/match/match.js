@@ -86,6 +86,7 @@ function extrasOf(all, players, m, myId) {
 Page({
   data: { loading: true, ready: false, error: '', m: null, revocable: false, preset: null, changes: [], why: null, whyOpen: false, cmp: null },
   onLoad(o) {
+    if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     this.id = o.id;
     this.preview();
     this.load();

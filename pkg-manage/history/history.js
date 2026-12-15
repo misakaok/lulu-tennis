@@ -22,6 +22,7 @@ Page({
     shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true,
   },
   onLoad(o) {
+    if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     this.page = 1;
     this.setData({ uid: decodeURIComponent(o.uid || ''), today: ymd(new Date()) });
     // 这次启动已经读到过战绩就用内存里的共享数据画（和 load 拿到的同一批数组，没变就不再重算），还没读到过才读本机缓存（2026-12-08 提速）

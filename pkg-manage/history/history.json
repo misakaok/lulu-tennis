@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "全部战绩",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false
 }

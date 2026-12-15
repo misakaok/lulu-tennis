@@ -1,3 +1,5 @@
 {
-  "navigationBarTitleText": "我的资料"
+  "navigationBarTitleText": "我的资料",
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false
 }

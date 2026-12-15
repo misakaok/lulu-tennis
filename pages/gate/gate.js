@@ -6,9 +6,8 @@
 const cloud = require('../../utils/cloud');
 const member = require('../../utils/member');
 const E = require('../../utils/event');
-const SHARE_IMAGE = require('../../utils/share-card').FALLBACK; // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 
-const TITLE = { none: '私人网球活动管理', pending: '申请已提交，等待审核', rejected: '申请未通过', removed: '成员资格已取消', active: '你已是正式成员' };
+const TITLE = { none: '网球对阵与比分统计', pending: '申请已提交，等待审核', rejected: '申请未通过', removed: '成员资格已取消', active: '你已是正式成员' };
 // 开发版预览：模拟器里管理员总是正式成员，看不到准入页。开发者工具「编译模式」用参数 preview=none / pending / rejected / removed
 // 打开对应状态（可再加 invite=任意值 看邀请链接进来的样子）。只在开发版生效，按钮不会提交；体验版、正式版忽略这个参数
 const PREVIEW = { none: 1, pending: 1, rejected: 1, removed: 1 };
@@ -21,6 +20,7 @@ function descOf(status) { return status === 'active' ? '欢迎回来！' : ''; }
 Page({
   data: { loading: true, status: 'none', title: '', desc: '', invite: '', mode: '', code: '', name: '', busy: false },
   onLoad(o) {
+    wx.hideShareMenu({ fail() {} }); // 准入页关闭分享，邀请统一由成员管理发出
     this.preview = previewOf(o);
     this.setData({ invite: o.invite || '' });
     // 打开准入页时不清本机数据（2026-12-03）：正式成员点开邀请链接也会来这里，原来一打开就清，训练打卡、赛季目标、场边记分草稿全丢了。
@@ -81,5 +81,4 @@ Page({
     const home = '/pages/draw/draw';
     wx.reLaunch({ url: to || home, fail: () => { if (to) wx.reLaunch({ url: home }); } });
   },
-  onShareAppMessage() { return { title: 'LULU 网球', path: '/pages/gate/gate', imageUrl: SHARE_IMAGE }; }, // 分享出去也只能看到准入页
 });

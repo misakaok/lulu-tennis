@@ -6,7 +6,7 @@ const nav = require('../../utils/nav');
 Page({
   data: { loading: true, error: '', title: '', value: null, saving: false },
 
-  onLoad(o) { this.id = o.id; this.preview(); this.load(); },
+  onLoad(o) { if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} }); this.id = o.id; this.preview(); this.load(); },
 
   // 从活动详情点「编辑」进来（2026-11-24 用户嫌打开慢）：本机 24 小时内确认过是管理员，就先用活动详情刚读到的活动
   //   （内存里 60 秒，db.peekDrawDetail）填好表单；云端身份和活动读完后，内容没变就不动（免得冲掉正在改的），

@@ -30,6 +30,7 @@ Page({
   },
 
   onLoad(options) {
+    if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     this.fromSignup = options && options.from === 'signup';
     this.fromGate = options && options.from === 'gate'; // 用邀请码刚加入：先设置资料，完成或「稍后再设置」后进小程序
     this.fromPhoto = options && options.from === 'photo'; // 报名成功后的「加一张照片？」点了「添加照片」
