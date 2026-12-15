@@ -1,13 +1,13 @@
 // 准入页：不是正式成员时所有页面都会跳到这里（云函数也会拦截一切数据请求）
 //   默认「用邀请码加入」：填邀请码和昵称，提交后直接成为正式成员（或用管理员给的邀请链接，邀请码已带上）
-//   没有邀请码时可以改为「提交申请」，等管理员审核
+//   不提供自助申请（2026-12-15 审核整改）：没有口令找管理员要；之前提交过申请、还在等确认的（pending）照旧显示等待状态，有口令也能直接进入
 //   status：none 未申请 / pending 待审核 / rejected 申请未通过 / removed 成员资格已取消 / active 已是成员
-//   mode：code 用邀请码加入 / apply 提交申请 / wait 已申请、等审核
+//   mode：code 输入球队口令 / wait 已申请、等确认
 const cloud = require('../../utils/cloud');
 const member = require('../../utils/member');
 const E = require('../../utils/event');
 
-const TITLE = { none: '网球对阵与比分统计', pending: '申请已提交，等待审核', rejected: '申请未通过', removed: '成员资格已取消', active: '你已是正式成员' };
+const TITLE = { none: '球队成员验证', pending: '申请已提交，等待确认', rejected: '暂未通过确认', removed: '球队成员验证', active: '已完成验证' };
 // 开发版预览：模拟器里管理员总是正式成员，看不到准入页。开发者工具「编译模式」用参数 preview=none / pending / rejected / removed
 // 打开对应状态（可再加 invite=任意值 看邀请链接进来的样子）。只在开发版生效，按钮不会提交；体验版、正式版忽略这个参数
 const PREVIEW = { none: 1, pending: 1, rejected: 1, removed: 1 };
@@ -45,22 +45,11 @@ Page({
   // 手动输入邀请码：没有邀请链接时（例如管理员口头或文字给的邀请码）也能加入；校验和链接进来的一样，都在云函数 acceptInvite
   onCode(e) { this.setData({ code: e.detail.value }); },
   switchMode(e) { const mode = e.currentTarget.dataset.mode; this.setData({ mode }); },
-  async apply() {
-    if (this.data.busy) return;
-    if (this.preview) { wx.showToast({ title: '预览模式，不会提交', icon: 'none' }); return; }
-    if (!this.data.name.trim()) { wx.showToast({ title: '请填写你的昵称', icon: 'none' }); return; }
-    const err = E.nickError(this.data.name.trim());
-    if (err) { wx.showToast({ title: err, icon: 'none' }); return; }
-    this.setData({ busy: true });
-    try { await cloud.call('applyMember', { name: this.data.name }); wx.showToast({ title: '已提交申请', icon: 'success' }); await this.load(); }
-    catch (e) { wx.showModal({ title: '提交失败', content: e.message, showCancel: false }); }
-    finally { this.setData({ busy: false }); }
-  },
   async accept() {
     if (this.data.busy) return;
     if (this.preview) { wx.showToast({ title: '预览模式，不会提交', icon: 'none' }); return; }
-    const code = this.data.invite || (this.data.code || '').replace(/\s+/g, '').toLowerCase(); // 邀请码是小写字母数字，容忍手动输入时的空格和大写
-    if (!code) { wx.showToast({ title: '请填写邀请码', icon: 'none' }); return; }
+    const code = this.data.invite || (this.data.code || '').replace(/\s+/g, '').toLowerCase(); // 口令是小写字母数字，容忍手动输入时的空格和大写
+    if (!code) { wx.showToast({ title: '请填写球队口令', icon: 'none' }); return; }
     if (!this.data.name.trim()) { wx.showToast({ title: '请填写你的昵称', icon: 'none' }); return; }
     const err = E.nickError(this.data.name.trim());
     if (err) { wx.showToast({ title: err, icon: 'none' }); return; }

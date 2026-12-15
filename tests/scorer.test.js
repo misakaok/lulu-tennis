@@ -204,6 +204,24 @@ test('退出成员身份（clearProtected）时，本机的场边记分草稿一
   assert.deepStrictEqual(keys, ['last_rules', 'my_openid']);
 }));
 
+test('访客（一直不是成员）回前台：场边记分草稿和冲场进度留着，其他受保护缓存照清；刚退出成员身份的照旧全清并重开干净首页', () => withWx({ scorer_draft: { v: 1 }, mixer_ladder_v1: { courts: 2 }, cache_draws: [1], my_openid: 'x' }, () => {
+  const M = require('../utils/member');
+  const saved = global.getCurrentPages;
+  const nav = [];
+  global.wx.reLaunch = (o) => { nav.push(o.url); if (o.complete) o.complete(); };
+  global.getCurrentPages = () => [{ route: 'pkg-manage/scorer/scorer', options: {}, data: {} }];
+  try {
+    M.kickout('none');
+    assert.deepStrictEqual(global.wx.getStorageInfoSync().keys.sort(), ['mixer_ladder_v1', 'my_openid', 'scorer_draft'], '访客：工具草稿留着，受保护缓存清掉');
+    assert.strictEqual(nav.length, 0, '访客：留在场边记分页不弹走');
+    global.wx.setStorageSync('member_ok_at', Date.now());
+    global.wx.setStorageSync('cache_draws', [1]);
+    M.kickout('removed');
+    assert.deepStrictEqual(global.wx.getStorageInfoSync().keys.sort(), ['my_openid'], '刚退出成员身份：连工具草稿一起清');
+    assert.deepStrictEqual(nav, ['/pages/draw/draw'], '刚退出成员身份：销毁含活动真名的旧页面并落到干净首页');
+  } finally { global.getCurrentPages = saved; }
+}));
+
 /* ---------- 页面 ---------- */
 function load(file, wx, deps, globals) {
   const filename = path.resolve(__dirname, '..', file);
@@ -285,7 +303,7 @@ test('记分页：选规则开始，逐分记分自动存本机；重开显示�
   });
 });
 
-test('记分页：不是正式成员不能开始；自己记的一场完赛后锁住，只在本机看结果（没有「带入日常录分」），不读写云端，草稿保留', async () => {
+test('记分页：纯本机工具对访客免登录开放（不展示云端球拍记时长）；正式成员可记球拍时长；自己记的一场完赛后锁住，只在本机看结果，不读写云端', async () => {
   const store = {};
   const navs = [];
   let tapIndex = 1;
@@ -301,15 +319,16 @@ test('记分页：不是正式成员不能开始；自己记的一场完赛后�
   await withWx(store, async () => {
     const p = load('pkg-manage/scorer/scorer.js', wx, deps);
     p.onLoad(); await p.onShow();
-    assert.match(p.data.authError, /正式成员/);
+    assert.strictEqual(p.data.authError, '', '访客也可直接使用纯本机场边记分器');
+    assert.strictEqual(p.data.isMember, false, '访客不开放云端球拍记时长');
     p.startNew();
-    assert.strictEqual(S.loadDraft(), null);
-    status = 'active'; await p.onShow();
-    p.startNew();
+    assert.ok(S.loadDraft(), '访客可正常开始本机记分');
     (games('aaa') + 'aaa').split('').forEach((side) => p.point(tap({ side })));
     assert.strictEqual(p.data.v.done, false);
     p.point(tap({ side: 'a' }));
     assert.strictEqual(p.data.v.done, true);
+    p.openRkLog();
+    assert.strictEqual(p.data.rkOpen, false, '访客点不到云端球拍记时长');
     p.point(tap({ side: 'b' })); // 锁住
     assert.strictEqual(S.loadDraft().points.length, 16);
     p.handoff();
@@ -317,8 +336,11 @@ test('记分页：不是正式成员不能开始；自己记的一场完赛后�
     assert.ok(S.loadDraft(), '草稿保留');
     p.undo(); // 撤回最后一分可以继续
     assert.strictEqual(p.data.v.done, false);
+    status = 'active'; await p.onShow();
+    assert.strictEqual(p.data.isMember, true, '正式成员展示完赛顺手记入球拍时长入口');
     const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/scorer/scorer.wxml'), 'utf8');
     assert.ok(/<view wx:if="\{\{ev\}\}" class="btn-primary" hover-class="tap-on" bindtap="handoff">带入这一场录分<\/view>/.test(xml));
+    assert.ok(/<block wx:if="\{\{isMember\}\}">[\s\S]*顺手记入球拍打球时长/.test(xml));
     assert.ok(!/日常录分|add\/add/.test(xml + fs.readFileSync(path.join(__dirname, '../pkg-manage/scorer/scorer.js'), 'utf8').replace(/\/\/.*$/gm, '')));
   });
 });

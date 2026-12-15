@@ -68,14 +68,22 @@ test('准入页：打开时不清本机数据（正式成员点开邀请链接�
   assert.strictEqual(gateCfg.enableShareAppMessage, false);
   assert.strictEqual(gateCfg.enableShareTimeline, false);
   const drawXml = fs.readFileSync(path.join(__dirname, '../pages/draw/draw.wxml'), 'utf8');
-  assert.ok(/网球对阵与比分统计/.test(drawXml) && /对阵排表与比分统计/.test(drawXml) && !/记录比赛|私人网球活动管理/.test(drawXml), '访客介绍卡使用纯工具表述，避免触发「社交-笔记」误判');
-  const gateJs = fs.readFileSync(path.join(__dirname, '../pages/gate/gate.js'), 'utf8');
-  assert.ok(/网球对阵与比分统计/.test(gateJs) && !/私人网球活动管理/.test(gateJs));
+  assert.ok(/实用网球工具/.test(drawXml) && /球队成员登录/.test(drawXml) && !/记录比赛|私人网球活动管理|用邀请码加入/.test(drawXml), '访客首页默认开放纯本机网球实用工具，不含「记录比赛 / 邀请码」等易误判字眼');
+  const gateJs = fs.readFileSync(path.join(__dirname, '../pages/gate/gate.js'), 'utf8').replace(/\/\/.*$/gm, '');
+  const gateXml = fs.readFileSync(path.join(__dirname, '../pages/gate/gate.wxml'), 'utf8');
+  assert.ok(/球队成员验证/.test(gateJs) && !/私人网球活动管理|成员资格已取消/.test(gateJs));
+  assert.ok(/输入球队口令/.test(gateXml) && !/邀请码/.test(gateXml.replace(/<!--[\s\S]*?-->/g, '')));
+  const noComments = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\/.*$/gm, '');
+  const membersXml = fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.wxml'), 'utf8');
+  const membersJs = fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.js'), 'utf8');
+  const cloudSrc = fs.readFileSync(path.join(__dirname, '../cloudfunctions/tennis/index.js'), 'utf8');
+  assert.ok(/生成球队口令/.test(membersXml) && !/邀请码/.test(noComments(membersXml)) && !/邀请码/.test(noComments(membersJs)) && !/deny\([^)]*邀请/.test(cloudSrc), '成员管理、验证页和云端报错统一叫「球队口令」');
+  assert.ok(!/申请加入|提交申请|bindtap="apply"/.test(noComments(gateXml)) && !/applyMember/.test(gateJs), '验证页不提供自助申请（没有口令找管理员要）');
   assert.strictEqual(cleared, 0, '正式成员打开准入页：不清');
   assert.ok(store.growth_season_goals_v1, '本机的赛季目标还在');
   const mem = require('fs').readFileSync(require('path').join(__dirname, '..', 'utils/member.js'), 'utf8');
-  assert.ok(/if \(r\.status === 'active'\) wx\.setStorageSync\('member_ok_at', Date\.now\(\)\); else clearProtected\(\);/.test(mem), '云端说不是正式成员：照样清');
-  assert.ok(/function kickout\(status\) \{\s*clearProtected\(\);/.test(mem), '被拦下去准入页：先清');
+  assert.ok(/if \(r\.status === 'active'\) wx\.setStorageSync\('member_ok_at', Date\.now\(\)\); else clearOnLeave\(\);/.test(mem), '云端说不是正式成员：照样清');
+  assert.ok(/function kickout\(status\) \{\s*clearOnLeave\(\);/.test(mem), '被拦下去准入页：先清');
 });
 
 test('邀请码加入：还没设置资料 → 先去资料页；已有资料（例如重新被邀请的老成员）→ 照常进小程序', async () => {
@@ -361,8 +369,8 @@ test('报名成功后提醒加照片：只问开了展示、没有照片的本�
   assert.ok(/Nudge\.mark\(/.test(pf) && /Nudge\.done\(uid\)/.test(pf));
 });
 
-test('登录规范（2026-12-04 审核）：准入页点左上角主页回到访客首页，不再被弹回准入页；访客首页只有固定介绍和「用邀请码加入」，藏起标签栏；成为成员后恢复', async () => {
-  // utils/member.js：被拦下后记为访客；已经在访客首页时不再跳准入页；云端确认是正式成员后取消
+test('登录规范（公开工具模式）：非成员打开首页无缝展示公开网球工具箱而不弹拦截页；使用纯本机工具不被弹走；从受保护页被拦仍去验证页；成为成员后恢复 5 tab', async () => {
+  // utils/member.js：受保护页被拦下跳验证页；在首页直接切换为公开工具箱（不弹验证页）；在纯本机工具页留在该页
   const nav = [], calls = [];
   let pages = [{ route: 'pages/index/index', options: {}, data: {} }];
   let st = 'none';
@@ -382,19 +390,24 @@ test('登录规范（2026-12-04 审核）：准入页点左上角主页回到访
   const M = mod.exports;
   assert.strictEqual(M.isGuest(), false);
   M.kickout('none');
-  assert.deepStrictEqual([M.isGuest(), nav.pop()], [true, '/pages/gate/gate?status=none'], '被拦下：记为访客、去准入页');
-  pages = [{ route: 'pages/draw/draw', options: {}, data: { guest: true } }];
+  assert.deepStrictEqual([M.isGuest(), nav.pop()], [true, '/pages/gate/gate?status=none'], '从受保护页被拦下：记为访客、去验证页');
+  let enteredGuest = 0;
+  pages = [{ route: 'pages/draw/draw', options: {}, data: {}, enterGuest() { enteredGuest++; } }];
+  M.kickout('removed');
+  assert.deepStrictEqual([nav.length, enteredGuest], [0, 1], '在首页触发非成员校验：不弹去验证页，无缝切到公开网球工具页');
+  pages = [{ route: 'pkg-manage/scorer/scorer', options: {}, data: {} }];
   M.kickout('none');
-  assert.strictEqual(nav.length, 0, '已经在访客首页（回到前台时 app.onShow 也会校验）：留在这里');
-  M.hideTabs(); M.showTabs();
-  assert.deepStrictEqual(calls, ['hide'], '访客时标签栏一直藏着');
+  assert.strictEqual(nav.length, 0, '访客正在使用纯本机工具页：切回前台也不弹走');
+  M.showTabs();
+  assert.ok(calls.every((c) => c === 'hide'), '访客时标签栏一直藏着');
   st = 'active';
   await M.status();
   assert.strictEqual(M.isGuest(), false, '确认是正式成员：不再是访客');
+  calls.length = 0;
   M.showTabs(); M.showTabs();
-  assert.deepStrictEqual(calls, ['hide', 'show'], '进 tab 页时显示回来，只调一次');
+  assert.deepStrictEqual(calls, ['show'], '进 tab 页时显示回来，只调一次');
 
-  // pages/draw：访客只显示介绍卡，不读缓存、不调受保护的云函数；「用邀请码加入」打开准入页（左上角是返回）；查到已是成员就重新打开首页
+  // pages/draw：访客直接显示纯本机网球工具箱，不读缓存、不调受保护的云函数；可直开记分器/排班/配重；「球队成员登录」打开验证页（左上角可返回）；成为成员后恢复正常首页
   const boom = () => { throw new Error('访客不应读取数据'); };
   const dnav = [];
   let guestStatus = 'none', hid = 0;
@@ -405,16 +418,113 @@ test('登录规范（2026-12-04 审核）：准入页点左上角主页回到访
     '../../utils/member': { isGuest: () => true, hideTabs: () => { hid++; }, status: async () => ({ status: guestStatus }) },
   });
   d.onLoad(); d.onShow(); await tick();
-  assert.deepStrictEqual([d.data.guest, d.data.loading, hid, dnav.length], [true, false, 1, 0]);
+  assert.deepStrictEqual([d.data.guest, d.data.loading, hid >= 1, dnav.length], [true, false, true, 0]);
+  d.openTool({ currentTarget: { dataset: { id: 'scorer' } } });
+  d.openTool({ currentTarget: { dataset: { id: 'lab' } } });
   d.joinNow();
-  assert.deepStrictEqual(dnav, ['to:/pages/gate/gate'], '用 navigateTo：准入页左上角是返回，点了回到访客首页');
+  assert.deepStrictEqual(dnav, ['to:/pkg-manage/scorer/scorer', 'to:/pkg-tools/racket-lab/racket-lab?tab=tension', 'to:/pages/gate/gate'], '访客可直开工具，点球队成员登录用 navigateTo 可返回');
   guestStatus = 'active';
   d.onShow(); await tick();
-  assert.strictEqual(dnav.pop(), 're:/pages/draw/draw', '申请通过了：重新打开正常首页');
+  assert.strictEqual(dnav.pop(), 're:/pages/draw/draw', '验证通过了：重新打开正常首页');
+
+  // 访客打开双打排班与装备实验室：不调受保护云函数，工具正常可用
+  const mix = load('pkg-tools/mixer/mixer.js', { hideShareMenu() {} }, {
+    '../../utils/member': { isGuest: () => true },
+    '../../utils/db': new Proxy({}, { get: () => boom }),
+  });
+  mix.onLoad({ tab: 'mix' });
+  mix.quickDemo({ currentTarget: { dataset: { n: '4' } } });
+  assert.strictEqual(mix.data.res.count, 4, '访客在排班页可直接按编号速排，不碰云端');
+
+  const lab = load('pkg-tools/racket-lab/racket-lab.js', { hideShareMenu() {} }, {
+    '../../utils/member': { isGuest: () => true },
+    '../../utils/rackets': new Proxy({}, { get: () => boom }),
+    '../../utils/db': new Proxy({}, { get: () => boom }),
+  });
+  lab.onLoad({ tab: 'tension' });
+  assert.deepStrictEqual(plain(lab.data.tabs.map((x) => x.value)), ['compare', 'tension'], '访客在装备实验室仅显示纯本机双拍对比与磅数参考');
+  assert.strictEqual(lab.data.tab, 'tension');
+  assert.ok(lab.data.tenRes && lab.data.cmp, '访客进入即可计算磅数参考与双拍对比');
+
   const xml = fs.readFileSync(path.resolve(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{guest\}\}" class="btn-primary tl-join"[^>]*bindtap="joinNow">用邀请码加入</.test(xml));
+  assert.ok(/wx:if="\{\{guest\}\}"/.test(xml) && /bindtap="openTool"/.test(xml) && /bindtap="joinNow">球队成员登录</.test(xml));
   const al = fs.readFileSync(path.resolve(__dirname, '..', 'utils/alerts.js'), 'utf8');
   assert.ok(/const M = require\('\.\/member'\); M\.showTabs\(\); M\.refreshPending\(\);/.test(al), '5 个 tab 页 onShow 都调 applyBadges(true)，在那里显示回标签栏；管理员顺带查新的加入申请');
+});
+
+test('冷启动第一帧：本机 24 小时内没确认过是正式成员，首页和工具页直接走公开模式（不读受保护数据）；首页查到其实是正式成员时仅在栈顶才切回正常首页；刚失去成员资格停在工具页时销毁旧页面栈', async () => {
+  const boom = () => { throw new Error('第一帧不应读取受保护数据'); };
+  const nav = [];
+  let st = 'none', hid = 0;
+  const d = load('pages/draw/draw.js', { reLaunch: (o) => nav.push(o.url), stopPullDownRefresh() {} }, {
+    '../../utils/db': new Proxy({}, { get: () => boom }),
+    '../../utils/next-match': new Proxy({}, { get: () => boom }),
+    '../../utils/timeline': { isTimeline: () => false },
+    '../../utils/member': { isGuest: () => false, knownActive: () => false, hideTabs: () => { hid++; }, status: async () => ({ status: st }) },
+  });
+  d.onLoad(); d.onShow(); await tick();
+  assert.deepStrictEqual([d.data.guest, d.data.loading, hid >= 1, nav.length], [true, false, true, 0], '第一帧就是公开工具页');
+
+  // 1. 冷启动 memberStatus 尚未返回前（isGuest=false 且 knownActive=false），直点排班和装备实验室也不读受保护数据、不露出 3 Tab
+  const unverifiedMember = { isGuest: () => false, knownActive: () => false };
+  const mix = load('pkg-tools/mixer/mixer.js', { hideShareMenu() {} }, {
+    '../../utils/member': unverifiedMember,
+    '../../utils/db': new Proxy({}, { get: () => boom }),
+  });
+  mix.onLoad({ tab: 'mix' });
+  mix.quickDemo({ currentTarget: { dataset: { n: '4' } } });
+  assert.strictEqual(mix.data.res.count, 4, '冷启动未确认身份进排班：直接按编号速排，不发受保护云请求');
+
+  const lab = load('pkg-tools/racket-lab/racket-lab.js', { hideShareMenu() {} }, {
+    '../../utils/member': unverifiedMember,
+    '../../utils/rackets': new Proxy({}, { get: () => boom }),
+    '../../utils/db': new Proxy({}, { get: () => boom }),
+  });
+  lab.onLoad({ tab: 'tension' });
+  assert.deepStrictEqual(plain(lab.data.tabs.map((x) => x.value)), ['compare', 'tension'], '冷启动未确认身份进装备实验室：只画 2 个纯本机 Tab，不发受保护云请求');
+  assert.strictEqual(lab.data.tab, 'tension');
+
+  // 2. 老成员在 guestCheck 返回前已点进子页：不强行拽回首页；返回首页后再切回正常首页
+  const savedPages = global.getCurrentPages;
+  try {
+    st = 'active';
+    global.getCurrentPages = () => [d, { route: 'pkg-manage/scorer/scorer' }];
+    d.onShow(); await tick();
+    assert.strictEqual(nav.length, 0, '已点进工具页时不被异步 guestCheck 硬拽回首页');
+    global.getCurrentPages = () => [d];
+    d.onShow(); await tick();
+    assert.strictEqual(nav.pop(), '/pages/draw/draw', '回到首页栈顶时：重新打开正常首页');
+  } finally { global.getCurrentPages = savedPages; }
+
+  // 3. 正式成员停留在工具页（mixer）期间被管理员移除：完整走 check()（fetchStatus 先清 member_ok_at → kickout），必须销毁含受保护数据的旧页面栈并落到干净的公开工具首页
+  const store = { member_ok_at: Date.now(), mixer_ladder_v1: { roster: [{ name: '真名' }] }, cache_players: [1], my_openid: 'u1' };
+  const mnav = [];
+  const pages = [{ route: 'pkg-tools/mixer/mixer', options: {}, data: {} }];
+  const mwx = {
+    getStorageSync: (k) => (k in store ? store[k] : ''),
+    setStorageSync: (k, v) => { store[k] = v; },
+    removeStorageSync: (k) => { delete store[k]; },
+    getStorageInfoSync: () => ({ keys: Object.keys(store) }),
+    reLaunch: (o) => { mnav.push(o.url); if (o.complete) o.complete(); },
+    hideTabBar() {}, showTabBar() {}, showTabBarRedDot() {}, hideTabBarRedDot() {},
+  };
+  const mfile = path.resolve(__dirname, '..', 'utils/member.js');
+  const mod = { exports: {} };
+  const mdeps = {
+    './memo': { invalidate() {}, get: (k, a, fn) => fn(), put() { return true; }, epoch: () => 0, ANY: '*' },
+    './alerts': { reset() {}, refresh() {} }, './db': { forget() {} }, './rackets': { refreshBadge() {} },
+    './cloud': { call: async () => ({ status: 'removed', uid: 'u1' }) },
+  };
+  vm.runInNewContext(fs.readFileSync(mfile, 'utf8'), { module: mod, exports: mod.exports, require: (id) => mdeps[id] || createRequire(mfile)(id), wx: mwx, getCurrentPages: () => pages, console });
+  await mod.exports.check();
+  assert.deepStrictEqual(Object.keys(store).sort(), ['my_openid'], '刚被移除的成员：连工具草稿一并清空');
+  assert.deepStrictEqual(mnav, ['/pages/draw/draw'], '刚被移除时停在工具页：重开公开工具首页以销毁内存里的球队名单');
+  // 之后已纯访客身份再次切回前台：留在工具页、保草稿、不再跳走
+  store.mixer_ladder_v1 = { demo: true };
+  mnav.length = 0;
+  await mod.exports.check();
+  assert.deepStrictEqual(Object.keys(store).sort(), ['mixer_ladder_v1', 'my_openid'], '转为纯访客后：工具草稿保留');
+  assert.strictEqual(mnav.length, 0, '转为纯访客后：留在工具页不再跳走');
 });
 
 
@@ -545,7 +655,7 @@ test('缺照片一直提醒（2026-12-08 用户要求）：开了公开展示、
     if (had) global.wx = old; else delete global.wx;
   }
   const mem = fs.readFileSync(path.resolve(__dirname, '../utils/member.js'), 'utf8');
-  assert.ok(/function clearProtected\(\) \{[\s\S]*?pendingN = 0;[^\n]*\n  meDot\(true\);\n\}/.test(mem), '退出成员身份 / 换账号：上一个身份的待审核数清零');
+  assert.ok(/function clearProtected\(keepTools\) \{[\s\S]*?pendingN = 0;[^\n]*\n  meDot\(true\);\n\}/.test(mem), '退出成员身份 / 换账号：上一个身份的待审核数清零');
   const al = fs.readFileSync(path.resolve(__dirname, '../utils/alerts.js'), 'utf8');
   assert.ok(/M\.meDot\(true\)/.test(al), 'tab 页 onShow 重设');
 

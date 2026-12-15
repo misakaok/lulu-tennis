@@ -1,6 +1,6 @@
 <view class="page">
   <view class="seg top-seg has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{tabIdx * 100}}%)"></view></view>
+    <view class="seg-track"><view class="seg-thumb" style="width:{{tabs.length === 2 ? '50%' : '33.3333%'}};transform:translateX({{tabIdx * 100}}%)"></view></view>
     <view wx:for="{{tabs}}" wx:key="value" class="seg-item {{tab === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setTab">{{item.label}}</view>
   </view>
 

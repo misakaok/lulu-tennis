@@ -189,14 +189,16 @@
         <text wx:for="{{v.highlights}}" wx:key="k" class="ui-tag {{item.cls}}">{{item.t}}</text>
       </view>
       <view wx:if="{{ev}}" class="btn-primary" hover-class="tap-on" bindtap="handoff">带入这一场录分</view>
-      <view wx:if="{{rkLogged}}" class="fin-rk-done">✓ 已记入 {{rkLogged.title}} 打球时长 · {{rkLogged.text}}</view>
-      <view wx:else class="fin-rk">
-        <view class="fin-rk-m">
-          <view class="fin-rk-t">顺手记入球拍打球时长</view>
-          <view class="fin-rk-s">{{v.elapsedMin >= 5 ? '本次记分约 ' + v.elapsedMin + ' 分钟，可调整' : '更新当前球线已打时长'}}</view>
+      <block wx:if="{{isMember}}">
+        <view wx:if="{{rkLogged}}" class="fin-rk-done">✓ 已记入 {{rkLogged.title}} 打球时长 · {{rkLogged.text}}</view>
+        <view wx:else class="fin-rk">
+          <view class="fin-rk-m">
+            <view class="fin-rk-t">顺手记入球拍打球时长</view>
+            <view class="fin-rk-s">{{v.elapsedMin >= 5 ? '本次记分约 ' + v.elapsedMin + ' 分钟，可调整' : '更新当前球线已打时长'}}</view>
+          </view>
+          <view class="btn-line mini" hover-class="tap-on" bindtap="openRkLog">记时长</view>
         </view>
-        <view class="btn-line mini" hover-class="tap-on" bindtap="openRkLog">记时长</view>
-      </view>
+      </block>
       <view class="fin-n">点错了可以先撤销上一分</view>
     </view>
 

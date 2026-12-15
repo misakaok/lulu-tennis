@@ -6,6 +6,7 @@ const TL = require('../../utils/timeline');
 const M = require('../../utils/member');
 const A = require('../../utils/alerts');
 const PV = require('../../utils/privacy');
+const nav = require('../../utils/nav');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 const PAGE = 5; // 活动列表每页显示 5 场（和战绩页统一翻页节奏）
@@ -128,14 +129,23 @@ function dayOf(date) {
 
 const HERO_SLIDES = 3; // 顶部背景轮播张数（hero-court + hero-2 + hero-3）
 const HERO_MS = 3000; // 每张停 3 秒（2026-11-23 用户嫌 4 秒慢）
+// 面向未加入球队的普通用户的纯本机网球实用工具（零云端数据、免登录直接可用）
+const GUEST_TOOLS = [
+  { id: 'scorer', tag: '记分', name: '场边记分器', desc: '逐分计分、发球权转换、热身与换边倒计时', url: '/pkg-manage/scorer/scorer' },
+  { id: 'mix', tag: '排班', name: '双打均衡排班', desc: '4～8 人按编号多轮配对与公平轮休', url: '/pkg-tools/mixer/mixer?tab=mix' },
+  { id: 'ladder', tag: '冲场', name: '升降级冲场', desc: '4～16 人多片场地实时升降级排阵', url: '/pkg-tools/mixer/mixer?tab=ladder' },
+  { id: 'lab', tag: '穿线', name: '磅数参考与双拍对比', desc: '按气温材质估算穿线磅数、双拍参数对比', url: '/pkg-tools/racket-lab/racket-lab?tab=tension' },
+  { id: 'tune', tag: '配重', name: '球拍贴铅片配重计算', desc: '按位置与克重测算新总重、平衡点与挥重增量', url: '/pkg-tools/racket-tune/racket-tune' },
+];
 
 Page({
-  data: { shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', tabSeg: 'all', mineCount: 0, next: null, signed: [], nextStale: false, canPublish: false, slide: 0 },
+  data: { shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', tabSeg: 'all', mineCount: 0, next: null, signed: [], nextStale: false, canPublish: false, slide: 0, guestTools: GUEST_TOOLS },
   onLoad() {
     // 朋友圈单页模式：只显示固定介绍，隐藏自绘标签栏，不读缓存、不调云函数（见 utils/timeline.js）
     if (TL.isTimeline()) { this.timeline = true; M.hideTabs(); this.setData({ timeline: true, loading: false }); return; }
-    // 访客（不是正式成员，在准入页点了左上角主页）：显示同样的固定介绍和「用邀请码加入」，不读缓存、不调受保护的云函数（见 utils/member.js）
-    if (M.isGuest()) { this.guest = true; this.setData({ guest: true, loading: false }); return; }
+    // 访客（不是正式成员），或本机 24 小时内没确认过是正式成员（全新访客冷启动）：第一帧就画公开网球工具箱，不读缓存、不调受保护的云函数；
+    //   onShow 里的 guestCheck 查到其实是正式成员（比如超过 24 小时没打开的老成员）再 reLaunch 回正常首页（见 utils/member.js）
+    if (M.isGuest() || !M.knownActive()) { this.enterGuest(); return; }
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
     this.signups = (db.cachedMySignups && db.cachedMySignups()) || [];
     // 这次启动已经读到过（比如从分享的活动详情进来再点「活动」）：用内存里的共享数据（和 load 拿到的同一批数组，没变就不再重画），
@@ -194,10 +204,30 @@ Page({
     if (i !== this.data.slide) this.setData({ slide: i });
     this.heroStart();
   },
-  // 访客：藏起标签栏；查一次成员资格（memberStatus 不要求成员），已经是正式成员了（比如申请刚通过）就重新打开首页
+  // 无缝切换为公开网球工具页（由 onLoad 或 member.kickout 触发，不跳转拦截页）
+  enterGuest() {
+    this.heroStop();
+    if (this.warmTimer) { clearTimeout(this.warmTimer); this.warmTimer = null; }
+    this.guest = true;
+    this.draws = [];
+    this.matches = [];
+    this.signups = [];
+    if (M.hideTabs) M.hideTabs();
+    if (!this.data.guest || this.data.loading || (this.data.shown && this.data.shown.length)) {
+      this.setData({ guest: true, loading: false, shown: [], next: null, signed: [], canPublish: false, undo: null });
+    }
+  },
+  // 访客：藏起标签栏；查一次成员资格（memberStatus 不要求成员），已经是正式成员了（比如超过 24 小时没打开的老成员或刚通过验证）且首页仍在栈顶就重新打开首页
   guestCheck() {
     M.hideTabs();
-    return M.status().then((r) => { if (r && r.status === 'active') wx.reLaunch({ url: '/pages/draw/draw' }); }).catch(() => {});
+    return M.status().then((r) => {
+      if (r && r.status === 'active' && nav.stillHere(this)) wx.reLaunch({ url: '/pages/draw/draw' });
+    }).catch(() => {});
+  },
+  openTool(e) {
+    const id = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id;
+    const t = GUEST_TOOLS.find((x) => x.id === id);
+    if (t) wx.navigateTo({ url: t.url });
   },
   joinNow() { wx.navigateTo({ url: '/pages/gate/gate' }); }, // 准入页左上角是返回：点了回到这里
   onPullDownRefresh() { if (this.timeline) { wx.stopPullDownRefresh(); return; }
@@ -275,6 +305,7 @@ Page({
         db.drawsShared(), soft(db.matchesShared(), () => db.cachedMatches()), soft(db.myOpenid(), () => ''), soft(db.fetchMySignups(), () => []), // 活动、比赛用共享数据（只读）
       ]);
       // 不漏消息（utils/alerts.js）：只用这次云端读到的算，有一项没读到就不更新（保留上次的标签和角标）
+      if (this.guest) return;
       if (!stale) { A.updateMatches(matches, myId); A.updateDraws(list, matches, signups, myId); }
       // 数据和上次一样（切换 tab、从子页面返回、缓存命中）就不重算、不重新渲染：活动、比赛比较引用，我的报名（很少）比较内容
       const sig = JSON.stringify([myId, signups]);
@@ -290,6 +321,7 @@ Page({
       console.error(e);
       if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' }); // 不是成员被拦下：已送去准入页，不提示网络异常
     }
+    if (this.guest) return;
     if (stale !== this.data.nextStale) this.setData({ nextStale: stale });
     if (this.data.loading) this.setData({ loading: false });
     await showNew;

@@ -298,7 +298,7 @@ Page({
     const n = ((this.d && this.d.others) || []).length;
     if (!n) return;
     const go = await new Promise((done) => wx.showModal({
-      title: `清空这 ${n} 人？`, content: '只是不再显示在这里，不删除记录，TA 们仍然不能使用小程序。以后重新申请或用邀请码加入时，会照常出现在待审核或成员里。',
+      title: `清空这 ${n} 人？`, content: '只是不再显示在这里，不删除记录，TA 们仍然不能使用小程序。以后用球队口令加入时，会照常出现在成员里。',
       confirmText: '清空', success: (x) => done(x.confirm), fail: () => done(false),
     }));
     if (go) this.run('clearMemberHistory', {}, '已清空');
@@ -307,7 +307,7 @@ Page({
     const r = await this.run('createInvite', { days: 7 }, '');
     if (r) { this.setData({ lastInvite: r.code, tab: 'invite', tabIdx: MAIN_TABS.indexOf('invite') }); wx.showToast({ title: '已生成，点「发给球友」', icon: 'none' }); }
   },
-  copyCode(e) { wx.setClipboardData({ data: e.currentTarget.dataset.code, fail: copyFail, success: () => wx.showToast({ title: '邀请码已复制', icon: 'none' }) }); },
+  copyCode(e) { wx.setClipboardData({ data: e.currentTarget.dataset.code, fail: copyFail, success: () => wx.showToast({ title: '球队口令已复制', icon: 'none' }) }); },
   revoke(e) { this.run('revokeInvite', { code: e.currentTarget.dataset.code }, '已作废'); },
   onShareAppMessage(e) {
     const code = (e && e.target && e.target.dataset && e.target.dataset.code) || this.data.lastInvite;

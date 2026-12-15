@@ -1,18 +1,38 @@
 // 成员资格（前端）：云函数每次都会校验，这里负责「被拒绝时」清掉受保护的缓存、跳到准入页
 // 触发时机：小程序启动 / 回到前台、任何云函数返回 NOT_MEMBER
 const GATE = '/pages/gate/gate';
+// 纯本机公开网球工具页（零云端数据、零 UGC）：访客和普通微信用户可直接打开使用，回到前台校验成员资格时绝不弹走
+const PUBLIC_TOOLS = {
+  'pkg-manage/scorer/scorer': 1,
+  'pkg-tools/mixer/mixer': 1,
+  'pkg-tools/racket-lab/racket-lab': 1,
+  'pkg-tools/racket-tune/racket-tune': 1,
+};
 const KEEP = { my_openid: 1, last_rules: 1, last_event_rules: 1, after_gate: 1 };
+// 公开工具的本机草稿（场边记分、升降级冲场）：一直不是成员的访客回前台不清，记到一半切出去再回来不丢；刚退出成员身份时照旧一起清
+const TOOL_KEEP = { scorer_draft: 1, mixer_ladder_v1: 1 };
 
-function clearProtected() {
+function clearProtected(keepTools) {
   require('./memo').invalidate();
   try { require('./alerts').reset(); } catch (e) {} // 「看过」的记录在本机存储里，下面一起删；这里清内存和角标
   try { require('./db').forget(); } catch (e) {} // 本机缓存清空后，下次读取要重新整理并写回
   try {
     const info = wx.getStorageInfoSync();
-    (info.keys || []).forEach((k) => { if (!KEEP[k]) wx.removeStorageSync(k); });
+    (info.keys || []).forEach((k) => { if (!KEEP[k] && !(keepTools && TOOL_KEEP[k])) wx.removeStorageSync(k); });
   } catch (e) {}
   pendingN = 0; // 「我的」小红点：上一个身份的待审核数不再算
   meDot(true);
+}
+
+// 不是正式成员时清本机数据：本机还记着确认过是正式成员（member_ok_at，清掉后就没了）= 刚退出成员身份，全清；
+//   一直是访客的只清受保护缓存，留着公开工具的草稿。
+//   demoted：记录本次是否刚从正式成员失去资格（fetchStatus 先清了 member_ok_at，随后 kickout 还要据此判断是否必须销毁含受保护数据的工具页）
+let demoted = false;
+function wasMember() { try { return !!wx.getStorageSync('member_ok_at'); } catch (e) { return false; } }
+function clearOnLeave() {
+  const had = wasMember();
+  if (had) demoted = true;
+  clearProtected(!had);
 }
 
 // 页面参数拼回查询串（onLoad 拿到的参数已经解码过，这里重新编码）
@@ -42,13 +62,30 @@ function showTabs() {
 
 let kicking = false;
 function kickout(status) {
-  clearProtected();
+  clearOnLeave();
   guest = true;
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   const page = pages.length ? pages[pages.length - 1] : null;
   const cur = page ? page.route : '';
-  if (cur === 'pages/gate/gate' || kicking) return;
-  if (cur === 'pages/draw/draw' && page.data && page.data.guest) return; // 已经在访客首页：留在这里，不再弹去准入页
+  if (cur === 'pages/gate/gate' || kicking) { if (cur === 'pages/gate/gate') demoted = false; return; }
+  const lost = demoted;
+  demoted = false;
+  if (PUBLIC_TOOLS[cur]) {
+    if (!lost) return; // 一直是访客正在使用纯本机网球工具：留在这里，不弹去验证页
+    // 刚从正式成员失去资格：工具页内存里可能还留着全队名单 / 个人球拍战绩 / 活动场次真名，销毁旧页面栈并落到干净的公开工具首页
+    hideTabs();
+    if (hasWx('reLaunch')) {
+      kicking = true;
+      wx.reLaunch({ url: '/pages/draw/draw', complete: () => { kicking = false; } });
+    }
+    return;
+  }
+  if (cur === 'pages/draw/draw') {
+    // 首页默认向未加入用户开放纯本机网球工具箱：藏起球队标签栏并切换为公开工具页，不再一进门就强弹口令拦截页
+    hideTabs();
+    if (page && typeof page.enterGuest === 'function') page.enterGuest();
+    return;
+  }
   kicking = true;
   if (cur) { try { wx.setStorageSync('after_gate', '/' + cur + queryOf(page.options)); } catch (e) {} } // 带上参数：从分享的活动链接进来，加入后回到那个活动
   wx.reLaunch({ url: GATE + (status ? '?status=' + status : ''), complete: () => { kicking = false; } });
@@ -76,9 +113,10 @@ async function fetchStatus(light) {
     wx.setStorageSync('my_openid', r.uid);
     wx.setStorageSync('is_admin', !!r.isAdmin); // 只用来决定显示哪些按钮，权限由云函数判断
     if (r.status === 'active') wx.setStorageSync('joined_at', r.joinedAt || 0); // 「我的」头卡「加入 LULU 第 N 天」第一帧用；退出成员身份时随 clearProtected 清掉
-    if (r.status === 'active') wx.setStorageSync('member_ok_at', Date.now()); else clearProtected();
+    if (r.status === 'active') wx.setStorageSync('member_ok_at', Date.now()); else clearOnLeave();
   } catch (e) {}
   guest = r.status !== 'active';
+  if (r.status === 'active') demoted = false;
   applyBadge(r);
   // 最新结果放进 statusCached 的缓存：「我的」页的待审核数和底部红点用同一份（期间有过作废就不放）
   if (r.status === 'active') memo.put('memberStatus', memo.ANY, r, since);
@@ -143,4 +181,4 @@ function refreshPending() {
   return task;
 }
 
-module.exports = { status, statusCached, refreshPending, meDot, check, kickout, clearProtected, isAdminLocal, knownActive, isGuest, hideTabs, showTabs, GATE, PENDING_GAP_MS };
+module.exports = { status, statusCached, refreshPending, meDot, check, kickout, clearProtected, isAdminLocal, knownActive, isGuest, hideTabs, showTabs, GATE, PUBLIC_TOOLS, PENDING_GAP_MS };

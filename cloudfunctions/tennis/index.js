@@ -2684,7 +2684,7 @@ async function applyMember({ name }, uid) {
 }
 
 async function acceptInvite({ code, name }, uid) {
-  if (typeof code !== 'string' || !code) deny('邀请码无效');
+  if (typeof code !== 'string' || !code) deny('球队口令无效');
   const m = await memberOf(uid);
   if (m.status === 'active') return { status: 'active' };
   const typed = typeof name === 'string' ? name.trim() : '';
@@ -2706,8 +2706,8 @@ async function acceptInvite({ code, name }, uid) {
     const inv = await readOptionalDoc(ref);
     const now = Date.now();
     if (!inv || inv.usedBy !== '' || inv.revoked !== false || !(typeof inv.expiresAt === 'number' && inv.expiresAt > now)) {
-      if (inv && !inv.usedBy && (inv.revoked || inv.expiresAt <= now)) deny('邀请已过期，请联系管理员重新邀请');
-      deny('邀请码已被使用或已失效');
+      if (inv && !inv.usedBy && (inv.revoked || inv.expiresAt <= now)) deny('球队口令已过期，请联系管理员重新获取');
+      deny('球队口令已被使用或已失效');
     }
     await ref.update({ data: { usedBy: uid, usedAt: db.serverDate() } });
     await tx.collection('members').doc(uid).set({ data: { status: 'active', name: nm, source: 'invite', inviteCode: code, decidedBy: inv.createdBy, decidedAt: db.serverDate(), reason: '' } });

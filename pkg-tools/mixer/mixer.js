@@ -69,6 +69,13 @@ Page({
     } else if (options && options.tab === 'ladder') {
       this.setData({ modeTab: 'ladder', modeTabIdx: 1 });
     }
+    // 访客或冷启动尚未确认成员身份（与首页第一帧同口径）：不读受保护缓存、不调云端球友列表，直接使用「按编号速排 / 按编号速开」纯本机功能
+    const M = require('../../utils/member');
+    if (M && ((typeof M.isGuest === 'function' && M.isGuest()) || (typeof M.knownActive === 'function' && !M.knownActive()))) {
+      this.profiles = {};
+      this.myId = '';
+      return;
+    }
     // 复制出去的文字：没同意公开展示的写「球友」，要资料（看授权）和本人 ID，先用本机的
     this.profiles = db.cachedProfiles ? db.cachedProfiles() : {};
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';

@@ -20,7 +20,7 @@ const aimOf = (ms, total, ahead) => (total > 0 ? Math.min(1, Math.max(0, Math.ro
 Page({
   data: {
     mode: 'setup', // setup 选规则 / resume 有草稿：继续还是新一场 / live 记分中
-    authError: '', hasDraft: false,
+    authError: '', isMember: false, hasDraft: false,
     cfg: { setGames: 4, noAd: true, deuce: 'gold', bestOf: 1, mtb: false },
     setupServe: '', // 选规则时提前选好的先发球方（'' | 'a' | 'b'）
     v: null, // S.view 的结果
@@ -53,10 +53,11 @@ Page({
     if (this.state && !d) { this.state = null; this.setData({ mode: 'setup', hasDraft: false, v: null, rkLogged: null, bigBoard: false }); }
     if (this.data.mode === 'live') this.keepOn(true);
     if (this.data.tmr && !this.data.tmr.paused && !this.data.tmr.done && this.tmrEnd) this.runTimerLoop();
-    // 只在本机记分，场边信号不好时也能用；明确不是正式成员才拦住（app.js 启动时也会校验并清掉本机数据）
+    // 场边记分是纯本机网球工具，所有用户免登录可用；仅正式成员在完赛后显示「顺手记入球拍时长」云端写入入口
     try {
       const r = await require('../../utils/member').statusCached();
-      this.setData({ authError: r.status === 'active' ? '' : '成为正式成员后才能使用场边记分' });
+      const isMember = !!(r && r.status === 'active');
+      if (isMember !== this.data.isMember || this.data.authError) this.setData({ isMember, authError: '' });
     } catch (e) {}
   },
   onHide() { this.keepOn(false); this.stopToss(); this.pauseTimerLoop(); },
@@ -261,7 +262,7 @@ Page({
 
   /* ---------- 完赛顺手记入球拍打球时长 ---------- */
   openRkLog() {
-    if (!this.state || !this.data.v || !this.data.v.done || this.data.authError) return;
+    if (!this.state || !this.data.v || !this.data.v.done || !this.data.isMember) return;
     const API = require('../../utils/rackets');
     const K = require('../../utils/racket');
     const mapList = (rackets) => {

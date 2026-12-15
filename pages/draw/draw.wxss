@@ -135,8 +135,18 @@
 }
 .tl-title { margin-top: 20rpx; font-size: 48rpx; font-weight: 700; }
 .tl-sub { margin-top: 6rpx; font-size: 26rpx; opacity: 0.95; }
-.tl-join { margin-top: 32rpx; }
-.tl-desc { margin-top: 24rpx; font-size: 26rpx; line-height: 1.7; opacity: 0.95; }
+.tl-join { margin-top: 24rpx; }
+.tl-desc { margin-top: 18rpx; font-size: 26rpx; line-height: 1.6; opacity: 0.95; }
+/* 访客公开网球工具箱 */
+.gt-card { margin-top: 24rpx; margin-bottom: 0; }
+.gt-row { display: flex; align-items: center; padding: 20rpx 0; }
+.gt-row + .gt-row { border-top: 1rpx solid #EFEFF6; }
+.gt-row:last-child { padding-bottom: 0; }
+.gt-tag { flex: none; width: 76rpx; height: 52rpx; line-height: 52rpx; text-align: center; border-radius: 16rpx; background: #EFEFF6; color: #4F4F7D; font-size: 24rpx; font-weight: 600; margin-right: 20rpx; }
+.gt-m { flex: 1; min-width: 0; }
+.gt-name { font-size: 28rpx; font-weight: 600; color: #2E2E4A; line-height: 1.35; }
+.gt-desc { margin-top: 4rpx; font-size: 22rpx; color: #70708C; line-height: 1.4; }
+.gt-ar { flex: none; margin-left: 16rpx; font-size: 32rpx; color: #A5A5BA; }
 
 /* 置顶标签（标签行最前面）：普通浅底标签，不描边（描边看着像按钮） */
 .d-pin { font-weight: 600; }
