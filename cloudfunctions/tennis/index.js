@@ -787,7 +787,7 @@ async function saveProfile({ name, avatar, level, gender, shown, shownVer }, uid
   const lv = typeof level === 'number' && level >= 1 && level <= 7 && Math.round(level * 2) === level * 2 ? level : null;
   const data = { name: nm, avatar: av, level: lv, gender, updatedAt: db.serverDate() };
   // 已有正式计分比赛后再改自评等级：锁定首次参赛时的起始等级快照（startLevel），避免事后改资料回溯篡改历史起点或反向炸鱼
-  if (mine && typeof mine.startLevel !== 'number' && (mine.level ?? null) !== lv && await hasRatedMatch(uid, mine.name)) {
+  if (mine && typeof mine.startLevel !== 'number' && (mine.level != null ? mine.level : null) !== lv && await hasRatedMatch(uid, mine.name)) {
     data.startLevel = typeof mine.level === 'number' ? mine.level : DEFAULT_RATING_START;
   }
   if (typeof shown === 'boolean') Object.assign(data, shownPatch(mine, shown, shownVer) || {});
