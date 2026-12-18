@@ -43,7 +43,6 @@
       <view wx:if="{{signing && signNote}}" class="h-note">{{signNote}}</view>
     </view>
 
-    <photo-bar />
     <!-- LULU 积分结算（只有管理员看到） -->
     <view wx:if="{{cupBox}}" class="card cup-box">
       <view class="card-title">LULU 积分<text class="sub">管理员</text></view>
@@ -102,11 +101,53 @@
     <block wx:if="{{signing}}">
       <view class="card su-card rk{{rkW}}">
         <!-- 标题不写人数（12-13 用户要求）：头卡底部「已报名 N/M 人 · 还差 / 已满 / 候补」已经写了 -->
-        <view class="card-title">报名名单</view>
+        <view class="card-title">{{isTeam ? '选手池' : '报名名单'}}</view>
         <!-- 本机已有该活动名单缓存（signupsKnown）或云端已读完（ready）且为 0 人时首帧直接显示空提示；完全没读过名单时先预留单行占位高度避免跳动 -->
         <view wx:if="{{!ready && !signupsKnown && !signups.length}}" class="muted muted-ph"></view>
         <view wx:elif="{{(ready || signupsKnown) && !signups.length}}" class="muted">还没有人报名</view>
 
+        <!-- 遭遇赛：按 A / B / C 三档选手池展示，管理员可随时调档 -->
+        <block wx:if="{{isTeam && poolGroups.length && signups.length}}">
+          <view wx:if="{{poolSummary}}" class="pool-sum">
+            <view class="pool-sum-n">{{poolSummary}}</view>
+            <view wx:if="{{poolPlan}}" class="pool-sum-p">{{poolPlan}}</view>
+          </view>
+          <view wx:for="{{poolGroups}}" wx:key="tier" wx:for-item="pg" class="pool-sec">
+            <view class="pool-hd">
+              <text class="pool-badge pool-{{pg.tier}}">{{pg.label}}</text>
+              <text class="pool-cnt">{{pg.count}} 人</text>
+            </view>
+            <view wx:if="{{!pg.list.length}}" class="pool-empty">暂无</view>
+            <view wx:for="{{pg.list}}" wx:key="_id" class="su-team">
+              <view wx:for="{{item.members}}" wx:key="name" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
+                <text class="su-no">{{item.poolNo}}</text>
+                <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
+                <view class="su-main">
+                  <view class="su-top"><text class="su-nm">{{p.name}}</text></view>
+                  <view class="su-stats {{p.meta || p.statsWait ? '' : 'none'}}"><block wx:if="{{p.meta}}"><text class="su-rk">{{p.metaRank}}</text><text>· {{p.metaRec}}</text></block><block wx:else>{{p.statsWait ? '' : '还没有正式比赛'}}</block></view>
+                </view>
+                <view class="su-lv2 {{p.level === '暂无' ? 'none' : ''}}"><view class="su-lv-n num">{{p.lvNum}}</view><view wx:if="{{p.lvNote}}" class="su-lv-t">{{p.lvNote}}</view></view>
+                <view wx:if="{{canEdit && !ended && p.uid}}" class="pool-edit {{p.poolEdited ? 'on' : ''}}" hover-class="tap-on" data-uid="{{p.uid}}" data-name="{{p.name}}" data-tier="{{p.poolTier}}" data-edited="{{p.poolEdited ? 1 : 0}}" catchtap="pickPoolTier">{{p.poolTier}} ▾</view>
+                <text wx:else class="su-go">›</text>
+              </view>
+            </view>
+          </view>
+          <view wx:for="{{waitSignups}}" wx:key="_id" class="su-team {{item.waitHead ? 'su-whead' : ''}}">
+            <view wx:if="{{item.waitHead}}" class="su-wline">候补</view>
+            <view wx:for="{{item.members}}" wx:key="name" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
+              <text class="su-no">{{index === 0 ? item.no : ''}}</text>
+              <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
+              <view class="su-main">
+                <view class="su-top"><text class="su-nm">{{p.name}}</text></view>
+                <view class="su-stats {{p.meta || p.statsWait ? '' : 'none'}}"><block wx:if="{{p.meta}}"><text class="su-rk">{{p.metaRank}}</text><text>· {{p.metaRec}}</text></block><block wx:else>{{p.statsWait ? '' : '还没有正式比赛'}}</block></view>
+              </view>
+              <view class="su-lv2 {{p.level === '暂无' ? 'none' : ''}}"><view class="su-lv-n num">{{p.lvNum}}</view><view wx:if="{{p.lvNote}}" class="su-lv-t">{{p.lvNote}}</view></view>
+              <text class="su-go">›</text>
+            </view>
+          </view>
+        </block>
+
+        <block wx:else>
         <view wx:for="{{signups}}" wx:key="_id" class="su-team {{item.waitHead ? 'su-whead' : ''}}">
           <view wx:if="{{item.waitHead}}" class="su-wline">候补</view>
           <view wx:for="{{item.members}}" wx:key="name" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
@@ -121,6 +162,7 @@
           </view>
           <view wx:if="{{!item.waiting && isDouble && !solo && item.solo}}" class="su-solo">找搭档中</view>
         </view>
+        </block>
         <block wx:if="{{!ended}}"><view wx:if="{{canEdit && (ready || btnReady)}}" class="su-add"><view class="btn-line mini {{adminBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="openAdminSignup">{{adminBusy ? '读取成员…' : '＋ 添加报名'}}</view><view wx:if="{{signups.length}}" class="btn-danger mini su-rm {{adminBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="openAdminRemove">移除报名</view></view></block>
       </view>
       <!-- 管理员代报名：选人弹层（多选；双打选完一队回到选人界面接着选） -->
@@ -147,22 +189,26 @@
         <view wx:if="{{plan.count}}" class="seg-item tab {{tabSeg === 'courts' ? 'on' : ''}}" data-v="courts" bindtap="setTab">场地</view>
       </view>
 
-      <!-- 遭遇赛本队阵容：对阵一出来就能选，每次还没公布的对抗一行（积分榜和场次两个标签都看得到） -->
+      <!-- 遭遇赛本队阵容：小组赛固定 1 套方案（提交锁定不可改），淘汰赛每轮可重新排阵 -->
       <view wx:if="{{myLineups.length && tab !== 'courts'}}" class="card my-lu">
         <view class="card-title">本队阵容</view>
         <view wx:for="{{myLineups}}" wx:key="key" class="lu-row">
           <view class="lu-main">
             <view class="lu-stage">{{item.stage}}</view>
-            <view class="lu-opp">对 {{item.opp}}</view>
+            <view class="lu-opp">{{item.opp}}</view>
           </view>
-          <view wx:if="{{item.picked}}" class="btn-line mini lu-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="pickLineup">{{item.picked}} 打单打 · 改</view>
-          <view wx:else class="btn-primary mini lu-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="pickLineup">选谁打单打</view>
+          <text wx:if="{{item.locked}}" class="lu-lock">已锁定</text>
+          <view wx:elif="{{item.picked}}" class="btn-line mini lu-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="pickLineup">{{item.picked}} 打单打 · 改</view>
+          <view wx:else class="btn-primary mini lu-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="pickLineup">{{item.isGroup ? '排兵布阵' : '选谁打单打'}}</view>
         </view>
       </view>
 
       <!-- 遭遇赛统一公布阵容（发起人、管理员）：两队都交了的对抗一起公布，之后才能录分 -->
       <view wx:if="{{reveal}}" class="card reveal">
-        <view class="reveal-t">阵容<text class="reveal-s">{{reveal.go}} 次对抗两队都交了{{reveal.wait ? ' · ' + reveal.wait + ' 次还在等' : ''}}</text></view>
+        <view class="reveal-main">
+          <view class="reveal-t">阵容<text class="reveal-s">{{reveal.go}} 次对抗两队都交了{{reveal.wait ? ' · ' + reveal.wait + ' 次还在等' : ''}}</text></view>
+          <view wx:if="{{reveal.groupNote}}" class="reveal-sub">{{reveal.groupNote}}</view>
+        </view>
         <view class="btn-primary mini {{reveal.go && !busy ? '' : 'disabled'}}" hover-class="tap-on" bindtap="revealLineups">统一公布</view>
       </view>
 
@@ -265,7 +311,8 @@
           <view class="tie-top"><text class="sch-stage">{{item.tieHead.lineup}}</text><text wx:if="{{item.tieHead.score}}" class="tie-score num">{{item.tieHead.score}}</text></view>
           <view class="tie-n {{item.tieHead.winner === 'a' ? 'w' : ''}}">{{item.tieHead.a}}</view>
           <view class="tie-n {{item.tieHead.winner === 'b' ? 'w' : ''}}">{{item.tieHead.b}}</view>
-          <view wx:if="{{item.tieHead.pick}}" class="btn-line mini tie-pick {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.tieHead.key}}" bindtap="pickLineup">{{item.tieHead.pick}}</view>
+          <view wx:if="{{item.tieHead.pick}}" class="btn-line mini tie-pick {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.tieHead.pickKey || item.tieHead.key}}" bindtap="pickLineup">{{item.tieHead.pick}}</view>
+          <view wx:elif="{{item.tieHead.lockedNote}}" class="tie-lock">{{item.tieHead.lockedNote}}</view>
         </view>
         <view id="sch-{{item.key}}" class="sch {{item.status}} {{item.mine ? 'mine' : ''}} {{focus === item.key ? 'focus' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapItem">
           <view class="sch-top">
@@ -425,10 +472,12 @@
     <view wx:if="{{(ready || btnReady) && canManage}}" class="act-row">
       <view wx:if="{{canClose}}" class="act-cell"><view class="btn-line act-btn {{closeBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="closeDraw">提前结束</view></view>
       <view wx:elif="{{canReopen}}" class="act-cell"><view class="btn-line act-btn {{closeBusy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="reopenDraw">恢复活动</view></view>
-      <view class="act-cell"><view class="btn-danger act-btn" hover-class="tap-on" bindtap="remove">{{isOwner ? '删除活动' : '管理员删除'}}</view></view>
+      <view wx:if="{{canEdit}}" class="act-cell"><view class="btn-danger act-btn" hover-class="tap-on" bindtap="remove">{{isOwner ? '删除活动' : '管理员删除'}}</view></view>
     </view>
     </view>
   </block>
   <!-- 分享封面用的画布（不显示）：点分享时才放上去 -->
   <canvas wx:if="{{cvOn}}" type="2d" id="share-cv" class="share-cv"></canvas>
 </view>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

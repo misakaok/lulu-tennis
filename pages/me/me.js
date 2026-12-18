@@ -119,7 +119,7 @@ function buildEquip(data) {
 
 Page({
   data: {
-    myId: '', joinedAt: 0, isAdmin: false, pendingApply: 0, cup: null,
+    myId: '', joinedAt: 0, isAdmin: false, cup: null,
     cupSub: { num: '', text: '年度积分' },
     growthSub: { num: '', text: '记录 · 训练' },
     career: { got: 0, total: BADGE_TOTAL, pct: 0, titles: 0 },
@@ -175,21 +175,24 @@ Page({
 
   // 合并 onShow / 下拉刷新的 5 路数据读取：并发拉取后统一做一次 diff，最多 1 次 setData（缓存未变 0 次）
   async refreshAll() {
-    const patch = {};
+    const seq = this.refreshSeq = (this.refreshSeq || 0) + 1;
+    const patch = {}, meta = {};
     await Promise.all([
       this.load(patch),
       this.loadGrowth(patch),
-      this.loadCup(patch),
+      this.loadCup(patch, meta),
       this.loadGoal(patch),
       this.loadEquip(patch),
     ]);
+    if (seq !== this.refreshSeq) return;
     const growthSub = buildGrowthSub(this.growthCount || 0, this.trainMonth || 0);
     if (JSON.stringify(growthSub) !== JSON.stringify(this.data.growthSub)) patch.growthSub = growthSub;
     if (Object.keys(patch).length) this.setData(patch);
+    if (meta.cupSrc) { this.cupSrc = meta.cupSrc; this.cupKey = meta.cupKey; }
   },
 
   // 我的 LULU 积分（2026-11-23 用户要求）：今年的单打 / 双打积分（遭遇赛有分才显示）+ 最近一站。
-  async loadCup(sink) {
+  async loadCup(sink, meta) {
     const seq = this.cupSeq = (this.cupSeq || 0) + 1;
     try {
       const [r, myId] = await Promise.all([require('../../utils/cloud').cached('cupList'), require('../../utils/db').myOpenid()]);
@@ -198,7 +201,6 @@ Page({
       const year = C.thisYear();
       const key = [myId, year].join('|');
       if (list === this.cupSrc && key === this.cupKey) return;
-      this.cupSrc = list; this.cupKey = key;
       const m = C.mine(list, myId, year);
       const n = C.numText;
       const l = C.latestOf(list, myId);
@@ -210,8 +212,11 @@ Page({
       };
       const cupSub = buildCupSub(cup, stops);
       if (JSON.stringify(cup) !== JSON.stringify(this.data.cup) || JSON.stringify(cupSub) !== JSON.stringify(this.data.cupSub)) {
-        if (sink) { sink.cup = cup; sink.cupSub = cupSub; } else this.setData({ cup, cupSub });
+        if (sink) { sink.cup = cup; sink.cupSub = cupSub; if (meta) { meta.cupSrc = list; meta.cupKey = key; } }
+        else { this.cupSrc = list; this.cupKey = key; this.setData({ cup, cupSub }); }
         try { wx.setStorage({ key: CUP_KEY, data: { uid: myId, cup }, fail() {} }); } catch (e) {}
+      } else {
+        this.cupSrc = list; this.cupKey = key;
       }
     } catch (e) { console.error(e); }
   },
@@ -282,21 +287,21 @@ Page({
   },
 
   async load(sink) {
+    const seq = this.loadSeq = (this.loadSeq || 0) + 1;
     try {
       const member = require('../../utils/member');
-      const ms = (await member.refreshPending()) || (await member.statusCached());
+      const ms = await member.statusCached();
+      if (seq !== this.loadSeq || !ms) return;
       const patch = sink || {};
       if (ms.uid !== this.data.myId || ms.isAdmin !== this.data.isAdmin) { patch.myId = ms.uid; patch.isAdmin = ms.isAdmin; }
       if ((ms.joinedAt || 0) !== this.data.joinedAt) patch.joinedAt = ms.joinedAt || 0;
-      const n = ms.isAdmin ? ms.pendingApply || 0 : 0;
-      if (n !== this.data.pendingApply) patch.pendingApply = n;
       if (!sink && Object.keys(patch).length) this.setData(patch);
     } catch (e) { console.error(e); }
   },
   openMembers(e) {
     const cloud = require('../../utils/cloud');
     if (cloud.prefetch) cloud.prefetch('listMembers');
-    const tab = (e && e.currentTarget && e.currentTarget.dataset.tab) || (this.data.pendingApply ? 'pending' : 'active');
+    const tab = (e && e.currentTarget && e.currentTarget.dataset.tab) || 'active';
     wx.navigateTo({ url: '/pkg-manage/members/members' + (tab ? '?tab=' + tab : '') });
   },
   // 球员主页组件算好的「球风与年度数据」及近 30 天上场摘要

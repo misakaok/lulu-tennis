@@ -420,7 +420,7 @@ test('tab 页显示时强制重设角标（上一次在非 tab 页设置，失�
   A.applyBadges();
   assert.strictEqual(badges.calls.length, n, '没变化：不重复设');
   A.applyBadges(true);
-  assert.deepStrictEqual(badges.calls.slice(n), [['nodot', 4], ['dot', A.ACT_TAB], ['nodot', A.MATCH_TAB]], '「我的」小红点（加入申请 / 缺照片）也重设一次');
+  assert.deepStrictEqual(badges.calls.slice(n), [['dot', A.ACT_TAB], ['nodot', A.MATCH_TAB]], '「我的」tab 不再有小红点（加入申请 12-17 删掉了）');
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   for (const f of ['pages/rank/rank.js', 'pages/racket/racket.js', 'pages/me/me.js']) assert.match(read(f), /require\('\.\.\/\.\.\/utils\/alerts'\)\.applyBadges\(true\)/, f);
   assert.match(read('pages/index/index.js'), /A\.applyBadges\(true\);/);
@@ -491,7 +491,7 @@ test('自绘标签栏浮在页面最底下（12-13 用户说「我的」页最�
   assert.ok(new RegExp(`\\.tb-gap \\{ height: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\); \\}`).test(read('app.wxss')), '留白和标签栏一样高');
   const app = JSON.parse(read('app.json'));
   for (const t of app.tabBar.list) {
-    const xml = read(t.pagePath + '.wxml').trimEnd();
+    const xml = read(t.pagePath + '.wxml').replace(/\n<!--[^\n]*-->\n<privacy-pop id="privacy-pop" \/>\s*$/, '').trimEnd(); // 页尾的隐私弹窗不占位置
     assert.ok(/<view class="tb-gap"><\/view>(\n<\/block>)?$/.test(xml), t.pagePath + ' 页尾留出标签栏的高度');
   }
   // 活动首页：访客 / 朋友圈单页藏着标签栏，留白只在成员那一支

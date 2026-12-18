@@ -37,11 +37,6 @@ const isPublic = (fileID) => !!fileID && !!byUid && (Object.keys(byUid).some((k)
 
 // utils/db.js 整理球员资料（buildPlayers，数据来自云端）后调用；cached 为 true 表示是本机缓存的旧资料（seed）
 const refreshAll = () => subs.forEach((c) => { try { c.refresh(); } catch (e) {} });
-// 本人「缺照片」提示条（components/photo-bar）和「我的」小红点：每次拿到球员资料、本人检测中的照片有变都重新看一次
-const watchers = new Set();
-const notify = () => watchers.forEach((fn) => { try { fn(); } catch (e) {} });
-const watch = (fn) => watchers.add(fn);
-const unwatch = (fn) => watchers.delete(fn);
 function setPlayers(players, profiles, cached) {
   const u = {}, n = {};
   Object.keys(profiles || {}).forEach((k) => { const p = profiles[k]; if (p && p.photo) u[k] = p.photo; });
@@ -54,7 +49,6 @@ function setPlayers(players, profiles, cached) {
   }
   if (mine && mine.fileID && u[mine.uid] === mine.fileID) { setMine(null); return; } // 检测通过了：大家看到的就是这张
   if (changed) refreshAll();
-  notify();
   syncMine(); // 启动后第一次拿到球员资料时，顺便看看本人有没有照片在检测（只查一次）
 }
 function seed() {
@@ -77,22 +71,20 @@ function setMine(v) {
   if (v && v.uid) store({ uid: v.uid, name: v.name || '', fileID: v.fileID || '', at: Date.now() });
   else if (!v) store(null);
   refreshAll();
-  notify();
 }
 // 本人的头像：有检测中的新照片就返回它的显示地址，否则 ''
 function ownSrc(uid, name) {
   if (!mine) return '';
   return (uid ? uid === mine.uid : !!name && name === mine.name) ? mine.src : '';
 }
-// 本人有没有照片：已公开的（按最新照片名单）、检测中的新照片（内存里，或本机记着、重启后还没查到结果的）都算。
-// 只用来决定要不要提示本人添加照片（不确定时当作有，宁可少提示）
-function hasOwnPhoto(uid) {
-  if (!uid) return true;
-  seed();
-  if (byUid[uid] || (mine && mine.uid === uid)) return true;
-  let flag = null;
-  try { flag = wx.getStorageSync(MINE_KEY) || null; } catch (e) {}
-  return !!(flag && flag.uid === uid && Date.now() - (flag.at || 0) <= MINE_DAYS * 86400000);
+// 本人在资料页删除照片后立即清掉内存里自己的公开照片（不等最新球员资料回来），头像马上换回首字；检测中的新照片也一起作废
+function clearOwn(uid) {
+  if (uid && byUid) {
+    const old = byUid[uid];
+    delete byUid[uid];
+    if (old) Object.keys(byName).forEach((n) => { if (byName[n] === old) delete byName[n]; });
+  }
+  setMine(null); // 顺带让所有头像重新取一次
 }
 // 启动后第一次显示头像时：本机记着有照片在检测，就查一次 myPhoto（本人专用链接，30 分钟）
 async function syncMine(force) {
@@ -372,4 +364,4 @@ async function upload(filePath, uid) {
   return Object.assign({}, r, { fileID: r.pending || fileID });
 }
 
-module.exports = { SIZE, watch, unwatch, warm, clear, setPlayers, fileOf, hasOwnPhoto, peek, resolve, full, invalidate, subs, pick, toSquare, upload, setMine, ownSrc, syncMine, applyMine };
+module.exports = { SIZE, warm, clear, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, toSquare, upload, setMine, ownSrc, syncMine, applyMine };

@@ -70,7 +70,7 @@ test('创建和报名：只有管理员能建；固定双打 4 人、不能直�
   const d = env.coll('draws')[id];
   assert.deepStrictEqual([d.mode, d.type, d.size, d.status, 'limit' in d, 'groupCount' in d, 'category' in d], ['rotation', 'double', 4, 'signup', false, false, false]);
   no(await asAdmin(env, 'createDraw', { draw: { title: '直接选人', mode: 'rotation', entrants: ['Alice', 'Bob', 'Carl', 'Dora'], uidOf: uidMap(['Alice', 'Bob', 'Carl', 'Dora']) } }), /先公开报名/);
-  no(await asAdmin(env, 'createDraw', { draw: { title: '计积分', mode: 'rotation', cup: { kind: 'yearFinal' } } }), /最后一轮/);
+  no(await asAdmin(env, 'createDraw', { draw: { title: '计积分', mode: 'rotation', cup: { kind: 'yearFinal' } } }), /要有决赛/);
   no(await env.call('alice', 'signUp', { drawId: id, partnerId: 'bob' }), /单独报名/);
   await signAll(env, id, NAMES);
   const su = () => Object.values(env.coll('signups')).filter((s) => s.drawId === id);

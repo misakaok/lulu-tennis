@@ -40,6 +40,7 @@ Component({
       if (n !== this.data.joinDays) this.setData({ joinDays: n });
     },
     async load() {
+      const seq = this.loadSeq = (this.loadSeq || 0) + 1;
       const uid = this.data.uid;
       if (!uid) return;
       this.loadedOnce = true;
@@ -61,10 +62,14 @@ Component({
         const [players, matches, myId] = await Promise.all([
           db.playersShared(), db.matchesShared(), db.myOpenid().catch(() => ''),
         ]);
-        this.myId = myId;
+        if (seq !== this.loadSeq || this.data.uid !== uid) return;
+        if (myId) this.myId = myId;
         this.render(db.profilesOf(players), players, matches, uid, true);
-      } catch (e) { console.error(e); }
-      this.setData({ loaded: true });
+      } catch (e) {
+        if (seq !== this.loadSeq) return;
+        console.error(e);
+      }
+      if (seq === this.loadSeq) this.setData({ loaded: true });
     },
 
     render(profiles, players, matches, uid, known) {

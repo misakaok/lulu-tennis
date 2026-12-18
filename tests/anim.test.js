@@ -65,7 +65,8 @@ test('只留四处动画（2026-12-06 用户要求）：活动首页顶部轮播
   const path = require('path');
   const root = path.join(__dirname, '..');
   const walk = (d) => fs.readdirSync(d).flatMap((f) => { const p = path.join(d, f); return fs.statSync(p).isDirectory() ? walk(p) : [p]; });
-  const files = ['app.wxss'].map((f) => path.join(root, f)).concat(['pages', 'components', 'pkg-manage', 'pkg-tools'].flatMap((d) => walk(path.join(root, d))));
+  const files = ['app.wxss'].map((f) => path.join(root, f)).concat(['pages', 'components', 'pkg-manage', 'pkg-tools', 'custom-tab-bar'].flatMap((d) => walk(path.join(root, d))));
+  assert.ok(files.some((f) => path.relative(root, f) === 'custom-tab-bar/index.wxss'), 'custom-tab-bar 纳入动画/过渡检查');
   const strip = (x) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
   files.filter((f) => f.endsWith('.wxss')).forEach((f) => {
     const rel = path.relative(root, f), css = strip(fs.readFileSync(f, 'utf8'));
@@ -119,7 +120,7 @@ test('整个小程序不振动（2026-12-06 用户要求全部去掉，含场边
   const walk = (d) => fs.readdirSync(d).flatMap((f) => { const p = path.join(d, f); return fs.statSync(p).isDirectory() ? walk(p) : [p]; });
   const root = path.join(__dirname, '..');
   assert.ok(!fs.existsSync(path.join(root, 'utils/haptic.js')), 'utils/haptic.js 已删除');
-  ['pages', 'components', 'pkg-manage', 'pkg-tools', 'utils'].flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.js')]).filter((f) => f.endsWith('.js')).forEach((f) => {
+  ['pages', 'components', 'pkg-manage', 'pkg-tools', 'custom-tab-bar', 'utils'].flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.js')]).filter((f) => f.endsWith('.js')).forEach((f) => {
     const x = fs.readFileSync(f, 'utf8');
     assert.ok(!/wx\.vibrate(Short|Long)|haptic/.test(x), path.relative(root, f) + ' 不振动');
   });
@@ -260,7 +261,7 @@ test('减装饰（2026-11-29）：全项目不再出现 ani-sheen / ani-ring；s
     else if (/\.(wxml|wxss)$/.test(e.name)) out.push(f);
   });
   const files = [path.join(root, 'app.wxss')];
-  ['pages', 'components', 'pkg-manage', 'pkg-tools'].forEach((d) => walk(path.join(root, d), files));
+  ['pages', 'components', 'pkg-manage', 'pkg-tools', 'custom-tab-bar'].forEach((d) => walk(path.join(root, d), files));
   const hitSheen = [], hitRing = [];
   files.forEach((f) => {
     const s = fs.readFileSync(f, 'utf8');
@@ -317,7 +318,7 @@ test('全局质感与对比度（2026-11-29）：.card 28rpx 单层淡阴影、.
     const f = path.join(dir, e.name);
     if (e.isDirectory()) walk(f); else if (e.name.endsWith('.wxss')) wxssFiles.push(f);
   });
-  ['pages', 'components', 'pkg-manage', 'pkg-tools'].forEach((d) => walk(path.join(root, d)));
+  ['pages', 'components', 'pkg-manage', 'pkg-tools', 'custom-tab-bar'].forEach((d) => walk(path.join(root, d)));
   const oldColor = wxssFiles.filter((f) => /#84849e/i.test(fs.readFileSync(f, 'utf8'))).map((f) => path.relative(root, f));
   assert.deepStrictEqual(oldColor, [], '全项目 wxss 不再出现 #84849E');
 });
@@ -345,11 +346,11 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   dp.render();
   const byId = Object.fromEntries(dp.list.map((x) => [x._id, x.tags.join(' · ')]));
   // 2026-12-01 改版：人数挪到底部头像行（双打按人数算），标签里不再写
-  assert.strictEqual(byId.d1, '单打 · 循环＋淘汰');
-  assert.strictEqual(byId.d2, '混双 · 分组循环');
+  assert.strictEqual(byId.d1, '单打 · 小组赛＋淘汰赛');
+  assert.strictEqual(byId.d2, '混双 · 小组赛');
   assert.strictEqual(byId.d3, '四人轮转双打');
   assert.deepStrictEqual(['d1', 'd2', 'd3'].map((k) => dp.list.find((x) => x._id === k).sign.used), [8, 8, 4]);
-  assert.strictEqual(byId.d4, '单打 · 循环＋淘汰', '2026-12-01 改版：建议水平只在详情页看');
+  assert.strictEqual(byId.d4, '单打 · 小组赛＋淘汰赛', '2026-12-01 改版：建议水平只在详情页看');
   assert.strictEqual(byId.d5, '四人轮转双打');
   // 2. cup-edit 紧凑单行名次排版
   const ceXml = read('pkg-manage/cup-edit/cup-edit.wxml');
@@ -378,8 +379,8 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   assert.deepStrictEqual(pureGroups.map((g) => [g.hasQ, g.hasSeed]), [[false, false]]);
   const dbXml = read('components/draw-board/draw-board.wxml');
   const dbCss = read('components/draw-board/draw-board.wxss');
-  assert.ok(/wx:if="\{\{g\.hasQ \|\| g\.hasSeed\}\}" class="g-legend"/.test(dbXml));
-  assert.ok(/class="g-leg-bar"><\/view><text>进入下一轮<\/text>/.test(dbXml) && /class="g-seed g-leg-seed num">1<\/text><text>种子号<\/text>/.test(dbXml));
+  assert.ok(/wx:if="\{\{g\.hasQ \|\| g\.hasSeed \|\| isTeam\}\}" class="g-legend"/.test(dbXml));
+  assert.ok(/class="g-leg-bar"><\/view><text>晋级<\/text>/.test(dbXml) && /class="g-seed g-leg-seed num">1<\/text><text>种子号<\/text>/.test(dbXml));
   assert.ok(/\.g-legend \{[^}]*font-size:\s*22rpx;[^}]*color:\s*#70708C;/.test(dbCss));
 });
 

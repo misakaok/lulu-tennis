@@ -169,3 +169,5 @@
     </view>
   </view>
 </view>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

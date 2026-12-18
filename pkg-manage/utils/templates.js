@@ -21,7 +21,7 @@ const BUILTINS = [
   {
     id: 'builtin_ko8',
     builtin: true,
-    name: '周末 8 签单淘汰 · 6局金球',
+    name: '周末 8 签淘汰赛 · 6局金球',
     mode: 'bracket', size: 8, groupCount: 4, advance: 2,
     type: 'single', category: '', limit: 0,
     rules: { group: { setGames: 6, noAd: true, bestOf: 1 }, ko: { setGames: 6, noAd: true, bestOf: 1 }, rounds: {} },
@@ -31,7 +31,7 @@ const BUILTINS = [
   {
     id: 'builtin_gk',
     builtin: true,
-    name: '循环＋淘汰 · 2组前2',
+    name: '小组赛＋淘汰赛 · 2组前2',
     mode: 'groups_ko', size: 8, groupCount: 2, advance: 2,
     type: 'single', category: '', limit: 8,
     rules: { group: { setGames: 4, noAd: true, bestOf: 1 }, ko: { setGames: 6, noAd: true, bestOf: 1 }, rounds: {} },
@@ -90,7 +90,7 @@ function buildTemplate(input) {
     size: Number(x.size) || 8,
     groupCount: Number(x.groupCount) || 4,
     advance: x.advance === 1 ? 1 : 2,
-    fillByes: mode === 'groups_ko' && x.fillByes === true, // 单淘汰空位由最佳第 N 名补上（没有空位时不生效，见 E.koFill）
+    fillByes: mode === 'groups_ko' && x.fillByes === true, // 淘汰赛空位由最佳第 N 名补上（没有空位时不生效，见 E.koFill）
     type,
     pairing: type === 'double' && !isRot && x.pairing === 'random' ? 'random' : '', // 双打随机搭档（2026-12-13）
     category: (isRot || type === 'team') && x.category === 'mixed' ? '' : (x.category || ''),

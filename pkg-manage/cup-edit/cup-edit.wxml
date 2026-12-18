@@ -72,3 +72,5 @@
   <!-- 选球员：底部弹层（components/member-sheet），可搜索、点选；参加保底（单打）一次多选 -->
   <member-sheet wx:if="{{sheet}}" title="{{sheet.title}}" sub="{{sheet.sub}}" multi="{{sheet.multi}}" list="{{sheet.list}}" empty="还没有设置过资料的正式成员" bind:pick="tapPick" bind:confirm="confirmPick" bind:close="closePick" />
 </view>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

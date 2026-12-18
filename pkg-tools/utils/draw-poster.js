@@ -1,5 +1,5 @@
 // 活动高清对阵 / 战果长图绘制（纯本机 Canvas 2D，淡紫 × 网球黄绿 × TNNS Live 逐盘比分条风格，不上传云端）
-//   支持全部 4 种活动形式：单淘汰（bracket）、分组循环（groups）、循环＋淘汰（groups_ko）、四人轮换双打（rotation）。
+//   支持全部 4 种活动形式：淘汰赛（bracket）、小组赛（groups）、小组赛＋淘汰赛（groups_ko）、四人轮换双打（rotation）。
 const E = require('../../utils/event');
 const C = require('../../utils/cup');
 const H = require('../../utils/highlight');
@@ -156,7 +156,7 @@ function buildModel(draw, matches, opts) {
     const rawGroups = E.hasGroups(d) ? E.groupsFor(d, ms) : [];
     const adv = d.mode === 'groups_ko' ? (d.advance === 1 ? 1 : 2) : 0;
     const koView = E.hasKo(d) ? (d.mode === 'groups_ko' ? E.knockoutFor(d, ms, rawGroups) : E.bracketFor(d, ms)) : null;
-    const wild = (koView && koView.wild) || []; // 补单淘汰空位的最佳第 N 名，积分榜上也标进入下一轮
+    const wild = (koView && koView.wild) || []; // 补淘汰赛空位的最佳第 N 名，积分榜上也标晋级
     if (E.hasGroups(d)) {
       groups = rawGroups.map((g) => ({
         name: g.name,
@@ -226,7 +226,7 @@ function buildModel(draw, matches, opts) {
       };
       rounds = (v.rounds || []).map((rd) => ({
         name: rd.name,
-        // 只有一场的轮次（最后一轮）：上面的轮次标签已经写了名字，卡片标题不再重复，只留右边的状态（12-13）
+        // 只有一场的轮次（决赛）：上面的轮次标签已经写了名字，卡片标题不再重复，只留右边的状态（12-13）
         matches: (rd.matches || []).map((m, mi) => koItem(m, rd.matches.length === 1 ? '' : `第 ${mi + 1} 场`)),
       }));
       if (v.third) {
@@ -356,7 +356,7 @@ function buildModel(draw, matches, opts) {
     });
   }
 
-  // 分组循环 / 轮换用的简明榜（最多展示 4 条）
+  // 小组赛 / 轮换用的简明榜（最多展示 4 条）
   let topRows = [];
   if (!progress.champion) {
     if (isRot && boardList.length) {
@@ -434,7 +434,7 @@ const HERO_H_BASE = 224;
 const CHAMP_H = 112;
 const MATCH_H = 122;
 const MATCH_GAP = 14;
-const HALF_W = (CARD_W - MATCH_GAP) / 2; // 单淘汰对阵卡一律半宽
+const HALF_W = (CARD_W - MATCH_GAP) / 2; // 淘汰赛对阵卡一律半宽
 const SEC_GAP = 22;
 
 function measureSummaryHeight(m) {
@@ -480,7 +480,7 @@ function measureHeight(m) {
       });
     }
     if (m.rounds.length) {
-      y += 42; // 「单淘汰阶段 / 各轮对阵」分节标题
+      y += 42; // 「淘汰赛阶段 / 各轮对阵」分节标题
       m.rounds.forEach((rd) => {
         const cols = rd.matches.length === 1 ? 1 : 2;
         const rows = Math.ceil(rd.matches.length / cols);
@@ -805,7 +805,7 @@ function paintBody(ctx, model, genDate) {
       ctx.lineWidth = 3;
       ctx.stroke();
 
-      // 顶部：冠军徽章 + 最后一轮比分
+      // 顶部：冠军徽章 + 决赛比分
       roundRect(ctx, PAD + 26, y + 24, 96, 38, 19);
       ctx.fillStyle = '#C9E33A';
       ctx.fill();
@@ -816,7 +816,7 @@ function paintBody(ctx, model, genDate) {
 
       if (sm.finalScore) {
         ctx.font = `bold 20px ${NUM_FONT}`;
-        const fTxt = `最后一轮 ${sm.finalScore}`;
+        const fTxt = `决赛 ${sm.finalScore}`;
         const fw = ctx.measureText(fTxt).width + 28;
         roundRect(ctx, PAD + CARD_W - 26 - fw, y + 24, fw, 38, 19);
         ctx.fillStyle = '#EFEFF8';
@@ -1113,7 +1113,7 @@ function paintBody(ctx, model, genDate) {
     y += 28 + SEC_GAP;
   }
 
-  // ── 3B. 分组循环（每组独立白卡：积分榜 + 可选 2 列组内对阵） ──
+  // ── 3B. 小组赛（每组独立白卡：积分榜 + 可选 2 列组内对阵） ──
   if (m.groups && m.groups.length) {
     m.groups.forEach((g) => {
       const rows = g.fixtures.length ? Math.ceil(g.fixtures.length / 2) : 0;
@@ -1125,7 +1125,7 @@ function paintBody(ctx, model, genDate) {
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // 组标题行（去掉「前 N 名进入单淘汰」提示文字，只保留组名、积分榜与进度，三者垂直居中对齐）
+      // 组标题行（去掉「前 N 名进入淘汰赛」提示文字，只保留组名、积分榜与进度，三者垂直居中对齐）
       roundRect(ctx, PAD + 24, y + 20, 82, 34, 17);
       ctx.fillStyle = '#EFEFF8';
       ctx.fill();
@@ -1229,12 +1229,12 @@ function paintBody(ctx, model, genDate) {
     });
   }
 
-  // ── 3C. 单淘汰各轮对阵（2 列网格；只有一场的轮次和上面的卡一样半宽、居中，12-13 用户嫌整行太大） ──
+  // ── 3C. 淘汰赛各轮对阵（2 列网格；只有一场的轮次和上面的卡一样半宽、居中，12-13 用户嫌整行太大） ──
   if (m.rounds && m.rounds.length) {
     ctx.textAlign = 'left';
     ctx.fillStyle = '#323252';
     ctx.font = `bold 26px ${FONT}`;
-    ctx.fillText(m.hasGroups ? '单淘汰阶段' : '各轮对阵', PAD + 4, y + 16);
+    ctx.fillText(m.hasGroups ? '淘汰赛阶段' : '各轮对阵', PAD + 4, y + 16);
     y += 42;
 
     m.rounds.forEach((rd, rIdx) => {
@@ -1267,7 +1267,7 @@ function paintBody(ctx, model, genDate) {
       y += rows * MATCH_H + Math.max(0, rows - 1) * MATCH_GAP + 18;
     });
     if (m.third) {
-      // 三四名放在最后一轮下面，不干扰上面 rounds 和最后一轮的 isFinal 高光
+      // 三四名放在决赛下面，不干扰上面 rounds 和决赛的 isFinal 高光
       roundRect(ctx, PAD, y + 2, 136, 30, 15); // 标题条按「第 3、4 名」的宽度
       ctx.fillStyle = '#E6E6F4';
       ctx.fill();
@@ -1280,7 +1280,7 @@ function paintBody(ctx, model, genDate) {
       ctx.font = `20px ${FONT}`;
       ctx.fillText(m.third.done ? '已决出' : '1 场', PAD + 148, y + 17);
       y += 42;
-      drawMatchCard(ctx, m.third, PAD + (CARD_W - HALF_W) / 2, y, HALF_W, MATCH_H, false); // 和最后一轮一样半宽居中
+      drawMatchCard(ctx, m.third, PAD + (CARD_W - HALF_W) / 2, y, HALF_W, MATCH_H, false); // 和决赛一样半宽居中
       y += MATCH_H + 18;
     }
   }

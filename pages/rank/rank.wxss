@@ -134,6 +134,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .egg-h { display: flex; align-items: baseline; justify-content: space-between; padding: 0 8rpx; }
 .egg-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
 .egg-cnt { flex: none; font-size: 24rpx; color: #70708C; }
+.egg-rule { margin-top: 6rpx; padding: 0 8rpx; font-size: 24rpx; color: #5C5C76; } /* 驴棚头上的规则：打到抢七得驴、送蛋抵驴 */
 .egg-none { margin-top: 18rpx; padding: 26rpx 8rpx 22rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; color: #70708C; }
 /* 称号图鉴：三张脸 + 门槛；还没人拿到的脸淡着、字用「未达成」的淡灰 */
 .eg-legend { display: flex; margin: 24rpx 0; padding: 20rpx 8rpx 16rpx; border-radius: 24rpx; background: #F6F6FB; }
@@ -145,19 +146,23 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .lg.got .lg-r { color: #5C5C76; }
 .take .lg.got .lg-t { color: #A64848; }
 .give .lg.got .lg-t { color: #587400; }
+.donkey .lg.got .lg-t { color: #6E6EA3; }
 /* 一档：浅色底的一块（吃蛋浅砖红、送蛋浅黄绿） */
 .eg { margin-bottom: 16rpx; padding: 20rpx; border-radius: 24rpx; }
 .take .eg { background: #FBF2F2; }
 .give .eg { background: #F4F9E3; }
+.donkey .eg { background: #F6F6FB; }
 .eg-top { display: flex; align-items: center; }
 .eg-face { flex: none; width: 72rpx; height: 110rpx; background-size: contain; background-repeat: no-repeat; background-position: center; }
 .eg-info { flex: 1; min-width: 0; margin-left: 20rpx; }
 .eg-row { display: flex; align-items: baseline; }
 .eg-tt { font-size: 32rpx; font-weight: 700; }
-.eg-row .num { margin-left: auto; font-size: 56rpx; font-weight: 800; line-height: 1; }
+.eg-pre { margin-left: auto; margin-right: 8rpx; font-size: 24rpx; }
+.eg-row .num { font-size: 56rpx; font-weight: 800; line-height: 1; }
 .eg-u { margin-left: 6rpx; font-size: 24rpx; }
-.take .eg-tt, .take .eg-row .num, .take .eg-u { color: #A64848; }
-.give .eg-tt, .give .eg-row .num, .give .eg-u { color: #587400; }
+.take .eg-tt, .take .eg-pre, .take .eg-row .num, .take .eg-u { color: #A64848; }
+.give .eg-tt, .give .eg-pre, .give .eg-row .num, .give .eg-u { color: #587400; }
+.donkey .eg-tt, .donkey .eg-pre, .donkey .eg-row .num, .donkey .eg-u { color: #6E6EA3; }
 .eg-hint { margin-top: 6rpx; font-size: 24rpx; color: #5C5C76; }
 .eg-ppl { display: flex; flex-wrap: wrap; margin: 14rpx -6rpx -6rpx; }
 .eg-p { display: flex; align-items: center; max-width: 100%; box-sizing: border-box; margin: 6rpx; padding: 6rpx 20rpx 6rpx 6rpx; border-radius: 999rpx; background: #fff; box-shadow: 0 1rpx 2rpx rgba(84, 84, 146, 0.08); }

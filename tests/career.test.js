@@ -216,14 +216,15 @@ test('比赛亮点标签：爆冷、逆转、终结连胜、抢七、送蛋；�
 });
 
 
-test('阶段名：新记录叫「最后一轮 / N 强」，旧记录的「决赛 / 半决赛 / 淘汰赛 / 小组赛」只在展示时换叫法，冠军照常认定', () => {
+test('阶段名：叫「决赛 / 半决赛 / 1/4 决赛 / N 强」（12-17 放开）；11-15～12-17 记录里存的「最后一轮 / 4 强 / 8 强 / 单淘汰 / 分组循环」只在展示时换叫法，冠军照常认定', () => {
   const D = require('../utils/draw'), EV = require('../utils/event');
-  assert.deepStrictEqual([2, 4, 8, 16].map(D.roundName), ['最后一轮', '4 强', '8 强', '16 强']);
-  assert.deepStrictEqual(['决赛', '淘汰赛 · 半决赛', '淘汰赛 · 1/4 决赛', '小组赛', 'A 组 · 第 1 轮', '16 强'].map(EV.stageText),
-    ['最后一轮', '单淘汰 · 4 强', '单淘汰 · 8 强', '分组循环', 'A 组 · 第 1 轮', '16 强']);
-  const old = { _id: 'm', drawId: 'd', drawTitle: '春季赛', stage: '淘汰赛 · 决赛', a: ['A'], b: ['B'] };
-  assert.strictEqual(EV.publicMatch(old).stage, '单淘汰 · 最后一轮');
-  assert.strictEqual(old.stage, '淘汰赛 · 决赛', '原记录不动');
+  assert.deepStrictEqual([2, 4, 8, 16].map(D.roundName), ['决赛', '半决赛', '1/4 决赛', '16 强']);
+  assert.deepStrictEqual(['最后一轮', '单淘汰 · 4 强', '单淘汰 · 8 强', '分组循环', 'A 组 · 第 1 轮', '16 强', '单淘汰 · 64 强', '单淘汰 · 最后一轮 · 单打'].map(EV.stageText),
+    ['决赛', '淘汰赛 · 半决赛', '淘汰赛 · 1/4 决赛', '小组赛', 'A 组 · 第 1 轮', '16 强', '淘汰赛 · 64 强', '淘汰赛 · 决赛 · 单打']);
+  assert.deepStrictEqual(['决赛', '淘汰赛 · 半决赛', '淘汰赛 · 1/4 决赛', '小组赛'].map(EV.stageText), ['决赛', '淘汰赛 · 半决赛', '淘汰赛 · 1/4 决赛', '小组赛'], '更早的记录本来就是这套');
+  const old = { _id: 'm', drawId: 'd', drawTitle: '春季赛', stage: '单淘汰 · 最后一轮', a: ['A'], b: ['B'] };
+  assert.strictEqual(EV.publicMatch(old).stage, '淘汰赛 · 决赛');
+  assert.strictEqual(old.stage, '单淘汰 · 最后一轮', '原记录不动');
   const mk = (stage) => ({ _id: 'x' + stage, drawId: 'd1', drawTitle: '春季赛', stage, date: '2026-05-01', type: 'single', a: ['甲'], b: ['乙'], aIds: ['u1'], bIds: ['u2'], winner: 'a', sets: [{ a: 4, b: 1 }] });
   for (const stage of ['决赛', '淘汰赛 · 决赛', '最后一轮', '单淘汰 · 最后一轮']) assert.strictEqual(CA.career([mk(stage)], 'u1', '甲').titles.length, 1, stage);
   for (const stage of ['半决赛', '4 强', '单淘汰 · 4 强']) assert.strictEqual(CA.career([mk(stage)], 'u1', '甲').titles.length, 0, stage);

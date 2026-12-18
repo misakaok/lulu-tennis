@@ -16,7 +16,7 @@ const ID = require('./ident');
 
 const KEY = 'alerts_seen_v1';
 const TB = require('./tabbar');
-const ACT_TAB = 0; // 底部第 1 个「活动」（和 utils/rackets.js 的 RACKET_TAB、utils/member.js 的 ME_TAB 一起改）
+const ACT_TAB = 0; // 底部第 1 个「活动」（和 utils/rackets.js 的 RACKET_TAB 一起改）
 const MATCH_TAB = 1; // 底部第 2 个「战绩」
 const MAX_MATCHES = 200; // 只记最近录入的这么多场我参加的比赛
 const MAX_GONE = 50; // 列表里暂时没有的活动 / 比赛（活动刚删除、5 分钟内可能撤回）的「看过」记录先留着，各最多留最近消失的这么多个
@@ -240,9 +240,9 @@ function seeMatches(myId) {
 let shownBadge = { act: -1, dot: -1 };
 let viewing = false; // 正在看战绩页：小红点先收起
 function viewMatches(on) { viewing = !!on; applyBadges(); }
-// force：tab 页 onShow 时照样重设一次，顺带显示回访客时藏起的标签栏、重查「我的」小红点
+// force：tab 页 onShow 时照样重设一次，顺带显示回朋友圈单页模式以外藏起的标签栏
 function applyBadges(force) {
-  if (force) { shownBadge = { act: -1, dot: -1 }; try { const M = require('./member'); M.showTabs(); M.refreshPending(); M.meDot(true); } catch (e) {} } // 访客时藏起的标签栏：成为成员后进 tab 页显示回来；管理员顺带查新的加入申请
+  if (force) { shownBadge = { act: -1, dot: -1 }; try { require('./member').showTabs(); } catch (e) {} }
   const act = Object.keys(last.draws).length ? 1 : 0;
   const dot = !viewing && Object.keys(last.matches).length ? 1 : 0;
   // 自绘标签栏（utils/tabbar.js）：不在 tab 页时也能设，进 tab 页时标签栏直接读到

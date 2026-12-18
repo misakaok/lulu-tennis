@@ -92,14 +92,14 @@ test('选人弹层：代报名选完第一位接着选搭档（同一个弹层�
 });
 
 /* ---------- dataset 退回分页的条件 ---------- */
-test('dataset：只有「未知操作」（旧版云函数）退回分页；网络异常、不是成员不悄悄改成分页再读', async () => {
+test('dataset：只有「未知操作」（旧版云函数）退回分页；网络异常、服务器出错不悄悄改成分页再读', async () => {
   // 网络异常
   let c = client(async (d) => { if (d.action === 'dataset') throw new Error('timeout'); return { ok: true, data: [] }; });
   await assert.rejects(() => c.db.fetchMatches(), /网络异常/);
   assert.ok(!c.calls.includes('data'), '没有退回分页读取：' + c.calls.join(','));
-  // 不是成员：踢回准入页，不再分页读
-  c = client(async (d) => (d.action === 'dataset' ? { ok: false, code: 'NOT_MEMBER', error: '请先验证后使用' } : { ok: true, data: [] }));
-  await assert.rejects(() => c.db.fetchPlayersFull(), (e) => /验证/.test(e.message) && e.notMember === true, '带 notMember：页面不提示「网络异常」');
+  // 别的错误（比如服务器出错）：照常报错，不再分页读
+  c = client(async (d) => (d.action === 'dataset' ? { ok: false, error: '服务器出错，请稍后再试' } : { ok: true, data: [] }));
+  await assert.rejects(() => c.db.fetchPlayersFull(), /服务器出错/);
   assert.ok(!c.calls.includes('data'));
   // 旧版云函数：退回分页
   c = client(async (d) => (d.action === 'dataset' ? { ok: false, error: '未知操作' } : { ok: true, data: [] }));
@@ -439,6 +439,430 @@ test('资料页：删照片、开关公开展示后的预热只读共享版球�
   const js = read('pkg-manage/profile/profile.js');
   assert.strictEqual((js.match(/\(db\.playersShared \|\| db\.fetchPlayersFull\)\(\)\.catch\(\(\) => \{\}\)/g) || []).length, 2);
   assert.ok(!/db\.fetchPlayersFull\(\)\.catch\(\(\) => \{\}\)/.test(js));
+});
+
+/* ---------- P1-10：4 个主 Tab 页与 player-home 防乱序、弱网保 myId、访客态守卫 ---------- */
+test('P1-10 · 活动/战绩/排行/我的/player-home 补齐 loadSeq 防乱序，player-home 弱网不清空 myId，draw.js 访客态已删除', async () => {
+  const mkMatch = (id, a, b, date = '2026-12-10') => ({
+    _id: id, type: 'single', date, createdAt: 1, outcome: 'normal', winner: 'a',
+    a: [a], b: [b], aIds: [a.toLowerCase()], bIds: [b.toLowerCase()],
+    aKeys: [a.toLowerCase()], bKeys: [b.toLowerCase()], sets: [{ a: 4, b: 1 }],
+  });
+
+  // 1) pages/draw/draw.js：并发 load 乱序丢弃旧包 + 旧请求报错不弹窗 + showNew 访客态守卫
+  {
+    const drawReqs = [], statusReqs = [], toasts = [];
+    const def = loadDef('pages/draw/draw.js', {
+      '../../utils/db': {
+        drawsShared: () => { const d = deferred(); drawReqs.push(d); return d.p; },
+        matchesShared: async () => [],
+        cachedMatches: () => [],
+        myOpenid: async () => 'me',
+        fetchMySignups: async () => [],
+      },
+      '../../utils/member': {
+        statusCached: () => { const d = deferred(); statusReqs.push(d); return d.p; },
+        hideTabs() {},
+      },
+      '../../utils/alerts': { updateMatches() {}, updateDraws() {}, drawTagOf: () => '', nextMoved: () => false, version: () => 0 },
+    }, { showToast: (o) => toasts.push(o.title) });
+    const p = page(def);
+    const l1 = p.load(), l2 = p.load();
+    await flush();
+    statusReqs[0].resolve({ status: 'active', isAdmin: false });
+    statusReqs[1].resolve({ status: 'active', isAdmin: true });
+    drawReqs[1].resolve([{ _id: 'd2', title: '新活动', mode: 'bracket', size: 4, status: 'signup', date: '2026-12-20' }]);
+    await l2;
+    assert.deepStrictEqual(p.data.shown.map((x) => x.title), ['新活动']);
+    assert.strictEqual(p.data.canPublish, true);
+    // 先发的旧请求晚回来：不覆盖新活动
+    drawReqs[0].resolve([{ _id: 'd1', title: '旧活动', mode: 'bracket', size: 4, status: 'signup', date: '2026-12-19' }]);
+    await l1;
+    assert.deepStrictEqual(p.data.shown.map((x) => x.title), ['新活动'], '旧包不得覆盖新活动');
+    // 旧请求报错不弹网络异常提示、不置 nextStale
+    const l3 = p.load(), l4 = p.load();
+    await flush();
+    statusReqs[2].resolve({ status: 'active', isAdmin: true });
+    statusReqs[3].resolve({ status: 'active', isAdmin: true });
+    drawReqs[3].resolve([{ _id: 'd3', title: '最新活动', mode: 'bracket', size: 4, status: 'signup', date: '2026-12-21' }]);
+    await l4;
+    drawReqs[2].reject(new Error('timeout'));
+    await l3;
+    assert.deepStrictEqual([p.data.shown.map((x) => x.title), p.data.nextStale, toasts.length], [['最新活动'], false, 0]);
+    // 访客态（12-17 删掉了：谁打开都是正式成员）不再有守卫要测
+  }
+
+  // 2) pages/index/index.js：并发 load 乱序丢弃旧包 + 旧失败不弹 toast
+  {
+    const reqs = [], toasts = [];
+    const def = loadDef('pages/index/index.js', {
+      '../../utils/db': {
+        matchesAllShared: () => { const d = deferred(); reqs.push(d); return d.p; },
+        matchesShared: async () => [],
+        playersShared: async () => [],
+        profilesOf: () => ({}),
+        myOpenid: async () => 'alice',
+      },
+      '../../utils/alerts': { updateMatches() {}, matchTags: () => ({}), seeMatches() {}, viewMatches() {}, applyBadges() {}, uid: () => '' },
+    }, { showToast: (o) => toasts.push(o.title) });
+    const p = page(def);
+    const l1 = p.load(), l2 = p.load();
+    await flush();
+    reqs[1].resolve([mkMatch('m1', 'Alice', 'Bob'), mkMatch('m2', 'Alice', 'Carl')]);
+    await l2;
+    assert.strictEqual(p.data.totalCount, 2);
+    reqs[0].resolve([mkMatch('m0', 'Alice', 'Dora')]);
+    await l1;
+    assert.strictEqual(p.data.totalCount, 2, '旧战绩回包不得覆盖新战绩');
+    const l3 = p.load(), l4 = p.load();
+    await flush();
+    reqs[3].resolve([mkMatch('m1', 'Alice', 'Bob'), mkMatch('m2', 'Alice', 'Carl'), mkMatch('m3', 'Alice', 'Eve')]);
+    await l4;
+    reqs[2].reject(new Error('net'));
+    await l3;
+    assert.deepStrictEqual([p.data.totalCount, toasts.length], [3, 0]);
+  }
+
+  // 3) pages/rank/rank.js：并发 load 乱序丢弃旧包 + 旧失败不弹 toast
+  {
+    const reqs = [], toasts = [];
+    const pls = [
+      { uid: 'alice', name: 'Alice', self: true, shown: true, level: 3 },
+      { uid: 'bob', name: 'Bob', self: true, shown: true, level: 3 },
+    ];
+    const pf = { alice: pls[0], bob: pls[1] };
+    const def = loadDef('pages/rank/rank.js', {
+      '../../utils/db': {
+        matchesShared: () => { const d = deferred(); reqs.push(d); return d.p; },
+        playersShared: async () => pls,
+        profilesOf: () => pf,
+        myOpenid: async () => 'alice',
+      },
+    }, { showToast: (o) => toasts.push(o.title) });
+    const p = page(def);
+    const l1 = p.load(), l2 = p.load();
+    await flush();
+    reqs[1].resolve([mkMatch('m2', 'Bob', 'Alice')]); // Bob 胜 → Bob 排第 1
+    await l2;
+    assert.strictEqual(p.data.lead && p.data.lead.name, 'Bob');
+    reqs[0].resolve([mkMatch('m1', 'Alice', 'Bob')]); // 旧包 Alice 排第 1，不得覆盖
+    await l1;
+    assert.strictEqual(p.data.lead && p.data.lead.name, 'Bob', '旧排行回包不得覆盖新排行');
+    const l3 = p.load(), l4 = p.load();
+    await flush();
+    reqs[3].resolve([mkMatch('m3', 'Bob', 'Alice')]);
+    await l4;
+    reqs[2].reject(new Error('net'));
+    await l3;
+    assert.deepStrictEqual([p.data.lead && p.data.lead.name, toasts.length], ['Bob', 0]);
+  }
+
+  // 4) pages/me/me.js：load() 的 loadSeq 与 refreshAll() 的 refreshSeq 防并发覆盖
+  {
+    const memberReqs = [], equipReqs = [], cupReqs = [];
+    const def = loadDef('pages/me/me.js', {
+      '../../utils/member': {
+        statusCached: () => { const d = deferred(); memberReqs.push(d); return d.p; },
+      },
+      '../../utils/archive': { list: async () => [], training: async () => ({ goals: [], logs: [] }) },
+      '../../utils/cloud': { cached: () => { const d = deferred(); cupReqs.push(d); return d.p; } },
+      '../../utils/db': { myOpenid: async () => 'alice' },
+      '../../utils/rackets': { load: () => { const d = deferred(); equipReqs.push(d); return d.p; } },
+    }, { setStorage() {} });
+    const p = page(def);
+    // 4a) 直接并发 load()
+    const a1 = p.load(), a2 = p.load();
+    await flush();
+    memberReqs[1].resolve({ uid: 'new_u', isAdmin: true, joinedAt: 200 });
+    await a2;
+    assert.deepStrictEqual([p.data.myId, p.data.isAdmin, p.data.joinedAt], ['new_u', true, 200]);
+    memberReqs[0].resolve({ uid: 'old_u', isAdmin: false, joinedAt: 100 });
+    await a1;
+    assert.deepStrictEqual([p.data.myId, p.data.isAdmin, p.data.joinedAt], ['new_u', true, 200], '旧 load 不得覆盖新身份');
+    // 4b) 并发 refreshAll()：第 1 次 cup 先回来写入 patch1，但 equip 卡住；第 2 次全部先完成，第 1 次晚结束不得把旧 patch1 刷回界面
+    const yr = new Date().getFullYear();
+    const stop = (id, tier, pts) => ({
+      _id: id, status: 'published', year: yr, date: `${yr}-05-01`, kind: 'weekly', format: 'single',
+      results: [{ key: 'alice', ids: ['alice'], tier, base: pts, bonus: 0, total: pts }],
+    });
+    const r1 = p.refreshAll();
+    await flush();
+    cupReqs[0].resolve({ list: [stop('s1', 'runnerUp', 8)] }); // 8 分（旧）
+    memberReqs[2].resolve({ uid: 'alice', isAdmin: false, joinedAt: 100, pendingApply: 0 });
+    await flush();
+    const r2 = p.refreshAll();
+    await flush();
+    cupReqs[1].resolve({ list: [stop('s2', 'champion', 10)] }); // 10 分（新）
+    memberReqs[3].resolve({ uid: 'alice', isAdmin: true, joinedAt: 100, pendingApply: 2 });
+    equipReqs[1].resolve({ rackets: [], logs: [] });
+    await r2;
+    assert.deepStrictEqual([p.data.cup && p.data.cup.single, p.data.isAdmin], ['10', true]);
+    equipReqs[0].resolve({ rackets: [], logs: [] }); // 解阻塞 r1
+    await r1;
+    assert.deepStrictEqual([p.data.cup && p.data.cup.single, p.data.isAdmin], ['10', true], '旧 refreshAll 不得把旧 patch 盖回界面');
+  }
+
+  // 5) components/player-home/player-home.js：loadSeq 防乱序 + 弱网 myOpenid() 失败不清空已缓存 this.myId
+  {
+    const pReqs = [];
+    let failId = false, nextId = 'u1';
+    const def = loadDef('components/player-home/player-home.js', {
+      '../../utils/db': {
+        cachedOpenid: () => 'u1',
+        cachedProfiles: () => ({ u1: { uid: 'u1', name: '缓存名', shown: true, level: 3 } }),
+        cachedPlayersFull: () => [{ uid: 'u1', name: '缓存名', self: true, shown: true, level: 3 }],
+        cachedMatchesOrNull: () => [],
+        profilesOf: (ps) => Object.fromEntries(ps.map((x) => [x.uid, x])),
+        playersShared: () => { const d = deferred(); pReqs.push(d); return d.p; },
+        matchesShared: async () => [],
+        myOpenid: async () => { if (failId) throw new Error('network'); return nextId; },
+      },
+    }, { nextTick: (f) => f() });
+    const c = comp(def, { uid: 'u1', mine: true });
+    const l1 = c.load(), l2 = c.load();
+    await flush();
+    pReqs[1].resolve([{ uid: 'u1', name: '新昵称', self: true, shown: true, level: 3 }]);
+    await l2;
+    assert.strictEqual(c.data.view.profile.name, '新昵称');
+    assert.strictEqual(c.data.isSelf, true);
+    pReqs[0].resolve([{ uid: 'u1', name: '旧昵称', self: true, shown: true, level: 3 }]);
+    await l1;
+    assert.strictEqual(c.data.view.profile.name, '新昵称', '旧 player-home 回包不得覆盖新资料');
+    // 弱网 myOpenid 失败返回空串：必须保留已缓存的 this.myId，isSelf 保持 true
+    failId = true;
+    const l3 = c.load();
+    await flush();
+    pReqs[2].resolve([{ uid: 'u1', name: '新昵称2', self: true, shown: true, level: 3 }]);
+    await l3;
+    assert.deepStrictEqual([c.myId, c.data.isSelf, c.data.view.profile.name], ['u1', true, '新昵称2'], '弱网 myOpenid 失败不得清空 this.myId');
+  }
+});
+
+/* ---------- P1-11：高危写操作弹窗前防连点锁 + fail 防死锁 ---------- */
+test('P1-11 · match-social / 战绩页长按 / 活动详情弹窗期防连点且 fail 正确释放锁', async () => {
+  // 1) match-social：revoke / respond / rule / cancelRequest 均走 actLock，弹窗与选原因期间拒绝重入，fail 不死锁
+  {
+    const modals = [], calls = [];
+    let reasonGate = null;
+    const def = loadDef('pkg-manage/components/match-social/match-social.js', {
+      '../../../utils/cloud': { call: async (action, data) => { calls.push([action, data]); return { ok: true, matchId: 'm1', finished: true }; } },
+      '../../../utils/pick': { reason: () => { reasonGate = deferred(); return reasonGate.p; } },
+    }, {
+      showModal: (o) => modals.push(o),
+      showToast() {},
+    });
+    const c = comp(def, { matchId: 'm1', st: { finished: true, canAdminRevoke: true, request: { id: 'req1', canRespond: true, canRule: true, canCancel: true } } });
+    c.load = async () => {};
+    // revoke 连点：只弹 1 个确认框，fail 后解锁可再点
+    const r1 = c.revoke();
+    assert.strictEqual(c.revoke(), undefined, 'revoke 弹窗期拒绝连点');
+    assert.strictEqual(c.confirm(), undefined, '弹窗期同卡 confirm 也拒绝重入');
+    await flush();
+    assert.strictEqual(modals.length, 1);
+    modals[0].fail();
+    await r1;
+    assert.strictEqual(calls.length, 0);
+    // 解锁后点 revoke 确认并提交
+    const r2 = c.revoke();
+    await flush();
+    assert.strictEqual(modals.length, 2, 'fail 释放锁后可再次打开');
+    modals[1].success({ confirm: true });
+    await r2;
+    assert.deepStrictEqual(calls.map((x) => x[0]), ['revokeMatch']);
+    assert.strictEqual(c.data.busy, false);
+    // respond 拒绝：pick.reason 期间连点被拦截
+    calls.length = 0;
+    const p1 = c.respond({ currentTarget: { dataset: { v: '0' } } });
+    assert.strictEqual(c.respond({ currentTarget: { dataset: { v: '0' } } }), undefined);
+    await flush();
+    reasonGate.resolve('记错比分');
+    await p1;
+    assert.deepStrictEqual(calls.map((x) => x[0]), ['respondScoreChange']);
+    // rule：需要 confirmImpact 时，二次确认弹窗 fail 必须释放锁（不死锁）
+    let ruleCalls = 0;
+    const def2 = loadDef('pkg-manage/components/match-social/match-social.js', {
+      '../../../utils/cloud': { call: async (action) => { ruleCalls++; return action === 'ruleScoreChange' ? { needConfirm: true, impact: [{ stage: '最后一轮', a: 'A', b: 'B', score: '4-1' }] } : { ok: true }; } },
+      '../../../utils/pick': { reason: async () => '按实际比分裁定' },
+    }, { showModal: (o) => modals.push(o), showToast() {} });
+    modals.length = 0;
+    const c2 = comp(def2, { matchId: 'm1', st: { finished: true, request: { id: 'req1', canRule: true } } });
+    c2.load = async () => {};
+    const rl1 = c2.rule({ currentTarget: { dataset: { v: '1' } } });
+    assert.strictEqual(c2.cancelRequest(), undefined, 'rule 进行中 cancelRequest 不重入');
+    await flush();
+    assert.strictEqual(modals.length, 1);
+    modals[0].fail(); // 模拟二次确认弹窗 fail
+    await rl1;
+    assert.strictEqual(ruleCalls, 1);
+    // 锁必须已释放，能继续发起下一次操作
+    const cr = c2.cancelRequest();
+    assert.ok(cr, 'rule 二次弹窗 fail 后锁已释放');
+    await cr;
+    assert.strictEqual(ruleCalls, 2);
+  }
+
+  // 2) pages/index/index.js：onLong 防连点（showActionSheet / showModal 期间拒重入，fail 释放锁）
+  {
+    const sheets = [], modals = [], removed = [];
+    const def = loadDef('pages/index/index.js', {
+      '../../utils/db': { removeMatch: async (id) => { removed.push(id); return { ok: true }; } },
+    }, {
+      showActionSheet: (o) => sheets.push(o),
+      showModal: (o) => modals.push(o),
+      showToast() {},
+    });
+    const p = page(def);
+    p.load = async () => {};
+    const ev = { currentTarget: { dataset: { id: 'm9' } } };
+    const t1 = p.onLong(ev);
+    assert.strictEqual(p.onLong(ev), undefined, 'ActionSheet 打开期间连点被拦截');
+    await flush();
+    assert.strictEqual(sheets.length, 1);
+    sheets[0].fail();
+    await t1;
+    // fail 后解锁，再点走完 ActionSheet → Modal fail → 解锁 → 完整删除
+    const t2 = p.onLong(ev);
+    await flush();
+    sheets[1].success({ tapIndex: 0 });
+    await flush();
+    assert.strictEqual(modals.length, 1);
+    assert.strictEqual(p.onLong(ev), undefined, 'Modal 打开期间连点被拦截');
+    modals[0].fail();
+    await t2;
+    assert.strictEqual(removed.length, 0);
+    const t3 = p.onLong(ev);
+    await flush();
+    sheets[2].success({ tapIndex: 0 });
+    await flush();
+    modals[1].success({ confirm: true });
+    await t3;
+    assert.deepStrictEqual(removed, ['m9']);
+  }
+
+  // 3) pages/draw-view/draw-view.js：toggleFill / closeDraw / reopenDraw / revealLineups / remove 弹窗期全链防连点 + fail 解锁
+  {
+    const modals = [];
+    let fillCalls = 0, closeCalls = 0, revealCalls = 0, pickGate = null;
+    const p = drawView({
+      db: {
+        setFillByes: async () => { fillCalls++; },
+        closeDraw: async () => { closeCalls++; },
+      },
+      cloud: { call: async (action) => { if (action === 'revealLineups') revealCalls++; return { revealed: 1 }; } },
+      pick: { reason: () => { pickGate = deferred(); return pickGate.p; } },
+      wx: { showModal: (o) => modals.push(o), showToast() {} },
+    });
+    p.d = { _id: 'd1', mode: 'groups_ko', groupCount: 3, advance: 2, entrants: Array.from({ length: 9 }, (_, i) => 'P' + i) };
+    p.load = async () => {};
+
+    // toggleFill
+    p.setData({ canFill: true, fillOn: false });
+    const f1 = p.toggleFill();
+    const f2 = p.toggleFill();
+    await flush();
+    assert.strictEqual(modals.length, 1, 'toggleFill 弹窗期间连点只弹一次');
+    modals[0].fail();
+    await Promise.all([f1, f2]);
+    assert.strictEqual(fillCalls, 0);
+    const f3 = p.toggleFill();
+    await flush();
+    assert.strictEqual(modals.length, 2, 'toggleFill fail 后锁已释放');
+    modals[1].success({ confirm: true });
+    await f3;
+    assert.strictEqual(fillCalls, 1);
+
+    // closeDraw & reopenDraw 共用 closeLock
+    modals.length = 0;
+    p.setData({ canClose: true, canReopen: true, closeBusy: false });
+    const c1 = p.closeDraw();
+    assert.strictEqual(p.closeDraw(), undefined, 'closeDraw 选原因期间防连点');
+    assert.strictEqual(p.reopenDraw(), undefined, 'closeDraw 期间 reopenDraw 不重入');
+    await flush();
+    pickGate.resolve('下雨');
+    await flush();
+    assert.strictEqual(modals.length, 1);
+    modals[0].fail();
+    await c1;
+    assert.strictEqual(closeCalls, 0);
+    const ro1 = p.reopenDraw();
+    assert.strictEqual(p.reopenDraw(), undefined, 'reopenDraw 弹窗期间防连点');
+    await flush();
+    assert.strictEqual(modals.length, 2);
+    modals[1].success({ confirm: true });
+    await ro1;
+    assert.strictEqual(closeCalls, 1);
+
+    // revealLineups
+    modals.length = 0;
+    p.setData({ reveal: { go: 2, wait: 0 }, busy: false });
+    const rv1 = p.revealLineups();
+    assert.strictEqual(p.revealLineups(), undefined, 'revealLineups 弹窗期间防连点');
+    await flush();
+    assert.strictEqual(modals.length, 1);
+    modals[0].fail();
+    await rv1;
+    assert.strictEqual(revealCalls, 0);
+    const rv2 = p.revealLineups();
+    await flush();
+    assert.strictEqual(modals.length, 2);
+    modals[1].success({ confirm: true });
+    await rv2;
+    assert.strictEqual(revealCalls, 1);
+  }
+});
+
+/* ---------- P1-2（前端）+ P1-12：删除活动仅管理员、必选 drop 原因、分享直达删除回退首页 ---------- */
+test('P1-2 & P1-12 · 删除按钮仅管理员可见，发起人/管理员删除均必选 drop 原因，navigateBack 失败回退活动首页', async () => {
+  const xml = read('pages/draw-view/draw-view.wxml');
+  assert.ok(/<view wx:if="\{\{canEdit\}\}" class="act-cell"><view class="btn-danger act-btn"[^>]*bindtap="remove">/.test(xml), '删除按钮仅管理员可见');
+
+  const modals = [], picks = [], removed = [], tabs = [];
+  let backShouldFail = true;
+  const p = drawView({
+    db: { removeDraw: async (id, reason, title) => { removed.push({ id, reason, title }); } },
+    pick: { reason: async (kind, title) => { picks.push({ kind, title }); return '活动取消'; } },
+    wx: {
+      showModal: (o) => { modals.push(o); o.success({ confirm: true }); },
+      showLoading() {}, hideLoading() {}, showToast() {},
+      navigateBack: (o) => { if (backShouldFail && o && o.fail) o.fail(); },
+      switchTab: (o) => tabs.push(o.url),
+    },
+  });
+  p.d = { _id: 'd1', title: '周日活动' };
+
+  // 1) 非管理员发起人：无法触发删除
+  p.setData({ isOwner: true, canManage: true, canEdit: false });
+  assert.strictEqual(p.remove(), undefined);
+  assert.deepStrictEqual([modals.length, picks.length, removed.length], [0, 0, 0]);
+
+  // 2) 管理员兼发起人：一样要选 E.REASONS.drop 原因，且分享直达 navigateBack 失败时回退首页
+  p.setData({ isOwner: true, canManage: true, canEdit: true });
+  await p.remove();
+  assert.deepStrictEqual(picks, [{ kind: 'drop', title: '删除原因' }], '发起人删除也必选 drop 原因');
+  assert.deepStrictEqual(removed, [{ id: 'd1', reason: '活动取消', title: '周日活动' }]);
+  assert.deepStrictEqual(tabs, ['/pages/draw/draw'], '分享直达无上一页时回退活动首页');
+
+  // 3) 删除弹窗期间连点拒绝重入，fail 释放锁
+  const heldModals = [];
+  const p2 = drawView({
+    db: { removeDraw: async () => { throw new Error('不应提交'); } },
+    pick: { reason: async () => '活动取消' },
+    wx: { showModal: (o) => heldModals.push(o), showLoading() {}, hideLoading() {}, showToast() {} },
+  });
+  p2.d = { _id: 'd1', title: '周日活动' };
+  p2.setData({ isOwner: false, canManage: true, canEdit: true });
+  const rm1 = p2.remove();
+  assert.strictEqual(p2.remove(), undefined, 'remove 弹窗期拒绝连点');
+  await flush();
+  assert.strictEqual(heldModals.length, 1);
+  heldModals[0].fail();
+  await rm1;
+  const rm2 = p2.remove();
+  assert.ok(rm2, 'remove fail 后锁已释放');
+  await flush();
+  assert.strictEqual(heldModals.length, 2);
+  heldModals[1].success({ confirm: false });
+  await rm2;
 });
 
 module.exports = T;

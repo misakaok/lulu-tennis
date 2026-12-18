@@ -48,38 +48,58 @@ test('比分状态：没确认的一方写「未锁定」，不写「待确认�
   // 战绩页比赛卡片也不写「待确认」（原来给日常比赛用，日常比赛已停用、旧记录已删，2026-12-09）
   assert.ok(!/待确认/.test(fs.readFileSync(path.join(__dirname, '../pages/index/index.wxml'), 'utf8')));
 });
-test('比分状态只给和这场有关的人看：旁观的成员不显示卡片（2026-12-02）；「双方数据」里也不写「已计入战绩」（2026-12-05）', () => {
+test('比分状态谁都能看（2026-12-18）；「双方数据」里不写「已计入战绩」（2026-12-05）', () => {
   const { c } = component(async () => ({}));
-  let n = 0;
-  const show = (st, revocable) => { c.data.revocable = !!revocable; n++; c.update({ matchId: 'm' + n, preset: Object.assign({ matchId: 'm' + n, finished: true }, st) }); return c.data.show; };
-  assert.strictEqual(show({ mySide: '', confirmed: true }), false, '旁观');
-  assert.strictEqual(show({ mySide: 'a' }), true, '参加者');
-  assert.strictEqual(show({ canAdminFix: true, canAdminRevoke: true }), true, '管理员');
-  assert.strictEqual(show({ isOwner: true }), true, '活动发起人');
-  assert.strictEqual(show({}, true), true, '录入人（不在场上）');
-  assert.strictEqual(show({ request: { canRule: true } }), true, '要裁定改分申请的人');
-  assert.strictEqual(show({ finished: false, reason: '已撤销' }), true, '没结束的照常写原因');
+  c.update({ matchId: 'm1', preset: { matchId: 'm1', finished: true, mySide: '', confirmed: true, sides: { a: { by: 'owner' }, b: { by: 'owner' } } } });
+  assert.ok(c.data.st && c.data.st.confirmed, '旁观的人也拿到锁定状态');
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/components/match-social/match-social.wxml'), 'utf8');
-  assert.ok(/<view wx:if="\{\{show \|\| err\}\}" class="card ms">/.test(xml));
+  assert.ok(/<view class="card ms">/.test(xml) && !/show \|\| err/.test(xml), '卡片不再按身份隐藏');
   assert.ok(!/不是这场比赛的参加者/.test(fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.js'), 'utf8')), '不再写「你不是参加者（按账号判断）」');
   const page = fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.wxml'), 'utf8');
   // 旁观的人：「双方数据」里不再写「已计入战绩」（2026-12-05 用户要求去掉：晚一步插进来，看着像弹出来）
   assert.ok(!/已计入战绩|cd-st|onSocial/.test(page.replace(/<!--[\s\S]*?-->/g, '')) && !/onSocial|social: null/.test(fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.js'), 'utf8')), '旁观的人不显示「已计入战绩」');
   assert.ok(page.indexOf('class="card cd"') < page.indexOf('<match-social'), '双方数据在比分状态上面');
 });
-test('撤销按钮：发起人、录入人、其他人；确认前后和弃权退赛', () => {
+test('「管理员更正」「撤销赛果」谁都看得到，没权限的点了只轻提示、不跳转不弹确认（2026-12-18）', () => {
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/components/match-social/match-social.wxml'), 'utf8');
-  const expr = xml.match(/wx:if="{{([^"\n]+)}}" class="ms-revoke"/)[1];
-  const show = new Function('st', 'revocable', 'return !!(' + expr + ')');
-  assert.strictEqual(show(null, true), false, '状态未到位不提前显示');
+  const shown = (cls) => new Function('st', 'revocable', 'return !!(' + xml.match(new RegExp('wx:if="{{([^"\\n]+)}}" class="' + cls + '"'))[1] + ')');
+  const fixShown = (st) => !!new Function('st', 'return ' + xml.match(/wx:if="{{([^"\n]+)}}" class="ms-act" bindtap="adminFix"/)[1])(st);
+  assert.strictEqual(shown('ms-revoke')(null, true), false, '状态未到位不提前显示');
+  assert.strictEqual(shown('ms-revoke')({ finished: true }, false), true, '旁观的人也看得到撤销');
+  assert.strictEqual(fixShown({ finished: true }), true, '旁观的人也看得到管理员更正');
+  assert.strictEqual(shown('ms-revoke')({ finished: false, canAdminRevoke: true }, false), true, '没结束的（弃权等）管理员照样能撤销');
+  assert.strictEqual(shown('ms-revoke')({ finished: false }, false), false);
+  // 点了：有权限才弹确认 / 跳转，没权限只轻提示
+  let def;
+  const modals = [], toasts = [], navs = [];
+  const wx = { showModal: (o) => modals.push(o), showToast: (o) => toasts.push(o.title), navigateTo: (o) => navs.push(o.url) };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../pkg-manage/components/match-social/match-social.js'), 'utf8'), {
+    Component: (d) => { def = d; }, require: () => ({ call: async () => ({}) }), wx, Promise,
+  });
+  const tap = (st, revocable) => {
+    modals.length = 0; toasts.length = 0;
+    const c = Object.assign({ data: Object.assign({}, def.data, { matchId: 'm1', st, revocable: !!revocable }), setData(p) { Object.assign(this.data, p); } }, def.methods);
+    c.revoke();
+    return Promise.resolve().then(() => Promise.resolve()).then(() => ({ modal: modals.length, toast: toasts.length }));
+  };
+  const c0 = Object.assign({ data: Object.assign({}, def.data, { matchId: 'm1', st: { finished: true } }), setData() {} }, def.methods);
+  c0.adminFix();
+  assert.deepStrictEqual(navs, [], '不是管理员：不跳更正页');
+  assert.strictEqual(toasts.length, 1);
+  c0.data.st = { finished: true, canAdminFix: true }; c0.adminFix();
+  assert.deepStrictEqual(navs, ['/pkg-manage/correct/correct?matchId=m1&mode=admin']);
+  const cases = [];
   for (const confirmed of [false, true]) {
     for (const outcome of ['normal', 'walkover', 'retired']) {
-      assert.strictEqual(show({ isOwner: true, confirmed, drawId: 'd', outcome }, false), true);
-      assert.strictEqual(show({ confirmed, drawId: 'd', outcome }, true), !confirmed && outcome === 'normal');
-      assert.strictEqual(show({ confirmed, drawId: 'd', outcome }, false), false);
+      cases.push([{ finished: true, isOwner: true, confirmed, drawId: 'd', outcome }, false, true]);
+      cases.push([{ finished: true, canAdminRevoke: true, confirmed, drawId: 'd', outcome }, false, true]);
+      cases.push([{ finished: true, confirmed, drawId: 'd', outcome }, true, !confirmed && outcome === 'normal']);
+      cases.push([{ finished: true, confirmed, drawId: 'd', outcome }, false, false]);
     }
-    assert.strictEqual(show({ confirmed, drawId: '' }, true), !confirmed);
   }
+  return cases.reduce((p, [st, rv, ok]) => p.then(() => tap(st, rv)).then((r) => {
+    assert.deepStrictEqual(r, ok ? { modal: 1, toast: 0 } : { modal: 0, toast: 1 }, JSON.stringify([st, rv]));
+  }), Promise.resolve());
 });
 test('旧云函数的改分原因：前端只给参赛者、申请人或发起人展示', () => {
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/components/match-social/match-social.wxml'), 'utf8');

@@ -197,30 +197,14 @@ test('草稿：只存规则和得分顺序（没有姓名、身份），重开�
   assert.strictEqual(S.loadDraft(), null);
 }));
 
-test('退出成员身份（clearProtected）时，本机的场边记分草稿一起清掉', () => withWx({ scorer_draft: { v: 1 }, my_openid: 'x', last_rules: {} }, () => {
+test('清空本机数据（clearProtected）时，本机的场边记分草稿一起清掉', () => withWx({ scorer_draft: { v: 1 }, my_openid: 'x', last_rules: {} }, () => {
   const M = require('../utils/member');
   M.clearProtected();
   const keys = global.wx.getStorageInfoSync().keys.sort();
   assert.deepStrictEqual(keys, ['last_rules', 'my_openid']);
 }));
 
-test('访客（一直不是成员）回前台：场边记分草稿和冲场进度留着，其他受保护缓存照清；刚退出成员身份的照旧全清并重开干净首页', () => withWx({ scorer_draft: { v: 1 }, mixer_ladder_v1: { courts: 2 }, cache_draws: [1], my_openid: 'x' }, () => {
-  const M = require('../utils/member');
-  const saved = global.getCurrentPages;
-  const nav = [];
-  global.wx.reLaunch = (o) => { nav.push(o.url); if (o.complete) o.complete(); };
-  global.getCurrentPages = () => [{ route: 'pkg-manage/scorer/scorer', options: {}, data: {} }];
-  try {
-    M.kickout('none');
-    assert.deepStrictEqual(global.wx.getStorageInfoSync().keys.sort(), ['mixer_ladder_v1', 'my_openid', 'scorer_draft'], '访客：工具草稿留着，受保护缓存清掉');
-    assert.strictEqual(nav.length, 0, '访客：留在场边记分页不弹走');
-    global.wx.setStorageSync('member_ok_at', Date.now());
-    global.wx.setStorageSync('cache_draws', [1]);
-    M.kickout('removed');
-    assert.deepStrictEqual(global.wx.getStorageInfoSync().keys.sort(), ['my_openid'], '刚退出成员身份：连工具草稿一起清');
-    assert.deepStrictEqual(nav, ['/pages/draw/draw'], '刚退出成员身份：销毁含活动真名的旧页面并落到干净首页');
-  } finally { global.getCurrentPages = saved; }
-}));
+// 被管理员移除不再拦人（12-17 起云函数不看成员记录）：不再有「退出成员身份清本机数据、重开首页」
 
 /* ---------- 页面 ---------- */
 function load(file, wx, deps, globals) {

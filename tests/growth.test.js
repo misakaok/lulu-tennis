@@ -88,10 +88,11 @@ test('云函数：记录只属于本人；别人不能读、改、删，客户�
   assert.strictEqual(Object.keys(env.coll('growth_matches')).length, 0);
 });
 
-test('云函数：不是正式成员不能使用成长档案；私人记录不进正式战绩', async () => {
+test('云函数：谁打开都能用成长档案（12-17），只看得到自己的；私人记录不进正式战绩', async () => {
   const env = setup();
-  no(await env.call('stranger', 'growthSave', { record: rec() }), /请先验证/);
-  no(await env.call('stranger', 'growthList'), /请先验证/);
+  ok(await env.call('stranger', 'growthSave', { record: rec() }));
+  assert.strictEqual(ok(await env.call('stranger', 'growthList')).list.length, 1);
+  ok(await env.call('stranger', 'growthClear', { confirm: true }));
   ok(await env.call('alice', 'growthSave', { record: rec() }));
   const ds = ok(await env.call('alice', 'dataset'));
   assert.strictEqual((ds.matches || []).length, 0);
@@ -423,9 +424,8 @@ test('球场地图 · 云函数：打卡只属于本人；地点名称检测通�
   ok(await env.call('bob', 'courtSave', { visit: visit() }));
   ok(await env.call('alice', 'courtRemove', { id: a.id }));
   assert.strictEqual(ok(await env.call('alice', 'courtList')).list.length, 3);
-  // 不是正式成员不能用
-  no(await env.call('stranger', 'courtSave', { visit: visit() }), /请先验证/);
-  no(await env.call('stranger', 'courtList'), /请先验证/);
+  // 新用户也能用（12-17 起不看成员记录），只看得到自己的
+  assert.strictEqual(ok(await env.call('stranger', 'courtList')).list.length, 0);
   // 清除全部私人记录：打卡一起删，别人的不受影响
   const c = ok(await env.call('alice', 'growthClear', { confirm: true }));
   assert.strictEqual(c.courts, 3);
@@ -464,9 +464,8 @@ test('云函数 · 训练打卡、赛季目标（2026-12-04 改存云端）：�
   L = ok(await env.call('alice', 'trainingList'));
   assert.deepStrictEqual([L.logs.length, L.goals.find((g) => g.year === Y).matches, L.goals.length], [4, 50, 2]);
   ok(await env.call('alice', 'trainingRemove', { id: a.id }));
-  // 不是正式成员不能用
-  no(await env.call('stranger', 'trainingSave', { log: log() }), /请先验证/);
-  no(await env.call('stranger', 'trainingList'), /请先验证/);
+  // 新用户也能用（12-17 起不看成员记录），只看得到自己的
+  assert.strictEqual(ok(await env.call('stranger', 'trainingList')).logs.length, 0);
   // 清除全部私人记录：训练打卡、目标一起删，别人的不受影响
   ok(await env.call('bob', 'trainingSave', { log: log() }));
   const c = ok(await env.call('alice', 'growthClear', { confirm: true }));

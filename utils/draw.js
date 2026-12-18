@@ -103,8 +103,11 @@ function makeGroups(entrants, seeds, groupCount) {
 }
 
 function roundName(players) {
-  // 界面用语不用「决赛 / 半决赛」这类赛事说法（个人主体不能办赛事）；旧记录里存的旧叫法由 E.stageText 换成现在的
-  return players === 2 ? '最后一轮' : `${players} 强`;
+  // 12-17 用户放开「决赛 / 半决赛」；11-15～12-17 记录里存的「最后一轮 / 4 强 / 8 强」由 E.stageText 换成现在的
+  if (players === 2) return '决赛';
+  if (players === 4) return '半决赛';
+  if (players === 8) return '1/4 决赛';
+  return `${players} 强`;
 }
 
 /**

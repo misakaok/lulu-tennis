@@ -15,6 +15,8 @@ const hasMtb = (s) => hasTb(s) && s.mtb === true;
 
 // side 这一方赢下的抢七盘数
 const tbWins = (m, side) => (m.sets || []).filter((s) => hasTb(s) && s[side] > s[other(side)]).length;
+// 打到抢七（含决胜盘抢十）的盘数，两边一样（驴棚：每盘在场的人各得一头驴）
+const tbSets = (m) => (m.sets || []).filter(hasTb).length;
 // side 这一方有没有送蛋（一盘没让对手拿到一局）
 const isBagel = (s, side) => s[side] > s[other(side)] && s[other(side)] === 0 && s[side] >= 4;
 const bagelBy = (m, side) => (m.sets || []).some((s) => isBagel(s, side));
@@ -74,4 +76,4 @@ function tagsOf(matches, ratings) {
   return tags;
 }
 
-module.exports = { matchTags, tagsOf, tbWins, bagelBy, bagelSets, comebackBy, upsetBy, byTime, UPSET_GAP, STOP_MIN };
+module.exports = { matchTags, tagsOf, tbWins, tbSets, bagelBy, bagelSets, comebackBy, upsetBy, byTime, UPSET_GAP, STOP_MIN };

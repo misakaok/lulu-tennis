@@ -12,7 +12,7 @@ const KINDS = [
   { value: 'monthly', label: '月赛' },
   { value: 'quarterly', label: '季度赛' },
   { value: 'halfYear', label: '半年赛' },
-  { value: 'yearFinal', label: '年终总决赛' },
+  { value: 'yearFinal', label: '年终站' },
   { value: 'encounter', label: '遭遇赛' },
 ];
 // 记录里照旧写 scoreVersion: 2（规则以后再变时用来区分）
@@ -237,8 +237,8 @@ function latestOf(stops, uid) {
 
 /* ---------- 积分活动（2026-11-23 用户要求：创建 LULU 积分活动 → 完赛后结算） ---------- */
 // draws.cup = { kind, pointGroup, scoreVersion }：管理员创建活动时设定，组别在活动发布后固定。
-// 所有积分类别（含周赛、月赛，2026-11-24 用户要求放开）都由管理员选形式：循环＋淘汰（各组前几名进入淘汰阶段）或单淘汰（签数按实际人数选），
-// 要有最后一轮，名次才能从对阵推出来；只有分组循环、四人轮换不行。创建、报名中改规则、更正积分类别都用 drawCupError 这一套。
+// 所有积分类别（含周赛、月赛，2026-11-24 用户要求放开）都由管理员选形式：小组赛＋淘汰赛（各组前几名进入淘汰阶段）或淘汰赛（签数按实际人数选），
+// 要有决赛，名次才能从对阵推出来；只有小组赛、四人轮换不行。创建、报名中改规则、更正积分类别都用 drawCupError 这一套。
 // 单打 / 双打跟着活动走。结算仍是补录页那一套：预填名次 → 管理员核对 → 发布（cupSave，一个活动只对应一站）
 // 2026-11-23 前建的旧积分活动（没有 scoreVersion）按不分组算。
 function drawCupOf(d) {
@@ -254,28 +254,30 @@ const drawCupText = (d) => {
   return c ? 'LULU 积分 · ' + stopKindText({ kind: c.kind, pointGroup: c.pointGroup }) : '';
 };
 // 活动设置 s = { mode, size } 能不能计这一类积分：返回错误文字，'' = 可以。
-// floorOnly（只记参加保底）不用推名次：分组循环也行，四人轮转双打照旧不计积分；没传时看 s.cup
+// floorOnly（只记参加保底）不用推名次：小组赛也行，四人轮转双打照旧不计积分；没传时看 s.cup
 function drawCupError(s, kind, floorOnly) {
   s = s || {};
   if (!kindText(kind)) return '请选择有效积分类别';
   if (s.type === 'team') return '三人一队的遭遇赛暂不能在活动里结算积分，打完后请在「LULU 积分」里补录';
   if (floorOnly === undefined) floorOnly = !!(s.cup && s.cup.floorOnly === true);
   if (floorOnly) return s.mode === 'rotation' ? '四人轮转双打不计 LULU 积分' : '';
-  return s.mode === 'bracket' || s.mode === 'groups_ko' ? '' : `${kindText(kind)}要有最后一轮，请把活动形式改成「循环＋淘汰」或「单淘汰」`;
+  return s.mode === 'bracket' || s.mode === 'groups_ko' ? '' : `${kindText(kind)}要有决赛，请把活动形式改成「小组赛＋淘汰赛」或「淘汰赛」`;
 }
 const drawCupNote = (kind, floorOnly) => {
   if (floorOnly) return `${kindText(kind)} · 只记参加保底：不排名次，打过球的人每人 ${POINTS.floor} 分，结束后由管理员结算`;
   const bonus = eventBonusOf(kind);
-  return `${kindText(kind)}：循环＋淘汰或单淘汰${bonus ? ` · 每人每站额外加 ${bonus} 分` : ''} · 名次从淘汰阶段带入，结束后由管理员结算`;
+  return `${kindText(kind)}：小组赛＋淘汰赛或淘汰赛${bonus ? ` · 每人每站额外加 ${bonus} 分` : ''} · 名次从淘汰赛带入，结束后由管理员结算`;
 };
 
 /**
  * 从活动对阵推出这一站的名次（预填用，发布前由管理员核对）。d：活动；matches：这个活动的比赛记录；uidOf：参加名 → 用户 ID。
- * 返回 { date, kind, format, done, places: { champion, runnerUp, semis, floor }, notes }：
+ * 返回 { date, kind, format, done, places: { champion, runnerUp, semis, floor }, notes, unboundPlayed }：
  *   done：已生成对阵、所有场次都有结果（没打完不能结算）；
- *   冠军 = 最后一轮胜者，亚军 = 最后一轮负者，四强 = 4 强那一轮的负者（轮空的不算）；
+ *   冠军 = 决赛胜者，亚军 = 决赛负者，四强 = 4 强那一轮的负者（轮空的不算）；
  *   参加保底只带入实际打过球的人；只记参加保底的活动不推名次，打过球的人都进参加保底。
- *   没有账号的名字留空（管理员手动选）；有弃权、退赛、留空或推不出的名次，都写进 notes 提示核对
+ *   没有账号的名字留空（管理员手动选），实际打球但缺账号的保底槽位数记在 unboundPlayed（单打按人、双打按队，和 places.floor 留空槽一致），
+ *   这些空位（已知的队友 ID，缺的留 ''）记在 unboundSlots，活动里有账号的参加者记在 boundIds（云端结算按空位核对保底名单）；
+ *   有弃权、退赛、留空或推不出的名次，都写进 notes 提示核对
  */
 function fromDraw(d, matches, uidOf) {
   const E = require('./event');
@@ -283,7 +285,7 @@ function fromDraw(d, matches, uidOf) {
   const format = E.cfgOf(d).type === 'double' ? 'double' : 'single';
   const size = sizeOf(format);
   const blank = () => Array.from({ length: size }, () => '');
-  const out = { date: (d && d.date) || '', kind: c.kind || '', format, done: false, places: { champion: blank(), runnerUp: blank(), semis: [], floor: [] }, notes: [] };
+  const out = { date: (d && d.date) || '', kind: c.kind || '', format, done: false, places: { champion: blank(), runnerUp: blank(), semis: [], floor: [] }, notes: [], unboundPlayed: 0 };
   if (c.kind) Object.assign(out, { pointGroup: c.pointGroup, scoreVersion: c.scoreVersion }, c.floorOnly ? { floorOnly: true } : {});
   if (!d || d.status === 'signup') return out;
   const sch = E.scheduleOf(d, matches || []);
@@ -314,8 +316,8 @@ function fromDraw(d, matches, uidOf) {
       if (m.hasBye || !m.ready || !(m.a.win || m.b.win)) return;
       out.places.semis.push(take(m.a.win ? m.b.name : m.a.name));
     });
-    if (out.places.semis.length < MAX_SEMI) notes.push(`4 强那一轮有轮空，四强只带入 ${out.places.semis.length} 个`);
-  } else if (fin) notes.push('淘汰阶段没有 4 强那一轮，四强请按实际结果选择（没有可以留空）');
+    if (out.places.semis.length < MAX_SEMI) notes.push(`半决赛有轮空，四强只带入 ${out.places.semis.length} 个`);
+  } else if (fin) notes.push('淘汰赛没有半决赛，四强请按实际结果选择（没有可以留空）');
   if (c.kind) {
     const played = new Set();
     sch.forEach((m) => {
@@ -326,12 +328,18 @@ function fromDraw(d, matches, uidOf) {
     });
     out.playedKeys = Array.from(played, (name) => E.membersOf(d, name).map((n) => (uidOf && uidOf[n]) || ''))
       .filter((ids) => ids.length === size && ids.every(Boolean)).map(teamKey);
-    const gone = [];
+    const gone = [], unboundSlots = [], bound = new Set();
     (d.entrants || []).forEach((name) => {
+      E.membersOf(d, name).forEach((n) => { if (uidOf && uidOf[n]) bound.add(uidOf[n]); });
       if (placed[name]) return;
       if (!played.has(name)) { gone.push(name); return; }
-      out.places.floor.push(idsOf(name));
+      const ids = idsOf(name);
+      if (ids.some((x) => !x)) unboundSlots.push(ids.slice());
+      out.places.floor.push(ids);
     });
+    out.unboundPlayed = unboundSlots.length;
+    out.unboundSlots = unboundSlots;
+    out.boundIds = Array.from(bound);
     if (gone.length) notes.push(`${gone.join('、')} 暂无实际打球记录，没有带入参加保底`);
     if (out.places.floor.length) notes.push('参加保底按对阵名单带入了其余参加的人，请核对实际到场的人');
   }

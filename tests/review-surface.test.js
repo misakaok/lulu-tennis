@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '..');
 const T = [];
 const allPages = (app) => (app.pages || []).concat((app.subpackages || []).flatMap((s) => (s.pages || []).map((p) => `${s.root}/${p}`)));
 const PAGE_ROOTS = ['pages', 'pkg-tools', 'pkg-manage'];
+const UI_ROOTS = PAGE_ROOTS.concat(['components', 'custom-tab-bar']);
 
 T.push({ name: '所有注册页面和组件：没有相册、评价、简介、关注、联系人入口；照片只能在资料页（球员照片）上传，只经头像组件显示；球拍只有画的示意图', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
@@ -58,6 +59,7 @@ T.push({ name: '事件绑定不写空字符串、绑的函数都存在：弹层�
     const b = path.join(root, dir, c, c);
     if (fs.existsSync(b + '.wxml')) bases.push(b);
   }));
+  bases.push(path.join(root, 'custom-tab-bar/index'));
   bases.forEach((base) => {
     const rel = path.relative(root, base);
     const xml = fs.readFileSync(base + '.wxml', 'utf8');
@@ -86,7 +88,7 @@ T.push({ name: '活动首页顶部轮播：只换背景（固定底图 + 2 张�
     if (t) assert.ok(/^opacity\b/.test(t.trim()), '轮播只动 opacity：' + r);
   });
   const js = fs.readFileSync(path.join(root, 'pages/draw/draw.js'), 'utf8');
-  assert.ok(/onHide\(\) \{ this\.heroStop\(\); \}/.test(js) && /onUnload\(\) \{ this\.heroStop\(\); \}/.test(js), '切走页面停');
+  assert.ok(/onHide\(\) \{[^}]*this\.heroStop\(\);[^}]*\}/.test(js) && /onUnload\(\) \{[^}]*this\.heroStop\(\);[^}]*\}/.test(js), '切走页面停');
   assert.ok(/if \(this\.timeline\) return;\n\s*this\.heroStart\(\);/.test(js), '朋友圈单页模式不启动轮播');
 } });
 
@@ -162,9 +164,68 @@ T.push({ name: '所有注册页面和组件：没有多行文字框和可输入�
   allPages(app).forEach((page) => inspect(path.join(root, page)));
 } });
 
-T.push({ name: '所有注册页面和组件：界面文字不用赛事用语（小组赛、淘汰赛、签表、抽签、赛程、决赛、晋级等）和社交圈子用语（球友圈、社区、交友等）；「种子」只出现在种子设置相关的界面', fn() {
+// 提取 JS 源码里的有效字符串 / 模板字面量内容，跳过注释与正则字面量（避免误杀 E.stageText / career.js 等兼容旧数据的正则）
+function jsStrings(src) {
+  const out = [];
+  let i = 0;
+  const n = src.length;
+  let prev = '';
+  const tplStack = [];
+  const regexAfter = new Set(['', '(', '[', '{', ',', ';', '=', '!', '&', '|', '?', ':', '~', '+', '-', '*', '%', '^', '<', '>']);
+  const regexKw = new Set(['return', 'case', 'throw', 'in', 'of', 'typeof', 'void', 'delete', 'new', 'else', 'do']);
+  while (i < n) {
+    const c = src[i];
+    if (c === '/' && src[i + 1] === '/') {
+      i += 2; while (i < n && src[i] !== '\n') i++; continue;
+    }
+    if (c === '/' && src[i + 1] === '*') {
+      i += 2; while (i < n && !(src[i] === '*' && src[i + 1] === '/')) i++; i += 2; continue;
+    }
+    if (c === '"' || c === '\'') {
+      const q = c; i++; let s = '';
+      while (i < n && src[i] !== q) { if (src[i] === '\\') { s += src.slice(i, i + 2); i += 2; } else s += src[i++]; }
+      i++; out.push(s); prev = 'str'; continue;
+    }
+    if (c === '`' || (c === '}' && tplStack.length && tplStack[tplStack.length - 1] === 0)) {
+      if (c === '}') tplStack.pop();
+      i++; let s = ''; let expr = false;
+      while (i < n && src[i] !== '`') {
+        if (src[i] === '\\') { s += src.slice(i, i + 2); i += 2; }
+        else if (src[i] === '$' && src[i + 1] === '{') { tplStack.push(0); i += 2; expr = true; break; }
+        else s += src[i++];
+      }
+      if (!expr && src[i] === '`') i++;
+      out.push(s); prev = expr ? '{' : 'str'; continue;
+    }
+    if (c === '{' && tplStack.length) { tplStack[tplStack.length - 1]++; prev = '{'; i++; continue; }
+    if (c === '}' && tplStack.length) { tplStack[tplStack.length - 1]--; prev = '}'; i++; continue; }
+    if ((c === '+' || c === '-') && src[i + 1] === c) { prev = c + c; i += 2; continue; }
+    if (c === '/' && (regexAfter.has(prev) || regexKw.has(prev))) {
+      i++; let inClass = false;
+      while (i < n) {
+        if (src[i] === '\\') { i += 2; continue; }
+        if (src[i] === '[') inClass = true;
+        else if (src[i] === ']') inClass = false;
+        else if (src[i] === '/' && !inClass) { i++; break; }
+        i++;
+      }
+      while (i < n && /[a-z]/i.test(src[i])) i++;
+      prev = 're'; continue;
+    }
+    if (/[A-Za-z_$]/.test(c)) {
+      let j = i; while (j < n && /[\w$]/.test(src[j])) j++;
+      prev = prev === '.' ? 'prop' : src.slice(i, j); i = j; continue;
+    }
+    if (/\s/.test(c)) { i++; continue; }
+    prev = c; i++;
+  }
+  assert.strictEqual(tplStack.length, 0, '模板字符串未闭合');
+  return out;
+}
+
+T.push({ name: '所有注册页面、组件、自绘标签栏与工具模块：界面文字不用赛事、参赛、抽签、出线、赛制、总决赛（小组赛、淘汰赛、决赛、晋级 12-17 已放开）和社交圈子用语（球友圈、社区、交友等）；「种子」只出现在种子设置相关的界面', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
-  const banned = /小组赛|淘汰赛|签表|分开排位|抽签|赛程|出线|决赛|晋级|赛制|参赛|赛事|球友圈|圈子|社区|社群|交友/; // 「球友圈」2026-11-19 未过审核；「比赛名称」按用户要求用在创建 / 编辑活动的名称栏
+  const banned = /总决赛|分开排位|抽签|出线|赛制|参赛|赛事|球友圈|圈子|社区|社群|交友/; // 「球友圈」2026-11-19 未过审核；「比赛名称」按用户要求用在创建 / 编辑活动的名称栏；小组赛、淘汰赛、签表、赛程、决赛、晋级 12-17 用户放开；积分站叫「年终站」不叫「年终总决赛」
   // 「种子」只用在种子设置相关的界面（2026-11-22 用户要求把「分开排位」改成看得懂的种子设置；
   // 2026-11-29 活动列表卡片精简不再显示种子数，小组积分表下方增加「种子号」图例）：
   // 创建 / 生成对阵页的种子区块、活动详情的种子名单、小组积分表图例，且只用下面几种固定说法
@@ -198,7 +259,23 @@ T.push({ name: '所有注册页面和组件：界面文字不用赛事用语（�
     });
   };
   allPages(app).forEach((page) => inspect(path.join(root, page)));
+  inspect(path.join(root, 'custom-tab-bar/index'));
   SEED_PAGES.forEach((p) => assert.ok(seedUsed.has(p), path.relative(root, p) + ' 应显示种子设置（不再用「分开排位」）'));
+  // 扫描工具模块与云函数共享模块里的展示字符串：拦住「年终总决赛」等文案漏网，放行注释与兼容旧数据的正则字面量
+  assert.ok(banned.test(jsStrings("const x = { label: '年终总决赛' };").join('\n')), '自检：应拦住字符串里的禁用词');
+  assert.ok(banned.test(jsStrings('const x = `${a ? `内${"参赛"}` : "ok"}`;').join('\n')), '自检：应拦住嵌套模板字符串里的禁用词');
+  assert.ok(!banned.test(jsStrings("// 年终总决赛\n/* 参赛 */\nconst r = s.replace(/赛事/g, '活动').replace(/1\\/4 总决赛/g, '8 强');\nconst n = i++ / 2;").join('\n')), '自检：放行注释、旧数据兼容正则与除法');
+  const walkJs = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const f = path.join(dir, e.name);
+    return e.isDirectory() ? walkJs(f) : e.name.endsWith('.js') ? [f] : [];
+  });
+  const utilFiles = ['utils', 'pkg-tools/utils', 'pkg-manage/utils', 'cloudfunctions/tennis/shared'].flatMap((d) => walkJs(path.join(root, d)));
+  assert.ok(utilFiles.length > 20);
+  utilFiles.forEach((f) => {
+    const strs = jsStrings(fs.readFileSync(f, 'utf8')).join('\n');
+    const hit = strs.match(banned);
+    assert.ok(!hit, path.relative(root, f) + ' 字符串含禁用词：' + (hit && hit[0]));
+  });
 } });
 
 // 卡片里的列表行（上边框分隔 + 上下内边距）：最后一行的下边距会叠在卡片 30rpx 内边距上，底部比顶部多出一截留白
@@ -209,7 +286,7 @@ T.push({ name: '界面：卡片里带分隔线的列表行，第一行上面不�
     const f = path.join(dir, e.name);
     if (e.isDirectory()) walk(f); else if (e.name.endsWith('.wxss')) files.push(f);
   });
-  PAGE_ROOTS.concat(['components']).forEach((d) => walk(path.join(root, d)));
+  UI_ROOTS.forEach((d) => walk(path.join(root, d)));
   const missing = [];
   files.forEach((f) => {
     const css = fs.readFileSync(f, 'utf8');
@@ -247,7 +324,7 @@ T.push({ name: '分享范围守门：只有活动首页、活动详情、成员�
 
 T.push({ name: '读取期间不放「正在读取 / 读取中 / 加载中」之类的占位文字（2026-11-25 用户要求）：先空着，读完直接出现', fn() {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxml') ? [path.join(d, e.name)] : []));
-  PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d))).forEach((f) => {
+  UI_ROOTS.flatMap((d) => walk(path.join(root, d))).forEach((f) => {
     const xml = fs.readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '');
     assert.ok(!/正在读取|读取中…|加载中…|正在确认身份/.test(xml), path.relative(root, f) + ' 里还有读取中的占位文字');
   });
@@ -261,7 +338,7 @@ T.push({ name: '存进相册只有两处：活动对阵 / 战果长图、本人�
     if (e.isDirectory()) walk(f);
     else if (/\.js$/.test(e.name) && /saveImageToPhotosAlbum|showShareImageMenu/.test(fs.readFileSync(f, 'utf8'))) found.push(path.relative(root, f));
   });
-  PAGE_ROOTS.concat(['components', 'utils']).forEach((d) => walk(path.join(root, d)));
+  UI_ROOTS.concat(['utils']).forEach((d) => walk(path.join(root, d)));
   assert.deepStrictEqual(found.sort(), ALLOW.slice().sort(), '新增存图 / 分享图片入口要先确认外传名字的处理');
   const dp = fs.readFileSync(path.join(root, 'pkg-tools/draw-poster/draw-poster.js'), 'utf8');
   assert.ok(/nameOf: this\.nameOfFor\(this\.drawDoc\)/.test(dp) && /Mask\.masker\(/.test(dp), '对阵长图的名字按授权换');
@@ -281,7 +358,7 @@ T.push({ name: '复制到剪贴板的入口都登记过：带球友名字的（�
     if (e.isDirectory()) walk(f);
     else if (/\.js$/.test(e.name) && /setClipboardData/.test(fs.readFileSync(f, 'utf8'))) found.push(path.relative(root, f));
   });
-  PAGE_ROOTS.concat(['components', 'utils']).forEach((d) => walk(path.join(root, d)));
+  UI_ROOTS.concat(['utils']).forEach((d) => walk(path.join(root, d)));
   assert.deepStrictEqual(found.sort(), Object.keys(ALLOW).sort(), '新增复制入口要先确认外传名字的处理');
   const mixer = fs.readFileSync(path.join(root, 'pkg-tools/mixer/mixer.js'), 'utf8');
   assert.strictEqual((mixer.match(/setClipboardData/g) || []).length, 3);
@@ -290,7 +367,7 @@ T.push({ name: '复制到剪贴板的入口都登记过：带球友名字的（�
 
 T.push({ name: 'WXML 编译：wx:else / wx:elif 不能和 wx:for 写在同一个元素上（2026-12-02 活动首页报名行编译报错）', fn: () => {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxml') ? [path.join(d, e.name)] : []));
-  PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d))).forEach((f) => {
+  UI_ROOTS.flatMap((d) => walk(path.join(root, d))).forEach((f) => {
     const tags = fs.readFileSync(f, 'utf8').match(/<[a-z][^>]*>/g) || [];
     tags.forEach((t) => assert.ok(!(/\swx:(else|elif)\b/.test(t) && /\swx:for=/.test(t)), `${path.relative(root, f)}：${t.slice(0, 80)}`));
   });
@@ -300,7 +377,7 @@ module.exports = T;
 
 T.push({ name: '所有页面和组件的 WXML 标签成对闭合（模板写错时开发者工具会直接报错）', fn() {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxml') ? [path.join(d, e.name)] : []));
-  const files = PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d)));
+  const files = UI_ROOTS.flatMap((d) => walk(path.join(root, d)));
   assert.ok(files.length > 10);
   for (const f of files) {
     const src = fs.readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '').replace(/\{\{[\s\S]*?\}\}/g, 'X');
@@ -336,14 +413,14 @@ T.push({ name: '界面上的名称统一写「LULU 网球」（中间有空格�
     if (f.isDirectory()) walk(p);
     else if (/\.(js|json|wxml|wxss)$/.test(f.name) && fs.readFileSync(p, 'utf8').indexOf('LULU网球') >= 0) bad.push(path.relative(root, p));
   });
-  PAGE_ROOTS.concat(['components', 'utils']).forEach((d) => walk(path.join(root, d)));
+  UI_ROOTS.concat(['utils']).forEach((d) => walk(path.join(root, d)));
   if (fs.readFileSync(path.join(root, 'app.json'), 'utf8').indexOf('LULU网球') >= 0) bad.push('app.json');
   assert.deepStrictEqual(bad, []);
 } });
 
 T.push({ name: '界面不写「只有你自己能看到」这类提示（2026-12-03 用户要求删掉；公开展示说明和照片状态里讲后果的不算）', fn() {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxml') ? [path.join(d, e.name)] : []));
-  const files = PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d)));
+  const files = UI_ROOTS.flatMap((d) => walk(path.join(root, d)));
   const allow = ['pkg-manage/profile/profile.wxml'];
   for (const f of files) {
     const rel = path.relative(root, f);
@@ -355,7 +432,7 @@ T.push({ name: '界面不写「只有你自己能看到」这类提示（2026-12
 
 T.push({ name: '胜负、涨跌不用红绿（2026-12-03）：胜黄绿、负淡紫灰、涨淡紫、跌淡砖红，样式里不再出现绿色 #2f8a52', fn() {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxss') ? [path.join(d, e.name)] : []));
-  PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.wxss')]).forEach((f) => {
+  UI_ROOTS.flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.wxss')]).forEach((f) => {
     assert.ok(!/#2f8a52|#e7f6ec|#e9f6ee/i.test(fs.readFileSync(f, 'utf8')), path.relative(root, f));
   });
   const ph = fs.readFileSync(path.join(root, 'components/player-home/player-home.wxss'), 'utf8');
@@ -372,7 +449,7 @@ T.push({ name: '成长档案、训练打卡、球场地图底部弹层的关闭 
 T.push({ name: '字重只用 400 / 600 / 700 / 800（2026-12-05 收回精修前留下的 500），不用 900', fn() {
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith('.wxss') ? [path.join(d, e.name)] : []));
   const bad = [];
-  PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.wxss')]).forEach((f) => {
+  UI_ROOTS.flatMap((d) => walk(path.join(root, d))).concat([path.join(root, 'app.wxss')]).forEach((f) => {
     const s = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     (s.match(/font-weight\s*:\s*\d+/g) || []).forEach((w) => { if (!/(400|600|700|800)$/.test(w)) bad.push(path.relative(root, f) + ' ' + w); });
   });
@@ -385,7 +462,8 @@ T.push({ name: '样式里的颜色都在 app.wxss 开头的色板里；圆角不
   const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g;
   const pal = new Set((app.slice(0, end).match(HEX) || []).map((c) => c.toLowerCase()));
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(wxss|wxml)$/.test(e.name) ? [path.join(d, e.name)] : []));
-  const files = PAGE_ROOTS.concat(['components']).flatMap((d) => walk(path.join(root, d)));
+  const files = UI_ROOTS.flatMap((d) => walk(path.join(root, d)));
+  assert.ok(files.some((f) => path.relative(root, f) === 'custom-tab-bar/index.wxss'), 'custom-tab-bar 纳入样式色板与圆角检查');
   const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '');
   const sources = files.map((f) => [path.relative(root, f), strip(fs.readFileSync(f, 'utf8'))]).concat([['app.wxss', strip(app.slice(end + 2))]]);
   const badColor = [];

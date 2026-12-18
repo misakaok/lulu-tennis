@@ -60,7 +60,7 @@ function boardOf(m, players) {
   };
 }
 
-// 双方数据（2026-12-02 用户要求：旁观的人不看「比分状态」，换成对谁都有用的这张卡）：
+// 双方数据（2026-12-02）：对谁都有用的这张卡，放在「比分状态」上面：
 //   比赛等级、胜率、场数、近 5 场胜场的对比条（不写交手记录，2026-12-05），全部是现在的生涯数据（pkg-manage/utils/match-compare.js，不存数据）。
 //   只认正式战绩里的这一条（带统计身份 aKeys / bKeys）；不在正式战绩里的不显示
 function cmpView(all, players, m) {
@@ -164,7 +164,7 @@ Page({
       console.error(e);
       // 画过记分牌（本机预览或上一次读到的）后刷新失败（比如从改分页回来时网络不好）：保留画面，只轻提示；
       //   比赛已被撤销、或者从来没画出来过才整页显示读取失败
-      if (this.data.m && !(e && e.gone)) { if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是之前读到的比分', icon: 'none' }); return; }
+      if (this.data.m && !(e && e.gone)) { wx.showToast({ title: '网络异常，显示的是之前读到的比分', icon: 'none' }); return; }
       this.setData({ loading: false, ready: false, m: null, error: e.message || '加载失败' });
     }
   },

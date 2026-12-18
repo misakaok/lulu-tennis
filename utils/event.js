@@ -4,7 +4,7 @@
 //   drawId  所属活动（draws 里的 _id）
 //   drawKey 是哪一场：淘汰赛 '轮-场'（如 '0-3'），小组赛 'g组-i-j'（如 'g0-1-2'），
 //           小组赛＋淘汰赛里的淘汰赛 'k轮-场'（如 'k1-0'），
-//           三四名 'p3'（单淘汰）/ 'kp3'（循环＋淘汰），四人轮换 't0'～'t2'
+//           三四名 'p3'（淘汰赛）/ 'kp3'（小组赛＋淘汰赛），四人轮换 't0'～'t2'
 //   ea / eb 录入时双方的参赛名（单打是名字，双打是 '张三 / 李四'）
 // 签表、积分榜、赛程都由这些记录实时算出来，所以任何参赛者都能录分，
 // 不需要改 draws 里的数据（draws 只有发起人能改）。
@@ -43,12 +43,13 @@ function formatText(cfg) {
 // rules: { group: 规则, ko: 规则, rounds: { '2': 决赛规则, '4': 半决赛规则, ... } }
 //   规则 = { setGames: 4|6, noAd: 金球?, bestOf: 1|3 }；rounds 的键是这一轮的人数（2 = 决赛）
 // 旧活动没有 rules：所有场次都用顶层的 setGames / noAd / bestOf
-// 界面用语：分组循环 / 单淘汰 / 最后一轮 / 对阵表（不用小组赛、淘汰赛、决赛、签表这类赛事说法）
-const MODES = { bracket: '单淘汰', groups: '分组循环', groups_ko: '循环＋淘汰', rotation: '四人轮转双打' };
-// 旧比分记录里存的阶段名（「淘汰赛 · 半决赛」等）换成现在的叫法；只用于展示，数据库不动
+// 界面用语：小组赛 / 淘汰赛 / 决赛 / 对阵表（12-17 用户放开；「赛事、参赛、抽签、出线、赛制」照旧不用）
+const MODES = { bracket: '淘汰赛', groups: '小组赛', groups_ko: '小组赛＋淘汰赛', rotation: '四人轮转双打' };
+// 比分记录里存的阶段名换成现在的叫法：11-15～12-17 存的「分组循环」「单淘汰 · 最后一轮 / 4 强 / 8 强」
+//   显示成「小组赛」「淘汰赛 · 决赛 / 半决赛 / 1/4 决赛」（更早的记录本来就是这套）；只用于展示，数据库不动
 function stageText(s) {
-  return typeof s === 'string' ? s.replace(/小组赛/g, '分组循环').replace(/淘汰赛/g, '单淘汰')
-    .replace(/1\/4 决赛/g, '8 强').replace(/半决赛/g, '4 强').replace(/决赛/g, '最后一轮')
+  return typeof s === 'string' ? s.replace(/分组循环/g, '小组赛').replace(/单淘汰/g, '淘汰赛')
+    .replace(/最后一轮/g, '决赛').replace(/(^|[^\d])8 强/g, '$11/4 决赛').replace(/(^|[^\d])4 强/g, '$1半决赛')
     .replace(/三四名/g, '第 3、4 名') // 2026-12-03 起界面写「第 3、4 名」，旧记录里存的「单淘汰 · 三四名」显示时换掉
     .replace(/四人轮换/g, '四人轮转') : s; // 2026-12-05 起叫「四人轮转双打」，旧记录里存的「四人轮换双打 · 第 N 轮」显示时换掉
 }
@@ -57,7 +58,7 @@ const hasKo = (d) => !!d && d.mode !== 'groups' && d.mode !== 'rotation';
 const isRotation = (d) => !!d && d.mode === 'rotation';
 // 四人轮换的场次 key：t0 / t1 / t2（rotationFor 生成）
 const isRotationKey = (key) => /^t\d$/.test(key || '');
-// 三四名的场次 key：单淘汰 'p3'，循环＋淘汰 'kp3'
+// 三四名的场次 key：淘汰赛 'p3'，小组赛＋淘汰赛 'kp3'
 const isThirdKey = (key) => key === 'p3' || key === 'kp3';
 
 /* ---------- 随机搭档、遭遇赛（2026-12-13 用户要求） ---------- */
@@ -75,7 +76,7 @@ const soloSignup = (d) => isRotation(d) || isRandomPair(d) || isTeam(d);
 const unitSize = (d) => (isTeam(d) ? TEAM_SIZE : cfgOf(d).type === 'double' ? 2 : 1);
 // 「单打 / 双打 / 双打 · 随机搭档 / 遭遇赛」
 const typeText = (d) => (isTeam(d) ? '遭遇赛' : cfgOf(d).type === 'double' ? (isRandomPair(d) ? '双打 · 随机搭档' : '双打') : '单打');
-// 水平分档：只用这 4 档，2～4 档由管理员按实际人数分
+// 水平分档（随机搭档双打）：只用这 4 档，2～4 档由管理员按实际人数分
 const TIERS = [2.5, 3, 3.5, 4];
 function tierOf(level) {
   const v = Number(level);
@@ -83,6 +84,79 @@ function tierOf(level) {
   return TIERS.reduce((best, t) => (Math.abs(t - v) < Math.abs(best - v) ? t : best), TIERS[0]);
 }
 const tierText = (t) => Number(t).toFixed(1);
+
+/* ---------- 遭遇赛 ABC 三档选手池与配比组队（2026-12-15 用户要求） ---------- */
+// 默认分档（有战绩按 LULU 水平分，新人按自评；管理员可随时调档，各档人数不设固定上限）：
+//   内部默认按 ≥ 3.5 / 3.0～3.49 / < 3.0 分入 A / B / C 档；界面只显示纯档位（A 档 / B 档 / C 档），不标水平区间
+// 合法 3 人队伍配比只有三种：A+B+C、B+B+C、B+B+B（每队最多 1 名 A 档，禁止双 A 等其他组合）
+const POOL_TIERS = ['A', 'B', 'C'];
+const POOL_TIER_META = {
+  A: { tier: 'A', label: 'A 档', short: 'A 档', desc: '' },
+  B: { tier: 'B', label: 'B 档', short: 'B 档', desc: '' },
+  C: { tier: 'C', label: 'C 档', short: 'C 档', desc: '' },
+};
+const TEAM_COMBOS = ['A+B+C', 'B+B+C', 'B+B+B'];
+function poolTierOf(level) {
+  const v = Number(level);
+  if (!Number.isFinite(v)) return 'C';
+  if (v >= 3.5) return 'A';
+  if (v >= 3.0) return 'B';
+  return 'C';
+}
+const normPoolTier = (t) => (t === 'A' || t === 'B' || t === 'C' ? t : '');
+// 校验一支 3 人队伍的档位配比，返回 { combo, valid, hasA }
+function teamComboOf(tiers) {
+  const list = Array.isArray(tiers) ? tiers.map(normPoolTier).filter(Boolean) : [];
+  if (list.length !== TEAM_SIZE) return { combo: list.sort().join('+'), valid: false, hasA: list.indexOf('A') >= 0 };
+  const combo = list.slice().sort().join('+');
+  return { combo, valid: TEAM_COMBOS.indexOf(combo) >= 0, hasA: combo.indexOf('A') >= 0 };
+}
+// 检查 ABC 三档人数能否恰好完全拆分为 A+B+C / B+B+C / B+B+B（线性方程组有唯一解）：
+//   x(A+B+C) = a, y(B+B+C) = c - a, z(B+B+B) = (b + a - 2c) / 3
+function teamPoolCheck(people) {
+  const counts = { A: 0, B: 0, C: 0 };
+  (people || []).forEach((p) => {
+    const t = normPoolTier(p && p.tier) || 'C';
+    counts[t]++;
+  });
+  const a = counts.A, b = counts.B, c = counts.C, total = a + b + c;
+  if (!total || total % TEAM_SIZE !== 0) {
+    const need = total ? TEAM_SIZE - (total % TEAM_SIZE) : TEAM_SIZE;
+    return { ok: false, counts, total, abc: 0, bbc: 0, bbb: 0, planText: '', error: `人数要是 ${TEAM_SIZE} 的倍数（现在 ${total} 人，还差 ${need} 人）` };
+  }
+  if (c < a) {
+    return { ok: false, counts, total, abc: 0, bbc: 0, bbb: 0, planText: '', error: `按 A+B+C 配比，C 档不能少于 A 档（现在 A 档 ${a} 人、C 档 ${c} 人，请调整档位）` };
+  }
+  const needB = 2 * c - a;
+  if (b < needB) {
+    return { ok: false, counts, total, abc: 0, bbc: 0, bbb: 0, planText: '', error: `按 A+B+C / B+B+C 配比，B 档至少需要 ${needB} 人（现在 ${b} 人，请调整档位）` };
+  }
+  const abc = a, bbc = c - a, bbb = (b - needB) / TEAM_SIZE;
+  const planText = [abc ? `${abc} 队 A+B+C` : '', bbc ? `${bbc} 队 B+B+C` : '', bbb ? `${bbb} 队 B+B+B` : ''].filter(Boolean).join(' · ');
+  return { ok: true, counts, total, abc, bbc, bbb, planText, error: '' };
+}
+// 遭遇赛按 ABC 三档随机组队：档内随机，严格只生成 A+B+C / B+B+C / B+B+B，带 A 档的队伍排在前面
+function tierTeamsABC(people, shuffle) {
+  const chk = teamPoolCheck(people);
+  if (!chk.ok) throw new Error(chk.error);
+  const pool = { A: [], B: [], C: [] };
+  (people || []).forEach((p) => {
+    const t = normPoolTier(p && p.tier) || 'C';
+    pool[t].push(p.name);
+  });
+  const A = shuffle(pool.A), B = shuffle(pool.B), C = shuffle(pool.C);
+  const out = [];
+  for (let i = 0; i < chk.abc; i++) out.push([A.shift(), B.shift(), C.shift()]);
+  for (let i = 0; i < chk.bbc; i++) out.push([B.shift(), B.shift(), C.shift()]);
+  for (let i = 0; i < chk.bbb; i++) out.push([B.shift(), B.shift(), B.shift()]);
+  return out;
+}
+
+// 遭遇赛排兵布阵阶段：小组赛全阶段固定一套方案（key = 'group'，提交后不可改）；淘汰赛每轮可改（key = 对抗 key）
+const GROUP_LINEUP_KEY = 'group';
+const isGroupTieKey = (key) => /^g\d+-\d+-\d+$/.test(key || '');
+const isKoTieKey = (key) => /^k?\d+-\d+$/.test(key || '');
+const lineupSlotKey = (tieKey) => (isGroupTieKey(tieKey) ? GROUP_LINEUP_KEY : tieKey);
 /**
  * 按档组队（随机搭档 size = 2，遭遇赛 size = 3）。people: [{ name, tier }]；shuffle 打乱一个数组（D.shuffle）。
  * 每档内先打乱，按档从高到低排成一列，平均切成 size 段；第 i 队从每段各取 1 人，奇数段倒着取：
@@ -297,6 +371,11 @@ function publicDraw(d) {
     out.slots = {};
     Object.keys(d.slots).forEach((key) => { const s = slotOf(d, key); if (s) out.slots[key] = s; });
   }
+  if (isTeam(d) && d.poolTiers && typeof d.poolTiers === 'object' && !Array.isArray(d.poolTiers)) {
+    const pt = {};
+    Object.keys(d.poolTiers).forEach((k) => { const t = normPoolTier(d.poolTiers[k]); if (t) pt[k] = t; });
+    if (Object.keys(pt).length) out.poolTiers = pt; else delete out.poolTiers;
+  } else delete out.poolTiers;
   return out;
 }
 // 保留录分时的活动名称快照；处理原因只留在服务端审计，不随公开战绩下发。
@@ -373,8 +452,8 @@ function rulesSummary(d) {
     const rs = koRounds(d), custom = rs.filter((x) => s.rounds[x.players] && !sameRule(s.rounds[x.players], s.ko));
     const others = rs.filter((x) => custom.indexOf(x) < 0);
     if (others.length) out.push({ stage: custom.length ? `${MODES.bracket}（${others.map((x) => x.name).join('、')}）` : MODES.bracket, text: ruleText(s.ko) });
-    // 单独设置过的轮次：规则一样的相邻轮次合成一行（「8 强、4 强」）；只有上面还有一行「单淘汰」的默认规则可对比时才加粗，
-    //   每一轮都单独设过时不加粗（2026-12-03：分组循环一行细、其余几行粗，看着像样式出错）
+    // 单独设置过的轮次：规则一样的相邻轮次合成一行（「8 强、4 强」）；只有上面还有一行「淘汰赛」的默认规则可对比时才加粗，
+    //   每一轮都单独设过时不加粗（2026-12-03：小组赛一行细、其余几行粗，看着像样式出错）
     const rows = [];
     custom.forEach((x) => {
       const text = ruleText(s.rounds[x.players]), last = rows[rows.length - 1];
@@ -631,10 +710,99 @@ function standings(members, fixtures, wd) {
   return out;
 }
 
+// 遭遇赛小组赛积分榜（2026-12-15 用户确认排名优先级）：
+//   1. 单双打加总胜负场（每场单打 / 双打各计 1 胜 1 负，胜多在前、同胜负少在前）
+//   2. 单双打加总净胜局（全部单打、双打净胜局累加）
+//   3. 双方双打胜负关系（2 队同分直接看彼此双打胜负；3 队及以上同分看同分队之间双打交手胜负，套圈时落入第 4 级）
+//   4. 双打净胜局（小组内全部双打净胜局）
+function sortTeamBlock(block, dblMatches) {
+  if (block.length <= 1) return block;
+  const names = {};
+  block.forEach((r) => { names[r.name] = 1; });
+  const hWin = {}, hLose = {};
+  block.forEach((r) => { hWin[r.name] = 0; hLose[r.name] = 0; });
+  dblMatches.forEach((m) => {
+    if (!names[m.a] || !names[m.b]) return;
+    if (m.winner === 'a') { hWin[m.a]++; hLose[m.b]++; }
+    else if (m.winner === 'b') { hWin[m.b]++; hLose[m.a]++; }
+  });
+  const sorted = block.slice().sort((x, y) =>
+    (hWin[y.name] - hWin[x.name]) || (hLose[x.name] - hLose[y.name]) ||
+    (y.dblGameDiff - x.dblGameDiff) || (x.order - y.order));
+  const out = [];
+  for (let i = 0; i < sorted.length;) {
+    let j = i;
+    while (j < sorted.length && hWin[sorted[j].name] === hWin[sorted[i].name] && hLose[sorted[j].name] === hLose[sorted[i].name]) j++;
+    const sub = sorted.slice(i, j);
+    if (sub.length > 1 && sub.length < block.length) out.push(...sortTeamBlock(sub, dblMatches));
+    else out.push(...sub);
+    i = j;
+  }
+  return out;
+}
+function teamStandings(members, d, idx, fixtures, wd) {
+  wd = wd || {};
+  const row = {};
+  members.forEach((p, i) => {
+    row[p.name] = {
+      name: p.name, seed: p.seed || 0, order: i, played: 0, win: 0, lose: 0,
+      setW: 0, setL: 0, gameW: 0, gameL: 0, dblWin: 0, dblLose: 0, dblGameW: 0, dblGameL: 0, wo: 0,
+    };
+  });
+  const dblMatches = [];
+  fixtures.forEach((f) => {
+    if (f.void) return;
+    const lu = lineupOf(d, f.key, f.a, f.b);
+    if (!lu) return;
+    const A = row[f.a], B = row[f.b];
+    if (!A || !B) return;
+    const rule = ruleFor(d, f.key + 's');
+    const rs = resultFor(idx[f.key + 's'], teamLabel(lu.s[0]), teamLabel(lu.s[1]));
+    const rd = resultFor(idx[f.key + 'd'], teamLabel(lu.d[0]), teamLabel(lu.d[1]));
+    if (rs) {
+      const gs = gamesOf(rs, rule);
+      A.played++; B.played++;
+      if (rs.winner === 'a') { A.win++; B.lose++; } else { B.win++; A.lose++; }
+      A.gameW += gs[0]; A.gameL += gs[1]; B.gameW += gs[1]; B.gameL += gs[0];
+    }
+    if (rd) {
+      const gd = gamesOf(rd, rule);
+      A.played++; B.played++;
+      if (rd.winner === 'a') { A.win++; B.lose++; A.dblWin++; B.dblLose++; }
+      else { B.win++; A.lose++; B.dblWin++; A.dblLose++; }
+      A.gameW += gd[0]; A.gameL += gd[1]; B.gameW += gd[1]; B.gameL += gd[0];
+      A.dblGameW += gd[0]; A.dblGameL += gd[1]; B.dblGameW += gd[1]; B.dblGameL += gd[0];
+      dblMatches.push({ a: f.a, b: f.b, winner: rd.winner });
+    }
+  });
+  const all = Object.keys(row).map((k) => {
+    const r = row[k];
+    r.setDiff = r.win - r.lose;
+    r.gameDiff = r.gameW - r.gameL;
+    r.dblGameDiff = r.dblGameW - r.dblGameL;
+    r.withdrawn = wd[r.name] ? wd[r.name].policy || 'walkover' : '';
+    return r;
+  });
+  const list = all.filter((r) => !r.withdrawn);
+  list.sort((x, y) => (y.win - x.win) || (x.lose - y.lose) || (y.gameDiff - x.gameDiff) || (y.dblGameDiff - x.dblGameDiff) || (x.order - y.order));
+  let out = [];
+  for (let i = 0; i < list.length;) {
+    let j = i;
+    while (j < list.length && list[j].win === list[i].win && list[j].lose === list[i].lose && list[j].gameDiff === list[i].gameDiff) j++;
+    const block = list.slice(i, j);
+    out = out.concat(block.length >= 2 ? sortTeamBlock(block, dblMatches) : block);
+    i = j;
+  }
+  out.forEach((r, k) => { r.rank = k + 1; });
+  all.filter((r) => r.withdrawn).forEach((r) => { r.rank = 0; out.push(r); });
+  return out;
+}
+
 function groupsFor(d, matches) {
   const idx = indexFor(matches, d._id);
   const wd = withdrawalsOf(d);
   const voided = (n) => !!(wd[n] && wd[n].policy === 'void');
+  const team = isTeam(d);
   return (d.groups || []).map((g, gi) => {
     const members = g.members || [];
     const fixtures = [];
@@ -648,7 +816,8 @@ function groupsFor(d, matches) {
         outcome: v ? 'void' : res ? res.outcome : '', resolution: res && !v ? res.resolution : null,
       }, res && res.tie && !v ? { tie: res.tie } : {}));
     }));
-    return { name: g.name, members, fixtures, table: standings(members, fixtures, wd), done: fixtures.filter((f) => f.done).length };
+    const table = team ? teamStandings(members, d, idx, fixtures, wd) : standings(members, fixtures, wd);
+    return { name: g.name, members, fixtures, table, done: fixtures.filter((f) => f.done).length };
   });
 }
 
@@ -662,7 +831,7 @@ function groupsFor(d, matches) {
 // 空位默认轮空；开了 fillByes 就由各组下一名（前 2 名进入时是第 3 名）里成绩最好的几位补上，对阵原来轮空的小组第一：
 // 成绩较差的对排名靠前的小组第一，首轮不碰同组。只在空位不超过组数时能开（各组下一名够补），见 canFillByes。
 const advOf = (d) => (d && d.advance === 1 ? 1 : 2);
-// 单淘汰的空位数：签数减去各组前 advance 名
+// 淘汰赛的空位数：签数减去各组前 advance 名
 function koSpare(d) {
   if (!d || d.mode !== 'groups_ko') return 0;
   return Math.max(0, koSize(d) - (d.groupCount || 2) * advOf(d));
@@ -685,14 +854,17 @@ function fillRoom(d, count) {
 const canFillByes = (d, count) => fillRoom(d, count) > 0;
 // 这个活动要补几个空位（没开、或不能补是 0）
 const koFill = (d, count) => (d && d.fillByes === true ? fillRoom(d, count) : 0);
-// 「每组前 2 名和 2 个最佳第 3 名进入单淘汰」
+// 「每组前 2 名和 2 个最佳第 3 名进入淘汰赛」
 function koEntryText(d) {
   const adv = advOf(d), b = koFill(d);
-  return `每组前 ${adv} 名` + (b ? `和 ${b} 个最佳第 ${adv + 1} 名` : '') + '进入单淘汰';
+  return `每组前 ${adv} 名` + (b ? `和 ${b} 个最佳第 ${adv + 1} 名` : '') + '进入淘汰赛';
 }
-// 各组同一名次之间比成绩：胜率 → 场均净胜盘 → 场均净胜局 → 小组顺序（按场均比，人多的组多打一场不占便宜）
+// 各组同一名次之间比成绩：胜率 → 场均净胜盘 → 场均净胜局 → 小组顺序（遭遇赛：总胜率 → 场均总净胜局 → 场均双打净胜局）
 function crossCmp(x, y) {
-  const per = (k) => y.row[k] * (x.row.played || 1) - x.row[k] * (y.row.played || 1);
+  const per = (k) => (y.row[k] || 0) * (x.row.played || 1) - (x.row[k] || 0) * (y.row.played || 1);
+  if (typeof x.row.dblGameDiff === 'number' || typeof y.row.dblGameDiff === 'number') {
+    return per('win') || per('gameDiff') || per('dblGameDiff') || x.gi - y.gi;
+  }
   return per('win') || per('setDiff') || per('gameDiff') || x.gi - y.gi;
 }
 
@@ -812,7 +984,7 @@ function koItems(d, view, stagePrefix) {
     sets: m.sets || [], recordId: m.recordId || '', outcome: m.outcome || '', resolution: m.resolution || null, virtual: !!m.virtual,
   }, m.tie ? { tie: m.tie } : {})));
   view.rounds.forEach((rd, rIdx) => {
-    // 三四名排在 4 强之后、最后一轮之前
+    // 三四名排在 4 强之后、决赛之前
     if (view.third && rIdx === view.rounds.length - 1) push(view.third, stagePrefix + (view.third.name || '第 3、4 名'));
     rd.matches.forEach((m) => {
       if (m.hasBye) return;
@@ -953,6 +1125,8 @@ module.exports = {
   TEAM_SEP, cfgOf, formatText, mtbText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,
   bracketFor, roundRobin, standings, groupsFor, scheduleOf, findFixture, progressOf,
   TEAM_SIZE, isTeam, isRandomPair, soloSignup, unitSize, typeText, TIERS, tierOf, tierText, tierTeams, mixedPairs,
+  POOL_TIERS, POOL_TIER_META, TEAM_COMBOS, poolTierOf, normPoolTier, teamComboOf, teamPoolCheck, tierTeamsABC,
+  GROUP_LINEUP_KEY, isGroupTieKey, isKoTieKey, lineupSlotKey,
   SUB_KEYS, isSubKey, tieKeyOf, lineupOf, gamesOf, tieOf, tieText, tiesOf, lineupPending,
   nickError, splitSafeMap, mergeSafeMap,
   isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,

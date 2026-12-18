@@ -87,24 +87,51 @@ function boards(matches, ratings, type, month) {
 }
 
 // 冠军榜、送蛋榜、吃蛋榜（排行页）：从正式战绩数，分赛季（matches 先按赛季筛好）、按单双打筛选。
-//   冠军 = 活动最后一轮的胜方（和生涯成就同一个判断，弃权胜也算）；
+//   冠军 = 活动决赛的胜方（和生涯成就同一个判断，弃权胜也算）；
 //   送蛋 / 吃蛋按盘数（和亮点「送蛋」同一个判断），只数正常完赛的比赛。双打两人各记一次
-//   返回 { champ, bagel, egg }，各自是 { 统计身份: 数值 }
+//   抢七按盘数（和亮点「抢七」同一个判断，含决胜盘抢十），两边在场的人各记一次（驴棚，2026-12-17）
+//   返回 { champ, bagel, egg, tb }，各自是 { 统计身份: 数值 }
 function tally(matches, type) {
   const { isNormal } = require('./rules');
   const { isFinal, teamFinals } = require('./career');
   const H = require('./highlight');
-  const champ = {}, bagel = {}, egg = {};
+  const champ = {}, bagel = {}, egg = {}, tb = {};
   const add = (o, m, side, v) => { if (v) (m[side] || []).forEach((n, i) => { const k = (m[side + 'Keys'] || [])[i] || n; o[k] = (o[k] || 0) + v; }); };
   (matches || []).filter((m) => type === 'all' || m.type === type).forEach((m) => {
     if (isFinal(m) && (m.winner === 'a' || m.winner === 'b')) add(champ, m, m.winner, 1);
     if (!isNormal(m)) return;
     ['a', 'b'].forEach((side) => { const n = H.bagelSets(m, side); add(bagel, m, side, n); add(egg, m, side === 'a' ? 'b' : 'a', n); });
+    const tbn = H.tbSets(m);
+    add(tb, m, 'a', tbn); add(tb, m, 'b', tbn);
   });
   if (type === 'all') {
     teamFinals(matches).forEach((tf) => { add(champ, tf, tf.winner, 1); });
   }
-  return { champ, bagel, egg };
+  return { champ, bagel, egg, tb };
+}
+
+// LULU 农场净额结算（2026-12-17 用户要求）：按 净额 = 送出 - 吃下 抵消。
+//   净送 > 0 进送蛋榜（give），净吃 > 0 进吃蛋榜（take），吃送打平不上任何一张榜（避免累计比赛越多蛋越多）
+function eggNet(t) {
+  const bagel = (t && t.bagel) || {}, egg = (t && t.egg) || {};
+  const give = {}, take = {}, seen = {};
+  Object.keys(bagel).concat(Object.keys(egg)).forEach((k) => {
+    if (seen[k]) return;
+    seen[k] = 1;
+    const diff = (bagel[k] || 0) - (egg[k] || 0);
+    if (diff > 0) give[k] = diff;
+    else if (diff < 0) take[k] = -diff;
+  });
+  return { give, take };
+}
+
+// 驴棚（2026-12-17 用户要求）：打到抢七算「磨叽」，每盘得一头驴；送一个蛋（送出的原始盘数，不是净送）抵一头。
+//   净驴 = 抢七盘数 - 送出的蛋，> 0 才上驴棚；吃蛋榜、送蛋榜照旧，不受驴影响
+function donkeyNet(t) {
+  const tb = (t && t.tb) || {}, bagel = (t && t.bagel) || {};
+  const out = {};
+  Object.keys(tb).forEach((k) => { const n = tb[k] - (bagel[k] || 0); if (n > 0) out[k] = n; });
+  return out;
 }
 
 // 名字旁边显示性别用：有用户 ID 按 ID 找，否则按名字（同名对应多个账号时不显示）。没填返回 ''
@@ -175,4 +202,4 @@ function pairRank(matches, minPlayed) {
     .filter((r) => r.played >= min);
 }
 
-module.exports = { rankOrder, playerStats, display, rankText, genderFinder, boards, tally, pairRank, PAIR_MIN, GENDER, NONE, HIDDEN };
+module.exports = { rankOrder, playerStats, display, rankText, genderFinder, boards, tally, eggNet, donkeyNet, pairRank, PAIR_MIN, GENDER, NONE, HIDDEN };

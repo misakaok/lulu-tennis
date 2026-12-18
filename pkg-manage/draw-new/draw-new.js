@@ -14,10 +14,11 @@ const nav = require('../../utils/nav');
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const SIZES = [8, 12, 16, 24, 32];
 const GROUPS = [1, 2, 3, 4, 6, 8]; // 1 组 = 全员单循环（所有人在一组里互相打一场）
-// 分组循环的报名上限（单打按人、双打和遭遇赛按队）；双打多一个「2 队」= 4 人，凑一场双打用；遭遇赛三人一队（3 队一组 × 4 组 = 12 队）
+// 小组赛的报名上限（单打按人、双打和遭遇赛按队）；双打多一个「2 队」= 4 人，凑一场双打用；遭遇赛三人一队（3 队一组 × 4 组 = 12 队）
 const LIMITS = { single: [0, 6, 8, 12, 16, 24, 32], double: [0, 2, 6, 8, 12, 16, 24, 32], team: [0, 3, 4, 6, 8, 9, 12, 16] };
 const limitsOf = (type) => LIMITS[type] || LIMITS.single;
 const TIER_OPTS = E.TIERS.map((t) => ({ v: t, t: E.tierText(t) }));
+const POOL_TIER_OPTS = E.POOL_TIERS.map((t) => ({ v: t, t: t + ' 档' }));
 const CFG_KEY = 'last_event_rules';
 const DEF_RULE = { setGames: 4, noAd: true, bestOf: 1 };
 // 已生成对阵、未开打前（editingMatchups）允许改动的对阵结构设置（其余如活动形式、单双打、计分规则保持锁定）
@@ -34,7 +35,7 @@ Page({
     rules: { group: DEF_RULE, ko: DEF_RULE, rounds: {} }, koRoundList: [],
     sizes: SIZES, groupOpts: GROUPS,
     chips: [], seedChips: [], seedList: [], teamList: [],
-    tierOn: false, tierList: [], tierSum: '', tierOpts: TIER_OPTS, // 随机搭档、遭遇赛：按水平分档（2.5～4.0），再按档配对 / 组队
+    tierOn: false, isTeamPool: false, tierList: [], tierSum: '', tierOpts: TIER_OPTS, poolPlan: '', poolErr: '', swapPick: '', // 随机搭档按 2.5～4.0 分档；遭遇赛按 ABC 三档选手池组队
     info: '', seedInfo: '', canDraw: false, preview: null, manualOpts: [], manualIndexes: [], manualLabels: [], saving: false,
     manualOnly: false, editingMatchups: false,
     pre: [], preSheet: null, // 开放报名时先加入的球友：[{ key, ids, who, playerId, partnerId, text, names }]；preSheet 是选人弹层
@@ -62,7 +63,9 @@ Page({
     this.selected = []; // 选中的球员（双打按顺序两两组队）
     this.seeds = [];    // 种子（参赛单位：单打是名字，双打是「张三 / 李四」）
     this.players = [];
-    this.tiers = {};    // 分档：{ 名字: 2.5 | 3 | 3.5 | 4 }，没分的按水平分算
+    this.tiers = {};      // 随机搭档分档：{ 名字: 2.5 | 3 | 3.5 | 4 }，没分的按水平分算
+    this.poolTiers = {};  // 遭遇赛选手池分档：{ 名字: 'A' | 'B' | 'C' }，没分的继承 draw.poolTiers 或按水平算
+    this.drawPoolTiers = {};
     if (editingSettings) {
       this.drawId = options.id;
       this.setData({ editingSettings: true, settingsLoading: true });
@@ -357,9 +360,12 @@ Page({
     return draw.status !== 'signup' && (!this.data.manualOnly || E.isRotation(draw) || Object.keys(draw.results || {}).length ||
       (draw.withdrawals || []).length || (matches || []).some((m) => m.drawId === this.drawId));
   },
-  // 名单签名：各版本号、状态 + 每条报名（谁、和谁、先后）
+  // 名单签名：各版本号、状态、遭遇赛选手池调档 + 每条报名（谁、和谁、先后）
+  poolTiersKey(pt) {
+    return pt && typeof pt === 'object' ? Object.keys(pt).sort().map((k) => [k, pt[k]]) : null;
+  },
   sigOfSignups(draw, signups) {
-    return JSON.stringify([draw.status, draw.settingsVersion || 0, draw.rosterVersion || 0, draw.drawVersion || 0, (signups || []).map((s) => [s._id, s.name, s.partner || ''])]);
+    return JSON.stringify([draw.status, draw.settingsVersion || 0, draw.rosterVersion || 0, draw.drawVersion || 0, this.poolTiersKey(draw && draw.poolTiers), (signups || []).map((s) => [s._id, s.name, s.partner || ''])]);
   },
   applySignups(draw, signups, full, matches) {
     this.setPlayers(full);
@@ -367,6 +373,10 @@ Page({
     const editingMatchups = draw.status !== 'signup';
     this.originalMatchups = editingMatchups ? draw : null;
     this.signUid = ID.drawUids(draw, signups);
+    const prevPtSig = this.poolTiersSig || '';
+    this.drawPoolTiers = E.isTeam(draw) && draw.poolTiers && typeof draw.poolTiers === 'object' ? Object.assign({}, draw.poolTiers) : {};
+    const curPtSig = JSON.stringify(this.poolTiersKey(this.drawPoolTiers));
+    this.poolTiersSig = curPtSig;
     const cfg = E.cfgOf(draw), st = E.stageRules(draw);
     this.settingsVersion = draw.settingsVersion || 0;
     this.rosterVersion = draw.rosterVersion || 0;
@@ -415,8 +425,15 @@ Page({
       if (!this.tierPaired) { this.tierPaired = true; this.tierPair(true); }
       else {
         const same = before.length === names.length && names.every((n) => before.indexOf(n) >= 0);
-        if (same) this.selected = before;
-        else { this.selected = before.filter((n) => names.indexOf(n) >= 0).concat(names.filter((n) => before.indexOf(n) < 0)); this.tierDirty = true; }
+        const ptChanged = this.isTeamMode() && prevPtSig && curPtSig !== prevPtSig;
+        if (same && ptChanged && !this.tierTouched) { this.tierPair(true); return; }
+        if (same) {
+          this.selected = before;
+          if (ptChanged) this.tierDirty = true;
+        } else {
+          this.selected = before.filter((n) => names.indexOf(n) >= 0).concat(names.filter((n) => before.indexOf(n) < 0));
+          this.tierDirty = true;
+        }
         this.setData({ preview: null });
         this.refresh();
       }
@@ -426,11 +443,35 @@ Page({
   },
 
   isDouble() { return this.data.type === 'double'; },
+  isTeamMode() { return !this.isRot() && this.data.type === 'team'; },
   // 一队几人：单打 1、双打 2、遭遇赛 3（四人轮换的参加者是 4 位球员，按 1 算）
   unitN() { return this.isRot() ? 1 : this.data.type === 'team' ? E.TEAM_SIZE : this.isDouble() ? 2 : 1; },
   // 按水平分档配对 / 组队：双打随机搭档、遭遇赛（选人或按报名名单生成对阵时）
   tierMode() { return !this.isRot() && (this.data.type === 'team' || (this.isDouble() && this.data.pairing === 'random')); },
   tierOfName(name) { return this.tiers[name] || E.tierOf(this.levelOf(name)); },
+  poolTierOfName(name) {
+    const manual = E.normPoolTier((this.poolTiers || {})[name]);
+    if (manual) return manual;
+    const uid = this.uidOfName(name);
+    const saved = uid && this.drawPoolTiers ? E.normPoolTier(this.drawPoolTiers[uid]) : '';
+    return saved || E.poolTierOf(this.levelOf(name));
+  },
+  teamComboOfEnt(ent) {
+    return E.teamComboOf(this.membersOf(ent).map((n) => this.poolTierOfName(n)));
+  },
+  // 是否严格校验并提交遭遇赛 ABC 选手池配比：新生成、原活动已带 poolTiers，或调整对阵时主动改过分档/重配/互换队员；
+  // 未开打的老遭遇赛（无 poolTiers 且未动过分档）调整分组/对阵时放行，不误传 poolTiers
+  strictPoolCombo() {
+    return !this.data.editingMatchups || !!this.tierTouched || !!(this.originalMatchups && this.originalMatchups.poolTiers);
+  },
+  poolTiersMap(names) {
+    const out = {};
+    (names || []).forEach((n) => {
+      const u = this.uidOfName(n);
+      if (u && !/^\$|\./.test(u)) out[u] = this.poolTierOfName(n);
+    });
+    return out;
+  },
 
   // 参赛单位和双打 / 遭遇赛队伍：按选的顺序每 2 人（遭遇赛 3 人）一队
   entrants() {
@@ -467,15 +508,30 @@ Page({
     if (this.isRot()) return 0; // 四人轮换没有种子
     return D.maxSeeds(this.isGroups() ? 'groups' : 'bracket', this.isGroups() ? this.data.groupCount : this.data.size, n);
   },
-  recSeeds(n) { if (this.isRot()) return 0; return Math.min(this.maxSeeds(n), this.isGroups() ? this.data.groupCount : D.nextPow2(this.data.size) / 4); },
+  recSeeds(n) {
+    if (this.isRot()) return 0;
+    const base = this.isGroups() ? this.data.groupCount : D.nextPow2(this.data.size) / 4;
+    if (this.isTeamMode() && this.isGroups() && !this.tierDirty) {
+      const aCnt = this.entrants().filter((ent) => this.teamComboOfEnt(ent).hasA).length;
+      if (aCnt > 0) return Math.min(this.maxSeeds(n), Math.max(base, aCnt));
+    }
+    return Math.min(this.maxSeeds(n), base);
+  },
   // 种子的叫法：单打「N 位种子选手」，双打「N 支种子队伍」（只在种子设置相关的界面用「种子」）
   seedUnit() { return this.unitN() > 1 ? '支' : '位'; },
   seedName() { return this.unitN() > 1 ? '种子队伍' : '种子选手'; },
 
-  // 按水平分推荐种子
+  // 按水平分推荐种子（遭遇赛优先把带 A 档的队伍排在最前面，分组时各组带 A 档队数自动均衡）
   recommendSeeds(silent) {
     const ents = this.entrants();
-    const sorted = ents.slice().sort((a, b) => this.levelOfEnt(b) - this.levelOfEnt(a));
+    const team = this.isTeamMode();
+    const sorted = ents.slice().sort((a, b) => {
+      if (team) {
+        const ha = this.teamComboOfEnt(a).hasA ? 1 : 0, hb = this.teamComboOfEnt(b).hasA ? 1 : 0;
+        if (ha !== hb) return hb - ha;
+      }
+      return this.levelOfEnt(b) - this.levelOfEnt(a);
+    });
     this.seeds = sorted.slice(0, this.recSeeds(ents.length));
     this.setData({ preview: null });
     this.refresh();
@@ -507,6 +563,36 @@ Page({
     const rest = dbl ? this.selected.length % per : 0;
     const odd = rest > 0;
     const tiered = this.tierMode() && (entry === 'pick' || this.data.fromSignup);
+    const isTeamPool = tiered && this.isTeamMode();
+
+    // 分档列表与 ABC 选手池配比校验
+    let tierList = [], tierSum = '', poolPlan = '', poolErr = '';
+    if (isTeamPool) {
+      tierList = this.selected.map((name) => ({ name, level: this.levelTextOf(name), tier: this.poolTierOfName(name) }));
+      const chk = E.teamPoolCheck(tierList);
+      tierSum = E.POOL_TIERS.map((t) => `${t} 档 ${chk.counts[t]} 人`).join(' · ');
+      if (tierList.length) {
+        if (chk.ok) poolPlan = `可组：${chk.planText}`;
+        else poolErr = chk.error;
+      }
+    } else if (tiered) {
+      tierList = this.selected.map((name) => ({ name, level: this.levelTextOf(name), tier: this.tierOfName(name) }));
+      const cnt = {};
+      tierList.forEach((x) => { cnt[x.tier] = (cnt[x.tier] || 0) + 1; });
+      tierSum = E.TIERS.slice().reverse().filter((t) => cnt[t]).map((t) => `${E.tierText(t)} 档 ${cnt[t]} 人`).join(' · ');
+    }
+
+    const lv = (x) => (this.ratings ? R.fmt(x) : '');
+    const teamList = dbl && !(tiered && this.tierDirty)
+      ? ents.map((t, i) => {
+        if (!isTeamPool) return { no: i + 1, name: t, level: lv(this.levelOfEnt(t)) };
+        const mems = this.membersOf(t).map((name) => ({ name, tier: this.poolTierOfName(name) }));
+        const cb = E.teamComboOf(mems.map((m) => m.tier));
+        return { no: i + 1, name: t, level: lv(this.levelOfEnt(t)), members: mems, combo: cb.combo, valid: cb.valid, hasA: cb.hasA };
+      }).concat(odd ? [{ no: ents.length + 1, name: this.selected.slice(this.selected.length - rest).concat(Array(per - rest).fill('？')).join(' / '), level: '' }] : [])
+      : [];
+    const strictCombo = isTeamPool && this.strictPoolCombo();
+    const badCombo = strictCombo && !this.tierDirty && !odd && teamList.some((t) => t.members && !t.valid);
 
     let info = '', ok = false;
     const rot = this.isRot();
@@ -516,7 +602,8 @@ Page({
       ok = n === E.ROTATION_SIZE;
       info = ok ? '已选 4 位' : `已选 ${n} 位，四人轮转双打要正好 4 位`;
     } else if (odd) info = `已选 ${this.selected.length} 人，${per === 3 ? '遭遇赛' : '双打'}还差 ${per - rest} 人才能凑成一队`;
-    else if (tiered && this.tierDirty) info = `分档或名单改了，请点「${per === 3 ? '按档随机组队' : '按档随机配对'}」`;
+    else if (tiered && this.tierDirty) info = isTeamPool && poolErr ? poolErr : `分档或名单改了，请点「${per === 3 ? '按档随机组队' : '按档随机配对'}」`;
+    else if (badCombo) info = '有队伍不符合 A+B+C、B+B+C 或 B+B+B 配比，请重新组队或互换队员';
     else if (mode === 'bracket') {
       const byes = D.nextPow2(size) - n;
       if (n < 2) info = dbl ? `最多 ${size} 队` : `最多 ${size} 人`;
@@ -530,27 +617,22 @@ Page({
     }
     const su = this.seedUnit();
     const seedInfo = `建议选 ${this.recSeeds(n)} ${su}，最多 ${max} ${su}`;
-    const lv = (x) => (this.ratings ? R.fmt(x) : '');
     const chip = (ent) => ({
       name: ent, level: dbl ? lv(this.levelOfEnt(ent)) : this.levelTextOf(ent),
     });
 
-    // 分档：每档几人；遭遇赛 / 随机搭档一般分 2～4 档
-    const tierList = tiered ? this.selected.map((name) => ({ name, level: this.levelTextOf(name), tier: this.tierOfName(name) })) : [];
-    const cnt = {};
-    tierList.forEach((x) => { cnt[x.tier] = (cnt[x.tier] || 0) + 1; });
-    const tierSum = E.TIERS.slice().reverse().filter((t) => cnt[t]).map((t) => `${E.tierText(t)} 档 ${cnt[t]} 人`).join(' · ');
     const flatPre = this.syncPre();
+    const keepSwap = this.data.swapPick && this.selected.indexOf(this.data.swapPick) >= 0 && isTeamPool && !this.tierDirty ? this.data.swapPick : '';
     this.setData(Object.assign({
       chips: this.players.map((p) => {
         const i = this.selected.indexOf(p);
         return { name: p, level: this.levelTextOf(p), on: i >= 0, team: dbl && i >= 0 && !(tiered && this.tierDirty) ? Math.floor(i / per) + 1 : 0 };
       }),
-      tierOn: tiered, tierList, tierSum,
-      teamList: dbl && !(tiered && this.tierDirty) ? ents.map((t, i) => ({ no: i + 1, name: t, level: lv(this.levelOfEnt(t)) })).concat(odd ? [{ no: ents.length + 1, name: this.selected.slice(this.selected.length - rest).concat(Array(per - rest).fill('？')).join(' / '), level: '' }] : []) : [],
+      tierOn: tiered, isTeamPool, tierOpts: isTeamPool ? POOL_TIER_OPTS : TIER_OPTS, tierList, tierSum, poolPlan, poolErr, swapPick: keepSwap,
+      teamList,
       seedChips: this.isRot() ? [] : ents.map((p) => Object.assign(chip(p), { seed: this.seeds.indexOf(p) + 1 })),
       seedList: this.seeds.map((p, i) => Object.assign(chip(p), { seed: i + 1 })),
-      info, seedInfo, canDraw: ok && !(tiered && this.tierDirty),
+      info, seedInfo, canDraw: ok && !(tiered && this.tierDirty) && !badCombo,
     }, flatPre ? { pre: flatPre } : {}, this.ruleView()));
   },
 
@@ -564,8 +646,8 @@ Page({
     const ko = E.hasKo(d) ? E.koRounds(d) : [];
     const n = this.knownCount(), q = d.groupCount * d.advance, spare = E.koSpare(d), fill = E.koFill(d, n);
     const koInfo = d.mode !== 'groups_ko' ? ''
-      : fill ? `${d.groupCount} 组 × ${d.advance} 人 + ${fill} 个最佳第 ${d.advance + 1} 名 = ${q + fill} 人进入单淘汰（${E.koSize(d)} 签）`
-      : `${d.groupCount} 组 × ${d.advance} 人 = ${q} 人进入单淘汰（${E.koSize(d)} 签${spare ? `，${spare} 个轮空给排名靠前的小组第一` : ''}）`;
+      : fill ? `${d.groupCount} 组 × ${d.advance} 人 + ${fill} 个最佳第 ${d.advance + 1} 名 = ${q + fill} 人进入淘汰赛（${E.koSize(d)} 签）`
+      : `${d.groupCount} 组 × ${d.advance} 人 = ${q} 人进入淘汰赛（${E.koSize(d)} 签${spare ? `，${spare} 个轮空给排名靠前的小组第一` : ''}）`;
     return {
       koRoundList: ko.map((r) => ({ players: r.players, name: r.name, custom: !!st.rounds[r.players], rule: st.rounds[r.players] || st.ko, text: E.ruleText(st.ko) })),
       koInfo, canFill: E.canFillByes(d, n),
@@ -594,7 +676,7 @@ Page({
       data = allow;
     }
     const next = Object.assign({}, this.data, data);
-    // 分组循环＋单淘汰只分 1 组时，只进第 1 名就没有单淘汰了：固定前 2 名打最后一轮
+    // 小组赛＋淘汰赛只分 1 组时，只进第 1 名就没有淘汰赛了：固定前 2 名打决赛
     if (next.mode === 'groups_ko' && next.groupCount === 1 && next.advance !== 2) data = Object.assign({}, data, { advance: 2 });
     this.setData(Object.assign({ preview: null, manualOpts: [], manualIndexes: [], manualLabels: [] }, data));
     if (!this.data.editingSettings && !this.data.editingMatchups) this.saveCfg();
@@ -624,8 +706,8 @@ Page({
     if (err) wx.showToast({ title: err, icon: 'none' });
     return !err;
   },
-  // LULU 积分：开启、切换类别都不改已选的活动形式、组数、进入下一轮的人数和签数（2026-11-24 用户要求）；
-  // 形式推不出名次（分组循环）时只提示，由管理员自己改成「循环＋淘汰」或「单淘汰」，改好之前不能创建
+  // LULU 积分：开启、切换类别都不改已选的活动形式、组数、晋级的人数和签数（2026-11-24 用户要求）；
+  // 形式推不出名次（小组赛）时只提示，由管理员自己改成「小组赛＋淘汰赛」或「淘汰赛」，改好之前不能创建
   setCup(e) {
     const on = e.currentTarget.dataset.v === '1';
     if (on === this.data.cupOn) return;
@@ -633,7 +715,7 @@ Page({
     this.refresh();
   },
   setCupKind(e) { this.setData({ cupKind: e.currentTarget.dataset.v }); this.refresh(); },
-  // 积分方式：按名次 / 只记参加保底（2026-12-06：没按名次打的活动，打过球的人每人 2 分；分组循环也能计）
+  // 积分方式：按名次 / 只记参加保底（2026-12-06：没按名次打的活动，打过球的人每人 2 分；小组赛也能计）
   setCupFloor(e) { this.setData({ cupFloor: e.currentTarget.dataset.v === '1' }); this.refresh(); },
   setCupPointGroup(e) {
     const group = C.pointGroupOf(this.data.cupKind, e.currentTarget.dataset.v);
@@ -692,38 +774,73 @@ Page({
     this.tierDirty = pairing === 'random' && this.selected.length > 0;
     this.changed({ pairing });
   },
-  // 分档：点一位球员的档位
+  // 分档：点一位球员的档位（遭遇赛为 A/B/C 三档，随机搭档为 2.5～4.0）
   setTier(e) {
-    const { name } = e.currentTarget.dataset, tier = Number(e.currentTarget.dataset.t);
-    if (!name || E.TIERS.indexOf(tier) < 0 || this.tierOfName(name) === tier) return;
+    const { name } = e.currentTarget.dataset;
+    if (!name) return;
+    if (this.isTeamMode()) {
+      const tier = E.normPoolTier(e.currentTarget.dataset.t);
+      if (!tier || this.poolTierOfName(name) === tier) return;
+      if (!this.poolTiers) this.poolTiers = {};
+      this.poolTiers[name] = tier;
+      this.tierTouched = true;
+      this.tierDirty = true;
+      this.setData({ preview: null, swapPick: '' });
+      this.refresh();
+      return;
+    }
+    const tier = Number(e.currentTarget.dataset.t);
+    if (E.TIERS.indexOf(tier) < 0 || this.tierOfName(name) === tier) return;
     this.tiers[name] = tier;
     this.tierTouched = true;
     this.tierDirty = true;
     this.setData({ preview: null });
     this.refresh();
   },
-  // 按档配对 / 组队：每档内随机，高低档互补（E.tierTeams；混双是强的男球员配弱的女球员）
+  // 遭遇赛手动调整家庭（队伍）：点第一位队员选中，再点另一位队员互换位置，实时校验三种合法配比
+  tapTeamMember(e) {
+    const name = e.currentTarget.dataset.name;
+    if (!name || !this.isTeamMode() || this.tierDirty) return;
+    const cur = this.data.swapPick;
+    if (!cur) { this.setData({ swapPick: name }); return; }
+    if (cur === name) { this.setData({ swapPick: '' }); return; }
+    const i = this.selected.indexOf(cur), j = this.selected.indexOf(name);
+    if (i < 0 || j < 0) { this.setData({ swapPick: '' }); return; }
+    const tmp = this.selected[i]; this.selected[i] = this.selected[j]; this.selected[j] = tmp;
+    this.tierTouched = true;
+    this.seeds = [];
+    this.setData({ swapPick: '', preview: null });
+    this.recommendSeeds(true);
+    const bad = (this.data.teamList || []).some((t) => t.members && !t.valid);
+    wx.showToast({ title: bad ? '已互换，请调整不合配比的队伍' : '已互换队员', icon: 'none' });
+  },
+  // 按档配对 / 组队：遭遇赛按 ABC 三档（A+B+C / B+B+C / B+B+B）；随机搭档按 2.5～4.0 高低档互补
   tierPair(silent) {
     const n = this.unitN(), sel = this.selected.slice();
     const toast = (title) => { if (!silent) wx.showToast({ title, icon: 'none' }); };
     if (!sel.length || sel.length % n) { this.tierDirty = sel.length > 0; this.refresh(); toast(`人数要是 ${n} 的倍数，现在 ${sel.length} 人`); return; }
-    const people = sel.map((name) => ({ name, tier: this.tierOfName(name) }));
     let teams;
     try {
-      if (n === 2 && this.data.category === 'mixed') {
-        const gOf = require('../../utils/stats').genderFinder(this.fullPlayers || []);
-        const uid = (x) => (this.signUid || {})[x] || (this.nameUid || {})[x];
-        const men = people.filter((p) => gOf(p.name, uid(p.name)) === '男'), women = people.filter((p) => gOf(p.name, uid(p.name)) === '女');
-        if (men.length + women.length !== people.length) throw new Error('有球员没选性别，混双没法按男女配对');
-        teams = E.mixedPairs(men, women, D.shuffle);
-      } else teams = E.tierTeams(people, n, D.shuffle);
+      if (this.isTeamMode()) {
+        const people = sel.map((name) => ({ name, tier: this.poolTierOfName(name) }));
+        teams = E.tierTeamsABC(people, D.shuffle);
+      } else {
+        const people = sel.map((name) => ({ name, tier: this.tierOfName(name) }));
+        if (n === 2 && this.data.category === 'mixed') {
+          const gOf = require('../../utils/stats').genderFinder(this.fullPlayers || []);
+          const uid = (x) => (this.signUid || {})[x] || (this.nameUid || {})[x];
+          const men = people.filter((p) => gOf(p.name, uid(p.name)) === '男'), women = people.filter((p) => gOf(p.name, uid(p.name)) === '女');
+          if (men.length + women.length !== people.length) throw new Error('有球员没选性别，混双没法按男女配对');
+          teams = E.mixedPairs(men, women, D.shuffle);
+        } else teams = E.tierTeams(people, n, D.shuffle);
+      }
     } catch (err) { this.tierDirty = true; this.refresh(); toast(err.message); return; }
     this.selected = [].concat(...teams);
     this.tierDirty = false;
     this.seeds = [];
-    this.setData({ preview: null });
+    this.setData({ preview: null, swapPick: '' });
     this.recommendSeeds(true);
-    toast(n === 3 ? '已按档随机组队' : '已按档随机配对');
+    toast(n === 3 ? '已按 ABC 三档随机组队' : '已按档随机配对');
   },
   tierPairTap() { this.tierTouched = true; this.tierPair(false); },
   setCategory(e) { if (!this.data.editingSettings) this.changed({ category: e.currentTarget.dataset.v }); },
@@ -739,7 +856,7 @@ Page({
     this.changed(next);
   },
   setAdvance(e) { if (this.data.groupCount !== 1) this.changed({ advance: Number(e.currentTarget.dataset.v) }); },
-  // 单淘汰空位：轮空 / 由最佳第 N 名补上（2026-12-06）；组数、进入人数改了没有空位时这一项藏起来、不再生效（E.koFill）
+  // 淘汰赛空位：轮空 / 由最佳第 N 名补上（2026-12-06）；组数、进入人数改了没有空位时这一项藏起来、不再生效（E.koFill）
   setFill(e) { this.changed({ fillByes: e.currentTarget.dataset.v === '1' }); },
   // 某个阶段 / 轮次的规则变了：stage = 'group' | 'ko' | 轮次人数（'2' = 决赛）
   onRule(e) {
@@ -832,6 +949,10 @@ Page({
         entrants: ents, seeds: this.seeds.slice(), results: {},
         teams: this.teams || {}, uidOf: this.uidsOf(this.selected),
       });
+      if (this.isTeamMode() && this.strictPoolCombo()) {
+        const pt = this.poolTiersMap(this.selected);
+        if (Object.keys(pt).length) base.poolTiers = pt;
+      }
       const manualOnly = this.data.manualOnly && !this.data.editingMatchups;
       const manual = !this.isRot() && (forceManual === true || manualOnly || (e && e.currentTarget.dataset.manual === 'yes'));
       if (manual) {

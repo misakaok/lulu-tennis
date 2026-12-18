@@ -320,7 +320,7 @@ test('冷启动头像（2026-12-05 用户嫌每次打开都慢）：24 小时内
 });
 test('启动时确认头像（warm）只在本机 24 小时内确认过是正式成员、不是朋友圈单页模式时调用', () => {
   const app = require('fs').readFileSync(path.join(__dirname, '../app.js'), 'utf8');
-  assert.ok(/if \(!require\('\.\/utils\/timeline'\)\.isTimeline\(\) && require\('\.\/utils\/member'\)\.knownActive\(\)\) require\('\.\/utils\/photo'\)\.warm\(\);/.test(app));
+  assert.ok(/if \(require\('\.\/utils\/timeline'\)\.isTimeline\(\)\) \{ require\('\.\/utils\/member'\)\.hideTabs\(\); return; \}\n(?:[^\n]*\n){1,2}\s*if \(require\('\.\/utils\/member'\)\.knownActive\(\)\) require\('\.\/utils\/photo'\)\.warm\(\);/.test(app));
 });
 test('缩略图缓存：关掉公开展示、换照片、管理员移除（最新资料里没有了）就删本机文件；退出成员身份全部删掉', async () => {
   const fw = fakeWx(); global.wx = fw;

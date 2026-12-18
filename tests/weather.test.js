@@ -80,11 +80,10 @@ function hourly(fromMs, texts) { // 从这一整点起 24 小时
   })) };
 }
 
-test('天气 · 云函数：要正式成员；删除的活动拒绝；不该显示的活动、没配置都回 null，不调接口', async () => {
+test('天气 · 云函数：谁都能看（12-17）；删除的活动拒绝；不该显示的活动、没配置都回 null，不调接口', async () => {
   const env = setup();
   draws(env);
   env.weather = () => daily('2000-01-01');
-  assert.strictEqual((await env.call('stranger', 'drawWeather', { drawId: 'later' })).code, 'NOT_MEMBER');
   env.put('draws', { _id: 'gone', _openid: 'owner', deleted: true, date: ymd(Date.now() + 24 * H), startTime: '14:00', location: LOC });
   assert.strictEqual((await env.call('alice', 'drawWeather', { drawId: 'gone' })).ok, false);
   env.put('draws', { _id: 'nowhere', _openid: 'owner', date: ymd(Date.now() + 24 * H), startTime: '14:00' });
@@ -93,6 +92,9 @@ test('天气 · 云函数：要正式成员；删除的活动拒绝；不该显�
   assert.strictEqual(ok(await env.call('alice', 'drawWeather', { drawId: 'later' })).weather, null);
   assert.strictEqual(env.weatherCalls.length, 0);
   assert.ok(!Object.keys(env.coll('weather_cache')).length, '没调接口也不记次数');
+  // 12-17 起不看成员记录：新用户照样能看
+  env.weatherOff = false;
+  ok(await env.call('stranger', 'drawWeather', { drawId: 'later' }));
 });
 
 test('天气 · 云函数：按天的只取活动那一天（UTC 换成北京时间）；按小时的取开打起 3 个整点；风向换成中文；降水用「可能下雨」提醒；原样带上和风天气的署名', async () => {

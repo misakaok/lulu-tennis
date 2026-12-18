@@ -163,10 +163,10 @@ test('公开展示说明更新（第 2 版）：同意过旧版的老成员问�
     await settle();
     assert.ok(!c.log.some((x) => /^modal:/.test(x)), JSON.stringify(st));
   }
-  // 说明里写明会进保存的对阵图、可能转发到小程序以外；同意时带上版本
+  // 说明里写明昵称和照片会进保存到相册的对阵图（12-17 起不写「转发到小程序以外」）；同意时带上版本
   const C = require('../utils/consent');
   assert.match(C.TEXT, /保存到相册的活动对阵图/);
-  assert.match(C.TEXT, /小程序以外/);
+  assert.ok(/昵称和照片/.test(C.TEXT) && !/小程序以外/.test(C.TEXT));
   assert.strictEqual(C.VER, 2);
   assert.ok(C.latest({ shown: true, shownVer: 2 }) && !C.latest({ shown: true }) && !C.latest({ shown: false, shownVer: 2 }));
   const dbSrc = fs.readFileSync(path.join(root, 'utils/db.js'), 'utf8');
@@ -193,7 +193,7 @@ test('朋友圈单页模式（场景 1154）：沿用原来的启动逻辑，不
   assert.ok(!b.log.some((x) => /^privacy:|^cloud:/.test(x)), b.log.join(','));
 });
 
-test('拒绝后主动选照片、地图选点、复制：微信按原有流程弹窗，这次没同意就停止（轻提示，不弹报错）', async () => {
+test('拒绝后主动选照片、地图选点、复制：再弹隐私窗口，这次没同意就停止（轻提示，不弹报错）', async () => {
   const b = boot({ need: false });
   const denied = { errMsg: 'chooseMedia:fail privacy permission is not authorized', errno: 104 };
   // 选照片（utils/photo.js 的 pick）
@@ -220,10 +220,68 @@ test('拒绝后主动选照片、地图选点、复制：微信按原有流程�
     const calls = s.match(/wx\.setClipboardData\(\{[^\n]*/g) || [];
     assert.ok(calls.length && calls.every((c) => /fail: copyFail/.test(c)), f + '：每次复制都处理失败');
   });
-  // 用微信官方弹窗：不注册自定义隐私弹窗
-  const all = ['app.js', 'utils/privacy.js', 'utils/member.js', 'utils/consent.js'].map((f) => fs.readFileSync(path.join(root, f), 'utf8')).join('\n');
-  assert.ok(!/onNeedPrivacyAuthorization\(/.test(all));
   assert.ok(!/setShown/.test(fs.readFileSync(path.join(root, 'utils/privacy.js'), 'utf8')), '隐私指引不碰公开展示授权');
+});
+
+test('自绘隐私弹窗（12-17 用户要求）：启动和用到隐私接口时都交给最上面那页的 <privacy-pop>；「同意并继续」用 agreePrivacyAuthorization 按钮，回 buttonId；不同意停止；页面上没有组件按不同意；每个页面都放了', async () => {
+  let listener = null;
+  const J = (v) => JSON.parse(JSON.stringify(v)); // 对象来自 vm 环境，比较前转成普通对象
+  const pops = [];
+  const mkPop = (route) => {
+    const comp = { shown: 0, closed: 0, name: '', open(n) { this.shown++; this.name = n; }, close() { this.closed++; } };
+    pops.push(comp);
+    return { route, options: {}, selectComponent: (sel) => (sel === '#privacy-pop' ? comp : null) };
+  };
+  const b = boot({ need: true, pageAt: 9999999 });
+  b.pages.push(mkPop('pages/draw/draw'));
+  const answers = [];
+  // 模拟微信：注册了监听后，要用户同意时调监听（不再弹官方窗口）
+  b.wx.onNeedPrivacyAuthorization = (fn) => { listener = fn; };
+  b.wx.requirePrivacyAuthorize = (x) => { listener((r) => { answers.push(r); if (r.event === 'agree') x.success({}); else x.fail({ errno: 104, errMsg: 'privacy permission is not authorized' }); }); };
+  const PV = b.privacy;
+  PV.init(); PV.init();
+  assert.ok(listener, 'init 注册了 onNeedPrivacyAuthorization');
+  const tabs = [];
+  const TB = b.load('utils/tabbar.js');
+  TB.hide = (v) => tabs.push(v);
+  // 启动时：还没同意 → 弹自绘窗口，带后台配置的指引名称
+  const run = PV.ensure();
+  await later(400);
+  assert.deepStrictEqual([pops[0].shown, pops[0].name], [1, '《LULU网球小程序隐私保护指引》']);
+  assert.deepStrictEqual(tabs, [true], '标签栏先藏起来');
+  PV.answer(true);
+  assert.strictEqual(await run, 'agreed');
+  assert.deepStrictEqual(J(answers), [{ buttonId: PV.AGREE_ID, event: 'agree' }]);
+  assert.deepStrictEqual([pops[0].closed, tabs], [1, [true, false]]);
+  // 之后在别的页面用到隐私接口（比如选照片）：弹那一页的窗口；两个接口同时在等，一次回答都回掉；不同意就停止
+  b.pages.push(mkPop('pkg-manage/profile/profile'));
+  const got = [];
+  listener((r) => got.push(r)); listener((r) => got.push(r));
+  assert.deepStrictEqual([pops[1].shown, pops[0].shown], [2, 1]);
+  PV.answer(false);
+  assert.deepStrictEqual(J(got), [{ event: 'disagree' }, { event: 'disagree' }]);
+  // 页面上没有组件：按不同意，不卡住
+  b.pages.push({ route: 'x', selectComponent: () => null });
+  const none = [];
+  listener((r) => none.push(r));
+  assert.deepStrictEqual(J(none), [{ event: 'disagree' }]);
+
+  // 组件：同意按钮必须是 agreePrivacyAuthorization，id 和回给微信的 buttonId 一致；按钮淡紫 .btn-primary（不用黑色）；指引名称可点开全文；不同意不加下划线
+  const xml = fs.readFileSync(path.join(root, 'components/privacy-pop/privacy-pop.wxml'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'components/privacy-pop/privacy-pop.wxss'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'components/privacy-pop/privacy-pop.js'), 'utf8');
+  assert.ok(new RegExp(`<button id="${PV.AGREE_ID}" class="btn-primary pv-ok"[^>]*open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="onAgree">同意并继续</button>`).test(xml));
+  assert.ok(/>用户隐私保护提示</.test(xml) && /catchtap="openContract">\{\{name\}\}</.test(xml) && /catchtap="onDisagree">不同意</.test(xml));
+  assert.ok(/wx\.openPrivacyContract/.test(js) && /addGlobalClass: true/.test(js));
+  assert.ok(!/#000|black|underline|transition|animation/.test(css), '不用黑色、不加下划线、不做动画');
+  assert.ok(Math.max(...[...css.matchAll(/border-radius: (\d+)rpx/g)].map((m) => +m[1])) <= 40, '圆角不超过 40rpx');
+  // 每个页面末尾都放了，app.json 全局注册
+  const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+  assert.strictEqual(app.usingComponents['privacy-pop'], '/components/privacy-pop/privacy-pop');
+  const pages = app.pages.concat(...(app.subpackages || []).map((s) => s.pages.map((p) => s.root + '/' + p)));
+  for (const p of pages) assert.ok(/<privacy-pop id="privacy-pop" \/>\s*$/.test(fs.readFileSync(path.join(root, p + '.wxml'), 'utf8')), p);
+  // app.js 启动时注册（朋友圈单页模式在前面就 return 了）
+  assert.ok(/isTimeline\(\)\) \{[^\n]*return; \}\n\s*require\('\.\/utils\/privacy'\)\.init\(\);/.test(fs.readFileSync(path.join(root, 'app.js'), 'utf8')));
 });
 
 module.exports = T;

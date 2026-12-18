@@ -74,9 +74,9 @@
     <view class="field">
       <text class="label">活动形式</text>
       <view class="seg {{fromSignup ? 'locked' : ''}}">
-        <view class="seg-item {{mode === 'groups' ? 'on' : ''}}" data-v="groups" bindtap="setMode">分组循环</view>
-        <view class="seg-item {{mode === 'bracket' ? 'on' : ''}}" data-v="bracket" bindtap="setMode">单淘汰</view>
-        <view class="seg-item {{mode === 'groups_ko' ? 'on' : ''}}" data-v="groups_ko" bindtap="setMode">循环＋淘汰</view>
+        <view class="seg-item {{mode === 'groups' ? 'on' : ''}}" data-v="groups" bindtap="setMode">小组赛</view>
+        <view class="seg-item {{mode === 'bracket' ? 'on' : ''}}" data-v="bracket" bindtap="setMode">淘汰赛</view>
+        <view class="seg-item {{mode === 'groups_ko' ? 'on' : ''}}" data-v="groups_ko" bindtap="setMode">小组＋淘汰</view>
         <view wx:if="{{!editingSettings}}" class="seg-item {{mode === 'rotation' ? 'on' : ''}}" data-v="rotation" bindtap="setMode">四人轮转</view>
       </view>
       
@@ -94,7 +94,7 @@
       </view>
     </view>
     <view wx:if="{{mode === 'groups_ko'}}" class="field">
-      <text class="label">每组进入下一轮</text>
+      <text class="label">每组晋级</text>
       <view class="seg {{fromSignup && !editingMatchups ? 'locked' : ''}}">
         <view class="seg-item {{advance === 1 ? 'on' : ''}} {{groupCount === 1 ? 'off' : ''}}" data-v="1" bindtap="setAdvance">第 1 名</view>
         <view class="seg-item {{advance === 2 ? 'on' : ''}}" data-v="2" bindtap="setAdvance">前 2 名</view>
@@ -102,13 +102,13 @@
       <view class="muted small">{{koInfo}}</view>
     </view>
     <view wx:if="{{mode === 'groups_ko' && canFill}}" class="field">
-      <text class="label">单淘汰空位</text>
+      <text class="label">淘汰赛空位</text>
       <view class="seg {{fromSignup && !editingMatchups ? 'locked' : ''}}">
         <view class="seg-item {{fillByes ? '' : 'on'}}" data-v="0" bindtap="setFill">轮空</view>
         <view class="seg-item {{fillByes ? 'on' : ''}}" data-v="1" bindtap="setFill">最佳第 {{advance + 1}} 名补上</view>
       </view>
     </view>
-    <!-- LULU 积分（默认不计）：开启后选类别；活动形式由管理员选（循环＋淘汰或单淘汰），开启 / 换类别不改已选的形式 -->
+    <!-- LULU 积分（默认不计）：开启后选类别；活动形式由管理员选（小组赛＋淘汰赛或淘汰赛），开启 / 换类别不改已选的形式 -->
     <view wx:if="{{!fromSignup && !editingSettings && mode !== 'rotation'}}" class="field">
       <text class="label">计入 LULU 积分</text>
       <view class="seg">
@@ -188,14 +188,14 @@
 
     <!-- 小组赛规则 -->
     <view wx:if="{{mode !== 'bracket'}}" class="stage">
-      <view class="stage-h">{{mode === 'rotation' ? '每轮的规则' : '分组循环的规则'}}</view>
+      <view class="stage-h">{{mode === 'rotation' ? '每轮的规则' : '小组赛的规则'}}</view>
       <rule-picker value="{{rules.group}}" disabled="{{fromSignup}}" data-stage="group" bind:change="onRule" />
     </view>
 
     <!-- 淘汰赛规则：统一一套，或按轮次单独设置 -->
     <view wx:if="{{mode !== 'groups' && mode !== 'rotation'}}" class="stage">
       <view class="stage-h row">
-        <text>单淘汰的规则</text>
+        <text>淘汰赛的规则</text>
         <view class="seg mini {{fromSignup ? 'locked' : ''}}">
           <view class="seg-item {{byRound ? '' : 'on'}}" data-v="0" bindtap="setByRound">统一</view>
           <view class="seg-item {{byRound ? 'on' : ''}}" data-v="1" bindtap="setByRound">按轮次</view>
@@ -237,18 +237,20 @@
       <view class="info {{canDraw ? 'ok' : ''}}">{{info}}</view>
     </view>
 
-    <!-- 按水平分档（随机搭档、遭遇赛）：每人点一个档位，再按档随机配对 / 组队 -->
+    <!-- 按水平分档（随机搭档 2.5～4.0、遭遇赛 ABC 三档选手池）：每人点一个档位，再按档随机配对 / 组队 -->
     <view wx:if="{{tierOn && tierList.length}}" class="card">
       <view class="card-title row">
-        <text>按水平分档</text>
+        <text>{{isTeamPool ? 'ABC 选手池分档' : '按水平分档'}}</text>
         <view class="btn-line mini" hover-class="tap-on" bindtap="tierPairTap">{{type === 'team' ? '按档随机组队' : '按档随机配对'}}</view>
       </view>
       <view class="muted small top">{{tierSum}}</view>
+      <view wx:if="{{isTeamPool && poolPlan}}" class="pool-msg ok">{{poolPlan}}</view>
+      <view wx:elif="{{isTeamPool && poolErr}}" class="pool-msg bad">{{poolErr}}</view>
       <view wx:for="{{tierList}}" wx:key="name" class="tier-row">
         <text class="tier-n">{{item.name}}</text>
         <text wx:if="{{item.level}}" class="seed-lv">{{item.level}}</text>
         <view class="tier-pills">
-          <text wx:for="{{tierOpts}}" wx:key="v" wx:for-item="o" class="tier-p num {{item.tier === o.v ? 'on' : ''}}" data-name="{{item.name}}" data-t="{{o.v}}" bindtap="setTier">{{o.t}}</text>
+          <text wx:for="{{tierOpts}}" wx:key="v" wx:for-item="o" class="tier-p {{isTeamPool ? 'abc' : 'num'}} {{item.tier === o.v ? 'on' : ''}}" data-name="{{item.name}}" data-t="{{o.v}}" bindtap="setTier">{{o.t}}</text>
         </view>
       </view>
     </view>
@@ -260,11 +262,30 @@
         <view wx:if="{{!tierOn}}" class="btn-line mini" hover-class="tap-on" bindtap="shufflePairs">随机配对</view>
       </view>
       <view wx:if="{{!tierOn}}" class="muted small top">按点选顺序每 2 人一队</view>
-      <view wx:for="{{teamList}}" wx:key="no" class="team-line">
-        <text class="tl-no">{{item.no}} 队</text>
-        <text class="tl-name">{{item.name}}</text>
-        <text wx:if="{{item.level}}" class="seed-lv">{{item.level}}</text>
-      </view>
+      <view wx:elif="{{isTeamPool}}" class="muted small top">{{swapPick ? '已选中 ' + swapPick + '，再点另一位队员互换' : '点两位队员可手动微调分队'}}</view>
+      <block wx:if="{{isTeamPool}}">
+        <view wx:for="{{teamList}}" wx:key="no" class="tm-card">
+          <view class="tm-hd">
+            <text class="tl-no">{{item.no}} 队</text>
+            <text wx:if="{{item.combo}}" class="tm-cb {{item.valid ? (item.hasA ? 'a' : '') : 'bad'}}">{{item.combo}}{{item.valid ? '' : ' · 不合配比'}}</text>
+            <text wx:if="{{item.level}}" class="seed-lv tm-lv">{{item.level}}</text>
+          </view>
+          <view wx:if="{{item.members}}" class="tm-mems">
+            <view wx:for="{{item.members}}" wx:key="name" wx:for-item="m" class="tm-m {{swapPick === m.name ? 'pick' : ''}}" hover-class="tap-on" data-name="{{m.name}}" bindtap="tapTeamMember">
+              <text class="tm-mt tm-t-{{m.tier}}">{{m.tier}}</text>
+              <text class="tm-mn">{{m.name}}</text>
+            </view>
+          </view>
+          <view wx:else class="tl-name">{{item.name}}</view>
+        </view>
+      </block>
+      <block wx:else>
+        <view wx:for="{{teamList}}" wx:key="no" class="team-line">
+          <text class="tl-no">{{item.no}} 队</text>
+          <text class="tl-name">{{item.name}}</text>
+          <text wx:if="{{item.level}}" class="seed-lv">{{item.level}}</text>
+        </view>
+      </block>
     </view>
 
     <!-- 种子 -->
@@ -344,3 +365,5 @@
 </view>
 
 </block>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

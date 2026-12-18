@@ -104,8 +104,8 @@ function svgOf(c) {
     `<clipPath id="w"><path d="${GRIP}"/></clipPath>` +
     '</defs>' +
     (c.u ? '<g transform="translate(50 50) scale(0.98) translate(-50 -52)">' : '<g transform="translate(53 50.5) rotate(-20) scale(0.95) translate(-50 -52)">') + // 默认斜放，展台传 u: 1 竖直居中
-    // 落在底上的淡影
-    `<g transform="translate(1.4 1.8)" fill="${c.u ? '#2E2E4A' : '#28285A'}" fill-opacity="${c.u ? '0.18' : '0.09'}"><path d="${g.outer}${g.hole}" fill-rule="evenodd"/><path d="${GRIP}"/></g>` +
+    // 落在底上的淡影：只给斜放的；竖放的立在展台上，背后的偏移影子像重影，靠展台底下的椭圆影子落地（2026-12-18）
+    (c.u ? '' : `<g transform="translate(1.4 1.8)" fill="#28285A" fill-opacity="0.09"><path d="${g.outer}${g.hole}" fill-rule="evenodd"/><path d="${GRIP}"/></g>`) +
     // 手柄（浅色手胶的斜纹用暗线）、拍杆、拍喉、拍框
     `<path d="${GRIP}" fill="${c.g}" ${paleGrip ? EDGE_PALE : edge}/>` +
     `<path d="${wraps()}" clip-path="url(#w)" fill="none" stroke="${paleGrip ? '#000' : '#fff'}" stroke-opacity="${paleGrip ? 0.08 : 0.15}" stroke-width="0.9"/>` +

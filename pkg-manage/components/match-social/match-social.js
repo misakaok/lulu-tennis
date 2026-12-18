@@ -36,6 +36,13 @@ function confirmText(board, locks) {
   return `${names(w)} 胜 ${names(l)}\n${sets.map(one).join('　')}\n${note}`;
 }
 
+// 「管理员更正」「撤销赛果」谁都看得到（2026-12-18 用户要求），没权限的点了不跳转、不弹确认，只轻提示；
+//   撤销的资格：活动发起人、管理员；录入人只能撤销对方还没确认的正常比分（云函数会再校验）
+function canRevoke(st, revocable) {
+  return !!st && !!(st.isOwner || st.canAdminRevoke || (revocable && !st.confirmed && (!st.drawId || !st.outcome || st.outcome === 'normal')));
+}
+const noRight = (title) => { wx.showToast({ title, icon: 'none' }); };
+
 Component({
   options: { addGlobalClass: true },
   properties: {
@@ -46,7 +53,7 @@ Component({
   },
   // 多字段监听器在同批属性更新后执行，不依赖 Promise 微任务的调度时机。
   observers: { 'matchId, preset'() { this.load(true); } },
-  data: { st: null, loading: false, busy: false, err: '', show: true },
+  data: { st: null, loading: false, busy: false, err: '' },
   // 从改分页 / 活动录分页回来刷新
   pageLifetimes: { show() { if (this.loaded) this.load(); } },
   methods: {
@@ -63,12 +70,8 @@ Component({
         const st = pre ? Object.assign({}, pre) : await cloud.call('matchState', { matchId: id });
         if (seq !== this.loadSeq || this.data.matchId !== id) return;
         const sides = st.sides || {};
-        // 只给和这场有关的人看（2026-12-02 用户要求）：参加者、录入人、活动发起人、管理员、改分申请的相关人；
-        // 旁观的成员不显示这张卡（谁认可了、锁没锁跟他们无关），比赛详情改成「双方数据」里一行状态。没结束 / 出错的照常显示原因
-        const rq = st.request || {};
-        const show = !st.finished || !!(st.mySide || st.isOwner || st.canAdminFix || st.canAdminRevoke || st.canConfirm || st.canRequestChange
-          || this.data.revocable || rq.mine || rq.canRespond || rq.canRule || rq.canCancel);
-        this.setData({ show,
+        // 谁都能看这张卡（2026-12-18 用户要求，原来只给相关的人看）：旁观的人只看锁定状态，按钮按云端给的权限出，改分原因云端已按人过滤
+        this.setData({
           st: Object.assign(st, {
             sideA: sideText(sides.a), // 没确认的一方写「未锁定」：比分录了就生效，确认只用来锁定，写「待确认」像是还没生效（2026-12-08）
             sideB: sideText(sides.b),
@@ -77,22 +80,31 @@ Component({
         });
       } catch (e) { if (seq === this.loadSeq && this.data.matchId === id) this.setData({ err: e.message, loading: false }); }
     },
-    async confirm() {
-      if (this.data.busy) return;
-      // 确认后就锁定了：先弹窗再看一眼比分，点「确认无误」才提交（2026-12-09 用户要求）
-      const go = await new Promise((done) => wx.showModal({
-        title: '确认这场比分？', content: confirmText(this.data.board, locksNow(this.data.st)),
-        cancelText: '再看看', confirmText: '确认无误', confirmColor: '#6E6EA3',
-        success: (x) => done(!!x.confirm), fail: () => done(false),
-      }));
-      if (!go || this.data.busy) return;
-      this.setData({ busy: true });
-      try {
-        await cloud.call('confirmResult', { matchId: this.data.matchId });
-        wx.showToast({ title: '已确认', icon: 'success' });
-        await this.load();
-      } catch (e) { wx.showModal({ title: '无法确认', content: e.message, showCancel: false }); }
-      this.setData({ busy: false });
+    // 防连点：弹窗确认、选原因、云端提交、刷新全程加锁，结束后释放
+    once(name, fn) {
+      if (this[name]) return undefined;
+      this[name] = true;
+      const done = () => { this[name] = false; };
+      return Promise.resolve().then(fn).then((v) => { done(); return v; }, (e) => { done(); throw e; });
+    },
+    confirm() {
+      if (this.data.busy) return undefined;
+      return this.once('actLock', async () => {
+        // 确认后就锁定了：先弹窗再看一眼比分，点「确认无误」才提交（2026-12-09 用户要求）
+        const go = await new Promise((done) => wx.showModal({
+          title: '确认这场比分？', content: confirmText(this.data.board, locksNow(this.data.st)),
+          cancelText: '再看看', confirmText: '确认无误', confirmColor: '#6E6EA3',
+          success: (x) => done(!!x.confirm), fail: () => done(false),
+        }));
+        if (!go || this.data.busy) return;
+        this.setData({ busy: true });
+        try {
+          await cloud.call('confirmResult', { matchId: this.data.matchId });
+          wx.showToast({ title: '已确认', icon: 'success' });
+          await this.load();
+        } catch (e) { wx.showModal({ title: '无法确认', content: e.message, showCancel: false }); }
+        finally { this.setData({ busy: false }); }
+      });
     },
     /* ---------- 比分纠错 ---------- */
     // 活动比赛在场次里改（自动沿用本场规则）
@@ -100,7 +112,10 @@ Component({
       const st = this.data.st;
       if (st.drawId) wx.navigateTo({ url: `/pkg-manage/score/score?drawId=${st.drawId}&key=${st.drawKey}` });
     },
-    adminFix() { wx.navigateTo({ url: `/pkg-manage/correct/correct?matchId=${this.data.matchId}&mode=admin` }); },
+    adminFix() {
+      if (!(this.data.st && this.data.st.canAdminFix)) return noRight('只有管理员可以更正比分');
+      wx.navigateTo({ url: `/pkg-manage/correct/correct?matchId=${this.data.matchId}&mode=admin` });
+    },
     requestChange() { wx.navigateTo({ url: `/pkg-manage/correct/correct?matchId=${this.data.matchId}&mode=request` }); },
     async act(action, data, okText) {
       if (this.data.busy) return null; // 防重复点击（云函数里还有原子领取，重复处理只会生效一次）
@@ -112,73 +127,93 @@ Component({
       } catch (e) { wx.showModal({ title: '操作失败', content: e.message, showCancel: false }); return null; }
       finally { this.setData({ busy: false }); }
     },
-    async respond(e) {
+    respond(e) {
+      if (this.data.busy || !this.data.st || !this.data.st.request) return undefined;
       const accept = e.currentTarget.dataset.v === '1';
-      const note = accept ? '' : await pick.reason('decline', '拒绝修改的原因');
-      if (note === null) return;
-      const r = await this.act('respondScoreChange', { requestId: this.data.st.request.id, accept, note }, accept ? '已同意，新比分生效' : '已拒绝，保留原比分');
-      if (r) this.load();
+      return this.once('actLock', async () => {
+        const note = accept ? '' : await pick.reason('decline', '拒绝修改的原因');
+        if (note === null) return;
+        const r = await this.act('respondScoreChange', { requestId: this.data.st.request.id, accept, note }, accept ? '已同意，新比分生效' : '已拒绝，保留原比分');
+        if (r) await this.load();
+      });
     },
-    async rule(e) {
+    rule(e) {
+      if (this.data.busy || !this.data.st || !this.data.st.request) return undefined;
       const accept = e.currentTarget.dataset.v === '1';
-      const reason = await pick.reason('rule', accept ? '裁定：采用新比分' : '裁定：保留原比分');
-      if (!reason) return;
-      const data = { requestId: this.data.st.request.id, accept, reason };
-      let r = await this.act('ruleScoreChange', data, accept ? '已裁定，新比分生效' : '已裁定，保留原比分');
-      if (r && r.needConfirm) {
-        // 会改变后续已录分的比赛：明确列出影响，确认后才执行（受影响的比分作废并留档）
-        const list = r.impact.map((x) => `${x.stage}：${x.a} vs ${x.b} ${x.score}`).join('\n');
-        const ok = await new Promise((res) => wx.showModal({ title: '会影响后续比赛', content: `采用新比分后，下面已录分的比赛对阵会变化，比分将作废：\n${list}`, confirmText: '确认裁定', confirmColor: '#e5484d', success: (x) => res(x.confirm) }));
-        if (!ok) return;
-        r = await this.act('ruleScoreChange', Object.assign(data, { confirmImpact: true }), '已裁定，后续比赛已重新安排');
-      }
-      if (r) this.load();
+      return this.once('actLock', async () => {
+        const reason = await pick.reason('rule', accept ? '裁定：采用新比分' : '裁定：保留原比分');
+        if (!reason) return;
+        const data = { requestId: this.data.st.request.id, accept, reason };
+        let r = await this.act('ruleScoreChange', data, accept ? '已裁定，新比分生效' : '已裁定，保留原比分');
+        if (r && r.needConfirm) {
+          // 会改变后续已录分的比赛：明确列出影响，确认后才执行（受影响的比分作废并留档）
+          const list = r.impact.map((x) => `${x.stage}：${x.a} vs ${x.b} ${x.score}`).join('\n');
+          const ok = await new Promise((res) => wx.showModal({
+            title: '会影响后续比赛', content: `采用新比分后，下面已录分的比赛对阵会变化，比分将作废：\n${list}`,
+            confirmText: '确认裁定', confirmColor: '#e5484d', success: (x) => res(!!x.confirm), fail: () => res(false),
+          }));
+          if (!ok) return;
+          r = await this.act('ruleScoreChange', Object.assign(data, { confirmImpact: true }), '已裁定，后续比赛已重新安排');
+        }
+        if (r) await this.load();
+      });
     },
-    async cancelRequest() {
-      const r = await this.act('cancelScoreChange', { requestId: this.data.st.request.id }, '已撤回');
-      if (r) this.load();
+    cancelRequest() {
+      if (this.data.busy || !this.data.st || !this.data.st.request) return undefined;
+      return this.once('actLock', async () => {
+        const r = await this.act('cancelScoreChange', { requestId: this.data.st.request.id }, '已撤回');
+        if (r) await this.load();
+      });
     },
 
     revoke() {
-      wx.showModal({
-        title: '撤销这场比赛的赛果？',
-        content: '比分会被删除，战绩、排名、水平分和后面的对阵随之更新，已有的确认不再生效。',
-        confirmText: '撤销', confirmColor: '#e5484d',
-        success: async (r) => {
-          if (!r.confirm) return;
-          try {
-            let res = await cloud.call('revokeMatch', { matchId: this.data.matchId });
-            if (res.needConfirm) {
-              // 管理员撤销会推翻后续已录分的比赛：列出影响，确认后才执行（不用填原因，照样留档）
-              const lines = (res.impact || []).map((x) => `${x.stage}：${x.a} vs ${x.b} ${x.score}`).join('\n');
+      if (this.data.busy) return undefined;
+      if (!canRevoke(this.data.st, this.data.revocable)) return noRight('只有管理员或活动发起人可以撤销');
+      return this.once('actLock', async () => {
+        const confirmed = await new Promise((done) => wx.showModal({
+          title: '撤销这场比赛的赛果？',
+          content: '比分会被删除，战绩、排名、水平分和后面的对阵随之更新，已有的确认不再生效。',
+          confirmText: '撤销', confirmColor: '#e5484d',
+          success: (r) => done(!!r.confirm), fail: () => done(false),
+        }));
+        if (!confirmed) return;
+        this.setData({ busy: true });
+        try {
+          let res = await cloud.call('revokeMatch', { matchId: this.data.matchId });
+          if (res.needConfirm) {
+            // 管理员撤销会推翻后续已录分的比赛：列出影响，确认后才执行（不用填原因，照样留档）
+            const lines = (res.impact || []).map((x) => `${x.stage}：${x.a} vs ${x.b} ${x.score}`).join('\n');
+            const go = await new Promise((done) => wx.showModal({
+              title: '会影响后续比赛', content: `撤销后，下面已录分的比赛比分将作废：\n${lines}`,
+              confirmText: '确认撤销', confirmColor: '#e5484d', success: (x) => done(!!x.confirm), fail: () => done(false),
+            }));
+            if (!go) return;
+            res = await cloud.call('revokeMatch', { matchId: this.data.matchId, confirmImpact: true });
+            if (res.needConfirm || res.needReason) { wx.showToast({ title: '比分刚刚有变动，请重试', icon: 'none' }); await this.load(); return; }
+          }
+          if (res.needReason) {
+            // 发起人撤销已确认 / 弃权退赛 / 影响后续场次的比分：必须选原因；有影响时先列出并确认
+            const impact = res.impact || [];
+            if (impact.length) {
+              const lines = impact.map((x) => `${x.stage}：${x.a} vs ${x.b} ${x.score}`).join('\n');
               const go = await new Promise((done) => wx.showModal({
                 title: '会影响后续比赛', content: `撤销后，下面已录分的比赛比分将作废：\n${lines}`,
-                confirmText: '确认撤销', confirmColor: '#e5484d', success: (x) => done(x.confirm), fail: () => done(false),
+                confirmText: '继续', confirmColor: '#e5484d', success: (x) => done(!!x.confirm), fail: () => done(false),
               }));
               if (!go) return;
-              res = await cloud.call('revokeMatch', { matchId: this.data.matchId, confirmImpact: true });
-              if (res.needConfirm || res.needReason) { wx.showToast({ title: '比分刚刚有变动，请重试', icon: 'none' }); this.load(); return; }
             }
-            if (res.needReason) {
-              // 发起人撤销已确认 / 弃权退赛 / 影响后续场次的比分：必须选原因；有影响时先列出并确认
-              const impact = res.impact || [];
-              if (impact.length) {
-                const lines = impact.map((x) => `${x.stage}：${x.a} vs ${x.b} ${x.score}`).join('\n');
-                const go = await new Promise((done) => wx.showModal({
-                  title: '会影响后续比赛', content: `撤销后，下面已录分的比赛比分将作废：\n${lines}`,
-                  confirmText: '继续', confirmColor: '#e5484d', success: (x) => done(x.confirm), fail: () => done(false),
-                }));
-                if (!go) return;
-              }
-              const reason = await pick.reason('fix', '撤销原因（会留档）');
-              if (!reason) return;
-              res = await cloud.call('revokeMatch', { matchId: this.data.matchId, reason, confirmImpact: true });
-              if (res.needReason) { wx.showToast({ title: '比分刚刚有变动，请重试', icon: 'none' }); this.load(); return; }
-            }
-            wx.showToast({ title: '已撤销', icon: 'success' });
-            this.triggerEvent('revoked');
-          } catch (err) { wx.showModal({ title: '撤销失败', content: err.message, showCancel: false }); }
-        },
+            const reason = await pick.reason('fix', '撤销原因（会留档）');
+            if (!reason) return;
+            res = await cloud.call('revokeMatch', { matchId: this.data.matchId, reason, confirmImpact: true });
+            if (res.needReason) { wx.showToast({ title: '比分刚刚有变动，请重试', icon: 'none' }); await this.load(); return; }
+          }
+          wx.showToast({ title: '已撤销', icon: 'success' });
+          this.triggerEvent('revoked');
+        } catch (err) {
+          wx.showModal({ title: '撤销失败', content: err.message, showCancel: false });
+        } finally {
+          this.setData({ busy: false });
+        }
       });
     },
   },

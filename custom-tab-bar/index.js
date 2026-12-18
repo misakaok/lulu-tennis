@@ -1,5 +1,5 @@
 // 自绘标签栏（2026-12-13，方案 B）：和原生一样的 5 个 tab；有提醒的 tab 名字前一个琥珀小点、名字加深（原生红点改不了颜色大小）。
-//   提醒和访客隐藏都读 utils/tabbar.js 的共享状态；每个 tab 页有自己的一份，按所在页面定选中项。不做动画、不加按下效果
+//   提醒和朋友圈单页模式的隐藏都读 utils/tabbar.js 的共享状态；每个 tab 页有自己的一份，按所在页面定选中项。不做动画、不加按下效果
 const TB = require('../utils/tabbar');
 const TL = require('../utils/timeline');
 const LIST = [

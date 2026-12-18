@@ -34,7 +34,7 @@ const single = (extra) => Object.assign({
 test('单打：显示活动名、轮次、日期、单场时间和场号、对手；单场安排优先', () => {
   const n = NX.nextMatch([single({ slots: { '0-0': { date: TODAY, time: '15:20', court: '3 号场' } } })], [], 'me', [], TODAY);
   assert.strictEqual(n.drawId, 's1'); assert.strictEqual(n.key, '0-0');
-  assert.strictEqual(n.title, '周六单打'); assert.strictEqual(n.stage, '4 强');
+  assert.strictEqual(n.title, '周六单打'); assert.strictEqual(n.stage, '半决赛');
   assert.strictEqual(n.time, '15:20'); assert.strictEqual(n.court, '3 号场'); assert.strictEqual(n.clock, '15:20');
   assert.ok(n.dateText && n.dateText !== '日期待定');
   assert.strictEqual(n.opponent, '阿杰'); assert.strictEqual(n.oppTbd, false); assert.strictEqual(n.double, false); assert.strictEqual(n.partner, '');
@@ -68,7 +68,7 @@ test('双打被搭档带报名、改过昵称：按用户 ID 认出我，显示�
   const n = NX.nextMatch([d], [], 'me', su, TODAY);
   assert.strictEqual(n.double, true); assert.strictEqual(n.partner, '小林'); assert.strictEqual(n.opponent, '阿杰 / 小周');
   assert.deepStrictEqual(plain(n.partnerP), [{ name: '小林', uid: 'lin' }]);
-  assert.strictEqual(n.stage, '最后一轮');
+  assert.strictEqual(n.stage, '决赛');
   // 别人的报名记录不会把我认成别人
   assert.strictEqual(NX.nextMatch([d], [], 'jie', su, TODAY).partner, '小周');
 });
@@ -76,7 +76,7 @@ test('双打被搭档带报名、改过昵称：按用户 ID 认出我，显示�
 test('对手待定：我已确定在一方、对手还没出来；「A 组第 1」占位不算成我的场次', () => {
   // 第一场我对阿杰已录分我胜，另一场还没打：下一场对手待定
   const n = NX.nextMatch([single()], [rec('s1', '0-0', '小明', '阿杰', 'a')], 'me', [], TODAY);
-  assert.strictEqual(n.key, '1-0'); assert.strictEqual(n.stage, '最后一轮');
+  assert.strictEqual(n.key, '1-0'); assert.strictEqual(n.stage, '决赛');
   assert.strictEqual(n.opponent, '待定'); assert.strictEqual(n.oppTbd, true); assert.deepStrictEqual(plain(n.oppP), []);
   // 循环＋淘汰：我小组里的场次都打完了，但小组还没结束，下一轮只有「A 组第 1」这类占位 → 没有下一场
   const g = {
@@ -278,7 +278,7 @@ test('手机日历参数 cal：时间按北京时间换算（单场时间 / 同�
     assert.ok(Number.isInteger(n.cal.startTime) && Number.isInteger(n.cal.endTime));
     assert.strictEqual(n.cal.alarm, true);
     assert.strictEqual(n.cal.alarmOffset, 3600);
-    assert.strictEqual(n.cal.description, '4 强');
+    assert.strictEqual(n.cal.description, '半决赛');
 
     // 2. 只有活动开始时间（且就在活动那天）：借用活动开始时间持续 1 小时，备注写明时间待定
     n = NX.nextMatch([single({ date: D0, startTime: '14:00' })], [], 'me', [], D0);
@@ -287,7 +287,7 @@ test('手机日历参数 cal：时间按北京时间换算（单场时间 / 同�
     assert.strictEqual(n.cal.endTime, n.cal.startTime + 3600);
     assert.strictEqual(n.cal.alarm, true);
     assert.strictEqual(n.cal.alarmOffset, 3600);
-    assert.strictEqual(n.cal.description, '4 强 · 本场时间待定，活动 14:00 开始');
+    assert.strictEqual(n.cal.description, '半决赛 · 本场时间待定，活动 14:00 开始');
 
     // 3. 单场改到别的日子、本场没时间：不借用活动开始时间，写成全天日程（用微信默认提醒）
     n = NX.nextMatch([single({ date: D0, startTime: '14:00', slots: { '0-0': { date: '2026-12-09', time: '', court: '' } } })], [], 'me', [], D0);
@@ -296,7 +296,7 @@ test('手机日历参数 cal：时间按北京时间换算（单场时间 / 同�
     assert.strictEqual(n.cal.endTime, n.cal.startTime);
     assert.strictEqual(n.cal.alarm, undefined);
     assert.strictEqual(n.cal.alarmOffset, undefined);
-    assert.strictEqual(n.cal.description, '4 强 · 本场时间待定');
+    assert.strictEqual(n.cal.description, '半决赛 · 本场时间待定');
     assert.ok(!/14:00/.test(n.cal.description));
 
     // 4. 只有日期（没有活动开始时间也没有单场时间）：全天日程
@@ -306,7 +306,7 @@ test('手机日历参数 cal：时间按北京时间换算（单场时间 / 同�
     assert.strictEqual(n.cal.endTime, n.cal.startTime);
     assert.strictEqual(n.cal.alarm, undefined);
     assert.strictEqual(n.cal.alarmOffset, undefined);
-    assert.strictEqual(n.cal.description, '4 强 · 本场时间待定');
+    assert.strictEqual(n.cal.description, '半决赛 · 本场时间待定');
 
     // 5. 日期待定：写不进日历，cal 为 null
     n = NX.nextMatch([single({ date: '', startTime: '14:00' })], [], 'me', [], D0);
@@ -723,7 +723,7 @@ test('活动首页「我报名的活动」：渲染、点卡片进详情、addCa
 
 module.exports = T;
 
-test('活动首页：新用户第一次打开被拦下（不是成员）不提示「网络异常」，已送去准入页；真的读不到照常提示（2026-12-05）', async () => {
+test('活动首页：真的读不到提示「网络异常」；12-17 起云函数不拦人，不再有「不是成员」这一种', async () => {
   const run = async (err) => {
     const toasts = [];
     const p = load('pages/draw/draw.js', { showToast: (o) => toasts.push(o.title), hideShareMenu() {}, setTabBarBadge() {}, removeTabBarBadge() {}, hideTabBarRedDot() {}, showTabBarRedDot() {} }, {
@@ -731,19 +731,15 @@ test('活动首页：新用户第一次打开被拦下（不是成员）不提�
         cachedOpenid: () => '', cachedMySignups: () => [], cachedDraws: () => [], cachedMatches: () => [], withoutRemoved: (d) => d, recentRemoved: () => null,
         drawsShared: async () => { throw err; }, matchesShared: async () => [], myOpenid: async () => '', fetchMySignups: async () => [],
       },
-      '../../utils/member': { isGuest: () => false, knownActive: () => false, isAdminLocal: () => false, statusCached: async () => ({ status: 'none' }) },
+      '../../utils/member': { knownActive: () => false, isAdminLocal: () => false, statusCached: async () => ({ status: 'active' }) },
     });
     p.onLoad();
     await p.load();
     return toasts;
   };
-  const kicked = Object.assign(new Error('请先验证后使用'), { notMember: true });
-  assert.deepStrictEqual(await run(kicked), [], '不是成员：不弹网络异常');
   assert.deepStrictEqual(await run(new Error('网络异常，请稍后再试')), ['网络异常，显示的是缓存数据'], '真的读不到：照常提示');
-  // 其他「网络异常」轻提示也都跳过 notMember
-  ['pages/draw/draw.js', 'pages/index/index.js', 'pages/rank/rank.js', 'pages/racket/racket.js', 'pkg-tools/racket-view/racket-view.js',
-    'pkg-manage/court-map/court-map.js', 'pkg-manage/growth/growth.js', 'components/cup-board/cup-board.js'].forEach((f) => {
-    const src = fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8');
-    src.split('\n').filter((l) => /showToast\(\{ title: [^}]*网络异常/.test(l)).forEach((l) => assert.ok(/e && e\.notMember/.test(l), f + '：' + l.trim()));
+  ['utils/cloud.js', 'pages/draw/draw.js', 'pages/index/index.js', 'pages/rank/rank.js', 'pages/racket/racket.js', 'pkg-tools/racket-view/racket-view.js',
+    'pkg-manage/court-map/court-map.js', 'pkg-manage/growth/growth.js', 'pkg-manage/match/match.js', 'components/cup-board/cup-board.js'].forEach((f) => {
+    assert.ok(!/notMember|NOT_MEMBER/.test(fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8')), f);
   });
 });

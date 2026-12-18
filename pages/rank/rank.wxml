@@ -6,7 +6,6 @@
     <view class="seg-item {{viewSeg === 'egg' ? 'on' : ''}}" data-v="egg" bindtap="setView">LULU 农场</view>
     <view class="seg-item {{viewSeg === 'cup' ? 'on' : ''}}" data-v="cup" bindtap="setView">LULU 积分</view>
   </view>
-  <photo-bar />
   <cup-board wx:if="{{view === 'cup'}}" tick="{{cupTick}}" bind:shown="openShown" bind:loaded="onCupLoaded" />
   <block wx:else>
   <!-- 第二行：左边「全部 / 单打 / 双打」（没有灰槽的轻选项，比上面切换整个榜单的分段轻一级），右边「筛选」；
@@ -26,7 +25,7 @@
   <block wx:if="{{view === 'egg'}}">
     <!-- 我的蛋账：只给本人看。一句话 + 表情蛋，下面「吃下 ←→ 送出」的轴，白蛋停在蛋差的位置 -->
     <view wx:if="{{eggMe}}" class="egg-me">
-      <view class="em-top"><text class="em-k">我的蛋账</text></view>
+      <view class="em-top"><text class="em-k">我的蛋账</text><text class="em-rule">净额结算 · 送吃抵消</text></view>
       <view class="em-main">
         <view class="em-txt">
           <view class="em-head">{{eggMe.head}}</view>
@@ -47,7 +46,7 @@
     </view>
     <view wx:if="{{eggNone && !loading}}" class="empty">
       <image class="empty-art" src="/images/badges/champ.png" mode="aspectFit" />
-      <view>{{season === 'all' ? '' : '这个赛季'}}还没有人吃过蛋</view>
+      <view>{{eggNoneText}}</view>
     </view>
     <block wx:else>
       <view wx:for="{{eggBoards}}" wx:key="t" wx:for-item="bd" class="card egg-card {{bd.k}}">
@@ -55,9 +54,10 @@
           <text class="egg-t">{{bd.t}}</text>
           <text wx:if="{{bd.n}}" class="egg-cnt">{{bd.n}} 人</text>
         </view>
+        <view wx:if="{{bd.rule}}" class="egg-rule">{{bd.rule}}</view>
         <view wx:if="{{!bd.groups.length}}" class="egg-none">{{bd.none}}</view>
         <block wx:else>
-          <!-- 称号图鉴：三张脸 + 门槛；这张榜上还没人拿到的淡着 -->
+          <!-- 称号图鉴：每个称号一张脸 + 门槛（蛋三档、驴两档）；这张榜上还没人拿到的淡着 -->
           <view class="eg-legend">
             <view wx:for="{{bd.legend}}" wx:key="t" class="lg {{item.got ? 'got' : ''}}">
               <view class="lg-face" style="background-image:url({{eggFaces[item.face]}})"></view>
@@ -70,7 +70,7 @@
             <view class="eg-top">
               <view class="eg-face" style="background-image:url({{eggFaces[g.face]}})"></view>
               <view class="eg-info">
-                <view class="eg-row"><text class="eg-tt">{{g.tt}}</text><text class="num eg-n">{{g.n}}</text><text class="eg-u">个蛋</text></view>
+                <view class="eg-row"><text class="eg-tt">{{g.tt}}</text><text class="eg-pre">{{bd.pre}}</text><text class="num eg-n">{{g.n}}</text><text class="eg-u">{{bd.unit}}</text></view>
                 <view class="eg-hint">{{g.hint}}</view>
               </view>
             </view>
@@ -263,3 +263,5 @@
 </view>
 <!-- 自绘标签栏浮在页面最底下：留出同样高的空白，最后一行不被挡住（app.wxss .tb-gap） -->
 <view class="tb-gap"></view>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

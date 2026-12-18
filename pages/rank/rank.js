@@ -9,10 +9,13 @@ const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块
 const EF = require('../../utils/egg-face');
 // 档位称号（固定文案，2026-12-07 用户选的趣味内容）：盘数到了 n 就叫这个，从多到少找第一个够的。
 //   每个称号一张表情蛋（utils/egg-face.js 的 take1 / take2 / take4 …，键是 k + 门槛）
+//   驴棚（2026-12-17 用户要求）：打到抢七叫「磨叽」，5 头以上「驴主」；驴脸是 donkey1 / donkey5
 const EGG_TITLES = {
   take: [[4, '蛋王'], [2, '常客'], [1, '尝鲜']],
   give: [[4, '蛋农大户'], [2, '养鸡场'], [1, '开张']],
+  donkey: [[5, '驴主'], [1, '磨叽']],
 };
+const EGG_UNIT = { take: '个', give: '个', donkey: '头' };
 const eggTier = (k, n) => (EGG_TITLES[k] || []).find((x) => n >= x[0]) || [0, ''];
 const eggTitle = (k, n) => eggTier(k, n)[1];
 // 离下一个称号还差几个（两张榜上每一档都写，大家都看得到）：「再吃 1 个封『蛋王』」「再送 2 个升『蛋农大户』」
@@ -20,30 +23,34 @@ const eggNext = (k, n) => EGG_TITLES[k].slice().reverse().find((x) => x[0] > n);
 const eggHint = (k, n) => {
   const up = eggNext(k, n);
   if (!up) return '已经是最高称号';
+  if (k === 'donkey') return `再磨 ${up[0] - n} 头就是「${up[1]}」`;
   return `再${k === 'take' ? '吃' : '送'} ${up[0] - n} 个${up[1] === '蛋王' ? '封' : '升'}「${up[1]}」`;
 };
 // 称号图鉴（每张榜头上一排）：三张脸 + 门槛（1 个 / 2～3 个 / 4 个以上）
 const eggLegend = (k) => EGG_TITLES[k].slice().reverse().map(([min, t], i, a) => {
   const nx = a[i + 1];
-  const range = !nx ? `${min} 个以上` : nx[0] - min === 1 ? `${min} 个` : `${min}～${nx[0] - 1} 个`;
+  const u = EGG_UNIT[k];
+  const range = !nx ? `${min} ${u}以上` : nx[0] - min === 1 ? `${min} ${u}` : `${min}～${nx[0] - 1} ${u}`;
   return { t, face: k + min, range };
 });
-const EGG_LEGEND = { take: eggLegend('take'), give: eggLegend('give') };
+const EGG_LEGEND = { take: eggLegend('take'), give: eggLegend('give'), donkey: eggLegend('donkey') };
 const EGG_AXIS = 5; // 我的蛋账：「净吃 ↔ 净送」轴两头各 5 个，再多停在头上
-// 我的蛋账（只给本人看）：一句话标题 + 自己离下一个称号还差几个（哪边多说哪边）+ 表情
+// 我的蛋账（只给本人看）：净额结算（送出 - 吃下）；一句话标题、称号进度和表情按净额算，底部轴照旧保留原始吃下 / 送出数
 function eggMeOf(give, take) {
   const diff = give - take;
   const d = Math.max(-EGG_AXIS, Math.min(EGG_AXIS, diff));
   const pos = 50 + (d / EGG_AXIS) * 50;
   let head, line, face;
   if (!give && !take) { head = '还没碰过蛋'; line = '干干净净，继续保持'; face = 'none'; }
-  else if (!diff) { head = '蛋差打平'; line = '送一个，吃一个，收支平衡'; face = 'even'; }
+  else if (!diff) { head = '蛋差打平'; line = '吃送抵消，收支平衡'; face = 'even'; }
   else if (diff < 0) {
-    const up = eggNext('take', take);
-    head = `净吃 ${-diff} 个蛋`; line = up ? `离「${up[1]}」还差 ${up[0] - take} 个，稳住` : `已经是「${eggTitle('take', take)}」了`; face = 'minus';
+    const net = -diff;
+    const up = eggNext('take', net);
+    head = `净吃 ${net} 个蛋`; line = up ? `离「${up[1]}」还差 ${up[0] - net} 个，稳住` : `已经是「${eggTitle('take', net)}」了`; face = 'minus';
   } else {
-    const up = eggNext('give', give);
-    head = `净送 ${diff} 个蛋`; line = up ? `再送 ${up[0] - give} 个，升级「${up[1]}」` : `已经是「${eggTitle('give', give)}」了`; face = 'plus';
+    const net = diff;
+    const up = eggNext('give', net);
+    head = `净送 ${net} 个蛋`; line = up ? `再送 ${up[0] - net} 个，升级「${up[1]}」` : `已经是「${eggTitle('give', net)}」了`; face = 'plus';
   }
   return {
     give, take, diff: diff > 0 ? '+' + diff : String(diff), cls: diff > 0 ? 'up' : diff < 0 ? 'down' : '',
@@ -67,7 +74,7 @@ Page({
     top: [], lead: null, runners: [], stageScope: '生涯 · 全部', ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
     view: 'level', viewSeg: 'level', cupTick: 0, // 水平排行 / LULU 农场（吃蛋 · 送蛋）/ LULU 积分；cupTick 加一让积分组件重新读取
-    eggBoards: [], eggNone: false, eggFlt: '', eggMe: null, // 吃蛋榜、送蛋榜（中间那一栏，两张名单卡，不用领奖台）；eggMe 我的蛋账
+    eggBoards: [], eggNone: false, eggNoneText: '', eggFlt: '', eggMe: null, // 吃蛋榜、送蛋榜（中间那一栏，两张名单卡，按净额结算，不用领奖台）；eggMe 我的蛋账
     eggFaces: null, eggTicks: Array.from({ length: 2 * EGG_AXIS + 1 }, (x, i) => i * 50 / EGG_AXIS), // 表情蛋图（第一次进这一栏才传，约 15KB）；蛋账轴上的刻度（%）
     fltOpen: false, fltText: '按水平', // 生涯 / 赛季、排序、性别收在「筛选」弹层里，按钮上写当前的选择
   },
@@ -135,19 +142,22 @@ Page({
   },
 
   async load() {
+    const seq = this.loadSeq = (this.loadSeq || 0) + 1;
     try {
       // 只需要自己的用户 ID（本机有缓存），不用每次读一遍个人资料
       // 共享数据（不复制，只读）：数据没变时是同一个数组
       const [m, p, myId] = await Promise.all([db.matchesShared(), db.playersShared(), db.myOpenid().catch(() => this.myId)]);
+      if (seq !== this.loadSeq) return;
       // 数据和上次一样（切换 tab、缓存命中）就不重算、不重新渲染
       const wasKnown = this.matchesKnown;
       this.matchesKnown = true;
       if (this.setSource(m, p, myId) || wasKnown === false) this.render();
     } catch (e) {
+      if (seq !== this.loadSeq) return;
       console.error(e);
-      if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' }); // 不是成员被拦下：已送去准入页，不提示网络异常
+      wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' });
     }
-    if (this.data.loading) this.setData({ loading: false });
+    if (seq === this.loadSeq && this.data.loading) this.setData({ loading: false });
   },
 
   // 换数据源：水平分只在数据变化时算一次（切换筛选 / 排序、翻页都不重算）。
@@ -206,12 +216,13 @@ Page({
     return { shown, meHidden: !!this.myId && !!prof[this.myId] && !shown(this.myId) };
   },
 
-  // 吃蛋榜、送蛋榜（中间那一栏）：按赛季、单双打、性别筛选，按盘数排（S.tally，和亮点「送蛋」同一个判断）；
-  //   盘数一样的放在同一档（表情蛋 + 称号 + 大数字 + 还差几个升级，下面一排名字胶囊），不用领奖台和奖牌，也不写一串并列名次；
-  //   每张榜头上一排称号图鉴，这张榜上还没人拿到的称号淡着
+  // 吃蛋榜、送蛋榜（中间那一栏）：按赛季、单双打、性别筛选，按净额（送出 - 吃下，S.eggNet）抵消结算；
+  //   净送 > 0 进送蛋榜、净吃 > 0 进吃蛋榜，打平不上榜；净额一样的放在同一档（表情蛋 + 称号 + 大数字 + 还差几个升级，下面一排名字胶囊），
+  //   不用领奖台和奖牌，也不写一串并列名次；每张榜头上一排称号图鉴，这张榜上还没人拿到的称号淡着
   renderEgg() {
     const pool = SE.inSeason(this.all || [], this.data.season);
     const t = S.tally(pool, this.data.filter);
+    const net = S.eggNet(t);
     const gender = this.genderOf(), { shown, meHidden } = this.shownOf();
     const people = computeRank(pool, this.data.filter).map((p) => {
       const uid = String(p.key).indexOf('n:') === 0 ? '' : p.key;
@@ -232,20 +243,27 @@ Page({
       });
       return out;
     };
-    const take = rows(t.egg), give = rows(t.bagel);
+    const take = rows(net.take), give = rows(net.give), donkey = rows(S.donkeyNet(t));
+    const tb = t.tb || {};
+    const rawEgg = people.some((p) => (t.egg[p.key] || 0) > 0 || (t.bagel[p.key] || 0) > 0), rawTb = people.some((p) => (tb[p.key] || 0) > 0);
     const scope = this.data.season === SE.ALL ? '' : '这个赛季';
     // k：take 吃蛋（淡砖红系，色板里给「输」用）/ give 送蛋（黄绿系，赢下一盘算正向）：只给称号、大数字和每档的浅底上色，名字胶囊白底
-    const card = (k, t, list, none) => {
+    //   donkey 驴棚（淡紫系，磨叽不算输也不算赢）：头上多一行规则
+    const card = (k, title, list, none, rule) => {
       const groups = groupsOf(k, list);
       const legend = EGG_LEGEND[k].map((x) => Object.assign({ got: groups.some((g) => g.tt === x.t) }, x));
-      return { k, t, groups, legend, n: list.length, none: scope + none };
+      return { k, t: title, groups, legend, n: list.length, none: scope + none, rule: rule || '', pre: { take: '净吃', give: '净送', donkey: '净' }[k], unit: EGG_UNIT[k] };
     };
     // 我的蛋账：只给本人看自己的（不看公开展示授权和性别筛选），跟着赛季、单双打走；比赛数据读到前不画
     const me = this.myId;
     const eggMe = me && this.matchesKnown !== false ? eggMeOf((t.bagel[me]) || 0, (t.egg[me]) || 0) : null;
+    const eggNone = !take.length && !give.length && !donkey.length;
+    // 三张榜都空：有驴也被蛋抵掉了 / 只有蛋打平了 / 什么都还没有
+    const eggNoneText = scope + (rawTb ? '大家的蛋和驴都抵消打平了' : rawEgg ? '大家的蛋都抵消打平了' : '还没有人吃过蛋，也没人打过抢七');
     const sig = {
-      eggBoards: [card('take', '吃蛋榜', take, '还没有人吃过蛋'), card('give', '送蛋榜', give, '还没有人送过蛋')],
-      eggNone: !take.length && !give.length, eggFlt: this.fltTextOf(false, true), eggMe, meHidden, myKey: this.myId || '',
+      eggBoards: [card('take', '吃蛋榜', take, '暂时没有人净吃蛋'), card('give', '送蛋榜', give, '暂时没有人净送蛋'),
+        card('donkey', '驴棚', donkey, '暂时没有人养驴', '打到抢七一盘得一头驴 · 送一个蛋抵一头')],
+      eggNone, eggNoneText, eggFlt: this.fltTextOf(false, true), eggMe, meHidden, myKey: this.myId || '',
     };
     const json = JSON.stringify(sig);
     if (json === this.eggSig && this.data.eggFaces) return;

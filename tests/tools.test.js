@@ -418,7 +418,7 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   // 比赛卡标题行（2026-12-14）：去掉「单打 / 双打」胶囊与「单淘汰 · 」前缀；右边不放亮点标签，只放未读提醒
   p.setFilter({ currentTarget: { dataset: { v: 'all' } } });
   const rich = ID.normalizeMatches([
-    { _id: 'r1', date: '2026-11-26', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: '单淘汰 · 4 强', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['u1'], bIds: ['u2'], winner: 'b', sets: [{ a: 0, b: 4 }], createdAt: 4 },
+    { _id: 'r1', date: '2026-11-26', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: '淘汰赛 · 半决赛', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['u1'], bIds: ['u2'], winner: 'b', sets: [{ a: 0, b: 4 }], createdAt: 4 },
     { _id: 'r2', date: '2026-11-26', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: 'A 组', type: 'single', a: ['小雨'], b: ['林晨'], aIds: ['u1'], bIds: ['u3'], winner: 'a', sets: [{ a: 4, b: 1 }], createdAt: 3 },
     { _id: 'r3', date: '2026-11-25', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: 'A 组', type: 'single', a: ['小雨'], b: ['大维'], aIds: ['u1'], bIds: ['u4'], winner: 'a', sets: [{ a: 4, b: 1 }], createdAt: 2 },
     { _id: 'r4', date: '2026-11-24', drawId: 'd1', drawTitle: '第2站 3.0组周赛', stage: 'A 组', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['u1'], bIds: ['u2'], winner: 'a', sets: [{ a: 4, b: 1 }], createdAt: 1 },
@@ -428,10 +428,10 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   const topItem = p.data.groups[0].items.find((x) => x._id === 'r1');
   const grpItem = p.data.groups[0].items.find((x) => x._id === 'r2');
   assert.strictEqual(topItem.eventTitle, '第2站 3.0组周赛');
-  assert.strictEqual(topItem.eventStage, '4 强', '去掉冗余的「单淘汰 · 」前缀');
-  assert.strictEqual(topItem.eventText, '第2站 3.0组周赛 · 4 强');
-  assert.strictEqual(grpItem.eventText, '第2站 3.0组周赛 · A 组', '分组循环阶段照常保留');
-  assert.deepStrictEqual(Array.from(topItem.eventStageParts), ['4 强']); // 页面跑在隔离环境里，数组先换成本环境的再比
+  assert.strictEqual(topItem.eventStage, '半决赛', '去掉冗余的「淘汰赛 · 」前缀');
+  assert.strictEqual(topItem.eventText, '第2站 3.0组周赛 · 半决赛');
+  assert.strictEqual(grpItem.eventText, '第2站 3.0组周赛 · A 组', '小组赛阶段照常保留');
+  assert.deepStrictEqual(Array.from(topItem.eventStageParts), ['半决赛']); // 页面跑在隔离环境里，数组先换成本环境的再比
   assert.deepStrictEqual(Array.from(grpItem.eventStageParts), ['A 组']);
   assert.ok(/wx:for="\{\{item\.eventStageParts\}\}"[\s\S]*?class="mc-ev-dot"/.test(read('pages/index/index.wxml')), '轮次里的「·」拆开画，和活动名后面的分隔点一样淡');
   assert.ok(!('tags' in topItem) && !('tag' in topItem), '战绩卡不放亮点标签（连胜、抢七、爆冷…，2026-12-14 取消），也不再算');
@@ -744,7 +744,7 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
   assert.ok(hKo >= 760);
   assert.ok(c1.texts.includes('LULU 网球') && c1.texts.includes('周六单淘汰') && c1.texts.includes('冠军') && c1.texts.includes('退赛') && c1.texts.some((t) => /亚军：林晨/.test(t)));
   assert.deepStrictEqual(c1.badFills, [], 'Canvas fillStyle 不能传 CSS linear-gradient 字符串（否则头像圆会变黑）');
-  assert.ok(!c1.texts.some((t) => /小组赛|淘汰赛|签表|赛程|出线|决赛|晋级|赛事|种子/.test(t)), '海报文本不含任何赛事禁词');
+  assert.ok(!c1.texts.some((t) => /出线|赛事|参赛|种子/.test(t)), '海报文本不含任何赛事禁词');
 
   // 2. 循环＋淘汰（2 组 × 3 人）：完整版含组内对阵，精简版只含积分榜与单淘汰，高度明显缩短
   const dGk = {
@@ -763,7 +763,7 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
   assert.ok(DP.measureHeight(fullModel) > DP.measureHeight(compModel) + 150, '精简版高度显著低于完整版');
   const c2 = makeCtx();
   DP.paint(c2.ctx, fullModel, '2026-11-29');
-  assert.ok(c2.texts.includes('A 组') && c2.texts.includes('B 组') && c2.texts.includes('单淘汰阶段'));
+  assert.ok(c2.texts.includes('A 组') && c2.texts.includes('B 组') && c2.texts.includes('淘汰赛阶段'));
 
   // 3. 四人轮换双打
   const dRot = {

@@ -1,8 +1,10 @@
-// 微信《用户隐私保护指引》（2026-11-23 用户要求启动时主动提示）：用微信官方弹窗，完整指引在微信公众平台后台配置。
-//   冷启动、首个页面显示后查一次 wx.getPrivacySetting：只有 needAuthorization === true（还没同意过）才调 wx.requirePrivacyAuthorize。
+// 微信《用户隐私保护指引》（2026-11-23 用户要求启动时主动提示）：完整指引在微信公众平台后台配置。
+//   弹窗自己画（12-17 用户要求，components/privacy-pop）：init() 注册 wx.onNeedPrivacyAuthorization，微信要用户同意时（启动时主动问、
+//   拍照 / 选照片 / 地图选点 / 复制等用到隐私接口时）都交给最上面那一页的 <privacy-pop>；同意 / 不同意后回给微信。
+//   页面上没有这个组件（不该发生，测试保证每页都有）就按「不同意」处理，这次操作停止。基础库太旧没有这个接口时照旧是微信官方弹窗。
+//   冷启动、首个页面显示后查一次 wx.getPrivacySetting：只有 needAuthorization === true（还没同意过）才调 wx.requirePrivacyAuthorize（会走上面的弹窗）。
 //   同一次打开（进程没被销毁）只查一次：从后台切回、再次 onShow 都复用这次的结果，不重复弹；已同意的用户不会弹。
-//   拒绝 / 关闭：照常使用不需要授权的功能；以后用户主动拍照、选照片、地图选点、复制时，微信会按原有流程再弹官方窗口，
-//   这次没同意就停止这次操作（isDenied 判断，调用处静默停止并轻提示）。不注册 wx.onNeedPrivacyAuthorization（用微信官方弹窗，不自己画）。
+//   拒绝 / 关闭：照常使用不需要授权的功能；以后用户主动用到隐私接口时再弹，这次没同意就停止这次操作（isDenied 判断，调用处静默停止并轻提示）。
 //   旧版微信没有这两个接口、或查询失败：直接跳过，启动流程照常。
 //   和「公开展示授权」（utils/consent.js，players.shown）是两回事：同意隐私指引不会改 shown；两个都要弹时先处理隐私指引（consent 等 ready()）。
 //   朋友圈单页模式（utils/timeline.js）：app.js 不调用这里，沿用原来的启动逻辑。
@@ -11,6 +13,39 @@ const WAIT_PAGE_MS = 5000; // 等首个页面出现最多等多久（官方弹�
 const AFTER_PAGE_MS = 300; // 页面出现后再等一下，等它渲染出来
 
 let task = null;
+let contractName = ''; // 后台配置的指引名称（getPrivacySetting 的 privacyContractName），弹窗里可以点开看全文
+
+// ---------- 自绘弹窗 ----------
+const AGREE_ID = 'privacy-agree'; // components/privacy-pop 里同意按钮的 id，回给微信的 buttonId 要和它一致
+let pending = []; // 等用户回答的微信回调（同一时间可能有几个隐私接口在等）
+let pop = null; // 正在显示的弹窗组件
+function topPop() {
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+  const page = pages && pages[pages.length - 1];
+  return page && typeof page.selectComponent === 'function' ? page.selectComponent('#privacy-pop') : null;
+}
+function onNeed(resolve) {
+  const p = topPop();
+  if (!p) { resolve({ event: 'disagree' }); return; }
+  pending.push(resolve);
+  if (pop && pop !== p) pop.close();
+  if (pop !== p) { pop = p; try { require('./member').hideTabs(); } catch (e) {} } // 弹窗盖整页：标签栏先藏起来
+  p.open(contractName);
+}
+// 弹窗里点了「同意并继续」（微信已经记下同意）/「不同意」
+function answer(ok) {
+  const list = pending;
+  pending = [];
+  list.forEach((r) => { try { r(ok ? { buttonId: AGREE_ID, event: 'agree' } : { event: 'disagree' }); } catch (e) {} });
+  if (pop) { pop.close(); pop = null; try { require('./member').showTabs(); } catch (e) {} }
+}
+// 启动时调用一次（app.js onLaunch，朋友圈单页模式不调）
+let inited = false;
+function init() {
+  if (inited || typeof wx.onNeedPrivacyAuthorization !== 'function') return;
+  inited = true;
+  wx.onNeedPrivacyAuthorization(onNeed);
+}
 
 function call(fn, opt) {
   return new Promise((resolve) => {
@@ -40,6 +75,7 @@ async function run() {
   if (typeof wx.getPrivacySetting !== 'function' || typeof wx.requirePrivacyAuthorize !== 'function') return 'unsupported';
   const s = await call(wx.getPrivacySetting);
   if (!s.ok || !s.r) return 'error';
+  if (s.r.privacyContractName) contractName = s.r.privacyContractName;
   if (s.r.needAuthorization !== true) return 'agreed';
   await waitPage();
   const a = await call(wx.requirePrivacyAuthorize);
@@ -69,4 +105,4 @@ function copyFail(e) {
   try { wx.showToast({ title: '没有复制成功，请重试', icon: 'none' }); } catch (x) {}
 }
 
-module.exports = { ensure, ready, isDenied, isUndeclared, stopped, copyFail, WAIT_PAGE_MS };
+module.exports = { init, answer, ensure, ready, isDenied, isUndeclared, stopped, copyFail, WAIT_PAGE_MS, AGREE_ID };

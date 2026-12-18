@@ -1,6 +1,7 @@
 // 活动详情：报名 → 签表 / 积分榜 → 赛程 → 点比赛录分
 const nav = require('../../utils/nav');
 const E = require('../../utils/event');
+const R = require('../../utils/rating');
 const db = require('../../utils/db');
 const ID = require('../../utils/ident');
 const cloud = require('../../utils/cloud');
@@ -13,7 +14,6 @@ const WV = require('../../utils/withdraw-view'); // 「退赛／弃权」筛选�
 const Card = require('../../utils/share-card'); // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 const S = require('../../utils/stats');
 const SP = require('../../utils/sign-picks');
-const Nudge = require('../../utils/photo-nudge'); // 报名成功后提醒加照片（只提醒、有次数限制）
 const { colorOf, initialOf } = require('../../utils/rules');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { setChanged } = require('../../utils/set-changed'); // 预览、云端两次内容一样时不再整块传（对阵表、赛程有十几 KB，对阵组件也不用重算）
@@ -42,7 +42,7 @@ function wRemember(id, v) { // v 为 null 就删掉；顺带清掉过期的，�
 const weatherSig = (d, plan) => { const l = E.locationOf(d.location); return l ? JSON.stringify([plan, l.latitude.toFixed(1), l.longitude.toFixed(1)]) : ''; };
 const TOOLS = [{ t: '场边记分', url: '/pkg-manage/scorer/scorer' }, { t: '排班与冲场', url: '/pkg-tools/mixer/mixer' }];
 
-// 头卡说明行：不写「每组前 N 名进入下一轮」（12-13 报名中也不写了，用户说不需要；对阵生成后积分榜标题里有），日期也不写（时间地点卡里有）——2026-11-29 用户看到这一行太长、日期被拆成两行
+// 头卡说明行：不写「每组前 N 名晋级」（12-13 报名中也不写了，用户说不需要；对阵生成后积分榜标题里有），日期也不写（时间地点卡里有）——2026-11-29 用户看到这一行太长、日期被拆成两行
 function modeText(d) {
   if (d.mode === 'rotation') return `${E.MODES.rotation} · 三轮换搭档`;
   if (d.mode === 'groups') return `${E.MODES.groups} · ${d.groupCount} 组`;
@@ -97,7 +97,7 @@ Page({
     draw: null, meta: '', metaSign: '', levelText: '', formatText: '', seedLabel: '', seedRows: [], error: '', myName: '', myId: '',
     cupTag: '', cupBox: null, canEditCup: false, cupKindBusy: false, isRot: false, rotRounds: [],
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图', editMatchupsText: '调整对阵',
-    isDouble: false, signups: [], rkW: 1, wdW: 0, signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
+    isDouble: false, signups: [], waitSignups: [], poolGroups: [], poolSummary: '', poolPlan: '', rkW: 1, wdW: 0, signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
     matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, autoSlot: null, canAutoSlot: false, myLineups: [], reveal: null, lineupPicks: null,
@@ -272,11 +272,11 @@ Page({
     const canReopen = canManage && ended;
     const canEditMatchups = isAdmin && !signing && !ended && !E.isRotation(d) && !matches.length &&
       !Object.keys(d.results || {}).length && !(d.withdrawals || []).length;
-    // 循环＋淘汰的单淘汰有空位：管理员可以改成由最佳第 N 名补上 / 改回轮空，单淘汰录分前都能改（2026-12-06，云端 setFillByes 再核对）
+    // 小组赛＋淘汰赛的淘汰赛有空位：管理员可以改成由最佳第 N 名补上 / 改回轮空，淘汰赛录分前都能改（2026-12-06，云端 setFillByes 再核对）
     const koStarted = matches.some((m) => /^k/.test(m.drawKey || '')) || Object.keys(d.results || {}).some((k) => /^k/.test(k));
     const canFill = isAdmin && !signing && !ended && d.mode === 'groups_ko' && (E.canFillByes(d) || d.fillByes === true) && !koStarted;
     const fillOn = E.koFill(d) > 0;
-    const fillBtn = fillOn ? '单淘汰空位改回轮空' : `单淘汰空位由最佳第 ${(d.advance === 1 ? 1 : 2) + 1} 名补上`;
+    const fillBtn = fillOn ? '淘汰赛空位改回轮空' : `淘汰赛空位由最佳第 ${(d.advance === 1 ? 1 : 2) + 1} 名补上`;
     // 积分标签能不能点（管理员更正类别）：报名中一定还没结算，第一帧就定下来；已生成对阵的由 loadCupBox 按云端结果更正，
     // 这里不先清成 false（否则每次回到这页标签都会先变样再变回来）。顶部所有内容一次 setData，不分几帧蹦出来
     const cupOn = isAdmin && !!C.drawCupOf(d);
@@ -361,46 +361,48 @@ Page({
     }
   },
   // 补选计入 LULU 积分：选类别 → 积分方式（推不出名次的形式只能只记参加保底）→ 按名次的再选组别 → 确认
-  async addCup() {
-    if (!this.data.ready || !this.data.canAddCup || this.data.cupKindBusy || !this.d) return;
-    const d = this.d;
-    const sheet = (itemList) => new Promise((resolve) => wx.showActionSheet({ itemList, success: (r) => resolve(r.tapIndex), fail: () => resolve(-1) }));
-    const ki = await sheet(C.KINDS.map((k) => k.label));
-    const kind = C.KINDS[ki];
-    if (!kind) return;
-    const ranked = !C.drawCupError(d, kind.value, false);
-    let floorOnly = true;
-    if (ranked) {
-      const mi = await sheet(['按名次', '只记参加保底']);
-      if (mi < 0) return;
-      floorOnly = mi === 1;
-    }
-    let group = C.POINT_GROUPS[0];
-    if (!floorOnly) {
-      group = C.POINT_GROUPS[await sheet(C.POINT_GROUPS.map((g) => g.label))];
-      if (!group) return;
-    }
-    const tag = C.drawCupText({ cup: { kind: kind.value, pointGroup: group.value } });
-    const ok = await new Promise((resolve) => wx.showModal({
-      title: '计入 LULU 积分？',
-      content: `标为「${tag}」${floorOnly ? '，只记参加保底（打过球的人每人 2 分）' : '，按名次结算'}。已经补录过这一天${kind.label}积分的，不会重复结算。`,
-      confirmText: '计入',
-      success: (r) => resolve(r.confirm),
-      fail: () => resolve(false),
-    }));
-    if (!ok) return;
-    this.setData({ cupKindBusy: true });
-    try {
-      const r = await cloud.call('setDrawCup', { drawId: this.id, cup: { kind: kind.value, pointGroup: group.value, floorOnly } });
-      this.d = Object.assign({}, this.d, { cup: r.cup });
-      this.setData({ draw: this.d, cupTag: C.drawCupText(this.d), canAddCup: false });
-      wx.showToast({ title: '已计入积分', icon: 'success' });
-      this.loadCupBox(true);
-    } catch (e) {
-      wx.showModal({ title: '没有计入', content: e.message || '请刷新后重试', showCancel: false });
-    } finally {
-      this.setData({ cupKindBusy: false });
-    }
+  addCup() {
+    if (!this.data.ready || !this.data.canAddCup || this.data.cupKindBusy || !this.d) return undefined;
+    return this.once('cupLock', async () => {
+      const d = this.d;
+      const sheet = (itemList) => new Promise((resolve) => wx.showActionSheet({ itemList, success: (r) => resolve(r.tapIndex), fail: () => resolve(-1) }));
+      const ki = await sheet(C.KINDS.map((k) => k.label));
+      const kind = C.KINDS[ki];
+      if (!kind) return;
+      const ranked = !C.drawCupError(d, kind.value, false);
+      let floorOnly = true;
+      if (ranked) {
+        const mi = await sheet(['按名次', '只记参加保底']);
+        if (mi < 0) return;
+        floorOnly = mi === 1;
+      }
+      let group = C.POINT_GROUPS[0];
+      if (!floorOnly) {
+        group = C.POINT_GROUPS[await sheet(C.POINT_GROUPS.map((g) => g.label))];
+        if (!group) return;
+      }
+      const tag = C.drawCupText({ cup: { kind: kind.value, pointGroup: group.value } });
+      const ok = await new Promise((resolve) => wx.showModal({
+        title: '计入 LULU 积分？',
+        content: `标为「${tag}」${floorOnly ? '，只记参加保底（打过球的人每人 2 分）' : '，按名次结算'}。已经补录过这一天${kind.label}积分的，不会重复结算。`,
+        confirmText: '计入',
+        success: (r) => resolve(!!r.confirm),
+        fail: () => resolve(false),
+      }));
+      if (!ok) return;
+      this.setData({ cupKindBusy: true });
+      try {
+        const r = await cloud.call('setDrawCup', { drawId: this.id, cup: { kind: kind.value, pointGroup: group.value, floorOnly } });
+        this.d = Object.assign({}, this.d, { cup: r.cup });
+        this.setData({ draw: this.d, cupTag: C.drawCupText(this.d), canAddCup: false });
+        wx.showToast({ title: '已计入积分', icon: 'success' });
+        this.loadCupBox(true);
+      } catch (e) {
+        wx.showModal({ title: '没有计入', content: e.message || '请刷新后重试', showCancel: false });
+      } finally {
+        this.setData({ cupKindBusy: false });
+      }
+    });
   },
   openCupSettle() { wx.navigateTo({ url: '/pkg-manage/cup-edit/cup-edit?drawId=' + encodeURIComponent(this.id) }); },
   async editCupKind() {
@@ -464,7 +466,7 @@ Page({
         wdPending, wdW: wdNameWidth((r.withdrawals || []).concat(wdPending).map((x) => x.entrant)),
         myWd: r.list.find((x) => x.type === 'withdraw' && !r.owner) || null,
         canWithdraw: E.isTeam(this.d) ? false : !r.owner || r.myEntrants.length ? r.myEntrants.some((e) => !wd[e]) : false, // 遭遇赛不登记整队退赛
-        withdrawn: (r.withdrawals || []).map((w) => ({ entrant: w.entrant, text: w.stage === 'group' ? POL[w.policy] || '' : w.stage === 'rotation' ? '没打的轮次判弃权负' : '单淘汰阶段退赛，下一场对手弃权胜' })),
+        withdrawn: (r.withdrawals || []).map((w) => ({ entrant: w.entrant, text: w.stage === 'group' ? POL[w.policy] || '' : w.stage === 'rotation' ? '没打的轮次判弃权负' : '淘汰赛阶段退赛，下一场对手弃权胜' })),
         wdOwner: r.owner,
         wdCandidates: E.isTeam(this.d) ? [] : (this.d.entrants || []).filter((e) => !wd[e]),
       });
@@ -508,7 +510,7 @@ Page({
       let r = await cloud.call('handleWithdraw', data);
       if (r.needConfirm) {
         const list = r.impact.map((x) => `${x.stage}：${x.a} vs ${x.b} ${x.score}`).join('\n');
-        const ok = await new Promise((res) => wx.showModal({ title: '会影响后续比赛', content: `下面已录分的比赛对阵会变化，比分将作废并留档：\n${list}`, confirmText: '确认处理', confirmColor: '#e5484d', success: (x) => res(x.confirm) }));
+        const ok = await new Promise((res) => wx.showModal({ title: '会影响后续比赛', content: `下面已录分的比赛对阵会变化，比分将作废并留档：\n${list}`, confirmText: '确认处理', confirmColor: '#e5484d', success: (x) => res(!!x.confirm), fail: () => res(false) }));
         if (!ok) return;
         r = await cloud.call('handleWithdraw', Object.assign(data, { confirmImpact: true }));
       }
@@ -593,14 +595,21 @@ Page({
     players.forEach((p) => { profOf[p.name] = p; });
     const byUid = {};
     players.forEach((p) => { if (p.uid) byUid[p.uid] = p; });
+    const poolOverrides = (E.isTeam(d) && d.poolTiers) || {};
     const person = (snapName, uid) => {
       const cur = uid && byUid[uid];
       const name = cur ? cur.name : snapName;
-      const shown = S.display(stats, name, cur || profOf[name], uid);
+      const prof = cur || profOf[name];
+      const shown = S.display(stats, name, prof, uid);
+      const stRec = stats.map[stats.keyOf(name, uid)];
+      const lvVal = stRec && stRec.played ? stRec.level : (prof && typeof prof.level === 'number' ? prof.level : R.DEFAULT_LEVEL);
+      const overTier = uid ? E.normPoolTier(poolOverrides[uid]) : '';
+      const poolTier = overTier || E.poolTierOf(lvVal);
       // 等级数字和「定级中 / 自评」分两层显示（数字大、说明小），不再整串加粗
       const sp = shown.level.indexOf(' ');
       return Object.assign({
         name, uid: uid || '', initial: initialOf(name), color: colorOf(name),
+        lvVal, poolTier, poolEdited: !!overTier,
         lvNum: !known ? '' : sp < 0 ? shown.level : shown.level.slice(0, sp), lvNote: !known || sp < 0 ? '' : shown.level.slice(sp + 1),
         // 名字下一行不写「排名」「战绩」标签：「第 11 名 · 7 胜 2 负」；没打过正式比赛的写一句淡色说明（statsWait 时先空着）。
         // 界面上名次（metaRank）放一格，格宽按名单里最宽的名次定（rkW），「·」和胜负（metaRec）从同一位置开始，上下对齐
@@ -633,9 +642,27 @@ Page({
     list.forEach((s) => { people += s.partner ? 2 : 1; if (s._openid) takenId[s._openid] = 1; if (s.partnerId) takenId[s.partnerId] = 1; });
     this.partnerPool = players.filter((p) => p.uid && !p.left && p.uid !== myId && !takenId[p.uid]);
     const partnerOpts = [NO_PARTNER].concat(this.partnerPool.map((p) => p.name));
+    // 遭遇赛报名选手池：按 A / B / C 三档分组展示（有战绩按 LULU 水平，新人按自评；管理员可随时调档），候补单独排下面；
+    // 无本机战绩缓存（!known）时不先按默认值误分档闪跳，等战绩读完立刻精准分三档
+    let poolGroups = [], poolSummary = '', poolPlan = '';
+    if (E.isTeam(d) && known) {
+      const buckets = { A: [], B: [], C: [] };
+      inRows.forEach((r) => { (buckets[r.poolTier] || buckets.C).push(r); });
+      poolGroups = E.POOL_TIERS.map((tier) => {
+        const meta = E.POOL_TIER_META[tier];
+        const items = buckets[tier].slice().sort((a, b) => (b.lvVal - a.lvVal) || (a.no - b.no))
+          .map((r, i) => Object.assign({}, r, { poolNo: i + 1 }));
+        return { tier, label: meta.label, count: items.length, list: items };
+      });
+      if (inRows.length) {
+        poolSummary = E.POOL_TIERS.map((t) => `${t} 档 ${buckets[t].length} 人`).join(' · ');
+        const chk = E.teamPoolCheck(inRows.map((r) => ({ name: r.name, tier: r.poolTier })));
+        poolPlan = chk.ok ? `可组：${chk.planText}` : '队伍配比：A+B+C · B+B+C · B+B+B';
+      }
+    }
     this.shareCounts = { people, cap: capP, wait: waitPeople };
     return {
-      signups, partnerOpts, rkW,
+      signups, waitSignups: waitRows, poolGroups, poolSummary, poolPlan, partnerOpts, rkW,
       joined: !!mine || (!!myId && !!takenId[myId]),
       full: st.full,
       metaHide: capP > 0 && people - waitPeople >= capP, // 名额真的占满了就不写「· 报名中」（和活动首页卡片的「已满」同一个口径；只剩 1 位、候补是两人一组的不算）
@@ -849,6 +876,42 @@ Page({
     }
   },
 
+  // 遭遇赛选手池：管理员随时调整选手的 A / B / C 档位（云端持久化到 draws.poolTiers）；once 锁住弹窗到接口返回全程防连点
+  pickPoolTier(e) {
+    if (!this.data.canEdit || !this.data.signing || !this.data.isTeam || this.data.ended || this.data.busy) return undefined;
+    const { uid, name, tier, edited } = e.currentTarget.dataset;
+    if (!uid) return undefined;
+    return this.once('tierLock', async () => {
+      const isEdited = Number(edited) === 1;
+      const opts = ['A 档', 'B 档', 'C 档'].concat(isEdited ? ['恢复默认分档'] : []);
+      const idx = await new Promise((resolve) => wx.showActionSheet({
+        alertText: `调整 ${name || '球友'} 的选手池档位`,
+        itemList: opts,
+        success: (r) => resolve(r.tapIndex),
+        fail: () => resolve(-1),
+      }));
+      if (idx < 0) return;
+      const next = idx < 3 ? E.POOL_TIERS[idx] : '';
+      if (next && next === tier && isEdited) return;
+      this.setData({ busy: true });
+      try {
+        const res = await cloud.call('setPoolTier', { drawId: this.id, targetUid: uid, tier: next });
+        const nextDraw = Object.assign({}, this.d);
+        if (res && res.poolTiers && Object.keys(res.poolTiers).length) nextDraw.poolTiers = res.poolTiers;
+        else delete nextDraw.poolTiers;
+        if (res && typeof res.rosterVersion === 'number') nextDraw.rosterVersion = res.rosterVersion;
+        this.d = nextDraw;
+        this.setData({ draw: nextDraw });
+        await this.loadSignups(nextDraw, this.allMatches, this.signupRows);
+        wx.showToast({ title: next ? `已调至 ${next} 档` : '已恢复默认分档', icon: 'none' });
+      } catch (err) {
+        wx.showModal({ title: '调档失败', content: err.message || '请稍后再试', showCancel: false });
+      } finally {
+        this.setData({ busy: false });
+      }
+    });
+  },
+
   // 双打：先在弹出的列表里选搭档
   joinDouble(e) {
     const i = Number(e.detail.value);
@@ -885,15 +948,7 @@ Page({
       }
       const res = await db.signUp(this.id, partner);
       wx.showToast(res && res.waiting ? { title: '名额已满，已排进候补', icon: 'none' } : { title: '报名成功', icon: 'success' });
-      const toastAt = Date.now();
       await this.loadSignups(this.d, this.allMatches);
-      // 还没有照片的：等提示消失后问一次要不要加照片（每 7 天最多一次、一共 6 次，见 utils/photo-nudge.js；不在启动时弹）
-      if (Nudge.due(me)) {
-        setTimeout(() => {
-          if (this.gone) return;
-          Nudge.ask(me).then((go) => { if (go && !this.gone) wx.navigateTo({ url: '/pkg-manage/profile/profile?from=photo' }); });
-        }, Math.max(0, 1600 - (Date.now() - toastAt)));
-      }
     } catch (e) {
       console.error(e);
       wx.showModal({ title: '报名失败', content: e.message || '请稍后再试', showCancel: false });
@@ -931,17 +986,20 @@ Page({
     if (this.data.isRot && this.data.signups.filter((s) => !s.waiting).length < E.ROTATION_SIZE) { wx.showToast({ title: '四人轮转双打要报满 4 位才能生成对阵', icon: 'none' }); return; }
     wx.navigateTo({ url: '/pkg-manage/draw-new/draw-new?id=' + encodeURIComponent(this.id) + (this.data.canPublish ? '' : '&manual=1') });
   },
-  // 单淘汰空位：轮空 ↔ 由最佳第 N 名补上（管理员，单淘汰还没录分时）
+  // 淘汰赛空位：轮空 ↔ 由最佳第 N 名补上（管理员，淘汰赛还没录分时）
   async toggleFill() {
     if (!this.data.canFill || this.data.fillBusy || !this.d) return;
+    return this.once('fillLock', () => this.toggleFillNow());
+  },
+  async toggleFillNow() {
     const on = !this.data.fillOn, n = E.koSpare(this.d), r = (this.d.advance === 1 ? 1 : 2) + 1;
     const go = await new Promise((done) => wx.showModal({
       title: on ? `空位由最佳第 ${r} 名补上？` : '空位改回轮空？',
       content: on
-        ? `单淘汰的 ${n} 个空位不再轮空，由各组第 ${r} 名里成绩最好的 ${n} 位补上（依次比胜率、场均净胜盘、场均净胜局），对阵原来轮空的小组第一，首轮不碰同组。单淘汰开始录分后就不能再改。`
-        : `单淘汰的 ${n} 个空位改回轮空，排名靠前的小组第一直接进入下一轮。`,
+        ? `淘汰赛的 ${n} 个空位不再轮空，由各组第 ${r} 名里成绩最好的 ${n} 位补上（依次比胜率、场均净胜盘、场均净胜局），对阵原来轮空的小组第一，首轮不碰同组。淘汰赛开始录分后就不能再改。`
+        : `淘汰赛的 ${n} 个空位改回轮空，排名靠前的小组第一直接晋级。`,
       confirmText: on ? '确认补上' : '改回轮空',
-      success: (x) => done(x.confirm),
+      success: (x) => done(!!x.confirm),
       fail: () => done(false),
     }));
     if (!go) return;
@@ -994,7 +1052,9 @@ Page({
       });
     });
     // 遭遇赛：每次对抗的单打前面加一行对抗头（两队、对抗比分、阵容交了没有）；「只看我的」按队算（本队的两场都留着）
+    // 小组赛排兵布阵后锁定不可更改；淘汰赛每轮次在公布前可自由修改
     if (team) {
+      const grp = lu.group || null;
       items.forEach((x) => {
         const t = x.tie;
         x.play = x.mine; // 我上场的这一场（待录分的小红点按这个算）
@@ -1004,18 +1064,24 @@ Page({
         const sent = (lu.sent && lu.sent[t.key]) || [];
         const picked = (lu.mine && lu.mine[t.key]) || '';
         const open = t.ready && !t.shown && !d.endedAt;
+        const isGrp = E.isGroupTieKey(t.key);
+        const grpLocked = isGrp && !!myTeam && !!(grp && grp.locked && grp.myTeam === myTeam);
+        const grpSingle = grpLocked ? (grp.mine || picked) : '';
         x.tieHead = {
-          key: t.key, a: t.tbdA ? t.labelA || '待定' : t.a, b: t.tbdB ? t.labelB || '待定' : t.b, winner: t.winner,
+          key: t.key, pickKey: isGrp ? E.GROUP_LINEUP_KEY : t.key,
+          a: t.tbdA ? t.labelA || '待定' : t.a, b: t.tbdB ? t.labelB || '待定' : t.b, winner: t.winner,
           score: t.result ? E.tieText(t.result) : '',
           lineup: !t.ready ? '' : t.shown ? '阵容已公布' : `阵容 ${sent.length}/2 队已交`,
-          pick: open && myTeam ? (picked ? `本队已交：${picked} 打单打 · 改` : '选谁打单打 ›') : '', team: myTeam, picked: !!picked,
+          pick: open && myTeam && !grpLocked ? (isGrp ? '排兵布阵 ›' : (picked ? `本队已交：${picked} 打单打 · 改` : '选谁打单打 ›')) : '',
+          lockedNote: open && grpLocked ? `本队已锁定：${grpSingle} 打单打（小组赛不可更改）` : '',
+          team: myTeam, picked: isGrp ? grpLocked : !!picked, isGroup: isGrp,
         };
       });
     }
     const done = items.filter((x) => x.done).length;
     const p = E.progressOf(d, this.data.matches);
     this.items = items;
-    // 退赛／弃权：参赛状态 + 赛程影响（谁进入下一轮、积分榜怎么记），和场次列表同一份数据；「只看我的」一样生效
+    // 退赛／弃权：参赛状态 + 赛程影响（谁晋级、积分榜怎么记），和场次列表同一份数据；「只看我的」一样生效
     const my = this.data.myId;
     const wv = WV.withdrawView(d, items, (name) => !!my && ID.idsFor(E.membersOf(d, name), this.uidOf).indexOf(my) >= 0);
     const only = this.data.onlyMine;
@@ -1055,64 +1121,115 @@ Page({
     });
     this.focusFixture(preview);
   },
-  // 遭遇赛「本队阵容」（12-13 用户说只在场次里选不显眼）：对阵一出来，本队每次还没公布的对抗都列在标签下面，直接选谁打单打
+  // 遭遇赛「本队阵容」：
+  //   小组赛合并成 1 行固定出战方案（确定后锁定不可更改）；
+  //   淘汰赛每轮次 1 行（公布前可随时修改，下一轮可重新排阵）
   myLineupsOf(items) {
     if (this.d.endedAt) return [];
-    return items.filter((x) => x.tieHead && x.tieHead.pick).map((x) => {
+    const lu = this.lineup || { sent: {}, mine: {}, group: null };
+    const out = [];
+    const grp = lu.group;
+    if (grp && grp.myTeam && grp.hasOpen) {
+      out.push({
+        key: E.GROUP_LINEUP_KEY, isGroup: true, team: grp.myTeam,
+        stage: '小组赛 · 固定阵容',
+        opp: grp.locked ? `${grp.mine} 打单打 · 等待统一公布` : '全阶段通用，确定后不可更改',
+        picked: grp.mine || '', locked: !!grp.locked,
+      });
+    }
+    items.filter((x) => x.tieHead && !x.tieHead.isGroup && x.tieHead.pick).forEach((x) => {
       const h = x.tieHead;
-      return { key: h.key, stage: x.stage.replace(/ · 单打$/, ''), opp: h.team === x.tie.a ? h.b : h.a, picked: h.picked ? ((this.lineup && this.lineup.mine) || {})[h.key] || '' : '' };
+      out.push({
+        key: h.key, isGroup: false, team: h.team,
+        stage: x.stage.replace(/ · 单打$/, ''),
+        opp: '对 ' + (h.team === x.tie.a ? h.b : h.a),
+        picked: h.picked ? ((lu.mine || {})[h.key] || '') : '', locked: false,
+      });
     });
+    return out;
   },
   // 遭遇赛「统一公布」（发起人、管理员）：两队都交了的对抗有几次、还在等的有几次
   revealView(items) {
     if (!this.data.canManage || this.d.endedAt) return null;
-    const lu = this.lineup || { sent: {} };
-    let go = 0, wait = 0;
+    const lu = this.lineup || { sent: {}, group: null };
+    let go = 0, wait = 0, hasOpenGroup = false;
     items.forEach((x) => {
       if (!x.tieHead || x.tie.shown || !x.tie.ready) return;
+      if (x.tieHead.isGroup) hasOpenGroup = true;
       if (((lu.sent || {})[x.tie.key] || []).length >= 2) go++; else wait++;
     });
-    return go || wait ? { go, wait } : null;
+    if (!go && !wait) return null;
+    const grp = hasOpenGroup && lu.group && lu.group.total ? lu.group : null;
+    return Object.assign({ go, wait }, grp ? { groupNote: `小组赛 ${grp.submitted.length}/${grp.total} 队已定阵` } : {});
   },
-  // 遭遇赛：本队选谁打单打（另外两人打双打）。公布前只有本队看得到，可以改
+  // 遭遇赛：本队选谁打单打（另外两人打双打）。
+  //   小组赛（key = 'group'）：二次确认后锁定不可更改；淘汰赛每轮次公布前可自由修改；once 锁住弹窗到提交全程防连点
   pickLineup(e) {
-    const x = (this.items || []).find((i) => i.tieHead && i.tieHead.key === e.currentTarget.dataset.key);
-    if (!x || !x.tieHead.team || this.data.busy) return;
-    const names = E.membersOf(this.d, x.tieHead.team);
-    wx.showActionSheet({
-      alertText: '选谁打单打（另外两人打双打）', itemList: names,
-      success: async (r) => {
-        const single = names[r.tapIndex];
-        if (!single) return;
-        this.setData({ busy: true });
-        try {
-          await cloud.call('submitLineup', { drawId: this.id, key: x.tie.key, single });
-          wx.showToast({ title: '已交，统一公布前只有本队看得到', icon: 'none' });
-          try { await this.load(); } catch (err) { wx.showToast({ title: '已交，刷新失败，请下拉刷新', icon: 'none' }); }
-        } catch (err) { wx.showModal({ title: '没交上', content: err.message || '请稍后再试', showCancel: false }); }
-        finally { this.setData({ busy: false }); }
-      },
+    const key = e.currentTarget.dataset.key;
+    if (!key || this.data.busy) return undefined;
+    return this.once('lineupLock', async () => {
+      const isGroup = key === E.GROUP_LINEUP_KEY || E.isGroupTieKey(key);
+      let team = '';
+      if (isGroup) {
+        const grp = this.lineup && this.lineup.group;
+        if (grp && grp.locked) { wx.showToast({ title: '小组赛出战方案已确定，不得更改', icon: 'none' }); return; }
+        team = (grp && grp.myTeam) || ((this.items || []).find((i) => i.tieHead && i.tieHead.isGroup && i.tieHead.team) || { tieHead: {} }).tieHead.team || '';
+      } else {
+        const x = (this.items || []).find((i) => i.tieHead && i.tieHead.key === key);
+        team = (x && x.tieHead && x.tieHead.team) || '';
+      }
+      if (!team) return;
+      const names = E.membersOf(this.d, team);
+      const submitKey = isGroup ? E.GROUP_LINEUP_KEY : key;
+      const idx = await new Promise((resolve) => wx.showActionSheet({
+        alertText: isGroup ? '小组赛：选谁打单打（确定后不可更改）' : '本轮淘汰赛：选谁打单打（公布前可修改）',
+        itemList: names,
+        success: (r) => resolve(r.tapIndex),
+        fail: () => resolve(-1),
+      }));
+      const single = idx >= 0 ? names[idx] : '';
+      if (!single) return;
+      if (isGroup) {
+        const doubles = names.filter((n) => n !== single);
+        const ok = await new Promise((resolve) => wx.showModal({
+          title: '确定小组赛出战方案？',
+          content: `单打：${single}\n双打：${doubles.join(' / ')}\n\n确定后整个小组赛阶段所有场次均按此方案出战，不得更改。统一公布前对手看不到。`,
+          confirmText: '确认锁定',
+          success: (m) => resolve(!!m.confirm),
+          fail: () => resolve(false),
+        }));
+        if (!ok) return;
+      }
+      this.setData({ busy: true });
+      try {
+        await cloud.call('submitLineup', { drawId: this.id, key: submitKey, single });
+        wx.showToast({ title: isGroup ? '已锁定小组赛出战方案' : '已交，统一公布前可修改', icon: 'none' });
+        try { await this.load(); } catch (err) { wx.showToast({ title: '已交，刷新失败，请下拉刷新', icon: 'none' }); }
+      } catch (err) { wx.showModal({ title: '没交上', content: err.message || '请稍后再试', showCancel: false }); }
+      finally { this.setData({ busy: false }); }
     });
   },
   // 统一公布：两队都交了的对抗一起公布，之后才能录分、不能再改
   revealLineups() {
     const r = this.data.reveal;
-    if (!r || this.data.busy) return;
-    if (!r.go) { wx.showToast({ title: '还没有两队都交了阵容的对抗', icon: 'none' }); return; }
-    wx.showModal({
-      title: `公布 ${r.go} 次对抗的阵容？`,
-      content: '公布后大家都能看到谁打单打、谁打双打，不能再改' + (r.wait ? `。还有 ${r.wait} 次对抗有队伍没交，交齐后再公布` : ''),
-      confirmText: '公布',
-      success: async (m) => {
-        if (!m.confirm) return;
-        this.setData({ busy: true });
-        try {
-          const res = await cloud.call('revealLineups', { drawId: this.id });
-          wx.showToast({ title: `已公布 ${res.revealed} 次对抗`, icon: 'none' });
-          try { await this.load(); } catch (err) { wx.showToast({ title: '已公布，刷新失败，请下拉刷新', icon: 'none' }); }
-        } catch (err) { wx.showModal({ title: '公布失败', content: err.message || '请稍后再试', showCancel: false }); }
-        finally { this.setData({ busy: false }); }
-      },
+    if (!r || this.data.busy) return undefined;
+    if (!r.go) { wx.showToast({ title: '还没有两队都交了阵容的对抗', icon: 'none' }); return undefined; }
+    return this.once('revealLock', async () => {
+      const go = await new Promise((done) => wx.showModal({
+        title: `公布 ${r.go} 次对抗的阵容？`,
+        content: '公布后大家都能看到谁打单打、谁打双打，不能再改' + (r.wait ? `。还有 ${r.wait} 次对抗有队伍没交，交齐后再公布` : ''),
+        confirmText: '公布',
+        success: (m) => done(!!m.confirm),
+        fail: () => done(false),
+      }));
+      if (!go) return;
+      this.setData({ busy: true });
+      try {
+        const res = await cloud.call('revealLineups', { drawId: this.id });
+        wx.showToast({ title: `已公布 ${res.revealed} 次对抗`, icon: 'none' });
+        try { await this.load(); } catch (err) { wx.showToast({ title: '已公布，刷新失败，请下拉刷新', icon: 'none' }); }
+      } catch (err) { wx.showModal({ title: '公布失败', content: err.message || '请稍后再试', showCancel: false }); }
+      finally { this.setData({ busy: false }); }
     });
   },
   // preview：本机缓存画的，找不到这一场先不放弃，等云端读完再找一次
@@ -1245,41 +1362,43 @@ Page({
     if (overwrite === a.overwrite) return;
     this.setData({ autoSlot: this.buildAutoPreview({ date: a.date, startTime: a.startTime, stepMins: a.stepMins, courts: a.courts, overwrite }) });
   },
-  async autoSlotApply() {
+  autoSlotApply() {
     const a = this.data.autoSlot;
-    if (!a || this.data.busy) return;
-    const res = AS.autoSchedule(this.d, this.data.matches, this.uidOf, a);
-    if (!res.count) { wx.showToast({ title: '没有需要安排的场次', icon: 'none' }); return; }
-    const clearCnt = Object.keys(res.clearSlots || {}).length;
-    if (res.overflow > 0) {
-      const go = await new Promise((done) => wx.showModal({
-        title: `还有 ${res.overflow} 场未排入`,
-        content: `这 ${res.overflow} 场超出当天 23:59 未排入${clearCnt ? '，其原有安排会被清空以避免撞场' : ''}。确认先保存已排好的 ${res.count} 场吗？`,
-        cancelText: '返回修改',
-        confirmText: '继续排场',
-        success: (r) => done(r.confirm),
-        fail: () => done(false),
-      }));
-      if (!go) return;
-    }
-    const payload = Object.assign({}, res.clearSlots || {}, res.slots);
-    this.setData({ busy: true });
-    try {
-      const r = await db.setFixtureSlots(this.id, payload, this.d.drawVersion || 0);
-      const slots = Object.assign({}, this.d.slots || {});
-      const saved = r.slots || payload;
-      Object.keys(saved).forEach((k) => {
-        const v = saved[k];
-        if (v) slots[k] = v; else delete slots[k];
-      });
-      this.d = Object.assign({}, this.d, { slots });
-      this.setData({ autoSlot: null, courtDay: a.date || this.data.courtDay });
-      this.renderSchedule();
-      // 排好之后直接切到「场地」网格，方便发起人一览全场
-      if (this.data.plan && this.data.plan.count) this.setData({ tab: 'courts', tabSeg: 'courts' });
-      wx.showToast({ title: `已排好 ${res.count} 场比赛`, icon: 'none' });
-    } catch (e) { wx.showModal({ title: '排场失败', content: e.message || '请稍后再试', showCancel: false }); }
-    finally { this.setData({ busy: false }); }
+    if (!a || this.data.busy) return undefined;
+    return this.once('slotLock', async () => {
+      const res = AS.autoSchedule(this.d, this.data.matches, this.uidOf, a);
+      if (!res.count) { wx.showToast({ title: '没有需要安排的场次', icon: 'none' }); return; }
+      const clearCnt = Object.keys(res.clearSlots || {}).length;
+      if (res.overflow > 0) {
+        const go = await new Promise((done) => wx.showModal({
+          title: `还有 ${res.overflow} 场未排入`,
+          content: `这 ${res.overflow} 场超出当天 23:59 未排入${clearCnt ? '，其原有安排会被清空以避免撞场' : ''}。确认先保存已排好的 ${res.count} 场吗？`,
+          cancelText: '返回修改',
+          confirmText: '继续排场',
+          success: (r) => done(!!r.confirm),
+          fail: () => done(false),
+        }));
+        if (!go) return;
+      }
+      const payload = Object.assign({}, res.clearSlots || {}, res.slots);
+      this.setData({ busy: true });
+      try {
+        const r = await db.setFixtureSlots(this.id, payload, this.d.drawVersion || 0);
+        const slots = Object.assign({}, this.d.slots || {});
+        const saved = r.slots || payload;
+        Object.keys(saved).forEach((k) => {
+          const v = saved[k];
+          if (v) slots[k] = v; else delete slots[k];
+        });
+        this.d = Object.assign({}, this.d, { slots });
+        this.setData({ autoSlot: null, courtDay: a.date || this.data.courtDay });
+        this.renderSchedule();
+        // 排好之后直接切到「场地」网格，方便发起人一览全场
+        if (this.data.plan && this.data.plan.count) this.setData({ tab: 'courts', tabSeg: 'courts' });
+        wx.showToast({ title: `已排好 ${res.count} 场比赛`, icon: 'none' });
+      } catch (e) { wx.showModal({ title: '排场失败', content: e.message || '请稍后再试', showCancel: false }); }
+      finally { this.setData({ busy: false }); }
+    });
   },
 
   setTab(e) {
@@ -1331,91 +1450,98 @@ Page({
   },
 
   // 提前结束活动（发起人或管理员）：下雨、时间到了或中途商议不打了，可直接结束；已录比分完整保留，可随时恢复
-  async closeDraw() {
-    if (!this.data.canClose || this.data.closeBusy) return;
-    const reason = await pick.reason('close', '结束原因');
-    if (!reason) return;
-    const pinned = !!(this.d && this.d.pinnedAt);
-    const go = await new Promise((done) => wx.showModal({
-      title: '提前结束这个活动？',
-      content: `原因：${reason}\n\n已录入的比分和战绩会完整保留，未打场次标记为未进行、不再出现在「我的下一场」${pinned ? '，并自动取消置顶' : ''}。之后如需继续可以随时恢复。`,
-      confirmText: '确认结束',
-      success: (x) => done(x.confirm),
-      fail: () => done(false),
-    }));
-    if (!go) return;
-    this.setData({ closeBusy: true });
-    try {
-      await db.closeDraw(this.id, true, reason);
-      wx.showToast({ title: '活动已结束', icon: 'success' });
-      await this.load();
-    } catch (e) {
-      wx.showModal({ title: '结束失败', content: e.message || '请稍后再试', showCancel: false });
-    } finally { this.setData({ closeBusy: false }); }
+  closeDraw() {
+    if (!this.data.canClose || this.data.closeBusy) return undefined;
+    return this.once('closeLock', async () => {
+      const reason = await pick.reason('close', '结束原因');
+      if (!reason) return;
+      const pinned = !!(this.d && this.d.pinnedAt);
+      const go = await new Promise((done) => wx.showModal({
+        title: '提前结束这个活动？',
+        content: `原因：${reason}\n\n已录入的比分和战绩会完整保留，未打场次标记为未进行、不再出现在「我的下一场」${pinned ? '，并自动取消置顶' : ''}。之后如需继续可以随时恢复。`,
+        confirmText: '确认结束',
+        success: (x) => done(!!x.confirm),
+        fail: () => done(false),
+      }));
+      if (!go) return;
+      this.setData({ closeBusy: true });
+      try {
+        await db.closeDraw(this.id, true, reason);
+        wx.showToast({ title: '活动已结束', icon: 'success' });
+        await this.load();
+      } catch (e) {
+        wx.showModal({ title: '结束失败', content: e.message || '请稍后再试', showCancel: false });
+      } finally { this.setData({ closeBusy: false }); }
+    });
   },
 
-  async reopenDraw() {
-    if (!this.data.canReopen || this.data.closeBusy) return;
-    const go = await new Promise((done) => wx.showModal({
-      title: '恢复这个活动？',
-      content: '恢复后活动回到原来的状态，未打场次可以继续录分或报名。',
-      confirmText: '恢复活动',
-      success: (x) => done(x.confirm),
-      fail: () => done(false),
-    }));
-    if (!go) return;
-    this.setData({ closeBusy: true });
-    try {
-      await db.closeDraw(this.id, false);
-      wx.showToast({ title: '活动已恢复', icon: 'success' });
-      await this.load();
-    } catch (e) {
-      wx.showModal({ title: '恢复失败', content: e.message || '请稍后再试', showCancel: false });
-    } finally { this.setData({ closeBusy: false }); }
+  reopenDraw() {
+    if (!this.data.canReopen || this.data.closeBusy) return undefined;
+    return this.once('closeLock', async () => {
+      const go = await new Promise((done) => wx.showModal({
+        title: '恢复这个活动？',
+        content: '恢复后活动回到原来的状态，未打场次可以继续录分或报名。',
+        confirmText: '恢复活动',
+        success: (x) => done(!!x.confirm),
+        fail: () => done(false),
+      }));
+      if (!go) return;
+      this.setData({ closeBusy: true });
+      try {
+        await db.closeDraw(this.id, false);
+        wx.showToast({ title: '活动已恢复', icon: 'success' });
+        await this.load();
+      } catch (e) {
+        wx.showModal({ title: '恢复失败', content: e.message || '请稍后再试', showCancel: false });
+      } finally { this.setData({ closeBusy: false }); }
+    });
   },
 
+  // 删除活动（仅管理员，原因必选、留档；旧活动的非管理员发起人也不能绕过）
   remove() {
-    if (!this.data.isOwner) { this.adminRemove(); return; }
-    wx.showModal({
-      title: '删除这个活动？',
-      content: '删除后所有人都看不到这个活动了，已录的比分不再算进战绩，未处理的申请会作废',
-      confirmColor: '#e5484d',
-      success: async (r) => {
-        if (!r.confirm) return;
-        this.removeNow('');
-      },
+    if (!this.data.canEdit || this.removing) return undefined;
+    return this.once('removeLock', async () => {
+      const go = await new Promise((done) => wx.showModal({
+        title: this.data.isOwner ? '删除这个活动？' : '删除这个活动（管理员）',
+        content: this.data.isOwner
+          ? '删除后所有人都看不到这个活动了，已录的比分不再算进战绩，未处理的申请会作废。下一步选择删除原因，会留档。'
+          : '已录的比分不再算进战绩。下一步选择删除原因，会留档。',
+        confirmText: '继续',
+        confirmColor: '#e5484d',
+        success: (x) => done(!!x.confirm),
+        fail: () => done(false),
+      }));
+      if (!go) return;
+      const reason = await pick.reason('drop', '删除原因');
+      if (!reason) return;
+      await this.removeNow(reason);
     });
   },
 
   // 置顶 / 取消置顶（管理员，2026-11-24 用户要求）：活动列表里排在最前面
-  async togglePin() {
-    if (!this.data.canEdit || this.data.pinBusy) return;
-    const pinned = !this.data.draw.pinnedAt;
-    if (!pinned) { // 已置顶：确认后再取消，免得误点
-      const go = await new Promise((done) => wx.showModal({ title: '取消置顶？', content: '取消后这个活动回到活动列表原来的位置', confirmText: '取消置顶', cancelText: '保留', success: (x) => done(x.confirm), fail: () => done(false) }));
-      if (!go) return;
-    }
-    this.setData({ pinBusy: true });
-    try {
-      await db.pinDraw(this.id, pinned);
-      this.d = Object.assign({}, this.d, { pinnedAt: pinned ? Date.now() : 0 });
-      this.setData({ 'draw.pinnedAt': pinned ? Date.now() : 0 });
-      wx.showToast({ title: pinned ? '已置顶' : '已取消置顶', icon: 'none' });
-    } catch (e) {
-      wx.showModal({ title: pinned ? '置顶失败' : '取消置顶失败', content: e.message || '请稍后再试', showCancel: false });
-    }
-    this.setData({ pinBusy: false });
+  togglePin() {
+    if (!this.data.canEdit || this.data.pinBusy) return undefined;
+    return this.once('pinLock', async () => {
+      const pinned = !this.data.draw.pinnedAt;
+      if (!pinned) { // 已置顶：确认后再取消，免得误点
+        const go = await new Promise((done) => wx.showModal({ title: '取消置顶？', content: '取消后这个活动回到活动列表原来的位置', confirmText: '取消置顶', cancelText: '保留', success: (x) => done(!!x.confirm), fail: () => done(false) }));
+        if (!go) return;
+      }
+      this.setData({ pinBusy: true });
+      try {
+        await db.pinDraw(this.id, pinned);
+        this.d = Object.assign({}, this.d, { pinnedAt: pinned ? Date.now() : 0 });
+        this.setData({ 'draw.pinnedAt': pinned ? Date.now() : 0 });
+        wx.showToast({ title: pinned ? '已置顶' : '已取消置顶', icon: 'none' });
+      } catch (e) {
+        wx.showModal({ title: pinned ? '置顶失败' : '取消置顶失败', content: e.message || '请稍后再试', showCancel: false });
+      } finally {
+        this.setData({ pinBusy: false });
+      }
+    });
   },
 
-  // 管理员删除别人发起的活动：必须选原因（留档）
-  async adminRemove() {
-    const go = await new Promise((done) => wx.showModal({ title: '删除这个活动（管理员）', content: '已录的比分不再算进战绩。下一步选择删除原因，会留档。', confirmText: '继续', confirmColor: '#e5484d', success: (x) => done(x.confirm), fail: () => done(false) }));
-    if (!go) return;
-    const reason = await pick.reason('drop', '删除原因');
-    if (!reason) return;
-    this.removeNow(reason);
-  },
-  // 删除时显示「正在删除」，删完直接返回（提示会带到上一页）
+  // 删除时显示「正在删除」，删完返回上一页（分享直达无上一页时回活动首页）
   async removeNow(reason) {
     if (this.removing) return;
     this.removing = true;
@@ -1424,7 +1550,7 @@ Page({
       await db.removeDraw(this.id, reason, E.titleOf(this.d));
       wx.hideLoading();
       wx.showToast({ title: '已删除' });
-      wx.navigateBack();
+      wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/draw/draw' }) });
     } catch (e) {
       wx.hideLoading();
       wx.showModal({ title: '删除失败', content: e.message || '请稍后再试', showCancel: false });

@@ -269,7 +269,7 @@ const ORD_MATCHES = [['date', 'desc'], ['createdAt', 'desc']];
 const ORD_PLAYERS = [['createdAt', 'asc']];
 const cleared = () => Object.assign(new Error('缓存已清除'), { code: 'CACHE_CLEARED' });
 // 只有云函数是旧版本（未知操作）才退回分页读取（数据太大 tooLarge 在 datasetRaw 里直接返回 null）；
-// 网络异常、不是成员（NOT_MEMBER）、缓存已清除都照常报错，不能悄悄改成分页再读一遍
+// 网络异常、缓存已清除都照常报错，不能悄悄改成分页再读一遍
 const datasetFallback = (e) => { if (e && e.code !== 'CACHE_CLEARED' && /未知操作/.test(e.message || '')) return null; throw e; };
 let generation = 0; // 清除受保护缓存后，不接受此前请求的整理结果
 let lastDs = null; // 上一次取到的数据集（内存里）：{ hash, matches, players }
@@ -675,7 +675,7 @@ function recentRemoved() {
 function dismissRemoved() { lastRemoved = null; }
 // 置顶 / 取消置顶（管理员）
 async function pinDraw(id, pinned) { await cloudCall('pinDraw', { drawId: id, pinned: !!pinned }); }
-// 循环＋淘汰已出对阵：单淘汰空位轮空 / 由最佳第 N 名补上（管理员，单淘汰还没录分时）
+// 小组赛＋淘汰赛已出对阵：淘汰赛空位轮空 / 由最佳第 N 名补上（管理员，淘汰赛还没录分时）
 async function setFillByes(id, on) { await cloudCall('setFillByes', { drawId: id, on: !!on }); }
 // 提前结束 / 恢复活动（发起人或管理员）
 async function closeDraw(id, closed, reason) { return cloudCall('closeDraw', { drawId: id, closed: !!closed, reason: reason || '' }); }

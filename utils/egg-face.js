@@ -3,6 +3,7 @@
 //   打平 / 没碰过淡紫——黄绿只给正向状态（CLAUDE.md 色板），吃蛋的蛋王王冠也是淡砖红。
 //   画布 60×92（顶上留出王冠的位置），只用 app.wxss 色板里的颜色；结果是 base64 的 data URI，页面当背景图用（同 utils/racket-svg.js）。
 //   SVG 里只写 ASCII。只在小程序端用，不进云函数。
+//   「驴棚」（2026-12-17 用户要求，打到抢七得一头驴）的驴脸也在这里：donkey1「磨叽」半闭眼冒汗，donkey5「驴主」戴王冠，同一块画布、同一套色板。
 const { b64 } = require('./racket-svg');
 
 // 键：take / give + 称号的门槛（和 pages/rank/rank.js 的 EGG_TITLES 对应），plus / minus / even / none 是我的蛋账
@@ -66,14 +67,49 @@ function svgOf(key) {
     '</svg>';
 }
 
+// 驴棚的驴脸：键是 donkey + 称号门槛（和 pages/rank/rank.js 的 EGG_TITLES.donkey 对应）
+const DONKEYS = {
+  donkey1: { eyes: 'sleepy', mouth: 'wave', sweat: true }, // 磨叽：半闭眼、冒汗
+  donkey5: { eyes: 'smug', mouth: 'smirk', crown: true }, // 驴主：眯眼得意、王冠
+};
+const D_EYES = {
+  sleepy: `<path d="M16.5 40.5q4.5 3.2 9 0M34.5 40.5q4.5 3.2 9 0" ${LINE}/><path d="M17 37.5h8M35 37.5h8" stroke="#8484B6" stroke-width="2" stroke-linecap="round"/>`,
+  smug: `<path d="M16.5 40q4.5-4.6 9 0M34.5 40q4.5-4.6 9 0" ${LINE}/>`,
+};
+const D_MOUTH = {
+  wave: `<path d="M24 68q3-2.6 6 0t6 0" ${LINE}/>`,
+  smirk: `<path d="M24 67.5q6 3.6 12-2" ${LINE}/>`,
+};
+/** 一张驴脸的 SVG 文本：两只长耳朵、灰紫色的头、浅色口鼻 */
+function donkeySvgOf(key) {
+  const f = DONKEYS[key];
+  if (!f) return '';
+  const ear = (x, r) => `<g transform="rotate(${r} ${x} 18)"><ellipse cx="${x}" cy="4" rx="6.6" ry="16.5" fill="#B9B9DA" stroke="#8484B6" stroke-opacity="0.5"/>` +
+    `<ellipse cx="${x}" cy="6" rx="3.1" ry="11" fill="#DDA9A9" fill-opacity="0.75"/></g>`;
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -14 60 92" width="60" height="92">' +
+    '<ellipse cx="30" cy="75" rx="19" ry="3" fill="#2E2E4A" fill-opacity="0.16"/>' + // 影子
+    ear(17, -20) + ear(43, 20) +
+    '<path d="M30 17C43 17 51 27 51 41C51 50 49 55 47 59L13 59C11 55 9 50 9 41C9 27 17 17 30 17Z" fill="#B9B9DA" stroke="#8484B6" stroke-opacity="0.45"/>' +
+    '<ellipse cx="30" cy="62" rx="17.5" ry="12" fill="#EFEFF6" stroke="#8484B6" stroke-opacity="0.35"/>' + // 口鼻
+    (f.crown
+      ? '<path d="M21 21L19 8 25.5 13 30 4 34.5 13 41 8 39 21Z" fill="#A3A3CB" stroke="#6E6EA3" stroke-width="1.4" stroke-linejoin="round"/>'
+      : '<path d="M23 22q2-7 4.5-1q2.5-7 5 0q2.5-6 4.5 1" fill="#8484B6"/>') + // 王冠 / 一撮鬃毛
+    D_EYES[f.eyes] +
+    '<g fill="#8484B6"><ellipse cx="23.5" cy="60" rx="2.2" ry="3"/><ellipse cx="36.5" cy="60" rx="2.2" ry="3"/></g>' + // 鼻孔
+    D_MOUTH[f.mouth] +
+    (f.sweat ? '<path d="M50 30q3.6 5.6 0 8.4q-3.6-2.8 0-8.4Z" fill="#DCDCEA" stroke="#8484B6" stroke-opacity="0.5"/>' : '') +
+    '</svg>';
+}
+
 let all = null;
-/** 所有表情的 data URI：{ take1: 'data:image/svg+xml;base64,…', … }（只生成一次） */
+/** 所有表情（表情蛋和驴脸）的 data URI：{ take1: 'data:image/svg+xml;base64,…', donkey1: …, … }（只生成一次） */
 function uris() {
   if (!all) {
     all = {};
     Object.keys(FACES).forEach((k) => { all[k] = 'data:image/svg+xml;base64,' + b64(svgOf(k)); });
+    Object.keys(DONKEYS).forEach((k) => { all[k] = 'data:image/svg+xml;base64,' + b64(donkeySvgOf(k)); });
   }
   return all;
 }
 
-module.exports = { FACES, svgOf, uris };
+module.exports = { FACES, DONKEYS, svgOf, donkeySvgOf, uris };

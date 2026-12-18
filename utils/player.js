@@ -4,6 +4,7 @@
 const R = require('./rating');
 const S = require('./stats');
 const { outcomeOf, isNormal, initialOf, colorOf } = require('./rules');
+const { tsOf } = require('./event');
 const CA = require('./career');
 const SE = require('./season');
 const H = require('./highlight');
@@ -117,7 +118,7 @@ function h2hView(matches, myKey, myName, key, name, tagsOf) {
   if (double.played) chips.push({ k: 'double', label: '双打交手', text: `${double.win} 胜 ${double.lose} 负`, sub: `${double.played} 场`, tone: '' });
   if (partner.played) chips.push({ k: 'partner', label: '做搭档', text: `${partner.win} 胜 ${partner.lose} 负`, sub: `胜率 ${partner.rate}%`, tone: 'lime' });
   const rows = list.map((x) => x.m)
-    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || String(y._id).localeCompare(String(x._id)))
+    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || tsOf(y) - tsOf(x) || String(y._id || '').localeCompare(String(x._id || '')))
     .slice(0, H2H_ROWS).map((m) => matchRow(m, myKey, myName, {}, tagsOf));
   return {
     played: normal.length, win, lose: normal.length - win, total: list.length,
@@ -159,7 +160,7 @@ function partnersView(matches, key, name) {
 function careerView(matches, uid, name, history, pre) {
   const c = CA.career(matches, uid, name, history, pre);
   const cur = SE.current();
-  // 生涯成就下面一行小字的 3 项（去掉常年为 0 的「最后一轮 / 当前连胜」）；有冠军时首项高亮「冠军」，未夺冠时显示「参加活动」
+  // 生涯成就下面一行小字的 3 项（去掉常年为 0 的「决赛 / 当前连胜」）；有冠军时首项高亮「冠军」，未夺冠时显示「参加活动」
   const cells = [
     c.titles.length ? { n: String(c.titles.length), l: '冠军' } : { n: String(c.events), l: '参加活动' },
     { n: String(c.bestStreak), l: '最长连胜' },
@@ -362,7 +363,7 @@ function styleView(matches, key, name, ratings, clutch, heatmap) {
   }
   let wins = 0, gWon = 0, gTot = 0, toughMine = 0, toughTot = 0, curSt = 0, bestSt = 0;
   const preMap = (ratings && ratings.pre) || {};
-  const sorted = normal.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  const sorted = normal.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || tsOf(a) - tsOf(b));
   sorted.forEach((m) => {
     const side = sideOf(m, key, name), opp = side === 'a' ? 'b' : 'a';
     const w = m.winner === side;
@@ -459,7 +460,7 @@ function playerView(profiles, players, matches, uid) {
   const pv = partnersView(matches || [], uid, p.name);
   const rows = mine
     .slice()
-    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || String(y._id).localeCompare(String(x._id)))
+    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || tsOf(y) - tsOf(x) || String(y._id || '').localeCompare(String(x._id || '')))
     .map((m) => matchRow(m, uid, p.name, deltaOf, tagsOf));
   const last = r && r.history.length ? r.history[r.history.length - 1].delta : null;
   const selfLv = typeof p.level === 'number' ? p.level : null;
@@ -503,7 +504,7 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
   const year = String(yearStr || (view && view.heatmap && view.heatmap.year) || new Date().getFullYear());
   const prefix = year + '-';
   const mine = (matches || []).filter((m) => String(m.date || '').indexOf(prefix) === 0 && sideOf(m, key, name));
-  const normal = mine.filter((m) => isNormal(m)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+  const normal = mine.filter((m) => isNormal(m)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || tsOf(a) - tsOf(b));
   let win = 0, lose = 0, gamesWon = 0, gamesLost = 0, curSt = 0, bestStreak = 0;
   const daySet = {}, monthCnt = {}, oppMap = {};
   mine.forEach((m) => {

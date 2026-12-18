@@ -128,55 +128,68 @@ test('遭遇赛 · 创建和生成：每人单独报名；每队正好 3 人；�
   no(await asAdmin(env, 'handleWithdraw', { drawId: id, entrant: T1, approve: true, policy: 'walkover', reason: '受伤' }), /整队退赛/);
 });
 
-test('遭遇赛 · 阵容：只有这次对抗两队的人能交、单打要是本队的；公布前只有本队看得到，别人只知道交没交；网关读不到', async () => {
+test('遭遇赛 · 阵容：分组循环只交 1 套固定出战方案且提交后即锁定不可更改；公布前只有本队看得到，别人只知道交没交；网关读不到', async () => {
   const env = setup();
   const id = await teamDraw(env);
   const t = tieOfTeams(env, id, T1, T2);
   no(await env.call('gus', 'submitLineup', { drawId: id, key: t.key, single: 'Gus' }), /两队的球员/);
   no(await env.call('alice', 'submitLineup', { drawId: id, key: t.key, single: 'Dora' }), /本队/);
   no(await env.call('alice', 'submitLineup', { drawId: id, key: 'g0-9-9', single: 'Alice' }), /找不到/);
-  ok(await env.call('alice', 'submitLineup', { drawId: id, key: t.key, single: 'Bob' }));
-  ok(await env.call('carl', 'submitLineup', { drawId: id, key: t.key, single: 'Alice' })); // 队友改了：以最后交的为准
+  ok(await env.call('alice', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Alice' }));
+  // 分组循环一经提交即锁定，队友或本人均不得再次更改
+  no(await env.call('carl', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Bob' }), /不得更改/);
+  no(await env.call('alice', 'submitLineup', { drawId: id, key: t.key, single: 'Bob' }), /不得更改/);
   const mine = ok(await env.call('bob', 'drawDetail', { drawId: id })).lineup;
-  assert.deepStrictEqual([mine.mine, mine.sent], [{ [t.key]: 'Alice' }, { [t.key]: [T1] }], '本队看得到自己交的');
+  const t13 = tieOfTeams(env, id, T1, T3);
+  assert.deepStrictEqual(mine.mine, { [t.key]: 'Alice', [t13.key]: 'Alice' }, '分组循环固定方案自动覆盖本队全部未公布分组对抗');
+  assert.deepStrictEqual(mine.sent[t.key], [T1]);
+  assert.deepStrictEqual([mine.group.locked, mine.group.mine, mine.group.submitted], [true, 'Alice', [T1]]);
   const opp = ok(await env.call('dora', 'drawDetail', { drawId: id })).lineup;
-  assert.deepStrictEqual([opp.mine, opp.sent], [{}, { [t.key]: [T1] }], '对手只知道交了，不知道是谁');
+  assert.deepStrictEqual([opp.mine, opp.sent[t.key], opp.group.locked, opp.group.mine], [{}, [T1], false, ''], '对手只知道交了，不知道是谁');
   assert.ok(!/singles/.test(JSON.stringify(ok(await env.call('dora', 'drawDetail', { drawId: id })).draw)) && !('lineups' in env.coll('draws')[id]), '活动里没有没公布的阵容');
   no(await env.call('alice', 'data', { op: 'get', coll: 'lineups' }));
   no(await env.call('alice', 'data', { op: 'get', coll: 'lineups', where: { drawId: id } }));
 });
 
-test('遭遇赛 · 统一公布：只有发起人或管理员；两队都交了的才公布；公布后能录分、不能再改阵容，单打双打各记各的正式战绩；积分榜按对抗算', async () => {
+test('遭遇赛 · 统一公布：只有发起人或管理员；两队都交了的才公布；公布后能录分、不能再改阵容，单打双打各记各的正式战绩；积分榜按单双打加总胜负场与总净胜局算', async () => {
   const env = setup();
   const id = await teamDraw(env);
   const t = tieOfTeams(env, id, T1, T2);
-  ok(await env.call('alice', 'submitLineup', { drawId: id, key: t.key, single: 'Alice' }));
+  ok(await env.call('alice', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Alice' }));
   no(await env.call('bob', 'revealLineups', { drawId: id }), /发起人或管理员/);
   no(await asAdmin(env, 'revealLineups', { drawId: id }), /两队都交了/);
-  ok(await env.call('eve', 'submitLineup', { drawId: id, key: t.key, single: 'Eve' }));
+  ok(await env.call('eve', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Eve' }));
   const r = ok(await asAdmin(env, 'revealLineups', { drawId: id }));
   assert.deepStrictEqual([r.revealed, r.waiting], [1, 2]);
   const d = env.coll('draws')[id];
   assert.deepStrictEqual(Object.keys(d.lineups), [t.key]);
   assert.ok(Object.values(env.coll('requests')).some((x) => x.type === 'revealLineups' && x.by === ADMIN), '公布留档');
-  no(await env.call('alice', 'submitLineup', { drawId: id, key: t.key, single: 'Bob' }), /已经公布/);
+  no(await env.call('alice', 'submitLineup', { drawId: id, key: t.key, single: 'Bob' }), /不得更改/);
   const subs = schOf(env, id).filter((x) => x.tie.key === t.key);
   const s = subs.find((x) => x.tie.sub === 's'), dbl = subs.find((x) => x.tie.sub === 'd');
   const flip = s.a !== 'Alice';
   assert.deepStrictEqual([s.ready, [s.a, s.b].sort(), [dbl.a, dbl.b].sort()], [true, ['Alice', 'Eve'], ['Bob / Carl', 'Dora / Finn']]);
   no(await env.call('alice', 'recordEventMatch', { drawId: id, key: dbl.key, sets: [{ a: 4, b: 1 }] }), /只有这场的球员/, '打单打的人不能录双打');
   ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: s.key, sets: [flip ? { a: 0, b: 4 } : { a: 4, b: 0 }] })); // Alice 4:0 Eve
+  // 只打完单打时，积分榜即实时计入单打胜负场和净胜局
+  const midTable = E.groupsFor(drawOf(env, id), recsOf(env, id))[0].table;
+  assert.deepStrictEqual(midTable.find((x) => x.name === T1).win, 1);
   ok(await env.call('bob', 'recordEventMatch', { drawId: id, key: dbl.key, sets: [flip ? { a: 4, b: 2 } : { a: 2, b: 4 }] })); // Bob/Carl 2:4 Dora/Finn
   const recs = recsOf(env, id);
   assert.deepStrictEqual(recs.map((m) => [m.drawKey.slice(-1), m.type, m.a.length]).sort(), [['d', 'double', 2], ['s', 'single', 1]]);
   const tie = tieOfTeams(env, id, T1, T2);
   assert.deepStrictEqual([tie.done, tie.a === T1 ? tie.winner : tie.winner === 'a' ? 'b' : 'a', E.tieText(tie.tie).replace(/局数 (\d+):(\d+)/, (m, x, y) => (tie.a === T1 ? m : `局数 ${y}:${x}`))], [true, 'a', '1:1 · 局数 6:4'], 'T1 1:1 靠局数 6:4 赢');
   const table = E.groupsFor(drawOf(env, id), recsOf(env, id))[0].table;
-  assert.deepStrictEqual(table.map((x) => [x.name, x.win, x.lose, x.setDiff, x.gameDiff]), [[T1, 1, 0, 0, 2], [T3, 0, 0, 0, 0], [T2, 0, 1, 0, -2]]);
-  // 页面：对抗头、选单打、统一公布；对阵表里点对抗跳到场次
+  // T1：单打胜 4:0、双打负 2:4 → 加总 1 胜 1 负，总净胜局 +2，双打净胜局 -2；T2：加总 1 胜 1 负，总净胜局 -2，双打净胜局 +2
+  assert.deepStrictEqual(table.map((x) => [x.name, x.win, x.lose, x.gameDiff, x.dblGameDiff]), [[T1, 1, 1, 2, -2], [T2, 1, 1, -2, 2], [T3, 0, 0, 0, 0]]);
+  // 第三队随后交分组循环方案，发起人再次统一公布：T1/T2 沿用之前锁定的方案，一次性公布剩下 2 次对抗
+  ok(await env.call('gus', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Gus' }));
+  const r2 = ok(await asAdmin(env, 'revealLineups', { drawId: id }));
+  assert.deepStrictEqual([r2.revealed, r2.waiting], [2, 0]);
+  // 页面：对抗头、选单打、统一公布；积分榜表头为「净胜局 / 双净局」
   const w = read('pages/draw-view/draw-view.wxml');
   assert.ok(/bindtap="pickLineup"/.test(w) && /bindtap="revealLineups"/.test(w) && /item\.tieHead/.test(w));
-  assert.ok(/isTeam \? '净胜场' : '净胜盘'/.test(read('components/draw-board/draw-board.wxml')));
+  assert.ok(/isTeam \? '净胜局' : '净胜盘'/.test(read('components/draw-board/draw-board.wxml')) && /isTeam \? '双净局' : '净胜局'/.test(read('components/draw-board/draw-board.wxml')));
 });
 
 // 对阵表组件（积分榜、单淘汰对阵卡）
@@ -289,33 +302,50 @@ test('创建页 · 随机搭档：选双打后可选「随机搭档」；分档�
   assert.deepStrictEqual([p.settings().pairing, p.prePair(), p.data.tierOn], [undefined, true, false], '固定搭档照旧按点选顺序两两一队');
 });
 
-test('创建页 · 遭遇赛：一队 3 人、按档每档出 1 人组队；报名上限按队；没有混双；积分不能在活动里结算', () => {
+test('创建页 · 遭遇赛：一队 3 人、按 ABC 三档配比（A+B+C / B+B+C / B+B+B）组队；支持手动互换队员与非法配比拦截；报名上限按队；没有混双；积分不能在活动里结算', () => {
   const p = newPage();
   p.setData({ category: 'mixed' });
   p.setType({ currentTarget: { dataset: { v: 'team' } } });
-  assert.deepStrictEqual([p.data.type, p.data.category, p.unitN(), p.settings().type, p.data.limits.indexOf(12) >= 0], ['team', '', 3, 'team', true]);
+  assert.deepStrictEqual([p.data.type, p.data.category, p.unitN(), p.settings().type, p.data.limits.indexOf(8) >= 0], ['team', '', 3, 'team', true]);
   assert.match(p.data.heroSub, /遭遇赛/);
   p.selectAll();
-  const tier = { Alice: 4, Bob: 4, Carl: 4, Dora: 3.5, Eve: 3.5, Finn: 3.5, Gus: 3, Hana: 3, Ivy: 3 };
+  const tier = { Alice: 'A', Bob: 'A', Carl: 'A', Dora: 'B', Eve: 'B', Finn: 'B', Gus: 'C', Hana: 'C', Ivy: 'C' };
   Object.keys(tier).forEach((name) => p.setTier({ currentTarget: { dataset: { name, t: tier[name] } } }));
+  assert.strictEqual(p.data.isTeamPool, true);
+  assert.strictEqual(p.data.tierSum, 'A 档 3 人 · B 档 3 人 · C 档 3 人');
+  assert.strictEqual(p.data.poolPlan, '可组：3 队 A+B+C');
   p.tierPairTap();
   assert.strictEqual(p.data.teamList.length, 3);
-  p.data.teamList.forEach((t) => assert.deepStrictEqual(t.name.split(' / ').map((n) => tier[n]).sort(), [3, 3.5, 4], '每档各出 1 人'));
+  p.data.teamList.forEach((t) => {
+    assert.strictEqual(t.combo, 'A+B+C');
+    assert.strictEqual(t.valid, true);
+  });
   assert.ok(p.data.canDraw);
+  // 手动互换队员造成双 A（A+A+B 与 B+C+C）：实时标红且拦截生成对阵；换回后恢复
+  const m0 = p.data.teamList[0].members.find((m) => m.tier === 'A').name;
+  const m1 = p.data.teamList[1].members.find((m) => m.tier === 'B').name;
+  p.tapTeamMember({ currentTarget: { dataset: { name: m0 } } });
+  assert.strictEqual(p.data.swapPick, m0);
+  p.tapTeamMember({ currentTarget: { dataset: { name: m1 } } });
+  assert.strictEqual(p.data.canDraw, false, '手动换出双 A 必须拦截');
+  assert.ok(p.data.teamList.some((t) => !t.valid));
+  p.tapTeamMember({ currentTarget: { dataset: { name: m0 } } });
+  p.tapTeamMember({ currentTarget: { dataset: { name: m1 } } });
+  assert.strictEqual(p.data.canDraw, true, '换回合法配比后恢复可生成');
   p.doDraw();
   assert.deepStrictEqual([p.data.preview.type, p.data.preview.entrants.length, Object.values(p.data.preview.teams).every((t) => t.length === 3)], ['team', 3, true]);
   p.setData({ cupOn: true, cupKind: 'encounter' });
   p.refresh();
   assert.match(p.data.cupErr, /补录/);
   const w = read('pkg-manage/draw-new/draw-new.wxml');
-  assert.ok(/data-v="team" bindtap="setType">遭遇赛/.test(w) && /bindtap="setPairing">随机搭档/.test(w) && /bindtap="setTier"/.test(w));
+  assert.ok(/data-v="team" bindtap="setType">遭遇赛/.test(w) && /bindtap="setPairing">随机搭档/.test(w) && /bindtap="setTier"/.test(w) && /bindtap="tapTeamMember"/.test(w));
 });
 
-test('活动详情 · 遭遇赛：每次对抗前一行对抗头（阵容几队交了、对抗比分）；本队能选谁打单打，别的队看不到；发起人看到「统一公布」', async () => {
+test('活动详情 · 遭遇赛：分组循环本队阵容合并为 1 行锁定方案（提交后显示已锁定、不可改）；对手看不到选了谁；发起人看到「统一公布」与分组循环定阵进度', async () => {
   const env = setup();
   const id = await teamDraw(env);
   const t = tieOfTeams(env, id, T1, T2);
-  ok(await env.call('alice', 'submitLineup', { drawId: id, key: t.key, single: 'Carl' }));
+  ok(await env.call('alice', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Carl' }));
   const def = loadDef('pages/draw-view/draw-view.js', { '../../utils/db': { cachedPlayersFull: () => [] }, '../../utils/cloud': {}, '../../utils/pick': {}, '../../utils/share-card': {} }, {});
   const d = E.publicDraw(drawOf(env, id));
   const view = async (who, manage) => {
@@ -326,19 +356,20 @@ test('活动详情 · 遭遇赛：每次对抗前一行对抗头（阵容几队�
   };
   const bob = await view('bob', false);
   const head = bob.schedule.find((x) => x.tieHead && x.tieHead.key === t.key).tieHead;
-  assert.deepStrictEqual([head.lineup, head.pick, head.team], ['阵容 1/2 队已交', '本队已交：Carl 打单打 · 改', T1]);
+  assert.deepStrictEqual([head.lineup, head.pick, head.lockedNote, head.team], ['阵容 1/2 队已交', '', '本队已锁定：Carl 打单打（小组赛不可更改）', T1]);
   const dora = (await view('dora', false)).schedule.find((x) => x.tieHead && x.tieHead.key === t.key).tieHead;
-  assert.deepStrictEqual([dora.lineup, dora.pick], ['阵容 1/2 队已交', '选谁打单打 ›'], '对手看不到 T1 选了谁');
-  // 本队阵容卡（12-13 用户要求，对阵一出来就能选）：本队每次还没公布的对抗一行
-  assert.deepStrictEqual(bob.myLineups.map((x) => [x.opp, x.picked]).sort(), [[T2, 'Carl'], [T3, '']]);
-  assert.ok(bob.myLineups.every((x) => /^A 组 · 第 \d 轮$/.test(x.stage)));
-  assert.ok(/class="card my-lu"/.test(read('pages/draw-view/draw-view.wxml')) && !/tab === 'board' && myLineups/.test(read('pages/draw-view/draw-view.wxml')), '积分榜和场次都看得到');
+  assert.deepStrictEqual([dora.lineup, dora.pick, dora.lockedNote], ['阵容 1/2 队已交', '排兵布阵 ›', ''], '对手看不到 T1 选了谁，且未交时可排兵布阵');
+  // 本队阵容卡：分组循环合并为 1 行固定方案（已锁定，不能再改）
+  assert.strictEqual(bob.myLineups.length, 1);
+  assert.deepStrictEqual([bob.myLineups[0].key, bob.myLineups[0].isGroup, bob.myLineups[0].locked, bob.myLineups[0].picked], [E.GROUP_LINEUP_KEY, true, true, 'Carl']);
+  assert.ok(/class="card my-lu"/.test(read('pages/draw-view/draw-view.wxml')) && /class="lu-lock">已锁定/.test(read('pages/draw-view/draw-view.wxml')));
   const gus = await view('gus', false);
   assert.strictEqual(gus.schedule.find((x) => x.tieHead && x.tieHead.key === t.key).tieHead.pick, '', '不在这次对抗的人没有按钮');
   assert.strictEqual(gus.reveal, null);
-  assert.deepStrictEqual(gus.myLineups.map((x) => x.opp).sort(), [T1, T2], '每队只看到自己的对抗');
-  ok(await env.call('dora', 'submitLineup', { drawId: id, key: t.key, single: 'Dora' }));
-  assert.deepStrictEqual((await view(ADMIN, true)).reveal, { go: 1, wait: 2 });
+  assert.deepStrictEqual([gus.myLineups.length, gus.myLineups[0].locked], [1, false], '未提交的队看到 1 行待排兵布阵');
+  ok(await env.call('dora', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Dora' }));
+  const adm = await view(ADMIN, true);
+  assert.deepStrictEqual([adm.reveal.go, adm.reveal.wait, adm.reveal.groupNote], [1, 2, '小组赛 2/3 队已定阵']);
 });
 
 test('遭遇赛 · 换了对手要重新交：单淘汰前面改了比分、这次对抗换了对手，之前交的不算「已交」、不会被公布；没公布时录分提示阵容还没公布', async () => {
@@ -386,16 +417,17 @@ test('遭遇赛 · 换了对手要重新交：单淘汰前面改了比分、这�
   assert.ok(/fixtureVersion/.test(read('cloudfunctions/tennis/index.js').split('async function revealLineups')[1].split('async function drawDetail')[0]), '公布时核对期间没人改过比分');
 });
 
-test('生成对阵页 · 遭遇赛：第一次打开按档配好；名单再读到一次（内容一样）不重新随机；有新报名只把新来的排到后面、标成要重新配', () => {
+test('生成对阵页 · 遭遇赛：第一次打开按 ABC 选手池配好；名单再读到一次（内容一样）不重新随机；有新报名只把新来的排到后面、标成要重新配', () => {
   const p = newPage();
-  const full = NAMES.concat(['Jack']).map((name) => ({ name, uid: name.toLowerCase(), self: true }));
+  const lv = { Alice: 3.5, Bob: 3.5, Carl: 3.5, Dora: 3.0, Eve: 3.0, Finn: 3.0, Gus: 2.5, Hana: 2.5, Ivy: 2.5, Jack: 3.0 };
+  const full = NAMES.concat(['Jack']).map((name) => ({ name, uid: name.toLowerCase(), self: true, level: lv[name] }));
   const su = (names) => names.map((name, i) => ({ _id: 's' + i, drawId: 'x', name, _openid: name.toLowerCase(), createdAt: i + 1 }));
   const draw = { _id: 'x', status: 'signup', type: 'team', mode: 'groups', groupCount: 1, title: '遭遇赛' };
   p.drawId = 'x';
   p.setData({ fromSignup: true });
   p.applySignups(draw, su(NAMES), full, []);
   const first = p.selected.slice();
-  assert.ok(p.data.canDraw && p.data.teamList.length === 3, '第一次打开先配好');
+  assert.ok(p.data.canDraw && p.data.teamList.length === 3, '第一次打开先按 ABC 配好');
   for (let i = 0; i < 5; i++) {
     p.applySignups(draw, su(NAMES), full, []);
     assert.deepStrictEqual(p.selected, first, '配好的不再悄悄变');
@@ -500,7 +532,7 @@ test('P1-11 · 遭遇赛周边全链路：未公布阵容时的下一场 / 排�
   ];
   const wv = WV.withdrawView(dKo, E.scheduleOf(dKo, koMs), () => false);
   assert.strictEqual(wv.rows.length, 1);
-  assert.ok(!/赢下最后一轮/.test(wv.rows[0].impact) && /进入下一轮/.test(wv.rows[0].impact), '半决赛弃权不能误报赢下最后一轮：' + wv.rows[0].impact);
+  assert.ok(!/赢下决赛/.test(wv.rows[0].impact) && /晋级/.test(wv.rows[0].impact), '半决赛弃权不能误报赢下决赛：' + wv.rows[0].impact);
   const bd = boardOf()(dKo, koMs, null);
   assert.strictEqual(bd.champion.finalScore, '1:1 · 局数 6:4', '冠军卡写出 1:1 局数说明');
   const pm = DP.buildModel(dKo, koMs);
@@ -537,6 +569,38 @@ test('P1-11 · 遭遇赛周边全链路：未公布阵容时的下一场 / 排�
   assert.ok((env.coll('draws')[id].fixtureVersion || 0) > fvBefore, '撤销比分后递增 fixtureVersion');
   assert.strictEqual(env.coll('draws')[id].lineups['1-0'], undefined, '撤销半决赛后失效的决赛已公布阵容被清理');
   assert.ok(env.coll('draws')[id].lineups['0-0'], '本场半决赛已公布阵容保留');
+});
+
+test('单淘汰交阵容 / 统一公布：期间别的场地录了分（只是 fixtureVersion 变了）自动重读再试，不让人刷新；一直在变才让刷新；对阵版本变了照旧让刷新', async () => {
+  const env = setup();
+  const T4 = 'Jack / Kate / Leo';
+  const teams4 = Object.assign({ [T4]: ['Jack', 'Kate', 'Leo'] }, TEAMS);
+  env.members([['jack', 'Jack'], ['kate', 'Kate'], ['leo', 'Leo']]);
+  const id = ok(await asAdmin(env, 'createDraw', {
+    draw: {
+      title: '淘汰遭遇赛', mode: 'bracket', size: 4, type: 'team',
+      entrants: [T1, T2, T3, T4], teams: teams4, uidOf: uidMap(NAMES.concat(['Jack', 'Kate', 'Leo'])),
+      lines: [T1, T2, T3, T4].map((name) => ({ name })),
+    },
+  })).id;
+  const bump = (field) => { const d = env.coll('draws')[id]; d[field] = (d[field] || 0) + 1; };
+  // 读完比分紧接着别的场地录了一次分：交阵容照样成功
+  let times = 1;
+  env.afterQuery = async (coll) => { if (coll === 'matches' && times > 0) { times--; bump('fixtureVersion'); } };
+  ok(await env.call('alice', 'submitLineup', { drawId: id, key: '0-0', single: 'Alice' }));
+  // 每次读完都有人录分：重试 3 次后才让刷新
+  times = 99;
+  no(await env.call('dora', 'submitLineup', { drawId: id, key: '0-0', single: 'Dora' }), /刷新/);
+  times = 0;
+  ok(await env.call('dora', 'submitLineup', { drawId: id, key: '0-0', single: 'Dora' }));
+  // 统一公布同理
+  times = 1;
+  ok(await asAdmin(env, 'revealLineups', { drawId: id }));
+  assert.ok(env.coll('draws')[id].lineups['0-0'], '重读后照常公布');
+  // 对阵 / 单淘汰版本变了：不重试，直接让刷新
+  env.afterQuery = async (coll) => { if (coll === 'matches') bump('koVersion'); };
+  no(await env.call('gus', 'submitLineup', { drawId: id, key: '0-1', single: 'Gus' }), /刷新/);
+  env.afterQuery = null;
 });
 
 test('P1-9 & P1-10 · 创建页套模板/复刻重置 entry 与 preview；生成对阵页冷启动缺球员资料时云端回来后自动重按真实水平分档', async () => {
@@ -619,6 +683,363 @@ test('P2 · 创建与生成对阵页：报名后改名仍按 uid 取到真实等
   pCreate.setPairing({ currentTarget: { dataset: { v: 'random' } } });
   assert.strictEqual(pCreate.data.pre.length, 2, '切随机搭档后拆成 2 条单人预填');
   assert.deepStrictEqual(pCreate.data.pre.map((x) => [x.playerId, x.partnerId]), [['alice', ''], ['bob', '']]);
+});
+
+test('遭遇赛 ABC 选手池（2026-12-15）：自动按 LULU 水平/自评分档、管理员随时调档、24 人 8 队（4A+14B+6C）组队与 2 组均衡分配', async () => {
+  // 1. 档位阈值与合法配比算法
+  assert.deepStrictEqual([E.poolTierOf(4.2), E.poolTierOf(3.5), E.poolTierOf(3.49), E.poolTierOf(3.0), E.poolTierOf(2.99), E.poolTierOf(2.5), E.poolTierOf(undefined)], ['A', 'A', 'B', 'B', 'C', 'C', 'C']);
+  assert.deepStrictEqual(E.teamComboOf(['C', 'A', 'B']), { combo: 'A+B+C', valid: true, hasA: true });
+  assert.deepStrictEqual(E.teamComboOf(['B', 'C', 'B']), { combo: 'B+B+C', valid: true, hasA: false });
+  assert.deepStrictEqual(E.teamComboOf(['B', 'B', 'B']), { combo: 'B+B+B', valid: true, hasA: false });
+  assert.strictEqual(E.teamComboOf(['A', 'A', 'C']).valid, false, '禁止双 A');
+  assert.strictEqual(E.teamComboOf(['B', 'C', 'C']).valid, false, '禁止双 C');
+  assert.strictEqual(E.teamComboOf(['A', 'B', 'B']).valid, false, '禁止 A+B+B');
+
+  // 24 人：4A + 14B + 6C → 唯一配比 4 队 A+B+C + 2 队 B+B+C + 2 队 B+B+B
+  const p24 = [];
+  for (let i = 0; i < 4; i++) p24.push({ name: 'A' + (i + 1), tier: 'A' });
+  for (let i = 0; i < 14; i++) p24.push({ name: 'B' + (i + 1), tier: 'B' });
+  for (let i = 0; i < 6; i++) p24.push({ name: 'C' + (i + 1), tier: 'C' });
+  const chk24 = E.teamPoolCheck(p24);
+  assert.deepStrictEqual([chk24.ok, chk24.abc, chk24.bbc, chk24.bbb, chk24.planText], [true, 4, 2, 2, '4 队 A+B+C · 2 队 B+B+C · 2 队 B+B+B']);
+  const teams24 = E.tierTeamsABC(p24, same);
+  assert.strictEqual(teams24.length, 8);
+  const tierMap24 = Object.fromEntries(p24.map((x) => [x.name, x.tier]));
+  const combos24 = teams24.map((t) => E.teamComboOf(t.map((n) => tierMap24[n])).combo);
+  assert.deepStrictEqual(combos24, ['A+B+C', 'A+B+C', 'A+B+C', 'A+B+C', 'B+B+C', 'B+B+C', 'B+B+B', 'B+B+B']);
+  // 非法三档人数明确拦截
+  assert.match(E.teamPoolCheck([{ name: 'a', tier: 'A' }, { name: 'b', tier: 'A' }, { name: 'c', tier: 'B' }]).error, /C 档不能少于 A 档/);
+  assert.match(E.teamPoolCheck([{ name: 'a', tier: 'B' }, { name: 'b', tier: 'C' }, { name: 'c', tier: 'C' }]).error, /B 档至少需要/);
+
+  // 2. 创建页 / 生成对阵页：24 人 8 队 · 2 组 · 前 2 出线，4 支带 A 档队伍自动设为 1~4 号种子并均分到 A、B 两组（每组各 2 支带 A 档）
+  const p = newPage();
+  const full24 = p24.map((x) => ({
+    name: x.name, uid: x.name.toLowerCase(), self: true,
+    level: x.tier === 'A' ? 3.5 : x.tier === 'B' ? 3.0 : 2.5,
+  }));
+  const su24 = full24.map((x, i) => ({ _id: 's' + i, drawId: 'd24', name: x.name, _openid: x.uid, createdAt: i + 1 }));
+  const draw24 = { _id: 'd24', status: 'signup', type: 'team', mode: 'groups_ko', groupCount: 2, advance: 2, title: 'LULU 遭遇赛' };
+  p.drawId = 'd24';
+  p.setData({ fromSignup: true });
+  p.applySignups(draw24, su24, full24, []);
+  assert.strictEqual(p.data.canDraw, true);
+  assert.strictEqual(p.data.teamList.length, 8);
+  assert.strictEqual(p.seeds.length, 4, '4 支带 A 档队伍自动推为 1~4 号种子');
+  p.seeds.forEach((s) => assert.strictEqual(p.teamComboOfEnt(s).hasA, true));
+  p.doDraw();
+  const pv = p.data.preview;
+  assert.strictEqual(pv.groups.length, 2);
+  pv.groups.forEach((g) => {
+    assert.strictEqual(g.members.length, 4, '每组 4 队');
+    const aInGrp = g.members.filter((m) => p.teamComboOfEnt(m.name).hasA).length;
+    assert.strictEqual(aInGrp, 2, `${g.name} 恰好分到 2 支带 A 档队伍`);
+  });
+
+  // 3. 云端 setPoolTier 调档权限与持久化 + cleanStructure 非法配比拦截 + 活动详情选手池展示
+  const env = setup();
+  const id = ok(await asAdmin(env, 'createDraw', { draw: { title: '遭遇赛选手池', mode: 'groups_ko', groupCount: 2, advance: 2, type: 'team', date: '2026-12-22' } })).id;
+  for (const n of NAMES) ok(await env.call(n.toLowerCase(), 'signUp', { drawId: id }));
+  no(await env.call('alice', 'setPoolTier', { drawId: id, targetUid: 'alice', tier: 'A' }), /只有管理员/);
+  no(await asAdmin(env, 'setPoolTier', { drawId: id, targetUid: 'nobody', tier: 'A' }), /不在当前报名名单/);
+  no(await asAdmin(env, 'setPoolTier', { drawId: id, targetUid: 'alice', tier: 'D' }), /A、B 或 C/);
+  const rvBefore = drawOf(env, id).rosterVersion || 0;
+  const tierRes = ok(await asAdmin(env, 'setPoolTier', { drawId: id, targetUid: 'alice', tier: 'A' }));
+  assert.strictEqual(tierRes.rosterVersion, rvBefore + 1, 'setPoolTier 递增 rosterVersion 防多管理员并发覆盖分档');
+  assert.strictEqual(drawOf(env, id).rosterVersion, rvBefore + 1);
+  assert.deepStrictEqual(ok(await env.call('alice', 'drawDetail', { drawId: id })).draw.poolTiers, { alice: 'A' });
+  // 活动详情 buildSignupPatch：按 A/B/C 分三池（alice 被调为 A，bob 有 3.6 战绩归 A，carl 新人自评 3.0 归 B，其余 2.5 归 C）
+  const dvDef = loadDef('pages/draw-view/draw-view.js', { '../../utils/db': { cachedPlayersFull: () => [], cachedMatches: () => [] }, '../../utils/cloud': {}, '../../utils/pick': {}, '../../utils/share-card': {} }, {});
+  const dv = Object.assign({ matchesKnown: true }, dvDef);
+  const full9 = NAMES.map((n) => ({ name: n, uid: n.toLowerCase(), self: true, level: n === 'Carl' ? 3.0 : n === 'Bob' ? 3.5 : 2.5 }));
+  const su9 = Object.values(env.coll('signups')).filter((s) => s.drawId === id);
+  const patch = dv.buildSignupPatch(E.publicDraw(drawOf(env, id)), su9, su9[0], full9, false, [], 'alice');
+  assert.strictEqual(patch.poolSummary, 'A 档 2 人 · B 档 1 人 · C 档 6 人');
+  assert.deepStrictEqual(plain(patch.poolGroups.map((g) => g.label)), ['A 档', 'B 档', 'C 档'], '选手池只显示纯档位，不显示水平区间或强弱字样');
+  assert.ok(patch.poolGroups.every((g) => !g.desc), '选手池分组不带水平区间 desc');
+  assert.ok(!/pool-desc/.test(read('pages/draw-view/draw-view.wxml')), '选手池模板不渲染档位水平区间');
+  assert.deepStrictEqual(plain(patch.poolGroups.find((g) => g.tier === 'A').list.map((x) => x.name).sort()), ['Alice', 'Bob']);
+  assert.strictEqual(patch.poolGroups.find((g) => g.tier === 'A').list.find((x) => x.name === 'Alice').poolEdited, true);
+  // 恢复自动档位
+  const rvAfterReset = ok(await asAdmin(env, 'setPoolTier', { drawId: id, targetUid: 'alice', tier: '' })).rosterVersion;
+  assert.strictEqual(rvAfterReset, rvBefore + 2);
+  assert.strictEqual(ok(await env.call('alice', 'drawDetail', { drawId: id })).draw.poolTiers, undefined);
+  // 携带调档前的旧 rosterVersion 生成对阵会被拦截，避免并发静默覆盖分档
+  const okPT = { alice: 'A', bob: 'B', carl: 'C', dora: 'B', eve: 'B', finn: 'C', gus: 'B', hana: 'B', ivy: 'B' };
+  no(await asAdmin(env, 'generateDraw', { drawId: id, draw: { entrants: [T1, T2, T3], teams: TEAMS, uidOf: uidMap(NAMES), rosterVersion: rvBefore, poolTiers: okPT, groups: [{ members: [{ name: T1 }, { name: T2 }, { name: T3 }] }] } }), /名单已有更新/);
+  // 云端 generateDraw 带 poolTiers 时校验非法双 A 配比被拒，合法配比（带最新 rosterVersion）通过
+  const badPT = { alice: 'A', bob: 'A', carl: 'C', dora: 'B', eve: 'B', finn: 'B', gus: 'B', hana: 'B', ivy: 'B' };
+  no(await asAdmin(env, 'generateDraw', { drawId: id, draw: { entrants: [T1, T2, T3], teams: TEAMS, uidOf: uidMap(NAMES), rosterVersion: rvAfterReset, poolTiers: badPT, groups: [{ members: [{ name: T1 }, { name: T2 }, { name: T3 }] }] } }), /不符合 A\+B\+C/);
+  ok(await asAdmin(env, 'generateDraw', { drawId: id, draw: { entrants: [T1, T2, T3], teams: TEAMS, uidOf: uidMap(NAMES), rosterVersion: rvAfterReset, poolTiers: okPT, groups: [{ members: [{ name: T1 }, { name: T2 }, { name: T3 }] }] } }));
+  assert.deepStrictEqual(env.coll('draws')[id].poolTiers, okPT);
+  no(await asAdmin(env, 'setPoolTier', { drawId: id, targetUid: 'alice', tier: 'B' }), /对阵生成后不能/);
+});
+
+test('遭遇赛分组循环排名优先级（2026-12-15）：单双打加总胜负场 > 单双打加总净胜局 > 双方双打胜负关系 > 双打净胜局；淘汰阶段每轮可更改出战方案', async () => {
+  // 构造 4 队一组（A 组），测试全部 4 级排名优先级与同分打破
+  const env = createEnv();
+  env.load();
+  const names12 = NAMES.concat(['Jack', 'Kate', 'Leo']);
+  const T4 = 'Jack / Kate / Leo';
+  const teams4 = Object.assign({ [T4]: ['Jack', 'Kate', 'Leo'] }, TEAMS);
+  env.members([[ADMIN, '管理员']].concat(names12.map((n) => [n.toLowerCase(), n])));
+  const id = ok(await asAdmin(env, 'createDraw', {
+    draw: { title: '遭遇赛排名测试', mode: 'groups_ko', groupCount: 1, advance: 2, type: 'team', date: '2026-12-23' },
+  })).id;
+  for (const n of names12) ok(await env.call(n.toLowerCase(), 'signUp', { drawId: id }));
+  ok(await asAdmin(env, 'generateDraw', {
+    drawId: id,
+    draw: {
+      entrants: [T1, T2, T3, T4], teams: teams4, uidOf: uidMap(names12),
+      groups: [{ members: [{ name: T1 }, { name: T2 }, { name: T3 }, { name: T4 }] }],
+    },
+  }));
+  // 4 队提交分组循环固定方案并统一公布
+  const lead = { [T1]: 'alice', [T2]: 'dora', [T3]: 'gus', [T4]: 'jack' };
+  for (const t of [T1, T2, T3, T4]) ok(await env.call(lead[t], 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: teams4[t][0] }));
+  assert.strictEqual(ok(await asAdmin(env, 'revealLineups', { drawId: id })).revealed, 6, '一次统一公布 4 队全部 6 次分组对抗');
+
+  // 辅助按 (tA, tB) 录单打与双打比分（按 tA 在前；4 局制 4:3 / 3:4 补抢七小分）
+  const recordTie = async (ta, tb, sA, sB, dA, dB) => {
+    const tie = tieOfTeams(env, id, ta, tb);
+    const flip = tie.a !== ta;
+    const score = (x, y) => {
+      const a = flip ? y : x, b = flip ? x : y;
+      const tb = (a === 4 && b === 3) ? { tbA: 7, tbB: 5 } : (a === 3 && b === 4) ? { tbA: 5, tbB: 7 } : {};
+      return Object.assign({ a, b }, tb);
+    };
+    ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: tie.key + 's', sets: [score(sA, sB)] }));
+    ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: tie.key + 'd', sets: [score(dA, dB)] }));
+  };
+  // 场景 A：构造 T1、T2、T3 三队都是 3 胜 3 负、总净胜局都是 +2，且彼此双打套圈（T1双胜T2、T2双胜T3、T3双胜T1）→ 靠第 4 级「双打净胜局」排：T2(+4) > T1(+2) > T3(0)
+  //   同时验证：T4 是 3 胜 3 负但总净胜局 -6 排第 4（靠第 2 级总净胜局落后）
+  //   具体场次（每队共 6 场）：
+  //   T1 vs T2: 单 2:4 (T2胜, -2), 双 4:2 (T1胜, +2)
+  //   T2 vs T3: 单 1:4 (T3胜, -3), 双 4:0 (T2胜, +4)
+  //   T3 vs T1: 单 2:4 (T1胜, -2), 双 4:2 (T3胜, +2)
+  //   T1 vs T4: 单 4:2 (T1胜, +2), 双 2:4 (T4胜, -2)   → T1: 3胜3负, 总净局 0? 调整 T1 vs T4 让总净局精确如下：
+  //   精确配分：
+  //     T1 vs T2: 单 2:4 (-2), 双 4:2 (+2)
+  //     T2 vs T3: 单 0:4 (-4), 双 4:1 (+3)
+  //     T3 vs T1: 单 1:4 (-3), 双 4:2 (+2)
+  //     T1 vs T4: 单 4:1 (+3), 双 4:2 (+2) -> T1: 4胜2负? 不行要3胜3负！
+  //   让 T4 对 T1/T2/T3 各赢 1 场输 1 场（即 T4 3胜3负）：
+  //     T1 vs T2: 单 2:4, 双 4:2  (T1: 1-1, 总0, 双+2; T2: 1-1, 总0, 双-2)
+  //     T2 vs T3: 单 0:4, 双 4:0  (T2: 1-1, 总0, 双+4; T3: 1-1, 总0, 双-4)
+  //     T3 vs T1: 单 2:4, 双 4:2  (T3: 1-1, 总0, 双+2; T1: 1-1, 总0, 双-2)
+  //     T1 vs T4: 单 4:0, 双 2:4  (T1: 1-1, 总+2, 双-2; T4: 1-1, 总-2, 双+2) -> T1 总+2, 双-2
+  //     T2 vs T4: 单 4:0, 双 2:4  (T2: 1-1, 总+2, 双-2; T4: 1-1, 总-2, 双+2) -> T2 总+2, 双0
+  //     T3 vs T4: 单 0:4, 双 4:2  ? 改为 单 4:1, 双 3:4 -> 总+2, 双-1 -> 汇总：
+  //     T1: 3胜3负, 总净局 +2, 双打净局 (+2 -2 -2) = -2
+  //     T2: 3胜3负, 总净局 +2, 双打净局 (-2 +4 -2) = 0
+  //     T3: 3胜3负, 总净局 +2, 双打净局 (-4 +2 -1) = -3? 要套圈时 T3 双打净局最高：
+  //     改成：
+  //     T1 vs T4: 单 3:4 (-1), 双 4:1 (+3) -> T1 总+2, 双+3
+  //     T2 vs T4: 单 4:1 (+3), 双 3:4 (-1) -> T2 总+2, 双+1
+  //     T3 vs T4: 单 4:0 (+4), 双 2:4 (-2) -> T3 总+2, 双-4
+  //     检查 T4: 3胜3负, 总净局 -6 (第 4 名！)
+  //     检查 T1/T2/T3: 均 3 胜 3 负、总净局 +2；彼此双打 T1 胜 T2、T2 胜 T3、T3 胜 T1（各 1 胜 1 负套圈）→ 比双打净胜局：T1(+3) > T2(+1) > T3(-4)！
+  await recordTie(T1, T2, 2, 4, 4, 2);
+  await recordTie(T2, T3, 0, 4, 4, 0);
+  await recordTie(T3, T1, 2, 4, 4, 2);
+  await recordTie(T1, T4, 3, 4, 4, 1);
+  await recordTie(T2, T4, 4, 1, 3, 4);
+  await recordTie(T3, T4, 4, 0, 2, 4);
+
+  const tbl1 = E.groupsFor(drawOf(env, id), recsOf(env, id))[0].table;
+  assert.deepStrictEqual(
+    tbl1.map((r) => [r.name, r.win, r.lose, r.gameDiff, r.dblGameDiff]),
+    [[T1, 3, 3, 2, 3], [T2, 3, 3, 2, 1], [T3, 3, 3, 2, -4], [T4, 3, 3, -6, 0]],
+    '三队同胜负且同总净胜局、双打套圈时，严格按双打净胜局排 T1 > T2 > T3，总净胜局低的 T4 排第 4'
+  );
+
+  // 场景 B：改 T3 vs T4 令 T3 变 4 胜 2 负（靠第 1 级独占第 1），留 T1 和 T2 两队同为 3 胜 3 负、总净局 +2，且把 T2 双打净局做高但彼此双打 T1 赢了 T2 → 验证第 3 级「双方双打胜负关系」优先于第 4 级「双打净胜局」！
+  //   让 T2 vs T4 双打改 4:0、单打改 2:4 → T2 仍 3胜3负、总净局 +2、双打净局 (-2+4+4)=+6 > T1(+3)！但 T1 与 T2 交手双打是 T1 4:2 赢 → T1 必须仍排在 T2 前面！
+  await recordTie(T3, T4, 4, 0, 4, 2); // T3 变 4 胜 2 负独占第 1
+  await recordTie(T2, T4, 2, 4, 4, 0); // T2 仍 3 胜 3 负、总净局 +2，双打净局升到 +6（高于 T1 的 +3）
+  const tbl2 = E.groupsFor(drawOf(env, id), recsOf(env, id))[0].table;
+  assert.deepStrictEqual(
+    tbl2.map((r) => [r.name, r.win, r.lose, r.gameDiff, r.dblGameDiff]),
+    [[T3, 4, 2, 6, 0], [T1, 3, 3, 2, 3], [T2, 3, 3, 2, 6], [T4, 2, 4, -10, -9]],
+    'T1 与 T2 同为 3 胜 3 负且总净胜局 +2，尽管 T2 双打净胜局 +6 > T1 的 +3，因双方交手双打 T1 胜 T2，T1 排第 2 进入单淘汰'
+  );
+
+  // 场景 C：单淘汰阶段（T3 vs T1 打最后一轮 k0-0）：出战方案可更改（不同于分组循环锁死），公布前可自由更换单打球员
+  const finalTie = E.tiesOf(drawOf(env, id), recsOf(env, id)).find((t) => t.key === 'k0-0');
+  assert.ok(finalTie && finalTie.ready && [finalTie.a, finalTie.b].sort().join() === [T1, T3].sort().join());
+  ok(await env.call('alice', 'submitLineup', { drawId: id, key: 'k0-0', single: 'Bob' }));
+  ok(await env.call('carl', 'submitLineup', { drawId: id, key: 'k0-0', single: 'Carl' })); // 公布前可修改！
+  assert.strictEqual(ok(await env.call('bob', 'drawDetail', { drawId: id })).lineup.mine['k0-0'], 'Carl');
+  ok(await env.call('gus', 'submitLineup', { drawId: id, key: 'k0-0', single: 'Hana' }));
+  ok(await asAdmin(env, 'revealLineups', { drawId: id }));
+  const luFinal = E.lineupOf(drawOf(env, id), 'k0-0', finalTie.a, finalTie.b);
+  assert.deepStrictEqual([luFinal.s[0][0], luFinal.s[1][0]].sort(), ['Carl', 'Hana'], '单淘汰采用修改后的新出战方案');
+  no(await env.call('alice', 'submitLineup', { drawId: id, key: 'k0-0', single: 'Alice' }), /已经公布/);
+  // 分组循环固定方案仍锁定不可更改
+  no(await env.call('alice', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Bob' }), /不得更改/);
+});
+
+test('Review 回归（2026-12-15）：老活动分组循环公布回退不死锁、poolTiers 签名同步、弹窗防连点、无缓存首帧不误分档、候补分隔线、tierDirty 种子数稳定', async () => {
+  // P1-1: 过渡期老活动已有 g0-0-1 公布进 draws.lineups（无 key='group' 文档），T1/T2 不可改且 T3 交完后仍可顺利公布剩余两场
+  const env = setup();
+  const id = await teamDraw(env);
+  const t12 = tieOfTeams(env, id, T1, T2);
+  env.coll('draws')[id].lineups = { [t12.key]: { teams: [T1, T2], singles: ['Alice', 'Dora'] } };
+  no(await env.call('alice', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Bob' }), /不得更改/);
+  ok(await env.call('gus', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Hana' }));
+  const st = ok(await env.call('gus', 'drawDetail', { drawId: id })).lineup;
+  const t13 = tieOfTeams(env, id, T1, T3);
+  assert.deepStrictEqual(st.sent[t13.key].slice().sort(), [T1, T3].sort(), '已公布过的 T1 自动识别为已定阵');
+  const rev = ok(await asAdmin(env, 'revealLineups', { drawId: id }));
+  assert.deepStrictEqual([rev.revealed, rev.waiting], [2, 0], '过渡期剩余分组对抗顺利公布，不死锁');
+  assert.deepStrictEqual(E.lineupOf(drawOf(env, id), t13.key, T1, T3).s, [['Alice'], ['Hana']]);
+
+  // P1-2: 生成对阵页 peekDrawDetail 带旧 poolTiers，云端拉回另一管理员刚改过的新 poolTiers 时不能被 sigOfSignups 误吞
+  const full9 = NAMES.map((name) => ({ name, uid: name.toLowerCase(), self: true, level: 3.0 }));
+  const su9 = NAMES.map((name, i) => ({ _id: 's' + i, drawId: 'pt1', name, _openid: name.toLowerCase(), createdAt: i + 1 }));
+  const oldDraw = { _id: 'pt1', status: 'signup', type: 'team', mode: 'groups', groupCount: 1, title: '调档同步' };
+  const newPT = { alice: 'A', bob: 'A', carl: 'A', dora: 'B', eve: 'B', finn: 'B', gus: 'C', hana: 'C', ivy: 'C' };
+  const newDraw = Object.assign({}, oldDraw, { poolTiers: newPT });
+  const dnDef = loadDef('pkg-manage/draw-new/draw-new.js', {
+    '../../utils/db': {
+      peekDrawDetail: () => ({ draw: oldDraw, signups: su9 }),
+      sharedNow: () => ({ official: [], players: full9 }),
+      getDraw: async () => newDraw,
+      fetchSignups: async () => su9,
+      playersShared: async () => full9,
+      matchesShared: async () => [],
+    },
+    '../utils/places': {},
+  }, { setStorageSync() {}, showToast() {}, pageScrollTo() {}, setNavigationBarTitle() {} });
+  const dn = Object.assign({}, dnDef, { data: plain(dnDef.data), setData(o) { Object.assign(this.data, plain(o)); } });
+  Object.assign(dn, { drawId: 'pt1', players: [], selected: [], seeds: [], tiers: {}, poolTiers: {}, drawPoolTiers: {}, info: {}, date: '2026-12-15' });
+  dn.setData({ fromSignup: true });
+  await dn.loadSignups();
+  assert.strictEqual(dn.data.tierSum, 'A 档 3 人 · B 档 3 人 · C 档 3 人', '云端最新 poolTiers 同步生效');
+  assert.ok(dn.data.teamList.every((t) => t.combo === 'A+B+C'), '自动按最新 poolTiers 重新组队为 3 队 A+B+C');
+
+  // P2-3: tierDirty 为真时 recSeeds 不受未配对临时切片里的 A 档队数干扰
+  dn.setData({ groupCount: 2 });
+  dn.tierDirty = true;
+  assert.strictEqual(dn.recSeeds(3), 2);
+  dn.tierDirty = false;
+  assert.strictEqual(dn.recSeeds(3), 3);
+
+  // P1-3 & P2-1 & P2-2: draw-view 弹窗期防连点 + 无战绩缓存首帧不误分三档 + 候补分隔线样式
+  let sheetCalls = 0, releaseSheet = null;
+  const dvDef = loadDef('pages/draw-view/draw-view.js', {
+    '../../utils/db': { cachedPlayersFull: () => [], cachedMatches: () => [] },
+    '../../utils/cloud': { call: async () => ({}) },
+    '../../utils/pick': {},
+    '../../utils/share-card': {},
+  }, {
+    showActionSheet(opts) { sheetCalls++; releaseSheet = () => opts.fail && opts.fail(); },
+    showToast() {},
+    showModal(opts) { opts.fail && opts.fail(); },
+  });
+  const dv = Object.assign({}, dvDef, { id: 'pt1', d: newDraw, matchesKnown: false, data: Object.assign(plain(dvDef.data), { canEdit: true, signing: true, isTeam: true, ended: false, busy: false }), setData(o) { Object.assign(this.data, o); } });
+  const coldPatch = dv.buildSignupPatch(newDraw, su9, su9[0], full9, false, [], 'alice');
+  assert.deepStrictEqual([coldPatch.poolGroups.length, coldPatch.poolSummary], [0, ''], '无战绩缓存首帧不按默认值误分三档');
+  dv.matchesKnown = true;
+  const warmPatch = dv.buildSignupPatch(newDraw, su9, su9[0], full9, false, [], 'alice');
+  assert.strictEqual(warmPatch.poolGroups.length, 3, '战绩就绪后立即精准分 A/B/C 三档');
+  // 弹窗打开期间连点两次 pickPoolTier 和 pickLineup，各自只弹一次
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const p1 = dv.pickPoolTier({ currentTarget: { dataset: { uid: 'alice', name: 'Alice', tier: 'A', edited: 1 } } });
+  const p2 = dv.pickPoolTier({ currentTarget: { dataset: { uid: 'alice', name: 'Alice', tier: 'A', edited: 1 } } });
+  assert.strictEqual(p2, undefined, '第二次连点被 tierLock 拦截');
+  await tick();
+  assert.strictEqual(sheetCalls, 1);
+  releaseSheet();
+  await p1;
+  dv.d = drawOf(env, id);
+  dv.lineup = { sent: {}, mine: {}, group: { myTeam: T1, locked: false, submitted: [], total: 3, hasOpen: true } };
+  dv.data.signing = false;
+  sheetCalls = 0;
+  const l1 = dv.pickLineup({ currentTarget: { dataset: { key: E.GROUP_LINEUP_KEY } } });
+  const l2 = dv.pickLineup({ currentTarget: { dataset: { key: E.GROUP_LINEUP_KEY } } });
+  assert.strictEqual(l2, undefined, '第二次连点被 lineupLock 拦截');
+  await tick();
+  assert.strictEqual(sheetCalls, 1);
+  releaseSheet();
+  await l1;
+  assert.ok(/\.pool-sec \+ \.su-whead\s*\{[^}]*border-top:\s*1rpx solid #DCDCEA/.test(read('pages/draw-view/draw-view.wxss')), '遭遇赛候补段上方有分隔线');
+  assert.ok(/wx:if="\{\{isTeam && poolGroups\.length && signups\.length\}\}"/.test(read('pages/draw-view/draw-view.wxml')));
+});
+
+test('P1-6 · 老遭遇赛（无 poolTiers、含旧非 ABC 组合）经 draw-new 调整分组与对阵不误传 poolTiers，调用真实云函数 generateDraw 保存成功', async () => {
+  const env = createEnv();
+  env.load();
+  const names12 = NAMES.concat(['Jack', 'Kate', 'Leo']);
+  const T4 = 'Jack / Kate / Leo';
+  const teams4 = Object.assign({ [T4]: ['Jack', 'Kate', 'Leo'] }, TEAMS);
+  env.members([[ADMIN, '管理员']].concat(names12.map((n) => [n.toLowerCase(), n])));
+  // 构造旧非 ABC 队：T1 全是 A 档（4.0）、T4 全是 C 档（2.5），T2/T3 是 B 档（3.0）
+  const lvMap = { Alice: 4.0, Bob: 4.0, Carl: 4.0, Dora: 3.0, Eve: 3.0, Finn: 3.0, Gus: 3.0, Hana: 3.0, Ivy: 3.0, Jack: 2.5, Kate: 2.5, Leo: 2.5 };
+  const full12 = names12.map((name) => ({ name, uid: name.toLowerCase(), self: true, level: lvMap[name] }));
+  const id = ok(await asAdmin(env, 'createDraw', {
+    draw: { title: '历史老遭遇赛', mode: 'groups', groupCount: 1, type: 'team', date: '2026-12-20', rules: { group: { setGames: 4, noAd: true, bestOf: 1 } } },
+  })).id;
+  for (const n of names12) ok(await env.call(n.toLowerCase(), 'signUp', { drawId: id }));
+  ok(await asAdmin(env, 'generateDraw', {
+    drawId: id,
+    draw: {
+      entrants: [T1, T2, T3, T4], teams: teams4, uidOf: uidMap(names12),
+      groups: [{ members: [{ name: T1 }, { name: T2 }, { name: T3 }, { name: T4 }] }],
+    },
+  }));
+  assert.strictEqual('poolTiers' in env.coll('draws')[id], false, '老遭遇赛不含 poolTiers');
+
+  const modals = [];
+  let backed = 0;
+  const dnDef = loadDef('pkg-manage/draw-new/draw-new.js', {
+    '../../utils/db': {
+      peekDrawDetail: () => null,
+      getDraw: async (drawId) => drawOf(env, drawId),
+      fetchSignups: async (drawId) => Object.values(env.coll('signups')).filter((s) => s.drawId === drawId),
+      playersShared: async () => full12,
+      matchesShared: async () => [],
+      generateDraw: async (drawId, payload, manual) => {
+        const r = await asAdmin(env, 'generateDraw', { drawId, draw: payload, manual });
+        if (!r.ok) throw new Error(r.error);
+        return r;
+      },
+    },
+    '../utils/places': {},
+  }, {
+    setStorageSync() {}, showToast() {}, pageScrollTo() {}, setNavigationBarTitle() {},
+    showModal: (o) => modals.push(o),
+    navigateBack: () => { backed++; },
+  });
+  const dn = Object.assign({}, dnDef, { data: plain(dnDef.data), setData(o) { Object.assign(this.data, plain(o)); } });
+  Object.assign(dn, { drawId: id, players: [], selected: [], seeds: [], tiers: {}, poolTiers: {}, drawPoolTiers: {}, info: {}, date: '2026-12-20' });
+  dn.setData({ canPublish: true, fromSignup: true, entry: 'pick', manualOnly: true });
+  await dn.loadSignups();
+
+  assert.strictEqual(dn.data.editingMatchups, true);
+  assert.strictEqual(dn.strictPoolCombo(), false, '老遭遇赛未动分档时不启用严格配比');
+  assert.strictEqual(dn.data.canDraw, true, '含 A+A+A / C+C+C 旧队仍放行调整对阵');
+  assert.strictEqual('poolTiers' in dn.data.preview, false, '初始手动预览不附带 poolTiers');
+
+  // 改成 2 组重新随机分组并调用真实云函数 generateDraw 保存
+  dn.setGroups({ currentTarget: { dataset: { v: 2 } } });
+  dn.doDraw();
+  assert.strictEqual('poolTiers' in dn.data.preview, false, '重新随机分组也不附带 poolTiers');
+  assert.strictEqual(dn.data.preview.groups.length, 2);
+  await dn.save();
+
+  assert.deepStrictEqual(modals, [], '云端不得拦截保存');
+  assert.strictEqual(backed, 1);
+  assert.strictEqual(env.coll('draws')[id].groupCount, 2);
+  assert.strictEqual(env.coll('draws')[id].groups.length, 2);
+  assert.strictEqual(env.coll('draws')[id].drawVersion, 2);
+  assert.strictEqual('poolTiers' in env.coll('draws')[id], false);
+
+  // 对照：一旦管理员主动动过分档，或原活动已带 poolTiers，strictPoolCombo 立即恢复严格模式
+  dn.originalMatchups = Object.assign({}, drawOf(env, id), { poolTiers: { alice: 'A' } });
+  assert.strictEqual(dn.strictPoolCombo(), true, '已有 poolTiers 的新遭遇赛保持严格校验');
+  dn.originalMatchups = drawOf(env, id);
+  dn.tierTouched = true;
+  assert.strictEqual(dn.strictPoolCombo(), true, '主动调整分档/队员后启用严格校验');
 });
 
 module.exports = T;

@@ -1,0 +1,9 @@
+<!-- 自绘隐私弹窗：盖住整页（标签栏由 utils/privacy.js 先藏起来），挡住下面的点击和滚动 -->
+<view wx:if="{{show}}" class="pv-mask" catchtouchmove="noop" catchtap="noop">
+  <view class="pv-card">
+    <view class="pv-t">用户隐私保护提示</view>
+    <view class="pv-body"><text>感谢你使用 LULU 网球！为了保护你的个人信息安全，请仔细阅读并理解</text><text class="pv-link" catchtap="openContract">{{name}}</text><text>的各项内容。如你已阅读并同意，请点击「同意并继续」开始使用。</text></view>
+    <button id="privacy-agree" class="btn-primary pv-ok" hover-class="tap-on" open-type="agreePrivacyAuthorization" bindagreeprivacyauthorization="onAgree">同意并继续</button>
+    <view class="pv-no" catchtap="onDisagree">不同意</view>
+  </view>
+</view>

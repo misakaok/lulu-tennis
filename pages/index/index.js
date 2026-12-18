@@ -98,9 +98,9 @@ function toView(m, deltas, gOf) {
     return vs.length ? (vs.find((v) => v) || 0) : undefined;
   };
   const deltaText = (k) => { const v = teamDelta(k); return v === undefined ? '' : R.fmtDelta(v); };
-  // 卡片标题行（2026-12-14 方案 A）：去掉「单打 / 双打」胶囊与冗余的「单淘汰 · 」前缀，活动名与轮次分开显示；
+  // 卡片标题行（2026-12-14 方案 A）：去掉「单打 / 双打」胶囊与冗余的「淘汰赛 · 」前缀，活动名与轮次分开显示；
   // 右边不放亮点标签（连胜、抢七、爆冷…，2026-12-14 用户要求取消），只在有未读提醒时放「新 / 比分有改动」
-  const stage = String(m.stage || '').replace(/^单淘汰\s*·\s*/, '').trim();
+  const stage = String(m.stage || '').replace(/^(单淘汰|淘汰赛)\s*·\s*/, '').trim();
   const typeText = m.type === 'double' ? '双打' : '单打';
   const eventTitle = m.drawId ? (m.drawTitle || '活动') : typeText;
   const eventStageParts = m.drawId && stage ? stage.split(/\s*·\s*/).filter(Boolean) : []; // 「A 组 · 第 3 轮」拆开画，每个分隔点都用同样的淡灰
@@ -199,21 +199,24 @@ Page({
     this.load().then(() => wx.stopPullDownRefresh()); },
 
   async load() {
+    const seq = this.loadSeq = (this.loadSeq || 0) + 1;
     try {
       // 共享数据（不复制，只读）：数据没变时是同一个数组，比较引用就知道要不要重算
       // 正式战绩也拿共享版（和 matchesAllShared 同一次整理的结果，不多读）：排行榜、球员主页、比赛详情传的是同一个数组，
       // 水平分（R.ratingsOf）、球员统计（S.playerStats）全站只算一次
       const [m, p, id, official] = await Promise.all([db.matchesAllShared(), db.playersShared(), db.myOpenid().catch(() => ''), db.matchesShared ? db.matchesShared() : null]);
+      if (seq !== this.loadSeq) return;
       const myId = id || this.myId || '';
       // 不漏消息：别人录了 / 改了我参加的比赛（只用这次云端读到的正式战绩和身份算，身份没读到不用上次的）
       if (official && id) { A.updateMatches(official, id); this.myId = id; this.takeUnread(); }
       // 数据和上次一样（比如从详情页返回、缓存命中）就不重算、不重新渲染；标签变了也要重画
       if (this.setSource(m, p, myId, official) || JSON.stringify(this.unread || {}) !== this.unreadShown) this.render();
     } catch (e) {
+      if (seq !== this.loadSeq) return;
       console.error(e);
-      if (!(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' }); // 不是成员被拦下：已送去准入页，不提示网络异常
+      wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' });
     }
-    if (this.data.loading) this.setData({ loading: false });
+    if (seq === this.loadSeq && this.data.loading) this.setData({ loading: false });
   },
 
   // 换数据源：水平分涨跌、顶部统计只在数据变化时算一次（搜索、筛选、翻页都不重算）
@@ -347,31 +350,42 @@ Page({
     wx.navigateTo({ url: '/pkg-manage/match/match?id=' + id });
   },
 
+  once(name, fn) {
+    if (this[name]) return undefined;
+    this[name] = true;
+    const done = () => { this[name] = false; };
+    return Promise.resolve().then(fn).then((v) => { done(); return v; }, (e) => { done(); throw e; });
+  },
+
   onLong(e) {
     const id = e.currentTarget.dataset.id;
-    wx.showActionSheet({
-      itemList: ['删除这条记录'],
-      itemColor: '#e5484d',
-      success: () => {
-        wx.showModal({
-          title: '确定删除？',
-          content: '删除后所有人都看不到这条记录了',
-          confirmColor: '#e5484d',
-          success: async (r) => {
-            if (!r.confirm) return;
-            try {
-              const res = await db.removeMatch(id);
-              // 需要填原因 / 确认对后续场次的影响：到比赛详情里撤销
-              if (res && (res.needReason || res.needConfirm)) { wx.navigateTo({ url: '/pkg-manage/match/match?id=' + id }); return; }
-              wx.showToast({ title: '已删除' });
-              this.load(); // 删除会作废缓存（utils/cloud.js），这里拿到的是新数据
-            } catch (err) {
-              console.error(err);
-              wx.showModal({ title: '删除失败', content: err.message || '请稍后再试', showCancel: false });
-            }
-          },
-        });
-      },
+    if (!id) return undefined;
+    return this.once('longLock', async () => {
+      const picked = await new Promise((done) => wx.showActionSheet({
+        itemList: ['删除这条记录'],
+        itemColor: '#e5484d',
+        success: () => done(true),
+        fail: () => done(false),
+      }));
+      if (!picked) return;
+      const confirmed = await new Promise((done) => wx.showModal({
+        title: '确定删除？',
+        content: '删除后所有人都看不到这条记录了',
+        confirmColor: '#e5484d',
+        success: (r) => done(!!r.confirm),
+        fail: () => done(false),
+      }));
+      if (!confirmed) return;
+      try {
+        const res = await db.removeMatch(id);
+        // 需要填原因 / 确认对后续场次的影响：到比赛详情里撤销
+        if (res && (res.needReason || res.needConfirm)) { wx.navigateTo({ url: '/pkg-manage/match/match?id=' + id }); return; }
+        wx.showToast({ title: '已删除' });
+        await this.load(); // 删除会作废缓存（utils/cloud.js），这里拿到的是新数据
+      } catch (err) {
+        console.error(err);
+        wx.showModal({ title: '删除失败', content: err.message || '请稍后再试', showCancel: false });
+      }
     });
   },
 });

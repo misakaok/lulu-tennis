@@ -15,9 +15,9 @@ function sideOf(m, key, name) {
   }
   return '';
 }
-const isFinal = (m) => !!m.drawId && /(^|· )(决赛|最后一轮)$/.test(m.stage || ''); // 旧记录存的是「决赛」，现在叫「最后一轮」
+const isFinal = (m) => !!m.drawId && /(^|· )(决赛|最后一轮)$/.test(m.stage || ''); // 11-15～12-17 的记录存的是「最后一轮」，其余是「决赛」
 const isTeamFinalSub = (m) => !!m.drawId && E.isSubKey(m.drawKey) && /(^|· )(决赛|最后一轮) · (单打|双打)$/.test(m.stage || '');
-// 遭遇赛最后一轮（1 单 1 双配对算整场对抗胜负）：两场都打完才决出冠亚军，冠亚军全队 3 人都计入最后一轮与冠军
+// 遭遇赛决赛（1 单 1 双配对算整场对抗胜负）：两场都打完才决出冠亚军，冠亚军全队 3 人都计入决赛与冠军
 function teamFinals(matches) {
   const groups = {};
   (matches || []).forEach((m) => {
@@ -75,7 +75,7 @@ const BADGES = [
   { id: 's3', name: '三连胜', desc: '连赢 3 场', need: 3, v: (c) => c.bestStreak },
   { id: 's5', name: '五连胜', desc: '连赢 5 场', need: 5, v: (c) => c.bestStreak },
   { id: 's10', name: '十连胜', desc: '连赢 10 场', need: 10, v: (c) => c.bestStreak },
-  { id: 'final', name: '闯到最后', desc: '打进一次活动的最后一轮', need: 1, v: (c) => c.finals },
+  { id: 'final', name: '决赛选手', desc: '打进一次活动的决赛', need: 1, v: (c) => c.finals },
   { id: 'champ', name: '冠军', desc: '在一次活动中夺冠', need: 1, v: (c) => c.titles.length },
   { id: 'champ3', name: '三冠王', desc: '在 3 次活动中夺冠', need: 3, v: (c) => c.titles.length },
   { id: 'ev5', name: '活动达人', desc: '参加 5 次活动', need: 5, v: (c) => c.events },
@@ -142,7 +142,7 @@ function career(matches, key, name, history, pre) {
     });
     if (revenge) c.revenges++;
   });
-  // 遭遇赛最后一轮：从全量战绩配对 1 单 1 双算出对抗胜负，全队 3 人都计入最后一轮与冠军
+  // 遭遇赛决赛：从全量战绩配对 1 单 1 双算出对抗胜负，全队 3 人都计入决赛与冠军
   teamFinals(matches).forEach((tf) => {
     const side = sideOf(tf, key, name);
     if (!side) return;

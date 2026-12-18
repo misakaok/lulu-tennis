@@ -46,9 +46,9 @@ test('E.koSpare / canFillByes / koFill / koEntryText：只有空位不超过组�
   assert.strictEqual(E.koFill(t(3, 2)), 0, '没开就不补');
   assert.strictEqual(E.koFill(Object.assign(t(3, 2), { fillByes: true })), 2);
   assert.strictEqual(E.koFill(Object.assign(t(5, 2), { fillByes: true })), 0, '空位比组数多（第 3 名不够补）不生效');
-  assert.strictEqual(E.koEntryText(t(3, 2)), '每组前 2 名进入单淘汰');
-  assert.strictEqual(E.koEntryText(Object.assign(t(3, 2), { fillByes: true })), '每组前 2 名和 2 个最佳第 3 名进入单淘汰');
-  assert.strictEqual(E.koEntryText(Object.assign(t(3, 1), { fillByes: true })), '每组前 1 名和 1 个最佳第 2 名进入单淘汰');
+  assert.strictEqual(E.koEntryText(t(3, 2)), '每组前 2 名进入淘汰赛');
+  assert.strictEqual(E.koEntryText(Object.assign(t(3, 2), { fillByes: true })), '每组前 2 名和 2 个最佳第 3 名进入淘汰赛');
+  assert.strictEqual(E.koEntryText(Object.assign(t(3, 1), { fillByes: true })), '每组前 1 名和 1 个最佳第 2 名进入淘汰赛');
 });
 
 test('各组人数不够补：按实际分组算能补几个，标题和创建页跟着变', () => {
@@ -57,13 +57,13 @@ test('各组人数不够补：按实际分组算能补几个，标题和创建�
   const d6 = base({ fillByes: true, entrants: two.flatMap((g) => g.members.map((m) => m.name)), groups: two });
   assert.strictEqual(E.canFillByes(d6), false);
   assert.strictEqual(E.koFill(d6), 0);
-  assert.strictEqual(E.koEntryText(d6), '每组前 2 名进入单淘汰');
+  assert.strictEqual(E.koEntryText(d6), '每组前 2 名进入淘汰赛');
   assert.deepStrictEqual(firstRound(E.knockoutFor(d6, [])).filter((x) => /轮空/.test(x)).length, 2);
   // 3 / 2 / 2：只有 A 组有第 3 名，补 1 个（对 B1），A1 照旧轮空
   const uneven = [{ name: 'A 组', members: ['a1', 'a2', 'a3'].map((name) => ({ name })) }].concat(two.slice(1));
   const d7 = base({ fillByes: true, groups: uneven });
   assert.strictEqual(E.koFill(d7), 1);
-  assert.strictEqual(E.koEntryText(d7), '每组前 2 名和 1 个最佳第 3 名进入单淘汰');
+  assert.strictEqual(E.koEntryText(d7), '每组前 2 名和 1 个最佳第 3 名进入淘汰赛');
   assert.deepStrictEqual(firstRound(E.knockoutFor(d7, [])), ['A 组第 1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs A 组第 2', '最佳第 3 名（非 B 组） vs B 组第 1']);
   // 2 / 3 / 2：只有 B 组有第 3 名，不能排 B1 vs B3（或把 C1 拆去打 B1），改由 A1 对 B3、B1 轮空
   const unevenB = [two[0], { name: 'B 组', members: ['b1', 'b2', 'b3'].map((name) => ({ name })) }, two[2]];
@@ -296,7 +296,7 @@ test('管理员入口：活动详情有切换按钮、创建页有「单淘汰�
   assert.ok(/extra\.fillByes = E\.koFill\(d, this\.knownCount\(\)\) > 0/.test(read('pkg-manage/draw-new/draw-new.js')));
   assert.ok(/bindtap="toggleFill"/.test(read('pages/draw-view/draw-view.wxml')));
   const nw = read('pkg-manage/draw-new/draw-new.wxml');
-  assert.ok(/单淘汰空位/.test(nw) && /bindtap="setFill"/.test(nw));
+  assert.ok(/淘汰赛空位/.test(nw) && /bindtap="setFill"/.test(nw));
   assert.ok(/setFillByes: 1/.test(read('cloudfunctions/tennis/index.js').match(/const ADMIN_ONLY = \{[^}]*\}/)[0]), '只给管理员');
 });
 

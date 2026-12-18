@@ -1,6 +1,6 @@
-<!-- 分组循环：只放积分榜（组内每一场在「场次」里看、录分，2026-12-02 用户觉得和「场次」重复，去掉了组内对阵） -->
+<!-- 小组赛：只放积分榜（组内每一场在「场次」里看、录分，2026-12-02 用户觉得和「场次」重复，去掉了组内对阵） -->
 <view wx:if="{{groups.length}}" class="groups">
-  <view wx:if="{{both}}" class="stage-title">分组循环</view>
+  <view wx:if="{{both}}" class="stage-title">小组赛</view>
   <view wx:for="{{groups}}" wx:key="name" wx:for-item="g" class="group">
     <view class="g-head">
       <text class="g-name">{{g.name}}</text>
@@ -8,8 +8,8 @@
     </view>
     <view class="t-row t-head">
       <text class="t-rank">#</text><text class="t-name">{{isTeam ? '队伍' : '球员'}}</text>
-      <!-- 遭遇赛：胜负按对抗算，「净胜场」是两场里赢的减输的（1:1 时看净胜局） -->
-      <text class="t-c">胜</text><text class="t-c">负</text><text class="t-c w">{{isTeam ? '净胜场' : '净胜盘'}}</text><text class="t-c w">净胜局</text>
+      <!-- 遭遇赛：胜负按单双打加总算，后两列为总净胜局、双打净胜局 -->
+      <text class="t-c">胜</text><text class="t-c">负</text><text class="t-c w">{{isTeam ? '净胜局' : '净胜盘'}}</text><text class="t-c w">{{isTeam ? '双净局' : '净胜局'}}</text>
     </view>
     <view wx:for="{{g.table}}" wx:key="name" wx:for-item="p" class="t-row {{p.mine ? 'mine' : ''}} {{p.q ? 'q' : ''}} {{isTeam ? 'team' : ''}}">
       <text class="t-rank num {{p.rank === 1 && p.played ? 'first' : ''}}">{{p.rank || '—'}}</text>
@@ -31,28 +31,29 @@
         <text wx:if="{{p.wdText}}" class="wd-tag">{{p.wdText}}</text>
       </view>
       <text class="t-c b num">{{p.win}}</text><text class="t-c num">{{p.lose}}</text>
-      <text class="t-c w num {{p.setDiff > 0 ? 'pos' : p.setDiff < 0 ? 'neg' : ''}}">{{p.setDiff > 0 ? '+' : ''}}{{p.setDiff}}</text>
-      <text class="t-c w num {{p.gameDiff > 0 ? 'pos' : p.gameDiff < 0 ? 'neg' : ''}}">{{p.gameDiff > 0 ? '+' : ''}}{{p.gameDiff}}</text>
+      <text class="t-c w num {{p.col3 > 0 ? 'pos' : p.col3 < 0 ? 'neg' : ''}}">{{p.col3 > 0 ? '+' : ''}}{{p.col3}}</text>
+      <text class="t-c w num {{p.col4 > 0 ? 'pos' : p.col4 < 0 ? 'neg' : ''}}">{{p.col4 > 0 ? '+' : ''}}{{p.col4}}</text>
     </view>
-    <!-- 积分表图例：紫色竖条（仅循环＋淘汰有进入下一轮名额时）与种子号徽标（仅有种子时） -->
-    <view wx:if="{{g.hasQ || g.hasSeed}}" class="g-legend">
-      <view wx:if="{{g.hasQ}}" class="g-leg-item"><view class="g-leg-bar"></view><text>进入下一轮</text></view>
+    <!-- 积分表图例：紫色竖条（仅小组赛＋淘汰赛有晋级名额时）、种子号徽标（仅有种子时）与遭遇赛排名优先级 -->
+    <view wx:if="{{g.hasQ || g.hasSeed || isTeam}}" class="g-legend">
+      <view wx:if="{{g.hasQ}}" class="g-leg-item"><view class="g-leg-bar"></view><text>晋级</text></view>
       <view wx:if="{{g.hasSeed}}" class="g-leg-item"><text class="g-seed g-leg-seed num">1</text><text>种子号</text></view>
+      <view wx:if="{{isTeam}}" class="g-leg-rule">排名：总胜负 › 总净胜局 › 双打胜负 › 双打净胜局</view>
     </view>
   </view>
 </view>
 
-<!-- 单淘汰对阵表（TNNS Live × Playtomic 风格：轮次快切 + 小头像 + 逐盘记分格 + 路线连线） -->
+<!-- 淘汰赛对阵表（TNNS Live × Playtomic 风格：轮次快切 + 小头像 + 逐盘记分格 + 路线连线） -->
 <view wx:if="{{rounds.length}}">
-  <view wx:if="{{both}}" class="stage-title">单淘汰</view>
-  <!-- 冠军卡（2026-12-09 改成白卡：头像套黄绿圈 + 最后一轮比分，奖杯放右边） -->
+  <view wx:if="{{both}}" class="stage-title">淘汰赛</view>
+  <!-- 冠军卡（2026-12-09 改成白卡：头像套黄绿圈 + 决赛比分，奖杯放右边） -->
   <view wx:if="{{champion}}" class="champ">
     <view class="champ-ring">
       <pl-av wx:for="{{champion.avs}}" wx:key="name" wx:for-item="av" wx:for-index="ai" class="champ-av {{champion.avs.length > 1 ? 'sm' : ''}} {{ai ? 'ov' : ''}}" uid="{{av.uid}}" name="{{av.name}}" gender="{{av.gender}}" />
     </view>
     <view class="champ-b">
       <view class="champ-line"><text class="champ-name">{{champion.name}}</text><text class="champ-lbl">冠军</text><text wx:if="{{champion.seed}}" class="g-seed num">{{champion.seed}}</text></view>
-      <view wx:if="{{champion.finalOpp}}" class="champ-final">最后一轮 <text wx:if="{{champion.finalScore}}" class="champ-score num">{{champion.finalScore}}</text> 胜 {{champion.finalOpp}}<text wx:if="{{champion.finalTag}}">（{{champion.finalTag}}）</text></view>
+      <view wx:if="{{champion.finalOpp}}" class="champ-final">决赛 <text wx:if="{{champion.finalScore}}" class="champ-score num">{{champion.finalScore}}</text> 胜 {{champion.finalOpp}}<text wx:if="{{champion.finalTag}}">（{{champion.finalTag}}）</text></view>
     </view>
     <image class="champ-cup" src="/images/badges/champ.png" mode="aspectFit" />
   </view>

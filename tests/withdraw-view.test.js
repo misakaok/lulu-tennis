@@ -38,25 +38,25 @@ test('退赛／弃权：单淘汰退赛 → 退赛名单 + 判弃权的那场 + 
   };
   const v = view(d, [rec('s1', '0-1', '小周', '小林', 'b', { outcome: 'retired', sets: [{ a: 3, b: 2 }] })], (n) => n === '小明');
   assert.strictEqual(v.entrants.length, 1);
-  assert.deepStrictEqual(plain(v.entrants[0]), { entrant: '阿杰', status: '已退赛', stage: '单淘汰阶段', policy: '下一场对手弃权胜，进入下一轮', count: 1, mine: false });
+  assert.deepStrictEqual(plain(v.entrants[0]), { entrant: '阿杰', status: '已退赛', stage: '淘汰赛阶段', policy: '下一场对手弃权胜并晋级', count: 1, mine: false });
   assert.strictEqual(v.rows.length, 2);
   const [wo, rt] = v.rows;
   assert.strictEqual(wo.key, '0-0'); assert.strictEqual(wo.kind, 'walkover');
   assert.strictEqual(wo.status, '阿杰 退赛，判弃权'); assert.strictEqual(wo.winner, 'a');
-  assert.strictEqual(wo.impact, '小明 进入下一轮：最后一轮 对 小林');
+  assert.strictEqual(wo.impact, '小明 晋级：决赛 对 小林');
   assert.strictEqual(wo.unrated, '本场未计入水平分');
-  assert.strictEqual(rt.status, '小周 中途退赛'); assert.strictEqual(rt.impact, '小林 进入下一轮：最后一轮 对 小明');
+  assert.strictEqual(rt.status, '小周 中途退赛'); assert.strictEqual(rt.impact, '小林 晋级：决赛 对 小明');
   assert.strictEqual(v.count, 3);
   assert.ok(!/私人原因/.test(JSON.stringify(v)), '不显示退赛原因');
   // 下一轮对手还没出来：写「对手待定」
   const v2 = view(d, [], () => false);
-  assert.strictEqual(v2.rows.find((x) => x.key === '0-0').impact, '小明 进入下一轮：最后一轮，对手待定');
+  assert.strictEqual(v2.rows.find((x) => x.key === '0-0').impact, '小明 晋级：决赛，对手待定');
   const v4 = view(d, [rec('s1', '0-1', '小周', '小林', 'a', { outcome: 'walkover', sets: [] })], () => false);
-  assert.strictEqual(v4.rows.find((x) => x.key === '0-0').impact, '小明 进入下一轮：最后一轮 对 小周');
+  assert.strictEqual(v4.rows.find((x) => x.key === '0-0').impact, '小明 晋级：决赛 对 小周');
   assert.strictEqual(v4.rows.find((x) => x.key === '0-1').status, '小林 弃权', '没有登记退赛的弃权就写「弃权」');
   // 最后一轮的弃权
   const v3 = view(d, [rec('s1', '0-1', '小周', '小林', 'a'), rec('s1', '1-0', '小明', '小周', 'b', { outcome: 'walkover', sets: [] })], () => false);
-  assert.strictEqual(v3.rows.find((x) => x.key === '1-0').impact, '小周 赢下最后一轮');
+  assert.strictEqual(v3.rows.find((x) => x.key === '1-0').impact, '小周 赢下决赛');
   // 赛果和积分规则不变：筛选只读赛程，赛程本身和不调用时一样
   assert.deepStrictEqual(plain(E.scheduleOf(E.publicDraw(d), [])), plain(E.scheduleOf(E.publicDraw(d), [])));
   assert.strictEqual(WV.nextKey('k0-3'), 'k1-1'); assert.strictEqual(WV.nextKey('g0-1-2'), '');
@@ -74,7 +74,7 @@ test('退赛／弃权：分组循环两种处理方式（判弃权 / 成绩取�
   const wo = Object.assign({}, g, { withdrawals: [{ entrant: '乙', stage: 'group', policy: 'walkover' }] });
   const loser = k.a === '乙' ? 'a' : 'b';
   const v = view(wo, [rec('g1', k.key, k.a, k.b, loser === 'a' ? 'b' : 'a', { outcome: 'walkover', sets: [], resolution: { type: 'withdraw', side: loser } })], () => false);
-  assert.strictEqual(v.entrants[0].stage, '分组循环阶段');
+  assert.strictEqual(v.entrants[0].stage, '小组赛阶段');
   assert.ok(/没打的场次判对手弃权胜/.test(v.entrants[0].policy));
   assert.strictEqual(v.rows.length, 1);
   assert.strictEqual(v.rows[0].status, '乙 退赛，判弃权');

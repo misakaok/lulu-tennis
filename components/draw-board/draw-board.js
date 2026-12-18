@@ -49,7 +49,7 @@ function memsOf(avs, single, mode) {
   const list = single ? avs.filter((a) => a.name === single).concat(avs.filter((a) => a.name !== single)) : avs;
   return list.map((a, i) => Object.assign({}, a, { role: single ? (a.name === single ? '单打' : '双打') : '', chip: mode && (a.name === single ? 's' : 'd') + ' ' + mode, first: i === 0 }));
 }
-// 单淘汰对阵卡里的一队（遭遇赛）：同样三人各占一行；这次对抗还没打完、阵容定了就标「单打 / 双打」
+// 淘汰赛对阵卡里的一队（遭遇赛）：同样三人各占一行；这次对抗还没打完、阵容定了就标「单打 / 双打」
 function tieMembers(d, m, k, picks) {
   const x = m[k];
   if (!x.avs.length) return [];
@@ -72,7 +72,7 @@ function memWidth(teams, font, seedW, cap) {
 }
 function refreshGender(map) { gOf = map ? (name) => map[name] || '' : S.genderFinder(db.cachedPlayersFull()); }
 
-// 补齐单淘汰对阵卡展示数据（轮次和三四名共用）
+// 补齐淘汰赛对阵卡展示数据（轮次和三四名共用）
 function decorateMatch(d, m, isMe, picks) {
   const hasSets = !!(m.sets && m.sets.length);
   ['a', 'b'].forEach((k) => {
@@ -93,7 +93,7 @@ function decorateMatch(d, m, isMe, picks) {
   return m;
 }
 
-// 冠军卡：头像、种子号，和最后一轮的比分、对手（按冠军这边写，比如「6–4 胜 Jerry」；弃权 / 退赛只写标签，不编局分；轮空到最后的不写这一行）
+// 冠军卡：头像、种子号，和决赛的比分、对手（按冠军这边写，比如「6–4 胜 Jerry」；弃权 / 退赛只写标签，不编局分；轮空到最后的不写这一行）
 function championOf(d, champ, rounds) {
   if (!champ || !champ.name) return null;
   const rd = rounds[rounds.length - 1];
@@ -116,7 +116,7 @@ function championOf(d, champ, rounds) {
   return { name: champ.name, seed: champ.seed || '', avs: avatarsOf(d, champ.name), finalOpp, finalScore, finalTag };
 }
 
-// 显示对阵表（单淘汰）或分组循环积分榜，结果由活动里录入的比分算出
+// 显示对阵表（淘汰赛）或小组赛积分榜，结果由活动里录入的比分算出
 Component({
   properties: {
     draw: { type: Object, value: null },      // 活动（draws 里的一条）
@@ -136,7 +136,7 @@ Component({
       const isTeam = E.isTeam(d);
       let groups = [], rounds = [], champion = null, third = null, colH = 0, koPending = false, memW = 0, pmemW = 0;
       const raw = E.hasGroups(d) ? E.groupsFor(d, matches || []) : [];
-      // 循环＋淘汰：先排出单淘汰，补空位的最佳第 N 名在积分榜上也标「进入下一轮」
+      // 小组赛＋淘汰赛：先排出淘汰赛，补空位的最佳第 N 名在积分榜上也标「晋级」
       const v = E.hasKo(d) ? (d.mode === 'groups_ko' ? E.knockoutFor(d, matches || [], raw) : E.bracketFor(d, matches || [])) : null;
       const wild = (v && v.wild) || [];
       if (E.hasGroups(d)) {
@@ -145,13 +145,15 @@ Component({
           const table = g.table.map((r) => Object.assign({}, r, {
             avs: avatarsOf(d, r.name),
             mems: isTeam ? teamMembers(d, r, g.fixtures, picks) : null,
+            col3: isTeam ? r.gameDiff : r.setDiff,
+            col4: isTeam ? (r.dblGameDiff || 0) : r.gameDiff,
             mine: isMe(r.name),
             q: !!(adv && r.rank && (r.rank <= adv || wild.indexOf(r.name) >= 0)),
             wdText: r.withdrawn === 'void' ? '退赛·成绩取消' : r.withdrawn ? '退赛' : '',
           }));
           return {
             name: g.name, done: g.done, total: g.fixtures.length,
-            hasQ: adv > 0, // 仅循环＋淘汰且有进入下一轮名额时显示对应图例
+            hasQ: adv > 0, // 仅小组赛＋淘汰赛且有晋级名额时显示对应图例
             hasSeed: table.some((r) => !!r.seed), // 仅该组存在种子时显示种子号图例
             table,
           };
@@ -213,8 +215,8 @@ Component({
       if (!this.data.editable) return;
       const { r, i } = e.currentTarget.dataset;
       const m = this.data.rounds[r].matches[i];
-      // 轮空没有比赛记录：点了说明一下（直接进入下一轮，本场未计入水平分）；两边都轮空的空位不提示
-      if (m.hasBye) { if (m.auto) wx.showToast({ title: `轮空直接进入下一轮，${R.unratedOf('bye').title}`, icon: 'none', duration: 2500 }); return; }
+      // 轮空没有比赛记录：点了说明一下（直接晋级，本场未计入水平分）；两边都轮空的空位不提示
+      if (m.hasBye) { if (m.auto) wx.showToast({ title: `轮空直接晋级，${R.unratedOf('bye').title}`, icon: 'none', duration: 2500 }); return; }
       if (m.auto) return;
       this.triggerEvent('open', { key: m.key, ready: m.ready });
     },

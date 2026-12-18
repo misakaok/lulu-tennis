@@ -133,7 +133,7 @@ test('「我的」页：LULU 积分卡先显示本机记着的上一次结果（
   assert.deepStrictEqual([reads, g.data.gw], [1, undefined]);
   // 入口格子只写名称（2026-12-04 用户要求去掉第二行说明），新申请只用右上角数字角标
   const xml = fs.readFileSync(path.join(__dirname, '../pages/me/me.wxml'), 'utf8');
-  assert.ok(!/class="me-s|仅管理员|生成邀请码|成局率|解锁球风|gw\./.test(xml) && /<view class="me-ic me-ic-members"><\/view><text class="me-an">成员管理<\/text><text wx:if="\{\{pendingApply\}\}" class="me-anum num">\{\{pendingApply > 99 \? '99\+' : pendingApply\}\}<\/text>/.test(xml));
+  assert.ok(!/class="me-s|仅管理员|生成邀请码|成局率|解锁球风|gw\./.test(xml) && /<view class="me-ic me-ic-members"><\/view><text class="me-an">成员管理<\/text><text class="me-ago">›<\/text>/.test(xml));
 });
 
 test('活动列表置顶：置顶的排最前（越晚置顶越靠前），带「置顶」标签；其余保持原顺序；「我的活动」同样', () => {
@@ -189,13 +189,13 @@ test('创建活动顶部概要：形式、签位数 / 组数、参加方式，�
   p.selected = []; p.seeds = []; p.players = [];
   const pick = (v) => ({ currentTarget: { dataset: { v } } });
   p.onInfo({ detail: { date: '2026-11-22', startTime: '' } });
-  assert.strictEqual(p.data.heroTop, '单淘汰 · 8 签 · 公开报名');
+  assert.strictEqual(p.data.heroTop, '淘汰赛 · 8 签 · 公开报名');
   assert.strictEqual(p.data.heroSub, '11月22日 周日 · 时间待定 · 单打');
   p.setSize(pick('16')); p.setEntry(pick('pick'));
-  assert.strictEqual(p.data.heroTop, '单淘汰 · 16 签 · 邀请球友');
+  assert.strictEqual(p.data.heroTop, '淘汰赛 · 16 签 · 邀请球友');
   p.setMode(pick('groups')); p.setGroups(pick('1')); p.setType(pick('double')); p.setCategory(pick('mixed'));
   p.onInfo({ detail: { date: '2026-11-22', startTime: '14:00' } });
-  assert.strictEqual(p.data.heroTop, '分组循环 · 全员单循环 · 邀请球友');
+  assert.strictEqual(p.data.heroTop, '小组赛 · 全员单循环 · 邀请球友');
   assert.strictEqual(p.data.heroSub, '11月22日 周日 · 14:00 · 双打 · 混双');
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/draw-new/draw-new.wxml'), 'utf8');
   assert.ok(/<image class="hero-art" src="\/images\/art-net\.png" mode="aspectFit" \/>/.test(xml) && /<view class="card-title">活动设置<\/view>/.test(xml));
@@ -418,7 +418,7 @@ test('朋友圈单页模式（场景 1154）：活动首页只显示固定介绍
   d.onLoad(); d.onShow(); d.onPullDownRefresh();
   assert.strictEqual(d.data.timeline, true); assert.strictEqual(d.data.loading, false); assert.strictEqual(stopped, 1);
   const xml = fs.readFileSync(path.resolve(__dirname, '..', 'pages/draw/draw.wxml'), 'utf8');
-  assert.ok(/<view wx:if="\{\{timeline \|\| guest\}\}" class="page">/.test(xml) && /<block wx:else>/.test(xml), '单页模式和正常页面分开');
+  assert.ok(/<view wx:if="\{\{timeline\}\}" class="page">/.test(xml) && /<block wx:else>/.test(xml), '单页模式和正常页面分开');
   // utils/timeline.js：只认启动场景 1154
   const tl = (scene) => { const ctx = { module: { exports: {} }, wx: { getLaunchOptionsSync: () => ({ scene }) } };
     vm.runInNewContext(fs.readFileSync(path.resolve(__dirname, '..', 'utils/timeline.js'), 'utf8'), ctx); return ctx.module.exports.isTimeline(); };
@@ -484,7 +484,6 @@ test('分享封面：只画日期、时间和人数（不画活动名称、昵�
   assert.ok(/imageUrl: this\.cover \|\| Card\.FALLBACK/.test(view) && /promise: this\.drawCover\(\)/.test(view));
   assert.ok(!/COVER_DELAY_MS|setTimeout\(r, COVER/.test(view), '进页面不在后台画封面（2026-12-06 安卓往上滑卡一下）');
   assert.ok(/<canvas wx:if="\{\{cvOn\}\}" type="2d" id="share-cv"/.test(fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.wxml'), 'utf8')), '画布要画时才放上去');
-  assert.ok(/imageUrl: SHARE_IMAGE/.test(fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.js'), 'utf8')), 'pkg-manage/members/members.js');
   assert.ok(fs.existsSync(path.join(__dirname, '..', Card.FALLBACK)));
   // 有底图（界面配图 share-bg）：先铺底图，不再画渐变和左上的小球，文字照旧
   assert.ok(fs.existsSync(path.join(__dirname, '..', Card.BG)) && fs.statSync(path.join(__dirname, '..', Card.BG)).size < 80 * 1024);
@@ -1122,9 +1121,9 @@ test('旧活动的种子名单：活动详情按「N 号种子」显示，单打
   });
   await list.load();
   const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.tags.join(' · ')]));
-  assert.strictEqual(meta.old1, '单打 · 单淘汰');
-  assert.strictEqual(meta.old2, '双打 · 分组循环');
-  assert.strictEqual(meta.old3, '单打 · 单淘汰');
+  assert.strictEqual(meta.old1, '单打 · 淘汰赛');
+  assert.strictEqual(meta.old2, '双打 · 小组赛');
+  assert.strictEqual(meta.old3, '单打 · 淘汰赛');
   assert.ok(!/种子/.test(meta.old1) && !/种子/.test(meta.old2) && !/种子/.test(meta.old3), '活动列表卡片不再显示种子数');
 });
 
@@ -1277,10 +1276,10 @@ test('活动详情和列表：显示建议水平和报名情况（还差 / 已�
   await list.load();
   const meta = Object.fromEntries(list.data.shown.map((x) => [x._id, x.tags.join(' · ')]));
   // 2026-12-01 卡片改版：建议水平只在活动详情里看，列表卡片不再写
-  assert.strictEqual(meta.a, '双打 · 分组循环');
-  assert.strictEqual(meta.b, '单打 · 分组循环');
-  assert.strictEqual(meta.c, '单打 · 单淘汰');
-  assert.strictEqual(meta.d, '单打 · 循环＋淘汰');
+  assert.strictEqual(meta.a, '双打 · 小组赛');
+  assert.strictEqual(meta.b, '单打 · 小组赛');
+  assert.strictEqual(meta.c, '单打 · 淘汰赛');
+  assert.strictEqual(meta.d, '单打 · 小组赛＋淘汰赛');
   assert.ok(!Object.values(meta).some((t) => /建议/.test(t)));
 });
 

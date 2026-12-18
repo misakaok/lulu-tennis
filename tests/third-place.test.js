@@ -149,7 +149,7 @@ test('E.scheduleOf：旧活动带第 3、4 名的，没打不显示；打过的�
   assert.strictEqual(sch.length, 8);
   assert.deepStrictEqual(sch.map((x) => x.key), ['0-0', '0-1', '0-2', '0-3', '1-0', '1-1', 'p3', '2-0']);
   assert.strictEqual(sch[6].stage, '第 3、4 名');
-  assert.strictEqual(sch[7].stage, '最后一轮');
+  assert.strictEqual(sch[7].stage, '决赛');
 
   // 没有 thirdPlace 的旧活动场次数不变
   const dOld = { _id: 'd2', mode: 'bracket', size: 8, status: 'drawn', entrants: NAMES, lines: lines8 };
@@ -165,10 +165,10 @@ test('E.scheduleOf：旧活动带第 3、4 名的，没打不显示；打过的�
   assert.ok(!E.scheduleOf(dGk, []).some((x) => x.key === 'kp3'));
   const koKeys = E.scheduleOf(dGk, [rec('gk1', 'kp3')]).filter((x) => x.key[0] === 'k').map((x) => [x.key, x.stage]);
   assert.deepStrictEqual(koKeys, [
-    ['k0-0', '单淘汰 · 4 强'],
-    ['k0-1', '单淘汰 · 4 强'],
-    ['kp3', '单淘汰 · 第 3、4 名'],
-    ['k1-0', '单淘汰 · 最后一轮'],
+    ['k0-0', '淘汰赛 · 半决赛'],
+    ['k0-1', '淘汰赛 · 半决赛'],
+    ['kp3', '淘汰赛 · 第 3、4 名'],
+    ['k1-0', '淘汰赛 · 决赛'],
   ]);
 
   // 淘汰签数只有 2（2 组各出 1 名）：不生成三四名
@@ -179,7 +179,7 @@ test('E.scheduleOf：旧活动带第 3、4 名的，没打不显示；打过的�
 test('E.ruleFor：p3 / kp3 沿用 4 强规则（含单独设置 rules.rounds[4]），stage 为「单淘汰 · 三四名」', () => {
   const base = { mode: 'bracket', size: 8, type: 'single', rules: { group: { setGames: 4, noAd: true, bestOf: 1 }, ko: { setGames: 4, noAd: true, bestOf: 1 }, rounds: { 2: { setGames: 6, noAd: false, bestOf: 3 } } } };
   const r1 = E.ruleFor(base, 'p3');
-  assert.deepStrictEqual([r1.setGames, r1.noAd, r1.bestOf, r1.custom, r1.stage], [4, true, 1, false, '单淘汰 · 第 3、4 名']);
+  assert.deepStrictEqual([r1.setGames, r1.noAd, r1.bestOf, r1.custom, r1.stage], [4, true, 1, false, '淘汰赛 · 第 3、4 名']);
 
   // 单独设置 4 强规则：p3 / kp3 跟着走
   const custom4 = Object.assign({}, base, {
@@ -192,7 +192,7 @@ test('E.ruleFor：p3 / kp3 沿用 4 强规则（含单独设置 rules.rounds[4]�
   });
   const r2 = E.ruleFor(custom4, 'kp3');
   const rSemi = E.ruleFor(custom4, 'k0-0');
-  assert.deepStrictEqual([r2.setGames, r2.noAd, r2.bestOf, r2.custom, r2.stage], [rSemi.setGames, rSemi.noAd, rSemi.bestOf, true, '单淘汰 · 第 3、4 名']);
+  assert.deepStrictEqual([r2.setGames, r2.noAd, r2.bestOf, r2.custom, r2.stage], [rSemi.setGames, rSemi.noAd, rSemi.bestOf, true, '淘汰赛 · 第 3、4 名']);
   assert.deepStrictEqual([r2.setGames, r2.noAd, r2.bestOf], [6, false, 1]);
 });
 
@@ -490,7 +490,7 @@ test('对阵表组件与长图导出：旧活动第 3、4 名没打不显示，�
   DP.paint(ctx, modDone, DAY);
   assert.ok(texts.includes('第 3、4 名') && texts.includes('第 3 名') && texts.includes('第 4 名') && texts.includes('球友'));
   assert.ok(!texts.includes('阿哲'), '没授权的真名不出现在画布文字里');
-  assert.ok(!texts.some((t) => /季军|决赛|半决赛|淘汰赛|小组赛|赛事/.test(t)), '海报无禁词');
+  assert.ok(!texts.some((t) => /季军|三四名|赛事/.test(t)), '海报无禁词');
 
   // 界面代码检查：不得出现「季军」
   for (const f of ['utils/draw.js', 'utils/event.js', 'utils/withdraw-view.js', 'components/draw-board/draw-board.js', 'components/draw-board/draw-board.wxml', 'pkg-tools/utils/draw-poster.js', 'pages/draw/draw.js', 'pages/draw-view/draw-view.js']) {
@@ -505,18 +505,18 @@ test('E.rulesSummary：单独设置过、规则一样的相邻轮次合成一行
   const same = { setGames: 4, noAd: false, bestOf: 1 }, fin = { setGames: 6, noAd: false, bestOf: 1 };
   const all = { mode: 'bracket', size: 8, type: 'single', rules: { group: g, ko, rounds: { 8: same, 4: same, 2: fin } } };
   const a = E.rulesSummary(all);
-  assert.deepStrictEqual(a.map((x) => x.stage), ['8 强、4 强', '最后一轮']);
+  assert.deepStrictEqual(a.map((x) => x.stage), ['1/4 决赛、半决赛', '决赛']);
   assert.ok(a.every((x) => !x.hl), '没有默认规则那一行可对比，不突出');
   const part = { mode: 'bracket', size: 8, type: 'single', rules: { group: g, ko, rounds: { 2: fin } } };
   const b = E.rulesSummary(part);
-  assert.deepStrictEqual(b.map((x) => [x.stage, !!x.hl]), [['单淘汰（8 强、4 强）', false], ['最后一轮', true]]);
+  assert.deepStrictEqual(b.map((x) => [x.stage, !!x.hl]), [['淘汰赛（1/4 决赛、半决赛）', false], ['决赛', true]]);
   const gap = { mode: 'bracket', size: 8, type: 'single', rules: { group: g, ko, rounds: { 8: same, 2: same } } };
-  assert.deepStrictEqual(E.rulesSummary(gap).map((x) => x.stage), ['单淘汰（4 强）', '8 强、最后一轮'], '不相邻但一样的也合成一行（中间那轮在上面默认规则里）');
+  assert.deepStrictEqual(E.rulesSummary(gap).map((x) => x.stage), ['淘汰赛（半决赛）', '1/4 决赛、决赛'], '不相邻但一样的也合成一行（中间那轮在上面默认规则里）');
 });
 
 test('界面写「第 3、4 名」不写「三四名」（2026-12-03 用户要求）：旧记录存的阶段名经 E.stageText 换掉', () => {
-  assert.strictEqual(E.stageText('单淘汰 · 三四名'), '单淘汰 · 第 3、4 名');
-  assert.strictEqual(E.stageText('淘汰赛 · 三四名'), '单淘汰 · 第 3、4 名');
+  assert.strictEqual(E.stageText('单淘汰 · 三四名'), '淘汰赛 · 第 3、4 名');
+  assert.strictEqual(E.stageText('淘汰赛 · 三四名'), '淘汰赛 · 第 3、4 名');
   const fs = require('fs'), path = require('path');
   const strip = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   ['components/draw-board/draw-board.wxml', 'pages/draw-view/draw-view.js', 'pkg-tools/utils/draw-poster.js', 'utils/draw.js'].forEach((f) => {

@@ -6,7 +6,6 @@
     "pages/me/me",
     "pages/draw-view/draw-view",
     "pages/player/player",
-    "pages/gate/gate",
     "pages/racket/racket"
   ],
   "subpackages": [
@@ -88,12 +87,6 @@
         "pkg-tools",
         "pkg-manage"
       ]
-    },
-    "pages/gate/gate": {
-      "network": "all",
-      "packages": [
-        "pkg-manage"
-      ]
     }
   },
   "window": {
@@ -101,6 +94,7 @@
     "navigationBarTextStyle": "white",
     "navigationBarTitleText": "LULU 网球",
     "backgroundColor": "#F0F0F7",
+    "backgroundColorContent": "#F0F0F7FF",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
@@ -147,7 +141,7 @@
   "lazyCodeLoading": "requiredComponents",
   "usingComponents": {
     "pl-av": "/components/pl-av/pl-av",
-    "photo-bar": "/components/photo-bar/photo-bar"
+    "privacy-pop": "/components/privacy-pop/privacy-pop"
   },
   "requiredPrivateInfos": [
     "chooseLocation"

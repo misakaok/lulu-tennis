@@ -1,20 +1,19 @@
 // 成员管理（仅管理员；管理员身份由云函数环境变量 ADMIN_OPENIDS 决定，云函数逐个操作校验）
-//   待审核：批准 / 拒绝（填原因）   成员：移除（填原因，立即生效，不删历史记录）
-//   邀请：生成一次性邀请码（可「发给球友」发带码的卡片，或复制码）（「历史球友」导入 2026-12-03 删掉了；以前导入的成员仍标「历史球友导入」）
+//   成员：移除（填原因；只是移出名单、不再能被选进报名 / 活动 / 积分，TA 照样能打开小程序，不删历史记录）、恢复已移除的（「历史球友」导入 2026-12-03 删掉了；以前导入的成员仍标「历史球友导入」）
+//   待审核、邀请（球队口令）12-17 随准入页一起删掉了：谁打开都直接用
 //   运营统计：活动时段/水平成局率、成员近 30/90 天活跃出勤、年度结构化报表与 CSV 一键复制
 const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
 const pick = require('../../utils/pick');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { copyFail } = require('../../utils/privacy'); // 剪切板是隐私接口：没同意隐私指引就停止这次复制
-const SHARE_IMAGE = require('../../utils/share-card').FALLBACK; // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 const Ops = require('../utils/ops');
 const P = require('../../utils/photo');
 
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
-const MAIN_TABS = ['pending', 'active', 'invite', 'ops']; // 「历史球友」分页 2026-12-03 删掉了（升级早已完成）
+const MAIN_TABS = ['active', 'ops']; // 「历史球友」分页 2026-12-03 删掉了；「待审核」「邀请」12-17 删掉了
 const ACTIVE_PAGE = 10; // 成员列表默认显示 10 人，上拉触底每次再加载 10 人（2026-12-03 用户要求；不放「加载更多」条）
 const MORE_MS = 600; // 上拉后先显示跳动的小点，约 0.6 秒再出下一批（和排行榜一样）
 const OPS_TABS = [
@@ -31,7 +30,7 @@ const OPS_FILTERS = [
 
 Page({
   data: {
-    tab: 'pending', tabIdx: 0, d: null, loading: true, lastInvite: '',
+    tab: 'active', tabIdx: 0, d: null, loading: true,
     activeList: [], activeMore: false, activeLoading: false, noGender: 0, onlyNoGender: false,
     // 运营统计标签页
     opsTabs: OPS_TABS, opsTab: 'draws', opsTabIdx: 0,
@@ -39,10 +38,11 @@ Page({
     opsReport: null, opsYear: new Date().getFullYear(),
     opsExpKind: 'summary', opsExpText: '',
   },
-  // 「我的」页的「成员管理」（没有待审核时进「成员」）、「邀请球友」「运营统计」格子：直接打开对应的分页（onShow 里照常读运营统计）
+  // 「我的」页的「成员管理」「运营统计」：直接打开对应的分页（onShow 里照常读运营统计）。没有可分享的内容，关掉分享
   onLoad(o) {
+    if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     const tab = o && o.tab;
-    if (tab === 'active' || tab === 'invite' || tab === 'ops') this.setData({ tab, tabIdx: MAIN_TABS.indexOf(tab) });
+    if (tab === 'active' || tab === 'ops') this.setData({ tab, tabIdx: MAIN_TABS.indexOf(tab) });
   },
   onShow() {
     this.load();
@@ -246,15 +246,9 @@ Page({
     catch (e) { wx.showModal({ title: '操作失败', content: e.message, showCancel: false }); return null; }
     finally { this.busy = false; }
   },
-  approve(e) { this.run('reviewMember', { uid: e.currentTarget.dataset.uid, approve: true }, '已批准'); },
-  async reject(e) {
-    const reason = await pick.reason('member', '拒绝原因（申请人会看到）');
-    if (!reason) return;
-    this.run('reviewMember', { uid: e.currentTarget.dataset.uid, approve: false, reason }, '已拒绝');
-  },
   async remove(e) {
     const { uid, name } = e.currentTarget.dataset;
-    const go = await new Promise((done) => wx.showModal({ title: `移除 ${name || '该成员'}`, content: '移除后立即不能使用，历史比分和记录保留。下一步选择原因。', confirmText: '继续', confirmColor: '#e5484d', success: (x) => done(x.confirm), fail: () => done(false) }));
+    const go = await new Promise((done) => wx.showModal({ title: `移除 ${name || '该成员'}`, content: '移除后不再出现在选人名单里（TA 仍能打开小程序），历史比分和记录保留。下一步选择原因。', confirmText: '继续', confirmColor: '#e5484d', success: (x) => done(x.confirm), fail: () => done(false) }));
     if (!go) return;
     const reason = await pick.reason('member', '移除原因');
     if (!reason) return;
@@ -293,24 +287,14 @@ Page({
     if (go) this.run('adminClearPhoto', { uid }, '已移除照片');
   },
   restore(e) { this.run('reviewMember', { uid: e.currentTarget.dataset.uid, approve: true }, '已恢复为成员'); },
-  // 一键清空「已拒绝 / 已移除」：只是从列表里收起，不删记录（云端 clearMemberHistory，留档）
+  // 一键清空「已移除」：只是从列表里收起，不删记录（云端 clearMemberHistory，留档）
   async clearOthers() {
     const n = ((this.d && this.d.others) || []).length;
     if (!n) return;
     const go = await new Promise((done) => wx.showModal({
-      title: `清空这 ${n} 人？`, content: '只是不再显示在这里，不删除记录，TA 们仍然不能使用小程序。以后用球队口令加入时，会照常出现在成员里。',
+      title: `清空这 ${n} 人？`, content: '只是不再显示在这里，不删除记录，TA 们仍然不在成员名单里。',
       confirmText: '清空', success: (x) => done(x.confirm), fail: () => done(false),
     }));
     if (go) this.run('clearMemberHistory', {}, '已清空');
-  },
-  async invite() {
-    const r = await this.run('createInvite', { days: 7 }, '');
-    if (r) { this.setData({ lastInvite: r.code, tab: 'invite', tabIdx: MAIN_TABS.indexOf('invite') }); wx.showToast({ title: '已生成，点「发给球友」', icon: 'none' }); }
-  },
-  copyCode(e) { wx.setClipboardData({ data: e.currentTarget.dataset.code, fail: copyFail, success: () => wx.showToast({ title: '球队口令已复制', icon: 'none' }) }); },
-  revoke(e) { this.run('revokeInvite', { code: e.currentTarget.dataset.code }, '已作废'); },
-  onShareAppMessage(e) {
-    const code = (e && e.target && e.target.dataset && e.target.dataset.code) || this.data.lastInvite;
-    return { title: '邀请你加入 LULU 网球', path: '/pages/gate/gate?invite=' + code, imageUrl: SHARE_IMAGE };
   },
 });

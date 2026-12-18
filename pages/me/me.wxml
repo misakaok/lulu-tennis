@@ -126,13 +126,14 @@
   </player-home>
 
   <!-- 管理（只有管理员，12-10 用户要的列表样式）：和上面的卡同一套——卡片标题「管理」，图标放浅紫方块（和 LULU 积分、成长档案同款），名称 + 箭头；
-       成员管理有新的加入申请时箭头左边是数字角标；邀请球友、运营统计直接打开成员管理页对应的分页 -->
+       运营统计直接打开成员管理页对应的分页（邀请球友和加入申请 12-17 随准入页一起删掉了） -->
   <view wx:if="{{isAdmin}}" class="card me-admin">
     <view class="card-title me-admin-t">管理</view>
-    <view class="me-arow" hover-class="tap-on" bindtap="openMembers"><view class="me-ic me-ic-members"></view><text class="me-an">成员管理</text><text wx:if="{{pendingApply}}" class="me-anum num">{{pendingApply > 99 ? '99+' : pendingApply}}</text><text class="me-ago">›</text></view>
-    <view class="me-arow" hover-class="tap-on" data-tab="invite" bindtap="openMembers"><view class="me-ic me-ic-invite"></view><text class="me-an">邀请球友</text><text class="me-ago">›</text></view>
+    <view class="me-arow" hover-class="tap-on" bindtap="openMembers"><view class="me-ic me-ic-members"></view><text class="me-an">成员管理</text><text class="me-ago">›</text></view>
     <view class="me-arow" hover-class="tap-on" data-tab="ops" bindtap="openMembers"><view class="me-ic me-ic-ops"></view><text class="me-an">运营统计</text><text class="me-ago">›</text></view>
   </view>
 </view>
 <!-- 自绘标签栏浮在页面最底下：留出同样高的空白，最后一行不被挡住（app.wxss .tb-gap） -->
 <view class="tb-gap"></view>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

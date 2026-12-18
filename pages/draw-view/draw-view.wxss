@@ -191,6 +191,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 
 /* 候补段：前面一条细分隔线（沿用名单行之间的那条线），线下一行小字「候补」，候补从 1 重新编号 */
 .su-team + .su-whead { margin-top: 12rpx; border-top-color: #DCDCEA; } /* 比名单行之间的线深一档，看得出是分段 */
+.pool-sec + .su-whead { margin-top: 16rpx; border-top: 1rpx solid #DCDCEA; }
 .su-wline { padding-top: 12rpx; font-size: 22rpx; font-weight: 600; letter-spacing: 0.08em; color: #70708C; }
 
 /* 分享封面画布：放在屏幕外，不显示 */
@@ -303,11 +304,14 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .tie-n { font-size: 28rpx; color: #2E2E4A; line-height: 1.5; }
 .tie-n.w { font-weight: 600; color: #587400; }
 .tie-pick { margin-top: 10rpx; align-self: flex-start; display: inline-block; }
+.tie-lock { margin-top: 8rpx; font-size: 22rpx; color: #6E6EA3; font-weight: 600; }
 /* 统一公布阵容 */
 .reveal { display: flex; align-items: center; justify-content: space-between; }
+.reveal-main { flex: 1; min-width: 0; margin-right: 16rpx; }
 .reveal-t { font-size: 30rpx; font-weight: 600; color: #2E2E4A; }
 .reveal-s { font-size: 24rpx; color: #5C5C76; font-weight: 400; margin-left: 12rpx; }
-/* 遭遇赛本队阵容：每次还没公布的对抗一行，右边选谁打单打 */
+.reveal-sub { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
+/* 遭遇赛本队阵容：分组循环 1 行锁定，单淘汰每轮 1 行可改 */
 .lu-row { display: flex; align-items: center; padding: 16rpx 0; }
 .lu-row + .lu-row { border-top: 1rpx solid #EFEFF6; }
 .lu-row:last-child { padding-bottom: 0; }
@@ -315,3 +319,18 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .lu-stage { font-size: 24rpx; color: #70708C; }
 .lu-opp { font-size: 28rpx; color: #2E2E4A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lu-btn { flex-shrink: 0; }
+.lu-lock { flex: none; padding: 8rpx 18rpx; border-radius: 16rpx; background: #EFEFF6; color: #6E6EA3; font-size: 24rpx; font-weight: 600; }
+/* 遭遇赛 ABC 选手池 */
+.pool-sum { margin-bottom: 16rpx; padding: 14rpx 18rpx; border-radius: 16rpx; background: #F6F6FB; }
+.pool-sum-n { font-size: 24rpx; font-weight: 600; color: #4F4F7D; }
+.pool-sum-p { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
+.pool-sec + .pool-sec { margin-top: 16rpx; }
+.pool-hd { display: flex; align-items: center; padding: 8rpx 0 6rpx; }
+.pool-badge { padding: 4rpx 14rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 700; }
+.pool-A { background: #8484B6; color: #fff; }
+.pool-B { background: #EFEFF6; color: #4F4F7D; }
+.pool-C { background: #F6F6FB; color: #70708C; }
+.pool-cnt { margin-left: auto; font-size: 22rpx; font-weight: 600; color: #5C5C76; }
+.pool-empty { padding: 10rpx 0 8rpx 12rpx; font-size: 24rpx; color: #B5B5CA; }
+.pool-edit { flex: none; margin-left: 12rpx; padding: 6rpx 14rpx; border-radius: 14rpx; background: #EFEFF6; color: #5E5E96; font-size: 22rpx; font-weight: 600; }
+.pool-edit.on { background: #8484B6; color: #fff; }

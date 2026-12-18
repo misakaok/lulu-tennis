@@ -1,27 +1,10 @@
 <view class="page">
   <view class="seg m-seg has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:25%;transform:translateX({{tabIdx * 100}}%)"></view></view>
-    <view class="seg-item {{tabIdx === 0 ? 'on' : ''}}" data-v="pending" bindtap="setTab">待审核{{d.pending.length ? ' ' + d.pending.length : ''}}</view>
-    <view class="seg-item {{tabIdx === 1 ? 'on' : ''}}" data-v="active" bindtap="setTab">成员</view>
-    <view class="seg-item {{tabIdx === 2 ? 'on' : ''}}" data-v="invite" bindtap="setTab">邀请</view>
-    <view class="seg-item {{tabIdx === 3 ? 'on' : ''}}" data-v="ops" bindtap="setTab">运营统计</view>
+    <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{tabIdx * 100}}%)"></view></view>
+    <view class="seg-item {{tabIdx === 0 ? 'on' : ''}}" data-v="active" bindtap="setTab">成员</view>
+    <view class="seg-item {{tabIdx === 1 ? 'on' : ''}}" data-v="ops" bindtap="setTab">运营统计</view>
   </view>
   <view wx:if="{{loading}}" class="muted"></view>
-
-  <view wx:elif="{{tab === 'pending'}}" class="card">
-    <!-- 没有申请：插画 + 说明 + 去邀请（2026-12-04 用户嫌空） -->
-    <view wx:if="{{!d.pending.length}}" class="m-empty">
-      <image class="empty-art" src="/images/art-ball.png" mode="aspectFit" />
-      <view class="m-empty-t">没有待审核的申请</view>
-      
-      <view class="btn-line mini m-empty-b" hover-class="tap-on" data-v="invite" bindtap="setTab">去邀请球友</view>
-    </view>
-    <!-- 点名字一栏弹菜单「复制用户 ID」（设管理员时粘贴到 ADMIN_OPENIDS；不常用，不再每行放按钮，2026-12-04） -->
-    <view wx:for="{{d.pending}}" wx:key="uid" class="mrow">
-      <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n">{{item.name}}{{item.nickname ? '（' + item.nickname + '）' : ''}}</view><view class="m-s">申请加入</view></view>
-      <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="reject">拒绝</text><text class="m-a main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="approve">批准</text>
-    </view>
-  </view>
 
   <block wx:elif="{{tab === 'active'}}">
     <!-- 没填性别的球友：提示人数，可以只看他们，逐个点「设置性别」（2026-11-24 用户要求入口明显一点）。
@@ -35,7 +18,7 @@
       <view wx:for="{{activeList}}" wx:key="uid" class="mrow">
         <!-- 小头像：点开看大图（看清再决定要不要移除照片）；没同意公开展示的照片对管理员也不下发，只显示首字圆。性别仍写在名字旁（「男 ›」可点修改），头像不加性别角标 -->
         <view class="m-avw" data-uid="{{item.uid}}" catchtap="viewPhoto"><pl-av class="avatar m-av" uid="{{item.uid}}" name="{{item.nickname || item.name}}" /></view>
-        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n m-nf"><text class="m-nt">{{item.nickname || item.name || '未设置资料'}}</text><text wx:if="{{item.gender}}" class="m-g" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" data-gender="{{item.gender}}" catchtap="setGender">{{item.gender === 'm' ? '男' : '女'}} ›</text><text wx:if="{{item.admin}}" class="m-tag">管理员</text></view><view class="m-s">{{item.admin ? '系统指定' : item.source === 'invite' ? '邀请加入' : item.source === 'import' ? '历史球友导入' : '申请加入'}}{{item.nickname ? '' : ' · ID 尾号 ' + item.uidTail}}{{item.photoHidden ? ' · 未公开展示，照片不显示' : ''}}</view></view>
+        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n m-nf"><text class="m-nt">{{item.nickname || item.name || '未设置资料'}}</text><text wx:if="{{item.gender}}" class="m-g" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" data-gender="{{item.gender}}" catchtap="setGender">{{item.gender === 'm' ? '男' : '女'}} ›</text><text wx:if="{{item.admin}}" class="m-tag">管理员</text></view><view class="m-s">{{item.admin ? '系统指定' : item.source === 'open' ? '直接加入' : item.source === 'invite' ? '邀请加入' : item.source === 'import' ? '历史球友导入' : '申请加入'}}{{item.nickname ? '' : ' · ID 尾号 ' + item.uidTail}}{{item.photoHidden ? ' · 未公开展示，照片不显示' : ''}}</view></view>
         <text wx:if="{{!item.gender && (item.nickname || item.name)}}" class="m-a main" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname || item.name}}" data-fresh="{{!item.nickname}}" bindtap="setGender">设置性别</text>
         <!-- 固定两列（2026-12-04）：「移除照片」「移除」各占一列，这一行没有就留空位，上下对齐；整张列表都没有的列不占位置（colPhoto / colRemove） -->
         <text wx:if="{{item.hasPhoto}}" class="m-a danger m-w4" hover-class="tap-on" data-uid="{{item.uid}}" data-name="{{item.nickname}}" bindtap="clearPhoto">移除照片</text>
@@ -47,9 +30,9 @@
     <!-- 上拉加载下一批：跳动的小点（app.wxss 的 .load-dots），约 0.6 秒后出来 -->
     <view wx:if="{{activeLoading}}" class="load-dots"><view></view><view></view><view></view></view>
     <view wx:if="{{d.others.length}}" class="card">
-      <view class="card-title row-t">已拒绝 / 已移除<view class="btn-line mini" hover-class="tap-on" bindtap="clearOthers">清空列表</view></view>
+      <view class="card-title row-t">已移除<view class="btn-line mini" hover-class="tap-on" bindtap="clearOthers">清空列表</view></view>
       <view wx:for="{{d.others}}" wx:key="uid" class="mrow">
-        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n">{{item.nickname || item.name}}</view><view class="m-s">{{item.status === 'removed' ? '已移除' : '未通过'}}{{item.reason ? '：' + item.reason : ''}}</view></view>
+        <view class="m-main" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="rowMenu"><view class="m-n">{{item.nickname || item.name}}</view><view class="m-s">已移除{{item.reason ? '：' + item.reason : ''}}</view></view>
         <text class="m-a" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="restore">恢复为成员</text>
       </view>
     </view>
@@ -158,16 +141,6 @@
     </block>
   </block>
 
-  <block wx:else>
-    <view class="btn-primary m-new" hover-class="tap-on" bindtap="invite">＋ 生成球队口令</view>
-    <view class="card">
-      <view class="card-title">有效的球队口令<text class="sub">一次性，7 天有效</text></view>
-      <view wx:if="{{!d.invites.length}}" class="muted">还没有有效的球队口令</view>
-      <view wx:for="{{d.invites}}" wx:key="code" class="mrow">
-        <view class="m-main"><view class="m-n">球队口令</view><view class="m-s" data-code="{{item.code}}" bindtap="copyCode">{{item.code}} · 点击复制</view></view>
-        <text class="m-a" hover-class="tap-on" data-code="{{item.code}}" bindtap="revoke">作废</text>
-        <button class="m-share" open-type="share" data-code="{{item.code}}">发给球友</button>
-      </view>
-    </view>
-  </block>
 </view>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

@@ -67,7 +67,7 @@
       </block>
     </view>
 
-    <!-- 双方数据（2026-12-02）：放在「比分状态」上面（用户要求：先看比赛本身，再看确认、改分这些操作）；对谁都有用；旁观的人（不是参加者、不是管理员）看不到「比分状态」，这张卡里也不写「已计入战绩」（2026-12-05 用户要求去掉：那一行晚一步插进来，看着像弹出来） -->
+    <!-- 双方数据（2026-12-02）：放在「比分状态」上面（用户要求：先看比赛本身，再看确认、改分这些操作）；对谁都有用；「比分状态」谁都能看（12-18），只是按钮按权限出；这张卡里不写「已计入战绩」（2026-12-05 用户要求去掉：那一行晚一步插进来，看着像弹出来） -->
     <view wx:if="{{cmp}}" class="card cd">
       <view class="card-title">双方数据<text wx:if="{{cmp.double}}" class="sub">双打按两人平均</text></view>
       <view class="cd-who"><text class="cd-wa">{{cmp.aName}}</text><text class="cd-wb">{{cmp.bName}}</text></view>
@@ -97,3 +97,5 @@
     </view>
   </block>
 </view>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

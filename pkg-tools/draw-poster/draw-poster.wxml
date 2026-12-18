@@ -40,3 +40,5 @@
     <view class="btn-primary dp-foot-btn {{canSave ? '' : 'disabled'}}" hover-class="tap-on" bindtap="savePoster">保存到相册发群</view>
   </block>
 </view>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

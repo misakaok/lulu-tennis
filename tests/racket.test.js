@@ -116,7 +116,7 @@ test('云函数：球拍和记录只属于本人；客户端传的 owner 无效�
   no(await env.call('alice', 'racketLogSave', { racketId: a1.id, log: str({ date: '2999-01-01' }) }), /晚于今天/);
 });
 
-test('云函数：删除球拍连同记录一起删；清除全部只清本人；非成员不能用', async () => {
+test('云函数：删除球拍连同记录一起删；清除全部只清本人；新用户也能用、只看得到自己的', async () => {
   const env = setup();
   const a1 = ok(await env.call('alice', 'racketSave', { racket: racket() })).id;
   const a2 = ok(await env.call('alice', 'racketSave', { racket: racket({ model: 'Clash' }) })).id;
@@ -135,8 +135,10 @@ test('云函数：删除球拍连同记录一起删；清除全部只清本人�
   assert.strictEqual(ok(await env.call('alice', 'racketList')).rackets.length, 0);
   const bl = ok(await env.call('bob', 'racketList'));
   assert.deepStrictEqual([bl.rackets.length, bl.logs.length], [1, 1], '别人的不受影响');
-  no(await env.call('stranger', 'racketList'), /请先验证/);
-  no(await env.call('stranger', 'racketSave', { racket: racket() }), /请先验证/);
+  assert.strictEqual(ok(await env.call('stranger', 'racketList')).rackets.length, 0);
+  ok(await env.call('stranger', 'racketSave', { racket: racket() }));
+  assert.strictEqual(ok(await env.call('stranger', 'racketList')).rackets.length, 1);
+  assert.strictEqual(ok(await env.call('bob', 'racketList')).rackets.length, 1, '别人的不受影响');
 });
 
 test('页面：我的球拍各页不能分享，没有文字输入框（费用只能填数字），只经 utils/rackets.js 读写', () => {
@@ -180,6 +182,9 @@ test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方
   assert.deepStrictEqual(lines(S.svgOf(A.artOf('head', 'Speed'))), [16, 19]);
   assert.ok(/stop-opacity="0\.34"/.test(S.svgOf(A.artOf('wilson', 'Clash'))) && /stop-opacity="0\.14"/.test(S.svgOf(A.artOf('wilson', 'Pro Staff'))), '亮漆与哑光由横向高光渐变区分');
   assert.ok(!/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Clash'))), '不再画超出拍框边缘的左侧白线');
+  // 竖放（展台、「我的」装备橱窗）不画背后偏移的灰影，斜放照旧（2026-12-18）
+  assert.ok(!/translate\(1\.4 1\.8\)/.test(S.svgOf(Object.assign({}, A.artOf('wilson', 'Clash'), { u: 1 }))), '竖放没有偏移影子');
+  assert.ok(/translate\(1\.4 1\.8\)/.test(S.svgOf(A.artOf('wilson', 'Clash'))), '斜放保留淡影');
   ['a', 'ab', 'abc', 'abcd'].forEach((x) => assert.strictEqual(S.b64(x), Buffer.from(x).toString('base64')));
   const xml = fs.readFileSync(path.join(__dirname, '../components/rk-art/rk-art.wxml'), 'utf8');
   assert.ok(!/<image\b/.test(xml) && /background-image:url\(\{\{uri\}\}\)/.test(xml), '画成背景图，页面上不放图片标签');
@@ -543,7 +548,7 @@ test('云函数：使用记录只属于本人；分钟数严格校验；编辑�
   const bl = ok(await env.call('bob', 'racketList'));
   assert.ok(!bl.logs.some((l) => l.id === pid));
   no(await env.call('bob', 'data', { op: 'get', coll: 'racket_logs', where: { kind: 'play' } }));
-  no(await env.call('stranger', 'racketLogSave', { racketId: a, log: play() }), /请先验证/);
+  no(await env.call('stranger', 'racketLogSave', { racketId: a, log: play() })); // 别人的球拍按「不存在」拒绝
   // 本人：列表带 minutes / hours；编辑只改日期和分钟，不能换球拍、不能改成穿线
   const al = ok(await env.call('alice', 'racketList'));
   assert.deepStrictEqual([al.rackets[0].hours, al.logs[0].minutes, al.logs[0].kind], [20, 90, 'play']);
@@ -600,8 +605,7 @@ test('底部 tab：「球拍」和「我的」的下标与红点 / 数字设置�
   assert.ok(tabs.length <= 5);
   const src = fs.readFileSync(path.join(root, 'utils/rackets.js'), 'utf8');
   assert.strictEqual(tabs[Number(/const RACKET_TAB = (\d+)/.exec(src)[1])], 'pages/racket/racket');
-  const mem = fs.readFileSync(path.join(root, 'utils/member.js'), 'utf8');
-  assert.strictEqual(tabs[Number(/const ME_TAB = (\d+)/.exec(mem)[1])], 'pages/me/me');
+  assert.strictEqual(tabs[4], 'pages/me/me'); // 「我的」tab 没有小红点了（加入申请 12-17 删掉了）
   for (const t of tabs) {
     const icon = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8')).tabBar.list.find((x) => x.pagePath === t);
     assert.ok(fs.existsSync(path.join(root, icon.iconPath)) && fs.existsSync(path.join(root, icon.selectedIconPath)), t);

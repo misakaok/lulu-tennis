@@ -777,32 +777,42 @@ test('draw-view：报名中和已出签表的 bundle / 旧路径渲染一致（�
 });
 test('删除活动：返回列表先去掉刚删的活动；活动、报名和战绩重新读（删掉的活动不再计入战绩）', async () => {
   const env = createEnv(); env.load(); seed(env);
-  const c = client(env, 'alice');
-  const draws = await c.db.drawsShared();
-  await c.db.matchesShared(); await c.db.playersShared();
-  await tick();
-  assert.ok(draws.some((d) => d._id === 'd1') && c.storage.cache_draws.some((d) => d._id === 'd1'));
-  const other = draws.filter((d) => d._id !== 'd1');
-  assert.strictEqual(c.db.withoutRemoved(other), other, '没有要去掉的，原样返回同一个数组');
-  await c.db.removeDraw('d1');
-  const kept = c.db.withoutRemoved(draws);
-  assert.ok(kept !== draws && !kept.some((d) => d._id === 'd1'));
-  await tick();
-  assert.ok(!c.storage.cache_draws.some((d) => d._id === 'd1'), '本机缓存也去掉');
-  const n = c.calls();
-  const ms = await c.db.matchesShared(); await c.db.playersShared();
-  assert.ok(c.calls() > n, '战绩重新拉');
-  assert.ok(!ms.some((m) => m.drawId === 'd1'), '删掉的活动的比赛不再计入');
-  const n2 = c.calls();
-  assert.ok(!(await c.db.drawsShared()).some((d) => d._id === 'd1'), '活动列表重新读取');
-  assert.ok(c.calls() > n2);
-  // 撤回删除：首页提示条的数据、撤回后列表重新出现、提示条消失
-  assert.strictEqual(c.db.recentRemoved().id, 'd1');
-  await c.db.restoreDraw('d1');
-  assert.strictEqual(c.db.recentRemoved(), null);
-  assert.ok((await c.db.matchesShared()).some((m) => m._id === 'ev1'), '撤回后这场比赛重新计入');
-  assert.strictEqual(c.db.withoutRemoved(draws), draws, '撤回后不再从列表里去掉');
-  assert.ok((await c.db.drawsShared()).some((d) => d._id === 'd1'), '撤回后活动列表重新读到');
+  const oldAdmin = process.env.ADMIN_OPENIDS;
+  process.env.ADMIN_OPENIDS = 'alice';
+  try {
+    const c = client(env, 'alice');
+    const draws = await c.db.drawsShared();
+    await c.db.matchesShared(); await c.db.playersShared();
+    await tick();
+    assert.ok(draws.some((d) => d._id === 'd1') && c.storage.cache_draws.some((d) => d._id === 'd1'));
+    const other = draws.filter((d) => d._id !== 'd1');
+    assert.strictEqual(c.db.withoutRemoved(other), other, '没有要去掉的，原样返回同一个数组');
+    await c.db.removeDraw('d1', '活动取消');
+    const kept = c.db.withoutRemoved(draws);
+    assert.ok(kept !== draws && !kept.some((d) => d._id === 'd1'));
+    await tick();
+    assert.ok(!c.storage.cache_draws.some((d) => d._id === 'd1'), '本机缓存也去掉');
+    const n = c.calls();
+    const ms = await c.db.matchesShared(); await c.db.playersShared();
+    assert.ok(c.calls() > n, '战绩重新拉');
+    assert.ok(!ms.some((m) => m.drawId === 'd1'), '删掉的活动的比赛不再计入');
+    const n2 = c.calls();
+    assert.ok(!(await c.db.drawsShared()).some((d) => d._id === 'd1'), '活动列表重新读取');
+    assert.ok(c.calls() > n2);
+    // 撤回删除：5 分钟内可撤回，首页提示条的数据、撤回后列表重新出现、提示条消失
+    assert.strictEqual(c.db.recentRemoved().id, 'd1');
+    await c.db.restoreDraw('d1');
+    assert.strictEqual(c.db.recentRemoved(), null);
+    assert.ok((await c.db.matchesShared()).some((m) => m._id === 'ev1'), '撤回后这场比赛重新计入');
+    assert.strictEqual(c.db.withoutRemoved(draws), draws, '撤回后不再从列表里去掉');
+    assert.ok((await c.db.drawsShared()).some((d) => d._id === 'd1'), '撤回后活动列表重新读到');
+    // 删除超过 5 分钟不能撤回
+    await c.db.removeDraw('d1', '活动取消');
+    env.coll('draws').d1.deletedAt = Date.now() - (5 * 60 * 1000 + 1000);
+    await assert.rejects(() => c.db.restoreDraw('d1'), /5 分钟/);
+  } finally {
+    if (oldAdmin === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = oldAdmin;
+  }
 });
 test('新增只读接口不清缓存；cached 拒绝写操作，避免把写入结果缓存', async () => {
   const env = createEnv(); env.load(); seed(env);
@@ -818,14 +828,14 @@ test('新增只读接口不清缓存；cached 拒绝写操作，避免把写入�
   assert.throws(() => cloud.cached('cancelSignup', { drawId: 'd1' }), /只读/);
   assert.strictEqual(c.calls(), n);
 });
-test('成员记录读取超时（2026-12-04）：本机记分草稿、双打排班、没传上云端的训练打卡都还在，不跳准入页；确认没加入、已移除时照常清掉并去准入页', async () => {
+test('成员记录读取超时（2026-12-04）：本机记分草稿、双打排班、没传上云端的训练打卡都还在；没有成员记录的、被移除的都照常用，什么都不清', async () => {
   const env = createEnv(); env.load(); seed(env);
   const local = { scorer_draft: { rule: { setGames: 4 }, points: 'abba' }, mixer_ladder_v1: { courts: 2 }, growth_training_logs_v1: { u: [{ id: 't1' }] } };
   const boot = (uid) => { // 真实的 utils/member.js、utils/cloud.js 直连内存云函数
     const c = client(env, uid);
     const nav = [];
     Object.assign(global.wx, {
-      reLaunch: (o) => { nav.push(o.url); if (o.complete) o.complete(); },
+      reLaunch: (o) => { nav.push(o.url); if (o.complete) o.complete(); }, navigateTo: (o) => nav.push('to:' + o.url), showModal: (o) => nav.push('modal:' + o.title),
       setTabBarBadge() {}, removeTabBarBadge() {}, showTabBarRedDot() {}, hideTabBarRedDot() {}, hideTabBar() {}, showTabBar() {},
     });
     global.getCurrentPages = () => [{ route: 'pages/match/match', options: {}, data: {} }];
@@ -835,23 +845,25 @@ test('成员记录读取超时（2026-12-04）：本机记分草稿、双打排�
   const a = boot('alice');
   env.beforeDocGet = env.beforeQuery = (coll) => { if (coll === 'members') throw new Error('timeout'); };
   try {
-    assert.strictEqual(await a.M.check(), null, '读不到：当成网络问题，不处理');
-    await assert.rejects(a.cloud.call('mySignups'), /服务器出错/);
+    assert.strictEqual(await a.M.check(), null, '查状态读不到：当成网络问题，不处理');
+    await a.cloud.call('mySignups'); // 入口不看成员记录：别的操作照常
   } finally { env.beforeDocGet = env.beforeQuery = null; }
-  assert.deepStrictEqual(a.nav, [], '不跳准入页');
-  assert.strictEqual(a.M.isGuest(), false);
+  assert.deepStrictEqual(a.nav, [], '不跳转、不提示');
   Object.keys(local).forEach((k) => assert.deepStrictEqual(a.c.storage[k], local[k], k + ' 还在'));
-  // 确认已移除 / 没有成员记录：照常清掉本机数据（用户 ID 这类保留）并去准入页
-  env.coll('members').bob.status = 'removed';
+  // 没有成员记录（12-17 起谁打开都是成员）：直接加入，本机数据都在
   delete env.coll('members').carl;
-  for (const [uid, st] of [['bob', 'removed'], ['carl', 'none']]) {
-    const x = boot(uid);
-    assert.strictEqual((await x.M.check()).status, st);
-    assert.deepStrictEqual(x.nav, ['/pages/gate/gate?status=' + st]);
-    Object.keys(local).forEach((k) => assert.ok(!(k in x.c.storage), `${uid}：${k} 已清掉`));
-    assert.strictEqual(x.c.storage.my_openid, uid);
-    assert.strictEqual(x.M.isGuest(), true);
-  }
+  const cx = boot('carl');
+  assert.strictEqual((await cx.M.check()).status, 'active');
+  assert.strictEqual(env.coll('members').carl.status, 'active');
+  assert.deepStrictEqual(cx.nav.filter((x) => !/公开展示/.test(x)), [], '不跳转（测试数据里同意的是旧版说明：照常问一次新版）');
+  Object.keys(local).forEach((k) => assert.deepStrictEqual(cx.c.storage[k], local[k], 'carl：' + k + ' 还在'));
+  // 被移除（只是移出名单）：照常用，本机数据都在
+  env.coll('members').bob.status = 'removed';
+  const x = boot('bob');
+  assert.strictEqual((await x.M.check()).status, 'active');
+  await x.cloud.call('mySignups');
+  assert.deepStrictEqual(x.nav.filter((v) => !/公开展示/.test(v)), []);
+  Object.keys(local).forEach((k) => assert.deepStrictEqual(x.c.storage[k], local[k], 'bob：' + k + ' 还在'));
   global.getCurrentPages = () => []; // 换回空页面栈：后面的测试里页面保存后延时返回要看「这一页还在最上面」（utils/nav.js stillHere）
 });
 

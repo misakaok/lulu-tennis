@@ -10,7 +10,6 @@ const TABS = [
   { value: 'compare', label: '双拍对比' },
   { value: 'tension', label: '磅数参考' },
 ];
-const PUBLIC_TABS = TABS.slice(1); // 访客纯本机模式：仅开放双拍对比与磅数参考，不读云端球拍/战绩
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 
@@ -40,17 +39,12 @@ Page({
 
   onLoad(options) {
     wx.hideShareMenu({ fail() {} });
-    const M = require('../../utils/member');
-    // 与首页第一帧同口径：已确认访客或本机 24 小时内未确认过成员身份（冷启动 memberStatus 尚未返回前），直接进入 2 Tab 纯本机模式，不发受保护云请求
-    const guest = !!(M && ((typeof M.isGuest === 'function' && M.isGuest()) || (typeof M.knownActive === 'function' && !M.knownActive())));
-    const tabs = guest ? PUBLIC_TABS : TABS;
-    const t = (options && options.tab) || (guest ? 'compare' : 'cross');
+    const tabs = TABS;
+    const t = (options && options.tab) || 'cross';
     const idx = Math.max(0, tabs.findIndex((x) => x.value === t));
-    this.guest = guest;
-    this.setData({ tabs, tab: tabs[idx].value, tabIdx: idx, ready: guest });
+    this.setData({ tabs, tab: tabs[idx].value, tabIdx: idx });
     this.recalcCompare();
     this.recalcTension();
-    if (guest) return;
 
     const c = racketsAPI.cachedList ? racketsAPI.cachedList() : null;
     const myId = (db.cachedOpenid && db.cachedOpenid()) || '';

@@ -55,5 +55,4 @@
 .page.pf-page { padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
 .pf-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom)); background: #F0F0F7; box-shadow: 0 -2rpx 12rpx rgba(84, 84, 146, 0.06); }
 .pf-save { flex: 1; }
-.btn-line.later { flex: none; width: 220rpx; height: 96rpx; line-height: 96rpx; margin-right: 16rpx; border-radius: 48rpx; text-align: center; font-size: 28rpx; } /* 刚加入时的「稍后再设置」 */
 

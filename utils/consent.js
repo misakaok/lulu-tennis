@@ -7,9 +7,9 @@
 //   只有同意第 2 版的人，名字和照片才进存出去的图和文字（pkg-tools/utils/mask.js）；同意过第 1 版的老成员小程序里照常展示，启动时问一次新版
 const TITLE = '公开展示授权';
 const VER = 2; // 下面这段说明的版本：给用户看的说明改了内容就加一，云端 SHOWN_VER 一起改
-const TEXT = '同意后，你的昵称和照片会在排行榜、LULU 积分榜和各站积分明细、战绩、活动报名名单和球员主页中展示给本小程序的其他成员；'
-  + '成员保存到相册的活动对阵图、战果图里也会有你的昵称和照片，复制出去的排班文字里也会有你的昵称，这些可能被转发到小程序以外（比如微信群）。\n'
-  + '不同意：你的照片只有自己能看到，排行榜里不显示你，LULU 积分榜和各站积分明细（含双打搭档）里你的名字显示为「球友」，保存出去的对阵图和复制的文字里也显示为「球友」；参加活动、录入比分时，其他成员仍会在小程序里的报名名单、对阵表、比赛记录和比赛统计里看到你的昵称。\n'
+// 12-17 审核整改：去掉「转发到小程序以外」的说法（保存到相册的图照样写明），没有新用途，版本不变
+const TEXT = '开启后，你的昵称和照片会显示在排行榜、LULU 积分榜和各站积分明细、战绩、活动报名名单和球员主页里；成员保存到相册的活动对阵图、战果图里也会有你的昵称和照片，复制的排班文字里也会有你的昵称。\n'
+  + '不开启：你的照片只有自己能看到，排行榜里不显示你，LULU 积分榜和各站积分明细（含双打搭档）里你的名字显示为「球友」，保存的对阵图和复制的文字里也显示为「球友」；参加活动、录入比分时，小程序里的报名名单、对阵表、比赛记录和比赛统计仍显示你的昵称。\n'
   + '可以随时在「我的 → 编辑资料」里更改。';
 const SKIP_KEY = 'consent_v2_skip'; // 老成员在「说明更新」弹窗点了「暂不」：之后不再自动问（资料页还能点进来确认）
 
@@ -47,13 +47,13 @@ function checkOnLaunch(status) {
   if (status.shown !== null && !(update && !skipped())) return;
   const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
   const cur = pages.length ? pages[pages.length - 1].route : '';
-  if (cur === 'pkg-manage/profile/profile' || cur === 'pages/gate/gate') return; // 资料页上有勾选项，不重复问
+  if (cur === 'pkg-manage/profile/profile') return; // 资料页上有勾选项，不重复问
   asked = true;
   // 启动时微信隐私指引也要弹：先等它处理完（同意 / 拒绝都行），两个弹窗不叠在一起；隐私指引不会改 players.shown
   require('./privacy').ready().then(() => {
     const ps = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
     const now = ps.length ? ps[ps.length - 1].route : '';
-    if (now === 'pkg-manage/profile/profile' || now === 'pages/gate/gate') { asked = false; return; } // 等待期间进了资料页：那里有勾选项
+    if (now === 'pkg-manage/profile/profile') { asked = false; return; } // 等待期间进了资料页：那里有勾选项
     if (!update) { ask(); return; }
     ask({ title: '公开展示说明更新', cancelText: '暂不', keepOnCancel: true }).then((yes) => {
       if (yes === false) { try { wx.setStorageSync(SKIP_KEY, 1); } catch (e) {} }

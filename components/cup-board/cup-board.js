@@ -72,7 +72,7 @@ Component({
         if (seq !== this.seq) return;
         console.warn(e.message);
         // 已经画了上次的积分榜：保留着，只轻提示；没有可显示的才写读取失败
-        if (this.fromCache && !(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是上次的积分', icon: 'none' });
+        if (this.fromCache) wx.showToast({ title: '网络异常，显示的是上次的积分', icon: 'none' });
         else this.setData({ error: '积分没有读取成功，下拉刷新再试一次' });
       }
       if (this.data.loading) this.setData({ loading: false });

@@ -1,6 +1,6 @@
 // 活动详情「退赛／弃权」筛选：只整理现有数据，不新增字段、不改赛果和积分规则。
 //   参赛状态：draws.withdrawals（publicDraw 已去掉原因）里谁退赛了、在哪个阶段、按什么方式处理；
-//   赛程影响：E.scheduleOf 算出的场次里弃权、中途退赛、成绩取消的那些（含退赛后判的弃权），以及按现有对阵表算出的「谁进入下一轮」。
+//   赛程影响：E.scheduleOf 算出的场次里弃权、中途退赛、成绩取消的那些（含退赛后判的弃权），以及按现有对阵表算出的「谁晋级」。
 //   不显示任何原因（原因只给本人和发起人，见 drawRequests），不新增任何字段。只在小程序端用（不进云函数）。
 const E = require('./event');
 const R = require('./rating');
@@ -9,10 +9,10 @@ const KINDS = { walkover: 1, retired: 1, void: 1 };
 const affected = (x) => !!x && x.done && !!KINDS[x.outcome];
 const POLICY = {
   walkover: '已打的场次保留，没打的场次判对手弃权胜；积分榜上排在最后，不参与名次',
-  void: '取消 TA 的全部分组循环成绩（含已打的），这些场次不计入积分榜；积分榜上排在最后，不参与名次',
+  void: '取消 TA 的全部小组赛成绩（含已打的），这些场次不计入积分榜；积分榜上排在最后，不参与名次',
 };
 
-// 单淘汰的下一场：key 是「前缀 + 轮 - 场」（前缀 '' 或循环＋淘汰的 'k'），下一轮是 轮+1、场/2
+// 淘汰赛的下一场：key 是「前缀 + 轮 - 场」（前缀 '' 或小组赛＋淘汰赛的 'k'），下一轮是 轮+1、场/2
 function nextKey(key) {
   const m = /^(k?)(\d+)-(\d+)$/.exec(key || '');
   return m ? `${m[1]}${Number(m[2]) + 1}-${Math.floor(Number(m[3]) / 2)}` : '';
@@ -29,23 +29,23 @@ function impactOf(x, byKey) {
     const tw = x.tie.winner === 'a' ? x.tie.a : x.tie.b;
     if (/^g/.test(x.tie.key)) return `${part}；本次对抗 ${tw} 胜，计入积分榜`;
     const nk = nextKey(x.tie.key), next = nk && (byKey[nk + 's'] || byKey[nk]);
-    if (!next) return `${part}；${tw} 赢下最后一轮`;
+    if (!next) return `${part}；${tw} 赢下决赛`;
     const nt = next.tie || next;
     const opp = nt.a === tw ? (nt.tbdB ? '' : nt.b) : nt.b === tw ? (nt.tbdA ? '' : nt.a) : '';
     const stg = (next.stage || '').replace(/ · (单打|双打)$/, '');
-    return `${part}；${tw} 进入下一轮：${stg}${opp ? ` 对 ${opp}` : '，对手待定'}`;
+    return `${part}；${tw} 晋级：${stg}${opp ? ` 对 ${opp}` : '，对手待定'}`;
   }
   if (E.isRotationKey(x.key)) return x.outcome === 'walkover' ? `这一轮记 ${W} 胜（弃权），不算局分` : `这一轮记 ${W} 胜`; // 四人轮换：没有总名次
-  if (/^g/.test(x.key)) { // 分组循环：按积分榜现有算法（E.standings）
+  if (/^g/.test(x.key)) { // 小组赛：按积分榜现有算法（E.standings）
     if (x.outcome === 'void') return '这场成绩取消，不计入积分榜';
     if (x.outcome === 'walkover') return `积分榜上 ${W} 记胜、${L} 记负（弃权），不算盘分和局分`;
     return `积分榜上 ${W} 记胜，已打的局计入局分（没打完的那一盘不算盘分）`;
   }
   if (E.isThirdKey(x.key)) return x.outcome === 'walkover' ? `${L} 弃权，${W} 获得第 3 名` : `${W} 获得第 3 名`;
   const nk = nextKey(x.key), next = nk && byKey[nk];
-  if (!next) return `${W} 赢下最后一轮`;
+  if (!next) return `${W} 赢下决赛`;
   const opp = next.a === W ? (next.tbdB ? '' : next.b) : next.b === W ? (next.tbdA ? '' : next.a) : '';
-  return `${W} 进入下一轮：${next.stage}${opp ? ` 对 ${opp}` : '，对手待定'}`;
+  return `${W} 晋级：${next.stage}${opp ? ` 对 ${opp}` : '，对手待定'}`;
 }
 
 // 成绩取消的场次：是哪一方退赛（被取消的那位）
@@ -78,8 +78,8 @@ function withdrawView(d, items, mineOf) {
     const w = wd[name], rot = w.stage === 'rotation', ko = w.stage !== 'group' && !rot;
     const inRow = (r) => r.a === name || r.b === name || E.membersOf(d, r.a).concat(E.membersOf(d, r.b)).indexOf(name) >= 0;
     return {
-      entrant: name, status: '已退赛', stage: rot ? '四人轮转' : ko ? '单淘汰阶段' : '分组循环阶段',
-      policy: rot ? '已打的轮次保留，没打的轮次判 TA 这一方弃权负' : ko ? '下一场对手弃权胜，进入下一轮' : POLICY[w.policy] || POLICY.walkover,
+      entrant: name, status: '已退赛', stage: rot ? '四人轮转' : ko ? '淘汰赛阶段' : '小组赛阶段',
+      policy: rot ? '已打的轮次保留，没打的轮次判 TA 这一方弃权负' : ko ? '下一场对手弃权胜并晋级' : POLICY[w.policy] || POLICY.walkover,
       count: rows.filter(inRow).length,
       mine: !!(mineOf && mineOf(name)),
     };

@@ -241,7 +241,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit, \.pc-style \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
   // 「我的」入口格子（12-03 / 12-14 改版）：图标是 wxss 里的单色线条图（和活动录分页的场边记分入口同一套），不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
-  ['style', 'cup', 'growth', 'career', 'members', 'invite', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '(?:\\s|")').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
+  ['style', 'cup', 'growth', 'career', 'members', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '(?:\\s|")').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
   assert.ok(!/📈|👥|🏆/.test(me));
 } });
 
@@ -862,4 +862,43 @@ test('「我的」页三列 Bento 功能瓷砖（2026-12-14 方案 A）：LULU �
   assert.deepStrictEqual([pg.data.career.got, pg.data.career.titles], [richCareer.got, 1]);
   pg.openBadges();
   assert.strictEqual(state.opened, 1);
+});
+
+test('同日排序与连胜一致性（P1-9）：同日倒序输入下 annualView.bestStreak / styleView 与 career.js 一致；近期与交手同日按 tsOf 降序（不再按 _id 乱序）', () => {
+  const CA = require('../utils/career');
+  const mk = (id, winner, date, createdAt) => ({
+    _id: id, a: ['Ann'], b: ['Cat'], aIds: ['ann'], bIds: ['cat'], winner,
+    sets: [{ a: winner === 'a' ? 6 : 2, b: winner === 'a' ? 2 : 6 }], date, createdAt,
+  });
+  // 真实时间顺序：11-19 胜 → 11-20 连续 3 胜（_id 字典序刻意与时间相反：m_z 最早、m_a 最晚）→ 11-20 最后一场负
+  // 正确最长连胜应为 4；若只按 date 升序，倒序输入（dataset 默认 date desc, ts desc）会把 11-20 的负排在最前导致误算成 3
+  const fwdRaw = [
+    mk('m0', 'a', '2026-11-19', 50),
+    mk('m_z', 'a', '2026-11-20', 100),
+    mk('m_m', 'a', '2026-11-20', 200),
+    mk('m_b', 'a', '2026-11-20', 300),
+    mk('m_a', 'b', '2026-11-20', 400),
+  ];
+  const revRaw = fwdRaw.slice().reverse();
+  const fwd = ID.normalizeMatches(fwdRaw, players);
+  const rev = ID.normalizeMatches(revRaw, players);
+
+  const carFwd = CA.career(fwd, 'ann', 'Ann');
+  const carRev = CA.career(rev, 'ann', 'Ann');
+  const pvFwd = PV.playerView(profiles, players, fwd, 'ann');
+  const pvRev = PV.playerView(profiles, players, rev, 'ann');
+  const annFwd = PV.annualView(pvFwd, fwd, 'ann', 'Ann', '2026');
+  const annRev = PV.annualView(pvRev, rev, 'ann', 'Ann', '2026');
+
+  assert.strictEqual(carFwd.bestStreak, 4);
+  assert.strictEqual(carRev.bestStreak, 4);
+  assert.strictEqual(annFwd.bestStreak, 4, '正序输入 annualView.bestStreak 与 career 一致');
+  assert.strictEqual(annRev.bestStreak, 4, '同日倒序输入 annualView.bestStreak 与 career 一致（不被误算成 3）');
+  assert.deepStrictEqual(pvRev.style.axes, pvFwd.style.axes, '同日倒序输入 styleView 五维分（含稳定发挥）与正序完全一致');
+
+  const wantDesc = ['m_a', 'm_b', 'm_m', 'm_z', 'm0'];
+  assert.deepStrictEqual(pvRev.rows.map((r) => r.id), wantDesc, 'playerView.rows 同日按 tsOf 降序，不按 _id 字典序');
+  assert.deepStrictEqual(pvFwd.rows.map((r) => r.id), wantDesc, 'playerView.rows 正序输入同样按 tsOf 降序');
+  assert.deepStrictEqual(PV.h2hView(rev, 'ann', 'Ann', 'cat', 'Cat').rows.map((r) => r.id), wantDesc, 'h2hView 同日按 tsOf 降序');
+  assert.deepStrictEqual(PV.h2hView(fwd, 'ann', 'Ann', 'cat', 'Cat').rows.map((r) => r.id), wantDesc, 'h2hView 正序输入同样按 tsOf 降序');
 });

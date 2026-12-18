@@ -74,7 +74,7 @@ Page({
     } catch (e) {
       if (seq !== this.loadSeq) return;
       // 已经画过（本机上次的记录或之前读到的）：保留着，只轻提示；从来没画出来过才整页显示读取失败
-      if (this.drawn && !(e && e.notMember)) wx.showToast({ title: '网络异常，显示的是上次的记录', icon: 'none' });
+      if (this.drawn) wx.showToast({ title: '网络异常，显示的是上次的记录', icon: 'none' });
       else this.setData({ loading: false, error: e.message || '读取失败' });
     }
   },
