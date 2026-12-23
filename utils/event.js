@@ -155,8 +155,6 @@ function tierTeamsABC(people, shuffle) {
 // 遭遇赛排兵布阵阶段：小组赛全阶段固定一套方案（key = 'group'，提交后不可改）；淘汰赛每轮可改（key = 对抗 key）
 const GROUP_LINEUP_KEY = 'group';
 const isGroupTieKey = (key) => /^g\d+-\d+-\d+$/.test(key || '');
-const isKoTieKey = (key) => /^k?\d+-\d+$/.test(key || '');
-const lineupSlotKey = (tieKey) => (isGroupTieKey(tieKey) ? GROUP_LINEUP_KEY : tieKey);
 /**
  * 按档组队（随机搭档 size = 2，遭遇赛 size = 3）。people: [{ name, tier }]；shuffle 打乱一个数组（D.shuffle）。
  * 每档内先打乱，按档从高到低排成一列，平均切成 size 段；第 i 队从每段各取 1 人，奇数段倒着取：
@@ -599,15 +597,33 @@ function resultFor(m, ea, eb) {
 }
 
 /* ---------- 退赛 ---------- */
-// draws.withdrawals: [{ entrant, stage: 'group' | 'ko', policy: 'walkover' | 'void', reason, by, at }]（只由云函数写入）
+// draws.withdrawals: [{ entrant, stage: 'group' | 'ko', policy: 'walkover' | 'void', keepSeat, reason, by, at }]（只由云函数写入）
 //   小组赛退赛必须由发起人明确选择处理方式（没有默认）：
 //     walkover 「已赛成绩保留，未赛场次判对手弃权胜」：未赛场次由云函数写成弃权记录；退赛者不能出线
 //     void     「取消该球员全部小组成绩」：TA 参与的小组赛（含已打的）都不计入积分榜；其他人只按彼此间的比赛排名
 //   淘汰赛退赛：TA 下一场（对手确定后）自动判对手弃权胜，不生成虚假比分和记录
+//     keepSeat（2026-12-22 起登记的都带）：小组名次、淘汰赛对阵和已录比分都不动。以前登记的没有这个标记，当时是由同组下一名顶上、
+//     后面的比分按顶上的人录的，照旧显示，不能改算
 function withdrawalsOf(d) {
   const out = {};
   ((d && d.withdrawals) || []).forEach((w) => { if (w && w.entrant) out[w.entrant] = w; });
   return out;
+}
+// 要从小组排名里去掉的退赛（小组赛阶段退的，和没有 keepSeat 的旧记录）
+function groupWithdrawals(d) {
+  const wd = withdrawalsOf(d), out = {};
+  Object.keys(wd).forEach((n) => { if (!wd[n].keepSeat) out[n] = wd[n]; });
+  return out;
+}
+// 现在退赛算哪个阶段（前端要不要问处理方式、云端登记同一套）。items：E.scheduleOf 的场次。
+// 小组赛＋淘汰赛：TA 的名字填进淘汰赛对阵之前算小组赛（和 koLines 一致：本组打完就填，开了空位补人的等全部小组打完）
+function withdrawStage(d, items, entrant) {
+  if (isRotation(d)) return 'rotation';
+  if (!hasGroups(d)) return 'ko';
+  if (d.mode === 'groups') return 'group';
+  const gi = (d.groups || []).findIndex((g) => (g.members || []).some((m) => m && m.name === entrant));
+  const pre = gi < 0 || koFill(d) > 0 ? 'g' : `g${gi}-`;
+  return (items || []).some((x) => x.key.indexOf(pre) === 0 && !x.done) ? 'group' : 'ko';
 }
 // 淘汰赛：一方已退赛且这场还没有记录 → 对手弃权胜（虚拟结果，不是比赛记录）
 // 第 3、4 名（2026-12-06 用户要求：活动不需要决出第 3、4 名）：新对阵不再生成；旧对阵带着的，只有真打过（有比分记录）才显示、
@@ -653,7 +669,6 @@ function roundRobin(n) {
   return rounds;
 }
 
-// 小组排名：胜场 → 两人同胜场看交手 → 净胜盘 → 净胜局
 // 小组排名：胜场 → 两人同胜场看交手 → 净胜盘 → 净胜局
 //   弃权场次：算胜负，不算盘和局；中途退赛：胜负按处理结果，已打的盘局照算
 //   退赛（withdrawn）的球员排在最后、不能出线；成绩被取消（void）的球员和 TA 的场次都不计入
@@ -800,7 +815,7 @@ function teamStandings(members, d, idx, fixtures, wd) {
 
 function groupsFor(d, matches) {
   const idx = indexFor(matches, d._id);
-  const wd = withdrawalsOf(d);
+  const wd = groupWithdrawals(d);
   const voided = (n) => !!(wd[n] && wd[n].policy === 'void');
   const team = isTeam(d);
   return (d.groups || []).map((g, gi) => {
@@ -824,7 +839,8 @@ function groupsFor(d, matches) {
 /* ---------- 小组赛＋淘汰赛：按小组排名生成淘汰赛签表 ---------- */
 // 小组第一按小组顺序当种子（A1 = 1 号、B1 = 2 号…），轮空优先给排名靠前的小组第一；
 // 小组第二交叉对阵（A1 对 B2、B1 对 A2…），同组的两人分在上下半区。
-// 小组赛没全部打完之前，签表显示「A 组第 1」这样的占位，不能录分。
+// 哪组先打完，哪组的名字先填进签表（2026-12-22 用户要求）；没打完的组显示「A 组第 1」这样的占位，一场的两边都定了才能录分。
+// 开了空位补人的要跨组比成绩、位置也可能对调，等全部小组打完再一起填。
 // 小组赛改了比分导致排名变化，签表跟着变；对不上的淘汰赛旧比分自动不算（和淘汰赛改分规则一致）。
 //
 // 空位补人（draws.fillByes，2026-12-06 用户要求）：各组前 advance 名凑不满签数时（如 3 组 × 2 人 = 6 人打 8 签），
@@ -842,7 +858,7 @@ function fillRoom(d, count) {
   const spare = koSpare(d), G = (d && d.groupCount) || 2, need = advOf(d) + 1;
   if (!spare || spare > G) return 0;
   if (Array.isArray(d.groups) && d.groups.length) {
-    const wd = withdrawalsOf(d);
+    const wd = groupWithdrawals(d);
     return Math.min(spare, d.groups.filter((g) => (g.members || []).filter((m) => m && !wd[m.name]).length >= need).length);
   }
   if (count > 0) {
@@ -870,20 +886,22 @@ function crossCmp(x, y) {
 
 function koLines(d, groups) {
   const G = groups.length, adv = advOf(d);
-  const complete = G > 0 && groups.every((g) => g.fixtures.length > 0 && g.done === g.fixtures.length);
+  const groupDone = (g) => g.fixtures.length > 0 && g.done === g.fixtures.length;
+  const complete = G > 0 && groups.every(groupDone);
   const n = koSize(d), order = D.bracketOrder(n), lines = new Array(n).fill(null);
+  const B = Math.max(0, n - G * adv), filling = B > 0 && B <= G && koFill(d) > 0; // B：空位数；filling：空位由最佳第 N 名补
   const letter = (gi) => String(groups[gi].name).replace(/\s*组$/, '');
   const rowAt = (gi, rank) => groups[gi].table.filter((r) => !r.withdrawn)[rank - 1]; // 退赛的不能出线，由下一名递补
   const q = (gi, rank) => {
     const row = rowAt(gi, rank);
     if (!row) return { bye: true };
-    return complete ? { name: row.name, from: `${letter(gi)}${rank}` } : { tbd: true, label: `${letter(gi)} 组第 ${rank}` };
+    return complete || (!filling && groupDone(groups[gi])) ? { name: row.name, from: `${letter(gi)}${rank}` } : { tbd: true, label: `${letter(gi)} 组第 ${rank}` };
   };
   const pos = (seed) => order.indexOf(seed);
   for (let gi = 0; gi < G; gi++) lines[pos(gi + 1)] = q(gi, 1);
   // 空位都对着 1 号、2 号…小组第一（B 个）
-  const B = Math.max(0, n - G * adv), wild = [], wildPos = [];
-  if (B > 0 && B <= G && koFill(d)) {
+  const wild = [], wildPos = [];
+  if (filling) {
     const cands = [];
     for (let gi = 0; gi < G; gi++) { const row = rowAt(gi, adv + 1); if (row) cands.push({ gi, row }); }
     const k = Math.min(B, cands.length);
@@ -979,7 +997,7 @@ function koItems(d, view, stagePrefix) {
   const push = (m, stage) => out.push(item(d, Object.assign({
     key: m.key, round: m.r + 1, stage,
     a: m.a.name || '', b: m.b.name || '', tbdA: !m.a.name, tbdB: !m.b.name,
-    labelA: m.a.label || '', labelB: m.b.label || '', // 小组赛还没打完时显示「A 组第 1」
+    labelA: m.a.label || '', labelB: m.b.label || '', // 这个小组还没打完时显示「A 组第 1」
     ready: m.ready, done: !!(m.a.win || m.b.win), winner: m.a.win ? 'a' : m.b.win ? 'b' : '',
     sets: m.sets || [], recordId: m.recordId || '', outcome: m.outcome || '', resolution: m.resolution || null, virtual: !!m.virtual,
   }, m.tie ? { tie: m.tie } : {})));
@@ -1126,9 +1144,9 @@ module.exports = {
   bracketFor, roundRobin, standings, groupsFor, scheduleOf, findFixture, progressOf,
   TEAM_SIZE, isTeam, isRandomPair, soloSignup, unitSize, typeText, TIERS, tierOf, tierText, tierTeams, mixedPairs,
   POOL_TIERS, POOL_TIER_META, TEAM_COMBOS, poolTierOf, normPoolTier, teamComboOf, teamPoolCheck, tierTeamsABC,
-  GROUP_LINEUP_KEY, isGroupTieKey, isKoTieKey, lineupSlotKey,
+  GROUP_LINEUP_KEY, isGroupTieKey,
   SUB_KEYS, isSubKey, tieKeyOf, lineupOf, gamesOf, tieOf, tieText, tiesOf, lineupPending,
   nickError, splitSafeMap, mergeSafeMap,
   isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
-  withdrawalsOf, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, thirdOn, koSpare, canFillByes, koFill, koEntryText,
+  withdrawalsOf, withdrawStage, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, thirdOn, koSpare, canFillByes, koFill, koEntryText,
 };

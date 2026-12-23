@@ -171,6 +171,10 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .as-courts { display: flex; flex-wrap: wrap; margin: 0 -6rpx -10rpx; }
 .as-court { width: calc(25% - 12rpx); margin: 0 6rpx 10rpx; height: 58rpx; line-height: 58rpx; text-align: center; border-radius: 16rpx; background: #EFEFF6; font-size: 24rpx; font-weight: 600; color: #5C5C76; box-sizing: border-box; }
 .as-court.on { background: #C9E33A; color: #2E3600; }
+.as-lbl-row { display: flex; align-items: center; justify-content: space-between; }
+.as-zone { display: flex; align-items: flex-start; margin-top: 16rpx; }
+.as-zn { flex: none; width: 112rpx; line-height: 58rpx; font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
+.as-zc { flex: 1; min-width: 0; }
 .as-mode-row { display: flex; align-items: center; justify-content: space-between; }
 .as-mode-row .as-lbl { margin-bottom: 0; }
 .as-modes { display: flex; background: #E9E9F4; border-radius: 14rpx; padding: 4rpx; }
@@ -288,8 +292,8 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .wt-h:last-child { padding-bottom: 0; }
 .wt-h-t { flex: none; width: 84rpx; font-size: 24rpx; color: #5C5C76; }
 .wt-h-ic { width: 36rpx; height: 36rpx; }
-.wt-h-x { flex: none; width: 120rpx; font-size: 26rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 每列定宽、靠左排，不撑满整行（12-13 用户嫌间距太开） */
-.wt-h-n { flex: none; width: 72rpx; font-size: 30rpx; font-weight: 800; color: #4F4F7D; }
+.wt-h-x { flex: none; font-size: 26rpx; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 宽度按最长的天气字在 wxml 里给（wFit），不撑满整行（12-13 用户嫌间距太开） */
+.wt-h-n { flex: none; width: 64rpx; margin: 0 28rpx; text-align: center; font-size: 30rpx; font-weight: 800; color: #4F4F7D; }
 .wt-h-p { flex: none; font-size: 24rpx; color: #5C5C76; }
 .wt-h-p.wet { color: #9a6a00; font-weight: 600; }
 .wt-i-sunny { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyIiByPSI0Ii8+PHBhdGggZD0iTTEyIDIuNXYyTTEyIDE5LjV2Mk0yLjUgMTJoMk0xOS41IDEyaDJNNS4zIDUuM2wxLjQgMS40TTE3LjMgMTcuM2wxLjQgMS40TTUuMyAxOC43bDEuNC0xLjRNMTcuMyA2LjdsMS40LTEuNCIvPjwvc3ZnPg=="); }
@@ -332,5 +336,5 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .pool-C { background: #F6F6FB; color: #70708C; }
 .pool-cnt { margin-left: auto; font-size: 22rpx; font-weight: 600; color: #5C5C76; }
 .pool-empty { padding: 10rpx 0 8rpx 12rpx; font-size: 24rpx; color: #B5B5CA; }
-.pool-edit { flex: none; margin-left: 12rpx; padding: 6rpx 14rpx; border-radius: 14rpx; background: #EFEFF6; color: #5E5E96; font-size: 22rpx; font-weight: 600; }
+.pool-edit { flex: none; margin-left: 24rpx; padding: 6rpx 14rpx; border-radius: 14rpx; background: #EFEFF6; color: #5E5E96; font-size: 22rpx; font-weight: 600; }
 .pool-edit.on { background: #8484B6; color: #fff; }

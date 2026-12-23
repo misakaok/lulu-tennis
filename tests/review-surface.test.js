@@ -310,7 +310,7 @@ T.push({ name: '界面：卡片里带分隔线的列表行，第一行上面不�
 
 T.push({ name: '分享范围守门：只有活动首页、活动详情、成员管理邀请能分享，其余全部注册页面（含准入页）一律关闭分享（配置关掉、onLoad 隐藏菜单、无分享回调）', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
-  const ALLOW = new Set(['pages/draw/draw', 'pages/draw-view/draw-view', 'pkg-manage/members/members']);
+  const ALLOW = new Set(['pages/draw/draw', 'pages/draw-view/draw-view']);
   for (const p of allPages(app)) {
     if (ALLOW.has(p)) continue;
     const cfg = JSON.parse(fs.readFileSync(path.join(root, p + '.json'), 'utf8'));

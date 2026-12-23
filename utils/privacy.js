@@ -29,8 +29,14 @@ function onNeed(resolve) {
   if (!p) { resolve({ event: 'disagree' }); return; }
   pending.push(resolve);
   if (pop && pop !== p) pop.close();
-  if (pop !== p) { pop = p; try { require('./member').hideTabs(); } catch (e) {} } // 弹窗盖整页：标签栏先藏起来
+  pop = p;
+  try { require('./member').hideTabs(); } catch (e) {} // 弹窗盖整页：标签栏先藏起来
   p.open(contractName);
+}
+function isOpen() { return !!pop; }
+// 弹窗所在页面直接返回 / 卸载了：按不同意结清回调，不让授权队列和启动 task 永远挂起
+function dismiss(target) {
+  if (pop && (!target || pop === target)) answer(false);
 }
 // 弹窗里点了「同意并继续」（微信已经记下同意）/「不同意」
 function answer(ok) {
@@ -105,4 +111,4 @@ function copyFail(e) {
   try { wx.showToast({ title: '没有复制成功，请重试', icon: 'none' }); } catch (x) {}
 }
 
-module.exports = { init, answer, ensure, ready, isDenied, isUndeclared, stopped, copyFail, WAIT_PAGE_MS, AGREE_ID };
+module.exports = { init, answer, dismiss, isOpen, ensure, ready, isDenied, isUndeclared, stopped, copyFail, WAIT_PAGE_MS, AGREE_ID };

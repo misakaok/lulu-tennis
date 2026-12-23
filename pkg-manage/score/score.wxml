@@ -41,7 +41,7 @@
     </view>
 
     <!-- 未开打场次：赛前交手预览 & 水平分模拟 -->
-    <view wx:if="{{!done && pre}}" class="card pre-card">
+    <view wx:if="{{!done && pre}}" class="card">
       <view class="pre-hd">
         <text class="card-title pre-title">赛前交手预览</text>
         <text class="pre-h2h">{{pre.h2h.text}}</text>
@@ -131,7 +131,7 @@
     </view>
 
     <!-- 发起人：赛前弃权 / 中途退赛 -->
-    <view wx:if="{{isOwner && !retire}}" class="card owner-tools">
+    <view wx:if="{{isOwner && !retire}}" class="card">
       <view class="card-title">发起人处理<text class="sub">原因必选</text></view>
       <view class="ot-acts">
         <view class="btn-line ot-a {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="walkover">判赛前弃权</view>
@@ -162,8 +162,8 @@
       <view class="btn-primary {{check.ok && !submitting ? '' : 'disabled'}}" hover-class="tap-on" bindtap="submit">{{submitting ? '保存中…' : (done ? '保存修改' : '提交比分')}}</view>
       <view wx:if="{{done}}" class="btn-line cancel" hover-class="tap-on" bindtap="cancelEdit">取消修改</view>
     </block>
-    <view wx:elif="{{done && canEdit}}" class="btn-line edit" hover-class="tap-on" bindtap="startEdit">修改比分</view>
-    <match-social wx:if="{{done && !editing && recordId}}" match-id="{{recordId}}" revocable="{{revocable}}" bind:revoked="onRevoked" />
+    <view wx:elif="{{done && canEdit && !editLocked}}" class="btn-line edit" hover-class="tap-on" bindtap="startEdit">修改比分</view>
+    <match-social wx:if="{{done && !editing && recordId}}" match-id="{{recordId}}" revocable="{{revocable}}" bind:revoked="onRevoked" bind:state="onSocialState" />
     <view wx:if="{{reason}}" class="foot">{{reason}}</view>
   </block>
 </view>

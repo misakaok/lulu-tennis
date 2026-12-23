@@ -22,7 +22,7 @@ Page({
     sideA: [], sideB: [], aLabel: '', bLabel: '',
     date: '', today: '',
     done: false, resultSets: [], winner: '',
-    editing: false, init: [], canEdit: false, reason: '', withdrawReasons: E.REASONS.withdraw,
+    editing: false, init: [], canEdit: false, editLocked: false, reason: '', withdrawReasons: E.REASONS.withdraw,
     check: { ok: false, msg: '' }, submitting: false,
     recordId: '', revocable: false,
     isOwner: false, outcomeText: '', unrated: null, retire: null, busy: false,
@@ -101,7 +101,9 @@ Page({
     this.inMatch = inMatch;
     if (!f.done && !endedUnplayed && inMatch) this.warmRackets();
     const myName = me && me.name;
-    const canEdit = !endedUnplayed && (owner || inMatch || (!f.done && !E.isRotation(d) && require('../../utils/member').isAdminLocal()));
+    // 对手退赛自动判的弃权胜（没有比赛记录）或发起人已判弃权 / 退赛：只有发起人能改，球员不显示「修改比分」（云端同样会拒绝）
+    const nonNormalPlayer = !owner && f.done && !f.virtual && !!f.outcome && f.outcome !== 'normal';
+    const canEdit = !endedUnplayed && !nonNormalPlayer && (owner || (inMatch && !f.virtual) || (!f.done && !E.isRotation(d) && require('../../utils/member').isAdminLocal()));
     const cfg = E.ruleFor(d, this.key); // 这一场所在阶段 / 轮次的规则（如决赛单独用 6 局制）
     const rec0 = f.done && f.recordId ? matches.find((m) => m._id === f.recordId) : null;
     const ps = players || [];
@@ -148,6 +150,9 @@ Page({
         }
       }
     }
+    const nextRecordId = f.done ? f.recordId || '' : '';
+    const keepLock = this.lastRecordId === nextRecordId && !!this.data.editLocked;
+    this.lastRecordId = nextRecordId;
     wx.setNavigationBarTitle({ title: f.done ? '比赛结果' : '录入比分' });
     this.setData({
       loading: false, error: '', date,
@@ -162,8 +167,8 @@ Page({
         a: s.a, b: s.b, aw: s.a > s.b, bw: s.b > s.a,
         tbA: s.tbA === undefined ? '' : s.tbA, tbB: s.tbB === undefined ? '' : s.tbB,
       })),
-      canEdit, recordId: f.done ? f.recordId || '' : '', revocable,
-      reason: canEdit ? '' : (endedUnplayed ? '活动已提前结束，未打场次不再录分' : (myName ? '只有这场的球员或活动发起人可以录分' : '设置昵称后，这场的球员才能录分')),
+      canEdit, editLocked: keepLock, recordId: nextRecordId, revocable,
+      reason: canEdit || nonNormalPlayer ? '' : (f.virtual ? '这场有人退赛，已自动判胜，如有异议请联系发起人' : endedUnplayed ? '活动已提前结束，未打场次不再录分' : (myName ? '只有这场的球员或活动发起人可以录分' : '设置昵称后，这场的球员才能录分')),
       editing: !f.done && canEdit,
       init: [],
       pre, simSide, simSideLabel, simIdx, simRes, simCanSwitch,
@@ -246,8 +251,20 @@ Page({
 
   onDate(e) { this.setData({ date: e.detail.value }); },
 
-  startEdit() { this.setData({ editing: true, init: this.f.sets }); },
+  startEdit() {
+    if (this.data.editLocked) return;
+    this.setData({ editing: true, init: this.f.sets });
+  },
   cancelEdit() { this.setData({ editing: false }); },
+  onSocialState(e) {
+    const st = e && e.detail;
+    if (!st || st.matchId !== this.data.recordId) return;
+    const sides = st.sides || {};
+    const organizerLock = (sides.a === '发起人录入' || sides.a === '管理员录入') && sides.a === sides.b;
+    const hasOpenReq = !!(st.request && st.request.id);
+    const editLocked = hasOpenReq || (!!st.confirmed && !(this.data.isOwner && organizerLock));
+    if (editLocked !== !!this.data.editLocked) this.setData({ editLocked });
+  },
 
   onSets(e) {
     this.res = e.detail;

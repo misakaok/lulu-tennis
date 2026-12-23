@@ -6,6 +6,9 @@
 Component({
   options: { addGlobalClass: true },
   data: { show: false, name: '' },
+  lifetimes: {
+    detached() { if (this.data.show) require('../../utils/privacy').dismiss(this); },
+  },
   methods: {
     open(name) { this.setData({ show: true, name: name || '《LULU 网球小程序隐私保护指引》' }); },
     close() { if (this.data.show) this.setData({ show: false }); },

@@ -356,4 +356,15 @@ test('新页面与入口合规：禁分享、零俱乐部字样、成员管理�
   assert.ok(!/俱乐部/.test(memXml + memJs));
 });
 
+test('运营统计：只打开过小程序、没留过昵称的不算成员，不拉低活跃率；有昵称或资料名字的照常算', () => {
+  const players = [{ uid: 'u1', name: '小安', gender: 'm', level: 3 }, { uid: 'u2', name: '阿博', gender: 'm', level: 3 }];
+  const matches = ID.normalizeMatches([{ _id: 'r1', date: '2026-12-01', type: 'single', a: ['小安'], b: ['阿博'], aIds: ['u1'], bIds: ['u2'], winner: 'a', sets: [{ a: 6, b: 3 }] }], players);
+  const visitors = ['v1', 'v2', 'v3'].map((uid) => ({ uid, name: '', nickname: '' }));
+  const members = [{ uid: 'u1', nickname: '小安' }, { uid: 'u2', nickname: '' }].concat(visitors);
+  const rep = Ops.opsReport({ draws: [], matches, players, members, stops: [], today: '2026-12-04', year: 2026 });
+  assert.deepStrictEqual([rep.overview.totalMembers, rep.overview.active30, rep.overview.active30Rate], [2, 2, 100]);
+  assert.ok(!/成员 v/.test(rep.exports.membersCsv));
+  assert.strictEqual(rep.exports.membersCsv.trim().split('\n').length, 3, '表头加两位成员');
+});
+
 module.exports = T;

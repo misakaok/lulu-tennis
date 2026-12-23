@@ -466,12 +466,11 @@ function simulateMatch(ratings, players, opts) {
   return {
     side, dir, arrow: fmtDelta(d),
     title: dir === 'up' ? '水平分上升' : dir === 'down' ? '水平分下降' : '水平分不变',
-    summary, beforeTier: t0, afterTier: t1, tierUp, tierDown, tierText,
+    summary, tierUp, tierDown, tierText,
     shareText: `${gMine}/${total} 局 · ${pctOf(S, digits)}`,
     expectedText: pctOf(E, digits),
     mineLv: fmt(mine), oppLv: fmt(opp),
     prov, provText: prov ? `定级中 ${me.played + 1}/${PROVISIONAL}` : '',
-    shortNote: weight < 1 ? `不足 ${FULL_GAMES} 局，变化幅度按 ${total}/${FULL_GAMES} 折算` : '',
   };
 }
 

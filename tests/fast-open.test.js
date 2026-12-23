@@ -1047,4 +1047,13 @@ test('活动详情积分结算卡片：drawDetail 已带 cup 时首帧即出、�
   assert.deepStrictEqual([p.data.cupBox.btn, p.data.canEditCup, p.data.ready], ['结算 LULU 积分', true, false], '有缓存 cup 时第一帧直接出现，不延迟跳出来');
 });
 
+test('活动录分页：对手退赛自动判的弃权胜，球员看不到录分入口、写明原因；发起人照常能改', async () => {
+  const draw = Object.assign(drawnDraw(), { withdrawals: [{ entrant: '阿杰', stage: 'ko', policy: 'walkover', reason: '受伤', by: 'boss', at: 1 }] });
+  const key = E.scheduleOf(drawnDraw(), [])[0].key;
+  const open = (d) => { const p = scorePage({ draw: d, profile: { name: '小明' }, signups: [] }, later()); p.onLoad({ drawId: 'd2', key }); return p.data; };
+  const mine = open(draw);
+  assert.deepStrictEqual([mine.canEdit, mine.editing, mine.reason], [false, false, '这场有人退赛，已自动判胜，如有异议请联系发起人']);
+  assert.strictEqual(open(Object.assign({}, draw, { _openid: 'me' })).canEdit, true);
+});
+
 module.exports = T;

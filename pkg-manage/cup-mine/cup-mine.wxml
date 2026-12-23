@@ -19,7 +19,7 @@
 
     <view wx:if="{{meHidden}}" class="cm-hint" bindtap="openShown">你没有开启公开展示，积分榜上显示为「球友」 ›</view>
 
-    <view wx:if="{{items.length}}" class="card cm-list">
+    <view wx:if="{{items.length}}" class="card">
       <view wx:for="{{items}}" wx:key="i" class="cm-row">
         <view class="cm-top">
           <text class="cm-date">{{item.date}}</text>

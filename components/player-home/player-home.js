@@ -121,7 +121,7 @@ Component({
         report = { sub: '', tag: `${v.style ? v.style.played : 0}/${PV.STYLE_MIN} 场解锁球风`, unlocked: false };
       }
       // 「我的」页球风数据卡：小雷达（白底浅色画法；没解锁是虚线）+ 五个维度的分数（没解锁只给名字，分数和条都空着）；
-      //   同一次顺带把近 30 天上场点阵、当前比赛等级与今年场次交给「我的」页 Bento 卡片（零额外请求）
+      //   同一次顺带把近 30 场胜负、当前比赛等级与今年场次交给「我的」页 Bento 卡片（零额外请求）
       if (report && this.data.mine) {
         const st = v.style, on = !!(st && st.unlocked);
         report.radar = PV.radarSvgUri(on ? st.axes.map((a) => a.v) : [50, 50, 50, 50, 50], on, true);
@@ -130,22 +130,11 @@ Component({
         if (on) report.axes.forEach((a, i) => { if (a.v > topV) { topV = a.v; topAxis = i; } });
         report.topAxis = topAxis;
         const normalRows = (v.rows || []).filter((r) => r.outcome === 'normal');
-        const now = new Date();
-        const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
-        const ymdOf = (dt) => `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
-        const dayCnt = Object.create(null);
-        normalRows.forEach((r) => { if (r.date) dayCnt[r.date] = (dayCnt[r.date] || 0) + 1; });
-        const dots = [];
-        let m30 = 0, d30 = 0;
-        for (let i = 29; i >= 0; i--) {
-          const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
-          const cnt = dayCnt[ymdOf(dt)] || 0;
-          if (cnt > 0) { m30 += cnt; d30++; }
-          dots.push({ i: 29 - i, lv: cnt >= 2 ? 2 : cnt === 1 ? 1 : 0 });
-        }
-        const thisYear = String(now.getFullYear());
+        // 近 30 场胜负（12-22 起按场不按天：很多人一周打一次，30 天的格子大多是空的）：一格一场，新的在前，和「近 5 场」同一个顺序；比赛数据还没读到时不给，免得有比赛的人先闪一下「没打过」
+        const last30 = normalRows.slice(0, 30);
+        if (known) report.last30 = { res: last30.map((r) => (r.win ? 1 : 0)), win: last30.filter((r) => r.win).length };
+        const thisYear = String(new Date().getFullYear());
         const lvNum = v.level && v.level.match && v.level.match !== '待定级' ? Number(v.level.match) : null;
-        report.recent30 = { dots, matches: m30, days: d30 };
         report.curLevel = typeof lvNum === 'number' && !isNaN(lvNum) ? lvNum : null;
         report.yearPlayed = normalRows.filter((r) => String(r.date || '').slice(0, 4) === thisYear).length;
       }

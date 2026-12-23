@@ -117,11 +117,9 @@ test('交手记录：按用户 ID、只算分在两边的比赛（搭档不算�
     ['double', '0 胜 1 负', '1 场'],
     ['partner', '1 胜 0 负', '胜率 100%'],
   ]);
-  assert.strictEqual(h.hasAny, true);
-  // 只有做过搭档、没有隔网交手过：hasAny 为真，chips 只出「做搭档」
+  // 只有做过搭档、没有隔网交手过：chips 只出「做搭档」
   const onlyPartner = PV.h2hView([ms[2]], 'ann', 'Ann', 'bob', 'Bob');
   assert.strictEqual(onlyPartner.total, 0);
-  assert.strictEqual(onlyPartner.hasAny, true);
   assert.deepStrictEqual(onlyPartner.partner, { played: 1, win: 1, lose: 0, rate: 100 });
   assert.deepStrictEqual(onlyPartner.chips.map((c) => c.k), ['partner']);
 });

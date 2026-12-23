@@ -665,12 +665,12 @@ test('头像首字居中：所有 <pl-av> 用的样式类都带居中（2026-12-
   assert.ok(/"navigationBarTitleText": "球风数据"/.test(read('pkg-tools/report/report.json')) && !/setNavigationBarTitle/.test(read('pkg-tools/report/report.js')), '标题由页面配置写死，页面里不再按名字改');
 });
 
-test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕 + 近 30 天上场点阵 & 赛季目标双格 + 我的主力装备橱窗 + 最强球风高亮', async () => {
+test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕 + 近 30 场胜负格子 & 赛季目标双格 + 我的主力装备橱窗 + 最强球风高亮', async () => {
   const xml = read('pages/me/me.wxml'), css = read('pages/me/me.wxss');
   assert.ok(/\.page::before/.test(css) && /linear-gradient\(180deg, #A3A3CB/.test(css), '顶部淡紫柔幕衔接导航');
-  assert.ok(/class="me-bn-row"/.test(xml) && /wx:for="\{\{recent30\.dots\}\}"/.test(xml) && /class="me-gbar"/.test(xml), 'Bento 双格：30 天点阵与目标进度');
+  assert.ok(/class="me-bn-row"/.test(xml) && /wx:for="\{\{last30\.dots\}\}"/.test(xml) && /class="me-gbar"/.test(xml), 'Bento 双格：近 30 场格子与目标进度');
   const bnBlock = xml.slice(xml.indexOf('class="me-bn-row"'), xml.indexOf('class="me-bx me-eq"'));
-  assert.ok(!/bindtap=|hover-class=|热力图 ›/.test(bnBlock), '近 30 天上场和赛季目标只展示，不绑点击跳转和箭头文案');
+  assert.ok(!/bindtap=|hover-class=|热力图 ›/.test(bnBlock), '近 30 场和赛季目标只展示，不绑点击跳转和箭头文案');
   assert.ok(/class="me-bx me-eq">/.test(xml) && /class="me-eq-go"[^>]*bindtap="openRacket"/.test(xml) && /<rk-art class="me-eq-rk"[^>]*look="\{\{equip\.look\}\}" upright \/>/.test(xml) && /class="me-eq-coil"/.test(xml), '我的装备双格橱窗（两格纯展示不跳转，点右上角球拍管理切 tab）');
   const eqGrid = xml.slice(xml.indexOf('class="me-eq-grid"'), xml.indexOf('class="me-eq-empty"'));
   assert.ok(!/bindtap=|hover-class=/.test(eqGrid), '1 号拍与当前球线两个展示格无点击效果');
@@ -710,12 +710,18 @@ test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕
   const pg = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } });
   pg.onLoad();
   assert.strictEqual(pg.data.equipReady, true, '首帧读取本机球拍缓存');
-  assert.deepStrictEqual([pg.data.equip.id, pg.data.equip.title, pg.data.equip.name, pg.data.equip.playSub], ['r1', '1 号拍', 'Wilson Blade', '已打 2h'], '主力在役拍排在备用拍前面');
-  assert.deepStrictEqual([pg.data.equip.str.short, pg.data.equip.str.meta], ['Hawk Touch', '53 磅 · 5 天前']);
+  assert.deepStrictEqual([pg.data.equip.id, pg.data.equip.title, pg.data.equip.name], ['r1', '1 号拍', 'Wilson Blade'], '主力在役拍排在备用拍前面');
+  assert.strictEqual(pg.data.equip.str.short, 'Hawk Touch');
+
+  // 近 30 场：没打过的不写场数、不写提示
+  assert.deepStrictEqual([pg.data.last30.ready, pg.data.last30.dots.length, pg.data.last30.sub], [false, 30, '']);
+  pg.onHomeSummary({ detail: { report: { last30: { res: [], win: 0 } } } });
+  assert.deepStrictEqual([pg.data.last30.ready, pg.data.last30.sub, pg.data.goalCard.sub], [true, '', '']);
+  assert.ok(/wx:if="\{\{last30\.played\}\}" class="me-bn-cnt num"/.test(xml) && !/me-eq-sub/.test(xml), '0 场不写；装备两格只写名字，不写穿线次数、磅数、几天前');
 
   // 1. 设了等级目标
-  pg.onHomeSummary({ detail: { report: { axes: [{ k: 'a', l: '胜率', v: 70 }, { k: 'b', l: '关键分', v: 92 }], topAxis: 1, recent30: { dots: Array.from({ length: 30 }, (_, i) => ({ i, lv: i === 29 ? 2 : 0 })), matches: 2, days: 1 }, curLevel: 4.12, yearPlayed: 14 } } });
-  assert.deepStrictEqual([pg.data.home.topAxis, pg.data.recent30.matches, pg.data.recent30.days], [1, 2, 1]);
+  pg.onHomeSummary({ detail: { report: { axes: [{ k: 'a', l: '胜率', v: 70 }, { k: 'b', l: '关键分', v: 92 }], topAxis: 1, last30: { res: [1, 0, 1], win: 2 }, curLevel: 4.12, yearPlayed: 14 } } });
+  assert.deepStrictEqual([pg.data.home.topAxis, pg.data.last30.played, pg.data.last30.sub, pg.data.last30.dots.map((d) => d.r || '-').join('')], [1, 3, '赢了 2 场', 'wlw' + '-'.repeat(27)]);
   assert.deepStrictEqual([pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.sub, pg.data.goalCard.done], ['4.12', '/ 4.5 档', '差 0.38 达标', false]);
 
   // 2. 设了年度场次目标
@@ -741,7 +747,7 @@ test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕
   pg.openRacket();
   assert.deepStrictEqual(state.switched, ['/pages/racket/racket']);
 
-  // 跑一遍 player-home：mine=true 下发的 summary 带 recent30（排除弃权，按日分 0/1/2 档）与 curLevel / yearPlayed
+  // 跑一遍 player-home：mine=true 下发的 summary 带 last30（排除弃权，新的在前，最多 30 场）与 curLevel / yearPlayed
   const phFile = path.resolve(__dirname, '../components/player-home/player-home.js');
   let compDef;
   const today = dAgo(0), yest = dAgo(1);
@@ -749,7 +755,7 @@ test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕
   const phMatches = ID.normalizeMatches([
     m('m1', ['阿明'], ['对手'], ['u1'], ['u2'], 'a', today),
     m('m2', ['阿明'], ['对手'], ['u1'], ['u2'], 'a', today),
-    m('m3', ['阿明'], ['对手'], ['u1'], ['u2'], 'a', yest),
+    m('m3', ['阿明'], ['对手'], ['u1'], ['u2'], 'b', yest),
     Object.assign(m('m4', ['阿明'], ['对手'], ['u1'], ['u2'], 'a', yest), { outcome: 'walkover' }),
   ], phPlayers);
   const phProfs = { u1: { uid: 'u1', name: '阿明', shown: true, level: 3 }, u2: { uid: 'u2', name: '对手', shown: true, level: 3 } };
@@ -769,8 +775,9 @@ test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕
   });
   await ph.load();
   const rep = evs[evs.length - 1][1].report;
-  assert.strictEqual(rep.recent30.dots.length, 30);
-  assert.deepStrictEqual([rep.recent30.matches, rep.recent30.days, rep.recent30.dots[29].lv, rep.recent30.dots[28].lv], [3, 2, 2, 1], '排除弃权，今天 2 场记 lv=2、昨天 1 场记 lv=1');
+  assert.deepStrictEqual([Array.from(rep.last30.res), rep.last30.win], [[1, 1, 0], 2], '排除弃权；今天赢的两场在前，昨天输的在后');
+  ph.srcRef = null; ph.render(phProfs, phPlayers, [], 'u1', false);
+  assert.strictEqual(evs[evs.length - 1][1].report.last30, undefined, '比赛数据还没读到：不当成没打过');
   assert.strictEqual(typeof rep.curLevel, 'number');
   assert.strictEqual(rep.yearPlayed, 3);
 });

@@ -111,7 +111,6 @@ function toView(m, deltas, gOf) {
     eventTitle,
     eventStage,
     eventStageParts,
-    eventText: eventStage ? `${eventTitle} · ${eventStage}` : eventTitle,
     typeText,
     formatText: (m.bestOf === 1 ? '一盘' : '三盘两胜') + ` · ${m.setGames || 4}局制`
       + (m.noAd === false ? ' · 占先' : ' · 金球')

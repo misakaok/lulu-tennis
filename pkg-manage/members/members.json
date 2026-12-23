@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "成员管理",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "enableShareAppMessage": false,
+  "enableShareTimeline": false
 }

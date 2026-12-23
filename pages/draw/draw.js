@@ -6,7 +6,6 @@ const TL = require('../../utils/timeline');
 const M = require('../../utils/member');
 const A = require('../../utils/alerts');
 const PV = require('../../utils/privacy');
-const nav = require('../../utils/nav');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 const PAGE = 5; // 活动列表每页显示 5 场（和战绩页统一翻页节奏）

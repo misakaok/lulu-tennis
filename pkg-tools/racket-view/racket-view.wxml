@@ -69,11 +69,11 @@
       <view class="seg-item {{filter === 'maint' ? 'on' : ''}}" data-v="maint" bindtap="setFilter">维护</view>
     </view>
     <view wx:if="{{!shown.length}}" class="none">{{filter === 'maint' ? '还没有维护记录' : filter === 'string' ? '还没有穿线记录' : '还没有穿线和维护记录'}}</view>
-    <view class="tl">
+    <view>
       <view wx:for="{{shown}}" wx:key="id" class="tl-i" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openLog">
         <view class="tl-dot {{item.kind}}"></view>
         <view class="tl-b">
-          <view class="tl-top"><text class="tl-date">{{item.date}}</text><text class="tl-k">{{item.kind === 'string' ? '穿线' : '维护'}}</text><text wx:if="{{item.cost}}" class="tl-cost">{{item.cost}}</text></view>
+          <view class="tl-top"><text>{{item.date}}</text><text class="tl-k">{{item.kind === 'string' ? '穿线' : '维护'}}</text><text wx:if="{{item.cost}}" class="tl-cost">{{item.cost}}</text></view>
           <view class="tl-t">{{item.title}}</view>
           <view wx:if="{{item.sub || item.feel}}" class="tl-s">{{item.sub}}<text wx:if="{{item.feel}}" class="tl-feel">{{item.feel}}</text></view>
           <view wx:if="{{item.battle}}" class="tl-battle {{item.battle.good ? 'good' : ''}}">{{item.battle.text}}</view>

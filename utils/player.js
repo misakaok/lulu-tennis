@@ -122,8 +122,8 @@ function h2hView(matches, myKey, myName, key, name, tagsOf) {
     .slice(0, H2H_ROWS).map((m) => matchRow(m, myKey, myName, {}, tagsOf));
   return {
     played: normal.length, win, lose: normal.length - win, total: list.length,
-    single, double, partner, partnerTotal: partnerList.length,
-    chips, hasAny: list.length > 0 || partner.played > 0,
+    single, double, partner,
+    chips,
     rows, cols: rowCols(rows, '我胜'),
   };
 }
@@ -538,7 +538,6 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
   const bestMate = view && view.partners && view.partners.best ? view.partners.best : null;
   const tb = view && view.clutch && view.clutch.tb && view.clutch.tb.played ? view.clutch.tb : null;
   const rk = racketStats && racketStats.hasData ? {
-    spendText: `¥${racketStats.yearCost || 0}`,
     yearStrings: racketStats.yearStrings || 0,
     yearPlayHours: racketStats.yearPlayHours || '0 小时',
     topString: racketStats.topString ? racketStats.topString.name : '',

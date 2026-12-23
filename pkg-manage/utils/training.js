@@ -86,17 +86,14 @@ function trainingSummary(logs, todayStr) {
   const ym = String(todayStr || '').slice(0, 7);
   const year = String(todayStr || '').slice(0, 4);
   let monthCount = 0, monthMin = 0, yearMin = 0, totalMin = 0;
-  const drillCnt = Object.create(null);
 
   list.forEach((l) => {
     const mins = Number(l.minutes) || 0;
     totalMin += mins;
     if (ym && String(l.date || '').slice(0, 7) === ym) { monthCount++; monthMin += mins; }
     if (year && String(l.date || '').slice(0, 4) === year) yearMin += mins;
-    if (DRILL_MAP[l.drill]) drillCnt[l.drill] = (drillCnt[l.drill] || 0) + 1;
   });
 
-  const topDrillId = Object.keys(drillCnt).sort((a, b) => drillCnt[b] - drillCnt[a])[0] || '';
   const recent = list.slice(0, 6).map((l) => ({
     id: l.id,
     date: l.date,
@@ -114,7 +111,6 @@ function trainingSummary(logs, todayStr) {
     monthHours: r1(monthMin / 60),
     yearMin,
     yearHours: r1(yearMin / 60),
-    topDrill: topDrillId ? DRILL_MAP[topDrillId].label : '',
     recent,
   };
 }

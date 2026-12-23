@@ -142,7 +142,7 @@ Page({
   pickLastDraw(list) {
     const arr = (list || []).filter((d) => d && !d.deleted && d.mode);
     if (!arr.length) return null;
-    const latest = arr.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || String(b.date || '').localeCompare(String(a.date || '')))[0];
+    const latest = arr.slice().sort((a, b) => E.tsOf(b) - E.tsOf(a) || String(b.date || '').localeCompare(String(a.date || '')))[0];
     this.lastDrawRaw = latest;
     const cfg = E.cfgOf(latest);
     const modeLabel = E.MODES[latest.mode] || '活动';
@@ -327,7 +327,7 @@ Page({
         const m0 = (now ? now.official : db.cachedMatches && db.cachedMatches()) || [];
         const p0 = (now ? now.players : db.cachedPlayersFull && db.cachedPlayersFull()) || [];
         if (!this.blocked(pre.draw, m0)) {
-          this.tierUnseeded = !p0.length;
+          this.tierUnseeded = !this.data.editingMatchups && pre.draw.status === 'signup' && !p0.length;
           this.applySignups(pre.draw, pre.signups, p0, m0);
           this.signSig = this.sigOfSignups(pre.draw, pre.signups);
         }
@@ -342,7 +342,7 @@ Page({
         // 和先画的一样：换上最新的球员和水平分；冷启动首帧没拿到球员资料时重按真实水平分档一次
         this.setPlayers(full);
         this.ratings = this.ratingsFor(matches, full);
-        const reseed = this.tierMode() && this.tierUnseeded && !this.tierTouched && full.length > 0;
+        const reseed = this.tierMode() && !this.data.editingMatchups && draw.status === 'signup' && this.tierUnseeded && !this.tierTouched && full.length > 0;
         this.tierUnseeded = false;
         if (reseed) this.tierPair(true); else this.refresh();
         return;

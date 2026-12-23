@@ -27,5 +27,6 @@
 .ms-side.ok .ms-sv::before { content: '✓ '; color: #6E6EA3; }
 /* 操作按钮 */
 .ms-acts { display: flex; flex-wrap: wrap; margin: 12rpx -8rpx 0; }
-.ms-act, .ms-revoke { flex: 1; min-width: 180rpx; margin: 12rpx 8rpx 0; height: 76rpx; line-height: 76rpx; text-align: center; border-radius: 38rpx; background: rgba(132, 132, 200, 0.16); font-size: 26rpx; font-weight: 600; color: #5E5E96; box-sizing: border-box; white-space: nowrap; }
+.ms-act, .ms-revoke { flex: 1; min-width: 180rpx; margin: 12rpx 8rpx 0; height: 76rpx; line-height: 76rpx; text-align: center; border-radius: 38rpx; font-size: 26rpx; font-weight: 600; box-sizing: border-box; white-space: nowrap; }
+.ms-act { color: #5E5E96; background: rgba(132, 132, 200, 0.16); }
 .ms-revoke { color: #B34D4D; background: rgba(179, 77, 77, 0.1); }

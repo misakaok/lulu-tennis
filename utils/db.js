@@ -690,7 +690,12 @@ function withoutRemoved(list) {
   return (list || []).some((d) => removedDraws[d._id]) ? list.filter((d) => !removedDraws[d._id]) : list;
 }
 // 单场 / 批量安排（发起人）：这一场的日期、时间、场地；三项都空 = 清除。返回 { slot } / { slots, count }
-function setFixtureSlot(id, key, slot) { return cloudCall('setFixtureSlot', { drawId: id, key, slot }); }
+// drawVersion：页面上这张对阵表的版本，对阵已经调整过的云端会拒绝
+function setFixtureSlot(id, key, slot, drawVersion) {
+  const body = { drawId: id, key, slot };
+  if (drawVersion !== undefined) body.drawVersion = drawVersion;
+  return cloudCall('setFixtureSlot', body);
+}
 function setFixtureSlots(id, slots, drawVersion) {
   const body = { drawId: id, slots };
   if (drawVersion !== undefined) body.drawVersion = drawVersion;

@@ -71,13 +71,12 @@ Component({
         if (seq !== this.loadSeq || this.data.matchId !== id) return;
         const sides = st.sides || {};
         // 谁都能看这张卡（2026-12-18 用户要求，原来只给相关的人看）：旁观的人只看锁定状态，按钮按云端给的权限出，改分原因云端已按人过滤
-        this.setData({
-          st: Object.assign(st, {
-            sideA: sideText(sides.a), // 没确认的一方写「未锁定」：比分录了就生效，确认只用来锁定，写「待确认」像是还没生效（2026-12-08）
-            sideB: sideText(sides.b),
-          }),
-          err: '', loading: false,
+        const nextSt = Object.assign(st, {
+          sideA: sideText(sides.a), // 没确认的一方写「未锁定」：比分录了就生效，确认只用来锁定，写「待确认」像是还没生效（2026-12-08）
+          sideB: sideText(sides.b),
         });
+        this.setData({ st: nextSt, err: '', loading: false });
+        if (typeof this.triggerEvent === 'function') this.triggerEvent('state', nextSt);
       } catch (e) { if (seq === this.loadSeq && this.data.matchId === id) this.setData({ err: e.message, loading: false }); }
     },
     // 防连点：弹窗确认、选原因、云端提交、刷新全程加锁，结束后释放

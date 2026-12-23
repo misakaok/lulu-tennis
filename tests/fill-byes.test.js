@@ -136,6 +136,38 @@ test('各组人数不一样按场均比；只取第 1 名时补的是最佳第 2
   assert.deepStrictEqual(firstRound(E.knockoutFor(base({ advance: 1 }), groupMatches(d1))), ['a1 vs 轮空', 'c1 vs b1']);
 });
 
+test('哪组先打完，哪组的名字先出来；两边都定了就能录分；开了补位的等全部小组打完（2026-12-22）', () => {
+  const only = (d, gs) => groupMatches(d).filter((m) => gs.indexOf(m.drawKey.slice(0, 2)) >= 0);
+  // 2 组：A 组打完先出 A 组的人，B 组还是占位，两场都不能录
+  const d2 = base({ groupCount: 2, entrants: NAMES.slice(0, 8), groups: groups3().slice(0, 2) });
+  const v = E.knockoutFor(d2, only(d2, ['g0']));
+  assert.deepStrictEqual(firstRound(v), ['a1 vs B 组第 2', 'a2 vs B 组第 1']);
+  assert.ok(!v.complete && v.rounds[0].matches.every((m) => !m.ready));
+  // B 组只差一场也不先填
+  assert.deepStrictEqual(firstRound(E.knockoutFor(d2, groupMatches(d2).slice(0, -1))), ['a1 vs B 组第 2', 'a2 vs B 组第 1']);
+  assert.deepStrictEqual(firstRound(E.knockoutFor(d2, groupMatches(d2))), ['a1 vs b2', 'a2 vs b1']);
+  // 4 组：A、B 组打完，这两组之间的场次先能打；C、D 组打完后，前面的对阵和已录的比分不变
+  const d4 = base({
+    groupCount: 4, entrants: NAMES.concat(['d1', 'd2', 'd3', 'd4']),
+    groups: groups3().concat({ name: 'D 组', members: ['d1', 'd2', 'd3', 'd4'].map((name) => ({ name })) }),
+  });
+  const ab = only(d4, ['g0', 'g1']);
+  const ready = (ms) => E.scheduleOf(d4, ms).filter((x) => /^k/.test(x.key) && x.ready);
+  const first = ready(ab);
+  assert.deepStrictEqual(first.map((x) => [x.a, x.b].sort().join()).sort(), ['a1,b2', 'a2,b1']);
+  const f = first[0];
+  const rec = { _id: 'k', drawId: 'x', drawKey: f.key, ea: f.a, eb: f.b, winner: 'a', sets: [{ a: 6, b: 2 }], outcome: 'normal' };
+  const after = ready(groupMatches(d4).concat(rec));
+  assert.strictEqual(after.filter((x) => /^k0-/.test(x.key)).length, 4);
+  assert.deepStrictEqual(after.filter((x) => x.recordId === 'k').map((x) => [x.key, x.a, x.b]), [[f.key, f.a, f.b]]);
+  // 3 组没开补位：A1 轮空，A 组打完就直接进下一轮；开了补位：全是占位
+  const three = E.knockoutFor(base(), only(base(), ['g0']));
+  assert.deepStrictEqual(firstRound(three), ['a1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs a2', '轮空 vs B 组第 1']);
+  assert.strictEqual(three.rounds[1].matches[0].a.name, 'a1');
+  const fb = base({ fillByes: true });
+  assert.deepStrictEqual(firstRound(E.knockoutFor(fb, only(fb, ['g0', 'g1']))), firstRound(E.knockoutFor(fb, [])));
+});
+
 test('第 3 名退赛了不能补位：由同组下一名递补', () => {
   const d = base({ fillByes: true, withdrawals: [{ entrant: 'b3', stage: 'group', policy: 'walkover' }] });
   const v = E.knockoutFor(d, groupMatches(d, { a3: [6, 4], b3: [6, 0], c3: [6, 2] }));

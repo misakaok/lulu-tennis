@@ -24,6 +24,7 @@ function hideTabs() {
 function showTabs() {
   if (!tabHidden) return;
   try { if (require('./timeline').isTimeline()) return; } catch (e) {}
+  try { if (require('./privacy').isOpen()) return; } catch (e) {}
   tabHidden = false;
   require('./tabbar').hide(false);
   if (hasWx('showTabBar')) wx.showTabBar({ animation: false, fail() {} });

@@ -243,6 +243,10 @@ test('一键复刻上次活动（pages/draw-new）：复用形式、规则、场
     rules: { group: { setGames: 4, noAd: true, bestOf: 1 }, ko: { setGames: 6, noAd: false, bestOf: 1 }, rounds: {} },
     cup: { kind: 'weekly', pointGroup: 'open', scoreVersion: 2 }, createdAt: 999,
   };
+  // 云端下发的 createdAt 是时间字符串：按创建时间取最近一次，不是按活动日期（提前建好的下个月活动不算「上次」）
+  const early = Object.assign({}, prevDraw, { _id: 'd0', title: '下月活动（先建）', date: '2026-12-26', createdAt: '2026-11-01T02:00:00.000Z' });
+  const later = Object.assign({}, prevDraw, { createdAt: '2026-11-20T02:00:00.000Z' });
+  [[early, later], [later, early]].forEach((l) => assert.strictEqual(p.pickLastDraw(l).title, '上周周赛'));
   const info = p.pickLastDraw([prevDraw]);
   assert.strictEqual(info.title, '上周周赛');
   p.copyLastDraw();
@@ -429,8 +433,7 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   const grpItem = p.data.groups[0].items.find((x) => x._id === 'r2');
   assert.strictEqual(topItem.eventTitle, '第2站 3.0组周赛');
   assert.strictEqual(topItem.eventStage, '半决赛', '去掉冗余的「淘汰赛 · 」前缀');
-  assert.strictEqual(topItem.eventText, '第2站 3.0组周赛 · 半决赛');
-  assert.strictEqual(grpItem.eventText, '第2站 3.0组周赛 · A 组', '小组赛阶段照常保留');
+  assert.strictEqual(grpItem.eventStage, 'A 组', '小组赛阶段照常保留');
   assert.deepStrictEqual(Array.from(topItem.eventStageParts), ['半决赛']); // 页面跑在隔离环境里，数组先换成本环境的再比
   assert.deepStrictEqual(Array.from(grpItem.eventStageParts), ['A 组']);
   assert.ok(/wx:for="\{\{item\.eventStageParts\}\}"[\s\S]*?class="mc-ev-dot"/.test(read('pages/index/index.wxml')), '轮次里的「·」拆开画，和活动名后面的分隔点一样淡');
@@ -592,7 +595,6 @@ test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.
   const ann = PV.annualView(v, ms, 'u1', '小雨', '2026', rkStats);
   assert.deepStrictEqual([ann.year, ann.played, ann.win, ann.lose, ann.rate, ann.days, ann.bestStreak], ['2026', 5, 4, 1, '80%', 5, 4]);
   assert.strictEqual(ann.mostOpp.name, '阿哲');
-  assert.strictEqual(ann.racket.spendText, '¥120');
 
   // 模拟 Canvas 2D context 走完整个海报绘制流程（含五维雷达、装备条、无头像回退首字圆 & 有真实头像居中裁圆）
   const texts = [], draws = [];
@@ -844,19 +846,19 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
     assert.strictEqual(selected[selected.length - 1], '#dp-cv-' + front0, '画在下面那块、画好换上来');
     // 切换完整版 / 精简版（双缓冲，完全不闪）：新版画在下面那块，画好之前上面照常显示旧版、卡片高度不变、按钮不变灰
     selected.length = 0;
-    dp.setCompact({ currentTarget: { dataset: { v: '1' } } });
-    assert.strictEqual(dp.data.compact, true);
+    dp.setMode({ currentTarget: { dataset: { v: 'compact' } } });
+    assert.strictEqual(dp.data.mode, 'compact');
     assert.deepStrictEqual([dp.data.front, dp.data.cvH, dp.data.canSave], [front0, fullCvH, true], '画好之前旧版留在上面、高度不变、按钮不变灰');
     assert.ok(dp.data.cvHs[1 - front0] < fullCvH, '下面那块先换成精简版的高度');
     assert.deepStrictEqual(selected, ['#dp-cv-' + (1 - front0)]);
     dp.savePoster();
     assert.deepStrictEqual(savedPaths, [], '新版还没画好：旧版那张不能当新版存');
     // 还没画好又点回完整版、再点精简版：前两次作废，只换上最后一次画的
-    dp.setCompact({ currentTarget: { dataset: { v: '0' } } });
-    dp.setCompact({ currentTarget: { dataset: { v: '1' } } });
+    dp.setMode({ currentTarget: { dataset: { v: 'full' } } });
+    dp.setMode({ currentTarget: { dataset: { v: 'compact' } } });
     assert.strictEqual(dp.data.front, front0, '作废的那几次画完也不换上来');
     await new Promise((r) => setImmediate(r));
-    assert.strictEqual(dp.data.compact, true);
+    assert.strictEqual(dp.data.mode, 'compact');
     assert.strictEqual(dp.data.front, 1 - front0, '画好后两块对调');
     assert.ok(dp.data.cvH < fullCvH && dp.data.cvH === dp.data.cvHs[dp.data.front], '换上来的同时卡片换成精简版高度');
     assert.strictEqual(dp.data.canSave, true);
@@ -1423,4 +1425,41 @@ test('活动完赛「一屏战报图」（mode: summary）：覆盖冠亚军、�
   assert.strictEqual(rnModel.summary.stats[2].v, '29', '同一 drawKey 改过比分去重，只算最新 6-0 + 6-4 + 7-6 = 29 局');
   assert.ok(rnModel.summary.highlights.every((h) => !h.text.includes('张三新名')), '按对阵快照名匹配授权');
   assert.ok(rnModel.summary.highlights.some((h) => h.tag === '抢七焦点战' && h.text.includes('张三') && !h.text.includes('李四')), '已公开球友改名后不被误脱敏成「球友」，未公开对手仍脱敏');
+
+  // 边界 3（回归审计）：遭遇赛（type: 'team'）单站战报按 3 人队伍汇总单双打胜负场，且已公开展示的双打组合不被误脱敏为单个「球友」
+  const teamDraw = {
+    _id: 'tm1', title: '惊喜遭遇赛', mode: 'groups', groupCount: 1, type: 'team', status: 'drawn', date: '2026-12-26',
+    entrants: ['张三 / 王五 / 李四', '赵六 / 孙七 / 周八'],
+    teams: { '张三 / 王五 / 李四': ['张三', '王五', '李四'], '赵六 / 孙七 / 周八': ['赵六', '孙七', '周八'] },
+    groups: [{ name: 'A 组', members: [{ name: '张三 / 王五 / 李四' }, { name: '赵六 / 孙七 / 周八' }] }],
+    lineups: { 'g0-0-1': { teams: ['张三 / 王五 / 李四', '赵六 / 孙七 / 周八'], singles: ['李四', '赵六'] } },
+  };
+  const teamProfiles = {
+    u1: { shown: true, shownVer: 2 }, u3: { shown: true, shownVer: 2 }, u2: { shown: false },
+    u4: { shown: false }, u5: { shown: true, shownVer: 2 }, u6: { shown: true, shownVer: 2 },
+  };
+  const teamUids = { 张三: 'u1', 李四: 'u2', 王五: 'u3', 赵六: 'u4', 孙七: 'u5', 周八: 'u6' };
+  const teamPeople = [];
+  teamDraw.entrants.forEach((e) => teamDraw.teams[e].forEach((n) => teamPeople.push({ id: n, uid: teamUids[n], name: n })));
+  const teamNameOf = Mask.masker(teamPeople, teamProfiles, 'u1');
+  const teamMatches = [
+    { _id: 'tm_s', drawId: 'tm1', drawKey: 'g0-0-1s', type: 'single', a: ['李四'], b: ['赵六'], ea: '李四', eb: '赵六', winner: 'a', sets: [{ a: 4, b: 3 }] },
+    { _id: 'tm_d', drawId: 'tm1', drawKey: 'g0-0-1d', type: 'double', a: ['张三', '王五'], b: ['孙七', '周八'], ea: '张三 / 王五', eb: '孙七 / 周八', winner: 'a', sets: [{ a: 4, b: 2 }] },
+  ];
+  const tmModel = DP.buildModel(teamDraw, teamMatches, { mode: 'summary', nameOf: teamNameOf });
+  const lead = tmModel.summary.highlights.find((h) => h.tag === '全胜领跑');
+  assert.ok(lead && lead.text.includes('张三 / 王五 / 球友1 · 2 胜 0 负'), '按 3 人队伍汇总 2 胜且保留已公开队员真名：' + JSON.stringify(tmModel.summary.highlights));
+  assert.ok(!JSON.stringify(tmModel).includes('李四') && !JSON.stringify(tmModel).includes('赵六'));
+
+  // 边界 4（回归审计）：录分页比分锁定后收起「修改比分」（发起人录入锁对发起人仍保留直接改）
+  const scSrc = read('pkg-manage/score/score.js'), scXml = read('pkg-manage/score/score.wxml');
+  assert.ok(/done && canEdit && !editLocked/.test(scXml) && /bind:state="onSocialState"/.test(scXml));
+  let scDef;
+  vm.runInNewContext(scSrc, { Page: (d) => { scDef = d; }, require: createRequire(path.join(root, 'pkg-manage/score/score.js')) });
+  const sp = Object.assign({}, scDef, { data: Object.assign({}, scDef.data, { recordId: 'ev_1', isOwner: false, editLocked: false }), setData(o) { Object.assign(this.data, o); } });
+  sp.onSocialState({ detail: { matchId: 'ev_1', confirmed: true, sides: { a: '录入', b: '阿杰' } } });
+  assert.strictEqual(sp.data.editLocked, true, '对方确认锁定后隐藏直接修改按钮');
+  sp.data.isOwner = true;
+  sp.onSocialState({ detail: { matchId: 'ev_1', confirmed: true, sides: { a: '发起人录入', b: '发起人录入' } } });
+  assert.strictEqual(sp.data.editLocked, false, '发起人代录锁允许发起人自己继续直接修改');
 });

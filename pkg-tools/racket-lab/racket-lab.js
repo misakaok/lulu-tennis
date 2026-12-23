@@ -76,7 +76,6 @@ Page({
       .sort((a, b) => (a.status === 'retired') - (b.status === 'retired') || (a.no || 0) - (b.no || 0))
       .map((r) => {
         const sp = Lab.specOfRacket(r);
-        const s = K.summary(r, logs || [], today);
         return {
           id: r.id,
           label: `${K.racketTitle(r)} ${K.racketName(r)}`,

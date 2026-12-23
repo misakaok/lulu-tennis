@@ -148,8 +148,8 @@ Page({
   },
   show({ rackets, logs }) {
     const t = today();
-    // 在用的排前面，已退役的放最后
-    const list = rackets.slice().sort((a, b) => (a.status === 'retired') - (b.status === 'retired') || a.no - b.no);
+    // 在用的排前面，备用拍次之，已退役的放最后（与「我的」装备橱窗同一套排序口径）
+    const list = rackets.slice().sort((a, b) => (a.status === 'retired') - (b.status === 'retired') || (a.status === 'spare') - (b.status === 'spare') || a.no - b.no);
     this.drawn = true;
     // 顶部卡片不做动画（2026-11-25 用户觉得动画太多）：数字直接显示，不滚
     const cards = list.map((r) => cardOf(r, logs, t));

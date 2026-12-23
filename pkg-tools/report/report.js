@@ -51,14 +51,17 @@ Page({
   onLoad(options) {
     wx.hideShareMenu({ fail() {} });
     const myCached = db.cachedOpenid ? db.cachedOpenid() : '';
-    this.uid = decodeURIComponent((options && options.uid) || '') || myCached;
+    const optUid = decodeURIComponent((options && options.uid) || '');
+    this.wantSelf = !optUid;
+    this.uid = optUid || myCached;
     this.myId = myCached;
-    if (!this.uid) { this.setData({ loading: false }); return; }
     // 先画出来，再读云端共享数据更正：这次启动已经读到过战绩就用内存里的共享数据（和 load 拿到的同一批数组，没变就不再重算），
     //   还没读到过才读本机缓存（2026-12-08 提速）
-    const now = db.sharedNow ? db.sharedNow() : null;
-    if (now) this.render(db.profilesOf(now.players), now.players, now.official);
-    else this.render(db.cachedProfiles(), db.cachedPlayersFull(), db.cachedMatches());
+    if (this.uid) {
+      const now = db.sharedNow ? db.sharedNow() : null;
+      if (now) this.render(db.profilesOf(now.players), now.players, now.official);
+      else this.render(db.cachedProfiles(), db.cachedPlayersFull(), db.cachedMatches());
+    }
     this.load();
   },
 
@@ -68,6 +71,7 @@ Page({
         db.playersShared(), db.matchesShared(), db.myOpenid ? db.myOpenid().catch(() => this.myId || '') : Promise.resolve(this.myId || ''),
       ]);
       this.myId = myId || this.myId || '';
+      if (this.wantSelf && !this.uid && this.myId) this.uid = this.myId;
       this.freshProfiles = db.profilesOf(players) || {}; // 这次云端的最新资料（战报图的拍档、对手只认它）
       if (this.unloaded) return;
       this.render(db.profilesOf(players), players, matches);

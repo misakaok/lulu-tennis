@@ -146,10 +146,12 @@ function opsReport(input) {
   });
 
   // 合并正式成员列表（若传了 members 则以正式成员为准，否则退回 players）
+  // 打开小程序就会登记进名单（12-17），只打开过、没留过昵称的（路人、审核员）不算成员，不然人数虚高、活跃率被拉低
+  const nameOfMember = (m) => m.nickname || m.name || (profByUid[m.uid] && profByUid[m.uid].name) || '';
   const baseMembers = members.length
-    ? members.map((m) => ({
+    ? members.filter(nameOfMember).map((m) => ({
       uid: m.uid,
-      name: m.nickname || m.name || (profByUid[m.uid] && profByUid[m.uid].name) || `成员 ${(m.uid || '').slice(-4)}`,
+      name: nameOfMember(m),
       gender: S.GENDER[m.gender || (profByUid[m.uid] && profByUid[m.uid].gender)] || '',
     }))
     : players.filter((p) => p && (p.uid || p._openid)).map((p) => ({
@@ -284,7 +286,6 @@ function opsReport(input) {
       formRate,
       endedEarly,
       yearMatchesCount,
-      yearStopsCount: yearStops.length,
     },
     bySlot,
     byLevel,
@@ -293,7 +294,6 @@ function opsReport(input) {
       summaryText: lines.join('\n'),
       membersCsv,
       cupCsv,
-      cupCount: cupCsvRows.length,
     },
   };
 }

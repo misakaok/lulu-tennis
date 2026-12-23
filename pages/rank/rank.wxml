@@ -25,7 +25,7 @@
   <block wx:if="{{view === 'egg'}}">
     <!-- 我的蛋账：只给本人看。一句话 + 表情蛋，下面「吃下 ←→ 送出」的轴，白蛋停在蛋差的位置 -->
     <view wx:if="{{eggMe}}" class="egg-me">
-      <view class="em-top"><text class="em-k">我的蛋账</text><text class="em-rule">净额结算 · 送吃抵消</text></view>
+      <view class="em-top"><text class="em-k">我的蛋账</text><text>净额结算 · 送吃抵消</text></view>
       <view class="em-main">
         <view class="em-txt">
           <view class="em-head">{{eggMe.head}}</view>
@@ -70,7 +70,7 @@
             <view class="eg-top">
               <view class="eg-face" style="background-image:url({{eggFaces[g.face]}})"></view>
               <view class="eg-info">
-                <view class="eg-row"><text class="eg-tt">{{g.tt}}</text><text class="eg-pre">{{bd.pre}}</text><text class="num eg-n">{{g.n}}</text><text class="eg-u">{{bd.unit}}</text></view>
+                <view class="eg-row"><text class="eg-tt">{{g.tt}}</text><text class="eg-pre">{{bd.pre}}</text><text class="num">{{g.n}}</text><text class="eg-u">{{bd.unit}}</text></view>
                 <view class="eg-hint">{{g.hint}}</view>
               </view>
             </view>
@@ -237,7 +237,7 @@
   <block wx:if="{{fltOpen}}">
     <view class="fs-mask" bindtap="closeFlt" catchtouchmove="noop"></view>
     <view class="fs" catchtouchmove="noop">
-      <view class="fs-h"><text class="fs-t">筛选</text></view>
+      <view><text class="fs-t">筛选</text></view>
       <!-- 只有一个赛季时它和生涯一样，不显示这一行 -->
       <block wx:if="{{(view === 'egg' || !seasonless) && seasons.length > 1}}">
         <view class="fs-k">范围</view>

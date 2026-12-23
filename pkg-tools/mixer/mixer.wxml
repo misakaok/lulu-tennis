@@ -39,13 +39,13 @@
 
     <!-- 轮数与场地数 -->
     <view class="card">
-      <view class="opt-row">
+      <view>
         <text class="opt-l">排几轮</text>
         <view class="opt-pills">
           <view wx:for="{{roundOpts}}" wx:key="*this" class="opt-p {{rounds === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setRounds">{{item === 1 ? '单轮' : item + ' 轮'}}</view>
         </view>
       </view>
-      <view wx:if="{{canTwo}}" class="opt-row opt-gap">
+      <view wx:if="{{canTwo}}" class="opt-gap">
         <text class="opt-l">同时开几块场</text>
         <view class="seg opt-seg">
           <view class="seg-item {{courts === 1 ? 'on' : ''}}" data-v="1" bindtap="setCourts">1 块场（轮休 4 人）</view>

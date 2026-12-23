@@ -189,4 +189,118 @@ test('一键智能排场（utils/auto-slot.js）：零场地冲突、零同人�
   Object.keys(latePlan.slots).forEach((k) => assert.strictEqual(latePlan.clearSlots[k], undefined, 'slots 与 clearSlots 绝不重叠'));
 });
 
+// 8 队活动：type 单打 / 双打 / 遭遇赛；mode bracket / groups_ko（2 组）
+function eight(type, mode) {
+  const teams = {}, entrants = [];
+  for (let i = 1; i <= 8; i++) {
+    const m = (type === 'team' ? ['甲', '乙', '丙'] : type === 'double' ? ['甲', '乙'] : ['甲']).map((x) => x + i);
+    entrants.push(m.join(' / ')); teams[m.join(' / ')] = m;
+  }
+  const d = { _id: 'e8', mode, type, size: mode === 'bracket' ? 8 : 4, groupCount: 2, advance: 2, status: 'drawn', date: '2026-12-26', startTime: '09:00', entrants, teams, slots: {} };
+  if (mode === 'bracket') d.lines = entrants.map((name) => ({ name }));
+  else d.groups = ['A 组', 'B 组'].map((name, g) => ({ name, members: entrants.slice(g * 4, g * 4 + 4).map((n) => ({ name: n })) }));
+  return d;
+}
+const C4 = ['1 号场', '2 号场', '3 号场', '4 号场'];
+
+test('一键智能排场 · 分区固定场地：上半区 1、2 号场，下半区 3、4 号场，决赛不分区；小组也能各用各的场地；分法能自己改', () => {
+  const AS = require('../utils/auto-slot');
+  const run = (d, o) => AS.autoSchedule(d, [], {}, Object.assign({ startTime: '09:00', stepMins: 30, courts: C4 }, o));
+  const courtsOf = (r, re) => Array.from(new Set(r.list.filter((x) => re.test(x.key)).map((x) => x.court))).sort();
+  ['single', 'double', 'team'].forEach((type) => {
+    const d = eight(type, 'bracket');
+    assert.deepStrictEqual(AS.zonesOf(d, []).map((z) => z.name), ['上半区', '下半区']);
+    const r = run(d, { layout: 'zone' });
+    assert.strictEqual(r.count, type === 'team' ? 14 : 7);
+    assert.ok(courtsOf(r, /^(0-[01]|1-0)[sd]?$/).every((c) => ['1 号场', '2 号场'].includes(c)), type + ' 上半区（1/4 决赛前两场和半决赛第一场）只用 1、2 号场');
+    assert.ok(courtsOf(r, /^(0-[23]|1-1)[sd]?$/).every((c) => ['3 号场', '4 号场'].includes(c)), type + ' 下半区只用 3、4 号场');
+    assert.strictEqual(courtsOf(r, /^2-0/).length, type === 'team' ? 2 : 1, '决赛照排');
+  });
+  // 自己改分法；分区里不在可用场地里的不算，一片都不剩就用默认分法
+  const d = eight('team', 'bracket');
+  const own = run(d, { layout: 'zone', zoneCourts: { up: ['4 号场'], down: ['9 号场'] } });
+  assert.deepStrictEqual(courtsOf(own, /^(0-[01]|1-0)/), ['4 号场']);
+  assert.deepStrictEqual(courtsOf(own, /^(0-[23]|1-1)/), ['3 号场', '4 号场']);
+  // 小组赛＋淘汰赛：小组和半区都能分
+  const g = eight('team', 'groups_ko');
+  assert.deepStrictEqual(AS.zonesOf(g, []).map((z) => z.name), ['A 组', 'B 组', '上半区', '下半区']);
+  const gr = run(g, { layout: 'zone' });
+  assert.deepStrictEqual([courtsOf(gr, /^g0-/), courtsOf(gr, /^g1-/), courtsOf(gr, /^k0-0/), courtsOf(gr, /^k0-1/)], [C4.slice(0, 2), C4.slice(2), C4.slice(0, 2), C4.slice(2)]);
+  assert.strictEqual(gr.overflow, 0);
+  // 场地比小组少：轮着共用；遭遇赛两片一段
+  const zs = ['g0', 'g1', 'g2'].map((id) => ({ id }));
+  assert.deepStrictEqual(AS.splitCourts({ type: 'double' }, zs, C4.slice(0, 2)), { g0: ['1 号场'], g1: ['2 号场'], g2: ['1 号场'] });
+  assert.deepStrictEqual(AS.splitCourts({ type: 'team' }, zs, C4), { g0: C4.slice(0, 2), g1: C4.slice(2), g2: C4.slice(0, 2) });
+  // 只有一场决赛、四人轮转、单个小组：没得分
+  assert.deepStrictEqual(AS.zonesOf(Object.assign(eight('single', 'bracket'), { size: 2, lines: [{ name: '甲1' }, { name: '甲2' }] }), []), []);
+  assert.deepStrictEqual(AS.zonesOf(Object.assign(eight('single', 'groups_ko'), { mode: 'groups', groupCount: 1, groups: [{ name: 'A 组', members: [{ name: '甲1' }, { name: '甲2' }] }] }), []), []);
+});
+
+test('一键智能排场 · 遭遇赛：同一次对抗的单打、双打同时打、场地挨着；场地是单数时前后脚接着打，不拆开', () => {
+  const AS = require('../utils/auto-slot');
+  const d = eight('team', 'bracket');
+  const ties = (r) => {
+    const out = {};
+    r.list.forEach((x) => { (out[x.key.slice(0, -1)] = out[x.key.slice(0, -1)] || []).push(x); });
+    return Object.values(out);
+  };
+  const num = (c) => parseInt(c, 10);
+  ['mix', 'zone'].forEach((layout) => ties(AS.autoSchedule(d, [], {}, { startTime: '09:00', stepMins: 30, courts: C4, layout })).forEach(([a, b]) => {
+    assert.strictEqual(a.time, b.time);
+    assert.strictEqual(Math.abs(num(a.court) - num(b.court)), 1);
+  }));
+  const odd = AS.autoSchedule(d, [], {}, { startTime: '09:00', stepMins: 30, courts: C4.slice(0, 3) });
+  ties(odd).forEach(([a, b]) => assert.ok(Math.abs(AS.toMins(a.time) - AS.toMins(b.time)) <= 30));
+  assert.strictEqual(odd.backToBack, 0, '同一次对抗的单打、双打不是同一批人，不算连打');
+});
+
+test('一键智能排场 · 弹层：连续选场地；换可用场地时分区重新平均分；点分区里的场地调整，至少留一片；排完再打开沿用上次的选择', async () => {
+  const vm = require('vm');
+  const { createRequire } = require('module');
+  const file = path.resolve(__dirname, '..', 'pages/draw-view/draw-view.js');
+  let def; const saved = [], toasts = [];
+  const db = { setFixtureSlots: async (id, slots, ver) => { saved.push([slots, ver]); return { slots }; } };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    require: (id) => (id === '../../utils/db' ? db : createRequire(file)(id)), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
+    wx: { showToast: (o) => toasts.push(o.title), showModal: (o) => { throw new Error(o.content); } },
+  });
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  const v = Object.assign({}, def, { data: Object.assign(plain(def.data), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} });
+  v.id = 'e8'; v.d = Object.assign(eight('team', 'bracket'), { drawVersion: 3 }); v.uidOf = {}; v.items = [];
+  const tap = (dataset) => ({ currentTarget: { dataset } });
+  const rows = () => plain(v.data.autoSlot.zoneRows).map((z) => [z.name, z.chips.filter((c) => c.on).map((c) => parseInt(c.name, 10))]);
+
+  v.openAutoSlot();
+  assert.strictEqual(v.data.autoSlot.zoneName, '按上下半区');
+  assert.strictEqual(v.data.autoSlot.layout, 'mix');
+  assert.strictEqual(v.data.autoSlot.courtChips.length, 11);
+  v.autoSlotRange({ detail: { value: [3, 0] } }); // 反着选也认
+  assert.deepStrictEqual(plain(v.data.autoSlot.courts), C4);
+  v.autoSlotLayout(tap({ v: 'zone' }));
+  assert.deepStrictEqual(rows(), [['上半区', [1, 2]], ['下半区', [3, 4]]]);
+  v.autoSlotZone(tap({ z: 'up', c: '2 号场' }));
+  v.autoSlotZone(tap({ z: 'up', c: '1 号场' }));
+  assert.deepStrictEqual(rows()[0], ['上半区', [1]]);
+  assert.deepStrictEqual(toasts, ['至少保留 1 片场地']);
+  v.autoSlotCourt(tap({ c: '5 号场' }));
+  assert.deepStrictEqual(rows(), [['上半区', [1, 2, 3]], ['下半区', [4, 5]]]);
+  v.autoSlotCourt(tap({ c: '5 号场' }));
+  await v.autoSlotApply();
+  assert.strictEqual(saved.length, 1);
+  assert.strictEqual(saved[0][1], 3);
+  assert.strictEqual(saved[0][0]['0-0s'].court, '1 号场');
+  assert.strictEqual(saved[0][0]['0-2s'].court, '3 号场');
+  assert.strictEqual(v.data.autoSlot, null);
+  v.openAutoSlot();
+  assert.deepStrictEqual([v.data.autoSlot.layout, v.data.autoSlot.overwrite], ['zone', true]);
+  assert.deepStrictEqual(rows(), [['上半区', [1, 2]], ['下半区', [3, 4]]]);
+  // 活动改期后再打开：日期、开打时间用新的，场地和排法照旧
+  v.d.date = '2026-12-27'; v.d.startTime = '14:00';
+  v.openAutoSlot();
+  assert.deepStrictEqual([v.data.autoSlot.date, v.data.autoSlot.startTime, v.data.autoSlot.layout, v.data.autoSlot.courts.length], ['2026-12-27', '14:00', 'zone', 4]);
+  v.d.drawVersion = 4;
+  v.openAutoSlot();
+  assert.strictEqual(v.data.autoSlot.layout, 'mix', '重新分组后不沿用');
+});
+
 module.exports = T;

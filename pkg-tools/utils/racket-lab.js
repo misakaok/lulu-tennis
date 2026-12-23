@@ -167,7 +167,6 @@ function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
       title: K.racketTitle(r), name: K.racketName(r),
       retired: r.status === 'retired',
       played: 0, win: 0, lose: 0,
-      singleP: 0, singleW: 0, doubleP: 0, doubleW: 0,
       gamesW: 0, gamesL: 0,
       playMin: (playsByRk[r.id] || []).reduce((s, p) => s + (p.minutes || 0), 0),
       stringCount: sum.stringCount,
@@ -193,7 +192,6 @@ function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
         key: k,
         string: K.stringText(log),
         tension: K.tensionText(log) || '',
-        tensionNum: tensionNumOf(log),
         count: 0, broken: 0, dayGaps: [], minGaps: [],
         feels: [], rackets: Object.create(null),
         played: 0, win: 0, lose: 0, gamesW: 0, gamesL: 0,
@@ -239,7 +237,6 @@ function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
   myMatches.forEach((m) => {
     const side = sideOfMatch(m, uid);
     const won = m.winner === side;
-    const isDbl = m.type === 'double' || ((m.a || []).length > 1);
     let gw = 0, gl = 0;
     (m.sets || []).forEach((s) => {
       const sa = Number(s.a) || 0, sb = Number(s.b) || 0;
@@ -264,8 +261,6 @@ function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
     rs.played++;
     if (won) rs.win++; else rs.lose++;
     rs.gamesW += gw; rs.gamesL += gl;
-    if (isDbl) { rs.doubleP++; if (won) rs.doubleW++; }
-    else { rs.singleP++; if (won) rs.singleW++; }
 
     // 查找这场比赛当天该球拍最近一次穿线，并累计该线在比赛日前（含当日）的打球小时数
     const strs = strsByRk[rid] || [];
@@ -324,8 +319,6 @@ function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
       rate: pct(x.win, x.played),
       rateText: x.played ? `${pct(x.win, x.played)}%` : '—',
       gameShare: gTot ? `${Math.round((x.gamesW / gTot) * 100)}%` : '—',
-      singleText: x.singleP ? `单 ${x.singleW}胜${x.singleP - x.singleW}负` : '',
-      doubleText: x.doubleP ? `双 ${x.doubleW}胜${x.doubleP - x.doubleW}负` : '',
       playHours: x.playMin > 0 ? `${K.hoursText(x.playMin)}h` : '0h',
       lastString: x.lastString,
     };
@@ -371,7 +364,6 @@ function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
       rate: pct(s.win, s.played),
       rateText: s.played ? `${pct(s.win, s.played)}%` : '—',
       lifeText: avgHrs ? `均打 ${avgHrs}h` : (avgDays !== null ? `均换 ${avgDays} 天` : ''), // 算不出寿命就不写（前面已有「穿线 N 次」，不再重复）
-      avgDaysText: avgDays !== null ? `${avgDays} 天` : '—',
     };
   }).sort((a, b) => b.played - a.played || b.count - a.count);
 
@@ -455,7 +447,6 @@ function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
   });
 
   return {
-    totalMyMatches: myMatches.length,
     linkedMatches,
     directLinked,
     freshHours: FRESH_HOURS,

@@ -1040,6 +1040,31 @@ test('P1-6 · 老遭遇赛（无 poolTiers、含旧非 ABC 组合）经 draw-new
   dn.originalMatchups = drawOf(env, id);
   dn.tierTouched = true;
   assert.strictEqual(dn.strictPoolCombo(), true, '主动调整分档/队员后启用严格校验');
+
+  // 回归审计：冷启动无本机球员缓存（p0 = []）且命中 peekDrawDetail 进入已生成对阵的「调整对阵」时，云端 playersShared 返回后不得自动重随机打乱现有分队或清空 preview
+  const savedBefore = JSON.parse(JSON.stringify(drawOf(env, id)));
+  const signupsNow = Object.values(env.coll('signups')).filter((s) => s.drawId === id);
+  const dnColdDef = loadDef('pkg-manage/draw-new/draw-new.js', {
+    '../../utils/db': {
+      peekDrawDetail: () => ({ draw: savedBefore, signups: signupsNow }),
+      sharedNow: () => null,
+      cachedMatches: () => [],
+      cachedPlayersFull: () => [],
+      getDraw: async () => savedBefore,
+      fetchSignups: async () => signupsNow,
+      playersShared: async () => full12,
+      matchesShared: async () => [],
+    },
+    '../utils/places': {},
+  }, {
+    setStorageSync() {}, showToast() {}, pageScrollTo() {}, setNavigationBarTitle() {},
+  });
+  const dnCold = Object.assign({}, dnColdDef, { data: plain(dnColdDef.data), setData(o) { Object.assign(this.data, plain(o)); } });
+  Object.assign(dnCold, { drawId: id, players: [], selected: [], seeds: [], tiers: {}, poolTiers: {}, drawPoolTiers: {}, info: {}, date: '2026-12-20' });
+  dnCold.setData({ canPublish: true, fromSignup: true, entry: 'pick', manualOnly: true, editingMatchups: true });
+  await dnCold.loadSignups();
+  assert.ok(dnCold.data.preview && Array.isArray(dnCold.data.preview.groups), '冷启动云端球员返回后不清空已有对阵预览');
+  assert.deepStrictEqual(dnCold.data.preview.entrants, savedBefore.entrants, '冷启动不静默打乱已生成的队伍');
 });
 
 module.exports = T;

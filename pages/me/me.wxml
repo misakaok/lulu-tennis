@@ -1,18 +1,19 @@
 <view class="page me-page">
-  <!-- 从上到下（2026-12-14 Bento 档案升级版）：球员卡 → 近 30 天上场 & 赛季目标双格 → 我的主力装备橱窗 → 球风数据雷达卡 → LULU 积分 / 成长档案 / 生涯成就三列瓷砖 → 克星 · 苦主 → 管理（管理员）。新人起步卡 12-10 用户要求去掉 -->
+  <!-- 从上到下（2026-12-14 Bento 档案升级版）：球员卡 → 近 30 场胜负 & 赛季目标双格 → 我的主力装备橱窗 → 球风数据雷达卡 → LULU 积分 / 成长档案 / 生涯成就三列瓷砖 → 克星 · 苦主 → 管理（管理员）。新人起步卡 12-10 用户要求去掉 -->
   <player-home id="home" uid="{{myId}}" joined="{{joinedAt}}" mine bind:summary="onHomeSummary">
-    <!-- Bento 双格（纯展示，不跳转）：左卡近 30 天打球频率，右卡赛季目标 / 升档进度 -->
+    <!-- Bento 双格（纯展示，不跳转）：左卡近 30 场胜负（一格一场，新的在前；黄绿赢、淡紫输、浅灰没打满），右卡赛季目标 / 升档进度 -->
     <view class="me-bn-row">
       <view class="me-bn">
         <view class="me-bn-hd">
-          <view class="me-bn-hl"><view class="me-bn-ic me-bn-ic-cal"></view><text class="me-bn-t">近30天上场</text></view>
-          <text class="me-bn-cnt num">{{recent30.matches}}<text class="me-bn-u"> 场</text></text>
+          <view class="me-bn-hl"><view class="me-bn-ic me-bn-ic-cal"></view><text class="me-bn-t">近30场</text></view>
+          <text wx:if="{{last30.played}}" class="me-bn-cnt num">{{last30.played}}<text class="me-bn-u"> 场</text></text>
         </view>
         <view class="me-dgrid">
-          <view wx:for="{{recent30.dots}}" wx:key="i" class="me-dot {{item.lv === 2 ? 'me-lv2' : (item.lv === 1 ? 'me-lv1' : '')}}"></view>
+          <view wx:for="{{last30.dots}}" wx:key="i" class="me-dot {{item.r === 'w' ? 'me-dw' : (item.r === 'l' ? 'me-dl' : '')}}"></view>
         </view>
-        <view class="me-bn-ft">
-          <text class="me-bn-sub">活跃 {{recent30.days}} 天</text>
+        <!-- 没打过的下面不留空行；比赛数据还没读到时先占着，免得读完卡片变高 -->
+        <view wx:if="{{last30.sub || !last30.ready}}" class="me-bn-ft">
+          <text class="me-bn-sub">{{last30.sub}}</text>
         </view>
       </view>
 
@@ -27,7 +28,7 @@
           </view>
           <view class="me-gbar"><view class="me-gfill" style="width:{{goalCard.pct}}%"></view></view>
         </view>
-        <view class="me-bn-ft">
+        <view wx:if="{{goalCard.sub || !last30.ready}}" class="me-bn-ft">
           <text class="me-bn-sub">{{goalCard.sub}}</text>
           <text wx:if="{{goalCard.pctText}}" class="me-gl-pct num">{{goalCard.pctText}}</text>
         </view>
@@ -46,7 +47,6 @@
           <view class="me-eq-in">
             <text class="me-eq-tag me-eq-lime">{{equip.title}}</text>
             <view class="me-eq-name">{{equip.name}}</view>
-            <view class="me-eq-sub">{{equip.playSub}}</view>
           </view>
         </view>
         <view class="me-eq-box">
@@ -55,11 +55,9 @@
             <text class="me-eq-tag">当前球线</text>
             <block wx:if="{{equip.str}}">
               <view class="me-eq-name">{{equip.str.short}}</view>
-              <view class="me-eq-sub">{{equip.str.meta}}</view>
             </block>
             <block wx:else>
               <view class="me-eq-name me-eq-dim">暂无穿线</view>
-              <view class="me-eq-sub">暂未记录</view>
             </block>
           </view>
         </view>
@@ -127,7 +125,7 @@
 
   <!-- 管理（只有管理员，12-10 用户要的列表样式）：和上面的卡同一套——卡片标题「管理」，图标放浅紫方块（和 LULU 积分、成长档案同款），名称 + 箭头；
        运营统计直接打开成员管理页对应的分页（邀请球友和加入申请 12-17 随准入页一起删掉了） -->
-  <view wx:if="{{isAdmin}}" class="card me-admin">
+  <view wx:if="{{isAdmin}}" class="card">
     <view class="card-title me-admin-t">管理</view>
     <view class="me-arow" hover-class="tap-on" bindtap="openMembers"><view class="me-ic me-ic-members"></view><text class="me-an">成员管理</text><text class="me-ago">›</text></view>
     <view class="me-arow" hover-class="tap-on" data-tab="ops" bindtap="openMembers"><view class="me-ic me-ic-ops"></view><text class="me-an">运营统计</text><text class="me-ago">›</text></view>

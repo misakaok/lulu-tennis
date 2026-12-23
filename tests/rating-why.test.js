@@ -364,14 +364,14 @@ test('水平分模拟（simulateMatch）与赛前交手预览（matchupPreview�
   const ratings = R.computeRatings(pre, start);
   // 输成 4:6 但高于预期 → 水平分上升
   const simUp = R.simulateMatch(ratings, players, { aKeys: ['me'], bKeys: ['op'], aNames: ['我'], bNames: ['强手'], mySide: 'a', myKey: 'me', gamesA: 4, gamesB: 6 });
-  assert.deepStrictEqual([simUp.dir, simUp.arrow, simUp.beforeTier, simUp.tierUp], ['up', '↑', '2.50', true]);
+  assert.deepStrictEqual([simUp.dir, simUp.arrow, simUp.tierUp], ['up', '↑', true]);
   assert.match(simUp.summary, /虽败犹荣/);
-  assert.strictEqual(simUp.tierText, `比赛等级 2.50 → ${simUp.afterTier}`);
+  assert.match(simUp.tierText, /^比赛等级 2\.50 → \d\.\d\d$/);
   assert.ok(!/[+-]\d/.test(simUp.summary + simUp.tierText), '不写涨跌数字');
   // 分差大赢 6:0：对称衰减后仍小幅上升，且模拟结果与实际 computeRatings 完全一致
   const simBig = R.simulateMatch(ratings, players, { aKeys: ['hi'], bKeys: ['me'], aNames: ['高手'], bNames: ['我'], mySide: 'a', myKey: 'hi', gamesA: 6, gamesB: 0 });
   const realBig = R.computeRatings(pre.concat([one(['hi'], ['me'], 'a', [{ a: 6, b: 0 }])]), start);
-  assert.deepStrictEqual([simBig.dir, simBig.arrow, simBig.afterTier], ['up', '↑', R.fmt(realBig.players.hi.level)]);
+  assert.deepStrictEqual([simBig.dir, simBig.arrow, simBig.tierText.split(' → ')[1]], ['up', '↑', R.fmt(realBig.players.hi.level)]);
   // 对方还没有正式比赛：不变化，说明原因
   const simNew = R.simulateMatch(ratings, players.concat([{ name: '新人', uid: 'nb', self: true, level: 4.0 }]), { aKeys: ['hi'], bKeys: ['nb'], aNames: ['高手'], bNames: ['新人'], mySide: 'a', myKey: 'hi', gamesA: 6, gamesB: 1 });
   assert.deepStrictEqual([simNew.dir, simNew.summary], ['flat', '对方还没有正式比赛记录，这场不改变你的水平分']);

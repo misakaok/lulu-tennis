@@ -47,7 +47,6 @@ test('生涯：场数、连胜、冠军、赛季战绩；弃权和中途退赛�
   assert.strictEqual(c.events, 4);
   assert.strictEqual(c.peak, 2.9);
   assert.strictEqual(c.first, '2025-03-01');
-  assert.deepStrictEqual(c.rival, { name: 'B', played: 7, win: 5, lose: 2 });
   assert.deepStrictEqual(c.seasons.map((s) => [s.season, s.played, s.win, s.lose, s.titles]), [['2026', 1, 0, 1, 1], ['2025', 6, 5, 1, 1]]);
   // 对手 B 的角度：同一批比赛，胜负相反
   const b = CA.career(ms, 'ub', 'B', []);

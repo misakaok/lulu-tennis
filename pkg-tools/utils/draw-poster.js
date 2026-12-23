@@ -163,7 +163,6 @@ function buildModel(draw, matches, opts) {
         done: g.done,
         total: g.fixtures.length,
         advance: adv,
-        advText: adv ? E.koEntryText(d).replace(/^每组/, '') : '',
         table: g.table.map((r) => ({
           rank: r.rank,
           name: ent(r.name),
@@ -277,10 +276,22 @@ function buildModel(draw, matches, opts) {
   let closest = null;
   let biggest = null;
   const winBoard = Object.create(null);
-  const addBoard = (rawName, won, gf, ga) => {
+  const teamOfMember = Object.create(null);
+  if (isTeam) {
+    (d.entrants || []).forEach((tName) => {
+      E.membersOf(d, tName).forEach((mName) => { if (mName && !teamOfMember[mName]) teamOfMember[mName] = tName; });
+    });
+  }
+  const addBoard = (rawName, rawMembers, won, gf, ga) => {
     if (!rawName) return;
     const key = rawName;
-    const r = winBoard[key] || (winBoard[key] = { raw: rawName, name: ent(rawName), members: mem(rawName), win: 0, lose: 0, diff: 0 });
+    let r = winBoard[key];
+    if (!r) {
+      const hasEntry = !!(d.teams && Object.prototype.hasOwnProperty.call(d.teams, rawName)) || (d.entrants || []).indexOf(rawName) >= 0;
+      const members = hasEntry ? mem(rawName)
+        : (Array.isArray(rawMembers) && rawMembers.length ? (who ? rawMembers.map(who) : rawMembers.slice()) : mem(rawName));
+      r = winBoard[key] = { raw: rawName, name: E.teamLabel(members), members, win: 0, lose: 0, diff: 0 };
+    }
     if (won) r.win++; else r.lose++;
     r.diff += (gf - ga);
   };
@@ -324,14 +335,21 @@ function buildModel(draw, matches, opts) {
       }
     }
     if (isRot) {
-      aArr.forEach((n) => addBoard(n, x.winner === 'a', ga, gb));
-      bArr.forEach((n) => addBoard(n, x.winner === 'b', gb, ga));
+      aArr.forEach((n) => addBoard(n, [n], x.winner === 'a', ga, gb));
+      bArr.forEach((n) => addBoard(n, [n], x.winner === 'b', gb, ga));
+    } else if (isTeam) {
+      const ta = aArr.map((n) => teamOfMember[n]).find(Boolean) || x.ea || (aArr.length ? E.teamLabel(aArr) : '');
+      const tb = bArr.map((n) => teamOfMember[n]).find(Boolean) || x.eb || (bArr.length ? E.teamLabel(bArr) : '');
+      if (ta && tb) {
+        addBoard(ta, aArr, x.winner === 'a', ga, gb);
+        addBoard(tb, bArr, x.winner === 'b', gb, ga);
+      }
     } else {
       const ea = x.ea || (aArr.length ? E.teamLabel(aArr) : '');
       const eb = x.eb || (bArr.length ? E.teamLabel(bArr) : '');
       if (ea && eb) {
-        addBoard(ea, x.winner === 'a', ga, gb);
-        addBoard(eb, x.winner === 'b', gb, ga);
+        addBoard(ea, aArr, x.winner === 'a', ga, gb);
+        addBoard(eb, bArr, x.winner === 'b', gb, ga);
       }
     }
   });

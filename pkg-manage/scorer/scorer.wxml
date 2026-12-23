@@ -1,6 +1,6 @@
 <!-- 记分牌：已完成的各盘 + 本盘局分 + 本局小分（抢七用数字） -->
 <template name="board">
-  <view class="bd">
+  <view>
     <view class="bd-row bd-head">
       <text class="bd-side"></text>
       <text wx:for="{{v.cols}}" wx:key="k" class="bd-g">{{item.mtb ? v.mtbName : item.cur ? '本盘' : '第' + (index + 1) + '盘'}}</text>
@@ -221,7 +221,7 @@
           </view>
         </view>
       </view>
-      <view class="st-rows">
+      <view>
         <view wx:for="{{v.stats.rows}}" wx:key="k" class="st-row">
           <view class="st-line">
             <text class="st-v num {{item.better === 'a' ? 'hi' : ''}}">{{item.a}}</text>
@@ -287,7 +287,7 @@
 
   <!-- 转球拍选发球权弹层 -->
   <view wx:if="{{tossOpen}}" class="sheet-mask" bindtap="closeToss"></view>
-  <view wx:if="{{tossOpen}}" class="sheet toss-sheet">
+  <view wx:if="{{tossOpen}}" class="sheet">
     <view class="sheet-t">转球拍选发球</view>
     
     <view class="toss-stage" bindtap="spinCap">
@@ -311,7 +311,7 @@
 
   <!-- 完赛顺手记入球拍时长弹层 -->
   <view wx:if="{{rkOpen}}" class="sheet-mask" bindtap="closeRkLog"></view>
-  <view wx:if="{{rkOpen}}" class="sheet rk-sheet">
+  <view wx:if="{{rkOpen}}" class="sheet">
     <view class="sheet-t">顺手记入球拍时长</view>
     
     <view wx:if="{{rkLoading}}" class="rk-empty"></view>

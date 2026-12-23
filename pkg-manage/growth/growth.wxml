@@ -73,12 +73,12 @@
       </view>
 
       <!-- 记录列表（按月） -->
-      <view wx:for="{{groups}}" wx:key="ym" wx:for-item="g" wx:for-index="gi" class="card list">
+      <view wx:for="{{groups}}" wx:key="ym" wx:for-item="g" wx:for-index="gi" class="card">
         <view class="g-head"><text class="g-t">{{g.label}}</text><text class="g-s">{{g.sum}}</text></view>
         <view wx:for="{{g.rows}}" wx:key="id" class="gr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="open">
           <text class="gr-date">{{item.md}}</text>
           <view class="gr-m">
-            <view class="gr-top"><text class="ui-tag">{{item.type}}</text><text class="ui-tag {{item.formal ? 'solid' : ''}} gr-k">{{item.kind}}</text></view>
+            <view><text class="ui-tag">{{item.type}}</text><text class="ui-tag {{item.formal ? 'solid' : ''}} gr-k">{{item.kind}}</text></view>
             <view wx:if="{{item.tags.length}}" class="gr-tags"><text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="t" class="gr-tag">{{t}}</text></view>
           </view>
           <view class="gr-r"><text wx:if="{{item.fin}}" class="gr-fin">{{item.fin}}</text><text class="gr-res {{item.resCls}}">{{item.res}}</text><text class="gr-sc">{{item.score}}</text></view>

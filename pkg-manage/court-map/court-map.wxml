@@ -11,7 +11,7 @@
       <map id="cm" class="map" latitude="{{center.latitude}}" longitude="{{center.longitude}}" scale="{{scale}}" markers="{{markers}}" bindmarkertap="tapMarker" show-compass="{{false}}" enable-poi="{{true}}"></map>
     </view>
 
-    <view class="card sum">
+    <view class="card">
       <view class="sum-main">
         <view class="sm-c"><text class="sm-n num">{{sum.courts}}</text><text class="sm-l">点亮的球场</text></view>
         <view class="sm-c sm-bl"><text class="sm-n num">{{sum.visits}}</text><text class="sm-l">去过的次数</text></view>
@@ -25,7 +25,7 @@
       <view class="ec-t">还没有点亮的球场</view>
     </view>
 
-    <view wx:else class="card list">
+    <view wx:else class="card">
       <view class="card-title">去过的球场</view>
       <view wx:for="{{rows}}" wx:key="key" class="ct {{focus === item.key ? 'on' : ''}}" hover-class="tap-row-on" data-key="{{item.key}}" bindtap="tapRow">
         <image class="ct-ic" src="/pkg-manage/images/court-lit.png" mode="aspectFit" />

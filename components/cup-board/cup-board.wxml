@@ -1,4 +1,4 @@
-<view class="cup">
+<view>
   <view class="seg cup-seg has-thumb">
     <view class="seg-track"><view class="seg-thumb" style="width:{{100 / boards.length}}%;transform:translateX({{whichIdx * 100}}%)"></view></view>
     <view wx:for="{{boards}}" wx:key="value" class="seg-item {{whichIdx === index ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setWhich">{{item.label}}</view>
@@ -13,7 +13,7 @@
   </view>
 
   <view wx:if="{{meHidden}}" class="cup-hide" hover-class="tap-on" bindtap="openShown">
-    <text class="cup-hide-t">你没有开启公开展示，其他成员在积分榜和各站明细里看到的你是「球友」</text><text class="cup-hide-b">开启</text>
+    <text>你没有开启公开展示，其他成员在积分榜和各站明细里看到的你是「球友」</text><text class="cup-hide-b">开启</text>
   </view>
 
   <view wx:if="{{error}}" class="empty">{{error}}</view>
@@ -23,7 +23,7 @@
   </view>
 
   <!-- 年度榜：点一行展开来源场次 -->
-  <view wx:if="{{rows.length}}" class="card cup-board">
+  <view wx:if="{{rows.length}}" class="card">
     <view class="card-title">{{year}} 年{{which === 'encounter' ? '遭遇赛积分' : which === 'double' ? '双打年终榜' : '单打年终榜'}}</view>
     <view wx:for="{{rows}}" wx:key="key" class="cup-r {{item.mine ? 'me' : ''}}">
       <view class="cup-main" hover-class="tap-row-on" data-key="{{item.key}}" bindtap="toggleRow">
@@ -42,7 +42,7 @@
   </view>
 
   <!-- 每站名次（已发布）：点开看这一站每条记录的基础分、奖励分 -->
-  <view wx:if="{{stops.length}}" class="card cup-stops">
+  <view wx:if="{{stops.length}}" class="card">
     <view class="card-title">各站积分<text class="sub">{{stops.length}} 站</text></view>
     <view wx:for="{{stops}}" wx:key="id" id="cup-stop-{{item.id}}" class="cup-st">
       <view class="cup-st-h" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="toggleStop">
@@ -60,7 +60,7 @@
   </view>
 
   <!-- 草稿（只有管理员看得到，不进榜） -->
-  <view wx:if="{{drafts.length}}" class="card cup-stops">
+  <view wx:if="{{drafts.length}}" class="card">
     <view class="card-title">草稿</view>
     <view wx:for="{{drafts}}" wx:key="id" class="cup-st">
       <view class="cup-st-h" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="fixStop">

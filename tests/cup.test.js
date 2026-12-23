@@ -337,9 +337,9 @@ test('代码审查修复：读取出错不会把已有的站整条覆盖；数�
   ok(await save(env, 'stop20261122w', stop()));
   ok(await save(env, 'stop20261122w', stop({}, { champion: ['bob'], runnerUp: ['alice'] })));
   assert.strictEqual(env.coll('cup_stops').stop20261122w.fixes, 1);
-  // 读取这一站时出错（getDoc 返回 null）：不能按新建处理把它覆盖掉
+  // 读取这一站时出错：不能按新建处理把它覆盖掉
   env.beforeDocGet = async (coll) => { if (coll === 'cup_stops') throw new Error('timeout'); };
-  no(await save(env, 'stop20261122w', stop({}, { champion: ['gus'], runnerUp: ['bob'] })), /刷新后再试/);
+  no(await save(env, 'stop20261122w', stop({}, { champion: ['gus'], runnerUp: ['bob'] })), /服务器出错/);
   env.beforeDocGet = null;
   const d = env.coll('cup_stops').stop20261122w;
   assert.deepStrictEqual([d.fixes, d.places.champion[0], d.status], [1, 'bob', 'published'], '原来的站没被动过');
@@ -1670,6 +1670,39 @@ test('CUP.fromDraw（P1-8）：统计实际打球但缺 uid 的保底名额 unbo
   };
   const fOut = C.fromDraw(fDraw, [mkMatch('ub_f', '0-0', 'Alice', 'Guest1', 'a')], { Alice: 'alice', Bob: 'bob' });
   assert.deepStrictEqual([fOut.done, fOut.unboundPlayed, fOut.places.floor], [true, 1, [['alice'], ['']]]);
+});
+
+test('删除活动：结算过的积分一起从榜上去掉（管理员也看不到），撤回删除自动恢复；删除期间补录了同一天的，要先撤下那一站才能撤回', async () => {
+  const env = setup();
+  cupDraw(env, 'dd1');
+  await playAll(env, 'dd1');
+  const { fresh, key } = await fromDrawOf(env, 'dd1');
+  ok(await settleDraw(env, 'dd1', fresh));
+  ok(await save(env, 'other20261121', stop({ date: '2026-11-21' }))); // 手动补录的另一天，不受影响
+  const ids = async (uid) => (uid === ADMIN ? ok(await asAdmin(env, 'cupList', {})).list : await listOf(env, uid)).map((s) => s.id).sort();
+  const both = [key, 'other20261121'].sort();
+  assert.deepStrictEqual([await ids(), await ids(ADMIN)], [both, both]);
+  const total = totalOf(await listOf(env), 2026, 'single', 'alice');
+  const again = stop({ pointGroup: fresh.pointGroup });
+  no(await save(env, 'manual20261122', again), /已经有一站/, '活动还在：同一天不能再补录');
+
+  ok(await asAdmin(env, 'removeDraw', { drawId: 'dd1', reason: '重复创建' }));
+  assert.deepStrictEqual([await ids(), await ids(ADMIN)], [['other20261121'], ['other20261121']]);
+  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), total - 10);
+  assert.ok(!env.coll('cup_stops')[key].deleted, '积分站本身没动，只看活动删没删');
+  ok(await asAdmin(env, 'restoreDraw', { drawId: 'dd1' }));
+  assert.deepStrictEqual(await ids(), both);
+  assert.strictEqual(totalOf(await listOf(env), 2026, 'single', 'alice'), total);
+
+  // 删除后这一天空出来，可以补录；这时撤回删除会变成同一天两站：先撤下补录的那一站
+  ok(await asAdmin(env, 'removeDraw', { drawId: 'dd1', reason: '重复创建' }));
+  ok(await save(env, 'manual20261122', again));
+  no(await asAdmin(env, 'restoreDraw', { drawId: 'dd1' }), /先撤下补录的那一站/);
+  assert.strictEqual(env.coll('draws').dd1.deleted, true);
+  assert.deepStrictEqual(await ids(), ['manual20261122', 'other20261121']);
+  ok(await asAdmin(env, 'cupRemove', { id: 'manual20261122', reason: '重复录入' }));
+  ok(await asAdmin(env, 'restoreDraw', { drawId: 'dd1' }));
+  assert.deepStrictEqual(await ids(), both);
 });
 
 module.exports = T;

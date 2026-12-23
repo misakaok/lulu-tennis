@@ -100,7 +100,7 @@ function career(matches, key, name, history, pre) {
     .sort((x, y) => String(x.date || '').localeCompare(String(y.date || '')) || tsOf(x) - tsOf(y));
   const c = {
     played: 0, win: 0, lose: 0, rate: 0, titles: [], finals: 0, events: 0, streak: 0, bestStreak: 0,
-    peak: null, single: { played: 0, win: 0 }, double: { played: 0, win: 0 }, first: '', bagels: 0, comebacks: 0, rival: null, seasons: [],
+    peak: null, single: { played: 0, win: 0 }, double: { played: 0, win: 0 }, first: '', bagels: 0, comebacks: 0, seasons: [],
     tbWins: 0, bestDay: 0, upsets: 0, bestWeeks: 0, partners: 0, revenges: 0, nemesis: null, prey: null,
   };
   const draws = {}, bySeason = {}, opp = {}, days = {}, weeks = {}, mates = {};
@@ -158,9 +158,8 @@ function career(matches, key, name, history, pre) {
   c.rate = pct(c.win, c.played);
   c.events = Object.keys(draws).length;
   (history || []).forEach((h) => { if (typeof h.level === 'number' && (c.peak === null || h.level > c.peak)) c.peak = h.level; });
-  // 交手最多的对手（至少 2 场）
+  // 交手过的对手
   const rivals = Object.keys(opp).map((k) => opp[k]).sort((x, y) => y.played - x.played || y.win - x.win);
-  if (rivals.length && rivals[0].played >= 2) c.rival = { name: rivals[0].name, played: rivals[0].played, win: rivals[0].win, lose: rivals[0].played - rivals[0].win };
   // 克星：输给 TA 最多（负多于胜）；苦主：赢 TA 最多（胜多于负）。都至少 RELATION_MIN 场
   const rel = (r) => ({ key: r.key, name: r.name, played: r.played, win: r.win, lose: r.played - r.win });
   const all = rivals.map(rel);

@@ -2232,9 +2232,9 @@ test('单场安排：只有发起人能排；待定场次也能排；清空即�
   no(await env.call('alice', 'setFixtureSlot', { drawId: 'd5', slots: { '0-0': { time: '09:00', court: '1 号场' } } }), /发起人/);
   no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: {} }), /没有可安排/);
   no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: { '9-9': { time: '09:00', court: '1 号场' } } }), /找不到/);
-  const tooMany = {};
+  const tooMany = {}; // 场数不设固定上限，但每一场都要在对阵表里：乱塞的编号一场都不写
   for (let i = 0; i < 129; i++) tooMany['k' + i] = { time: '09:00' };
-  no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: tooMany }), /128/);
+  no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: Object.assign({ '0-0': { time: '09:00' } }, tooMany) }), /找不到/);
   const batch = ok(await env.call('owner', 'setFixtureSlot', {
     drawId: 'd5',
     slots: {
@@ -3084,6 +3084,62 @@ test('P0-2 · 分组循环退赛选「取消全部小组成绩（policy: void）
   assert.deepStrictEqual(ds.matches.map((m) => m.drawKey), ['g0-1-2']);
 });
 
+test('小组赛＋淘汰赛：进了淘汰赛再退赛，对阵和已录比分不动，只判下一场对手弃权胜；没进之前由同组下一名顶上；旧退赛记录照旧算法（2026-12-22）', async () => {
+  const E = require('../utils/event');
+  const NM = [0, 1, 2, 3].map((g) => [1, 2, 3].map((i) => 'ABCD'[g] + i));
+  const make = async (G, played) => {
+    const env = setup(), names = [].concat(...NM.slice(0, G)), uidOf = {};
+    names.forEach((n) => { uidOf[n] = 'u' + n; });
+    const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: {
+      title: '退赛测试', mode: 'groups_ko', groupCount: G, advance: 2, type: 'single', entrants: names, uidOf,
+      groups: NM.slice(0, G).map((g) => ({ members: g.map((name) => ({ name })) })),
+    } })).id;
+    const rec = async (key) => ok(await env.call('owner', 'recordEventMatch', { drawId: id, key, sets: [{ a: 4, b: 1 }] }));
+    for (let g = 0; g < played; g++) for (const p of ['0-1', '0-2', '1-2']) await rec(`g${g}-${p}`);
+    const doc = () => Object.assign({ _id: id }, env.coll('draws')[id]);
+    const ms = () => Object.values(env.coll('matches')).filter((m) => m.drawId === id);
+    const ko = () => E.scheduleOf(doc(), ms()).filter((x) => x.key[0] === 'k').map((x) => [x.key, x.a, x.b, x.winner, x.outcome].join(' ').trim());
+    const wd = (entrant, extra) => env.call('owner', 'handleWithdraw', Object.assign({ drawId: id, entrant, approve: true, reason: '受伤' }, extra));
+    return { rec, doc, ms, ko, wd };
+  };
+
+  // 1) A1 赢了半决赛再退赛：不用选处理方式、没有要确认的影响，半决赛比分还在，决赛对手一出来就判弃权胜
+  let t = await make(2, 2);
+  await t.rec('k0-0');
+  const n = t.ms().length;
+  const r = ok(await t.wd('A1'));
+  assert.deepStrictEqual([r.stage, r.needConfirm, r.voided, t.ms().length], ['ko', undefined, [], n]);
+  assert.deepStrictEqual(t.ko(), ['k0-0 A1 B2 a normal', 'k0-1 A2 B1', 'k1-0 A1']);
+  assert.deepStrictEqual(E.groupsFor(t.doc(), t.ms())[0].table.map((x) => [x.name, x.rank]), [['A1', 1], ['A2', 2], ['A3', 3]]);
+  await t.rec('k0-1');
+  assert.strictEqual(t.ko()[2], 'k1-0 A1 A2 b walkover');
+  assert.strictEqual(E.progressOf(t.doc(), t.ms()).champion, 'A2');
+
+  // 2) 小组赛都打完、淘汰赛还没打就退赛：下一名不顶上，半决赛对手直接晋级
+  t = await make(2, 2);
+  assert.strictEqual(ok(await t.wd('A1')).stage, 'ko');
+  assert.deepStrictEqual(t.ko(), ['k0-0 A1 B2 b walkover', 'k0-1 A2 B1', 'k1-0 B2']);
+
+  // 3) 4 组只打完 A 组：A1 已进对阵算淘汰赛阶段；B1 本组没打完，必须选处理方式，由下一名顶上
+  t = await make(4, 1);
+  assert.strictEqual(ok(await t.wd('A1')).stage, 'ko');
+  no(await t.wd('B1'), /请选择处理方式/);
+  assert.strictEqual(ok(await t.wd('B1', { policy: 'walkover' })).stage, 'group');
+  await t.rec('g1-1-2');
+  assert.ok(t.ko().some((x) => / A1 B3 b walkover$/.test(x)) && t.ko().some((x) => /A2 B2|B2 A2/.test(x)), t.ko().join('；'));
+
+  // 4) 以前登记的退赛（没有 keepSeat）：照旧由下一名顶上，按那时对阵录的比分不会丢
+  const d = Object.assign(t.doc(), { withdrawals: [{ entrant: 'A1', stage: 'ko', policy: 'walkover' }] });
+  assert.deepStrictEqual(E.groupsFor(d, t.ms())[0].table.map((x) => x.name), ['A2', 'A3', 'A1']);
+
+  // 5) 开了空位补人：全部小组打完才算进淘汰赛；进了以后退赛不改变补位
+  const f = { mode: 'groups_ko', groupCount: 3, advance: 2, fillByes: true, groups: NM.slice(0, 3).map((g) => ({ members: g.map((name) => ({ name })) })) };
+  const left = [{ key: 'g0-0-1', done: true }, { key: 'g1-0-1', done: false }];
+  assert.deepStrictEqual([E.withdrawStage(f, left, 'A1'), E.withdrawStage(Object.assign({}, f, { fillByes: false }), left, 'A1')], ['group', 'ko']);
+  const three = ['A3', 'B3'].map((entrant) => ({ entrant, stage: 'ko', policy: 'walkover', keepSeat: true }));
+  assert.strictEqual(E.koFill(Object.assign({}, f, { withdrawals: three })), 2);
+});
+
 test('P1-5 · setPhoto 与事务读不存在文档：识别 TCB 多种 not-found 错误（不误删照片），非 not-found 错误照旧抛出', async () => {
   const env = setup();
   env.put('players', { _id: 'p_alice', _openid: 'alice', self: true, name: 'Alice', gender: 'f', shown: true, createdAt: 1 });
@@ -3749,6 +3805,303 @@ test('LULU 积分活动结算：缺账号的空位只能补给不在这个活动
   no(await adminCall(env, 'owner', 'cupSave', { drawId: id, publish: true, stop: stop([['u6']]) }), /实际打球记录/, '没打球的 NoShow（有账号）不能填进 GuestA 的空位');
   const saved = ok(await adminCall(env, 'owner', 'cupSave', { drawId: id, publish: true, stop: stop([['u5']]) }));
   assert.deepStrictEqual(saved.stop.places.floor, [['u5']], '不在活动里的成员可以补 GuestA 的空位');
+});
+
+/* ---------- 12-22 项目审查修复 ---------- */
+// 4 人淘汰赛 d5：Alice–Bob（0-0）、Carl–Eve（0-1）
+function koDraw(env, o) {
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+  env.put('draws', Object.assign({ _id: 'd5', _openid: 'owner', title: '周末赛', status: 'drawn', type: 'single', mode: 'bracket', size: 4, setGames: 4, date: '2026-12-20', entrants: ents, lines: ents.map((name) => ({ name })), uidOf: { Alice: 'alice', Bob: 'bob', Carl: 'carl', Eve: 'eve' }, slots: {} }, o || {}));
+  return ents;
+}
+const fixtureOf = (env, key) => require('../utils/event').findFixture(Object.assign({}, env.coll('draws').d5), Object.values(env.coll('matches') || {}), key);
+
+test('退赛自动判胜的场次：退赛的人和对手都不能再录成正常比分（不然退赛的人又晋级），发起人可以改', async () => {
+  const env = setup();
+  koDraw(env, { withdrawals: [{ entrant: 'Alice', stage: 'ko', policy: 'walkover', reason: '受伤', by: 'owner', at: 1 }] });
+  const f = fixtureOf(env, '0-0');
+  assert.deepStrictEqual([f.done, f.winner, f.virtual, f.recordId], [true, 'b', true, '']);
+  for (const uid of ['alice', 'bob']) no(await env.call(uid, 'recordEventMatch', { drawId: 'd5', key: '0-0', sets: [{ a: 4, b: 1 }] }), /有人退赛，已自动判胜/);
+  no(await adminCall(env, 'carl', 'recordEventMatch', { drawId: 'd5', key: '0-0', sets: [{ a: 4, b: 1 }] }), /只有这场的球员或活动发起人/);
+  assert.deepStrictEqual(Object.keys(env.coll('matches') || {}), []);
+  assert.strictEqual(fixtureOf(env, '1-0').a, 'Bob', '晋级的还是没退赛的 Bob');
+  // 没退赛的那一场照常录
+  ok(await env.call('carl', 'recordEventMatch', { drawId: 'd5', key: '0-1', sets: [{ a: 4, b: 1 }] }));
+  ok(await env.call('owner', 'recordEventMatch', { drawId: 'd5', key: '0-0', sets: [{ a: 1, b: 4 }] }));
+  assert.strictEqual(fixtureOf(env, '0-0').outcome, 'normal');
+});
+
+test('数据库读取超时不当成「不存在」：锁定的比分、待处理的改分申请照样挡住；放回申请失败不盖掉原来的错误', async () => {
+  const E = require('../utils/event');
+  const env = setup();
+  koDraw(env);
+  const id = ok(await env.call('alice', 'recordEventMatch', { drawId: 'd5', key: '0-0', sets: [{ a: 4, b: 1 }] })).matchId;
+  const failOnce = (coll) => { let n = 0; env.beforeDocGet = async (c) => { if (c === coll && n++ === 0) throw new Error('timeout'); }; return () => { env.beforeDocGet = null; return n; }; };
+  const score = () => env.coll('matches')[id].sets.map((s) => [s.a, s.b]);
+  const redo = () => env.call('alice', 'recordEventMatch', { drawId: 'd5', key: '0-0', sets: [{ a: 4, b: 3, tbA: 7, tbB: 2 }] });
+  // 对方确认后已锁定：读这条比分超时一次，不能绕过锁定直接覆盖
+  ok(await env.call('bob', 'confirmResult', { matchId: id }));
+  no(await redo(), /已经锁定/);
+  let stop = failOnce('matches');
+  no(await redo(), /服务器出错/);
+  assert.ok(stop() > 0);
+  assert.deepStrictEqual(score(), [[4, 1]]);
+  // 有待处理的改分申请：读申请超时一次，发起人撤销也不能绕过
+  const req = ok(await env.call('alice', 'requestScoreChange', { matchId: id, sets: [{ a: 4, b: 2 }], reason: E.REASONS.score[0] })).requestId;
+  no(await env.call('owner', 'revokeMatch', { matchId: id }), /待处理的改分申请/);
+  stop = failOnce('requests');
+  no(await env.call('owner', 'revokeMatch', { matchId: id }), /服务器出错/);
+  assert.ok(stop() > 0 && env.coll('matches')[id], '比分还在');
+  // 同意时比分已经变了：给的还是原来的原因，不是放回申请时的读取错误
+  env.coll('matches')[id].sets = [{ a: 4, b: 0 }];
+  let claimed = false;
+  env.beforeDocGet = async (c, k) => { if (c === 'matches' && k === id && env.coll('requests')[req].status === 'processing') claimed = true; if (claimed && c === 'requests') throw new Error('timeout'); };
+  const r = no(await env.call('bob', 'respondScoreChange', { requestId: req, accept: true }), /比分已经变动/);
+  env.beforeDocGet = null;
+  assert.ok(claimed, r.error);
+  // 不存在的照旧按「不存在」处理
+  no(await env.call('alice', 'signUp', { drawId: 'nope' }), /活动不存在/);
+});
+
+test('排场和重新分组撞在一起：读完活动后对阵刚重排、提前结束、删除的，旧安排不写到新对阵上（单场、批量都一样）', async () => {
+  const slot = { time: '09:00', court: '1 号场' };
+  const forms = [{ key: '0-0', slot }, { slots: { '0-0': slot, '0-1': slot } }];
+  const changes = [
+    [(d) => { d.drawVersion = 2; d.slots = {}; }, /刚被调整过/],
+    [(d) => { d.status = 'signup'; }, /刚被调整过/],
+    [(d) => { d.endedAt = Date.now(); }, /已提前结束/],
+    [(d) => { d.deleted = true; }, /已被删除/],
+  ];
+  for (const form of forms) {
+    for (const [change, re] of changes) {
+      const env = setup();
+      koDraw(env, { drawVersion: 1 });
+      let hit = false;
+      env.afterDocGet = async (c, id) => { if (hit || c !== 'draws' || id !== 'd5') return; hit = true; change(env.coll('draws').d5); };
+      no(await env.call('owner', 'setFixtureSlot', Object.assign({ drawId: 'd5', drawVersion: 1 }, form)), re);
+      assert.ok(hit);
+      assert.deepStrictEqual(env.coll('draws').d5.slots, {});
+    }
+  }
+  // 页面开着旧对阵再存单场：带上版本号，云端直接拒绝
+  const env = setup();
+  koDraw(env, { drawVersion: 2 });
+  no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', key: '0-0', slot, drawVersion: 1 }), /刷新/);
+  ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', key: '0-0', slot, drawVersion: 2 }));
+  assert.match(require('fs').readFileSync(require('path').resolve(__dirname, '../pages/draw-view/draw-view.js'), 'utf8'), /db\.setFixtureSlot\(this\.id, key, slot, this\.d\.drawVersion \|\| 0\)/);
+});
+
+test('一键智能排场：32 人分 2 组循环加淘汰有两百多场，一次全部保存', async () => {
+  const AS = require('../utils/auto-slot');
+  const env = setup();
+  const names = Array.from({ length: 32 }, (_, i) => 'P' + i);
+  const draw = { _id: 'big', _openid: 'owner', title: '大组循环', status: 'drawn', type: 'single', mode: 'groups_ko', groupCount: 2, advance: 2, size: 4, setGames: 4, date: '2026-12-20', startTime: '08:00', entrants: names, uidOf: {}, slots: {}, drawVersion: 1,
+    groups: [0, 1].map((g) => ({ name: 'AB'[g] + ' 组', members: names.filter((_, i) => i % 2 === g).map((name) => ({ name })) })) };
+  env.put('draws', draw);
+  const plan = AS.autoSchedule(draw, [], {}, { startTime: '08:00', stepMins: 25, courts: AS.COURT_OPTS.slice(0, 8) });
+  assert.ok(plan.count > 200, String(plan.count));
+  assert.strictEqual(ok(await env.call('owner', 'setFixtureSlot', { drawId: 'big', slots: plan.slots, drawVersion: 1 })).count, plan.count);
+  assert.strictEqual(Object.keys(env.coll('draws').big.slots).length, plan.count);
+});
+
+test('回归审计 · saveProfile 自评档位严格限定 1.5~4.5 且改名/多场弃权/混合 ID 不绕过 startLevel 锁定', async () => {
+  const env = setup();
+  // 1. 越界自评（7.0 / 5.0 / 1.0）一律不落库（记 null），合法 1.5~4.5 正常保存
+  ok(await env.call('new1', 'saveProfile', { name: '越界甲', gender: 'm', level: 7 }));
+  assert.strictEqual(env.coll('players').pf_bc123210b97e29a2eb9f21f9
+    ? env.coll('players').pf_bc123210b97e29a2eb9f21f9.level
+    : Object.values(env.coll('players')).find((p) => p._openid === 'new1').level, null);
+  ok(await env.call('new1', 'saveProfile', { name: '越界甲', gender: 'm', level: 1.0 }));
+  assert.strictEqual(Object.values(env.coll('players')).find((p) => p._openid === 'new1').level, null);
+  ok(await env.call('new1', 'saveProfile', { name: '越界甲', gender: 'm', level: 3.5 }));
+  assert.strictEqual(Object.values(env.coll('players')).find((p) => p._openid === 'new1').level, 3.5);
+
+  // 2. 老记录仅本人槽位无 ID（对手有 ID）+ 先改名再改自评，startLevel 仍在改名时锁定原起点 3.0
+  ok(await env.call('vet', 'saveProfile', { name: '老将原名', gender: 'm', level: 3.0 }));
+  env.put('draws', { _id: 'dv_old', _openid: 'owner', title: '历史赛', status: 'drawn', type: 'single', mode: 'bracket', size: 2, entrants: ['老将原名', 'Bob'], lines: [{ name: '老将原名' }, { name: 'Bob' }] });
+  for (let i = 0; i < 25; i++) {
+    env.put('matches', { _id: 'wo_' + i, drawId: 'dv_old', drawKey: 'w' + i, type: 'single', a: ['老将原名'], b: ['Bob'], aIds: ['vet'], bIds: ['bob'], winner: 'b', sets: [], outcome: 'walkover', date: '2026-10-01', createdAt: i + 1 });
+  }
+  env.put('matches', { _id: 'real_26', drawId: 'dv_old', drawKey: '0-0', type: 'single', a: ['老将原名'], b: ['Bob'], aIds: [''], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 2 }], outcome: 'normal', date: '2026-10-02', createdAt: 30 });
+  ok(await env.call('vet', 'saveProfile', { name: '老将新名', gender: 'm', level: 3.0 }));
+  ok(await env.call('vet', 'saveProfile', { name: '老将新名', gender: 'm', level: 4.5 }));
+  const vetDoc = Object.values(env.coll('players')).find((p) => p._openid === 'vet');
+  assert.strictEqual(vetDoc.startLevel, 3.0, '超过 20 条弃权 + 部分无 ID + 改名后仍锁定初始 3.0');
+  assert.strictEqual(vetDoc.level, 4.5);
+});
+
+test('回归审计 · 积分活动参赛者被移出名单或未登记时仍可正常结算，手动补录仍限制正式成员', async () => {
+  const env = setup();
+  const old = process.env.ADMIN_OPENIDS;
+  process.env.ADMIN_OPENIDS = 'admin';
+  try {
+    ok(await env.call('n_none', 'saveProfile', { name: '未登记新人', gender: 'm', level: 3.0 }));
+    assert.ok(!env.coll('members').n_none, '未调 memberStatus 无成员记录');
+    const id = ok(await env.call('admin', 'createDraw', {
+      draw: { title: '积分周赛', mode: 'bracket', size: 2, type: 'single', date: '2026-11-20', cup: { kind: 'weekly' } },
+    })).id;
+    ok(await env.call('alice', 'signUp', { drawId: id }));
+    ok(await env.call('n_none', 'signUp', { drawId: id }));
+    ok(await env.call('admin', 'generateDraw', {
+      drawId: id,
+      draw: { entrants: ['Alice', '未登记新人'], uidOf: { Alice: 'alice', 未登记新人: 'n_none' }, lines: [{ name: 'Alice' }, { name: '未登记新人' }], settingsVersion: 0, rosterVersion: 2 },
+    }));
+    ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 2 }] }));
+    // 完赛后结算前 Alice 被移出成员名单，且另一人从未写过 members 记录
+    ok(await env.call('admin', 'removeMember', { uid: 'alice', reason: '本人要求退出' }));
+    const pre = ok(await env.call('admin', 'cupFromDraw', { drawId: id }));
+    assert.strictEqual(pre.fresh.done, true);
+    const saved = ok(await env.call('admin', 'cupSave', {
+      drawId: id, publish: true,
+      stop: { date: '2026-11-20', kind: 'weekly', format: 'single', places: pre.fresh.places },
+    }));
+    assert.strictEqual(saved.status, 'published', '活动关联结算不被 removed / none 卡死');
+    // 对照：手动补录站依然严禁选入已移除或未登记的非正式成员
+    no(await env.call('admin', 'cupSave', {
+      key: 'manual_stop_01', publish: true,
+      stop: { date: '2026-11-19', kind: 'weekly', format: 'single', places: { champion: ['alice'], runnerUp: ['bob'], semis: [], floor: [] } },
+    }), /不是正式成员/);
+  } finally {
+    if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old;
+  }
+});
+
+test('淘汰赛几块场地同时录分：自动重新读一遍再存，不让人重新提交；对手换了、这场刚有结果的不会记错', async () => {
+  const names = ['Alice', 'P5', 'Bob', 'P6', 'Carl', 'P7', 'Eve', 'P8'];
+  // 8 人淘汰赛打完第一轮：Alice–Bob（1-0）、Carl–Eve（1-1）。during(n)：提交过程中、写入之前别人做的事，n 是第几次尝试
+  const start = async () => {
+    const env = setup();
+    const id = ok(await adminCall(env, 'owner', 'createDraw', {
+      draw: { title: '同时录分', mode: 'bracket', size: 8, type: 'single', entrants: names, uidOf: { Alice: 'alice', Bob: 'bob', Carl: 'carl', Eve: 'eve' }, lines: names.map((name) => ({ name })) },
+    })).id;
+    const rec = (who, key, a, b) => env.call(who, 'recordEventMatch', { drawId: id, key, sets: [{ a, b }] });
+    for (const k of ['0-0', '0-1', '0-2', '0-3']) ok(await rec('owner', k, 4, 1));
+    const at = (key) => Object.values(env.coll('matches')).filter((m) => m.drawId === id && m.drawKey === key);
+    const race = async (during, submit, reads = 2) => {
+      let q = 0, n = 0, busy = false;
+      env.afterQuery = async (c, w) => {
+        if (busy || c !== 'signups' || !w || w.drawId !== id || ++q % reads) return; // 每次尝试读 reads 遍名单（录分两遍、判弃权一遍），最后一遍读完就进事务
+        busy = true;
+        const who = env.openid;
+        await during(++n);
+        env.openid = who; busy = false;
+      };
+      const r = await submit();
+      env.afterQuery = null;
+      return { r, n };
+    };
+    return { env, id, rec, at, race };
+  };
+  // 1) 另一块场地刚录了分：两场都存上，各一条
+  let t = await start();
+  let x = await t.race(async (n) => { if (n === 1) ok(await t.rec('carl', '1-1', 4, 2)); }, () => t.rec('alice', '1-0', 4, 0));
+  ok(x.r);
+  assert.strictEqual(x.n, 2, '重试了一次');
+  assert.deepStrictEqual([t.at('1-0').length, t.at('1-1').length], [1, 1]);
+  assert.strictEqual(t.at('1-0')[0].recordedBy, 'alice');
+  // 2) 上一轮改分、晋级的换了人：不把比分记到新对手头上
+  t = await start();
+  x = await t.race(async (n) => { if (n === 1) ok(await t.rec('owner', '0-1', 1, 4)); }, () => t.rec('alice', '1-0', 4, 0));
+  no(x.r, /对手或比分刚有变动/);
+  assert.strictEqual(t.at('1-0').length, 0);
+  // 3) 上一轮只改了局分、对手没变：照样存上
+  t = await start();
+  x = await t.race(async (n) => { if (n === 1) ok(await t.rec('owner', '0-1', 4, 2)); }, () => t.rec('alice', '1-0', 4, 0));
+  ok(x.r);
+  assert.strictEqual(t.at('1-0').length, 1);
+  // 4) 对方刚录了同一场：不盖掉（旧版小程序不带 seen 也一样）
+  t = await start();
+  x = await t.race(async (n) => { if (n === 1) ok(await t.rec('bob', '1-0', 2, 4)); }, () => t.rec('alice', '1-0', 4, 0));
+  no(x.r, /变动|录了/);
+  assert.deepStrictEqual([t.at('1-0').length, t.at('1-0')[0].winner], [1, 'b']);
+  // 发起人判弃权时撞上别的场地录分：一样自动重试
+  t = await start();
+  x = await t.race(async (n) => { if (n === 1) ok(await t.rec('carl', '1-1', 4, 2)); },
+    () => t.env.call('owner', 'resolveFixture', { drawId: t.id, key: '1-0', kind: 'walkover', loser: 'a', reason: '受伤' }), 1);
+  ok(x.r);
+  assert.strictEqual(x.n, 2);
+  assert.deepStrictEqual([t.at('1-0').length, t.at('1-0')[0].outcome, t.at('1-1').length], [1, 'walkover', 1]);
+  // 5) 一直有变动：试 3 次后才提示，不会没完没了
+  t = await start();
+  x = await t.race(async (n) => { ok(await t.rec('owner', '0-2', 4, n % 2 ? 2 : 0)); }, () => t.rec('alice', '1-0', 4, 0));
+  no(x.r, /请再提交一次/);
+  assert.strictEqual(x.n, 3);
+  assert.strictEqual(t.at('1-0').length, 0);
+});
+
+test('回归审计 · 上游改分/淘汰赛退赛与下游首次录分并发不留孤儿战绩、不让退赛者复活；网关与结构边界严密', async () => {
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+  // 1. 半决赛改分先提交，决赛首次录分后提交 → 事务内因 fixtureVersion 变动拒绝，不留孤儿战绩
+  {
+    const env = setup();
+    const id = ok(await adminCall(env, 'owner', 'createDraw', {
+      draw: { title: '并发防孤儿', mode: 'bracket', size: 4, type: 'single', entrants: ents, uidOf: { Alice: 'alice', Bob: 'bob', Carl: 'carl', Eve: 'eve' }, lines: ents.map((name) => ({ name })) },
+    })).id;
+    ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 1 }] }));
+    ok(await env.call('carl', 'recordEventMatch', { drawId: id, key: '0-1', sets: [{ a: 4, b: 2 }] }));
+    let hooked = false;
+    env.afterDocGet = async (c, docId) => {
+      if (hooked || c !== 'draws' || docId !== id) return;
+      // 等决赛 loadFixture 读完，进入 writeFixture 事务前让上游 0-0 改分为 Bob 胜
+    };
+    let qCount = 0;
+    env.afterQuery = async (c, w) => {
+      if (hooked || c !== 'signups' || !w || w.drawId !== id) return;
+      if (++qCount < 2) return; // writeFixture 的 drawUidMap 读完后、进事务前触发上游改分
+      hooked = true;
+      const who = env.openid;
+      ok(await env.call('owner', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 1, b: 4 }] }));
+      env.openid = who;
+    };
+    const finRes = await env.call('carl', 'recordEventMatch', { drawId: id, key: '1-0', sets: [{ a: 4, b: 0 }] });
+    env.afterQuery = null; env.afterDocGet = null;
+    no(finRes, /变动|刷新/);
+    assert.ok(!Object.values(env.coll('matches')).some((m) => m.drawId === id && m.drawKey === '1-0'), '不产生决赛孤儿战绩');
+  }
+
+  // 2. 淘汰赛登记退赛与该场首次录分并发 → 首次录分在事务内发现 withdrawals 变化被拒，退赛者不会复活晋级
+  {
+    const env = setup();
+    const id = ok(await adminCall(env, 'owner', 'createDraw', {
+      draw: { title: '退赛并发', mode: 'bracket', size: 4, type: 'single', entrants: ents, uidOf: { Alice: 'alice', Bob: 'bob', Carl: 'carl', Eve: 'eve' }, lines: ents.map((name) => ({ name })) },
+    })).id;
+    let hooked = false, qCount = 0;
+    env.afterQuery = async (c, w) => {
+      if (hooked || c !== 'signups' || !w || w.drawId !== id) return;
+      if (++qCount < 2) return;
+      hooked = true;
+      const who = env.openid;
+      ok(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Alice', approve: true, reason: '受伤' }));
+      env.openid = who;
+    };
+    const r00 = await env.call('alice', 'recordEventMatch', { drawId: id, key: '0-0', sets: [{ a: 4, b: 0 }] });
+    env.afterQuery = null;
+    no(r00, /退赛|变动|刷新/);
+    assert.ok(!Object.values(env.coll('matches')).some((m) => m.drawId === id && m.drawKey === '0-0'));
+  }
+
+  // 3. 网关与结构边界：小数 skip/limit 拒绝、已删活动 signups doc 拦截、signups 剔除旧 avatar、cleanStructure 拒绝 null 签位、原型链 action 拒绝
+  {
+    const env = setup();
+    env.coll('players').p_alice.avatar = 'cloud://env1.x/avatars/alice/legacy.jpg';
+    ok(await env.call('alice', 'signUp', { drawId: 'd1' }));
+    const dd = ok(await env.call('alice', 'drawDetail', { drawId: 'd1' }));
+    assert.strictEqual(dd.signups[0].avatar, undefined);
+    assert.strictEqual(dd.signups[0].partnerAvatar, undefined);
+    const suDocId = dd.signups[0]._id;
+    no(await env.call('alice', 'data', { op: 'get', coll: 'draws', skip: 1.5 }), /查询条件不支持/);
+    no(await env.call('alice', 'data', { op: 'get', coll: 'draws', limit: 2.5 }), /查询条件不支持/);
+    ok(await adminCall(env, 'owner', 'removeDraw', { drawId: 'd1', reason: '活动取消' }));
+    no(await env.call('alice', 'data', { op: 'doc', coll: 'signups', id: suDocId }), /不存在|已删除/);
+    assert.strictEqual(ok(await env.call('alice', 'data', { op: 'get', coll: 'signups', where: { drawId: 'd1' } })).data.length, 0);
+    no(await adminCall(env, 'owner', 'createDraw', {
+      draw: { title: '空签位测试', mode: 'groups', groupCount: 1, type: 'single', entrants: ['Alice', 'Bob'], groups: [{ members: [{ name: 'Alice' }, null] }] },
+    }), /签位不对/);
+    no(await adminCall(env, 'owner', 'createDraw', {
+      draw: { title: '空淘汰签位', mode: 'bracket', size: 4, type: 'single', entrants: ['Alice', 'Bob'], lines: [{ name: 'Alice' }, { name: 'Bob' }, null, null] },
+    }), /签位不对/);
+    no(await adminCall(env, 'owner', 'toString', {}), /未知操作/);
+  }
 });
 
 module.exports = T;

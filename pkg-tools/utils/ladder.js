@@ -95,15 +95,11 @@ function statsFromHistory(roster, history) {
       played: 0, rest: 0, win: 0, lose: 0, tie: 0,
       pf: 0, pa: 0, diff: 0,
       topPlayed: 0, topWin: 0,
-      lastCourt: 0, lastRested: false,
+      lastCourt: 0,
     };
   });
   (history || []).forEach((rd) => {
-    const rested = Object.create(null);
-    (rd.restIds || []).forEach((id) => {
-      if (byId[id]) { byId[id].rest++; rested[id] = 1; }
-    });
-    roster.forEach((p) => { byId[p.id].lastRested = !!rested[p.id]; });
+    (rd.restIds || []).forEach((id) => { if (byId[id]) byId[id].rest++; });
     (rd.matches || []).forEach((m) => {
       const sa = Number(m.scoreA), sb = Number(m.scoreB);
       const valid = Number.isFinite(sa) && Number.isFinite(sb) && sa >= 0 && sb >= 0;
@@ -191,7 +187,6 @@ function startSession(rawRoster, opts) {
       round: 1,
       matches,
       restIds: rest.map((p) => p.id),
-      restNames: rest.map((p) => p.name),
       restText: rest.map((p) => p.name).join('、'),
     },
   };
@@ -376,7 +371,6 @@ function advanceRound(session) {
       round: cur.round + 1,
       matches: nextMatches,
       restIds: nextRestIds,
-      restNames: nextRestNames,
       restText: nextRestNames.join('、'),
     },
   });

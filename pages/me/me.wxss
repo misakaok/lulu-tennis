@@ -9,7 +9,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
   background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 16%, #DCDCEA 66%, #E9E9F4 100%);
 }
 
-/* Bento 双格（2026-12-14 改版）：近 30 天上场频率 + 赛季目标 / 升档进度 */
+/* Bento 双格（2026-12-14 改版）：近 30 场胜负 + 赛季目标 / 升档进度 */
 .me-bn-row { display: flex; gap: 20rpx; margin-bottom: 24rpx; }
 .me-bn {
   flex: 1; min-width: 0; box-sizing: border-box;
@@ -31,9 +31,9 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .me-bn-u { font-size: 22rpx; font-weight: 600; color: #70708C; }
 .me-dgrid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8rpx; margin: 18rpx 0; }
 .me-dot { height: 22rpx; border-radius: 6rpx; background: #EFEFF6; }
-.me-dot.me-lv1 { background: #C9E33A; }
-.me-dot.me-lv2 { background: #A4C41B; }
-.me-bn-ft { display: flex; align-items: center; justify-content: space-between; gap: 8rpx; }
+.me-dot.me-dw { background: #C9E33A; }
+.me-dot.me-dl { background: #B9B9DA; }
+.me-bn-ft { min-height: 32rpx; display: flex; align-items: center; justify-content: space-between; gap: 8rpx; }
 .me-bn-sub { font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .me-gl-body { margin: 14rpx 0 12rpx; }
@@ -75,7 +75,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
 }
 .me-eq-name.me-eq-dim { color: #70708C; font-weight: 600; }
-.me-eq-sub { margin-top: 4rpx; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .me-eq-empty { margin-top: 14rpx; font-size: 24rpx; color: #70708C; }
 
 /* 入口格子：球风数据一整行（雷达 + 五个维度，最强维黄绿高亮），下面并排两个矮格 */

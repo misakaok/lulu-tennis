@@ -93,7 +93,7 @@ Page({
     setChanged(this, {
       loading: false, error: '',
       r: { no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), retired: r.status === 'retired', bought: r.bought, tags: r.tags || [] }, // 「在用」是默认状态不标，和球拍列表一样只标备用 / 已退役
-      s: { stringCount: s.stringCount, maintCount: s.maintCount, ago: agoParts(s.lastString), cost: s.cost ? money(s.cost) : '', reminders, hasRemind: Object.keys(r.remind || {}).length > 0 },
+      s: { stringCount: s.stringCount, maintCount: s.maintCount, ago: agoParts(s.lastString), cost: s.cost ? money(s.cost) : '', reminders },
       p: playView(r, s, st.current),
       shown: this.filtered(this.data.filter), // 和上面一起设：分开设时中间一帧 shown 还是空的，有记录的球拍会先闪一下「还没有记录」
     });

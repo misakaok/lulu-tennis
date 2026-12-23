@@ -282,6 +282,22 @@ test('自绘隐私弹窗（12-17 用户要求）：启动和用到隐私接口�
   for (const p of pages) assert.ok(/<privacy-pop id="privacy-pop" \/>\s*$/.test(fs.readFileSync(path.join(root, p + '.wxml'), 'utf8')), p);
   // app.js 启动时注册（朋友圈单页模式在前面就 return 了）
   assert.ok(/isTimeline\(\)\) \{[^\n]*return; \}\n\s*require\('\.\/utils\/privacy'\)\.init\(\);/.test(fs.readFileSync(path.join(root, 'app.js'), 'utf8')));
+
+  // 回归审计：弹窗显示期间切前后台（alerts.applyBadges(true) → member.showTabs）标签栏保持隐藏；子页面未点按钮直接返回卸载（detached → dismiss）自动按不同意结清回调，不挂死队列
+  tabs.length = 0;
+  b.pages.push(mkPop('pkg-manage/profile/profile'));
+  const topComp = pops[pops.length - 1];
+  const backGot = [];
+  listener((r) => backGot.push(r));
+  assert.strictEqual(PV.isOpen(), true);
+  assert.deepStrictEqual(tabs, [true], '弹出时隐藏标签栏');
+  b.load('utils/member.js').showTabs();
+  assert.deepStrictEqual(tabs, [true], '弹窗未关时 showTabs 不提前把标签栏露出来');
+  PV.dismiss(topComp);
+  assert.strictEqual(PV.isOpen(), false);
+  assert.deepStrictEqual(J(backGot), [{ event: 'disagree' }], '页面返回卸载时按不同意结清挂起回调');
+  assert.deepStrictEqual(tabs, [true, false], '结清后恢复标签栏状态');
+  assert.ok(/detached\(\)\s*\{\s*if\s*\(this\.data\.show\)\s*require\('\.\.\/\.\.\/utils\/privacy'\)\.dismiss\(this\);\s*\}/.test(js));
 });
 
 module.exports = T;

@@ -1,17 +1,19 @@
 // 我的：就是自己的球员主页（和报名名单 / 排行榜点进去的球员主页共用 components/player-home），
 // 不显示近期比赛（player-home 的 mine）；下方为 Bento 个人档案区（2026-12-14 改版）：
-//   近 30 天上场 + 赛季目标双格（纯展示）→ 我的主力装备橱窗（两格纯展示，点「球拍管理 ›」切球拍 tab）→ 球风数据雷达卡 → LULU 积分 / 成长档案 / 生涯成就三列瓷砖 → 克星 · 苦主 → 管理员列表。
+//   近 30 场胜负 + 赛季目标双格（纯展示）→ 我的主力装备橱窗（两格纯展示，点「球拍管理 ›」切球拍 tab）→ 球风数据雷达卡 → LULU 积分 / 成长档案 / 生涯成就三列瓷砖 → 克星 · 苦主 → 管理员列表。
 // 场边工具不放这里（12-03）：在活动详情「时间地点」卡（场边记分、排班与冲场）。
 const C = require('../../utils/cup');
 const R = require('../../utils/rating');
 const K = require('../../utils/racket');
 const CUP_KEY = 'cache_cup_mine'; // 「我的 LULU 积分」卡上次的结果：{ uid, cup }
 
-// 球风数据卡的五个维度、近 30 天空点阵与徽章总数：summary 到之前先占位，卡片高度不跳
+// 球风数据卡的五个维度、近 30 场空格子与徽章总数：summary 到之前先占位，卡片高度不跳
 const PV = require('../../utils/player');
 const AXES0 = PV.styleView([], '', '').axes.map((a) => ({ k: a.k, l: a.l, v: 0 }));
 const BADGE_TOTAL = PV.careerView([], '', '', [], {}).total;
-const DOTS0 = Array.from({ length: 30 }, (_, i) => ({ i, lv: 0 }));
+// 近 30 场胜负卡：格子固定 30 个，打过的写 w / l，没打满的留空；没打过的不写场数和下面那行字（12-22 用户要求）。ready：比赛数据读到了
+const dotsOf = (res) => Array.from({ length: 30 }, (_, i) => ({ i, r: i < res.length ? (res[i] ? 'w' : 'l') : '' }));
+const last30View = (l) => ({ ready: true, dots: dotsOf(l.res), played: l.res.length, sub: l.res.length ? `赢了 ${l.win} 场` : '' });
 const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 const thisMonthStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
@@ -57,7 +59,7 @@ function buildGoalCard(curLevel, yearPlayed, goals, yearTrainMin) {
         pct, sub: done ? '已达成目标' : `差 ${R.fmt(gap)} 达标`, pctText: `${pct}%`, done,
       };
     }
-    return { title: '赛季目标', big: '待定级', unit: `目标 ${R.fmtTier(lvGoal)}`, pct: 0, sub: '完赛后解锁进度', pctText: '', done: false, none: true };
+    return { title: '赛季目标', big: '待定级', unit: `目标 ${R.fmtTier(lvGoal)}`, pct: 0, sub: '', pctText: '', done: false, none: true };
   }
   // 2. 设了年度场次目标
   if (mGoal > 0) {
@@ -91,7 +93,7 @@ function buildGoalCard(curLevel, yearPlayed, goals, yearTrainMin) {
       pct, sub: curLevel >= 7.0 ? '已达最高档' : `差 ${R.fmt(gap)} 升档`, pctText: `${pct}%`, done: curLevel >= 7.0,
     };
   }
-  return { title: '赛季目标', big: '待定级', unit: '', pct: 0, sub: '完赛后解锁进度', pctText: '', done: false, none: true };
+  return { title: '赛季目标', big: '待定级', unit: '', pct: 0, sub: '', pctText: '', done: false, none: true };
 }
 
 // 从球拍列表提取主力球拍 + 当前球线摘要（与球拍页同一套口径）
@@ -104,16 +106,10 @@ function buildEquip(data) {
   const s = K.summary(r, logs, todayStr());
   const mineStr = logs.filter((l) => l.racketId === r.id && l.kind === 'string')
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || (b.createdAt || 0) - (a.createdAt || 0))[0] || null;
-  const playSub = Number(s.play.hours) > 0 ? `已打 ${s.play.hours}h` : (s.stringCount ? `穿线 ${s.stringCount} 次` : '主力球拍');
   return {
     id: r.id, brand: r.brand, model: r.model, look: K.lookOf(r, logs),
-    title: K.racketTitle(r), name: K.racketName(r), playSub,
-    str: s.lastString ? {
-      short: mineStr ? K.stringShort(mineStr) : s.lastString.text,
-      tension: s.lastString.tension,
-      ago: s.lastString.ago,
-      meta: [s.lastString.tension, s.lastString.ago].filter(Boolean).join(' · '),
-    } : null,
+    title: K.racketTitle(r), name: K.racketName(r),
+    str: s.lastString ? { short: mineStr ? K.stringShort(mineStr) : s.lastString.text } : null,
   };
 }
 
@@ -124,7 +120,7 @@ Page({
     growthSub: { num: '', text: '记录 · 训练' },
     career: { got: 0, total: BADGE_TOTAL, pct: 0, titles: 0 },
     home: { report: null, axes: AXES0, topAxis: -1 },
-    recent30: { dots: DOTS0, matches: 0, days: 0 },
+    last30: { ready: false, dots: dotsOf([]), played: 0, sub: '' },
     goalCard: buildGoalCard(null, 0, []),
     equip: null, equipReady: false,
   },
@@ -281,11 +277,6 @@ Page({
     } catch (e) { /* 读不到保持现有缓存 */ }
   },
 
-  refreshGoalCard() {
-    const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || [], this.yearTrainMin || 0);
-    if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) this.setData({ goalCard });
-  },
-
   async load(sink) {
     const seq = this.loadSeq = (this.loadSeq || 0) + 1;
     try {
@@ -304,16 +295,19 @@ Page({
     const tab = (e && e.currentTarget && e.currentTarget.dataset.tab) || 'active';
     wx.navigateTo({ url: '/pkg-manage/members/members' + (tab ? '?tab=' + tab : '') });
   },
-  // 球员主页组件算好的「球风与年度数据」及近 30 天上场摘要
+  // 球员主页组件算好的「球风与年度数据」及近 30 场胜负
   onHomeSummary(e) {
     const d = e.detail || {};
     const rep = d.report || null;
-    // 只留渲染层用到的 tag / radar，避免把 recent30 / axes 在 home.report 里重复序列化一份
+    // 只留渲染层用到的 tag / radar，避免把 last30 / axes 在 home.report 里重复序列化一份
     const slimRep = rep ? { tag: rep.tag || '', radar: rep.radar || '' } : null;
     const home = { report: slimRep, axes: (rep && rep.axes) || AXES0, topAxis: rep && typeof rep.topAxis === 'number' ? rep.topAxis : -1 };
     const patch = {};
     if (JSON.stringify(home) !== JSON.stringify(this.data.home)) patch.home = home;
-    if (rep && rep.recent30 && JSON.stringify(rep.recent30) !== JSON.stringify(this.data.recent30)) patch.recent30 = rep.recent30;
+    if (rep && rep.last30) {
+      const last30 = last30View(rep.last30);
+      if (JSON.stringify(last30) !== JSON.stringify(this.data.last30)) patch.last30 = last30;
+    }
     if (rep && 'curLevel' in rep) {
       this.curLevel = rep.curLevel;
       this.yearPlayed = rep.yearPlayed || 0;
