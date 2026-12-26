@@ -14,12 +14,15 @@ function clearProtected() {
 }
 
 const hasWx = (name) => typeof wx !== 'undefined' && typeof wx[name] === 'function';
-// 自绘标签栏（12-13）：只有朋友圈单页模式藏起来（utils/timeline.js）；显示 / 隐藏由 utils/tabbar.js 的状态控制，原生接口照旧调一次
+// 自绘标签栏（12-13）：显示 / 隐藏只改 utils/tabbar.js 的状态。不能调原生 wx.showTabBar：会把微信自带的那条也叫出来，底部变成两排（12-26）；
+//   原生 hideTabBar 只在朋友圈单页模式调（那里不会再显示回来），隐私弹窗只藏自绘的
 let tabHidden = false;
 function hideTabs() {
   tabHidden = true;
   require('./tabbar').hide(true);
-  if (hasWx('hideTabBar')) wx.hideTabBar({ animation: false, fail() {} });
+  let single = false;
+  try { single = require('./timeline').isTimeline(); } catch (e) {}
+  if (single && hasWx('hideTabBar')) wx.hideTabBar({ animation: false, fail() {} });
 }
 function showTabs() {
   if (!tabHidden) return;
@@ -27,7 +30,6 @@ function showTabs() {
   try { if (require('./privacy').isOpen()) return; } catch (e) {}
   tabHidden = false;
   require('./tabbar').hide(false);
-  if (hasWx('showTabBar')) wx.showTabBar({ animation: false, fail() {} });
 }
 
 // 同时发起的校验合并成一次（回到前台时 app.js 和当前页面会各调一次）；不缓存结果，每次新的校验都问云函数

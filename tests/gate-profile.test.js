@@ -268,7 +268,7 @@ function memberModule(over) {
     './memo': { invalidate() {}, get: (k, a, fn) => fn(), put() { return true; }, epoch: () => 0, ANY: '*' }, './alerts': { reset() {}, refresh() {} }, './db': { forget() {} }, './rackets': { refreshBadge() {} },
     './cloud': { call: async (action) => { calls.push(action); return { status: o.st, uid: 'x', hasProfile: o.hasProfile, joinedAt: 5 }; } },
     './consent': { checkOnLaunch() { calls.push('consent'); } },
-    './tabbar': { hide: (v) => calls.push('tb:' + v) }, './timeline': { isTimeline: () => false },
+    './tabbar': { hide: (v) => calls.push('tb:' + v) }, './timeline': { isTimeline: () => !!o.timeline },
   };
   vm.runInNewContext(fs.readFileSync(mfile, 'utf8'), { module: mod, exports: mod.exports, require: (id) => mdeps[id] || createRequire(mfile)(id), wx: mwx, getCurrentPages: () => o.pages, console });
   return { M: mod.exports, nav, modals, calls, mstore, o };
@@ -306,11 +306,15 @@ test('打开就直接用（12-17）：没有准入页、球队口令、邀请和
   assert.deepStrictEqual([t.nav.length, t.modals.length, !!t.mstore.cache_ds, t.calls.includes('consent'), t.mstore.joined_at], [0, 0, true, true, 5]);
   assert.ok(t.mstore.member_ok_at > 0);
   assert.ok(!('kickout' in t.M));
-  // 标签栏只有朋友圈单页模式藏起来
+  // 标签栏：显示 / 隐藏只改自绘的状态，不调原生 showTabBar（会多出微信自带的一排，12-26）；原生 hideTabBar 只在朋友圈单页模式调
   t.M.showTabs();
   assert.ok(!t.calls.some((c) => c === 'show' || c === 'tb:false'), '没藏过就不调');
   t.M.hideTabs(); t.M.showTabs(); t.M.showTabs();
-  assert.deepStrictEqual(t.calls.filter((c) => /^tb:|show|hide/.test(c)), ['tb:true', 'hide', 'tb:false', 'show']);
+  assert.deepStrictEqual(t.calls.filter((c) => /^tb:|show|hide/.test(c)), ['tb:true', 'tb:false']);
+  t = memberModule({ timeline: true });
+  t.M.hideTabs(); t.M.showTabs();
+  assert.deepStrictEqual(t.calls.filter((c) => /^tb:|show|hide/.test(c)), ['tb:true', 'hide'], '单页模式藏了不再露出来');
+  for (const f of files) assert.ok(!/showTabBar/.test(read(f).replace(/\/\/[^\n]*/g, '')), f + ' 不能调原生 showTabBar');
 
   // 活动首页：直接是活动页，没有访客工具箱和冷启动等待；朋友圈单页模式照旧只显示介绍卡
   const xml = read('pages/draw/draw.wxml');
