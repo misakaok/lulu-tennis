@@ -370,6 +370,20 @@ test('活动详情 · 遭遇赛：分组循环本队阵容合并为 1 行锁定�
   ok(await env.call('dora', 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: 'Dora' }));
   const adm = await view(ADMIN, true);
   assert.deepStrictEqual([adm.reveal.go, adm.reveal.wait, adm.reveal.groupNote], [1, 2, '小组赛 2/3 队已定阵']);
+  // 对抗头：公布前写两队；公布后场次卡里已经有全部名字，不再重复；两场都打完再写对抗比分（12-26）
+  const headNow = async () => {
+    Object.assign(d, E.publicDraw(drawOf(env, id)));
+    return (await view('gus', false)).schedule.find((x) => x.tieHead && x.tieHead.key === t.key).tieHead;
+  };
+  assert.strictEqual((await headNow()).show, true);
+  ok(await asAdmin(env, 'revealLineups', { drawId: id }));
+  assert.strictEqual((await headNow()).show, false);
+  for (const sub of ['s', 'd']) {
+    const x = schOf(env, id).find((y) => y.tie.key === t.key && y.tie.sub === sub);
+    ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: x.key, sets: [{ a: 4, b: 1 }] }));
+  }
+  const end = await headNow();
+  assert.deepStrictEqual([end.show, end.lineup, /^2:0/.test(end.score)], [true, '对抗结果', true]);
 });
 
 test('遭遇赛 · 换了对手要重新交：单淘汰前面改了比分、这次对抗换了对手，之前交的不算「已交」、不会被公布；没公布时录分提示阵容还没公布', async () => {

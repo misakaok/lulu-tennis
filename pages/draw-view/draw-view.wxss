@@ -72,9 +72,10 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .sch-row.w { color: #2E2E4A; font-weight: 600; }
 .sch-row.w::before { content: ''; position: absolute; left: 0; top: 12rpx; bottom: 12rpx; width: 5rpx; border-radius: 3rpx; background: #8484B6; }
 .sch-row.l { color: #A5A5BA; }
-.sch-avs { display: flex; width: 76rpx; flex: none; }
+.sch-avs { display: flex; width: 44rpx; margin-right: 16rpx; flex: none; }
+.sch-avs.duo { width: 94rpx; } /* 双打两个头像并排不叠：叠着会压住性别角标；一边待定时名字也对齐 */
 .sch-av { width: 44rpx; height: 44rpx; border-radius: 50%; background: #EFEFF6; flex: none; font-size: 22rpx; }
-.sch-av + .sch-av { margin-left: -14rpx; border: 2rpx solid #fff; }
+.sch-av + .sch-av { margin-left: 6rpx; }
 .sch-av.init { display: flex; align-items: center; justify-content: center; font-weight: 700; color: #2E2E4A; }
 .sch-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sch-gms { flex: none; display: flex; align-items: center; margin-left: 12rpx; }
@@ -308,6 +309,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .wt-i-rain { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAxNGgxMGE0IDQgMCAwIDAgLjQtOCA2IDYgMCAwIDAtMTEuMyAxLjZBMy4yIDMuMiAwIDAgMCA3IDE0eiIvPjxwYXRoIGQ9Ik05IDE3bC0xIDNNMTMgMTdsLTEgM00xNyAxN2wtMSAzIi8+PC9zdmc+"); }
 .wt-i-snow { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjEuOCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNNyAxNGgxMGE0IDQgMCAwIDAgLjQtOCA2IDYgMCAwIDAtMTEuMyAxLjZBMy4yIDMuMiAwIDAgMCA3IDE0eiIvPjxwYXRoIGQ9Ik04IDE4LjVoLjAxTTEyIDE3LjVoLjAxTTE2IDE4LjVoLjAxTTEwIDIxaC4wMU0xNCAyMWguMDEiIHN0cm9rZS13aWR0aD0iMi40Ii8+PC9zdmc+"); }
 /* 遭遇赛：对抗头（两队 + 对抗比分 + 阵容状态），下面跟这次对抗的单打、双打两张场次卡 */
+.tie-gap { height: 16rpx; } /* 没有对抗头时，两次对抗之间多留一点空 */
 .tie-h { padding: 16rpx 8rpx 12rpx; margin-top: 8rpx; }
 .tie-top { display: flex; justify-content: space-between; align-items: center; font-size: 24rpx; margin-bottom: 6rpx; }
 .tie-score { font-size: 28rpx; color: #4F4F7D; font-weight: 800; }

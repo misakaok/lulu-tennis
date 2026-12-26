@@ -1074,10 +1074,11 @@ Page({
         const grpLocked = isGrp && !!myTeam && !!(grp && grp.locked && grp.myTeam === myTeam);
         const grpSingle = grpLocked ? (grp.mine || picked) : '';
         x.tieHead = {
+          show: !t.shown || !!t.result, // 阵容公布后两张场次卡里已经有全部名字，不再重复写两队；打完再出来写对抗比分
           key: t.key, pickKey: isGrp ? E.GROUP_LINEUP_KEY : t.key,
           a: t.tbdA ? t.labelA || '待定' : t.a, b: t.tbdB ? t.labelB || '待定' : t.b, winner: t.winner,
           score: t.result ? E.tieText(t.result) : '',
-          lineup: !t.ready ? '' : t.shown ? '阵容已公布' : `阵容 ${sent.length}/2 队已交`,
+          lineup: !t.ready ? '' : t.shown ? (t.result ? '对抗结果' : '') : `阵容 ${sent.length}/2 队已交`,
           pick: open && myTeam && !grpLocked ? (isGrp ? '排兵布阵 ›' : (picked ? `本队已交：${picked} 打单打 · 改` : '选谁打单打 ›')) : '',
           lockedNote: open && grpLocked ? `本队已锁定：${grpSingle} 打单打（小组赛不可更改）` : '',
           team: myTeam, picked: isGrp ? grpLocked : !!picked, isGroup: isGrp,
