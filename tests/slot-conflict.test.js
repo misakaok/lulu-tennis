@@ -166,4 +166,107 @@ test('活动详情：有冲突时先提示涉及的场次和原因，「返回�
   assert.strictEqual(saved.length, 2); assert.strictEqual(saved[1].key, k3);
 });
 
+test('手动调场重校验（传 opts）：前后轮次倒序提醒，跨天也算、只列最要紧的一场；别的半区不误报', () => {
+  const names = Array.from({ length: 8 }, (_, i) => '球友' + i);
+  const d = (slots) => ({ _id: 'b8', mode: 'bracket', type: 'single', size: 8, status: 'drawn', date: '2026-12-26', entrants: names, lines: names.map((name) => ({ name })), slots });
+  const o = { stepMins: 30 };
+  const run = (slots, key, slot, opts) => plain(SC.slotConflicts(d(slots), [], {}, key, slot, opts || o)).map((h) => [h.key, h.reasons.join('；')]);
+  const semi = { '1-0': at('10:00', '1 号场') };
+  // 决赛排到半决赛同时、之前、没打完时
+  assert.deepStrictEqual(run(semi, '2-0', at('10:00', '2 号场')), [['1-0', '前面的轮次 10:00 才开打，这时还没打完']]);
+  assert.deepStrictEqual(run(semi, '2-0', at('08:00', '2 号场')), [['1-0', '前面的轮次 10:00 才开打，这时还没打完']]);
+  assert.deepStrictEqual(run(semi, '2-0', at('10:15', '1 号场')), [['1-0', '同一片场地（1 号场，10:00 时间重叠）；前面的轮次 10:00 才开打，这时还没打完']], '同一场只列一条');
+  assert.deepStrictEqual(run(semi, '2-0', at('10:30', '2 号场')), [['1-0', '晋级的人可能连打（10:00 有相邻场次）']]);
+  assert.deepStrictEqual(run(semi, '2-0', at('11:00', '2 号场')), []);
+  // 隔着一轮也算；要等好几场的只列最晚的那场；反过来改前面的轮次也提醒
+  const first = { '0-0': at('09:00', '1 号场'), '0-1': at('12:00', '1 号场'), '0-2': at('13:00', '1 号场') };
+  assert.deepStrictEqual(run(first, '2-0', at('11:00', '2 号场')), [['0-2', '前面的轮次 13:00 才开打，这时还没打完']]);
+  assert.deepStrictEqual(run({ '2-0': at('11:00', '1 号场') }, '0-3', at('11:00', '2 号场')), [['2-0', '后面的轮次 11:00 就开打，来不及先打完这场']]);
+  // 上半区半决赛不用等下半区
+  assert.deepStrictEqual(run({ '0-2': at('13:00', '1 号场') }, '1-0', at('11:00', '2 号场')), []);
+  // 跨天
+  assert.deepStrictEqual(run({ '1-0': at('10:00', '1 号场', '2026-12-27') }, '2-0', at('18:00', '1 号场')), [['1-0', '前面的轮次 12月27日 周日 10:00 才开打，这时还没打完']]);
+  assert.deepStrictEqual(run({ '1-0': at('10:00', '1 号场', '2026-12-25') }, '2-0', at('09:00', '1 号场')), []);
+  // 不传 opts 的照旧只查同一时间；弹窗说明写成「检测到以下问题」
+  assert.deepStrictEqual(plain(SC.slotConflicts(d(semi), [], {}, '2-0', at('08:00', '2 号场'))), []);
+  const hits = SC.slotConflicts(d(semi), [], {}, '2-0', at('10:00', '2 号场'), o);
+  assert.ok(/检测到以下问题/.test(SC.conflictText(hits, at('10:00'), d(semi))));
+  // 只填了日期的也查（不同日期只比日期）；同一天缺时间的不查
+  assert.deepStrictEqual(run({ '1-0': at('', '', '2026-12-27') }, '2-0', at('10:00', '1 号场')), [['1-0', '前面的轮次排在 12月27日 周日，这时还没打完']]);
+  assert.deepStrictEqual(run({ '2-0': at('10:00', '1 号场') }, '1-0', at('', '', '2026-12-27')), [['2-0', '后面的轮次 12月26日 周六 10:00 就开打，来不及先打完这场']]);
+  assert.deepStrictEqual(run({ '1-0': at('', '', '2026-12-26') }, '2-0', at('10:00', '1 号场')), []);
+  assert.strictEqual(require('../utils/auto-slot').mustPrecede({ mode: 'rotation' }, { key: 't0' }, { key: 't1' }), false, '四人轮转不分先后');
+});
+
+test('手动调场重校验（传 opts）：小组赛＋淘汰赛只看真正会打进这一场的小组；开了空位补人的要等全部小组', () => {
+  const names = Array.from({ length: 12 }, (_, i) => '球友' + i);
+  const d = (groupCount, extra) => Object.assign({ _id: 'g4', mode: 'groups_ko', type: 'single', size: 8, groupCount, advance: 2, status: 'drawn', date: '2026-12-26', entrants: names.slice(0, groupCount * 3), slots: {},
+    groups: Array.from({ length: groupCount }, (_, g) => ({ name: 'ABCD'[g] + ' 组', members: names.slice(g * 3, g * 3 + 3).map((name) => ({ name })) })) }, extra);
+  const hit = (x, g, time, key, t2) => plain(SC.slotConflicts(Object.assign(x, { slots: { [`g${g}-0-1`]: at(time, '1 号场') } }), [], {}, key, at(t2, '2 号场'), { stepMins: 30 })).map((h) => h.reasons.join('；'));
+  const four = d(4);
+  assert.deepStrictEqual(E.scheduleOf(four, []).filter((x) => x.key === 'k0-0').map((x) => [x.labelA, x.labelB]), [['A 组第 1', 'B 组第 2']]);
+  const late = ['前面的轮次 14:00 才开打，这时还没打完'], close = ['晋级的人可能连打（09:30 有相邻场次）'];
+  assert.deepStrictEqual([0, 1, 2, 3].map((g) => hit(four, g, '14:00', 'k0-0', '10:00')), [late, late, [], []]);
+  assert.deepStrictEqual([0, 1, 2, 3].map((g) => hit(four, g, '09:30', 'k0-0', '10:00')), [close, close, [], []]);
+  // 半决赛往前追两轮：四个组都要等；紧挨着的不算连打（中间还隔一轮）
+  assert.deepStrictEqual([0, 1, 2, 3].map((g) => hit(four, g, '14:00', 'k1-0', '10:00')), [late, late, late, late]);
+  assert.deepStrictEqual(hit(four, 0, '09:30', 'k1-0', '10:00'), []);
+  // 3 个组打 8 签：开了空位补人，名字等全部小组打完才一起填，哪一组都要等
+  const some = (x) => [0, 1, 2].map((g) => hit(x, g, '14:00', 'k0-1', '10:00').length);
+  assert.deepStrictEqual([some(d(3)), some(d(3, { fillByes: true }))], [[0, 1, 1], [1, 1, 1]]);
+});
+
+test('手动调场重校验（传 opts）：刚打完的人接着打也提醒；场地打完就空出来；提前打完的、弃权的不提醒', () => {
+  const base = single();
+  const k1 = keyOf(base, '小明', '阿杰'), k2 = keyOf(base, '小明', '小周');
+  const run = (doneAt, slot, extra, opts) => {
+    const d = single({ [k1]: at(doneAt, '1 号场') });
+    return plain(SC.slotConflicts(d, [Object.assign(rec('g1', k1, '小明', '阿杰', 'a'), extra)], d.uidOf, k2, slot, Object.assign({ stepMins: 30 }, opts))).map((h) => [h.reasons.join('；'), h.backToBack]);
+  };
+  const b2b = [['小明 会连打（14:00 那场刚打完）', true]];
+  assert.deepStrictEqual(run('14:00', at('14:30', '1 号场')), b2b);
+  assert.deepStrictEqual(run('14:00', at('14:15', '1 号场')), b2b, '1 号场已经空出来，不算撞场');
+  assert.deepStrictEqual(run('14:00', at('15:00', '1 号场')), []);
+  assert.deepStrictEqual(run('14:00', at('14:00', '1 号场')), [['同一片场地（1 号场）；小明 同时在这两场', false]]);
+  assert.deepStrictEqual(run('15:00', at('14:30', '1 号场')), [], '原定 15:00 的提前打完了');
+  assert.deepStrictEqual(run('14:00', at('14:30', '1 号场'), { outcome: 'walkover', sets: [] }), []);
+  assert.deepStrictEqual(run('14:00', at('14:30', '1 号场'), {}, { checkBackToBack: false }), [], '允许紧凑的不提醒连打');
+});
+
+test('手动调场重校验（传 opts）：校验不连打、时间窗重叠与固定单打/双打场地类型', () => {
+  const base = single();
+  const k1 = keyOf(base, '小明', '阿杰'), k2 = keyOf(base, '小明', '小周');
+  const d = single({ [k1]: at('14:00', '1 号场') });
+
+  // 25 分单场 + 5 分间隔 = 30 分波次：14:30 与 14:00 相邻 → 检测到小明会连打
+  const b2b = SC.slotConflicts(d, [], d.uidOf, k2, at('14:30', '2 号场'), { stepMins: 25, gapMins: 5 });
+  assert.strictEqual(b2b.length, 1);
+  assert.strictEqual(b2b[0].backToBack, true);
+  assert.ok(/会连打/.test(b2b[0].reasons[0]));
+
+  // 中间间隔一场（15:00，相差 60 分 = 2 个波次）：不连打
+  assert.deepStrictEqual(SC.slotConflicts(d, [], d.uidOf, k2, at('15:00', '2 号场'), { stepMins: 25, gapMins: 5 }), []);
+
+  // 时间窗重叠（14:15，相差 15 < 30）：检测到同一片场地与球员时间重叠
+  const ov = SC.slotConflicts(d, [], d.uidOf, k2, at('14:15', '1 号场'), { stepMins: 25, gapMins: 5 });
+  assert.strictEqual(ov.length, 1);
+  assert.strictEqual(ov[0].court, true);
+  assert.ok(/时间重叠/.test(ov[0].reasons.join('；')));
+
+  // 遭遇赛：固定单打场地放双打报场地类型不符；同一次对抗的单打与双打前后脚不误报连打
+  const tm = {
+    _id: 'tmc', mode: 'bracket', type: 'team', size: 2, status: 'drawn', date: '2026-12-26',
+    entrants: ['甲 / 乙 / 丙', '丁 / 戊 / 己'],
+    teams: { '甲 / 乙 / 丙': ['甲', '乙', '丙'], '丁 / 戊 / 己': ['丁', '戊', '己'] },
+    lines: [{ name: '甲 / 乙 / 丙' }, { name: '丁 / 戊 / 己' }],
+    slots: { '0-0s': at('14:00', '1 号场', '2026-12-26') },
+  };
+  const ctHit = SC.slotConflicts(tm, [], {}, '0-0d', at('14:30', '1 号场', '2026-12-26'), { stepMins: 30, courtTypes: { '1 号场': 's' } });
+  assert.strictEqual(ctHit.length, 1);
+  assert.strictEqual(ctHit[0].courtType, true);
+  assert.ok(/固定单打/.test(ctHit[0].reasons[0]));
+  // 放到普通场地 2 号场：同一次对抗单双打不是同一批人，14:30 不报连打
+  assert.deepStrictEqual(SC.slotConflicts(tm, [], {}, '0-0d', at('14:30', '2 号场', '2026-12-26'), { stepMins: 30, courtTypes: { '1 号场': 's' } }), []);
+});
+
 module.exports = T;

@@ -183,6 +183,9 @@ Page({
     if (seq !== this.refreshSeq) return;
     const growthSub = buildGrowthSub(this.growthCount || 0, this.trainMonth || 0);
     if (JSON.stringify(growthSub) !== JSON.stringify(this.data.growthSub)) patch.growthSub = growthSub;
+    // 目标卡等几路都读完再按最新的等级、场次算：等的时候比赛数据可能已经到了（onHomeSummary），先算好的会把它盖回 0 场
+    const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || [], this.yearTrainMin || 0);
+    if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) patch.goalCard = goalCard;
     if (Object.keys(patch).length) this.setData(patch);
     if (meta.cupSrc) { this.cupSrc = meta.cupSrc; this.cupKey = meta.cupKey; }
   },
@@ -245,11 +248,8 @@ Page({
       const logs = Array.isArray(r && r.logs) ? r.logs : [];
       this.trainMonth = logs.filter((x) => x && String(x.date || '').slice(0, 7) === ym).length;
       this.yearTrainMin = logs.reduce((sum, x) => sum + (x && String(x.date || '').slice(0, 4) === yr ? (Number(x.minutes) || 0) : 0), 0);
+      if (sink) return; // refreshAll 几路都读完后统一算
       const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || [], this.yearTrainMin || 0);
-      if (sink) {
-        if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) sink.goalCard = goalCard;
-        return;
-      }
       const patch = {};
       if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) patch.goalCard = goalCard;
       const growthSub = buildGrowthSub(this.growthCount || 0, this.trainMonth || 0);

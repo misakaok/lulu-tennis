@@ -631,6 +631,72 @@ test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.
   assert.ok(!/自动汇总|仅供球友参考|rad-note/.test(rptXml + read('pkg-tools/report/report.wxss')), '球风雷达下面不放得分来源说明（2026-12-03 用户要求删掉）');
 });
 
+test('年度战报只算当年：抢七写「N 胜 N 负」不出现 undefined；最佳拍档、抢七不混进往年的；对手赛前弃权那天不算出勤，和热力图对得上', () => {
+  const Poster = require('../pkg-tools/utils/poster');
+  const players = ['我', '新搭档', '老搭档', '甲', '乙'].map((name, i) => ({ _openid: 'u' + i, uid: 'u' + i, name, level: 3, shown: true }));
+  const pf = {}; players.forEach((x) => { pf[x.uid] = x; });
+  const id = (n) => players.find((x) => x.name === n).uid;
+  const g = (_id, date, mate, winner, set, extra) => {
+    const a = mate ? ['我', mate] : ['我'], b = mate ? ['甲', '乙'] : ['甲'];
+    return Object.assign({ _id, date, type: mate ? 'double' : 'single', a, b, aIds: a.map(id), bIds: b.map(id), winner, sets: set ? [set] : [] }, extra);
+  };
+  const tbWin = { a: 4, b: 3, tbA: 7, tbB: 5 }, tbLose = { a: 3, b: 4, tbA: 2, tbB: 7 };
+  const lastYear = [1, 2, 3, 4].map((i) => g('p' + i, `2025-06-0${i}`, '老搭档', 'a', tbWin));
+  const view = (raw, year) => {
+    const ms = ID.normalizeMatches(raw, players);
+    return [PV.annualView(PV.playerView(pf, players, ms, 'u0'), ms, 'u0', '我', year, null), ms];
+  };
+  const texts = [];
+  const noop = () => {};
+  const ctx = {
+    createLinearGradient: () => ({ addColorStop: noop }), fillRect: noop, strokeRect: noop, clearRect: noop, beginPath: noop, closePath: noop,
+    moveTo: noop, lineTo: noop, arc: noop, arcTo: noop, fill: noop, stroke: noop, save: noop, restore: noop, clip: noop, setLineDash: noop,
+    measureText: (s) => ({ width: String(s || '').length * 16 }), fillText: (s) => texts.push(String(s)), drawImage: noop,
+  };
+
+  const [ann, ms] = view(lastYear.concat([
+    g('n1', '2026-03-01', '新搭档', 'a', tbWin), g('n2', '2026-03-02', '新搭档', 'a', tbWin), g('n3', '2026-03-03', '新搭档', 'b', tbLose),
+    g('n4', '2026-03-09', '', 'a', null, { outcome: 'walkover' }), // 对手赛前弃权，没上场
+  ]), '2026');
+  assert.deepStrictEqual([ann.tbRate, ann.tbSub, ann.bestMate && ann.bestMate.name], ['67%', '2 胜 1 负', '新搭档']);
+  assert.deepStrictEqual([ann.played, ann.days, ann.bestMonth], [3, 3, '3月 · 3 场']);
+  const hm = PV.heatmapView(ms, 'u0', '我', '2026-12-23');
+  assert.deepStrictEqual([ann.days, ann.bestMonth], [hm.days, hm.bestMonth], '和同一页的热力图一致');
+  Poster.paint(ctx, ann, '2026-12-23');
+  assert.ok(texts.includes('2 胜 1 负'));
+  assert.ok(!texts.some((t) => /undefined|NaN/.test(t)), texts.filter((t) => /undefined|NaN/.test(t)).join());
+
+  // 今年没打抢七、没和谁搭满 3 场：不拿去年的顶上
+  const [none] = view(lastYear.concat([g('n1', '2026-03-01', '', 'a', { a: 4, b: 1 })]), '2026');
+  assert.deepStrictEqual([none.played, none.tbRate, none.tbSub, none.bestMate], [1, '', '', null]);
+  // 今年只打了一场，但打了抢七：照样算
+  assert.strictEqual(view(lastYear.concat([g('n1', '2026-03-01', '', 'b', tbLose)]), '2026')[0].tbSub, '0 胜 1 负');
+});
+
+test('录分页 · 记录中途退赛：只填了一边局分不提交、提示补上，不当 0 存；没赢局明确填 0 照常；整盘没填的跳过', async () => {
+  let def; const sent = [], toasts = [];
+  const file = path.join(root, 'pkg-manage/score/score.js'), req = createRequire(file);
+  vm.runInNewContext(read('pkg-manage/score/score.js'), {
+    require: (id) => (id === '../../utils/cloud' ? { call: async (a, d) => { sent.push(JSON.parse(JSON.stringify(d.sets))); return {}; } } : req(id)),
+    wx: { showToast: (o) => toasts.push(o.title), showModal: (o) => { throw new Error(o.content); }, getStorageSync: () => '' },
+    Page: (d) => { def = d; }, console, Date, setTimeout: () => 0,
+  });
+  const go = async (sets) => {
+    const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); }, drawId: 'd1', key: '0-0', seenOf: () => null, backLater() {} });
+    p.data.retire = { side: 'a', name: '甲', sets, reason: require('../utils/event').REASONS.withdraw[0] };
+    sent.length = toasts.length = 0;
+    await p.retireSubmit();
+  };
+  await go([{ a: '3', b: '' }]);
+  assert.deepStrictEqual([sent.length, toasts], [0, ['第 1 盘两边都要填，没赢局就填 0']]);
+  await go([{ a: '4', b: '2' }, { a: '', b: '1' }]);
+  assert.deepStrictEqual([sent.length, toasts], [0, ['第 2 盘两边都要填，没赢局就填 0']]);
+  await go([{ a: '', b: '' }]);
+  assert.deepStrictEqual([sent.length, toasts], [0, ['请填写实际已打的局分']]);
+  await go([{ a: '3', b: '0' }, { a: '', b: '' }]);
+  assert.deepStrictEqual(sent, [[{ a: 3, b: 0 }]]);
+});
+
 test('年度战报图排版：没解锁球风不画「解锁」胶囊、头像名字等级整体下移；「待定级」用小号字；胜负写「3 胜 2 负」，常打对手不写交手场数；雷达分数和标签同一行', () => {
   const Poster = require('../pkg-tools/utils/poster');
   const drawn = [];

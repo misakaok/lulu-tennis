@@ -268,6 +268,26 @@ test('活动详情防连点：报名在第一个 await 前上锁；取消报名�
   why2.resolve('已经开赛，请打完'); await r1;
   assert.deepStrictEqual(sent2, ['handleWithdraw:false', 'drawRequests:undefined']);
 });
+test('同意退赛申请：之前已经登记过的不再问处理方式，写明仍按原来登记的；没登记过的小组赛退赛照常要选', async () => {
+  const run = async (withdrawals, result) => {
+    const sent = [], sheets = [], modals = [], toasts = [];
+    const p = drawView({
+      pick: { reason: async () => '受伤' }, cloud: { call: async (action, data) => { sent.push(plain(data)); return result; } },
+      wx: { showActionSheet: (o) => { sheets.push(1); o.success({ tapIndex: 1 }); }, showModal: (o) => modals.push(o.content), showToast: (o) => toasts.push(o.title) },
+    });
+    p.d = { _id: 'd1', mode: 'groups', type: 'single', status: 'drawn', groupCount: 1, entrants: ['Alice', 'Bob'], groups: [{ name: 'A 组', members: [{ name: 'Alice' }, { name: 'Bob' }] }], withdrawals };
+    p.items = [];
+    p.load = async () => {};
+    p.data.wdPending = [{ id: 'r1', entrant: 'Alice' }];
+    await p.approveWithdraw({ currentTarget: { dataset: { i: 0 } } });
+    return { policy: sent[0].policy, sheets: sheets.length, modals, toasts };
+  };
+  const done = { status: 'accepted', stage: 'group', policy: 'walkover' };
+  const old = await run([{ entrant: 'Alice', stage: 'group', policy: 'walkover' }], Object.assign({ already: true }, done));
+  assert.deepStrictEqual([old.policy, old.sheets, old.toasts], [undefined, 0, []]);
+  assert.ok(/只结掉了申请.*未赛场次判对手弃权胜/.test(old.modals[0]), old.modals[0]);
+  assert.deepStrictEqual(await run([], done), { policy: 'void', sheets: 1, modals: [], toasts: ['已处理退赛'] });
+});
 
 /* ---------- 资料页 ---------- */
 // 第一次建资料保存时的「是否开启公开展示？」按 consent 回答（默认「暂不开启」），其他弹窗一律点确定
@@ -600,6 +620,26 @@ test('P1-10 · 活动/战绩/排行/我的/player-home 补齐 loadSeq 防乱序�
     equipReqs[0].resolve({ rackets: [], logs: [] }); // 解阻塞 r1
     await r1;
     assert.deepStrictEqual([p.data.cup && p.data.cup.single, p.data.isAdmin], ['10', true], '旧 refreshAll 不得把旧 patch 盖回界面');
+  }
+
+  // 4c) 目标先读到、比赛数据后到、球拍最后才到：年度目标卡写最新场次，不被先算好的 0 场盖回去
+  {
+    const equip = deferred(), yr = String(new Date().getFullYear());
+    const def = loadDef('pages/me/me.js', {
+      '../../utils/member': { statusCached: async () => ({ uid: 'alice', isAdmin: false, joinedAt: 1 }) },
+      '../../utils/archive': { list: async () => [], training: async () => ({ goals: [{ year: yr, matches: 50 }], logs: [] }) },
+      '../../utils/cloud': { cached: async () => ({ list: [] }) },
+      '../../utils/db': { myOpenid: async () => 'alice' },
+      '../../utils/rackets': { load: () => equip.p },
+    }, { setStorage() {} });
+    const p = page(def);
+    const all = p.refreshAll();
+    await flush();
+    p.onHomeSummary({ detail: { report: { curLevel: 3.2, yearPlayed: 14 } } });
+    assert.deepStrictEqual([p.data.goalCard.big, p.data.goalCard.unit], ['14', '/ 50 场']);
+    equip.resolve({ rackets: [], logs: [] });
+    await all;
+    assert.deepStrictEqual([p.data.goalCard.big, p.data.goalCard.unit], ['14', '/ 50 场'], '几路都读完后不得变回 0 场');
   }
 
   // 5) components/player-home/player-home.js：loadSeq 防乱序 + 弱网 myOpenid() 失败不清空已缓存 this.myId

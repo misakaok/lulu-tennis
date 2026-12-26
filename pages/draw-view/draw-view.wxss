@@ -156,6 +156,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .sheet-pick { font-size: 28rpx; color: #2E2E4A; }
 .sheet-pick.ph { color: #B5B5CA; }
 .sheet-acts { display: flex; margin: 24rpx -8rpx 0; }
+.slot-warn { margin-top: 14rpx; padding: 14rpx 18rpx; border-radius: 16rpx; background: #FBF2F2; color: #A64848; font-size: 24rpx; line-height: 1.55; }
 .sheet-a { flex: 1; margin: 0 8rpx; height: 84rpx; border-radius: 42rpx; font-size: 28rpx; }
 .btn-primary.sheet-a { line-height: 84rpx; box-shadow: none; }
 
@@ -170,7 +171,10 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .as-chip.on { background: #8484B6; color: #fff; }
 .as-courts { display: flex; flex-wrap: wrap; margin: 0 -6rpx -10rpx; }
 .as-court { width: calc(25% - 12rpx); margin: 0 6rpx 10rpx; height: 58rpx; line-height: 58rpx; text-align: center; border-radius: 16rpx; background: #EFEFF6; font-size: 24rpx; font-weight: 600; color: #5C5C76; box-sizing: border-box; }
-.as-court.on { background: #C9E33A; color: #2E3600; }
+.as-court.on { background: #8484B6; color: #fff; }
+.as-ctype { width: calc(50% - 12rpx); margin: 0 6rpx 10rpx; height: 58rpx; line-height: 58rpx; text-align: center; border-radius: 16rpx; background: #EFEFF6; font-size: 22rpx; font-weight: 600; color: #5C5C76; box-sizing: border-box; }
+.as-ctype.s { background: #8484B6; color: #fff; }
+.as-ctype.d { background: #B9B9DA; color: #4F4F7D; }
 .as-lbl-row { display: flex; align-items: center; justify-content: space-between; }
 .as-zone { display: flex; align-items: flex-start; margin-top: 16rpx; }
 .as-zn { flex: none; width: 112rpx; line-height: 58rpx; font-size: 26rpx; font-weight: 600; color: #2E2E4A; }
@@ -182,6 +186,8 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .as-mode.on { background: #fff; color: #4F4F7D; }
 .as-prev { margin-top: 16rpx; padding: 18rpx 20rpx; border-radius: 20rpx; background: #F6F6FB; }
 .as-prev-s { font-size: 24rpx; font-weight: 600; color: #4F4F7D; }
+.as-prev-meta { margin-top: 6rpx; font-size: 22rpx; color: #70708C; }
+.as-prev-hint { margin-top: 6rpx; font-size: 22rpx; color: #9a6a00; }
 .as-prev-warn { margin-top: 6rpx; font-size: 22rpx; color: #A64848; }
 .as-prev-list { max-height: 220rpx; margin-top: 12rpx; }
 .as-wave { display: flex; align-items: flex-start; padding: 8rpx 0; }

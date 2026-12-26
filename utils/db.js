@@ -696,8 +696,10 @@ function setFixtureSlot(id, key, slot, drawVersion) {
   if (drawVersion !== undefined) body.drawVersion = drawVersion;
   return cloudCall('setFixtureSlot', body);
 }
-function setFixtureSlots(id, slots, drawVersion) {
+// cfg：一键排场用的单场时长、场次间隔、场地类型、是否严格不连打，跟活动一起存（draws.slotCfg），重新进来改单场也按它校验
+function setFixtureSlots(id, slots, drawVersion, cfg) {
   const body = { drawId: id, slots };
+  if (cfg) body.cfg = cfg;
   if (drawVersion !== undefined) body.drawVersion = drawVersion;
   return cloudCall('setFixtureSlot', body);
 }

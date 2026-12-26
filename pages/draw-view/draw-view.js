@@ -45,6 +45,10 @@ const wFit = (w) => (w && w.kind === 'hourly' && Array.isArray(w.cells) ? Object
 const COURTS_FIRST = 11; // 一键排场先列前 11 片场地，加「更多」正好三行
 const TOOLS = [{ t: '场边记分', url: '/pkg-manage/scorer/scorer' }, { t: '排班与冲场', url: '/pkg-tools/mixer/mixer' }];
 
+// 退赛是怎么处理的（退赛名单、补结旧申请时用）
+const WD_POLICY = { walkover: '未赛场次判对手弃权胜', void: '取消全部小组成绩' };
+const wdText = (w) => (w.stage === 'group' ? WD_POLICY[w.policy] || '' : w.stage === 'rotation' ? '没打的轮次判弃权负' : '淘汰赛阶段退赛，下一场对手弃权胜');
+
 // 头卡说明行：不写「每组前 N 名晋级」（12-13 报名中也不写了，用户说不需要；对阵生成后积分榜标题里有），日期也不写（时间地点卡里有）——2026-11-29 用户看到这一行太长、日期被拆成两行
 function modeText(d) {
   if (d.mode === 'rotation') return `${E.MODES.rotation} · 三轮换搭档`;
@@ -107,6 +111,7 @@ Page({
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
     courts: E.COURTS.map((c) => c || '沿用活动场地'),
     stepOpts: AS.STEP_OPTS,
+    gapOpts: AS.GAP_OPTS,
     courtRangeOpts: [AS.COURT_OPTS, AS.COURT_OPTS.map((c) => '到 ' + c)],
   },
 
@@ -464,13 +469,12 @@ Page({
   applyRequests(r) {
     {
       const wd = E.withdrawalsOf(this.d);
-      const POL = { walkover: '未赛场次判对手弃权胜', void: '取消全部小组成绩' };
       const wdPending = r.list.filter((x) => x.type === 'withdraw' && x.status === 'pending');
       this.setData({
         wdPending, wdW: wdNameWidth((r.withdrawals || []).concat(wdPending).map((x) => x.entrant)),
         myWd: r.list.find((x) => x.type === 'withdraw' && !r.owner) || null,
         canWithdraw: E.isTeam(this.d) ? false : !r.owner || r.myEntrants.length ? r.myEntrants.some((e) => !wd[e]) : false, // 遭遇赛不登记整队退赛
-        withdrawn: (r.withdrawals || []).map((w) => ({ entrant: w.entrant, text: w.stage === 'group' ? POL[w.policy] || '' : w.stage === 'rotation' ? '没打的轮次判弃权负' : '淘汰赛阶段退赛，下一场对手弃权胜' })),
+        withdrawn: (r.withdrawals || []).map((w) => ({ entrant: w.entrant, text: wdText(w) })),
         wdOwner: r.owner,
         wdCandidates: E.isTeam(this.d) ? [] : (this.d.entrants || []).filter((e) => !wd[e]),
       });
@@ -492,7 +496,8 @@ Page({
     });
   },
   // 还没进淘汰赛对阵（和云端同一套）：必须由发起人明确选择处理方式（没有默认）
-  needPolicy(entrant) { return E.withdrawStage(this.d, this.items, entrant) === 'group'; },
+  // 已经登记过、只剩申请没结掉的不用再选（云端按原来登记的处理方式，不会改）
+  needPolicy(entrant) { return !E.withdrawalsOf(this.d)[entrant] && E.withdrawStage(this.d, this.items, entrant) === 'group'; },
   pickPolicy() {
     return new Promise((resolve) => wx.showActionSheet({
       itemList: ['已赛成绩保留，未赛场次判对手弃权胜', '取消该球员全部小组成绩（含已打的）'],
@@ -514,7 +519,8 @@ Page({
         if (!ok) return;
         r = await cloud.call('handleWithdraw', Object.assign(data, { confirmImpact: true }));
       }
-      wx.showToast({ title: '已处理退赛', icon: 'success' });
+      if (r.already) wx.showModal({ title: '之前已经登记过退赛', content: `这次只结掉了申请，仍按之前登记的处理：${wdText(r)}。`, showCancel: false });
+      else wx.showToast({ title: '已处理退赛', icon: 'success' });
       await this.load();
     } catch (e) { wx.showModal({ title: '处理失败', content: e.message, showCancel: false }); }
   },
@@ -1247,17 +1253,43 @@ Page({
 
   /* ---------- 单场安排（发起人）：这一场具体哪天、几点、哪片场地 ---------- */
   // 对阵还没确定的场次也可以先排；没排的场次沿用活动的日期、时间和场地
+  slotCheckOpts() {
+    // 以跟活动存在云端的为准（draws.slotCfg，可能在另一台设备上改过）；云端还没有才用这一页刚排过的
+    const last = (this.d && this.d.slotCfg) || (this.autoLast && this.autoLast.ver === (this.d && this.d.drawVersion || 0) ? this.autoLast.cfg : null);
+    return {
+      stepMins: (last && last.stepMins) || AS.defaultStep(this.d),
+      gapMins: (last && last.gapMins) || 0,
+      courtTypes: (last && last.courtTypes) || {},
+      checkBackToBack: !(last && last.strictNoBackToBack === false), // 排场选了「允许紧凑」的，改单场也不再提醒连打
+    };
+  },
+  evalSlotEdit(se) {
+    const slot = { date: se.date, time: se.time, court: E.courtOf(se.court) };
+    const hits = SC.slotConflicts(this.d, this.data.matches, this.uidOf, se.key, slot, this.slotCheckOpts());
+    return Object.assign({}, se, {
+      warnings: hits.slice(0, 3).map((h) => ({ key: h.key, text: (h.courtType ? '' : `${h.stage}（${h.a} vs ${h.b}）：`) + h.reasons.join('；') })),
+      warnMore: Math.max(0, hits.length - 3),
+    });
+  },
   planSlot(e) {
     const x = (this.items || []).find((i) => i.key === e.currentTarget.dataset.key);
     if (!x || !this.data.isOwner) return;
     const s = x.slot || {};
-    this.setData({ slotEdit: { key: x.key, title: `${x.stage} · ${x.aText} vs ${x.bText}`, date: s.date || '', time: s.time || '', court: E.courtOf(s.court), courtIndex: E.COURTS.indexOf(E.courtOf(s.court)), had: !!x.slot, defDate: this.d.date || '' } });
+    const se = { key: x.key, title: `${x.stage} · ${x.aText} vs ${x.bText}`, date: s.date || '', time: s.time || '', court: E.courtOf(s.court), courtIndex: E.COURTS.indexOf(E.courtOf(s.court)), had: !!x.slot, defDate: this.d.date || '' };
+    this.setData({ slotEdit: this.evalSlotEdit(se) });
   },
-  slotDate(e) { this.setData({ 'slotEdit.date': e.detail.value }); },
-  slotTime(e) { this.setData({ 'slotEdit.time': e.detail.value }); },
+  slotDate(e) {
+    const se = this.data.slotEdit; if (!se) return;
+    this.setData({ slotEdit: this.evalSlotEdit(Object.assign({}, se, { date: e.detail.value })) });
+  },
+  slotTime(e) {
+    const se = this.data.slotEdit; if (!se) return;
+    this.setData({ slotEdit: this.evalSlotEdit(Object.assign({}, se, { time: e.detail.value })) });
+  },
   slotCourt(e) {
+    const se = this.data.slotEdit; if (!se) return;
     const index = Number(e.detail.value);
-    this.setData({ 'slotEdit.court': E.COURTS[index] || '', 'slotEdit.courtIndex': index });
+    this.setData({ slotEdit: this.evalSlotEdit(Object.assign({}, se, { court: E.COURTS[index] || '', courtIndex: index })) });
   },
   slotCancel() { this.setData({ slotEdit: null }); },
   slotClear() { this.saveSlot({ date: '', time: '', court: '' }); },
@@ -1265,11 +1297,12 @@ Page({
     const s = this.data.slotEdit;
     const slot = { date: s.date, time: s.time, court: E.courtOf(s.court) };
     if (!slot.date && !slot.time && !slot.court) { wx.showToast({ title: '请至少填一项', icon: 'none' }); return; }
-    // 同一天同一开打时间：同一片场地、同一位球员（按用户 ID）已经排在别的场次 → 先提示，可以返回修改或仍然保存
-    const hits = SC.slotConflicts(this.d, this.data.matches, this.uidOf, s.key, slot);
+    // 同一天重校验：撞场（同场地 / 同人时间重叠）、选手不连打、固定单/双打场地类型 → 只提示不拦截，可返回修改或仍然保存
+    const hits = SC.slotConflicts(this.d, this.data.matches, this.uidOf, s.key, slot, this.slotCheckOpts());
     if (!hits.length) { this.saveSlot(slot); return; }
+    const hasExtra = hits.some((h) => h.backToBack || h.courtType);
     wx.showModal({
-      title: '时间场地有冲突', content: SC.conflictText(hits, slot, this.d),
+      title: hasExtra ? '检测到冲突或连打' : '时间场地有冲突', content: SC.conflictText(hits, slot, this.d),
       cancelText: '返回修改', confirmText: '仍然保存',
       success: (r) => { if (r.confirm) this.saveSlot(slot); }, // 返回修改：安排面板保持打开
     });
@@ -1291,31 +1324,71 @@ Page({
   },
 
   /* ---------- 一键智能排场（发起人）：按可用场地、开打时间、单场时长零冲突批量排定 ---------- */
-  // 排法：智能排列（场地混用）/ 分区固定场地（上下半区、各小组只用分给自己的场地）
+  // 排法：智能排列（场地混用，优先同半区相邻）/ 分区固定场地（上下半区、各小组只用分给自己的场地）
   buildAutoPreview(cfg) {
-    const res = AS.autoSchedule(this.d, this.data.matches, this.uidOf, cfg);
-    const hasFixed = res.kept > 0 || (cfg.overwrite && (this.items || []).some((x) => !x.done && x.slot && x.slot.time));
-    const idx = cfg.courts.map((c) => AS.COURT_OPTS.indexOf(c));
-    const all = cfg.allCourts || Math.max(...idx) >= COURTS_FIRST; // 平时只列前几片，选到后面的就全列出来
+    const courtTypes = AS.normalizeCourtTypes(AS.COURT_OPTS, cfg.courtTypes); // 没勾选的场地也记着类型，勾回来还在；排场、保存时只用勾选的
+    const norm = Object.assign({}, cfg, { courtTypes });
+    const res = AS.autoSchedule(this.d, this.data.matches, this.uidOf, norm);
+    const hasFixed = res.kept > 0 || (this.items || []).some((x) => !x.done && x.slot);
+    const idx = norm.courts.map((c) => AS.COURT_OPTS.indexOf(c));
+    const all = norm.allCourts || Math.max(...idx) >= COURTS_FIRST; // 平时只列前几片，选到后面的就全列出来
+    const restRule = this.d.mode !== 'rotation'; // 四人轮转每轮都是同样 4 个人，没有「不连打」这一项
+    const b2bTag = !restRule ? '' : res.backToBack
+      ? ` · 连打 ${res.backToBack} 人次`
+      : res.maybeBackToBack ? ' · 淘汰赛可能连打'
+        : ` · ${res.fixedClash || res.fixedB2B || res.fixedOrder ? '新排的不连打' : res.restWaves ? '不连打' : '零冲突不连打'}${res.restWaves ? `（含 ${res.restWaves} 轮休息）` : ''}`;
+    const left = [res.noCourt ? `${res.noCourt} 场只填了时间，那时没有能用的场地` : '', res.away ? `${res.away} 场填了别的日期` : ''].filter(Boolean).join('；');
     const summary = res.count
-      ? `将排 ${res.count} 场 · ${res.startTime}～${res.finishTime}${res.backToBack ? ` · 连打 ${res.backToBack} 人次` : ' · 零冲突无连打'}`
-      : (res.kept ? '未完赛场次都已排好，可切换「重排全部」' : '当前没有待安排的未完赛场次');
-    return Object.assign({}, cfg, {
-      courtChips: AS.COURT_OPTS.slice(0, all ? AS.COURT_OPTS.length : COURTS_FIRST).map((c) => ({ name: c, on: cfg.courts.includes(c) })),
+      ? `将排 ${res.count} 场 · ${res.startTime}～${res.finishTime}${b2bTag}`
+      : res.overflow ? '按现在的时间和场地排不进去'
+        : left ? `这天没有能排的，${left}`
+          : res.kept ? '未完赛场次都已排好，可切换「重排全部」' : '当前没有待安排的未完赛场次';
+    const showTypes = !!(this.d && this.d.type === 'team');
+    const courtTypeChips = showTypes ? norm.courts.map((c) => {
+      const t = courtTypes[c] || '';
+      return { name: c, type: t, label: t === 's' ? '固单' : t === 'd' ? '固双' : '普通' };
+    }) : [];
+    const courtLoadText = res.count && res.courtLoads && res.courtLoads.length > 1
+      ? '各场地：' + res.courtLoads.map((x) => `${x.court.replace(/\s*号场$/, '号')}${x.count}场`).join(' · ')
+      : '';
+    return Object.assign({}, norm, {
+      courtChips: AS.COURT_OPTS.slice(0, all ? AS.COURT_OPTS.length : COURTS_FIRST).map((c) => ({ name: c, on: norm.courts.includes(c) })),
+      courtTypeChips,
       moreCourts: !all,
       courtRange: [Math.min(...idx), Math.max(...idx)],
-      zoneRows: cfg.layout === 'zone' ? cfg.zones.map((z) => ({
-        id: z.id, name: z.name, chips: cfg.courts.map((c) => ({ name: c, on: (cfg.zoneCourts[z.id] || []).includes(c) })),
+      zoneRows: norm.layout === 'zone' ? norm.zones.map((z) => ({
+        id: z.id, name: z.name, chips: norm.courts.map((c) => ({ name: c, on: (norm.zoneCourts[z.id] || []).includes(c) })),
       })) : [],
       hasFixed,
+      restRule,
       preview: {
         count: res.count,
         kept: res.kept,
+        keep: !!(res.otherDays || res.noCourt), // 有排在别的日期的、只填了时间没场地的：不替用户切到「重排全部」
         overflow: res.overflow,
+        warn: this.overflowText(res),
+        hints: res.hints || [],
+        courtLoadText,
         summary,
         waves: res.waves,
       },
     });
+  },
+  // 排不进去的场次是为什么：没有匹配类型的场地、超出当天、来不及在后面轮次之前打完、前面的轮次还没排完，或者前后轮次排在了别的日子
+  overflowText(res) {
+    const typeN = res.typeBlocked || 0, zoneN = res.zoneBlocked || 0;
+    const blockedN = res.blocked || 0, heldN = res.held || 0, waitN = res.waitDay || 0, pastN = res.pastDay || 0;
+    const late = Math.max(0, (res.overflow || 0) - blockedN - typeN - zoneN - heldN - waitN - pastN);
+    const names = (types) => (types || []).map((t) => (t === 's' ? '单打' : '双打')).join(' / ');
+    return [
+      typeN ? `${typeN} 场${names(res.missingTypes)}没有匹配类型的场地` : '',
+      zoneN ? `${zoneN} 场${names(res.zoneMissing)}所在分区没有匹配类型的场地` : '',
+      late ? `${late} 场超出当天 23:59` : '',
+      blockedN ? `${blockedN} 场来不及在已排好的后面轮次之前打完` : '',
+      heldN ? `${heldN} 场要等前面的轮次排完才能排` : '',
+      waitN ? `${waitN} 场的前面轮次排在更晚的日子` : '',
+      pastN ? `${pastN} 场的后面轮次排在更早的日子` : '',
+    ].filter(Boolean).join('，');
   },
   openAutoSlot() {
     if (!this.data.isOwner || !this.d || this.d.status === 'signup' || this.d.endedAt) return;
@@ -1325,21 +1398,29 @@ Page({
     // 刚在这一页排过的（对阵没变）接着用上次的选择，方便微调
     const last = this.autoLast && this.autoLast.ver === (this.d.drawVersion || 0) ? Object.assign({}, this.autoLast.cfg) : null;
     if (last && this.autoLast.when !== this.whenOf()) { delete last.date; delete last.startTime; } // 活动改期了：日期、时间用新的，场地和排法照旧
+    // 时长、间隔、场地类型、是否允许紧凑以跟活动存在云端的为准（可能在另一台设备上改过）；日期、场地、排法云端不存，沿用这一页的
+    const saved = this.d.slotCfg;
     const base = Object.assign({
       date: this.d.date || require('../../utils/next-match').todayOf(),
       startTime: defTime,
       stepMins: AS.defaultStep(this.d),
+      gapMins: 0,
       courts,
+      courtTypes: {},
+      strictNoBackToBack: true,
       layout: 'mix',
-      zoneCourts: AS.splitCourts(this.d, zones, courts),
-    }, last, {
+    }, last, saved ? {
+      stepMins: saved.stepMins || AS.defaultStep(this.d), gapMins: saved.gapMins || 0,
+      courtTypes: saved.courtTypes || {}, strictNoBackToBack: saved.strictNoBackToBack !== false,
+    } : null, {
       zones,
       zoneName: halves && groups ? '按小组 / 半区' : groups ? '按小组' : '按上下半区',
       overwrite: false,
     });
+    base.zoneCourts = last ? this.zoneCourtsFor(Object.assign({}, last, { zones }), base.courtTypes) : AS.splitCourts(this.d, zones, courts, base.courtTypes);
     const next = this.buildAutoPreview(base);
-    // 如果未完赛场次已经全排过、默认「仅排未安排」算出 0 场，自动切到「重排全部」方便调整
-    const finalState = !next.preview.count && next.preview.kept
+    // 如果未完赛场次已经全排过、默认「仅排未安排」算出 0 场，自动切到「重排全部」方便调整；有排在别的日期的、只填了时间的不切，免得一点确定就把手动填的改了
+    const finalState = !next.preview.count && next.preview.kept && !next.preview.keep && !next.preview.overflow
       ? this.buildAutoPreview(Object.assign({}, base, { overwrite: true }))
       : next;
     this.setData({ autoSlot: finalState });
@@ -1347,11 +1428,20 @@ Page({
   whenOf() { return `${this.d.date || ''} ${this.d.startTime || ''}`; },
   autoSlotCancel() { this.setData({ autoSlot: null }); },
   noop() {},
+  // 场地类型变了，各分区用哪些场地：还是默认分法才跟着重新分；自己调过的不动，缺单打 / 双打场地时预览里会说明
+  zoneCourtsFor(a, courtTypes) {
+    const def = AS.splitCourts(this.d, a.zones, a.courts, a.courtTypes);
+    const touched = a.zones.some((z) => String(a.zoneCourts[z.id] || '') !== String(def[z.id] || ''));
+    return touched ? a.zoneCourts : AS.splitCourts(this.d, a.zones, a.courts, courtTypes);
+  },
   autoSlotSet(patch) {
     const a = this.data.autoSlot; if (!a) return;
     const next = Object.assign({}, a, patch);
-    // 可用场地变了，分区重新平均分
-    if (patch.courts) next.zoneCourts = AS.splitCourts(this.d, a.zones, patch.courts);
+    if (patch.courts) {
+      next.zoneCourts = AS.splitCourts(this.d, a.zones, patch.courts, next.courtTypes);
+    } else if (patch.courtTypes) {
+      next.zoneCourts = this.zoneCourtsFor(a, patch.courtTypes);
+    }
     this.setData({ autoSlot: this.buildAutoPreview(next) });
   },
   autoSlotDate(e) { this.autoSlotSet({ date: e.detail.value }); },
@@ -1360,6 +1450,20 @@ Page({
     const stepMins = Number(e.currentTarget.dataset.m);
     if (stepMins) this.autoSlotSet({ stepMins });
   },
+  autoSlotGap(e) {
+    const gapMins = Number(e.currentTarget.dataset.g);
+    if (Number.isFinite(gapMins) && gapMins >= 0) this.autoSlotSet({ gapMins });
+  },
+  autoSlotCourtType(e) {
+    const a = this.data.autoSlot, c = e.currentTarget.dataset.c;
+    if (!a || !c) return;
+    const cur = (a.courtTypes && a.courtTypes[c]) || '';
+    const nxt = cur === '' ? 's' : cur === 's' ? 'd' : '';
+    const courtTypes = Object.assign({}, a.courtTypes || {});
+    if (nxt) courtTypes[c] = nxt; else delete courtTypes[c];
+    this.autoSlotSet({ courtTypes });
+  },
+  autoSlotNoB2B(e) { this.autoSlotSet({ strictNoBackToBack: e.currentTarget.dataset.v !== '0' }); },
   autoSlotCourt(e) {
     const a = this.data.autoSlot, c = e.currentTarget.dataset.c;
     if (!a || !c) return;
@@ -1386,12 +1490,12 @@ Page({
     if (!a || this.data.busy) return undefined;
     return this.once('slotLock', async () => {
       const res = AS.autoSchedule(this.d, this.data.matches, this.uidOf, a);
-      if (!res.count) { wx.showToast({ title: '没有需要安排的场次', icon: 'none' }); return; }
+      if (!res.count) { wx.showToast({ title: res.overflow ? '排不进去，请调整时间或场地' : '没有需要安排的场次', icon: 'none' }); return; }
       const clearCnt = Object.keys(res.clearSlots || {}).length;
       if (res.overflow > 0) {
         const go = await new Promise((done) => wx.showModal({
           title: `还有 ${res.overflow} 场未排入`,
-          content: `这 ${res.overflow} 场超出当天 23:59 未排入${clearCnt ? '，其原有安排会被清空以避免撞场' : ''}。确认先保存已排好的 ${res.count} 场吗？`,
+          content: `${this.overflowText(res)}${clearCnt ? '，其原有安排会被清空以避免撞场' : ''}。确认先保存已排好的 ${res.count} 场吗？`,
           cancelText: '返回修改',
           confirmText: '继续排场',
           success: (r) => done(!!r.confirm),
@@ -1402,15 +1506,24 @@ Page({
       const payload = Object.assign({}, res.clearSlots || {}, res.slots);
       this.setData({ busy: true });
       try {
-        const r = await db.setFixtureSlots(this.id, payload, this.d.drawVersion || 0);
+        const cfg = { stepMins: a.stepMins, gapMins: a.gapMins || 0, courtTypes: AS.normalizeCourtTypes(a.courts, a.courtTypes), strictNoBackToBack: a.strictNoBackToBack !== false };
+        const r = await db.setFixtureSlots(this.id, payload, this.d.drawVersion || 0, cfg);
         const slots = Object.assign({}, this.d.slots || {});
         const saved = r.slots || payload;
         Object.keys(saved).forEach((k) => {
           const v = saved[k];
           if (v) slots[k] = v; else delete slots[k];
         });
-        this.d = Object.assign({}, this.d, { slots });
-        this.autoLast = { ver: this.d.drawVersion || 0, when: this.whenOf(), cfg: { date: a.date, startTime: a.startTime, stepMins: a.stepMins, courts: a.courts, layout: a.layout, zoneCourts: a.zoneCourts } };
+        this.d = Object.assign({}, this.d, { slots }, r.cfg ? { slotCfg: r.cfg } : {});
+        this.autoLast = {
+          ver: this.d.drawVersion || 0,
+          when: this.whenOf(),
+          cfg: {
+            date: a.date, startTime: a.startTime, stepMins: a.stepMins, gapMins: a.gapMins || 0,
+            courts: a.courts, courtTypes: a.courtTypes || {}, strictNoBackToBack: a.strictNoBackToBack !== false,
+            layout: a.layout, zoneCourts: a.zoneCourts,
+          },
+        };
         this.setData({ autoSlot: null, courtDay: a.date || this.data.courtDay });
         this.renderSchedule();
         // 排好之后直接切到「场地」网格，方便发起人一览全场

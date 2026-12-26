@@ -1461,7 +1461,7 @@ async function generateDraw({ drawId, draw, manual }, uid) {
         d.groups.every((g, i) => (g.members || []).length === (s.groups[i].members || []).length)
       : Array.isArray(d.lines) && Array.isArray(s.lines) && d.lines.length === s.lines.length
   );
-  if (!manualDraw || d.status === 'signup' || !sameShape) data.slots = _.set({});
+  if (!manualDraw || d.status === 'signup' || !sameShape) { data.slots = _.set({}); data.slotCfg = _.remove(); } // 安排清空，排场设置一起清
   if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); } // 四人轮换：没有签位和分组
   await db.runTransaction(async (tx) => {
     const ref = tx.collection('draws').doc(drawId);
@@ -1596,7 +1596,17 @@ const cleanSlot = (slot) => {
   const c = { date: isDate(s.date) ? s.date : '', time: typeof s.time === 'string' && TIME_RE.test(s.time) ? s.time : '', court: E.courtOf(s.court) };
   return (c.date || c.time || c.court) ? c : null;
 };
-async function setFixtureSlot({ drawId, key, slot, slots, drawVersion }, uid) {
+// 一键排场的设置（draws.slotCfg）：单场时长、场次间隔、固定单打 / 双打场地、是否严格不连打（旧版小程序不带，按严格算），只用来预填面板和改单场时校验；不合法的整份不存
+const cleanSlotCfg = (cfg) => {
+  if (!plainObj(cfg)) return null;
+  const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+  if (!whole(cfg.stepMins, 10, 180) || !whole(cfg.gapMins, 0, 60)) return null;
+  const courtTypes = {};
+  Object.entries(plainObj(cfg.courtTypes) ? cfg.courtTypes : {}).forEach(([c, t]) => { if (c && E.courtOf(c) === c && (t === 's' || t === 'd')) courtTypes[c] = t; });
+  const strict = typeof cfg.strictNoBackToBack === 'boolean' ? { strictNoBackToBack: cfg.strictNoBackToBack } : {};
+  return Object.assign({ stepMins: cfg.stepMins, gapMins: cfg.gapMins, courtTypes }, strict);
+};
+async function setFixtureSlot({ drawId, key, slot, slots, cfg, drawVersion }, uid) {
   const d = await ownDraw(drawId, uid);
   if (d.status === 'signup') deny('对阵表生成后才能安排比赛');
   if (d.endedAt) deny('这个活动已提前结束，不能再安排时间场地');
@@ -1605,7 +1615,7 @@ async function setFixtureSlot({ drawId, key, slot, slots, drawVersion }, uid) {
   }
   const ms = await officialEventMatches(drawId);
   // 写之前在事务里再核对一次活动：读完之后刚重新分组 / 调整对阵、提前结束或删除的，不把旧安排写到新对阵上
-  const write = (saved) => db.runTransaction(async (tx) => {
+  const write = (saved, slotCfg) => db.runTransaction(async (tx) => {
     const ref = tx.collection('draws').doc(drawId);
     const cur = await readOptionalDoc(ref);
     if (!cur || cur.deleted) deny('活动不存在，可能已被删除');
@@ -1615,6 +1625,7 @@ async function setFixtureSlot({ drawId, key, slot, slots, drawVersion }, uid) {
     const data = {};
     if (cur.slots === undefined || plainObj(cur.slots)) Object.keys(saved).forEach((k) => { data['slots.' + k] = saved[k] ? _.set(saved[k]) : _.remove(); });
     else data.slots = _.set(Object.fromEntries(Object.entries(saved).filter(([, v]) => v)));
+    if (slotCfg) data.slotCfg = _.set(slotCfg);
     await ref.update({ data });
   });
   if (slots !== undefined) {
@@ -1628,8 +1639,9 @@ async function setFixtureSlot({ drawId, key, slot, slots, drawVersion }, uid) {
       if (!/^[\w-]{1,40}$/.test(k) || !valid.has(k)) deny('找不到这场比赛，对阵表可能已经重新生成');
       saved[k] = cleanSlot(slots[k]);
     }
-    await write(saved);
-    return { slots: saved, count: keys.length };
+    const slotCfg = cleanSlotCfg(cfg); // 旧版小程序不带，保留原来的
+    await write(saved, slotCfg);
+    return Object.assign({ slots: saved, count: keys.length }, slotCfg ? { cfg: slotCfg } : {});
   }
   if (typeof key !== 'string' || !key) deny('缺少比赛');
   if (!E.findFixture(d, ms, key)) deny('找不到这场比赛，对阵表可能已经重新生成');
@@ -2276,6 +2288,7 @@ async function entrantsOf(draw, uid) {
   const map = await drawUidMap(draw._id, {});
   return (draw.entrants || []).filter((e) => E.membersOf(draw, e).some((n) => map[n] === uid));
 }
+const wdReqId = (drawId, entrant) => 'wd_' + md5(`${drawId}#${entrant}`); // 同一位参加者同时只有一条退赛申请
 const TEAM_WD = '遭遇赛不登记整队退赛，有人来不了请发起人在那一场判弃权';
 async function requestWithdraw({ drawId, reason }, uid) {
   const draw = await loadDraw(drawId);
@@ -2288,7 +2301,7 @@ async function requestWithdraw({ drawId, reason }, uid) {
   const entrant = ents.find((e) => !wd[e]);
   if (!entrant) deny('你已经退赛了');
   const why = cleanReason(reason, true);
-  const id = 'wd_' + md5(`${drawId}#${entrant}`);
+  const id = wdReqId(drawId, entrant);
   await freeLock(id);
   try {
     await db.collection('requests').add({ data: { _id: id, type: 'withdraw', drawId, entrant, requesterId: uid, reason: why, status: 'pending', createdAt: db.serverDate() } });
@@ -2318,7 +2331,13 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
       return { status: 'rejected' };
     }
     const wd = E.withdrawalsOf(draw);
-    if (wd[entrant]) deny('已经登记过退赛');
+    if (wd[entrant]) {
+      if (!req) deny('已经登记过退赛');
+      // 退赛早就直接登记过、申请还挂着（以前留下的）：点同意只把申请结掉，不重复登记、不改处理方式（already 让页面说清楚）
+      const { stage = '', policy: done = '' } = wd[entrant];
+      await finish(requestId, { status: 'accepted', handledBy: uid, handleNote: why, stage, policy: done });
+      return { status: 'accepted', already: true, stage, policy: done, walkovers: 0, voided: [] };
+    }
     const list = await officialEventMatches(drawId);
     // 在哪个阶段退赛：还没进淘汰赛对阵 → 小组赛退赛（必须选处理方式），进了的按淘汰赛处理（对阵和已录比分不动）
     const sched = E.scheduleOf(draw, list);
@@ -2396,6 +2415,12 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
       for (const c of impConfirms) {
         const cref = tx.collection('confirms').doc(c._id);
         if (await readOptionalDoc(cref)) await cref.remove();
+      }
+      // 发起人没点申请、直接登记的：TA 之前提交的退赛申请一起结掉，不然会一直挂着「待处理」
+      if (!req) {
+        const rref = tx.collection('requests').doc(wdReqId(drawId, entrant));
+        const r = await readOptionalDoc(rref);
+        if (r && isOpenReq(r)) await rref.update({ data: { status: 'accepted', handledBy: uid, handleNote: why, handledAt: db.serverDate(), stage, policy: entry.policy, claimedBy: '', claimedMs: 0 } });
       }
       await ref.update({ data: { withdrawals: draw2.withdrawals, fixtureVersion: (current.fixtureVersion || 0) + 1 } });
       voided = vd;

@@ -505,11 +505,11 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
   const prefix = year + '-';
   const mine = (matches || []).filter((m) => String(m.date || '').indexOf(prefix) === 0 && sideOf(m, key, name));
   const normal = mine.filter((m) => isNormal(m)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || tsOf(a) - tsOf(b));
-  let win = 0, lose = 0, gamesWon = 0, gamesLost = 0, curSt = 0, bestStreak = 0;
+  let win = 0, lose = 0, gamesWon = 0, gamesLost = 0, curSt = 0, bestStreak = 0, tbTot = 0, tbWon = 0;
   const daySet = {}, monthCnt = {}, oppMap = {};
   mine.forEach((m) => {
     const d = String(m.date || '');
-    if (d) {
+    if (d && outcomeOf(m) !== 'walkover') { // 赛前弃权没上场，不算出勤（和热力图同一口径）
       daySet[d] = 1;
       const mo = Number(d.slice(5, 7));
       if (mo >= 1 && mo <= 12) monthCnt[mo] = (monthCnt[mo] || 0) + 1;
@@ -519,7 +519,11 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
     const side = sideOf(m, key, name), opp = side === 'a' ? 'b' : 'a';
     const w = m.winner === side;
     if (w) { win++; curSt++; if (curSt > bestStreak) bestStreak = curSt; } else { lose++; curSt = 0; }
-    (m.sets || []).forEach((s) => { gamesWon += Number(s[side]) || 0; gamesLost += Number(s[opp]) || 0; });
+    (m.sets || []).forEach((s) => {
+      const mg = Number(s[side]) || 0, og = Number(s[opp]) || 0;
+      gamesWon += mg; gamesLost += og;
+      if (s.tbA !== undefined && s.tbB !== undefined) { tbTot++; if (mg > og) tbWon++; }
+    });
     const oppNames = m[opp] || [];
     const oppKeys = m[opp + 'Keys'] || oppNames;
     oppNames.forEach((on, i) => {
@@ -535,8 +539,9 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
   let bestMo = 0, bestMoCnt = 0;
   Object.keys(monthCnt).forEach((m) => { if (monthCnt[m] > bestMoCnt) { bestMoCnt = monthCnt[m]; bestMo = Number(m); } });
   const mostOpp = Object.keys(oppMap).map((k) => oppMap[k]).sort((a, b) => b.count - a.count || b.win - a.win)[0] || null;
-  const bestMate = view && view.partners && view.partners.best ? view.partners.best : null;
-  const tb = view && view.clutch && view.clutch.tb && view.clutch.tb.played ? view.clutch.tb : null;
+  // 最佳拍档、抢七只算这一年的（view.partners / view.clutch 是历年全部，不能直接用）
+  const pv = partnersView(mine, key, name);
+  const bestMate = pv && pv.best ? pv.best : null;
   const rk = racketStats && racketStats.hasData ? {
     yearStrings: racketStats.yearStrings || 0,
     yearPlayHours: racketStats.yearPlayHours || '0 小时',
@@ -560,8 +565,8 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
     bestMonth: bestMo ? `${bestMo}月 · ${bestMoCnt} 场` : '',
     mostOpp: mostOpp && mostOpp.count >= 2 ? mostOpp : null,
     bestMate: bestMate ? { key: bestMate.key, name: bestMate.name, rate: bestMate.rate, played: bestMate.played } : null,
-    tbRate: tb ? tb.rate : '',
-    tbSub: tb ? `${tb.win} 胜 ${tb.lose} 负` : '',
+    tbRate: tbTot ? Math.round((tbWon / tbTot) * 100) + '%' : '',
+    tbSub: tbTot ? `${tbWon} 胜 ${tbTot - tbWon} 负` : '',
     style,
     racket: rk,
     headline: played

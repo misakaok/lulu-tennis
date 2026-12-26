@@ -1964,6 +1964,32 @@ test('提前结束和录分 / 判弃权同时发生（2026-12-04）：读完活�
   ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
   assert.ok(Object.values(env.coll('matches')).some((m) => m.drawKey === f.key && m.winner === 'a'));
 });
+test('发起人没点申请、直接登记退赛：TA 待处理的退赛申请一起结掉；以前留下的「已登记、申请还挂着」点同意就能结掉，不重复登记', async () => {
+  const env = setup();
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
+  const mk = (id) => {
+    env.put('draws', { _id: id, _openid: 'owner', title: '周末赛', status: 'drawn', type: 'single', mode: 'bracket', size: 4, entrants: ents, lines: plainCopy(D.makeBracket(ents, [], 4)), rules: { setGames: 4, noAd: true, bestOf: 1 } });
+    ents.forEach((n) => env.put('signups', { _id: id + n, _openid: n.toLowerCase(), drawId: id, name: n }));
+  };
+  mk('w1');
+  const mine = ok(await env.call('alice', 'requestWithdraw', { drawId: 'w1', reason: '受伤' })).requestId;
+  const other = ok(await env.call('bob', 'requestWithdraw', { drawId: 'w1', reason: '受伤' })).requestId;
+  ok(await env.call('owner', 'handleWithdraw', { drawId: 'w1', entrant: 'Alice', approve: true, reason: '受伤' }));
+  const req = (id) => env.coll('requests')[id];
+  assert.deepStrictEqual([req(mine).status, req(mine).handledBy, req(mine).stage], ['accepted', 'owner', 'ko']);
+  assert.strictEqual(req(other).status, 'pending', '别人的申请不动');
+  const seen = async (who) => ok(await env.call(who, 'drawRequests', { drawId: 'w1' })).list.filter((x) => x.type === 'withdraw' && x.status === 'pending').map((x) => x.entrant);
+  assert.deepStrictEqual([await seen('owner'), await seen('alice')], [['Bob'], []]);
+  no(await env.call('owner', 'handleWithdraw', { drawId: 'w1', requestId: mine, approve: true, reason: '受伤' }), /已经处理过/);
+  no(await env.call('owner', 'handleWithdraw', { drawId: 'w1', entrant: 'Alice', approve: true, reason: '受伤' }), /已经登记过退赛/);
+
+  // 修好之前留下的：退赛登记了，申请还是待处理
+  env.put('requests', Object.assign({}, req(mine), { _id: mine, status: 'pending' }));
+  const before = JSON.stringify(env.coll('draws').w1.withdrawals);
+  const closed = ok(await env.call('owner', 'handleWithdraw', { drawId: 'w1', requestId: mine, approve: true, policy: 'void', reason: '受伤' }));
+  assert.deepStrictEqual([closed.status, closed.already, closed.stage, closed.policy], ['accepted', true, 'ko', 'walkover'], '回的是原来登记的处理方式，不是这次选的');
+  assert.deepStrictEqual([req(mine).status, JSON.stringify(env.coll('draws').w1.withdrawals)], ['accepted', before]);
+});
 test('提前结束和登记退赛同时发生（2026-12-04）：登记之前被结束就不登记、不写弃权，申请和提前结束时一样作废、恢复后能再处理；登记之后才结束的照常把弃权写完，不会只写一半', async () => {
   const env = setup();
   const E = require('../utils/event');
@@ -2253,9 +2279,28 @@ test('单场安排：只有发起人能排；待定场次也能排；清空即�
   no(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', drawVersion: curVer + 99, slots: { '0-0': { time: '10:00', court: '1 号场' } } }), /刷新/);
   ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', drawVersion: curVer, slots: { '0-0': { time: '10:00', court: '1 号场' } } }));
 
-  // 重新生成签表：原来的安排作废
+  // 一键排场的设置跟活动一起存：只收合法的时长、间隔和场地类型；不带的（旧版、改单场）保留原来的，不合法的整份不存
+  const slots1 = { '0-0': { time: '10:00', court: '1 号场' } };
+  const withCfg = ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: slots1, cfg: { stepMins: 25, gapMins: 5, courtTypes: { '1 号场': 's', '2 号场': 'x', 自定义: 'd', '': 's' }, hack: 1 } }));
+  const cfg = { stepMins: 25, gapMins: 5, courtTypes: { '1 号场': 's' } };
+  assert.deepStrictEqual([withCfg.cfg, env.coll('draws').d5.slotCfg], [cfg, cfg]);
+  ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: slots1 }));
+  ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', key: '0-0', slot: { time: '10:00' } }));
+  for (const bad of ['x', [], { stepMins: 5, gapMins: 0 }, { stepMins: '25', gapMins: 0 }, { stepMins: 25, gapMins: 999 }]) {
+    assert.strictEqual(ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: slots1, cfg: bad })).cfg, undefined);
+  }
+  assert.deepStrictEqual(env.coll('draws').d5.slotCfg, cfg);
+  // 「允许紧凑」一起存，只收布尔值
+  for (const [v, want] of [[false, { strictNoBackToBack: false }], [true, { strictNoBackToBack: true }], ['0', {}]]) {
+    ok(await env.call('owner', 'setFixtureSlot', { drawId: 'd5', slots: slots1, cfg: Object.assign({ strictNoBackToBack: v }, cfg) }));
+    assert.deepStrictEqual(env.coll('draws').d5.slotCfg, Object.assign({}, cfg, want));
+  }
+  assert.deepStrictEqual(ok(await env.call('owner', 'drawDetail', { id: 'd5', drawId: 'd5' })).draw.slotCfg, cfg);
+
+  // 重新生成签表：原来的安排作废，排场设置一起清
   ok(await adminCall(env, 'owner', 'generateDraw', { drawId: 'd5', draw: { entrants: ents, seeds: [], teams: {}, lines: D.makeBracket(ents, [], 4), uidOf: {}, avatars: {} } }));
   assert.deepStrictEqual(env.coll('draws').d5.slots, {});
+  assert.strictEqual(env.coll('draws').d5.slotCfg, undefined);
 });
 
 /* ---------- 关注 ---------- */

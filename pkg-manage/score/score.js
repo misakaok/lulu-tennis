@@ -426,8 +426,13 @@ Page({
   async retireSubmit() {
     if (this.data.busy || this.leaving) return;
     const rt = this.data.retire;
-    const sets = rt.sets.filter((s) => s.a !== '' || s.b !== '').map((s) => ({ a: parseInt(s.a, 10) || 0, b: parseInt(s.b, 10) || 0 }));
-    if (!sets.length) { wx.showToast({ title: '请填写实际已打的局分', icon: 'none' }); return; }
+    const num = (v) => (/^\d{1,2}$/.test(v) ? Number(v) : NaN);
+    const filled = rt.sets.map((s, i) => ({ i, a: num(s.a), b: num(s.b), blank: s.a === '' && s.b === '' })).filter((s) => !s.blank);
+    if (!filled.length) { wx.showToast({ title: '请填写实际已打的局分', icon: 'none' }); return; }
+    // 只填了一边不能当 0 存（3:2 漏填会变成 3:0）
+    const half = filled.find((s) => Number.isNaN(s.a) || Number.isNaN(s.b));
+    if (half) { wx.showToast({ title: `第 ${half.i + 1} 盘两边都要填，没赢局就填 0`, icon: 'none' }); return; }
+    const sets = filled.map((s) => ({ a: s.a, b: s.b }));
     if (!E.reasonOf(rt.reason)) { wx.showToast({ title: '请选择退赛原因', icon: 'none' }); return; }
     this.setData({ busy: true });
     try {
