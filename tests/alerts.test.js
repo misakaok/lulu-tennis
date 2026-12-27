@@ -499,7 +499,7 @@ test('自绘标签栏浮在页面最底下（12-13 用户说「我的」页最�
   assert.ok(dx.indexOf('tb-gap') > dx.indexOf('<block wx:else>'));
   assert.ok(new RegExp(`\\.fs \\{[^}]*bottom: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/rank/rank.wxss')), '筛选弹层贴在标签栏上面');
   assert.ok(new RegExp(`\\.cr-sh \\{[^}]*bottom: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('components/player-home/player-home.wxss')), '「我的」页生涯成就弹层贴在标签栏上面');
-  assert.ok(new RegExp(`\\.ball-dock \\{[^}]*bottom: calc\\(${h + 64}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/racket/racket.wxss')), '颠球挂件在标签栏上面 64rpx');
+  assert.ok(new RegExp(`\\.ball-dock \\{[^}]*bottom: calc\\(${h + 24}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/racket/racket.wxss')), '颠球挂件在标签栏上面 24rpx（12-27 真机看贴着太低）');
 });
 
 test('P0-4 · 朋友圈单页模式（场景 1154）隐藏自绘标签栏且拦截跳转', () => {

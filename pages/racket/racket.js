@@ -95,7 +95,7 @@ function statsView(rackets, logs, t) {
 }
 
 Page({
-  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, progMode: 'hours', curProg: null, o: null, st: null, scrolling: false, paused: false },
+  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, progMode: 'hours', curProg: null, o: null, st: null, scrolling: false, atEnd: false, paused: false },
 
   onLoad() {
     wx.hideShareMenu(); // 私人数据不能分享
@@ -118,14 +118,30 @@ Page({
     if (pause && !this.data.paused) patch.paused = true;
     if (Object.keys(patch).length) this.setData(patch);
   },
-  // 上下滑动时半隐贴右边（只切一次状态，不逐帧 setData）；停滑 420ms 后滑回右下角
+  // 上下滑动时半隐贴右边（只切一次状态，不逐帧 setData）；停滑 420ms 后滑回右下角；
+  //   停在页面最底下就缩小坐在右下角（atEnd），不挡最后一张卡的数字和按钮（2026-12-27），往上滑再回来
   onPageScroll() {
     if (!this.data.scrolling) this.setData({ scrolling: true });
     clearTimeout(this.scrollTimer);
     this.scrollTimer = setTimeout(() => {
       this.scrollTimer = null;
-      if (this.data.scrolling) this.setData({ scrolling: false });
+      this.checkEnd();
     }, 420);
+  },
+  // 量页尾那块空白是不是整块露出来了；量的时候又开始滑、或已经切走，就不管这次的结果
+  checkEnd() {
+    const done = (atEnd) => {
+      if (this.scrollTimer || this.data.paused) return;
+      const patch = {};
+      if (this.data.scrolling) patch.scrolling = false;
+      if (atEnd !== this.data.atEnd) patch.atEnd = atEnd;
+      if (Object.keys(patch).length) this.setData(patch);
+    };
+    if (!this.data.st) { done(false); return; } // 还没有球拍：底下没有要让开的卡片
+    try {
+      const h = wx.getWindowInfo().windowHeight;
+      wx.createSelectorQuery().in(this).select('.tb-gap').boundingClientRect((r) => done(!!r && r.bottom <= h + 12)).exec();
+    } catch (e) { done(false); }
   },
   onPullDownRefresh() {
     require('../../utils/memo').invalidate();
@@ -139,6 +155,7 @@ Page({
       if (seq !== this.loadSeq) return;
       this.show({ rackets, logs });
       API.applyBadge(rackets, logs);
+      if (this.data.atEnd) this.checkEnd(); // 增删球拍后页面高度会变：重新看还在不在最底下
     } catch (e) {
       if (seq !== this.loadSeq) return;
       // 已经画过（本机上次的记录或之前读到的）：保留着，只轻提示；从来没画出来过才整页显示读取失败
@@ -203,6 +220,11 @@ Page({
     const id = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || (this.data.cur && this.data.cur.id);
     if (id) wx.navigateTo({ url: '/pkg-tools/racket-view/racket-view?id=' + encodeURIComponent(id) });
   },
+  // 到期提醒的标签：直接去记这支拍的这一项
+  logDue(e) {
+    const k = e.currentTarget.dataset.k, id = this.data.cur && this.data.cur.id;
+    if (id) wx.navigateTo({ url: `/pkg-tools/racket-log/racket-log?racket=${encodeURIComponent(id)}&kind=${k === 'string' ? 'string' : 'maint&item=' + k}` });
+  },
   openLab() { wx.navigateTo({ url: '/pkg-tools/racket-lab/racket-lab' }); },
-  openTune() { wx.navigateTo({ url: '/pkg-tools/racket-tune/racket-tune' }); },
+  openTune() { const c = this.data.cur; wx.navigateTo({ url: '/pkg-tools/racket-tune/racket-tune' + (c && c.id ? '?id=' + encodeURIComponent(c.id) : '') }); },
 });

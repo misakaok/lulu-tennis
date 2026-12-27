@@ -9,7 +9,7 @@
   <view class="hero">
     <view class="hero-head">
       <view class="hero-info">
-        <view class="hero-top"><text class="hero-no">{{r.title}}</text><text wx:if="{{r.status}}" class="hero-st">{{r.status}}</text></view>
+        <view wx:if="{{r.status}}" class="hero-top"><text class="hero-st">{{r.status}}</text></view>
         <view class="hero-name">{{r.name}}</view>
         <view wx:if="{{r.bought || r.tags.length}}" class="hero-sub"><text wx:if="{{r.bought}}" class="hero-date">{{r.bought}} 购入</text><text wx:for="{{r.tags}}" wx:key="*this" class="hero-tag">{{item}}</text></view>
       </view>
@@ -40,8 +40,10 @@
   </view>
 
   <!-- 使用记录（打球时长）：只存日期和整数分钟，只有本人可见；这次球线从最近一次穿线的日期算起 -->
+  <!-- 一次都没记过、也没设按时长提醒：只留标题一行（2026-12-27） -->
   <view class="card">
-    <view class="card-title pl-head">球线使用时长<view class="btn-line mini" hover-class="tap-on" bindtap="playAdd">＋ 记一次打球</view></view>
+    <view class="card-title pl-head {{p.empty ? 'solo' : ''}}">球线使用时长<view class="btn-line mini" hover-class="tap-on" bindtap="playAdd">＋ 记一次打球</view></view>
+    <block wx:if="{{!p.empty}}">
     <view class="pl-top">
       <view class="pl-n"><text class="pl-big">{{p.hours}}</text><text class="pl-u">小时</text><text wx:if="{{p.target}}" class="pl-goal">/ 目标 {{p.target}} 小时</text></view>
       <text wx:if="{{p.state}}" class="ui-tag {{p.cls}}">{{p.text}}</text>
@@ -59,6 +61,7 @@
       </block>
     </view>
     <view wx:if="{{p.rows.length > p.sessions}}" class="btn-line mini pl-more" hover-class="tap-on" bindtap="toggleOld">{{showOld ? '收起以前球线的记录' : '显示以前球线的记录（' + (p.rows.length - p.sessions) + ' 条）'}}</view>
+    </block>
   </view>
 
   <view class="card">

@@ -8,13 +8,13 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
 }
 .hero {
   border-radius: 36rpx; padding: 30rpx 26rpx 26rpx; margin-bottom: 24rpx; color: #fff;
-  background: linear-gradient(148deg, #A3A3CB 0%, #8484B6 100%);
+  background: radial-gradient(ellipse 62% 44% at 42% 38%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 100%), linear-gradient(148deg, #A3A3CB 0%, #8484B6 100%); /* 球拍背后一片淡光，和球拍页展台一样 */
   box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.4);
 }
 .hero-top { display: flex; align-items: center; justify-content: space-between; }
 .hero-k { font-size: 24rpx; font-weight: 600; opacity: 0.92; }
 .hero-tag { padding: 4rpx 16rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; background: rgba(255, 255, 255, 0.22); color: #fff; }
-.hero-grid { display: flex; margin-top: 24rpx; }
+.hero-grid { display: flex; margin-top: 20rpx; }
 .hg { flex: 1; text-align: center; }
 .hg-bl { border-left: 1rpx solid rgba(255, 255, 255, 0.2); }
 .hg-n { font-size: 46rpx; font-weight: 800; line-height: 1.08; }
@@ -25,30 +25,19 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) n
   border-top: 1rpx solid rgba(255, 255, 255, 0.24); /* 紫色头卡里不套半透明框，用细分隔线分段 */
 }
 
-/* 横放的球拍示意图：外形取自 utils/racket-svg.js，圆点位置按 utils/racket.js 的 TUNE_POS（离拍底的毫米数）换算 */
-.diag-card { padding: 28rpx 24rpx; }
-.diag-wrap { position: relative; width: 646rpx; height: 324rpx; margin: 0 auto; }
-.diag-rk {
-  position: absolute; left: 136rpx; top: 51rpx; width: 462rpx; height: 222rpx;
-  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgNDgiPjxnIHRyYW5zZm9ybT0ibWF0cml4KDAgLTEgMSAwIDAgNzQpIj48Y2xpcFBhdGggaWQ9ImMiPjxwYXRoIGQ9Ik01MCA2LjRDNjIuOTkgNi40IDY5LjYgMTUuNjEgNjkuNiAyN0M2OS42IDQwLjQgNjAuMzEgNTEuNyA1MCA1MS43QzM5LjY5IDUxLjcgMzAuNCA0MC40IDMwLjQgMjdDMzAuNCAxNS42MSAzNy4wMSA2LjQgNTAgNi40WiIvPjwvY2xpcFBhdGg+PHBhdGggZD0iTTUwIDYuNEM2Mi45OSA2LjQgNjkuNiAxNS42MSA2OS42IDI3QzY5LjYgNDAuNCA2MC4zMSA1MS43IDUwIDUxLjdDMzkuNjkgNTEuNyAzMC40IDQwLjQgMzAuNCAyN0MzMC40IDE1LjYxIDM3LjAxIDYuNCA1MCA2LjRaIiBmaWxsPSIjRjZGNkZCIi8+PHBhdGggZD0iTTMyLjM4IDYuNFY1MS43TTM0LjczIDYuNFY1MS43TTM3LjA4IDYuNFY1MS43TTM5LjQyIDYuNFY1MS43TTQxLjc3IDYuNFY1MS43TTQ0LjEyIDYuNFY1MS43TTQ2LjQ4IDYuNFY1MS43TTQ4LjgzIDYuNFY1MS43TTUxLjE3IDYuNFY1MS43TTUzLjUyIDYuNFY1MS43TTU1Ljg4IDYuNFY1MS43TTU4LjIzIDYuNFY1MS43TTYwLjU4IDYuNFY1MS43TTYyLjkyIDYuNFY1MS43TTY1LjI4IDYuNFY1MS43TTY3LjYyIDYuNFY1MS43TTMwLjQgOC4wMEg2OS42TTMwLjQgMTAuNjBINjkuNk0zMC40IDEzLjIwSDY5LjZNMzAuNCAxNS44MEg2OS42TTMwLjQgMTguNDBINjkuNk0zMC40IDIxLjAwSDY5LjZNMzAuNCAyMy42MEg2OS42TTMwLjQgMjYuMjBINjkuNk0zMC40IDI4LjgwSDY5LjZNMzAuNCAzMS40MEg2OS42TTMwLjQgMzQuMDBINjkuNk0zMC40IDM2LjYwSDY5LjZNMzAuNCAzOS4yMEg2OS42TTMwLjQgNDEuODBINjkuNk0zMC40IDQ0LjQwSDY5LjZNMzAuNCA0Ny4wMEg2OS42TTMwLjQgNDkuNjBINjkuNiIgY2xpcC1wYXRoPSJ1cmwoI2MpIiBzdHJva2U9IiNEQ0RDRUEiIHN0cm9rZS13aWR0aD0iLjM1IiBmaWxsPSJub25lIi8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNDYuMyA2OS41QzQ0LjQgNjAgMjggNTEgMjcuMiAzM0MyNiAxNyAzNiAzIDUwIDNDNjQgMyA3NCAxNyA3Mi44IDMzQzcyIDUxIDU1LjYgNjAgNTMuNyA2OS41Wk01MCA2LjRDNjIuOTkgNi40IDY5LjYgMTUuNjEgNjkuNiAyN0M2OS42IDQwLjQgNjAuMzEgNTEuNyA1MCA1MS43QzM5LjY5IDUxLjcgMzAuNCA0MC40IDMwLjQgMjdDMzAuNCAxNS42MSAzNy4wMSA2LjQgNTAgNi40Wk0zNS41IDUwLjVRNTAgNjEgNjQuNSA1MC41UTU1IDU4IDUxIDY0LjhMNDkgNjQuOFE0NSA1OCAzNS41IDUwLjVaIiBmaWxsPSIjQTNBM0NCIi8+PHBhdGggZD0iTTQ2LjMgNjlMNTMuNyA2OUw1NC4zIDk4LjRMNDUuNyA5OC40WiIgZmlsbD0iIzg0ODRCNiIvPjxwYXRoIGQ9Ik00NiA3Mi40TDU0IDcyLjRMNTQuMyA5OC40TDQ1LjcgOTguNFoiIGZpbGw9IiM0RjRGN0QiLz48cGF0aCBkPSJNNDYuMSA3OEw1My45IDc1TTQ2IDgzTDU0IDgwTTQ2IDg4TDU0IDg1TTQ2IDkzTDU0IDkwTTQ2IDk3LjZMNTQgOTUiIHN0cm9rZT0iIzZFNkVBMyIgc3Ryb2tlLXdpZHRoPSIuNSIvPjwvZz48L3N2Zz4=") no-repeat center / 100% 100%;
-}
-.dot { position: absolute; width: 20rpx; height: 20rpx; margin: -10rpx 0 0 -10rpx; border-radius: 50%; box-sizing: border-box; background: #fff; border: 5rpx solid #8484B6; }
+/* 要写两层类名：组件 rk-art 自带底色和 position，只写一层会被它盖住（真机上露出一大块灰底）。
+   横放的球拍：竖着画好的整支拍转 90 度，拍头朝左；圆点位置在 racket-tune.js 的 posOf 里按这支拍的拍面大小算 */
+.dg { position: relative; width: 642rpx; height: 338rpx; margin: 14rpx 0 6rpx; }
+.dg .dg-rk { position: absolute; left: 130rpx; top: -91rpx; width: 520rpx; height: 520rpx; transform: rotate(-90deg); background: transparent; pointer-events: none; }
+.dot { position: absolute; width: 22rpx; height: 22rpx; margin: -11rpx 0 0 -11rpx; border-radius: 50%; box-sizing: border-box; background: #fff; border: 5rpx solid #6E6EA3; }
 .dot.on { background: #C9E33A; border-color: #587400; }
-.d-top { left: 158rpx; top: 162rpx; }
-.d-9 { left: 262rpx; top: 64rpx; }
-.d-3 { left: 262rpx; top: 260rpx; }
-.d-throat { left: 372rpx; top: 162rpx; }
-.d-handle { left: 551rpx; top: 162rpx; }
-.spot {
-  position: absolute; height: 38rpx; line-height: 38rpx; padding: 0 14rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 600;
-  color: #5C5C76; background: #EFEFF6; white-space: nowrap;
-}
+.spot { position: absolute; height: 38rpx; line-height: 38rpx; padding: 0 14rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 600; color: #fff; white-space: nowrap; }
 .spot.on { background: #C9E33A; color: #2E3600; }
-.s-top { right: 506rpx; top: 143rpx; }
-.s-9 { left: 262rpx; top: 0; transform: translateX(-50%); }
-.s-3 { left: 262rpx; bottom: 0; transform: translateX(-50%); }
-.s-throat { left: 404rpx; top: 0; transform: translateX(-50%); }
-.s-handle { left: 551rpx; top: 84rpx; transform: translateX(-50%); }
+.s-top { right: 506rpx; top: 150rpx; }
+.s-9 { left: 271rpx; top: 0; transform: translateX(-50%); }
+.s-3 { left: 271rpx; bottom: 0; transform: translateX(-50%); }
+.s-throat { left: 440rpx; top: 226rpx; }
+.s-handle { left: 578rpx; top: 92rpx; transform: translateX(-50%); }
 
 .row { display: flex; align-items: center; justify-content: space-between; }
 .ps-row { display: flex; margin: 0 -5rpx 18rpx; }

@@ -372,6 +372,9 @@ test('页面：记录穿线 / 维护可以选颜色（固定选项，再点一�
   assert.ok(/color: d\.scolor \|\| null, crossColor: d\.hybrid \? d\.ccolor \|\| null : null/.test(js), '新版总是带上颜色字段（没选是 null）');
   assert.ok(/scolor: K\.STRING_COLORS\[prev\.color\]/.test(js) && /patch\.gcolor = prev && K\.GRIP_COLORS\[prev\.color\]/.test(js));
   assert.ok(!/<input\b(?![^>]*type="digit")/.test(xml), '颜色不加文字输入');
+  // 颜色只画圆点，选中的名字写在旁边；先选项目，日期和费用在后面；横线不同用开关（2026-12-27）
+  assert.ok(/\{\{scolor \? sNames\[scolor\] : '选填'\}\}/.test(xml) && /\{\{gcolor \? gNames\[gcolor\] : '选填'\}\}/.test(xml));
+  assert.ok(xml.indexOf('维护项目</view>') < xml.indexOf('>日期<') && /<switch [^>]*checked="\{\{hybrid\}\}"[^>]*bindchange="toggleHybrid"/.test(xml));
   // 页面上跑一遍：选、取消、带上上一次的颜色
   const pg = {};
   global.Page = (o) => Object.assign(pg, o);
@@ -384,6 +387,10 @@ test('页面：记录穿线 / 维护可以选颜色（固定选项，再点一�
     pg.data = JSON.parse(JSON.stringify(pg.data));
     pg.setData = function (o) { Object.keys(o).forEach((k) => { this.data[k] = o[k]; }); };
     Object.assign(pg.data, { kind: 'string', racketId: 'r1', id: '', today: '2026-12-05', date: '2026-12-05', main: { bi: 0, models: ['ALU Power'], mi: 0 } });
+    pg.toggleHybrid({ detail: { value: true } });
+    assert.strictEqual(pg.data.hybrid, true);
+    pg.toggleHybrid({ detail: { value: false } });
+    assert.strictEqual(pg.data.hybrid, false);
     pg.setColor(sw('yellow'));
     assert.strictEqual(pg.data.scolor, 'yellow');
     pg.setColor(sw('yellow'));
@@ -798,6 +805,27 @@ test('球拍详情：本机记着的球拍列表里有这支拍就直接画出�
   assert.deepStrictEqual([r.data.loading, r.data.error], [false, '网络异常']);
 });
 
+test('球拍示意图去底色要写两层类名（.a .b）：组件 rk-art 自带底色，只写一层会被它盖住，露出一块灰底', () => {
+  const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
+  const bad = [];
+  let seen = 0;
+  const walk = (d) => fs.readdirSync(path.join(root, d), { withFileTypes: true }).forEach((e) => {
+    const f = d + '/' + e.name;
+    if (e.isDirectory()) { walk(f); return; }
+    if (!f.endsWith('.wxml')) return;
+    const css = f.replace(/wxml$/, 'wxss');
+    if (!fs.existsSync(path.join(root, css))) return;
+    const text = fs.readFileSync(path.join(root, css), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    (fs.readFileSync(path.join(root, f), 'utf8').match(/<rk-art [^>]*class="([\w-]+)/g) || []).map((t) => /class="([\w-]+)/.exec(t)[1]).forEach((c) => {
+      const rules = (text.match(/[^{}]+\{[^}]*\}/g) || []).filter((x) => new RegExp('\\.' + c + '\\s*\\{').test(x) && /background: transparent/.test(x));
+      rules.forEach((x) => { seen++; if (!/\.[\w-]+\s+\.[\w-]+\s*\{/.test(x)) bad.push(css + ' .' + c); });
+    });
+  });
+  ['pages', 'components', 'pkg-tools', 'pkg-manage'].forEach(walk);
+  assert.ok(seen >= 3, '至少查到球拍页、详情、配重三处');
+  assert.deepStrictEqual(bad, []);
+});
+
 test('球拍详情头卡（2026-12-08）：「上次穿线」数字和「天前 / 个月前」分开画，今天 / 昨天整词，没穿过写「—」；「在用」不标，备用照标', async () => {
   const ymd = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const str = (n) => ({ id: 's' + n, racketId: 'r1', kind: 'string', date: ymd(n), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 });
@@ -819,7 +847,13 @@ test('球拍详情头卡（2026-12-08）：「上次穿线」数字和「天前 
   assert.strictEqual((await view([], Object.assign({}, R1, { status: 'spare' }))).r.status, '备用');
   const fs = require('fs'), path = require('path');
   const css = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.wxss'), 'utf8');
-  assert.ok(/\.hero-no, \.hero-st \{/.test(css), '「N 号拍」和「备用」同一种胶囊');
+  const xml = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.wxml'), 'utf8');
+  // 几号拍只写在导航栏；球拍直接放在淡紫底上（2026-12-27）
+  assert.ok(!/hero-no/.test(css + xml) && /\.hero-head \.hero-ph \{[^}]*background: transparent/.test(css), '头卡不重复写「N 号拍」，球拍不加底框');
+  // 球线使用时长：一次都没记过只留标题一行；记过，或设了按时长提醒，才展开（2026-12-27）
+  const play = { id: 'p1', racketId: 'r1', kind: 'play', date: ymd(1), minutes: 90 };
+  assert.deepStrictEqual([none.p.empty, (await view([str(3), play])).p.empty, (await view([], Object.assign({}, R1, { hours: K.REMIND_HOURS[1] }))).p.empty], [true, false, false]);
+  assert.ok(/<block wx:if="\{\{!p\.empty\}\}">\s*<view class="pl-top">/.test(xml));
 });
 
 test('球拍详情：时间线和球拍信息同一次画出来，有记录的球拍不会先闪一下「还没有穿线和维护记录」；切换筛选同一次更新', async () => {
@@ -865,7 +899,7 @@ test('球拍页方案 B（2026-12-14）：顶部快切胶囊 + 淡紫竖立球�
   assert.ok(/<text wx:if="\{\{cur\.status\}\}" class="ui-tag">/.test(xml) && !/'solid'/.test(xml), '「在用」不标，备用 / 已退役用普通小标签');
   const vxml = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.wxml'), 'utf8');
   const vjs = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.js'), 'utf8');
-  assert.ok(/<text wx:if="\{\{r\.status\}\}" class="hero-st">/.test(vxml) && /status: r\.status === 'active' \? ''/.test(vjs), '详情页头卡也不标「在用」（2026-12-08）');
+  assert.ok(/<view wx:if="\{\{r\.status\}\}" class="hero-top"><text class="hero-st">/.test(vxml) && /status: r\.status === 'active' \? ''/.test(vjs), '详情页头卡也不标「在用」（2026-12-08）');
   assert.ok(/\.ball-add \.ball-btn \{[^}]*rk-idle-ball/.test(css) && /\.ball-add \.ball-sh \{[^}]*rk-idle-sh/.test(css) && /\.ball-add \.ball-rk \{[^}]*rk-idle-rk/.test(css), '右下角 LULU 挂件持续颠球且球影、LULU 同步微动');
   assert.ok(/class="card eq-card"/.test(xml) && /装备统计/.test(xml), '球拍页展示装备年度花费与换线统计卡');
 });
@@ -929,6 +963,17 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
     assert.deepStrictEqual([p.data.scrolling, scrollSets], [true, 1], '连续滑动只切一次 scrolling');
     await clock.wait(450);
     assert.deepStrictEqual([p.data.scrolling, scrollSets], [false, 2], '停滑后平滑滑回');
+    // 停在页面最底下：缩小坐在右下角，不挡「铅片配重」，往上滑再回来；没有球拍时不缩（2026-12-27）
+    let bottom = 800;
+    pageWx.getWindowInfo = () => ({ windowHeight: 800 });
+    pageWx.createSelectorQuery = () => ({ in() { return this; }, select() { return this; }, boundingClientRect(cb) { this.cb = cb; return this; }, exec() { this.cb({ bottom }); } });
+    const stop = async () => { p.onPageScroll(); await clock.wait(450); return [p.data.scrolling, p.data.atEnd]; };
+    assert.deepStrictEqual(await stop(), [false, false], '没有球拍：不缩');
+    p.data.st = { chips: [] };
+    assert.deepStrictEqual(await stop(), [false, true]);
+    bottom = 900;
+    assert.deepStrictEqual(await stop(), [false, false]);
+    p.data.st = null;
     // 点击直接进添加球拍页，且如果贴边会立刻复位
     p.onPageScroll();
     p.add();
@@ -944,6 +989,12 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
     assert.ok(!p.data.st.chips.some((c) => c.indexOf('常用') >= 0), '只穿过 1 次不算常用');
     p.show({ rackets: [rk], logs: [{ id: 'l3', racketId: 'r1', kind: 'string', date: ymd(1), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }, { id: 'l4', racketId: 'r1', kind: 'string', date: ymd(20), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }] });
     assert.ok(p.data.st.chips.indexOf('常用球线 NXT · 2 次') >= 0, '至少 2 次才显示，只写型号');
+    // 到期提醒是小标签，点了直接去记那一项（2026-12-28）
+    p.show({ rackets: [Object.assign({}, rk, { remind: { overgrip: 21, string: 30 } })], logs: [{ id: 'm1', racketId: 'r1', kind: 'maint', item: 'overgrip', date: ymd(22) }, { id: 'l5', racketId: 'r1', kind: 'string', date: ymd(28), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }] });
+    assert.deepStrictEqual(p.data.cur.alerts.map((a) => [a.k, a.t, a.cls]), [['overgrip', '手胶 · 已到期', 'bad'], ['string', '穿线 · 快到了', 'warn']]);
+    nav.length = 0;
+    ['overgrip', 'string'].forEach((k) => p.logDue({ currentTarget: { dataset: { k } } }));
+    assert.deepStrictEqual(nav, ['/pkg-tools/racket-log/racket-log?racket=r1&kind=maint&item=overgrip', '/pkg-tools/racket-log/racket-log?racket=r1&kind=string']);
     // 切走 Tab 暂停循环动画，切回恢复
     p.onHide();
     assert.strictEqual(p.data.paused, true, 'onHide 暂停后台无限循环动画');

@@ -30,8 +30,8 @@ Page({
     date: '', sbNames: SB_NAMES, tNames: T_NAMES, main: pickView(null), hybrid: false, cross: pickView(null),
     ti: TENSIONS.indexOf(DEFAULT_T), ci: TENSIONS.indexOf(DEFAULT_T), cost: '', feel: 0, stars: [1, 2, 3, 4, 5],
     items: Object.keys(K.MAINT_ITEMS).map((k) => ({ k, n: K.MAINT_ITEMS[k] })), mitem: '',
-    tagOpts: [], tags: [], maxTags: K.MAX_TAGS, saving: false, removing: false,
-    sColors: S_COLORS, gColors: G_COLORS, scolor: '', ccolor: '', gcolor: '', colorItems: K.COLOR_ITEMS,
+    tagOpts: [], tags: [], saving: false, removing: false,
+    sColors: S_COLORS, gColors: G_COLORS, sNames: K.STRING_COLORS, gNames: K.GRIP_COLORS, scolor: '', ccolor: '', gcolor: '', colorItems: K.COLOR_ITEMS,
   },
 
   onLoad(o) {
@@ -62,6 +62,8 @@ Page({
           scolor: K.STRING_COLORS[prev.color] ? prev.color : '', ccolor: hybrid && K.STRING_COLORS[prev.crossColor] ? prev.crossColor : '',
         });
       }
+      // 从球拍页的到期提醒点进来：先选好那一项（手胶、底胶连上次的颜色一起带上）
+      if (!log && kind === 'maint' && K.MAINT_ITEMS[q.item]) this.setItem({ currentTarget: { dataset: { k: q.item } } });
       if (log) {
         this.setData({ date: log.date, cost: typeof log.cost === 'number' ? String(log.cost) : '', feel: log.feel || 0, tags: log.tags || [], mitem: log.item || '' });
         if (log.kind === 'maint') this.setData({ gcolor: K.GRIP_COLORS[log.color] ? log.color : '' });
@@ -86,7 +88,7 @@ Page({
     this.setData({ [which]: { bi: Number(e.detail.value), models, mi: models.length === 1 ? 0 : -1 } });
   },
   onModel(e) { this.setData({ [e.currentTarget.dataset.w + '.mi']: Number(e.detail.value) }); },
-  toggleHybrid() { this.setData({ hybrid: !this.data.hybrid }); },
+  toggleHybrid(e) { this.setData({ hybrid: !!e.detail.value }); },
   onMains(e) {
     const ti = Number(e.detail.value);
     // 横线磅数原来和竖线一样时跟着变

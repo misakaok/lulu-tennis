@@ -128,6 +128,31 @@ test('球拍贴铅片配重计算（K.tuneRacket）：按标准 27 英寸力学�
   assert.ok(tail.swDelta < 0.3);
   // 入口与合规：球拍页有配重计算入口；活动详情没有「场边工具」和双打排班（12-27 删除，没人用）
   assert.ok(/bindtap="openTune"/.test(read('pages/racket/racket.wxml')));
+  // 示意图画本人的球拍（球拍页同一套画法），圆点按这支拍的拍面大小算；没有球拍画通用的（2026-12-28）
+  const txml = read('pkg-tools/racket-tune/racket-tune.wxml');
+  assert.ok(/<rk-art class="dg-rk"[^>]*look="\{\{rk\.look\}\}" upright \/>/.test(txml) && /'\?id=' \+ encodeURIComponent\(c\.id\)/.test(read('pages/racket/racket.js')));
+  {
+    const file = require.resolve('../pkg-tools/racket-tune/racket-tune.js'), saved = global.wx, savedPage = global.Page, RK = require('../utils/rackets'), list = RK.cachedList;
+    const open = (rackets, q) => {
+      let g;
+      global.Page = (d) => { g = d; };
+      global.wx = { hideShareMenu() {} };
+      RK.cachedList = () => (rackets ? { rackets, logs: [] } : null);
+      delete require.cache[file];
+      require(file);
+      g.setData = function (o) { Object.assign(this.data, o); };
+      g.onLoad(q);
+      return g.data;
+    };
+    try {
+      const rs = [{ id: 'r0', brand: 'head', model: 'Speed', status: 'retired' }, { id: 'r1', brand: 'wilson', model: 'Clash', status: 'active' }, { id: 'r2', brand: 'tecnifibre', model: 'TF40', status: 'spare' }];
+      assert.strictEqual(open(rs, { id: 'r2' }).rk.brand, 'tecnifibre', '画点进来的那支');
+      assert.strictEqual(open(rs, undefined).rk.brand, 'wilson', '没带就画第一支没退役的');
+      const none = open(null, undefined);
+      assert.deepStrictEqual([none.rk.name, none.rk.brand, none.r.newWeight], ['', 'other', 300]);
+      Object.keys(none.pos).forEach((k) => assert.ok(/^left:\d+rpx;top:\d+rpx$/.test(none.pos[k]), k));
+    } finally { global.wx = saved; global.Page = savedPage; RK.cachedList = list; delete require.cache[file]; }
+  }
   assert.ok(!/openTools|场边工具/.test(read('pages/draw-view/draw-view.wxml') + read('pages/draw-view/draw-view.js')));
   assert.ok(!fs.existsSync(path.join(root, 'pkg-tools/mixer')) && !/mixer/.test(read('app.json')));
   const noComments = (t) => t.replace(/<!--[\s\S]*?-->|\/\/.*$/gm, '');

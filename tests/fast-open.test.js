@@ -892,6 +892,9 @@ test('编辑球拍 / 记穿线维护：只用 60 秒内存里刚读过的列表�
   const n = load('pkg-tools/racket-log/racket-log.js', wx, { '../../utils/rackets': api(peekOnly) });
   n.onLoad({ racket: 'r1', kind: 'string' });
   assert.deepStrictEqual([n.data.ready, loads], [true, 0], '新记穿线：直接填好');
+  const o = load('pkg-tools/racket-log/racket-log.js', wx, { '../../utils/rackets': api(peekOnly) });
+  o.onLoad({ racket: 'r1', kind: 'maint', item: 'overgrip' });
+  assert.deepStrictEqual([o.data.ready, o.data.kind, o.data.mitem], [true, 'maint', 'overgrip'], '从到期提醒点进来：先选好那一项');
   const m = load('pkg-tools/racket-edit/racket-edit.js', wx, { '../../utils/rackets': api(null) });
   m.onLoad({ id: 'r1' });
   assert.deepStrictEqual([m.data.ready, loads], [false, 1], '内存里没有：照旧读云端');

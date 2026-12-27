@@ -1,6 +1,17 @@
 // 球拍贴铅片配重计算器（纯前端物理公式：平衡点按重量加权平均，挥重增量 = 克数/1000 ×（离拍底 cm − 10）²，
 //   和 Tennis Warehouse 等网站的配重计算器同一套行业通用公式；无文字输入、无图片、不读写数据库）
 const K = require('../../utils/racket');
+const A = require('../../utils/racket-art');
+const S = require('../../utils/racket-svg');
+const API = require('../../utils/rackets');
+
+// 圆点画在哪（rpx）：竖拍画布 100×100 转成横放（拍头朝左），拍面大小、拍框粗细不同的球拍各自对准自己的拍框
+function posOf(brand, model) {
+  const c = A.artOf(brand, model), b = S.geom(c.z, c.w).bed;
+  const at = (y, dx) => `left:${Math.round(130 + ((y - 52) * 0.98 + 50) * 5.2)}rpx;top:${Math.round(169 - dx * 0.98 * 5.2)}rpx`;
+  const mid = b.yT + (b.yB - b.yT) * 0.455, out = b.hw + 1.6;
+  return { top: at((3 + b.yT) / 2, 0), nine: at(mid, out), three: at(mid, -out), throat: at(b.yB + 1.3, 0), handle: at(88, 0) };
+}
 
 const PRESETS = [
   { id: '285', label: '轻拍 285g', weight: 285, balance: 330 },
@@ -21,10 +32,15 @@ Page({
     weight: '300', balance: '320',
     top: 0, side: 0, throat: 0, handle: 0,
     spots: SPOTS, r: null,
+    rk: { name: '', brand: 'other', model: '', look: null }, pos: posOf('other', ''),
   },
 
-  onLoad() {
+  onLoad(o) {
     wx.hideShareMenu({ fail() {} });
+    // 画本人的球拍：从球拍页带着当前这支进来，没带就用第一支没退役的；只用本机已有的数据，不另外读云端
+    const c = API.cachedList(), id = decodeURIComponent((o && o.id) || '');
+    const r = c && (c.rackets.find((x) => x.id === id) || c.rackets.find((x) => x.status !== 'retired'));
+    if (r) this.setData({ rk: { name: K.racketName(r), brand: r.brand, model: r.model, look: K.lookOf(r, c.logs) }, pos: posOf(r.brand, r.model) });
     this.recalc();
   },
 

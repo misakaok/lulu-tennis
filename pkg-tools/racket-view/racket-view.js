@@ -32,6 +32,7 @@ const tagCls = (st) => (st === 'over' ? 'bad' : st === 'soon' ? 'warn' : st === 
 function playView(r, s, curBattle) {
   const p = s.play;
   return {
+    empty: !s.plays.length && !p.target && !curBattle,
     hours: p.hours, target: p.target, pct: p.pct, state: p.state, text: p.text, cls: tagCls(p.state), sessions: p.sessions,
     since: p.since ? `${p.since} 穿线以后` : '还没有穿线记录，算全部使用记录',
     battle: curBattle ? { text: `本盘线${curBattle.text}`, good: curBattle.good } : null,

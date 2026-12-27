@@ -2,8 +2,22 @@
   <!-- 顶部实时物理结果卡 -->
   <view class="hero">
     <view class="hero-top">
-      <text class="hero-k">贴铅片后</text>
+      <text class="hero-k">{{rk.name || '贴铅片后'}}</text>
       <text class="hero-tag">{{r.balTag}}</text>
+    </view>
+    <!-- 横放的球拍：画本人这支（没有球拍画通用的），圆点标铅片贴在哪，贴了的变黄绿 -->
+    <view class="dg">
+      <rk-art class="dg-rk" brand="{{rk.brand}}" model="{{rk.model}}" look="{{rk.look}}" upright />
+      <view class="dot {{top > 0 ? 'on' : ''}}" style="{{pos.top}}"></view>
+      <view class="dot {{side > 0 ? 'on' : ''}}" style="{{pos.nine}}"></view>
+      <view class="dot {{side > 0 ? 'on' : ''}}" style="{{pos.three}}"></view>
+      <view class="dot {{throat > 0 ? 'on' : ''}}" style="{{pos.throat}}"></view>
+      <view class="dot {{handle > 0 ? 'on' : ''}}" style="{{pos.handle}}"></view>
+      <view class="spot s-top {{top > 0 ? 'on' : ''}}">12 点{{top > 0 ? ' +' + top + 'g' : ''}}</view>
+      <view class="spot s-9 {{side > 0 ? 'on' : ''}}">9 点</view>
+      <view class="spot s-3 {{side > 0 ? 'on' : ''}}">3 点{{side > 0 ? ' 两侧共 +' + side + 'g' : ''}}</view>
+      <view class="spot s-throat {{throat > 0 ? 'on' : ''}}">拍喉{{throat > 0 ? ' +' + throat + 'g' : ''}}</view>
+      <view class="spot s-handle {{handle > 0 ? 'on' : ''}}">手柄{{handle > 0 ? ' +' + handle + 'g' : ''}}</view>
     </view>
     <view class="hero-grid">
       <view class="hg">
@@ -20,23 +34,6 @@
       </view>
     </view>
     <view wx:if="{{r.feel}}" class="hero-feel">{{r.feel}}</view>
-  </view>
-
-  <!-- 球拍配重位置示意图（圆点按计算用的位置标，加了铅片的变黄绿） -->
-  <view class="card diag-card">
-    <view class="diag-wrap">
-      <view class="diag-rk"></view>
-      <view class="dot d-top {{top > 0 ? 'on' : ''}}"></view>
-      <view class="dot d-9 {{side > 0 ? 'on' : ''}}"></view>
-      <view class="dot d-3 {{side > 0 ? 'on' : ''}}"></view>
-      <view class="dot d-throat {{throat > 0 ? 'on' : ''}}"></view>
-      <view class="dot d-handle {{handle > 0 ? 'on' : ''}}"></view>
-      <view class="spot s-top {{top > 0 ? 'on' : ''}}">12 点{{top > 0 ? ' +' + top + 'g' : ''}}</view>
-      <view class="spot s-9 {{side > 0 ? 'on' : ''}}">9 点</view>
-      <view class="spot s-3 {{side > 0 ? 'on' : ''}}">3 点{{side > 0 ? ' 两侧共 +' + side + 'g' : ''}}</view>
-      <view class="spot s-throat {{throat > 0 ? 'on' : ''}}">拍喉{{throat > 0 ? ' +' + throat + 'g' : ''}}</view>
-      <view class="spot s-handle {{handle > 0 ? 'on' : ''}}">手柄{{handle > 0 ? ' +' + handle + 'g' : ''}}</view>
-    </view>
   </view>
 
   <!-- 基础空拍参数 -->
