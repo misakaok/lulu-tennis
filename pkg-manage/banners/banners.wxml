@@ -1,8 +1,4 @@
 <view class="page">
-  <view class="btn-primary {{busy || !ready || full ? 'disabled' : ''}}" hover-class="tap-on" bindtap="add">{{full ? '最多放 ' + max + ' 张' : '上传照片'}}</view>
-
-  <view wx:if="{{ready && !list.length}}" class="empty"><image class="empty-art" src="/images/art-ball.png" mode="aspectFit" /><view>还没有照片</view></view>
-
   <!-- 每张照片按首页的样子预览：底部淡紫晕染 + 冠军 -->
   <view wx:for="{{list}}" wx:key="id" class="card bn">
     <view class="bn-pic {{item.src ? '' : 'none'}}">
@@ -17,6 +13,22 @@
       <view class="btn-danger mini bn-del" hover-class="tap-on" data-id="{{item.id}}" bindtap="remove">删除</view>
     </view>
   </view>
+
+  <!-- 上传框：没有照片时和首页照片差不多大，有照片后变成一条跟在最后，放满就不显示 -->
+  <view wx:if="{{ready && !full}}" class="bn-up-box {{list.length ? 'sm' : ''}}" hover-class="tap-on" bindtap="add">
+    <view class="bn-plus"></view>
+    <view class="bn-up-t">上传照片</view>
+    <text class="bn-up-n num">{{live}} / {{max}}</text>
+  </view>
+  <!-- 没传照片：首页用的是自带的 3 张 -->
+  <block wx:if="{{ready && !list.length}}">
+    <view class="bn-df-t">首页现在用的 3 张</view>
+    <view class="bn-df">
+      <image class="bn-df-i" src="/images/hero-court.jpg" mode="aspectFill" />
+      <image class="bn-df-i" src="/images/hero-2.jpg" mode="aspectFill" />
+      <image class="bn-df-i" src="/images/hero-3.jpg" mode="aspectFill" />
+    </view>
+  </block>
 </view>
 <canvas type="2d" id="bn-cv" class="bn-cv"></canvas>
 <!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->

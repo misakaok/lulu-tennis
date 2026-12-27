@@ -11,7 +11,7 @@ const STATE = { checking: ['检测中', 'warn'], reject: ['没通过检测', 'ba
 const POLL_MS = [4000, 12000, 30000]; // 上传后过一会儿看检测结果
 
 Page({
-  data: { ready: false, busy: false, full: false, max: 6, list: [], opts: [] },
+  data: { ready: false, busy: false, full: false, live: 0, max: 6, list: [], opts: [] },
   onLoad() {
     wx.hideShareMenu({ fail() {} });
     this.temp = {}; // 刚传的先用本机那份显示
@@ -35,7 +35,7 @@ Page({
         return { id: b.id, src, state: st[0], cls: st[1], champ: w.champ || '', title: w.champ ? w.title : '', opt: Math.max(0, opts.findIndex((o) => o.id === b.drawId)) };
       });
       const live = r.list.filter((b) => b.status === 'pass' || b.status === 'checking').length;
-      setChanged(this, { ready: true, list, opts, max: r.max, full: live >= r.max });
+      setChanged(this, { ready: true, list, opts, max: r.max, live, full: live >= r.max });
       this.checking = r.list.some((b) => b.status === 'checking');
     } catch (e) {
       if (seq !== this.loadSeq || this.gone) return;
@@ -76,10 +76,13 @@ Page({
       return;
     }
     if (!path) return;
+    let done = false;
     await this.run('上传照片', async () => {
       const file = await P.toSize(await this.canvas(), path, W, H);
       this.temp[await BN.upload(file, await db.myOpenid())] = file;
+      done = true;
     });
+    if (done) wx.pageScrollTo({ scrollTop: 0, duration: 0 }); // 新照片排在最前面，上传框在最下面
     if (this.checking) this.poll(0);
   },
   setChamp(e) {

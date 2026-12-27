@@ -132,4 +132,12 @@ test('轮播照片：首页有照片就换掉内置图，切换记住上一张�
   assert.ok(!pg.heroTimer, '只有一张不转');
 });
 
+test('首页轮播管理页（2026-12-28 改版）：没有照片时大上传框 + 自带 3 张小图；有照片后上传框变一条跟在最后，放满不显示', () => {
+  const read = (f) => require('fs').readFileSync(path.join(__dirname, '../pkg-manage/banners/banners.' + f), 'utf8');
+  const xml = read('wxml');
+  assert.ok(/wx:if="\{\{ready && !full\}\}" class="bn-up-box \{\{list\.length \? 'sm' : ''\}\}"[^>]*bindtap="add"/.test(xml) && xml.indexOf('bn-up-box') > xml.indexOf('wx:for="{{list}}"'));
+  assert.ok(/wx:if="\{\{ready && !list\.length\}\}">[\s\S]*hero-court\.jpg[\s\S]*hero-2\.jpg[\s\S]*hero-3\.jpg/.test(xml) && !/btn-primary|art-ball/.test(xml));
+  assert.ok(/max: r\.max, live, full: live >= r\.max/.test(read('js')));
+});
+
 module.exports = T;
