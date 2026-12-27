@@ -29,7 +29,7 @@ Page({
     patternOpts: Lab.PATTERN_OPTS,
     cmp: null,
     // 磅数参考
-    tempOpts: Lab.TEMP_OPTS,
+    tempOpts: Lab.TEMP_OPTS.map((t) => { const p = t.label.split(' '); return { id: t.id, name: p[0], range: p[1] }; }), // 名称和温度分两行写
     matOpts: Lab.MAT_OPTS,
     styleOpts: Lab.STYLE_OPTS,
     armOpts: Lab.ARM_OPTS,

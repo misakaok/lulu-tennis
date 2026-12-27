@@ -311,7 +311,8 @@ button.share { display: flex !important; align-items: center; justify-content: c
 /* 遭遇赛：对抗头（两队 + 对抗比分 + 阵容状态），下面跟这次对抗的单打、双打两张场次卡 */
 .tie-gap { height: 16rpx; } /* 没有对抗头时，两次对抗之间多留一点空 */
 .tie-h { padding: 16rpx 8rpx 12rpx; margin-top: 8rpx; }
-.tie-top { display: flex; justify-content: space-between; align-items: center; font-size: 24rpx; margin-bottom: 6rpx; }
+.tie-top { display: flex; justify-content: space-between; align-items: center; font-size: 24rpx; }
+.tie-top + .tie-n { margin-top: 6rpx; }
 .tie-score { font-size: 28rpx; color: #4F4F7D; font-weight: 800; }
 .tie-n { font-size: 28rpx; color: #2E2E4A; line-height: 1.5; }
 .tie-n.w { font-weight: 600; color: #587400; }

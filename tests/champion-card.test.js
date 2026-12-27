@@ -72,6 +72,13 @@ test('冠军路线：冠军赢下的每一场标 cp、冠军那一行标 cw，�
   assert.ok(/\.cell\.has-in\.cp-in::before \{[^}]*z-index: 2;[^}]*left: -20rpx;[^}]*width: 20rpx;/.test(css), '右侧进线水平重叠交点');
 });
 
+test('冠军卡：遭遇赛三人各自头像 + 名字并排，决赛结果单独占一行、不省略；单打双打照旧', () => {
+  const xml = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxml'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxss'), 'utf8');
+  assert.ok(/wx:if="\{\{champion && isTeam\}\}" class="champ tm"/.test(xml) && /wx:elif="\{\{champion\}\}" class="champ"/.test(xml) && /class="champ-mn">\{\{av\.name\}\}/.test(xml));
+  assert.ok(/\.champ-foot \.champ-final \{[^}]*white-space: normal;/.test(css));
+});
+
 test('轮次胶囊：三轮以上或双打才显示（单打两列一屏放得下）', () => {
   const xml = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxml'), 'utf8');
   assert.ok(/<scroll-view wx:if="\{\{rounds\.length > 2 \|\| isDouble\}\}" scroll-x class="rd-nav"/.test(xml));

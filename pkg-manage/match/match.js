@@ -52,6 +52,7 @@ function boardOf(m, players) {
   return {
     _id: m._id, date: m.date, winner: m.winner, drawId: m.drawId || '',
     event, dupDate: !!(ymd && event.indexOf(`${+ymd[1]}月${+ymd[2]}日`) >= 0),
+    dupType: !!m.drawId && / · (单打|双打)$/.test(m.stage || ''), // 遭遇赛的轮次里已经写了单打 / 双打，下面一行不再重复
     format: E.formatText(E.cfgOf(m)), mtbLbl: E.mtbText(E.cfgOf(m)),
     a: side('a'), b: side('b'),
     sets, typeText: m.type === 'double' ? '双打' : '单打',

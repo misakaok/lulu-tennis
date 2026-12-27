@@ -1075,6 +1075,7 @@ Page({
         const grpSingle = grpLocked ? (grp.mine || picked) : '';
         x.tieHead = {
           show: !t.shown || !!t.result, // 阵容公布后两张场次卡里已经有全部名字，不再重复写两队；打完再出来写对抗比分
+          names: !t.shown, // 打完的对抗头只写比分，不写两队名字（2026-12-27 用户要求）
           key: t.key, pickKey: isGrp ? E.GROUP_LINEUP_KEY : t.key,
           a: t.tbdA ? t.labelA || '待定' : t.a, b: t.tbdB ? t.labelB || '待定' : t.b, winner: t.winner,
           score: t.result ? E.tieText(t.result) : '',

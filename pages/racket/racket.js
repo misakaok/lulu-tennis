@@ -95,7 +95,7 @@ function statsView(rackets, logs, t) {
 }
 
 Page({
-  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, emptyLook: null, progMode: 'hours', curProg: null, o: null, st: null, scrolling: false, paused: false },
+  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, progMode: 'hours', curProg: null, o: null, st: null, scrolling: false, paused: false },
 
   onLoad() {
     wx.hideShareMenu(); // 私人数据不能分享
@@ -158,7 +158,7 @@ Page({
     if (curIdx < 0) curIdx = 0;
     const cur = cards[curIdx] || null;
     this.curId = cur ? cur.id : '';
-    const progMode = cur ? (this.modePicked ? this.data.progMode : cur.prog.defMode) : 'hours';
+    const progMode = this.modePicked ? this.data.progMode : cur ? cur.prog.defMode : 'hours';
     const curProg = cur ? cur.prog[progMode] : null;
     setChanged(this, { loading: false, error: '', cards, curIdx, cur, progMode, curProg, o, st: statsView(rackets, logs, t) });
   },
@@ -188,9 +188,9 @@ Page({
   setProgMode(e) {
     const mode = e.currentTarget.dataset.m;
     const cur = this.data.cur;
-    if (!cur || (mode !== 'hours' && mode !== 'days') || mode === this.data.progMode) return;
+    if ((mode !== 'hours' && mode !== 'days') || mode === this.data.progMode) return;
     this.modePicked = true;
-    this.setData({ progMode: mode, curProg: cur.prog[mode] });
+    this.setData({ progMode: mode, curProg: cur ? cur.prog[mode] : null });
   },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },
   // 点击添加球拍（空态按钮与右下角悬浮 LULU 挂件共用）：直接跳转，不打断颠球循环

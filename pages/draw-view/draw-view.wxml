@@ -306,11 +306,13 @@
         <block wx:else>
         <view wx:if="{{!schedule.length}}" class="muted center">{{onlyMine ? '你在这个活动里没有比赛' : '还没有比赛'}}</view>
         <block wx:for="{{schedule}}" wx:key="key">
-        <!-- 遭遇赛对抗头：公布前写两队、阵容交了没有，本队还能选谁打单打；公布后不写（名字卡里都有），打完再写对抗比分 -->
+        <!-- 遭遇赛对抗头：公布前写两队、阵容交了没有，本队还能选谁打单打；公布后不写（名字卡里都有），打完只写一行对抗比分，也不写名字 -->
         <view wx:if="{{item.tieHead.show}}" class="tie-h">
           <view class="tie-top"><text class="sch-stage">{{item.tieHead.lineup}}</text><text wx:if="{{item.tieHead.score}}" class="tie-score num">{{item.tieHead.score}}</text></view>
+          <block wx:if="{{item.tieHead.names}}">
           <view class="tie-n {{item.tieHead.winner === 'a' ? 'w' : ''}}">{{item.tieHead.a}}</view>
           <view class="tie-n {{item.tieHead.winner === 'b' ? 'w' : ''}}">{{item.tieHead.b}}</view>
+          </block>
           <view wx:if="{{item.tieHead.pick}}" class="btn-line mini tie-pick {{busy ? 'disabled' : ''}}" hover-class="tap-on" data-key="{{item.tieHead.pickKey || item.tieHead.key}}" bindtap="pickLineup">{{item.tieHead.pick}}</view>
           <view wx:elif="{{item.tieHead.lockedNote}}" class="tie-lock">{{item.tieHead.lockedNote}}</view>
         </view>

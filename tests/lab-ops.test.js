@@ -134,6 +134,10 @@ test('装备实验室：双拍参数配重对比器 & 穿线磅数经验参考�
   assert.ok(coldPoly.notes.some((n) => /按常见经验估算/.test(n)) && !('headDeltaText' in coldPoly));
   assert.ok(!/拍面大小|headDeltaText|ten\.head/.test(read('pkg-tools/racket-lab/racket-lab.wxml')), '磅数参考不再选拍面');
   assert.ok(coldPoly.mainRec >= 40 && hotMulti.mainRec <= 60);
+  // 竖线、横线分开写大数字，不再写一个只对竖线成立的范围；常温不加减，不写「常温基准 0 磅」（2026-12-27）
+  const tx = read('pkg-tools/racket-lab/racket-lab.wxml');
+  assert.ok(/tenRes\.mainRec/.test(tx) && /tenRes\.crossRec/.test(tx) && !/rangeText|splitText/.test(tx) && /wx:if="\{\{tenRes\.tempDelta\}\}"/.test(tx));
+  assert.strictEqual(Lab.recommendTension({ temp: 'mild' }).tempDelta, 0);
   assert.match(coldPoly.tempDeltaText, /-2\.5/);
   assert.match(hotMulti.tempDeltaText, /\+2/);
 });

@@ -131,7 +131,7 @@ Page({
     loading: true,
     groups: [],
     stat: { total: 0, month: 0, players: 0 },
-    me: null, // 我的战绩卡：没有账号或还没打过比赛时不显示，顶部改为显示全部比赛的统计
+    me: null, // 我的战绩卡：还不知道账号、比赛还没读到时不显示，顶部改为显示全部比赛的统计
     filter: 'all', filterSeg: 'all', // filterSeg 只给分段的滑块和选中的字用（先动，见 setFilter）
     who: '',
     today: ymd(new Date()),
@@ -282,8 +282,16 @@ Page({
   // 我的战绩卡：水平分、名次、场次、胜负、胜率、最近 5 场（只算正式战绩里正常完赛的）
   meCard(all, st, players) {
     const uid = this.myId, s = uid && st.map[uid];
-    if (!s) return null;
     const p = players.find((x) => x.uid === uid) || {};
+    // 还没打过正式比赛：同一张卡、同样的排法，数字留空、近 5 场画空圆（2026-12-27 用户要求）；比赛还没读到时先不画，免得打过的人先看到「0 场」
+    if (!s) {
+      if (!uid || !all.length) return null;
+      const nm = p.name || '球友'; // 没设置昵称的
+      return {
+        name: nm, uid, initial: initialOf(nm), color: colorOf(nm), level: '—', levelLbl: '待定级', rankText: '还没有比赛记录',
+        played: 0, win: 0, lose: 0, rate: '—', recent: [0, 1, 2, 3, 4].map((i) => ({ i, none: true })),
+      };
+    }
     const name = p.name || '';
     const recent = all.filter((m) => isNormal(m) && ((m.aKeys || []).indexOf(uid) >= 0 || (m.bKeys || []).indexOf(uid) >= 0))
       .slice(0, 5).map((m, i) => ({ i, w: m.winner === ((m.aKeys || []).indexOf(uid) >= 0 ? 'a' : 'b') }));

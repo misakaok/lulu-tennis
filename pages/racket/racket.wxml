@@ -47,15 +47,18 @@
       </view>
     </view>
 
-    <!-- 还没有球拍：同款淡紫展台引导添加 -->
+    <!-- 还没有球拍（2026-12-27 用户要求）：和有球拍的同一套版面、同样高，只是不画球拍、数字留空；整张卡点了去添加 -->
     <view wx:else class="hero hero-empty" hover-class="tap-on" bindtap="add">
       <view class="hero-main">
-        <view class="st-stage st-stage-empty">
-          <view class="st-glow"></view>
-          <rk-art class="st-art" brand="" model="" look="{{emptyLook}}" upright />
+        <view class="st-top">
+          <view class="st-pill"><text>未添加</text></view>
+          <text class="st-cnt">穿线 0 次 · 维护 0 次</text>
         </view>
-        <view class="st-empty-t">还没有球拍</view>
-        <view class="st-empty-btn">＋ 添加第一支球拍</view>
+        <view class="st-stage"><view class="st-glow"></view><view class="st-plus"></view></view>
+        <view class="st-foot">
+          <view class="st-fl"><view class="st-name">还没有球拍</view></view>
+          <view class="st-cta">添加球拍</view>
+        </view>
       </view>
     </view>
 
@@ -97,6 +100,25 @@
 
       <view wx:if="{{cur.alerts.length}}" class="rk-alerts">
         <text wx:for="{{cur.alerts}}" wx:key="k" wx:for-item="a" class="ui-tag {{a.cls}} rk-a">{{a.t}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{!cur}}" class="card str-card">
+      <view class="str-top">
+        <text class="str-t">当前穿线 · 使用进度</text>
+        <view class="str-tr">
+          <view class="pg-tog">
+            <text class="pg-ti {{progMode === 'hours' ? 'on' : ''}}" data-m="hours" bindtap="setProgMode">时长</text>
+            <text class="pg-ti {{progMode === 'days' ? 'on' : ''}}" data-m="days" bindtap="setProgMode">天数</text>
+          </view>
+          <text class="pg-pct num none">—</text>
+        </view>
+      </view>
+      <view class="pg-bar"></view>
+      <view class="pg-sub"><text>{{progMode === 'days' ? '已用 0 天' : '已打 0 小时'}}</text><text>未设提醒</text></view>
+      <view class="str-body">
+        <view class="str-coil"></view>
+        <view class="str-info"><view class="str-nm none">还没有穿线记录</view></view>
       </view>
     </view>
 

@@ -850,6 +850,15 @@ test('球拍页方案 B（2026-12-14）：顶部快切胶囊 + 淡紫竖立球�
   assert.ok(/class="rk-tabs"/.test(xml) && /bindtap="pickRacket"/.test(xml) && /catchtap="prevRacket"/.test(xml) && /catchtap="nextRacket"/.test(xml), '顶部快切胶囊与左右切拍');
   assert.ok(/<rk-art class="st-art"[^>]*upright \/>/.test(xml), '展台竖立矢量球拍');
   assert.ok(/class="hero hero-empty"[^>]*bindtap="add"/.test(xml) && /还没有球拍/.test(xml), '空状态淡紫展台引导添加');
+  // 还没有球拍：和有球拍的同一套版面（展台 + 穿线卡 + 装备统计），不画球拍（2026-12-27 用户要求）
+  const emptyHero = xml.slice(xml.indexOf('hero hero-empty'), xml.indexOf('高对比白卡'));
+  assert.ok(!/<rk-art/.test(emptyHero) && /class="st-top"/.test(emptyHero) && /class="st-foot"/.test(emptyHero) && /wx:if="\{\{!cur\}\}" class="card str-card"/.test(xml));
+  {
+    const ep = rackKit({ store: { my_openid: 'alice' } }).page();
+    ep.show({ rackets: [], logs: [] });
+    ep.setProgMode({ currentTarget: { dataset: { m: 'days' } } });
+    assert.deepStrictEqual([ep.data.cur, ep.data.progMode, ep.data.curProg, !!ep.data.st], [null, 'days', null, true]);
+  }
   assert.ok(/class="card str-card"/.test(xml) && /bindtap="setProgMode"/.test(xml) && /class="str-coil"/.test(xml), '高对比白卡当前穿线 + 时长/天数切换 + 矢量球线盘');
   assert.ok(!/clearAll|清除全部球拍|danger-zone/.test(xml + css), '球拍列表页不放清除全部按钮，在每支球拍详情里按拍删除');
   assert.ok(/\.page::before \{[^}]*#A3A3CB 0%/.test(css), '顶部柔紫幕');

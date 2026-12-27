@@ -7,15 +7,18 @@
 //        预期胜盘/胜场率 E_win = 由单局胜率 E_share 推出的对应局制（4/6/8 局、一盘/三盘两胜）精确对称胜率
 //        综合赛前预期 E = 0.7 × E_share + 0.3 × E_win
 //        综合实际表现 S = 0.7 × (我方赢的局数 / 总局数) + 0.3 × 胜负(1 或 0)
-//        变化 = K × (S − E) × 局数权重(min(1, 总局数 / 8)) × 大分差对称衰减 × 定级可靠度折扣
+//        变化 = K × (S − E) × 这场的份量 × 大分差对称衰减 × 定级可靠度折扣
+//      份量分开算（weighOf）：得局率按打了多少局（min(1, 总局数 / 8)），胜负按局制给固定份量（4 局制一盘 0.65，其他 1）；
+//      S、E 里得局率和胜负的占比也跟着份量走，打满 8 局就是 0.7 / 0.3。原来整场一起乘局数权重，局数少的大比分输球
+//      反而比 3:4 输扣得少（2026-12-27 改）：现在同一场多拿一局，结果一定更好
 //      既保留「输了但局数远超预期仍能涨分（虽败犹荣）」，又打破纯得局率下业余球友连续赢球的天花板，避免同档/半档正常赢球反而掉分。
 //   3. 大分差预期内获胜对称衰减（防明面高分专挑新手刷蛋 + 保护低分新手，且保持强手长期零漂移）：
 //      当赛前分差 gap = |我方 - 对方| > 0.5 且高分方按预期获胜时，双方本场涨跌幅双向同乘 1 / (1 + ((gap - 0.5) / 0.45)^2)；
 //      低分方爆冷赢球时不衰减（全额奖励/扣分）。不同于早年已废弃的「高出 0.5 赢球不加分」（单向封顶会导致强手只跌不涨），
 //      双向同系数缩放令高分方赢球区间内的微涨与微跌严格对称，强手长期水平不漂移，但靠虐低一档以上新手刷蛋几乎涨不动。
 //   4. 定级期与连胜超预期加速（防高手填低自评混新手局慢速炸鱼，兼顾快速进步球友）：
-//      前 5 场是「定级中」（K = 1.2），定级后基础 K = 0.6；定级后若对同级或更高水平对手（我方 - 对方 < 0.5）连续赢球且场场综合表现高于预期，
-//      第 4 连胜起临时放大 K（每多连胜 1 场 +0.15，最高至 1.2），输球、未超预期则归零；赢低自己 0.5 以上的对手不攒连胜加速。
+//      前 5 场是「定级中」（K = 0.8），定级后基础 K = 0.4（2026-12-27 从 1.2 / 0.6 调小：用真实比赛回测，预测胜负更准、跳动更小）；定级后若对同级或更高水平对手（我方 - 对方 < 0.5）连续赢球且场场综合表现高于预期，
+//      第 4 连胜起临时放大 K（每多连胜 1 场 +0.1，最高至 0.8），输球、未超预期则归零；赢低自己 0.5 以上的对手不攒连胜加速。
 //   5. 同场有人还在定级期：赛前预期是按两队平均水平算的，里面还没定级的人占多少，定级完成的一方这场就少算多少——
 //      每人的定级进度 = 已打场数 / 5（满了算 1）；搭档按 1/本队人数、每位对手按 1/对方人数计没定级的部分，加起来是 u，
 //      这场按 1 − u 计（不小于 0）；定级中的一方照常全额变化。
@@ -27,15 +30,16 @@ const DEFAULT_LEVEL = 2.5;
 const MIN_LEVEL = 1.0;
 const MAX_LEVEL = 7.0;
 const SCALE = 1.4;            // 水平差 0.5 → 预期得局率约 70%
-const K_NEW = 1.2;            // 定级期
-const K_EST = 0.6;            // 定级后
+const K_NEW = 0.8;            // 定级期
+const K_EST = 0.4;            // 定级后
 const PROVISIONAL = 5;        // 前 5 场为定级期
 const WIN_WEIGHT = 0.3;       // 综合表现分中「胜负」占 30%，「得局率」占 70%
-const FULL_GAMES = 8;         // 满权重局数（8 局及以上按 100% 计，兼顾 4 局制与 6 局制）
+const FULL_GAMES = 8;         // 得局率部分的满权重局数（8 局及以上按 100% 计，兼顾 4 局制与 6 局制）
+const WIN_SHORT = 0.65;       // 胜负部分的份量：4 局制只打一盘时（一盘平均五局多，约 0.65 × 8 局），其他都是 1
 const DAMP_GAP = 0.5;         // 分差超过 0.5 且高分方按预期赢球时启用对称衰减
 const DAMP_WIDTH = 0.45;      // 对称衰减平滑宽度
 const STREAK_AT = 3;          // 已有 3 连胜超预期后，第 4 场起启用连胜加速
-const STREAK_STEP = 0.15;     // 连胜加速每场递增 K 幅度（上限 K_NEW）
+const STREAK_STEP = 0.1;      // 连胜加速每场递增 K 幅度（上限 K_NEW）
 
 const SELF_LEVELS = [
   { v: 1.5, t: '1.5 刚开始学，还不太能回球' },
@@ -83,6 +87,19 @@ function expectedWin(ra, rb, setGames, bestOf) {
 
 function expectedPerf(ra, rb, setGames, bestOf) {
   return (1 - WIN_WEIGHT) * expectedShare(ra, rb) + WIN_WEIGHT * expectedWin(ra, rb, setGames, bestOf);
+}
+
+// 一场的份量和综合表现：得局率部分按局数、胜负部分按局制固定，合起来 perf / expPerf 是按份量加权的平均，
+//   变化 ∝ weight × (perf − expPerf)。正式计算和赛前模拟都用这个
+function weighOf(share, winScore, mine, opp, setGames, bestOf, total) {
+  const wg = (1 - WIN_WEIGHT) * Math.min(1, total / FULL_GAMES);
+  const ww = WIN_WEIGHT * (setGames === 4 && bestOf !== 3 ? WIN_SHORT : 1);
+  const weight = wg + ww;
+  return {
+    weight,
+    perf: (wg * share + ww * winScore) / weight,
+    expPerf: (wg * expectedShare(mine, opp) + ww * expectedWin(mine, opp, setGames, bestOf)) / weight,
+  };
 }
 
 // 大分差预期内获胜对称衰减：双方分差 > 0.5 且高分方获胜时，胜负双方同乘这一系数；弱方爆冷赢球不衰减（返回 1）
@@ -188,9 +205,7 @@ function computeRatings(matches, startLevels) {
     const winA = m.winner === 'a' ? 1 : m.winner === 'b' ? 0 : (ga > gb ? 1 : ga < gb ? 0 : 0.5);
     const winB = 1 - winA;
     const S = ga / total, E = expectedShare(ra, rb);
-    const perfA = (1 - WIN_WEIGHT) * S + WIN_WEIGHT * winA;
-    const expPerfA = expectedPerf(ra, rb, setGames, bestOf);
-    const weight = Math.min(1, total / FULL_GAMES); // 不足 8 局的比赛按比例折算
+    const { weight, perf: perfA, expPerf: expPerfA } = weighOf(S, winA, ra, rb, setGames, bestOf, total);
     const damp = mismatchDamp(ra, rb, winA);
     const d = {}, x = {};
     // 每人这场计入的比例：全部按赛前场数先算好（A 队先更新会改 played）
@@ -279,8 +294,8 @@ const fmtDelta = (d) => (d > 0 ? '↑' : d < 0 ? '↓' : '');
 /**
  * 「这场为什么涨分 / 掉分」：只用 computeRatings 记下的这一场实际计算数据（explain），不按今天的等级倒推。
  * 方向和战绩列表的 ↑ / ↓ 一致（同一个 deltas 值）；只有计算结果支持的原因才写：
- *   涨 / 跌看综合表现（70% 得局率 + 30% 胜负）和赛前预期谁高；对手第一次比赛（定级程度为 0）时这场不变化，说明是这个原因；
- *   到了上下限、局数少（不到 8 局按比例）、大分差预期内获胜对称折算、连胜加速、对手定级中按比例、定级中、双打按两人平均，各自确有其事时才附上说明。
+ *   涨 / 跌看综合表现（得局率 + 胜负，见 weighOf）和赛前预期谁高；对手第一次比赛（定级程度为 0）时这场不变化，说明是这个原因；
+ *   到了上下限、局数少（不到 8 局）、大分差预期内获胜对称折算、连胜加速、对手定级中按比例、定级中、双打按两人平均，各自确有其事时才附上说明。
  * 等级经 fmt 显示两位小数，涨跌只给箭头。没有这场的计算数据返回 null（由页面说明不计分的原因）
  */
 const pctOf = (x, digits) => (Math.round(x * Math.pow(10, 2 + digits)) / Math.pow(10, digits)).toFixed(digits) + '%';
@@ -312,7 +327,7 @@ function whyOf(ratings, matchId, key) {
   const total = x.games + x.oppGames;
   const notes = [];
   if (x.clamped && dir !== 'flat') notes.push(`水平分到了${x.after >= MAX_LEVEL ? '上限 ' + MAX_LEVEL.toFixed(1) : '下限 ' + MIN_LEVEL.toFixed(1)}，变化在这里停住`);
-  if (x.weight < 1) notes.push(`这场一共 ${total} 局（不到 ${FULL_GAMES} 局），变化幅度按 ${total}/${FULL_GAMES} 计算`);
+  if (x.weight < 1) notes.push(`这场一共 ${total} 局（不到 ${FULL_GAMES} 局），变化幅度会小一些`);
   if (!oppNew && typeof x.damp === 'number' && x.damp < 1) {
     notes.push(`双方赛前水平差距较大且结果符合预期，本场变化幅度按 ${Math.round(x.damp * 100)}% 折算`);
   }
@@ -429,9 +444,7 @@ function simulateMatch(ratings, players, opts) {
   const bestOf = opts.bestOf === 3 ? 3 : 1;
   const S = gMine / total;
   const E = expectedShare(mine, opp);
-  const perf = (1 - WIN_WEIGHT) * S + WIN_WEIGHT * winScore;
-  const expP = expectedPerf(mine, opp, setGames, bestOf);
-  const weight = Math.min(1, total / FULL_GAMES);
+  const { weight, perf, expPerf: expP } = weighOf(S, winScore, mine, opp, setGames, bestOf, total);
   const damp = mismatchDamp(mine, opp, winScore);
   const prov = me.played < PROVISIONAL;
   const K = kFor(prov, me.streak || 0, mine, opp, winScore, perf, expP);

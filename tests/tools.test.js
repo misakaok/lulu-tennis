@@ -439,6 +439,7 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   assert.ok(/wx:for="\{\{item\.eventStageParts\}\}"[\s\S]*?class="mc-ev-dot"/.test(read('pages/index/index.wxml')), '轮次里的「·」拆开画，和活动名后面的分隔点一样淡');
   assert.ok(!('tags' in topItem) && !('tag' in topItem), '战绩卡不放亮点标签（连胜、抢七、爆冷…，2026-12-14 取消），也不再算');
   const idxXml = read('pages/index/index.wxml'), idxCss = read('pages/index/index.wxss');
+  assert.ok(!/row-reverse/.test(idxCss), '右边那队的头像和名字同一个顺序（2026-12-27 倒着排，头像和名字对不上）');
   assert.ok(idxXml.indexOf('mc-type') < 0 && !/item\.tags?\b/.test(idxXml), '不放单双打胶囊，不放亮点标签');
   assert.ok(/wx:if="\{\{item\.alert\}\}" class="ui-tag mc-hl /.test(idxXml), '右边只在有未读提醒时放「新 / 比分有改动」');
   assert.ok(idxXml.indexOf('mc-dot') < 0 && !/\.mc-meta \{[^}]*background/.test(idxCss)

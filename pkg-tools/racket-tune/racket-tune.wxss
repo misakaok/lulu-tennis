@@ -1,3 +1,11 @@
+page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) no-repeat; background-size: 100% 480rpx; }
+/* 顶部淡紫柔幕：和装备实验室同一套 */
+.page { position: relative; z-index: 0; }
+.page::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 220rpx; pointer-events: none; z-index: -1;
+  border-radius: 0 0 50% 50% / 0 0 42rpx 42rpx;
+  background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 18%, #DCDCEA 68%, #E9E9F4 100%);
+}
 .hero {
   border-radius: 36rpx; padding: 30rpx 26rpx 26rpx; margin-bottom: 24rpx; color: #fff;
   background: linear-gradient(148deg, #A3A3CB 0%, #8484B6 100%);
@@ -5,7 +13,7 @@
 }
 .hero-top { display: flex; align-items: center; justify-content: space-between; }
 .hero-k { font-size: 24rpx; font-weight: 600; opacity: 0.92; }
-.hero-tag { padding: 4rpx 16rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; background: #C9E33A; color: #2E3600; }
+.hero-tag { padding: 4rpx 16rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; background: rgba(255, 255, 255, 0.22); color: #fff; }
 .hero-grid { display: flex; margin-top: 24rpx; }
 .hg { flex: 1; text-align: center; }
 .hg-bl { border-left: 1rpx solid rgba(255, 255, 255, 0.2); }
@@ -17,32 +25,41 @@
   border-top: 1rpx solid rgba(255, 255, 255, 0.24); /* 紫色头卡里不套半透明框，用细分隔线分段 */
 }
 
-/* 纯矢量俯视球拍配重示意图（手柄约占全拍 29%，和球拍示意图 utils/racket-svg.js 同一比例） */
-.diag-card { padding: 24rpx; }
-.diag-wrap { position: relative; height: 210rpx; }
+/* 横放的球拍示意图：外形取自 utils/racket-svg.js，圆点位置按 utils/racket.js 的 TUNE_POS（离拍底的毫米数）换算 */
+.diag-card { padding: 28rpx 24rpx; }
+.diag-wrap { position: relative; width: 646rpx; height: 324rpx; margin: 0 auto; }
 .diag-rk {
-  position: absolute; left: 50%; top: 50%; width: 420rpx; height: 140rpx; margin: -70rpx 0 0 -210rpx;
-  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MjAgMTQwIj48ZWxsaXBzZSBjeD0iMTIwIiBjeT0iNzAiIHJ4PSIxMDQiIHJ5PSI1NiIgZmlsbD0iI0Y2RjZGRSIgc3Ryb2tlPSIjOUE5QUM4IiBzdHJva2Utd2lkdGg9IjciLz48cGF0aCBkPSJNMjIwIDQ0TDI5NSA2M0wyOTUgNzdMMjIwIDk2IiBmaWxsPSJub25lIiBzdHJva2U9IiM5QTlBQzgiIHN0cm9rZS13aWR0aD0iNyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxyZWN0IHg9IjI5NSIgeT0iNTkiIHdpZHRoPSIxMTUiIGhlaWdodD0iMjIiIHJ4PSI4IiBmaWxsPSIjNTQ1NDc1Ii8+PGxpbmUgeDE9IjI5OCIgeTE9IjU5IiB4Mj0iMjk4IiB5Mj0iODEiIHN0cm9rZT0iI0M5RTMzQSIgc3Ryb2tlLXdpZHRoPSI1Ii8+PC9zdmc+") center / 100% 100% no-repeat;
+  position: absolute; left: 136rpx; top: 51rpx; width: 462rpx; height: 222rpx;
+  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgNDgiPjxnIHRyYW5zZm9ybT0ibWF0cml4KDAgLTEgMSAwIDAgNzQpIj48Y2xpcFBhdGggaWQ9ImMiPjxwYXRoIGQ9Ik01MCA2LjRDNjIuOTkgNi40IDY5LjYgMTUuNjEgNjkuNiAyN0M2OS42IDQwLjQgNjAuMzEgNTEuNyA1MCA1MS43QzM5LjY5IDUxLjcgMzAuNCA0MC40IDMwLjQgMjdDMzAuNCAxNS42MSAzNy4wMSA2LjQgNTAgNi40WiIvPjwvY2xpcFBhdGg+PHBhdGggZD0iTTUwIDYuNEM2Mi45OSA2LjQgNjkuNiAxNS42MSA2OS42IDI3QzY5LjYgNDAuNCA2MC4zMSA1MS43IDUwIDUxLjdDMzkuNjkgNTEuNyAzMC40IDQwLjQgMzAuNCAyN0MzMC40IDE1LjYxIDM3LjAxIDYuNCA1MCA2LjRaIiBmaWxsPSIjRjZGNkZCIi8+PHBhdGggZD0iTTMyLjM4IDYuNFY1MS43TTM0LjczIDYuNFY1MS43TTM3LjA4IDYuNFY1MS43TTM5LjQyIDYuNFY1MS43TTQxLjc3IDYuNFY1MS43TTQ0LjEyIDYuNFY1MS43TTQ2LjQ4IDYuNFY1MS43TTQ4LjgzIDYuNFY1MS43TTUxLjE3IDYuNFY1MS43TTUzLjUyIDYuNFY1MS43TTU1Ljg4IDYuNFY1MS43TTU4LjIzIDYuNFY1MS43TTYwLjU4IDYuNFY1MS43TTYyLjkyIDYuNFY1MS43TTY1LjI4IDYuNFY1MS43TTY3LjYyIDYuNFY1MS43TTMwLjQgOC4wMEg2OS42TTMwLjQgMTAuNjBINjkuNk0zMC40IDEzLjIwSDY5LjZNMzAuNCAxNS44MEg2OS42TTMwLjQgMTguNDBINjkuNk0zMC40IDIxLjAwSDY5LjZNMzAuNCAyMy42MEg2OS42TTMwLjQgMjYuMjBINjkuNk0zMC40IDI4LjgwSDY5LjZNMzAuNCAzMS40MEg2OS42TTMwLjQgMzQuMDBINjkuNk0zMC40IDM2LjYwSDY5LjZNMzAuNCAzOS4yMEg2OS42TTMwLjQgNDEuODBINjkuNk0zMC40IDQ0LjQwSDY5LjZNMzAuNCA0Ny4wMEg2OS42TTMwLjQgNDkuNjBINjkuNiIgY2xpcC1wYXRoPSJ1cmwoI2MpIiBzdHJva2U9IiNEQ0RDRUEiIHN0cm9rZS13aWR0aD0iLjM1IiBmaWxsPSJub25lIi8+PHBhdGggZmlsbC1ydWxlPSJldmVub2RkIiBkPSJNNDYuMyA2OS41QzQ0LjQgNjAgMjggNTEgMjcuMiAzM0MyNiAxNyAzNiAzIDUwIDNDNjQgMyA3NCAxNyA3Mi44IDMzQzcyIDUxIDU1LjYgNjAgNTMuNyA2OS41Wk01MCA2LjRDNjIuOTkgNi40IDY5LjYgMTUuNjEgNjkuNiAyN0M2OS42IDQwLjQgNjAuMzEgNTEuNyA1MCA1MS43QzM5LjY5IDUxLjcgMzAuNCA0MC40IDMwLjQgMjdDMzAuNCAxNS42MSAzNy4wMSA2LjQgNTAgNi40Wk0zNS41IDUwLjVRNTAgNjEgNjQuNSA1MC41UTU1IDU4IDUxIDY0LjhMNDkgNjQuOFE0NSA1OCAzNS41IDUwLjVaIiBmaWxsPSIjQTNBM0NCIi8+PHBhdGggZD0iTTQ2LjMgNjlMNTMuNyA2OUw1NC4zIDk4LjRMNDUuNyA5OC40WiIgZmlsbD0iIzg0ODRCNiIvPjxwYXRoIGQ9Ik00NiA3Mi40TDU0IDcyLjRMNTQuMyA5OC40TDQ1LjcgOTguNFoiIGZpbGw9IiM0RjRGN0QiLz48cGF0aCBkPSJNNDYuMSA3OEw1My45IDc1TTQ2IDgzTDU0IDgwTTQ2IDg4TDU0IDg1TTQ2IDkzTDU0IDkwTTQ2IDk3LjZMNTQgOTUiIHN0cm9rZT0iIzZFNkVBMyIgc3Ryb2tlLXdpZHRoPSIuNSIvPjwvZz48L3N2Zz4=") no-repeat center / 100% 100%;
 }
+.dot { position: absolute; width: 20rpx; height: 20rpx; margin: -10rpx 0 0 -10rpx; border-radius: 50%; box-sizing: border-box; background: #fff; border: 5rpx solid #8484B6; }
+.dot.on { background: #C9E33A; border-color: #587400; }
+.d-top { left: 158rpx; top: 162rpx; }
+.d-9 { left: 262rpx; top: 64rpx; }
+.d-3 { left: 262rpx; top: 260rpx; }
+.d-throat { left: 372rpx; top: 162rpx; }
+.d-handle { left: 551rpx; top: 162rpx; }
 .spot {
-  position: absolute; padding: 4rpx 14rpx; border-radius: 14rpx; font-size: 22rpx; font-weight: 600;
-  color: #70708C; background: #EFEFF6; border: 1rpx solid rgba(132, 132, 182, 0.22); white-space: nowrap;
+  position: absolute; height: 38rpx; line-height: 38rpx; padding: 0 14rpx; border-radius: 12rpx; font-size: 22rpx; font-weight: 600;
+  color: #5C5C76; background: #EFEFF6; white-space: nowrap;
 }
-.spot.on { background: #C9E33A; color: #2E3600; border-color: #A4C41B; box-shadow: 0 4rpx 12rpx rgba(164, 190, 24, 0.28); }
-.s-top { left: 26rpx; top: 84rpx; }
-.s-left { left: 176rpx; top: 8rpx; }
-.s-right { left: 162rpx; bottom: 8rpx; }
-.s-throat { left: 312rpx; top: 84rpx; }
-.s-handle { right: 20rpx; top: 18rpx; }
+.spot.on { background: #C9E33A; color: #2E3600; }
+.s-top { right: 506rpx; top: 143rpx; }
+.s-9 { left: 262rpx; top: 0; transform: translateX(-50%); }
+.s-3 { left: 262rpx; bottom: 0; transform: translateX(-50%); }
+.s-throat { left: 404rpx; top: 0; transform: translateX(-50%); }
+.s-handle { left: 551rpx; top: 84rpx; transform: translateX(-50%); }
 
 .row { display: flex; align-items: center; justify-content: space-between; }
 .ps-row { display: flex; margin: 0 -5rpx 18rpx; }
 .ps { flex: 1; margin: 0 5rpx; height: 56rpx; line-height: 56rpx; text-align: center; border-radius: 14rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #F6F6FB; }
 .ps.on { background: #8484B6; color: #fff; }
 .b-grid { display: flex; margin: 0 -8rpx; }
-.b-item { flex: 1; margin: 0 8rpx; padding: 14rpx 18rpx; border-radius: 18rpx; background: #F6F6FB; }
+.b-item { flex: 1; min-width: 0; margin: 0 8rpx; padding: 14rpx 18rpx; border-radius: 18rpx; background: #F6F6FB; }
 .b-l { display: block; font-size: 22rpx; color: #70708C; }
-.b-in { margin-top: 6rpx; font-size: 34rpx; font-weight: 700; color: #2E2E4A; height: 48rpx; }
+.b-row { display: flex; align-items: baseline; margin-top: 6rpx; }
+.b-u { flex: none; margin-left: 8rpx; font-size: 24rpx; color: #70708C; }
+.b-in { flex: 1; min-width: 0; font-size: 34rpx; font-weight: 700; color: #2E2E4A; height: 48rpx; }
 
 .sp-row { display: flex; align-items: center; justify-content: space-between; padding: 18rpx 0; }
 .sp-row + .sp-row { border-top: 1rpx solid #F0F0F7; }
@@ -51,6 +68,8 @@
 .sp-t { font-size: 26rpx; font-weight: 700; color: #2E2E4A; }
 .sp-s { margin-top: 4rpx; font-size: 22rpx; color: #70708C; line-height: 1.4; }
 .sp-ctrl { flex: none; display: flex; align-items: center; }
-.sp-b { width: 54rpx; height: 54rpx; line-height: 54rpx; text-align: center; border-radius: 14rpx; font-size: 22rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; }
+.sp-b { width: 60rpx; height: 60rpx; line-height: 60rpx; text-align: center; border-radius: 14rpx; font-size: 24rpx; font-weight: 600; color: #6E6EA3; background: #EFEFF6; }
+.sp-b.off, .btn-line.off { color: #B5B5CA; }
 .sp-b.hi { margin-left: 8rpx; background: rgba(132, 132, 200, 0.24); color: #4F4F7D; } /* ＋2 比 ±1 深一档淡紫（黄绿只给正向状态） */
-.sp-v { width: 72rpx; text-align: center; font-size: 26rpx; font-weight: 700; color: #2E2E4A; }
+.sp-v { width: 76rpx; text-align: center; font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
+.sp-v.none { color: #C5C5DA; }

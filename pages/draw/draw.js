@@ -87,8 +87,11 @@ function toView(d, matches, myId, signed, now) {
       mine: role && role.entrant ? (finished ? '参加过' : '参加中') : '', wait: '',
     };
     // LULU 积分活动决出冠军后，这一行最右边加黄绿小块「冠军 名字」（2026-12-06 用户要求：有仪式感；不放冠军头像、奖牌，
-    //   左边照旧是参加的人；普通活动照旧不显示冠军）
-    if (cupTag && champion) sign.champ = champion;
+    //   左边照旧是参加的人）；其他普通活动照旧不显示。
+    // 遭遇赛不计积分也显示（2026-12-27 用户要求）：同一行最右边，三个人名写全（字小一号、斜杠收紧），
+    //   位置要留给人名，这种卡片不再写「参加过」
+    if (champion && (cupTag || cfg.type === 'team')) sign.champ = champion;
+    if (sign.champ && cfg.type === 'team') { sign.champTeam = split(champion); sign.mine = ''; }
     roleTags.length = 0;
   }
   return {
@@ -100,7 +103,7 @@ function toView(d, matches, myId, signed, now) {
     status: early ? { text: '提前结束', cls: '' } : ended ? { text: '已结束', cls: '' } : signing ? (sign && sign.full ? { text: '已满', cls: '' } : { text: '报名中', cls: 'lime' }) : finished ? { text: '已结束', cls: '' } : upcoming ? { text: '未开始', cls: '' } : { text: '进行中', cls: 'solid' },
     st: ended ? 'done' : signing ? 'sign' : finished ? 'done' : 'play', // 日期块色带：报名中黄绿 / 进行中淡紫 / 已结束灰
     flipAt, // 未开始的活动几点变成进行中（render 记下最早的一个，到点后切回首页时重画）
-    progressPct, progressShort, isG, // 普通活动卡片不显示冠军（2026-12-01 用户要求）；LULU 积分活动的冠军放在 sign.champ
+    progressPct, progressShort, isG, // 普通活动卡片不显示冠军（2026-12-01 用户要求）；LULU 积分活动和遭遇赛的冠军放在 sign.champ（遭遇赛按人拆开的在 sign.champTeam）
   };
 }
 

@@ -171,6 +171,11 @@ test('名次口径：球员卡、报名名单、战绩页卡片都和排行榜�
   const card = (uid) => idx.meCard.call({ myId: uid }, ms, st, players).rankText;
   assert.strictEqual(card('cat'), '排名第 ' + board.cat.slice(1) + ' 位');
   assert.strictEqual(card('bob'), '未开启公开展示，不在排行榜里');
+  // 没打过比赛的：同一张卡，数字留空、近 5 场空圆；比赛还没读到、不知道账号时不画
+  const none = idx.meCard.call({ myId: 'nobody' }, ms, st, [{ uid: 'nobody', name: '新球友' }]);
+  assert.deepStrictEqual([none.name, none.level, none.levelLbl, none.rankText, none.played, none.rate, none.recent.length, none.recent.every((x) => x.none)], ['新球友', '—', '待定级', '还没有比赛记录', 0, '—', 5, true]);
+  assert.strictEqual(idx.meCard.call({ myId: 'nobody' }, ms, st, []).name, '球友');
+  assert.deepStrictEqual([idx.meCard.call({ myId: 'nobody' }, [], { map: {} }, []), idx.meCard.call({ myId: '' }, ms, st, players)], [null, null]);
   // Bob 等级最高但没同意公开、Dan 还没选：卡上不显示名次，其他数据照常
   for (const uid of ['bob', 'dan']) {
     const v = PV.playerView(profiles, players, ms, uid);

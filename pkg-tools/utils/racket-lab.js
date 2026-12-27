@@ -558,8 +558,6 @@ function recommendTension(input) {
   // 拍面大小不再加减磅数（2026-12-05：「小拍面要降磅」这类说法有争议，各拍厂商标的磅数范围本来就差不多）
   const rawMain = mat.base + temp.delta + style.delta + arm.delta;
   const clamped = Math.max(40, Math.min(60, Math.round(rawMain * 2) / 2));
-  const lo = Math.max(38, Math.floor(clamped - 1));
-  const hi = Math.min(62, Math.ceil(clamped + 1));
   const mainRec = Math.round(clamped);
   const crossRec = Math.max(38, Math.min(62, Math.round(clamped + mat.crossDiff)));
 
@@ -568,11 +566,10 @@ function recommendTension(input) {
   notes.push('按常见经验估算，以球拍上标的磅数范围为准');
 
   return {
-    rangeText: `${lo} – ${hi}`,
     mainRec,
     crossRec,
-    splitText: mainRec === crossRec ? `横竖同磅 ${mainRec} 磅` : `建议 竖 ${mainRec} 磅 · 横 ${crossRec} 磅`,
-    tempDeltaText: temp.delta === 0 ? '常温基准 0 磅' : `气温补偿 ${temp.delta > 0 ? '+' : ''}${temp.delta} 磅`,
+    tempDelta: temp.delta, // 常温不加减：页面上不写这个标签
+    tempDeltaText: temp.delta === 0 ? '' : `气温补偿 ${temp.delta > 0 ? '+' : ''}${temp.delta} 磅`,
     notes,
   };
 }

@@ -9,12 +9,12 @@
     <view class="hero">
       <view class="hero-in">
         <view class="hero-top">
-          <text class="hero-k">装备实战交叉分析</text>
+          <text class="hero-k">我的装备实战</text>
           <view class="hero-btn" hover-class="tap-on" bindtap="openTune">铅片配重 ›</view>
         </view>
         <view class="hero-grid">
-          <view class="hg"><view class="hg-n num">{{cross.racketRows.length}}</view><view class="hg-l">名下球拍</view></view>
-          <view class="hg hg-bl"><view class="hg-n num hi">{{cross.linkedMatches}}</view><view class="hg-l">已关联战绩</view></view>
+          <view class="hg"><view class="hg-n num">{{cross.racketRows.length}}</view><view class="hg-l">球拍</view></view>
+          <view class="hg hg-bl"><view class="hg-n num {{cross.linkedMatches ? 'hi' : ''}}">{{cross.linkedMatches}}</view><view class="hg-l">关联场次</view></view>
           <view class="hg hg-bl"><view class="hg-n num">{{cross.recipeRows.length}}</view><view class="hg-l">穿线配方</view></view>
         </view>
         <view wx:if="{{cross.decayNote}}" class="hero-note">{{cross.decayNote}}</view>
@@ -23,40 +23,36 @@
 
     <!-- 穿线 0~8h vs 8h+ 衰减对比 -->
     <view class="card">
-      <view class="card-title row-t">
-        <text>球线寿命窗口表现</text>
-        <text class="sub-t">0～{{cross.freshHours}}h vs {{cross.freshHours}}h+</text>
-      </view>
+      <view class="card-title">新线和旧线</view>
       <view class="win-grid">
         <view class="win-box fresh">
-          <view class="wb-tag">新鲜期 0～{{cross.freshHours}}h</view>
-          <view class="wb-rate num">{{cross.fresh.rateText}}</view>
-          <view class="wb-sub">{{cross.fresh.played ? cross.fresh.win + '胜 ' + cross.fresh.lose + '负 · 得局 ' + cross.fresh.gameShare : '暂未匹配到场次'}}</view>
+          <view class="wb-tag">新线 · {{cross.freshHours}} 小时内</view>
+          <view class="wb-rate num {{cross.fresh.played ? '' : 'none'}}">{{cross.fresh.rateText}}</view>
+          <view class="wb-sub">{{cross.fresh.played ? cross.fresh.win + '胜 ' + cross.fresh.lose + '负 · 得局 ' + cross.fresh.gameShare : '0 场'}}</view>
         </view>
         <view class="win-box worn">
-          <view class="wb-tag">衰减期 {{cross.freshHours}}h+</view>
-          <view class="wb-rate num">{{cross.worn.rateText}}</view>
-          <view class="wb-sub">{{cross.worn.played ? cross.worn.win + '胜 ' + cross.worn.lose + '负 · 得局 ' + cross.worn.gameShare : '暂未匹配到场次'}}</view>
+          <view class="wb-tag">旧线 · 超过 {{cross.freshHours}} 小时</view>
+          <view class="wb-rate num {{cross.worn.played ? '' : 'none'}}">{{cross.worn.rateText}}</view>
+          <view class="wb-sub">{{cross.worn.played ? cross.worn.win + '胜 ' + cross.worn.lose + '负 · 得局 ' + cross.worn.gameShare : '0 场'}}</view>
         </view>
       </view>
-      
     </view>
 
     <!-- 各球拍实战胜率对比 -->
     <view class="card">
       <view class="card-title">
-        <text>各球拍实战表现</text>
+        <text>各球拍表现</text>
       </view>
       <view wx:if="{{!cross.racketRows.length && ready}}" class="muted">还没有球拍</view>
       <view wx:for="{{cross.racketRows}}" wx:key="id" class="rk-row {{item.retired ? 'off' : ''}}" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openRacket">
         <rk-art class="rk-ico" brand="{{item.brand}}" model="{{item.model}}" look="{{item.look}}" />
         <view class="rk-m">
           <view class="rk-t"><text class="rk-no">{{item.title}}</text><text class="rk-nm">{{item.name}}</text></view>
-          <view class="rk-s">{{item.played ? item.win + '胜 ' + item.lose + '负 · 得局 ' + item.gameShare : '暂未关联正式比赛'}} · 累计 {{item.playHours}}</view>
+          <view wx:if="{{item.played || item.playHours !== '0h'}}" class="rk-s">{{item.played ? item.win + '胜 ' + item.lose + '负 · 得局 ' + item.gameShare : ''}}{{item.played && item.playHours !== '0h' ? ' · ' : ''}}{{item.playHours !== '0h' ? '累计 ' + item.playHours : ''}}</view>
           <view class="rk-s dim">{{item.lastString}}</view>
         </view>
         <view class="rk-r">
-          <text class="rk-rate num {{item.played ? '' : 'none'}}">{{item.rateText}}</text>
+          <text wx:if="{{item.played}}" class="rk-rate num">{{item.rateText}}</text>
           <text class="rk-pl">{{item.played}} 场</text>
         </view>
         <text class="rk-go">›</text>
@@ -66,7 +62,7 @@
     <!-- 穿线配方（球线 + 磅数）× 实战胜率 -->
     <view wx:if="{{cross.recipeRows.length}}" class="card">
       <view class="card-title row-t">
-        <text>穿线配方 × 实战胜率</text>
+        <text>穿线配方表现</text>
         <text class="sub-t">按球线 + 磅数汇总</text>
       </view>
       <view wx:for="{{cross.recipeRows}}" wx:key="key" class="rc-row">
@@ -76,15 +72,14 @@
             <text wx:if="{{item.tension}}" class="rc-ten">{{item.tension}}</text>
             <text wx:if="{{item.best}}" class="rc-best">顺手</text>
           </view>
-          <view class="rc-stat">
+          <view wx:if="{{item.played || item.feelText}}" class="rc-stat">
             <text wx:if="{{item.played}}">{{item.win}}胜 {{item.lose}}负 · 得局 {{item.gameShare}}</text>
-            <text wx:else>暂未关联正式比赛</text>
-            <text wx:if="{{item.feelText}}" class="rc-feel"> · {{item.feelText}}</text>
+            <text wx:if="{{item.feelText}}" class="rc-feel">{{item.played ? ' · ' : ''}}{{item.feelText}}</text>
           </view>
           <view class="rc-sub">穿线 {{item.count}} 次{{item.lifeText ? ' · ' + item.lifeText : ''}}{{item.broken ? ' · 断线 ' + item.broken + ' 次' : ''}}{{item.racketText ? ' · ' + item.racketText : ''}}</view>
         </view>
         <view class="rc-r">
-          <text class="rc-rate num {{item.best ? 'best' : item.played ? '' : 'none'}}">{{item.rateText}}</text>
+          <text wx:if="{{item.played}}" class="rc-rate num {{item.best ? 'best' : ''}}">{{item.rateText}}</text>
           <view wx:if="{{item.played}}" class="rc-bar"><view class="rc-fill {{item.best ? 'best' : ''}}" style="width:{{item.rate}}%"></view></view>
           <text class="rc-pl">{{item.played}} 场</text>
         </view>
@@ -216,13 +211,16 @@
     <view class="hero">
       <view class="hero-in">
         <view class="hero-top">
-          <text class="hero-k">穿线磅数经验参考</text>
-          <text class="hero-badge">{{tenRes.tempDeltaText}}</text>
+          <text class="hero-k">穿线磅数参考</text>
+          <text wx:if="{{tenRes.tempDelta}}" class="hero-badge">{{tenRes.tempDeltaText}}</text>
         </view>
-        <view class="ten-big"><text class="ten-n num">{{tenRes.rangeText}}</text><text class="ten-u">lbs</text></view>
-        <view class="ten-split">{{tenRes.splitText}}</view>
+        <!-- 竖线、横线分开写大数字：原来大字只写竖线的范围，横线建议会落在范围外面，看着矛盾 -->
+        <view class="hero-grid ten-grid">
+          <view class="hg"><view class="ten-n num">{{tenRes.mainRec}}<text class="ten-u">磅</text></view><view class="hg-l">竖线</view></view>
+          <view class="hg hg-bl"><view class="ten-n num">{{tenRes.crossRec}}<text class="ten-u">磅</text></view><view class="hg-l">横线</view></view>
+        </view>
         <view class="ten-notes">
-          <view wx:for="{{tenRes.notes}}" wx:key="*this" class="ten-note">· {{item}}</view>
+          <view wx:for="{{tenRes.notes}}" wx:key="*this" class="ten-note">{{item}}</view>
         </view>
       </view>
     </view>
@@ -230,26 +228,26 @@
     <view class="card">
       <view class="t-sec">
         <view class="t-lbl">打球气温</view>
-        <view class="pills">
-          <view wx:for="{{tempOpts}}" wx:key="id" class="pill {{ten.temp === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="temp" data-v="{{item.id}}" bindtap="pickTen">{{item.label}}</view>
+        <view class="ops">
+          <view wx:for="{{tempOpts}}" wx:key="id" class="op two {{ten.temp === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="temp" data-v="{{item.id}}" bindtap="pickTen"><text class="op-n">{{item.name}}</text><text class="op-s">{{item.range}}</text></view>
         </view>
       </view>
       <view class="t-sec">
         <view class="t-lbl">球线材质</view>
-        <view class="pills">
-          <view wx:for="{{matOpts}}" wx:key="id" class="pill {{ten.material === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="material" data-v="{{item.id}}" bindtap="pickTen">{{item.label}}</view>
+        <view class="ops">
+          <view wx:for="{{matOpts}}" wx:key="id" class="op {{ten.material === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="material" data-v="{{item.id}}" bindtap="pickTen">{{item.label}}</view>
         </view>
       </view>
       <view class="t-sec">
         <view class="t-lbl">打法取向</view>
-        <view class="pills">
-          <view wx:for="{{styleOpts}}" wx:key="id" class="pill {{ten.style === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="style" data-v="{{item.id}}" bindtap="pickTen">{{item.label}}</view>
+        <view class="ops">
+          <view wx:for="{{styleOpts}}" wx:key="id" class="op {{ten.style === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="style" data-v="{{item.id}}" bindtap="pickTen">{{item.label}}</view>
         </view>
       </view>
       <view class="t-sec">
         <view class="t-lbl">手臂敏感度</view>
-        <view class="pills">
-          <view wx:for="{{armOpts}}" wx:key="id" class="pill {{ten.arm === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="arm" data-v="{{item.id}}" bindtap="pickTen">{{item.label}}</view>
+        <view class="ops">
+          <view wx:for="{{armOpts}}" wx:key="id" class="op {{ten.arm === item.id ? 'on' : ''}}" hover-class="tap-on" data-k="arm" data-v="{{item.id}}" bindtap="pickTen">{{item.label}}</view>
         </view>
       </view>
     </view>

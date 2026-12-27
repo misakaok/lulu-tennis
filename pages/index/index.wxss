@@ -115,9 +115,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .sd { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; color: #70708C; }
 .sd-avs { flex: none; display: flex; }
 .sd-av { width: 68rpx; height: 68rpx; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 28rpx; font-weight: 700; color: #2E2E4A; }
-.sd-av + .sd-av { margin-left: -22rpx; border: 4rpx solid #fff; box-sizing: border-box; }
-.sd.r .sd-avs { flex-direction: row-reverse; }
-.sd.r .sd-av + .sd-av { margin-left: 0; margin-right: -22rpx; }
+.sd-av + .sd-av { margin-left: -22rpx; box-shadow: 0 0 0 4rpx #fff; } /* 左右两队都和名字同一个顺序；白圈画在外面，两个头像一样大 */
 .sd-ns { align-self: stretch; min-width: 0; margin-top: 12rpx; }
 .sd-n { font-size: 28rpx; line-height: 1.35; word-break: break-all; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .sd-ns.two .sd-n { -webkit-line-clamp: 1; }
@@ -136,7 +134,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .sc { flex: none; align-self: center; min-width: 120rpx; padding: 0 8rpx 6rpx; text-align: center; }
 .sc-big { font-size: 60rpx; font-weight: 800; line-height: 1.1; color: #4F4F7D; letter-spacing: -0.03em; }
 .sc-big .dim { color: #B5B5CA; font-weight: 600; }
-.sc-c { margin: 0 8rpx; color: #C5C5DA; }
+.sc-c { margin: 0 8rpx; color: #C5C5DA; position: relative; top: -6rpx; } /* 冒号默认偏低，抬到数字中间 */
 .sc-sets { display: inline-block; margin-top: 8rpx; padding: 3rpx 14rpx; border-radius: 12rpx; background: #EFEFF6; font-size: 22rpx; color: #6E6EA3; white-space: nowrap; }
 
 .pager {

@@ -1,5 +1,5 @@
 // 「这场为什么涨分 / 掉分」与比赛等级混合算法（utils/rating.js）：
-//   70% 得局率 + 30% 胜负、8 局满权重、分差 > 0.5 预期内获胜双向对称衰减、连胜超预期加速、同日活动轮次先后，
+//   70% 得局率 + 30% 胜负（局数份量和胜负份量分开算）、分差 > 0.5 预期内获胜双向对称衰减、连胜超预期加速、同日活动轮次先后，
 //   以及比赛详情页只给本人看自己参加的正式比赛
 const assert = require('assert');
 const fs = require('fs');
@@ -78,14 +78,34 @@ test('大分差预期内获胜双向对称衰减：不搞「高出 0.5 赢球不
   const t = why(pre.concat(thin), start, thin._id, 'me');
   assert.ok(t.x.delta < 0);
   assert.strictEqual(t.x.damp, x.damp, '高分方获胜区间内的微涨与微跌使用完全相同的衰减系数');
-  assert.ok(Math.abs(x.delta - 0.6 * (x.perf - x.expPerf) * x.weight * x.damp) < 1e-12);
-  assert.ok(Math.abs(t.x.delta - 0.6 * (t.x.perf - t.x.expPerf) * t.x.weight * t.x.damp) < 1e-12);
+  assert.ok(Math.abs(x.delta - 0.4 * (x.perf - x.expPerf) * x.weight * x.damp) < 1e-12);
+  assert.ok(Math.abs(t.x.delta - 0.4 * (t.x.perf - t.x.expPerf) * t.x.weight * t.x.damp) < 1e-12);
 
   // 低分方爆冷赢球：不衰减（全额奖励弱方、全额扣强方）
   const upset = one(['me'], ['op'], 'b', [{ a: 4, b: 6 }]);
   const u = why(pre.concat(upset), start, upset._id, 'op');
   assert.strictEqual(u.x.damp, 1, '弱方爆冷赢球不打折');
-  assert.ok(Math.abs(u.x.delta - 0.6 * (u.x.perf - u.x.expPerf) * u.x.weight) < 1e-12 && u.x.delta > 0.35, '爆冷赢球获得足额涨幅');
+  assert.ok(Math.abs(u.x.delta - 0.4 * (u.x.perf - u.x.expPerf) * u.x.weight) < 1e-12 && u.x.delta > 0.23, '爆冷赢球获得足额涨幅');
+});
+
+test('同一场多拿一局一定更好（2026-12-27）：原来整场按局数打折，分差 0.5 以上时输 0:4 反而比输 3:4 扣得少；页面上的综合表现和涨跌方向一致', () => {
+  const formats = {
+    4: [[4, 0], [4, 1], [4, 2], [4, 3], [3, 4], [2, 4], [1, 4], [0, 4]],
+    6: [[6, 0], [6, 1], [6, 2], [6, 3], [6, 4], [7, 5], [7, 6], [6, 7], [5, 7], [4, 6], [3, 6], [2, 6], [1, 6], [0, 6]],
+  };
+  [-1.5, -0.8, -0.5, -0.3, 0, 0.3, 0.5, 0.8, 1.5].forEach((gap) => {
+    const { pre, start } = settled({ me: 3.0 + gap, op: 3.0 });
+    Object.keys(formats).forEach((sg) => {
+      let prev = Infinity;
+      formats[sg].forEach(([a, b]) => {
+        const m = one(['me'], ['op'], a > b ? 'a' : 'b', [{ a, b }], { setGames: Number(sg), bestOf: 1 });
+        const { x } = why(pre.concat(m), start, m._id, 'me');
+        assert.ok(x.delta < prev, `分差 ${gap}、${sg} 局制 ${a}:${b} 应该比前一个比分差`);
+        assert.ok(x.delta * (x.perf - x.expPerf) >= 0, '综合表现高于预期就涨、低于就跌');
+        prev = x.delta;
+      });
+    });
+  });
 });
 
 test('三大真实场景验证：防高分刷蛋、防低自评慢速炸鱼（连胜加速）、一般球友连胜突破天花板与低分对手正常赢球不掉分', () => {
@@ -104,7 +124,7 @@ test('三大真实场景验证：防高分刷蛋、防低自评慢速炸鱼（�
   assert.ok(rFarm.players.low29.level >= 2.48, `低分新手输给高一档以上对手几乎不掉分：${rFarm.players.low29.level}`);
   assert.ok(!rFarm.explain[farmMatches[10]._id].hi.streakBoost, '赢低自己 0.5 以上的对手不触发连胜加速');
 
-  // 1B. 高手填 2.0 低自评混 4 局制新手局：4 场内迅速冲上 3.1+ 脱离新手池，后续对 3.0/3.5 连胜触发连胜加速冲回 3.9+
+  // 1B. 高手填 2.0 低自评混 4 局制新手局：4 场内冲上 2.9+ 脱离新手池，后续对 3.0/3.5 连胜触发连胜加速冲回 3.8+（2026-12-27 调小步子后比原来慢一两场，换来平时更稳）
   const base2 = { pre: [], start: { smurf: 2.0 } };
   const opps = [2.5, 2.5, 2.5, 2.5, 3.0, 3.0, 3.0, 3.5, 3.5, 3.5];
   const smurfMs = opps.map((lv, idx) => {
@@ -116,10 +136,10 @@ test('三大真实场景验证：防高分刷蛋、防低自评慢速炸鱼（�
   });
   const rSmurf = R.computeRatings(base2.pre.concat(smurfMs), base2.start);
   const hSmurf = rSmurf.players.smurf.history;
-  assert.ok(hSmurf[3].level >= 3.10, `第 4 场即冲出 2.5 新手区：${hSmurf[3].level}`);
+  assert.ok(hSmurf[3].level >= 2.90, `第 4 场即冲出 2.5 新手区：${hSmurf[3].level}`);
   assert.ok(rSmurf.explain[smurfMs[6]._id].smurf.streakBoost, '定级期后继续超预期连胜同级对手触发连胜加速');
   assert.ok(R.whyOf(rSmurf, smurfMs[6]._id, 'smurf').notes.some((t) => /连胜加速/.test(t)));
-  assert.ok(rSmurf.players.smurf.level >= 3.90, `10 场内回到真实 4.0 档位附近：${rSmurf.players.smurf.level}`);
+  assert.ok(rSmurf.players.smurf.level >= 3.80, `10 场内回到真实 4.0 档位附近：${rSmurf.players.smurf.level}`);
 
   // 2. 一般球友 2.50 对同级 2.50 连续赢 15 场 4:2：突破旧算法 2.88 封顶，顺利升上 3.00+
   const base3 = settled({ hero: 2.5 });
@@ -173,7 +193,7 @@ test('对手还在定级期（2026-12-04）：定级完成的一方按对手已�
   const second = one(['me'], ['nb'], 'a', [{ a: 6, b: 3 }]);
   const s2 = why(pre.concat(first, second), start, second._id, 'me');
   assert.ok(Math.abs(s2.x.rel - 0.2) < 1e-12 && s2.x.delta !== 0);
-  assert.ok(Math.abs(s2.x.delta - 0.6 * (s2.x.perf - s2.x.expPerf) * s2.x.weight * s2.x.damp * 0.2) < 1e-12);
+  assert.ok(Math.abs(s2.x.delta - 0.4 * (s2.x.perf - s2.x.expPerf) * s2.x.weight * s2.x.damp * 0.2) < 1e-12);
   assert.ok(s2.w.notes.some((t) => /对方还在定级期.*20%/.test(t)));
   // 自己也在定级期：不打折
   const both = one(['nb2'], ['nb3'], 'a', [{ a: 6, b: 2 }]);
@@ -197,7 +217,7 @@ test('双打搭档是新人（2026-12-04）：自评不准的新搭档会让队�
   const m = one(['me', 'nb'], ['o1', 'o2'], 'b', [{ a: 2, b: 6 }], { type: 'double' });
   const { r, w, x } = why(pre.concat(m), start, m._id, 'me');
   assert.strictEqual(x.rel, 0.5, '搭档第 1 场：队伍平均里有一半是没定级的，按一半计');
-  assert.ok(Math.abs(x.delta - 0.6 * (x.perf - x.expPerf) * x.weight * x.damp * 0.5) < 1e-12, '老球员这场的下调按一半计');
+  assert.ok(Math.abs(x.delta - 0.4 * (x.perf - x.expPerf) * x.weight * x.damp * 0.5) < 1e-12, '老球员这场的下调按一半计');
   assert.ok(w.notes.some((t) => /搭档或对手还在定级期，赛前预期不够准，这场对你的影响按 50% 计算/.test(t)));
   assert.ok(w.notes.some((t) => t === '双打按两人平均水平作为队伍水平'), '搭档（定级中、全额）和自己变化不同：不说「变化相同」');
   const nb = r.explain[m._id].nb;
@@ -259,7 +279,7 @@ test('定级中沿用「定级中 N/5」；不足 8 局按比例、到了上下�
   assert.deepStrictEqual(list.map((m) => R.whyOf(r, m._id, 'me').provText), ['定级中 1/5', '定级中 2/5', '定级中 3/5', '定级中 4/5', '定级中 5/5', '']);
   assert.match(R.whyOf(r, list[0]._id, 'me').provNote, /前 5 场是定级期/);
   const short = one(['me'], ['op'], 'a', [{ a: 4, b: 1 }]);
-  assert.ok(why([short], {}, short._id, 'me').w.notes.indexOf('这场一共 5 局（不到 8 局），变化幅度按 5/8 计算') >= 0);
+  assert.ok(why([short], {}, short._id, 'me').w.notes.indexOf('这场一共 5 局（不到 8 局），变化幅度会小一些') >= 0);
   assert.ok(!why([list[0]], {}, list[0]._id, 'me').w.notes.some((t) => /不到 8 局/.test(t)), '8 局及以上不提');
   // 上限：涨到 7.0 停住；已经在 7.0 就没有变化
   const top = one(['me'], ['op'], 'a', [{ a: 6, b: 0 }]);

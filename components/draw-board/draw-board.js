@@ -162,7 +162,7 @@ Component({
       if (isTeam && groups.length) {
         const rows = [];
         groups.forEach((g) => g.table.forEach((r) => rows.push(r)));
-        memW = memWidth(rows, 26, 48, 180);
+        memW = memWidth(rows, 26, 48, 170);
       }
       if (v) {
         koPending = d.mode === 'groups_ko' && !v.complete;
@@ -187,7 +187,7 @@ Component({
             m.cpIn = rIdx > 0 && (m.a.name === cn || m.b.name === cn);
           }));
         }
-        colH = (rounds.length ? rounds[0].matches.length : 0) * (isTeam ? 300 : 168); // 遭遇赛一队三行，格子高一些
+        colH = (rounds.length ? rounds[0].matches.length : 0) * (isTeam ? 404 : 176); // 遭遇赛一队三行，格子高一些
         if (isTeam) {
           const sides = [];
           rounds.concat(third ? [{ matches: [third] }] : []).forEach((rd) => rd.matches.forEach((m) => sides.push(m.a, m.b)));

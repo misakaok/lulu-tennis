@@ -134,8 +134,8 @@ test('活动详情：已生成对阵的活动先用本机战绩画出场次；�
 });
 
 test('比赛详情：只打一盘且打了抢七，不放只有一格的「第 1 盘」，抢七分数写在大比分下面；多盘照常列每盘', () => {
-  const board = (sets) => {
-    const rec = { _id: 'm1', date: '2026-12-06', a: ['我'], b: ['对手'], aIds: ['me'], bIds: ['op'], aKeys: ['me'], bKeys: ['op'], winner: 'b', sets, type: 'single', status: 'official' };
+  const board = (sets, extra) => {
+    const rec = { _id: 'm1', date: '2026-12-06', a: ['我'], b: ['对手'], aIds: ['me'], bIds: ['op'], aKeys: ['me'], bKeys: ['op'], winner: 'b', sets, type: 'single', status: 'official', ...extra };
     const p = load('pkg-manage/match/match.js', { navigateTo() {} }, {
       '../../utils/cloud': { call: () => new Promise(() => {}) },
       '../../utils/db': {
@@ -148,6 +148,9 @@ test('比赛详情：只打一盘且打了抢七，不放只有一格的「第 1
     return p.data.m;
   };
   const one = board([{ a: 3, b: 4, tbA: 4, tbB: 7 }]);
+  // 遭遇赛轮次里已经写了单打 / 双打：下面一行不再重复；其他活动照旧写
+  const dup = (stage) => board([{ a: 2, b: 4 }], { drawId: 'd1', drawTitle: '遭遇赛', stage }).dupType;
+  assert.deepStrictEqual([dup('淘汰赛 · 决赛 · 双打'), dup('决赛')], [true, false]);
   assert.deepStrictEqual([one.bigA, one.bigB, one.bigLbl, one.showSets], [3, 4, '局分 · 抢七 4-7', false]);
   const plain = board([{ a: 6, b: 3 }]);
   assert.deepStrictEqual([plain.bigLbl, plain.showSets], ['局分', false]);
@@ -174,6 +177,7 @@ test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / �
     assert.strictEqual(p.data.loading, false, '不显示「加载中…」');
     assert.strictEqual(p.data.ready, false);
     assert.deepStrictEqual([p.data.m.bigA, p.data.m.bigB, p.data.m.bigLbl, p.data.m.a[0].name], [6, 3, '局分', '我']);
+    assert.strictEqual(p.data.m.dupType, false);
     // 「这场的水平分」也先用本机战绩算好，云端读完不再插进一张卡片（不闪）
     assert.ok(p.data.why && !p.data.why.none, '水平分说明先显示');
     const why0 = JSON.stringify(p.data.why);

@@ -74,6 +74,10 @@
 .has-champ .d-cnt { flex: 1 0 auto; white-space: nowrap; } /* 有冠军小块的那一行：人数不缩，放不下时先缩冠军小块，免得人数被挤成 0 宽叠到小块上 */
 .d-champ-l { flex: none; margin-right: 8rpx; }
 .d-champ-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 遭遇赛的冠军队：三个人名写全，字小一号、斜杠收紧；昵称特别长时在人名之间换行，不省略 */
+.d-champ.team { flex-wrap: wrap; font-size: 22rpx; padding: 0 12rpx; }
+.d-champ-m { flex: none; }
+.d-champ-s { margin: 0 4rpx; }
 /* 我的关系、冠军、进度都靠左接着排（不再把冠军推到右下角，卡片中间不空一块） */
 .d-foot { display: flex; align-items: center; flex-wrap: wrap; margin-top: 16rpx; }
 .d-roles { display: flex; flex-wrap: wrap; }

@@ -60,14 +60,12 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .st-cnt { font-size: 22rpx; font-weight: 600; color: rgba(255, 255, 255, 0.9); white-space: nowrap; }
 
 .st-stage { position: relative; display: flex; align-items: center; justify-content: center; height: 320rpx; margin: 6rpx 0 4rpx; }
-.st-stage-empty { height: 260rpx; opacity: 0.92; }
 .st-glow {
   position: absolute; bottom: 14rpx; width: 220rpx; height: 34rpx; border-radius: 50%; pointer-events: none;
   background: radial-gradient(ellipse, rgba(64, 62, 116, 0.24) 0%, rgba(64, 62, 116, 0) 72%);
 }
 .st-art-wrap { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; }
 .st-stage .st-art { width: 304rpx; height: 304rpx; background: transparent; border-radius: 0; }
-.st-stage-empty .st-art { width: 244rpx; height: 244rpx; background: transparent; border-radius: 0; }
 .st-arr {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
   width: 60rpx; height: 60rpx; border-radius: 50%;
@@ -89,13 +87,10 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
   background: #C9E33A; color: #2E3600; font-size: 26rpx; font-weight: 700;
 }
 
-/* 空展台 */
-.hero-empty { text-align: center; padding: 28rpx 28rpx 34rpx; }
-.st-empty-t { font-size: 30rpx; font-weight: 700; color: #fff; margin-top: 8rpx; }
-.st-empty-btn {
-  display: inline-block; margin-top: 20rpx; height: 68rpx; line-height: 68rpx; padding: 0 40rpx; border-radius: 999rpx;
-  background: #C9E33A; color: #2E3600; font-size: 26rpx; font-weight: 700;
-}
+/* 还没有球拍：展台中间一个淡白的「＋」（横竖两条画出来，各机型都居中） */
+.st-plus { position: relative; width: 112rpx; height: 112rpx; border-radius: 50%; box-sizing: border-box; background: rgba(255, 255, 255, 0.22); border: 1rpx solid rgba(255, 255, 255, 0.4); }
+.st-plus::before, .st-plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 44rpx; height: 6rpx; margin: -3rpx 0 0 -22rpx; border-radius: 3rpx; background: #fff; }
+.st-plus::after { width: 6rpx; height: 44rpx; margin: -22rpx 0 0 -3rpx; }
 
 /* 高对比白卡：当前穿线与使用进度（方案 B） */
 .str-card { padding: 26rpx 28rpx; }
@@ -106,6 +101,7 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .pg-ti { padding: 4rpx 18rpx; border-radius: 999rpx; font-size: 22rpx; font-weight: 600; color: #70708C; }
 .pg-ti.on { background: #fff; color: #4F4F7D; font-weight: 700; box-shadow: 0 2rpx 6rpx rgba(80, 80, 140, 0.12); }
 .pg-pct { font-size: 36rpx; font-weight: 800; color: #4F4F7D; line-height: 1; }
+.pg-pct.none { color: #C5C5DA; font-weight: 600; }
 .pg-bar { height: 14rpx; border-radius: 7rpx; background: #E9E9F4; overflow: hidden; }
 .pg-fill { height: 100%; border-radius: 7rpx; background: linear-gradient(90deg, #A3A3CB, #C9E33A); }
 .pg-fill.soon { background: #E0B34A; }

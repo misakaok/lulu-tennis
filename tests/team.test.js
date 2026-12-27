@@ -228,14 +228,14 @@ test('积分榜 · 遭遇赛：三人各占一行；正在打的这次对抗公�
   // 三行的「单打 / 双打」上下对齐（12-13 用户要求）：名字占满剩下的宽度，种子号在标签前面
   // 三行的「单打 / 双打」上下对齐、离名字不远（12-13 用户要求）：三栏网格，名字栏取这一队最长的名字，种子号在名字栏里
   assert.ok(/\.t-mems \{ display: grid; justify-content: start;/.test(css) && /\.pl-mems \{[^}]*display: grid; justify-content: start;/.test(css));
-  // 所有队对齐：名字栏宽度整张积分榜统一，按最长的名字（「Alice」第一行带种子号时加上种子号），最多 180rpx
+  // 所有队对齐：名字栏宽度整张积分榜统一，按最长的名字（「Alice」第一行带种子号时加上种子号），最多 170rpx（头像 50rpx，再宽标签会碰到「胜」那一列）
   assert.ok(/class="t-name t-mems" style="grid-template-columns: auto \{\{memW\}\}rpx auto"/.test(xml) && (xml.match(/style="grid-template-columns: auto \{\{pmemW\}\}rpx auto"/g) || []).length === 2);
   const data = run(drawOf(env, id), recsOf(env, id));
   assert.strictEqual(data.memW, Math.ceil(5 * 0.6 * 26) + 4, '最长的是 5 个英文字母');
   const long = JSON.parse(JSON.stringify(drawOf(env, id)));
   long.teams[T1] = ['这个名字特别特别长的球友', 'Bob', 'Carl'];
   long.groups[0].members[0].name = T1;
-  assert.strictEqual(run(long, []).memW, 180, '再长也不超过格子能放下的宽度');
+  assert.strictEqual(run(long, []).memW, 170, '再长也不超过格子能放下的宽度');
   assert.ok((xml.match(/<view class="mem-n">[^\n]*seed[^\n]*<\/view>\n\s*<view class="mem-c">/g) || []).length === 3, '种子号在名字栏里，标签单独一栏');
 });
 
@@ -375,7 +375,7 @@ test('活动详情 · 遭遇赛：分组循环本队阵容合并为 1 行锁定�
     Object.assign(d, E.publicDraw(drawOf(env, id)));
     return (await view('gus', false)).schedule.find((x) => x.tieHead && x.tieHead.key === t.key).tieHead;
   };
-  assert.strictEqual((await headNow()).show, true);
+  { const h = await headNow(); assert.deepStrictEqual([h.show, h.names], [true, true]); }
   ok(await asAdmin(env, 'revealLineups', { drawId: id }));
   assert.strictEqual((await headNow()).show, false);
   for (const sub of ['s', 'd']) {
@@ -383,7 +383,7 @@ test('活动详情 · 遭遇赛：分组循环本队阵容合并为 1 行锁定�
     ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: x.key, sets: [{ a: 4, b: 1 }] }));
   }
   const end = await headNow();
-  assert.deepStrictEqual([end.show, end.lineup, /^2:0/.test(end.score)], [true, '对抗结果', true]);
+  assert.deepStrictEqual([end.show, end.names, end.lineup, /^2:0/.test(end.score)], [true, false, '对抗结果', true]);
 });
 
 test('遭遇赛 · 换了对手要重新交：单淘汰前面改了比分、这次对抗换了对手，之前交的不算「已交」、不会被公布；没公布时录分提示阵容还没公布', async () => {
@@ -427,7 +427,7 @@ test('遭遇赛 · 换了对手要重新交：单淘汰前面改了比分、这�
   const l = env.coll('draws')[id].lineups['k0-0'];
   assert.deepStrictEqual(l.teams.map((t, i) => [t, l.singles[i]]).sort(), [[T2, 'Dora'], [T3, 'Hana']]);
   assert.deepStrictEqual(card(null)[T3], ['Hana:单打:s on', 'Gus:双打:d on', 'Ivy:双打:d on'], '公布后大家都看得到');
-  assert.ok(boardOf()(drawOf(env, id), recsOf(env, id)).colH === 300 && /class="pl-mems"/.test(read('components/draw-board/draw-board.wxml')), '格子变高、不叠头像');
+  assert.ok(boardOf()(drawOf(env, id), recsOf(env, id)).colH === 404 && /class="pl-mems"/.test(read('components/draw-board/draw-board.wxml')), '格子变高、不叠头像');
   assert.ok(/fixtureVersion/.test(read('cloudfunctions/tennis/index.js').split('async function revealLineups')[1].split('async function drawDetail')[0]), '公布时核对期间没人改过比分');
 });
 
@@ -554,6 +554,29 @@ test('P1-11 · 遭遇赛周边全链路：未公布阵容时的下一场 / 排�
   assert.ok(pm.rounds[0].matches[0].slot.includes('10:00'), '长图带上子场次排期');
   assert.strictEqual(pm.rounds[1].matches[0].tieNote, '局数 6:4', '长图 1:1 对阵卡带局数说明');
   assert.strictEqual(pm.championMembers.length, 3);
+  // 长图（2026-12-27）：遭遇赛三个名字写全——冠军三人并排、每次对抗占满一行，不再用半宽卡片截断；决赛 1:1 写明局数
+  assert.deepStrictEqual([pm.summary.finalScore, pm.summary.finalNote], ['1-1', '局数 6:4']);
+  for (const model of [pm, DP.buildModel(dKo, koMs, { mode: 'summary' })]) {
+    const texts = [];
+    const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? (t) => ({ width: Array.from(t).length * parseInt(/(\d+)px/.exec(o.font)[1], 10) * 0.55 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'fillText' ? (t) => texts.push(String(t)) : /^(drawImage)$/.test(k) ? undefined : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
+    assert.strictEqual(DP.paint(ctx, model, ''), DP.measureHeight(model));
+    assert.ok(['Alice', 'Bob', 'Carl'].every((n) => texts.includes(n)) && !texts.some((t) => /…/.test(t)), '冠军三人各写各的，没有省略');
+    assert.ok(texts.some((t) => /1:1.*局数 6:4/.test(t)));
+  }
+  // 活动首页卡片：遭遇赛不计 LULU 积分也显示冠军队（2026-12-27 用户要求），决赛没打完不显示
+  const homeDef = loadDef('pages/draw/draw.js', {
+    '../../utils/db': { cachedOpenid: () => '', cachedMySignups: () => [], cachedDraws: () => [], cachedMatches: () => [], withoutRemoved: (x) => x, recentRemoved: () => null },
+    '../../utils/alerts': { drawTagOf: () => null, version: () => 1, nextMoved: () => false, applyBadges() {} },
+    '../../utils/member': { knownActive: () => false, isAdminLocal: () => false },
+  }, {});
+  const champOf = (list) => {
+    const pg = Object.assign({}, homeDef, { data: JSON.parse(JSON.stringify(homeDef.data)), setData(o) { Object.assign(this.data, o); } });
+    pg.myId = ''; pg.draws = [dKo]; pg.matches = list; pg.signups = [];
+    pg.render();
+    return plain(pg.data.shown[0].sign.champTeam || []).join(' / ');
+  };
+  assert.strictEqual(champOf(koMs), T1);
+  assert.ok(!champOf(koMs.slice(0, 5)), '决赛没打完不显示冠军');
 
   // 11e: 撤销遭遇赛半决赛比分时，递增 fixtureVersion 且清理失效的后续已公布阵容
   const env = setup();

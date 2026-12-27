@@ -10,7 +10,7 @@
       <image class="bg-img" src="/pkg-manage/images/bg-score.jpg" mode="aspectFill" />
       <view class="hero-top">
         <view wx:if="{{m.event}}" class="hero-tag" bindtap="openEvent">{{m.event}} ›</view>
-        <view class="hero-meta">{{m.dupDate ? '' : m.date + ' · '}}{{m.typeText}} · {{m.format}}</view>
+        <view class="hero-meta">{{m.dupDate ? '' : m.date + ' · '}}{{m.dupType ? '' : m.typeText + ' · '}}{{m.format}}</view>
       </view>
       <view class="hero-main">
         <view class="hs {{m.winner === 'a' ? 'w' : 'l'}}">

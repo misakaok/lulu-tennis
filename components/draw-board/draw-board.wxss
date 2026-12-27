@@ -25,6 +25,16 @@
 .champ-score { font-size: 26rpx; font-weight: 700; color: #587400; }
 .champ-cup { flex: none; width: 108rpx; height: 108rpx; margin-left: 16rpx; } /* 冠军章牌（和生涯成就徽章同一张），不用 emoji */
 
+/* 遭遇赛冠军卡：三人等宽并排，每人头像套黄绿圈、名字写在下面；决赛结果占满下面一行，放不下就换行 */
+.champ.tm { flex-wrap: wrap; padding: 28rpx 30rpx 24rpx; }
+.champ-mems { flex: 1; min-width: 0; display: flex; }
+.champ-m { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.champ-m .champ-ring { margin-right: 0; padding: 4rpx; }
+.champ-mn { max-width: 100%; margin-top: 10rpx; padding: 0 4rpx; box-sizing: border-box; font-size: 28rpx; font-weight: 700; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.champ-foot { width: 100%; display: flex; align-items: flex-start; margin-top: 20rpx; padding-top: 18rpx; border-top: 1rpx solid #EFEFF6; }
+.champ-foot .champ-lbl { margin-left: 0; }
+.champ-foot .champ-final { flex: 1; min-width: 0; margin: 0 0 0 14rpx; line-height: 1.5; white-space: normal; }
+
 /* 轮次快捷跳转胶囊（TNNS Live 顶部轮次条） */
 .rd-nav { width: 100%; white-space: nowrap; margin-bottom: 16rpx; }
 .rd-nav-in { display: inline-flex; padding: 2rpx 0; }
@@ -39,10 +49,10 @@
 /* 左右各让出 6rpx 给卡片阴影，再用负边距拉回：对阵卡片左边和上面的分组卡片对齐 */
 .scroller { width: calc(100% + 12rpx); margin: 0 -6rpx; white-space: nowrap; }
 .bracket { display: inline-flex; padding: 2rpx 6rpx 12rpx; }
-.col { width: 312rpx; flex: none; margin-right: 36rpx; }
-.col.dbl { width: 344rpx; }
+.col { width: 324rpx; flex: none; margin-right: 36rpx; }
+.col.dbl { width: 374rpx; }
 .col:last-child { margin-right: 6rpx; }
-/* 栏头只写淡色小字（2026-12-03 去掉底色块）。轮次胶囊只在三轮以上或双打时显示：单打两列一屏放得下，双打两列（344rpx×2）比屏幕宽，要靠胶囊跳到最后一轮。有胶囊时不再写栏头（重复） */
+/* 栏头只写淡色小字（2026-12-03 去掉底色块）。轮次胶囊只在三轮以上或双打时显示：单打两列一屏放得下，双打两列（374rpx×2）比屏幕宽，要靠胶囊跳到最后一轮。有胶囊时不再写栏头（重复） */
 .col-title { text-align: center; font-size: 22rpx; font-weight: 600; color: #70708C; letter-spacing: 1rpx; padding: 4rpx 0; margin-bottom: 10rpx; }
 .col-body { display: flex; flex-direction: column; }
 .cell { flex: 1; display: flex; align-items: center; position: relative; }
@@ -57,7 +67,7 @@
 .match.pending { border-color: #B9B9DA; border-style: dashed; }
 
 .pl {
-  position: relative; display: flex; align-items: center; height: 64rpx; padding: 0 14rpx 0 16rpx;
+  position: relative; display: flex; align-items: center; height: 68rpx; padding: 0 14rpx 0 16rpx;
   font-size: 24rpx; color: #2E2E4A;
 }
 .pl + .pl { border-top: 1rpx solid #EFEFF6; }
@@ -73,16 +83,14 @@
 /* 单淘汰卡片内小圆头像 */
 .pl-avs { flex: none; display: flex; align-items: center; margin-right: 10rpx; }
 .pl-av {
-  width: 34rpx; height: 34rpx; border-radius: 50%; flex: none; box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center; font-size: 16rpx; font-weight: 700; color: #2E2E4A; /* 头像里的首字，圆只有 34rpx，例外 */
+  width: 46rpx; height: 46rpx; border-radius: 50%; flex: none; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; font-size: 20rpx; font-weight: 700; color: #2E2E4A; /* 单打、双打、遭遇赛一样大（2026-12-27 用户要求）；改大小时 draw-board.js 的 colH 一起改。头像里的首字，例外 */
 }
-.pl-av.sm { width: 28rpx; height: 28rpx; font-size: 14rpx; } /* 双打两人叠放的小头像首字，例外 */
-.pl-av.ov { margin-left: -8rpx; border: 2rpx solid #fff; }
+.pl-av.ov { margin-left: -14rpx; border: 2rpx solid #fff; }
 /* 遭遇赛：一队三人各占一行（不叠头像），格子变高；比分格竖直居中 */
-.col.team { width: 360rpx; }
+.col.team { width: 378rpx; }
 .pl.tm { height: auto; padding-top: 12rpx; padding-bottom: 12rpx; }
-.pl-mems { flex: 1; min-width: 0; display: grid; justify-content: start; align-items: center; column-gap: 10rpx; row-gap: 6rpx; }
-.pl-av.mem { width: 28rpx; height: 28rpx; font-size: 14rpx; } /* 小头像首字，例外 */
+.pl-mems { flex: 1; min-width: 0; display: grid; justify-content: start; align-items: center; column-gap: 10rpx; row-gap: 8rpx; }
 .pl-mems .mem-t { font-size: 22rpx; }
 .seed.after { margin: 0 0 0 8rpx; }
 
@@ -150,7 +158,7 @@
 .g-name { position: relative; z-index: 1; font-size: 32rpx; font-weight: 700; color: #fff; }
 .g-count { position: relative; z-index: 1; font-size: 24rpx; color: rgba(255, 255, 255, 0.9); }
 
-.t-row { position: relative; display: flex; align-items: center; height: 72rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; }
+.t-row { position: relative; display: flex; align-items: center; height: 80rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; }
 .t-row.t-head { height: 48rpx; border-top: 0; font-size: 22rpx; color: #70708C; }
 .t-row.mine { background: #F6F6FB; margin: 0 -10rpx; padding: 0 10rpx; border-radius: 12rpx; }
 .t-row.q::before {
@@ -159,20 +167,18 @@
 }
 .t-row.q .t-rank { color: #5E5E96; }
 .t-rank { width: 42rpx; flex: none; color: #70708C; font-weight: 600; text-align: center; font-size: 24rpx; }
-.t-rank.first { color: #2E3600; background: #C9E33A; border-radius: 50%; height: 36rpx; line-height: 36rpx; width: 36rpx; margin: 0 3rpx; font-size: 22rpx; font-weight: 700; }
+.t-rank.first { color: #2E3600; background: #C9E33A; border-radius: 50%; height: 36rpx; line-height: 36rpx; width: 36rpx; margin: 0 4rpx 0 2rpx; /* 不写 3rpx：小数像素被舍掉，这一行的头像会偏左 */ font-size: 22rpx; font-weight: 700; }
 .t-name { flex: 1; min-width: 0; display: flex; align-items: center; margin-left: 8rpx; }
 .t-avs { flex: none; display: flex; align-items: center; margin-right: 10rpx; }
 .t-av {
-  width: 38rpx; height: 38rpx; border-radius: 50%; flex: none; box-sizing: border-box;
-  display: flex; align-items: center; justify-content: center; font-size: 18rpx; font-weight: 700; color: #2E2E4A; /* 头像里的首字，例外 */
+  width: 50rpx; height: 50rpx; border-radius: 50%; flex: none; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center; font-size: 22rpx; font-weight: 700; color: #2E2E4A; /* 单打、双打、遭遇赛一样大（2026-12-27 用户要求） */
 }
-.t-av.sm { width: 32rpx; height: 32rpx; font-size: 15rpx; } /* 双打两人叠放的小头像首字，例外 */
-.t-av.ov { margin-left: -10rpx; border: 2rpx solid #fff; }
+.t-av.ov { margin-left: -16rpx; border: 2rpx solid #fff; }
 /* 遭遇赛：一队三人各占一行，行高跟着内容走 */
 .t-row.team { height: auto; padding: 16rpx 0; }
 .t-row.team.mine { padding: 16rpx 10rpx; }
-.t-mems { display: grid; justify-content: start; align-items: center; column-gap: 12rpx; row-gap: 8rpx; }
-.t-av.mem { width: 30rpx; height: 30rpx; font-size: 15rpx; } /* 小头像首字，例外 */
+.t-mems { display: grid; justify-content: start; align-items: center; column-gap: 10rpx; row-gap: 10rpx; }
 /* 一队三人：三栏网格「头像 | 名字 | 标签」，名字栏宽度由组件按整张表最长的名字算好写在 style 里（放不下才省略）：
    所有队的「单打 / 双打」上下对齐、离名字也不远（12-13 用户要求：所有队对齐，间距也别太开） */
 .mem-n { display: flex; align-items: center; min-width: 0; }
