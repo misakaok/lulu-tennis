@@ -1082,9 +1082,115 @@ async function onMediaCheck(ev) {
     rec = await getPhotoCheck(trace);
     if (!rec) return 'success';
   }
+  if (rec.kind === 'banner') { await settleBanner(trace, status, label); return 'success'; }
   if (rec.status !== 'checking' || !rec.playerId || !rec.request) return 'success'; // 以前版本的球拍照片检测（kind: 'racket'，没有 playerId）不再处理
   await settleCheck(trace, status, label);
   return 'success';
+}
+
+/* ---------- 活动首页轮播图（2026-12-27 用户要求） ---------- */
+// 只有管理员能传、换冠军、排顺序、删除；所有人只看得到检测通过的。文件和球员照片同一套：客户端传到 avatars/<本人>/，
+//   服务端复制到客户端不可读写的 banners/<本人>/ 再检测，只认明确 pass。
+//   banners（仅管理端可读写）：{ uid, fileID, trace, status: checking / pass / reject / error, drawId 显示哪个活动的冠军（可空）, order 大的在前, at }
+//   冠军名字不存：小程序按活动现在的对阵算，改了比分、删了活动自动跟着变
+const BANNERS = 'banners', BANNER_MAX = 6;
+async function settleBanner(trace, status, label) {
+  const files = await photoTransaction(async (tx) => {
+    const check = tx.collection('avatar_checks').doc(trace);
+    const c = await readOptionalDoc(check);
+    if (!c || c.kind !== 'banner' || c.status !== 'checking') return [];
+    const ref = tx.collection(BANNERS).doc(c.bannerId);
+    const b = await readOptionalDoc(ref);
+    const current = !!b && b.trace === trace && b.status === 'checking';
+    const pass = current && status === 'pass' && photoPathOk(c.fileID, c.uid, BANNERS, true);
+    await check.update({ data: { status: current ? status : 'replaced', label: Number(label) || 0, checkedAt: db.serverDate() } });
+    if (current) await ref.update({ data: pass ? { status: 'pass' } : { status: status === 'error' ? 'error' : 'reject', fileID: '' } });
+    return pass ? [] : [c.fileID];
+  });
+  await removeFiles(files);
+}
+async function bannerDraw(drawId) {
+  if (drawId === undefined || drawId === '') return '';
+  const d = typeof drawId === 'string' ? await getDoc('draws', drawId) : null;
+  if (!d || d.deleted) deny('这个活动已经不在了，请重新选择');
+  return drawId;
+}
+async function bannerOf(id) {
+  const b = typeof id === 'string' && id ? await getDoc(BANNERS, id) : null;
+  if (!b) deny('这张照片已经不在了，请刷新');
+  return b;
+}
+async function bannerAdd({ fileID, drawId }, uid) {
+  if (!photoPathOk(fileID, uid)) deny('照片位置不对，请重新选择');
+  let snapshot = '', id = '';
+  try {
+    const link = await bannerDraw(drawId);
+    const live = (await allDocs(BANNERS, {})).filter((b) => b.status === 'pass' || b.status === 'checking');
+    if (live.length >= BANNER_MAX) deny(`最多放 ${BANNER_MAX} 张，请先删掉一张`);
+    id = crypto.randomBytes(16).toString('hex');
+    const { fileContent } = await cloud.downloadFile({ fileID });
+    snapshot = (await cloud.uploadFile({ cloudPath: `${BANNERS}/${uid}/${id}.jpg`, fileContent })).fileID;
+    if (!photoPathOk(snapshot, uid, BANNERS)) throw new Error('invalid snapshot');
+    const url = (await tempUrls([snapshot]))[snapshot];
+    const trace = url ? await submitMediaCheck(url, uid) : '';
+    if (!trace) throw new Error('media check unavailable');
+    const now = Date.now();
+    await db.collection(BANNERS).doc(id).set({ data: { uid, fileID: snapshot, trace, status: 'checking', drawId: link, order: now, at: now, createdAt: db.serverDate() } });
+    await db.collection('avatar_checks').doc(trace).set({ data: { kind: 'banner', bannerId: id, uid, fileID: snapshot, status: 'checking', at: now, createdAt: db.serverDate() } });
+    // 检测结果已经先到了：现在补处理
+    const early = await getPhotoCheck(EARLY + trace);
+    if (early) {
+      await settleBanner(trace, early.result, early.label);
+      try { await db.collection('avatar_checks').doc(EARLY + trace).remove(); } catch (e) {}
+    }
+    return { id };
+  } catch (e) {
+    await removeFiles([snapshot]);
+    if (snapshot) { try { await db.collection(BANNERS).doc(id).remove(); } catch (x) {} }
+    if (e instanceof Deny) throw e;
+    console.error('[轮播图] 上传失败', e && (e.errMsg || e.message));
+    return deny('照片暂时无法完成安全检测，请稍后再试');
+  } finally { await removeFiles([fileID]); }
+}
+async function bannerSet({ id, drawId }) {
+  await bannerOf(id);
+  await db.collection(BANNERS).doc(id).update({ data: { drawId: await bannerDraw(drawId) } });
+  return {};
+}
+// 往前挪一位：和前面那张换 order
+async function bannerMove({ id }) {
+  const list = (await allDocs(BANNERS, {})).sort(bannerOrder);
+  const i = list.findIndex((b) => b._id === id);
+  if (i < 0) deny('这张照片已经不在了，请刷新');
+  if (i === 0) return {};
+  const [a, b] = [list[i - 1], list[i]];
+  await photoTransaction(async (tx) => {
+    const ra = tx.collection(BANNERS).doc(a._id), rb = tx.collection(BANNERS).doc(b._id);
+    if (!(await readOptionalDoc(ra)) || !(await readOptionalDoc(rb))) deny('照片刚有变化，请刷新');
+    await ra.update({ data: { order: b.order } });
+    await rb.update({ data: { order: a.order === b.order ? a.order + 1 : a.order } });
+  });
+  return {};
+}
+async function bannerRemove({ id }, uid) {
+  const b = await bannerOf(id);
+  await db.collection(BANNERS).doc(id).remove();
+  await removeFiles([b.fileID]);
+  await logAction({ type: 'bannerRemove', target: id, by: uid, byAdmin: true });
+  return {};
+}
+const bannerOrder = (a, b) => (b.order || 0) - (a.order || 0) || (a._id < b._id ? -1 : 1);
+// 所有人：检测通过的；管理员带 manage: true：连检测中、没通过的一起（检测超过 1 小时没结果的判为出错）
+async function bannerList({ manage }, uid) {
+  const all = manage === true && isAdmin(uid);
+  let list = (await allDocs(BANNERS, all ? {} : { status: 'pass' })).sort(bannerOrder);
+  if (all) {
+    const late = list.filter((b) => b.status === 'checking' && Date.now() - (b.at || 0) > PHOTO_CHECK_MAX_MS);
+    for (const b of late) await settleBanner(b.trace, 'error', 0);
+    if (late.length) list = (await allDocs(BANNERS, {})).sort(bannerOrder);
+  }
+  const urls = await tempUrls(list.map((b) => b.fileID).filter(Boolean));
+  return { list: list.filter((b) => all || urls[b.fileID]).map((b) => Object.assign({ id: b._id, drawId: b.drawId || '', url: urls[b.fileID] || '' }, all ? { status: b.status } : {})), max: BANNER_MAX };
 }
 
 // 检测中超过 PHOTO_CHECK_MAX_MS 还没结果：判为出错，删掉检测用的副本（晚到的结果因为不再是 checking 被忽略）
@@ -3038,7 +3144,7 @@ async function activeSet(ids, members) {
   return out;
 }
 // 本人资料带上 left（2026-12-01）：已不是正式成员（被移除 / 申请没通过 / 没加入）的，选人的地方（
-// 双打排班、选搭档、选人建活动）不再列出；历史战绩、名字照常显示
+// 选搭档、选人建活动）不再列出；历史战绩、名字照常显示
 function markLeft(p, active) {
   if (p && p.self && p._openid && !active[p._openid]) p.left = true;
   return p;
@@ -3081,7 +3187,7 @@ async function createMemberProfile(target, gender, uid) {
   return { ok: true, created: true };
 }
 
-const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, removeDraw: 1, restoreDraw: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, setDrawCup: 1, pinDraw: 1, setFillByes: 1, setPoolTier: 1 };
+const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, removeDraw: 1, restoreDraw: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, setDrawCup: 1, pinDraw: 1, setFillByes: 1, setPoolTier: 1, bannerAdd: 1, bannerSet: 1, bannerMove: 1, bannerRemove: 1 };
 
 // 本人状态：谁都能用，status 一律回 active（旧版小程序据此不进准入页）；顺手登记进成员名单（register）
 async function memberStatus(_d, uid) {
@@ -3901,7 +4007,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, bannerList, bannerAdd, bannerSet, bannerMove, bannerRemove, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

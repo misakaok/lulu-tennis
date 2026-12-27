@@ -43,7 +43,6 @@ const weatherSig = (d, plan) => { const l = E.locationOf(d.location); return l ?
 // 逐小时天气：天气字那一列按这几小时里最长的字数定宽（最多 5 个字），温度居中，左右空出一样宽
 const wFit = (w) => (w && w.kind === 'hourly' && Array.isArray(w.cells) ? Object.assign({}, w, { xw: Math.min(5, Math.max(1, ...w.cells.map((c) => String(c.text || '').length))) }) : w);
 const COURTS_FIRST = 11; // 一键排场先列前 11 片场地，加「更多」正好三行
-const TOOLS = [{ t: '场边记分', url: '/pkg-manage/scorer/scorer' }, { t: '排班与冲场', url: '/pkg-tools/mixer/mixer' }];
 
 // 退赛是怎么处理的（退赛名单、补结旧申请时用）
 const WD_POLICY = { walkover: '未赛场次判对手弃权胜', void: '取消全部小组成绩' };
@@ -568,13 +567,6 @@ Page({
       const p = d.place || {};
       wx.openLocation({ latitude: loc.latitude, longitude: loc.longitude, name: p.name || d.venue || '活动场地', address: p.address || '', scale: 16 });
     }
-  },
-  // 场边工具：场边记分（有没打完的一场，记分页自己会问继续还是新一场）、排班与冲场（名单在那一页自己选）；和以前战绩页右下角的一样
-  openTools() {
-    wx.showActionSheet({
-      itemList: TOOLS.map((t) => t.t),
-      success: (r) => { const t = TOOLS[r.tapIndex]; if (t) wx.navigateTo({ url: t.url }); },
-    });
   },
   openPoster() {
     if (!this.d || this.d.status === 'signup') return;
@@ -1106,7 +1098,6 @@ Page({
         return {
           key: x.key, round: x.round, aP: x.aP, bP: x.bP, winner: x.winner, done: x.done, score: x.score, st, win: !!side && x.done && x.winner === side,
           me: side ? `你和 ${mates.join('、')} 搭档，对手 ${opps.join('、')}` : '',
-          canScore: !x.done && !ended && (side !== '' || this.data.isOwner),
         };
       });
     }
@@ -1572,8 +1563,6 @@ Page({
     }
     this.openMatch(key, e.detail.ready);
   },
-  // 四人轮换：从这一轮直接进场边记分（录分页加载完自动打开记分器，完赛后带回这一轮、核对后正式提交）
-  openRotScorer(e) { wx.navigateTo({ url: `/pkg-manage/score/score?drawId=${this.id}&key=${e.currentTarget.dataset.key}&start=scorer` }); },
   tapItem(e) {
     const x = this.items.find((i) => i.key === e.currentTarget.dataset.key);
     if (E.lineupPending(x)) { wx.showToast({ title: '这次对抗的阵容还没公布', icon: 'none' }); return; }

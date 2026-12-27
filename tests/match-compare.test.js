@@ -65,7 +65,7 @@ test('比赛详情用 compareOf；排行页没有「比分」分段（和战绩�
   assert.ok(!/match-compare|match-center|Live\.|class="mf"|class="lc"/.test(rank), '排行页只有水平排行和 LULU 积分');
   assert.ok(!fs.existsSync(path.resolve(__dirname, '../utils/match-center.js')));
   // 实时比分 2026-12-02 做了又整个去掉（用户不要了）：页面、云函数、集合 live_scores 都不再有
-  const all = ['pages/index/index.wxml', 'pages/index/index.js', 'pages/draw-view/draw-view.js', 'pages/draw-view/draw-view.wxml', 'pkg-manage/scorer/scorer.js', 'utils/cloud.js', 'cloudfunctions/tennis/index.js'].map(read).join('\n');
+  const all = ['pages/index/index.wxml', 'pages/index/index.js', 'pages/draw-view/draw-view.js', 'pages/draw-view/draw-view.wxml', 'utils/cloud.js', 'cloudfunctions/tennis/index.js'].map(read).join('\n');
   assert.ok(!/live_scores|liveSync|liveList|liveStop|utils\/live|openLive|实时比分/.test(all), '实时比分已去掉');
   ['utils/live.js', 'utils/tally.js', 'pkg-manage/live', 'styles/live.wxss'].forEach((f) => assert.ok(!fs.existsSync(path.resolve(__dirname, '..', f)), f));
   assert.ok(!JSON.parse(read('app.json')).subpackages.some((p) => p.pages.includes('live/live')));

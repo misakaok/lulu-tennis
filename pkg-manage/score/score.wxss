@@ -60,12 +60,6 @@
 .rt-reason.on { background: #E9E9F4; color: #6E6EA3; font-weight: 600; }
 .h-slot { margin-top: 6rpx; font-size: 24rpx; opacity: 0.95; }
 
-/* 场边记分入口（还没录分的场次）和带入后的提示 */
-.sc-row { display: flex; align-items: center; justify-content: space-between; margin-top: 20rpx; padding: 18rpx 20rpx; background: #F6F6FB; border-radius: 20rpx; }
-.sc-t { flex: 1; min-width: 0; font-size: 24rpx; color: #5C5C76; line-height: 1.5; margin-right: 16rpx; }
-.sc-row .btn-line.mini { flex: none; }
-.sc-from { font-size: 24rpx; color: #6E6EA3; background: #EFEFF6; border-radius: 16rpx; padding: 12rpx 18rpx; margin-bottom: 12rpx; line-height: 1.5; }
-
 /* 未开打场次：赛前交手预览 & 水平分模拟 */
 .pre-hd { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 18rpx; }
 .pre-title { margin-bottom: 0; }

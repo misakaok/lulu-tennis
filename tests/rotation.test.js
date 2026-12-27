@@ -195,7 +195,7 @@ function loadDef(file, deps, wx) {
   return def;
 }
 
-test('活动详情：按轮次显示我这轮的搭档、对手和状态；还没录分、能录的轮次有「场边记分」，进录分页自动打开记分器，完赛后核对再提交', async () => {
+test('活动详情：按轮次显示我这轮的搭档、对手和状态', async () => {
   const env = setup();
   const id = await newRotation(env);
   await signAll(env, id, ['Alice', 'Bob', 'Carl', 'Dora']);
@@ -209,19 +209,15 @@ test('活动详情：按轮次显示我这轮的搭档、对手和状态；还�
     return p.data.rotRounds;
   };
   const bob = view('bob', false);
-  assert.deepStrictEqual(bob.map((x) => [x.round, x.me, x.st, x.canScore]), [
-    [1, '你和 Alice 搭档，对手 Carl、Dora', '你们输了', false],
-    [2, '你和 Dora 搭档，对手 Alice、Carl', '待录分', true],
-    [3, '你和 Carl 搭档，对手 Alice、Dora', '待录分', true],
+  assert.deepStrictEqual(bob.map((x) => [x.round, x.me, x.st]), [
+    [1, '你和 Alice 搭档，对手 Carl、Dora', '你们输了'],
+    [2, '你和 Dora 搭档，对手 Alice、Carl', '待录分'],
+    [3, '你和 Carl 搭档，对手 Alice、Dora', '待录分'],
   ]);
   assert.strictEqual(bob[0].score, '1:4');
-  assert.deepStrictEqual(view('eve', false).map((x) => [x.me, x.st, x.canScore]), [['', '已完赛', false], ['', '待赛', false], ['', '待赛', false]], '不在这个活动的人只能看');
-  assert.deepStrictEqual(view(ADMIN, true).map((x) => x.canScore), [false, true, true], '发起人可以给每一轮记分');
+  assert.deepStrictEqual(view('eve', false).map((x) => [x.me, x.st]), [['', '已完赛'], ['', '待赛'], ['', '待赛']], '不在这个活动的人只能看');
   const w = read('pages/draw-view/draw-view.wxml');
-  assert.ok(/catchtap="openRotScorer"/.test(w) && /isRot \? '三轮对阵'/.test(w));
-  assert.ok(/start=scorer/.test(read('pages/draw-view/draw-view.js')));
-  const sc = read('pkg-manage/score/score.js');
-  assert.ok(/options\.start === 'scorer'/.test(sc) && /this\.data\.scorerOk && !this\.pendingScorer\) this\.openScorer\(\)/.test(sc), '只给能录这一轮的人自动打开');
+  assert.ok(/isRot \? '三轮对阵'/.test(w));
   assert.ok(/isDouble && !solo && myName/.test(w) && /solo: E\.soloSignup\(d\)/.test(read('pages/draw-view/draw-view.js')) && E.soloSignup({ mode: 'rotation' }), '四人轮换报名不选搭档（和随机搭档、遭遇赛一样每人单独报名）');
 });
 

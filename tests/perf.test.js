@@ -203,8 +203,8 @@ test('共享的统计结果只读：球员主页、报名名单、排行榜都�
   });
   const takeKeys = new Set(take.groups.flatMap((g) => g.people.map((p) => p.key)));
   assert.ok(give.groups.every((g) => g.people.every((p) => !takeKeys.has(p.key))), '净额结算后同一人不同时出现在吃蛋榜和送蛋榜');
-  assert.deepStrictEqual(Object.keys(faces).sort(), ['donkey1', 'donkey5', 'even', 'give1', 'give2', 'give4', 'minus', 'none', 'plus', 'take1', 'take2', 'take4']);
-  assert.deepStrictEqual([rank.data.eggBoards[2].t, rank.data.eggBoards[2].k], ['驴棚', 'donkey'], '第三张是驴棚');
+  assert.deepStrictEqual(Object.keys(faces).sort(), ['even', 'give1', 'give2', 'give4', 'minus', 'none', 'plus', 'take1', 'take2', 'take4']);
+  assert.deepStrictEqual([].concat(rank.data.eggBoards.map((b) => b.t)), ['吃蛋榜', '送蛋榜'], '只有两张榜：「驴棚」2026-12-27 用户要求删了');
   // 我的蛋账：本人的送出 / 吃下 / 蛋差，和榜单同一份统计
   const me = rank.data.eggMe, mg = t.bagel.alice || 0, mt = t.egg.alice || 0;
   assert.deepStrictEqual([me.give, me.take, me.diff], [mg, mt, mg - mt > 0 ? '+' + (mg - mt) : String(mg - mt)]);
@@ -246,29 +246,14 @@ test('吃蛋 · 送蛋：我的蛋账（只给本人）按蛋差写一句话、�
   assert.deepStrictEqual([rank.data.eggMe.give, rank.data.eggMe.take, rank.data.eggMe.head], [2, 2, '蛋差打平']);
   fake = { champ: {}, bagel: {}, egg: {} }; rank.render();
   assert.strictEqual(rank.data.eggNone, true);
-  assert.strictEqual(rank.data.eggNoneText, '还没有人吃过蛋，也没人打过抢七');
-  // 驴棚（2026-12-17）：打到抢七一盘一头驴，送一个蛋（原始送出数）抵一头；1～4 头「磨叽」，5 头以上「驴主」
-  //   alice 抢七 6 送 1 → 5 头驴主；bob 抢七 3 送 0 → 3 头磨叽；carl 抢七 3 送 2、吃 3 → 1 头（吃蛋不影响驴）
-  fake = { champ: {}, bagel: { alice: 1, carl: 2 }, egg: { carl: 3 }, tb: { alice: 6, bob: 3, carl: 3 } }; rank.render();
-  const dk = rank.data.eggBoards[2];
-  assert.deepStrictEqual(JSON.parse(JSON.stringify([dk.t, dk.k, dk.pre, dk.unit, dk.rule, dk.n])), ['驴棚', 'donkey', '净', '头', '打到抢七一盘得一头驴 · 送一个蛋抵一头', 3]);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(dk.groups.map((g) => [g.n, g.tt, g.face, g.hint, g.people.map((p) => p.key)]))),
-    [[5, '驴主', 'donkey5', '已经是最高称号', ['alice']], [3, '磨叽', 'donkey1', '再磨 2 头就是「驴主」', ['bob']], [1, '磨叽', 'donkey1', '再磨 4 头就是「驴主」', ['carl']]]);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(dk.legend.map((x) => [x.t, x.face, x.range, x.got]))), [['磨叽', 'donkey1', '1～4 头', true], ['驴主', 'donkey5', '5 头以上', true]]);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(rank.data.eggBoards.slice(0, 2).map((bd) => bd.groups.map((g) => [g.n, g.people.map((p) => p.key)])))), [[[1, ['carl']]], [[1, ['alice']]]], '吃蛋榜、送蛋榜照旧（抵驴用的蛋不从送蛋榜扣）');
-  assert.strictEqual(rank.data.eggNone, false);
-  fake = { champ: {}, bagel: { alice: 3 }, egg: { bob: 3 }, tb: { alice: 1, bob: 0 } }; rank.data.eggBoards = []; rank.render();
-  assert.strictEqual(rank.data.eggBoards[2].groups.length, 0, 'alice 的驴被送蛋抵掉');
-  fake = { champ: {}, bagel: { alice: 2 }, egg: { alice: 2 }, tb: { alice: 1 } }; rank.render();
-  assert.deepStrictEqual([rank.data.eggNone, rank.data.eggNoneText], [true, '大家的蛋和驴都抵消打平了']);
-  const rw = read('pages/rank/rank.wxml');
-  assert.ok(/<view wx:if="\{\{bd\.rule\}\}" class="egg-rule">\{\{bd\.rule\}\}<\/view>/.test(rw) && /\{\{bd\.pre\}\}/.test(rw) && /\{\{bd\.unit\}\}/.test(rw), '驴棚的规则行、「净 N 头」');
+  assert.strictEqual(rank.data.eggNoneText, '还没有人吃过蛋');
+  assert.ok(!/驴|donkey/i.test(['pages/rank/rank.js', 'pages/rank/rank.wxml', 'pages/rank/rank.wxss', 'utils/egg-face.js', 'utils/stats.js'].map(read).join('')));
   // 表情蛋的 SVG：颜色都在 app.wxss 开头的色板里，只有 ASCII（base64 自己编）
   const EF = require('../utils/egg-face');
   const app = read('app.wxss');
   const pal = new Set((app.slice(0, app.indexOf('*/')).match(/#[0-9a-fA-F]{6}\b/g) || []).map((c) => c.toLowerCase()));
-  Object.keys(EF.FACES).concat(Object.keys(EF.DONKEYS)).forEach((k) => {
-    const svg = EF.FACES[k] ? EF.svgOf(k) : EF.donkeySvgOf(k);
+  Object.keys(EF.FACES).forEach((k) => {
+    const svg = EF.svgOf(k);
     assert.ok(/^<svg [^>]*viewBox="0 -14 60 92"/.test(svg) && /^[\x20-\x7e]*$/.test(svg), k);
     // 同一个标签里属性不能重复（重复了整张图不显示：尝鲜那张脸出过）
     (svg.match(/<[a-zA-Z][^>]*>/g) || []).forEach((tag) => {
@@ -634,7 +619,7 @@ test('高频组件合并 observers 与单次 setData（pl-av / rk-art / member-s
   const pg = host(meDef);
   await pg.refreshAll();
   assert.strictEqual(pg.sets.length, 1, '5 路数据全部合并为 1 次 setData');
-  assert.deepStrictEqual([pg.data.myId, pg.data.isAdmin, pg.data.joinedAt, pg.data.growthSub.num, pg.data.equip.name], ['u1', true, 100, '1', 'Wilson Clash']);
+  assert.deepStrictEqual([pg.data.myId, pg.data.isAdmin, pg.data.joinedAt, pg.data.equip.name], ['u1', true, 100, 'Wilson Clash']);
   await pg.refreshAll();
   assert.strictEqual(pg.sets.length, 1, '缓存未变再次刷新：0 次 setData');
 });

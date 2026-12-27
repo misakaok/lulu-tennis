@@ -12,8 +12,8 @@ T.push({ name: '所有注册页面和组件：没有相册、评价、简介、�
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   const pages = allPages(app);
   // 照片上传入口只有资料页（球员照片，经 utils/photo.js → 云函数 setPhoto 检测）；球拍用按配色画的示意图（组件 rk-art），没有照片
-  const UPLOAD = { 'pkg-manage/profile/profile': 1 };
-  const SHOW = { 'pkg-manage/profile/profile': 1, 'components/pl-av/pl-av': 1 }; // 动态图片只有资料页预览和头像组件
+  const UPLOAD = { 'pkg-manage/banners/banners': 1, 'pkg-manage/profile/profile': 1 };
+  const SHOW = { 'pages/draw/draw': 1, 'pkg-manage/banners/banners': 1, 'pkg-manage/profile/profile': 1, 'components/pl-av/pl-av': 1 }; // 动态图片只有资料页预览和头像组件
   const seen = new Set();
   const inspect = (base) => {
     if (seen.has(base)) return;
@@ -72,15 +72,15 @@ T.push({ name: '事件绑定不写空字符串、绑的函数都存在：弹层�
   });
 } });
 
-T.push({ name: '活动首页顶部轮播：只换背景（固定底图 + 2 张淡入淡出），文字按钮不动；只有活动首页有；切走页面停、朋友圈单页不转', fn() {
+T.push({ name: '活动首页顶部轮播：只换背景（固定底图 + 2 张淡入淡出，或管理员上传的照片），文字按钮不动；只有活动首页有；切走页面停、朋友圈单页不转', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   allPages(app).forEach((page) => {
     const xml = fs.readFileSync(path.join(root, page + '.wxml'), 'utf8');
     if (page !== 'pages/draw/draw') assert.ok(!/hero-slide/.test(xml), page + '：轮播只在活动首页（每页最多一张背景图的唯一例外）');
   });
   const xml = fs.readFileSync(path.join(root, 'pages/draw/draw.wxml'), 'utf8');
-  const hero = xml.slice(xml.indexOf('<view class="hero bg-host">'), xml.indexOf('<view class="hero-in">'));
-  assert.deepStrictEqual((hero.match(/src="([^"]+)"/g) || []), ['src="/images/hero-court.jpg"', 'src="/images/hero-2.jpg"', 'src="/images/hero-3.jpg"']);
+  const hero = xml.slice(xml.indexOf('<view class="hero bg-host'), xml.indexOf('<block wx:if="{{banners.length}}">'));
+  assert.deepStrictEqual((hero.match(/src="([^"]+)"/g) || []), ['src="/images/hero-court.jpg"', 'src="{{item.src}}"', 'src="/images/hero-2.jpg"', 'src="/images/hero-3.jpg"']);
   assert.ok(!/<text|hero-title|hero-btn/.test(hero), '文字和按钮不在轮播里');
   const css = fs.readFileSync(path.join(root, 'pages/draw/draw.wxss'), 'utf8');
   (css.match(/\.hero-[\w-]+(?:\.[\w-]+)? \{[^}]*\}/g) || []).forEach((r) => {
@@ -346,10 +346,9 @@ T.push({ name: '存进相册只有两处：活动对阵 / 战果长图、本人�
   assert.ok(/Mask\.masker\(/.test(rp) && /this\.posterAnnual\(\)/.test(rp), '年度战报图的拍档、对手按授权换');
 } });
 
-T.push({ name: '复制到剪贴板的入口都登记过：带球友名字的（双打排班、升降级冲场）经 mask.js 按授权换名', fn() {
+T.push({ name: '复制到剪贴板的入口都登记过：带球友名字的要经 mask.js 按授权换名', fn() {
   // 新增复制入口时先确认会不会把球友名字带出小程序（见 CLAUDE.md「存图和复制文字」）
   const ALLOW = {
-    'pkg-tools/mixer/mixer.js': '排班表、冲场对阵和战报（经 outNameOf 换名）',
     'pkg-manage/members/members.js': '管理员：运营统计导出（真名，2026-11-26 用户说先不动）、用户 ID、邀请码',
   };
   const found = [];
@@ -360,9 +359,6 @@ T.push({ name: '复制到剪贴板的入口都登记过：带球友名字的（�
   });
   UI_ROOTS.concat(['utils']).forEach((d) => walk(path.join(root, d)));
   assert.deepStrictEqual(found.sort(), Object.keys(ALLOW).sort(), '新增复制入口要先确认外传名字的处理');
-  const mixer = fs.readFileSync(path.join(root, 'pkg-tools/mixer/mixer.js'), 'utf8');
-  assert.strictEqual((mixer.match(/setClipboardData/g) || []).length, 3);
-  assert.strictEqual((mixer.match(/this\.outNameOf\(/g) || []).length, 3, '三处复制都换名字');
 } });
 
 T.push({ name: 'WXML 编译：wx:else / wx:elif 不能和 wx:for 写在同一个元素上（2026-12-02 活动首页报名行编译报错）', fn: () => {
@@ -470,7 +466,7 @@ T.push({ name: '样式里的颜色都在 app.wxss 开头的色板里；圆角不
   sources.forEach(([f, s]) => (s.match(HEX) || []).forEach((c) => { if (!pal.has(c.toLowerCase())) badColor.push(f + ' ' + c); }));
   assert.deepStrictEqual(badColor, [], '色板外的颜色：先看色板里有没有能用的，确实要加就写进 app.wxss 开头的色板');
   // 圆角：超过 40rpx 的只能是胶囊（999rpx 或高度一半）和写明的例外
-  const EXC = /\.page::before|\.share\b|\.toss-cap\b/;
+  const EXC = /\.page::before|\.share\b/;
   const badRadius = [];
   sources.filter(([f]) => f.endsWith('.wxss')).forEach(([f, s]) => {
     for (const m of s.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {

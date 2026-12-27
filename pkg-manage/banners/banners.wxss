@@ -1,0 +1,16 @@
+.bn { margin-top: 24rpx; margin-bottom: 0; padding: 0; overflow: hidden; }
+/* 和活动首页的照片轮播同一套（pages/draw/draw.wxss 的 .hero-fade / .hero-cap） */
+.bn-pic { position: relative; height: 390rpx; background: #9A9AC6; color: #fff; }
+.bn-pic.none { height: 88rpx; background: #F6F6FB; }
+.bn-img { display: block; width: 100%; height: 100%; }
+.bn-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 66%; background: linear-gradient(to top, rgba(110, 110, 163, 0.96) 0%, rgba(110, 110, 163, 0.78) 32%, rgba(163, 163, 203, 0.36) 66%, rgba(163, 163, 203, 0) 100%); }
+.bn-st { position: absolute; left: 24rpx; top: 24rpx; }
+.bn-cap { position: absolute; left: 28rpx; right: 28rpx; bottom: 24rpx; }
+.bn-champ { display: flex; align-items: flex-start; }
+.bn-ct { flex: none; margin: 4rpx 14rpx 0 0; }
+.bn-cn { flex: 1; min-width: 0; font-size: 36rpx; line-height: 1.3; font-weight: 700; }
+.bn-ce { margin-top: 6rpx; font-size: 24rpx; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bn-acts { display: flex; align-items: center; padding: 20rpx 24rpx; }
+.bn-up { margin-left: 16rpx; }
+.bn-del { margin-left: auto; }
+.bn-cv { position: fixed; left: -3000px; top: 0; width: 1280px; height: 720px; }

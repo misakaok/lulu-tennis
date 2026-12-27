@@ -54,10 +54,9 @@
           <text class="egg-t">{{bd.t}}</text>
           <text wx:if="{{bd.n}}" class="egg-cnt">{{bd.n}} 人</text>
         </view>
-        <view wx:if="{{bd.rule}}" class="egg-rule">{{bd.rule}}</view>
         <view wx:if="{{!bd.groups.length}}" class="egg-none">{{bd.none}}</view>
         <block wx:else>
-          <!-- 称号图鉴：每个称号一张脸 + 门槛（蛋三档、驴两档）；这张榜上还没人拿到的淡着 -->
+          <!-- 称号图鉴：每个称号一张脸 + 门槛；这张榜上还没人拿到的淡着 -->
           <view class="eg-legend">
             <view wx:for="{{bd.legend}}" wx:key="t" class="lg {{item.got ? 'got' : ''}}">
               <view class="lg-face" style="background-image:url({{eggFaces[item.face]}})"></view>
@@ -70,7 +69,7 @@
             <view class="eg-top">
               <view class="eg-face" style="background-image:url({{eggFaces[g.face]}})"></view>
               <view class="eg-info">
-                <view class="eg-row"><text class="eg-tt">{{g.tt}}</text><text class="eg-pre">{{bd.pre}}</text><text class="num">{{g.n}}</text><text class="eg-u">{{bd.unit}}</text></view>
+                <view class="eg-row"><text class="eg-tt">{{g.tt}}</text><text class="eg-pre">{{bd.pre}}</text><text class="num">{{g.n}}</text><text class="eg-u">个</text></view>
                 <view class="eg-hint">{{g.hint}}</view>
               </view>
             </view>

@@ -12,7 +12,7 @@ const PRV = require('../../utils/privacy');
 function noProfileView(uid) {
   return {
     profile: { uid, name: '未设置资料', none: true }, level: { match: '待定级' }, stats: { wl: '暂无' },
-    style: PV.styleView([], uid, '', null, null, null), trend: null, heatmap: null, clutch: null, relations: null, partners: null,
+    style: PV.styleView([], uid, ''), trend: null, heatmap: null, clutch: null, relations: null, partners: null,
   };
 }
 

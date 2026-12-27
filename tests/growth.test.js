@@ -739,6 +739,12 @@ test('成长档案 2,000 条记录：首屏只传 20 行，统计仍按全部；
   } finally { global.wx = oldWx; }
 });
 
+test('成长档案：比赛记录没有备注（2026-12-27 用户要求删）：列表不显示、编辑页不能选；改旧记录时原来的备注原样带回去', async () => {
+  const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  assert.ok(!/tags|备注/.test(read('pkg-manage/growth/growth.wxml') + read('pkg-manage/growth/growth.js') + read('pkg-manage/growth-edit/growth-edit.wxml')));
+  assert.ok(/this\.oldTags = r\.tags \|\| \[\]/.test(read('pkg-manage/growth-edit/growth-edit.js')) && /tags: this\.oldTags \|\| \[\]/.test(read('pkg-manage/growth-edit/growth-edit.js')));
+});
+
 module.exports = T;
 
 test('成长档案排版（2026-12-03）：训练打卡格子写「N 次 · 本月」；图表没比赛的月份不写「—」（胜率行固定高度，柱子底部对齐）；0 场不带「· —」', () => {

@@ -60,7 +60,7 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   assert.ok(!/ani-wait/.test(fs.readFileSync(path.join(__dirname, '..', 'app.wxss'), 'utf8')), 'app.wxss 不再有 .ani-wait*');
 });
 
-test('只留四处动画（2026-12-06 用户要求）：活动首页顶部轮播、「报名中」呼吸光点、球拍页小狗颠球、场边记分转球拍（12-07 恢复）；其余页面不做动画和过渡、不平滑滚动', () => {
+test('只留三处动画（2026-12-06 用户要求）：活动首页顶部轮播、「报名中」呼吸光点、球拍页小狗颠球；其余页面不做动画和过渡、不平滑滚动', () => {
   const fs = require('fs');
   const path = require('path');
   const root = path.join(__dirname, '..');
@@ -71,8 +71,7 @@ test('只留四处动画（2026-12-06 用户要求）：活动首页顶部轮播
   files.filter((f) => f.endsWith('.wxss')).forEach((f) => {
     const rel = path.relative(root, f), css = strip(fs.readFileSync(f, 'utf8'));
     const lines = css.split('\n').filter((l) => /animation|@keyframes|transition|will-change/.test(l));
-    const allowed = rel === 'app.wxss' ? /ani-pulse/ : rel === path.join('pages', 'draw', 'draw.wxss') ? /hero-slide|hero-dot-i/ : rel === path.join('pages', 'racket', 'racket.wxss') ? /rk-idle|ball-|transition: transform 0\.28s|^\s*transition:/
-      : rel === path.join('pkg-manage', 'scorer', 'scorer.wxss') ? /toss-spin|^\.tmr-fill \{[^}]*transition: transform 1s linear; \}/ : null; // 场边记分转球拍、倒计时进度条（2026-12-07）
+    const allowed = rel === 'app.wxss' ? /ani-pulse/ : rel === path.join('pages', 'draw', 'draw.wxss') ? /hero-slide|hero-dot-i/ : rel === path.join('pages', 'racket', 'racket.wxss') ? /rk-idle|ball-|transition: transform 0\.28s|^\s*transition:/ : null;
     lines.forEach((l) => assert.ok(allowed && allowed.test(l), rel + ' 不应有动画：' + l.trim()));
   });
   files.filter((f) => f.endsWith('.wxml')).forEach((f) => {
@@ -115,7 +114,7 @@ test('只留四处动画（2026-12-06 用户要求）：活动首页顶部轮播
   });
 });
 
-test('整个小程序不振动（2026-12-06 用户要求全部去掉，含场边记分和操作成功）：没有 utils/haptic.js，也不直接调 wx.vibrate*', () => {
+test('整个小程序不振动（2026-12-06 用户要求全部去掉）：没有 utils/haptic.js，也不直接调 wx.vibrate*', () => {
   const fs = require('fs'), path = require('path');
   const walk = (d) => fs.readdirSync(d).flatMap((f) => { const p = path.join(d, f); return fs.statSync(p).isDirectory() ? walk(p) : [p]; });
   const root = path.join(__dirname, '..');
@@ -396,7 +395,7 @@ test('安卓卡顿（2026-12-05）：轮播图常驻成层；按下变淡的大�
   };
   assert.match(rule('pages/draw/draw.wxss', '.hero-slide'), /will-change: opacity/, '活动首页轮播图');
   [['pages/me/me.wxss', '.me-tile'], ['pkg-manage/growth/growth.wxss', '.tile'], ['components/player-home/player-home.wxss', '.rp-card'],
-    ['pages/draw-view/draw-view.wxss', '.rot-r'], ['pkg-manage/scorer/scorer.wxss', '.pt']].forEach(([f, sel]) => {
+    ['pages/draw-view/draw-view.wxss', '.rot-r']].forEach(([f, sel]) => {
     assert.ok(!/will-change/.test(rule(f, sel)), f + ' ' + sel);
   });
   ['components/draw-board/draw-board.wxss', 'pages/racket/racket.wxss'].forEach((f) => assert.ok(!/(tap-on|dock-tap) \{[^}]*scale/.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f));

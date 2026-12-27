@@ -4,7 +4,7 @@
 const R = require('./rating');
 const S = require('./stats');
 const { outcomeOf, isNormal, initialOf, colorOf } = require('./rules');
-const { tsOf } = require('./event');
+const { tsOf, stageText } = require('./event');
 const CA = require('./career');
 const SE = require('./season');
 const H = require('./highlight');
@@ -21,22 +21,29 @@ function sideOf(m, key, name) {
   return '';
 }
 
+// 行里写的轮次：旧叫法换成现在的；有轮次名时不写「淘汰赛」；单双打看有没有搭档就知道，不写
+function roundOf(stage) {
+  const ps = String(stageText(stage || '')).split(' · ').filter((x) => x && x !== '单打' && x !== '双打');
+  return (ps.length > 1 && ps[0] === '淘汰赛' ? ps.slice(1) : ps).join(' ');
+}
+
 // 一场比赛，从这位球员的角度看。tagsOf: 亮点标签（H.tagsOf，共享、只读），不传就没有
 function matchRow(m, key, name, deltaOf, tagsOf) {
   const side = sideOf(m, key, name), o = side === 'a' ? 'b' : 'a';
   const myKeys = m[side + 'Keys'];
   const h = deltaOf[m._id];
-  const event = m.drawId ? `${m.drawTitle || '活动'}${m.stage ? ' · ' + m.stage : ''}` : '';
+  const event = m.drawId ? m.drawTitle || '活动' : '';
+  const partner = (m[side] || []).filter((n, i) => (myKeys ? myKeys[i] !== key : n !== name)).join(' / ');
   // 活动名称里已经写了同一天（默认名称「11月25日 内部赛」）时，行首不再重复写一遍日期
   const ymd = /^\d{4}-(\d{2})-(\d{2})$/.exec(m.date || '');
   const dupDate = !!(ymd && m.drawId && event.indexOf(`${+ymd[1]}月${+ymd[2]}日`) >= 0);
   return {
     id: m._id, date: m.date || '', md: (m.date || '').slice(5), dupDate,
     type: m.type === 'double' ? 'double' : 'single',
-    event,
-    isEvent: !!m.drawId,
+    event, drawId: m.drawId || '',
+    sub: [m.drawId ? roundOf(m.stage) : '', partner && '搭档 ' + partner].filter(Boolean).join(' · '), // 对手下面那行小字
     opp: (m[o] || []).join(' / '),
-    partner: (m[side] || []).filter((n, i) => (myKeys ? myKeys[i] !== key : n !== name)).join(' / '),
+    partner,
     score: (m.sets || []).map((s) => {
       const x = s[side], y = s[o], tx = side === 'a' ? s.tbA : s.tbB, ty = side === 'a' ? s.tbB : s.tbA;
       if (s.mtb === true && tx !== undefined && ty !== undefined) return `[${tx}-${ty}]`;
@@ -54,7 +61,7 @@ function matchRow(m, key, name, deltaOf, tagsOf) {
 //   刻度和柱子用同一把尺：纵轴按 0.5 一档取整（lo～hi），每档画一条淡线并标数字，柱子高度按真实等级落在这把尺上，
 //   柱顶到哪条线就是那个水平。最低的那场离底线至少留 0.1（正好在整档上就往下多留一档），免得柱子贴底看不见。
 //   档位太多（超过 2.0 的跨度）时每 1.0 标一条线。所有场次同一天时日期只写一次（sameDay）。
-const TREND_MAX = 30;
+const TREND_MAX = 12; // 12-27 从 30 改小：柱子太挤看不清
 const TREND_FEW = 8; // 场数不多于这个时柱子加宽
 function trendView(history) {
   const h = (history || []).slice(-TREND_MAX);
@@ -328,15 +335,16 @@ function radarSvgUri(scores, unlocked, light) {
   }).join('');
   let dataLayer = '';
   if (unlocked) {
-    const rs = scores.map((s) => Math.max(0.22, Math.min(1, s / 100)));
+    const rs = scores.map((s) => (s === null ? null : Math.max(0.22, Math.min(1, s / 100)))); // null：这一维还没有数据，不画点，面直接连到下一维
     let topIdx = 0;
     for (let i = 1; i < scores.length; i++) if (scores[i] > scores[topIdx]) topIdx = i;
     const dots = rs.map((r, i) => {
+      if (r === null) return '';
       const [x, y] = pt(i, r);
       const halo = i === topIdx ? `<circle cx="${x}" cy="${y}" r="8.2" fill="rgba(201,227,58,0.34)"/>` : '';
       return `${halo}<circle cx="${x}" cy="${y}" r="${i === topIdx ? '5.2' : '4.4'}" fill="#C9E33A" stroke="#FFFFFF" stroke-width="1.8"/>`;
     }).join('');
-    dataLayer = `<polygon points="${poly(rs)}" fill="${C.fill}" stroke="${C.line}" stroke-width="2.4" stroke-linejoin="round"/>${dots}`;
+    dataLayer = `<polygon points="${rs.map((r, i) => (r === null ? '' : pt(i, r).join(','))).filter(Boolean).join(' ')}" fill="${C.fill}" stroke="${C.line}" stroke-width="2.4" stroke-linejoin="round"/>${dots}`;
   } else {
     dataLayer = `<polygon points="${poly([0.52, 0.52, 0.52, 0.52, 0.52])}" fill="${C.lockFill}" stroke="${C.lockLine}" stroke-width="1.6" stroke-dasharray="4 4"/>`;
   }
@@ -345,8 +353,10 @@ function radarSvgUri(scores, unlocked, light) {
 }
 
 // 五维球风数据（纯从正式比赛局分与出勤计算，满 STYLE_MIN 场解锁；只用客观正向网球词，不做主观评价）
+//   2026-12-27 调整三项：关键分没打过胶着盘给 null（界面写「—」，不参与最强项）；稳定发挥看每场得局率和赛前预期之差的起伏，不看胜率；
+//   出勤活跃看第一次参加以后来了几个比赛日（全队有比赛的日子当分母，来的次数少时往中间收）
 const STYLE_MIN = 5;
-function styleView(matches, key, name, ratings, clutch, heatmap) {
+function styleView(matches, key, name, ratings, clutch) {
   const normal = (matches || []).filter((m) => isNormal(m) && sideOf(m, key, name));
   const played = normal.length;
   const unlocked = played >= STYLE_MIN;
@@ -361,16 +371,20 @@ function styleView(matches, key, name, ratings, clutch, heatmap) {
       tags: [],
     };
   }
-  let wins = 0, gWon = 0, gTot = 0, toughMine = 0, toughTot = 0, curSt = 0, bestSt = 0;
+  let wins = 0, gWon = 0, gTot = 0, toughMine = 0, toughTot = 0;
+  const diffs = [], myDays = {};
   const preMap = (ratings && ratings.pre) || {};
-  const sorted = normal.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || tsOf(a) - tsOf(b));
-  sorted.forEach((m) => {
+  const explain = (ratings && ratings.explain) || {};
+  normal.forEach((m) => {
     const side = sideOf(m, key, name), opp = side === 'a' ? 'b' : 'a';
     const w = m.winner === side;
-    if (w) { wins++; curSt++; if (curSt > bestSt) bestSt = curSt; } else curSt = 0;
+    if (w) wins++;
+    if (m.date) myDays[m.date] = 1;
     let mg = 0, og = 0;
     (m.sets || []).forEach((s) => { mg += Number(s[side]) || 0; og += Number(s[opp]) || 0; });
     gWon += mg; gTot += mg + og;
+    const x = explain[m._id] && explain[m._id][key];
+    if (mg + og > 0) diffs.push(mg / (mg + og) - (x ? x.expected : 0.5));
     const pre = m._id ? preMap[m._id] : null;
     if (pre && mg + og > 0) {
       const mineLv = side === 'a' ? pre.a : pre.b;
@@ -384,13 +398,18 @@ function styleView(matches, key, name, ratings, clutch, heatmap) {
   const dom = clampS(gameRate * 0.65 + winRate * 0.35);
   const tightTot = clutch ? clutch.tight.played : 0;
   const tightWon = clutch ? clutch.tight.win : 0;
-  const clScore = clampS(((tightWon + 1.5) / (tightTot + 3)) * 100);
+  const clScore = tightTot ? clampS(((tightWon + 1.5) / (tightTot + 3)) * 100) : null;
   const toughRate = toughTot ? (toughMine / toughTot) * 100 : gameRate;
   const cbBonus = clutch && clutch.comeback.win > 0 ? Math.min(12, clutch.comeback.win * 6) : 0;
   const grit = clampS(toughRate * 0.85 + 10 + cbBonus);
-  const stb = clampS(winRate * 0.6 + Math.min(100, bestSt * 18) * 0.4);
-  const actDays = heatmap ? heatmap.days : 0;
-  const act = clampS(Math.min(100, (actDays / 24) * 80 + (played >= 15 ? 20 : (played / 15) * 20)));
+  // 起伏（标准差）0.19 约 84 分、0.28 约 55 分、0.37 约 27 分（按现有球员的实际分布定的）
+  const mean = diffs.reduce((s, x) => s + x, 0) / (diffs.length || 1);
+  const sd = diffs.length > 1 ? Math.sqrt(diffs.reduce((s, x) => s + (x - mean) * (x - mean), 0) / (diffs.length - 1)) : 0.28;
+  const stb = clampS(145 - 320 * sd);
+  const mine = Object.keys(myDays), first = mine.reduce((a, b) => (a < b ? a : b), mine[0] || '');
+  const allDays = {};
+  (matches || []).forEach((m) => { if (m.date && m.date >= first && isNormal(m)) allDays[m.date] = 1; });
+  const act = clampS(((mine.length + 1) / (Object.keys(allDays).length + 2)) * 100);
 
   const axes = [
     { k: 'dom', l: '局分压制', v: dom },
@@ -404,7 +423,7 @@ function styleView(matches, key, name, ratings, clutch, heatmap) {
   if (tightTot >= 2 && clScore >= 62) tags.push('关键分稳健');
   if (dom >= 68) tags.push('火力占优');
   if (toughTot >= 10 && grit >= 64) tags.push('硬仗顽强');
-  if (act >= 65) tags.push('出勤活跃');
+  if (act >= 80) tags.push('出勤活跃');
   if (clutch && clutch.double.played >= 3 && clutch.double.rate >= 60) tags.push('双打配合佳');
   if (clutch && clutch.single.played >= 3 && clutch.double.played === 0) tags.push('单打专注');
   if (!tags.length) {
@@ -430,15 +449,15 @@ function relationsView(nemesis, prey, mate, profiles) {
 }
 
 // 球员主页「克星 · 苦主」（2026-12-08 用户要的趣味内容，大家都看得到）：和球风数据页同一个口径（utils/career.js 的 nemesis / prey，
-//   单打双打都算、至少 2 场、负多于胜 / 胜多于负）。who 是主页主人的称呼（本人「你」、别人「TA」），战绩从主人这边算；
-//   每格一句固定的调侃。两个都没有返回 null
+//   单打双打都算、至少 2 场、负多于胜 / 胜多于负）。who 是主页主人的称呼（本人「你」、别人写昵称，不写「TA」：挨着对手名字会读成对手的战绩，2026-12-27），战绩从主人这边算；
+//   每格一句话：主人的战绩 + 固定的调侃。两个都没有返回 null
 function rivalsView(nemesis, prey, profiles, who) {
   const cell = (k, l, r, line) => ({
-    k, l, name: r.name, uid: profiles && profiles[r.key] ? r.key : '', rec: `${who} ${r.win} 胜 ${r.lose} 负`, line,
+    k, l, name: r.name, uid: profiles && profiles[r.key] ? r.key : '', line: `${who} ${r.win} 胜 ${r.lose} 负 · ${line}`,
   });
   const out = [];
-  if (nemesis) out.push(cell('kx', '克星', nemesis, `${who}一见就头疼`));
-  if (prey) out.push(cell('kz', '苦主', prey, `被${who}拿捏了`));
+  if (nemesis) out.push(cell('kx', '克星', nemesis, '一见就头疼'));
+  if (prey) out.push(cell('kz', '苦主', prey, '轻松拿捏'));
   return out.length ? out : null;
 }
 
@@ -468,7 +487,7 @@ function playerView(profiles, players, matches, uid) {
   const shown = p.shown === true;
   const hm = heatmapView(matches || [], uid, p.name);
   const cl = clutchView(matches || [], uid, p.name);
-  const stv = styleView(matches || [], uid, p.name, stats.ratings, cl, hm);
+  const stv = styleView(matches || [], uid, p.name, stats.ratings, cl);
   return {
     profile: { uid, name: p.name, initial: initialOf(p.name), color: colorOf(p.name), gender: S.GENDER[p.gender] || '性别未填', shown },
     ambiguous,
@@ -576,11 +595,15 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
 }
 
 // 比赛列表右边三列对齐（2026-11-30 用户要求）：胜负标签统一用这一屏最宽的那个的宽度（「弃权胜」「对手退赛」比「胜」宽），
-//   比分列宽按这一屏最长的比分估（26rpx 粗体：数字和横线约 15rpx、括号约 9rpx、空格约 7rpx），短比分靠左写，箭头留固定宽度。
-// 比赛行的亮点标签和对手名字同一行（每行一样高）：最多留 2 个，多的不显示；名字太长先省略名字（全部比赛、近期比赛、交手记录）
+//   比分列宽按这一屏最长的比分估（28rpx 粗体：数字和横线约 16rpx、括号约 10rpx、空格约 8rpx），短比分靠左写，箭头留固定宽度。
+// 全部比赛、近期比赛、交手记录的行（2026-12-27 改版）：同一天同一个活动连着的几场，只在第一场上面写一次活动名和日期（head）；
+//   亮点标签在对手下面那行小字后面，最多留 2 个，多的不显示
 const INLINE_TAGS = 2;
 function inlineTags(rows) {
-  return (rows || []).map((r) => (r.tags && r.tags.length > INLINE_TAGS ? Object.assign({}, r, { tags: r.tags.slice(0, INLINE_TAGS) }) : r));
+  return (rows || []).map((r, i) => {
+    const p = rows[i - 1];
+    return Object.assign({}, r, { tags: (r.tags || []).slice(0, INLINE_TAGS), head: !p || p.date !== r.date || p.drawId !== r.drawId || p.event !== r.event });
+  });
 }
 
 function rowCols(rows, winText) {
@@ -589,7 +612,7 @@ function rowCols(rows, winText) {
     const t = r.outcomeTag || winText || '胜';
     tag = Math.max(tag, t.length * 22 + 20);
     let w = 0;
-    for (const ch of String(r.score || '')) w += /[()\[\]]/.test(ch) ? 9 : ch === ' ' ? 7 : 15;
+    for (const ch of String(r.score || '')) w += /[()\[\]]/.test(ch) ? 10 : ch === ' ' ? 8 : 16;
     sc = Math.max(sc, w);
   });
   return { tag, sc: sc ? sc + 4 : 0 };

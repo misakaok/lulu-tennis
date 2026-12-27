@@ -130,14 +130,14 @@ test('等级走势：取最近 30 场，和等级历史一致；刻度和柱子�
   const ms = ID.normalizeMatches(raw, players);
   const v = PV.playerView({ ann: { name: 'Ann', level: 3 }, bob: { name: 'Bob', level: 3 } }, players, ms, 'ann');
   const hist = R.computeRatings(ms, R.startLevelsFrom(players)).players.ann.history;
-  assert.strictEqual(v.trend.n, 30);
-  assert.strictEqual(v.trend.bars.length, 30);
+  assert.strictEqual(v.trend.n, 12);
+  assert.strictEqual(v.trend.bars.length, 12);
   assert.ok(v.trend.bars.every((b) => b.h > 0 && b.h <= 100), '最低的那场也离底线有一截');
-  assert.ok(v.trend.bars[29].last && !v.trend.bars[28].last, '只有最后一根标当前等级');
+  assert.ok(v.trend.bars[11].last && !v.trend.bars[10].last, '只有最后一根标当前等级');
   assert.strictEqual(v.trend.few, false);
   assert.strictEqual(v.trend.last, R.fmt(hist[hist.length - 1].level));
-  assert.strictEqual(v.trend.first, R.fmt(hist[hist.length - 30].level));
-  const lv = hist.slice(-30).map((x) => x.level);
+  assert.strictEqual(v.trend.first, R.fmt(hist[hist.length - 12].level));
+  const lv = hist.slice(-12).map((x) => x.level);
   assert.strictEqual(v.trend.max, R.fmt(Math.max.apply(null, lv)));
   // 刻度：从上往下、0.5 一档、最上一条 100%、最下一条是底线 0%；柱高按同一把尺换算
   const t = v.trend.ticks;
@@ -229,24 +229,6 @@ test('冠军榜、送蛋榜、吃蛋榜：冠军看活动最后一轮（弃权�
   assert.deepStrictEqual(S.eggNet({ bagel: { ann: 2, bob: 3 }, egg: { ann: 2, bob: 1, cat: 2 } }), { give: { bob: 2 }, take: { cat: 2 } });
   const d = S.tally(ms, 'double');
   assert.deepStrictEqual([d.champ, d.bagel, d.egg], [{}, { ann: 1, cat: 1 }, { bob: 1, dan: 1 }]);
-  assert.deepStrictEqual([t.tb, S.donkeyNet(t)], [{}, {}], '没打过抢七：没有驴');
-});
-test('驴棚（2026-12-17）：打到抢七的每一盘，两边在场的人各得一头驴（双打四人都算、含决胜盘抢十，弃权不算）；净驴 = 抢七盘数 - 送出的蛋', () => {
-  const players = ['ann', 'bob', 'cat', 'dan'].map((u) => ({ name: u, uid: u, self: true, level: 3 }));
-  const raw = [
-    Object.assign(m('t1', ['ann'], ['bob'], ['ann'], ['bob'], 'a', 5, 4, '2026-11-01'), { type: 'single', sets: [{ a: 5, b: 4, tbA: 7, tbB: 5 }, { a: 4, b: 5, tbA: 3, tbB: 7 }, { a: 4, b: 0 }] }),
-    Object.assign(m('t2', ['ann', 'cat'], ['bob', 'dan'], ['ann', 'cat'], ['bob', 'dan'], 'b', 4, 5, '2026-11-02'), { type: 'double', sets: [{ a: 4, b: 5, tbA: 4, tbB: 7 }] }),
-    Object.assign(m('t3', ['cat'], ['dan'], ['cat'], ['dan'], 'a', 1, 0, '2026-11-03'), { type: 'single', sets: [{ a: 6, b: 4 }, { a: 3, b: 6 }, { a: 1, b: 0, tbA: 10, tbB: 8, mtb: true }] }),
-    Object.assign(m('t4', ['dan'], ['ann'], ['dan'], ['ann'], 'a', 0, 0, '2026-11-04'), { type: 'single', sets: [{ a: 5, b: 4, tbA: 7, tbB: 2 }], outcome: 'walkover' }),
-  ];
-  const ms = ID.normalizeMatches(raw, players);
-  const t = S.tally(ms, 'all');
-  assert.deepStrictEqual(t.tb, { ann: 3, bob: 3, cat: 2, dan: 2 }, 't1 两盘抢七两人各 2 头，t2 双打四人各 1 头，t3 决胜盘抢十各 1 头，t4 弃权不算');
-  assert.deepStrictEqual(t.bagel, { ann: 1 });
-  assert.deepStrictEqual(S.donkeyNet(t), { ann: 2, bob: 3, cat: 2, dan: 2 }, 'ann 送的 1 个蛋抵掉 1 头');
-  assert.deepStrictEqual(S.donkeyNet({ tb: { ann: 2, bob: 1 }, bagel: { ann: 2, bob: 3 }, egg: { bob: 5 } }), {}, '抵光或抵过头都不上驴棚');
-  assert.deepStrictEqual(S.donkeyNet({ bagel: { ann: 1 } }), {}, '旧的 tally 结果没有 tb 也不出错');
-  assert.deepStrictEqual(S.tally(ms, 'double').tb, { ann: 1, bob: 1, cat: 1, dan: 1 }, '按单双打筛');
 });
 test('性别查找：有用户 ID 按 ID，没有按名字；同名多个账号按名字找不到', () => {
   const g = S.genderFinder([{ name: 'Ann', uid: 'ann', gender: 'f' }, { name: 'Bob', uid: 'bob', gender: 'm' }, { name: 'Sam', uid: '', ambiguous: true, gender: 'm' }, { name: 'Zed', uid: 'zed', gender: '' }]);

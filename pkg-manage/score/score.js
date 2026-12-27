@@ -1,8 +1,5 @@
 // 活动录分：从签表 / 赛程点进来，双方和赛制都已确定，只填局分
-// 场边记分：还没录分的场次可以点「场边记分」逐分记（pages/scorer，只在本机、用这一场的规则），完赛后回到这里预填局分，
-//   仍由本人核对后点「提交比分」（recordEventMatch）；提交成功才清掉那份记分草稿
 const E = require('../../utils/event');
-const SC = require('../utils/scorer');
 const RT = require('../../utils/rating');
 const R = require('../../utils/rules');
 const db = require('../../utils/db');
@@ -26,7 +23,6 @@ Page({
     check: { ok: false, msg: '' }, submitting: false,
     recordId: '', revocable: false,
     isOwner: false, outcomeText: '', unrated: null, retire: null, busy: false,
-    scorerOk: false, scorerResume: false, fromScorer: false,
     // 未开打场次的赛前交手预览 & 「如果打成 X:Y」水平分模拟
     pre: null, simOpen: false, simSide: 'a', simSideLabel: '', simIdx: 2, simRes: null, simCanSwitch: false,
     rkOpen: false, rkBusy: false, rkList: [], rkId: '', rkMin: '60', rkDate: '', // 首次录分完成后顺手记球拍时长
@@ -36,8 +32,6 @@ Page({
     if (wx.hideShareMenu) wx.hideShareMenu({ fail() {} });
     this.drawId = options.drawId;
     this.key = options.key;
-    this.pendingScorer = options.scorer || ''; // 记分页 redirectTo 过来：加载完再预填
-    this.autoScorer = options.start === 'scorer'; // 从活动详情的「场边记分」进来：加载完直接打开记分器（只打开一次）
     const t = today();
     this.setData({ date: t, today: t });
     this.preview();
@@ -173,9 +167,6 @@ Page({
       init: [],
       pre, simSide, simSideLabel, simIdx, simRes, simCanSwitch,
     });
-    this.refreshScorer();
-    if (this.autoScorer) { this.autoScorer = false; if (this.data.scorerOk && !this.pendingScorer) this.openScorer(); }
-    if (this.pendingScorer) { const id = this.pendingScorer; this.pendingScorer = ''; this.applyScorer(id); }
   },
 
   /* ---------- 赛前水平分模拟 ---------- */
@@ -200,53 +191,6 @@ Page({
     });
     const label = c.myKey ? '你' : (side === 'a' ? c.aLabel : c.bLabel);
     this.setData({ simIdx: idx, simSide: side, simSideLabel: label, simRes: res });
-  },
-
-  onShow() {
-    // 从场边记分「带入这一场录分」退回来：取走标记预填（还没加载完就等加载完）
-    const id = SC.takePending(this.drawId, this.key);
-    if (id) { if (this.f) this.applyScorer(id); else this.pendingScorer = id; }
-    else if (this.f) this.refreshScorer(); // 从记分页返回：按钮文字跟着草稿变（继续 / 开始）
-  },
-
-  /* ---------- 场边记分 ---------- */
-  // 只给能录这一场的人，而且这一场还没有比分。
-  refreshScorer() {
-    const d = SC.loadDraft();
-    const mine = SC.sameEv(d, this.drawId, this.key, this.drawVersion || 0) && SC.sameCfg(d.cfg, this.cfg);
-    this.setData({ scorerOk: !!this.data.canEdit && !this.f.done, scorerResume: mine && !!d.points });
-  },
-  openScorer() {
-    if (!this.data.scorerOk) return;
-    const f = this.f;
-    const ev = { drawId: this.drawId, key: this.key };
-    if (this.drawVersion) ev.drawVersion = this.drawVersion;
-    SC.setLabels(ev, { a: f.a, b: f.b, title: f.stage });
-    const go = () => wx.navigateTo({ url: '/pkg-manage/scorer/scorer?go=1' });
-    const d = SC.loadDraft();
-    if (SC.sameEv(d, this.drawId, this.key, this.drawVersion || 0) && SC.sameCfg(d.cfg, this.cfg)) { go(); return; } // 这一场已经在记：接着记
-    const fresh = () => { SC.saveDraft(SC.start(this.cfg, Date.now(), ev)); go(); };
-    if (!d || !d.points) { fresh(); return; }
-    wx.showModal({
-      title: '开始这一场的场边记分？',
-      content: '本机只保存一场记分，开始后会覆盖上一场' + (SC.resultOf(d) ? '（已完赛、还没带入录分）' : '（还没打完）') + '。',
-      confirmText: '覆盖', confirmColor: '#b34d4d',
-      success: (r) => { if (r.confirm) fresh(); },
-    });
-  },
-  // 预填场边记分的结果：只认这一场、已完赛、规则和这一场一样的草稿；不自动提交
-  applyScorer(id) {
-    const d = SC.loadDraft();
-    const r = d && d.id === id && SC.sameEv(d, this.drawId, this.key, this.drawVersion || 0) ? SC.resultOf(d) : null;
-    if (!r) { wx.showToast({ title: '没找到这一场已完赛的场边记分', icon: 'none' }); return; }
-    if (!SC.sameCfg(d.cfg, this.cfg)) {
-      wx.showModal({ title: '规则不一样', content: `这一场的规则已改为「${E.ruleText(this.cfg)}」，和场边记分时不同，请按这一场的规则填写局分。`, showCancel: false });
-      return;
-    }
-    if (!this.data.canEdit) { wx.showToast({ title: this.data.reason || '你不能录这一场', icon: 'none' }); return; }
-    this.scorerId = id;
-    this.setData({ editing: true, init: r.sets, fromScorer: true, scorerOk: false });
-    wx.showToast({ title: '已填好局分，核对后提交', icon: 'none' });
   },
 
   onDate(e) { this.setData({ date: e.detail.value }); },
@@ -298,9 +242,7 @@ Page({
       });
       if (!res) return;
       this.leaving = true; // 已经录上：弹出记球拍时长时也不能再提交一次
-      const draftBefore = this.scorerId ? SC.loadDraft() : null;
-      if (this.scorerId) { SC.clearDraft(this.scorerId); this.scorerId = ''; } // 正式提交成功才清掉场边记分草稿
-      if (!f.done && this.inMatch && this.openRkPrompt(r.sets, this.data.date || today(), draftBefore)) return;
+      if (!f.done && this.inMatch && this.openRkPrompt(r.sets, this.data.date || today())) return;
       wx.showToast({ title: f.done ? '比分已更新' : '比分已保存', icon: 'success' });
       this.backLater(700);
     } catch (e) {
@@ -321,7 +263,7 @@ Page({
       if (API.load) API.load().then((r) => { if (r && Array.isArray(r.rackets)) this.liveRks = K.liveRackets(r.rackets); }, () => {});
     } catch (e) {}
   },
-  openRkPrompt(sets, date, draft) {
+  openRkPrompt(sets, date) {
     let list = this.liveRks;
     if (!list) {
       try {
@@ -333,11 +275,7 @@ Page({
     }
     if (!list || !list.length) return false;
     const K = require('../../utils/racket');
-    const t0 = draft && (draft.startedAt || draft.createdAt);
-    const t1 = draft && (draft.endedAt || draft.updatedAt);
-    const el = t0 && t1 ? Math.round((t1 - t0) / 60000) : 0;
-    const est = el >= 5 && el <= 600 ? el : K.estimateMatchMins(sets);
-    this.setData({ rkOpen: true, rkBusy: false, rkList: list, rkId: list[0].id, rkMin: String(est), rkDate: date });
+    this.setData({ rkOpen: true, rkBusy: false, rkList: list, rkId: list[0].id, rkMin: String(K.estimateMatchMins(sets)), rkDate: date });
     return true;
   },
   pickRk(e) { this.setData({ rkId: e.currentTarget.dataset.id }); },

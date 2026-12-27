@@ -1,43 +1,19 @@
 // 我的：就是自己的球员主页（和报名名单 / 排行榜点进去的球员主页共用 components/player-home），
 // 不显示近期比赛（player-home 的 mine）；下方为 Bento 个人档案区（2026-12-14 改版）：
 //   近 30 场胜负 + 赛季目标双格（纯展示）→ 我的主力装备橱窗（两格纯展示，点「球拍管理 ›」切球拍 tab）→ 球风数据雷达卡 → LULU 积分 / 成长档案 / 生涯成就三列瓷砖 → 克星 · 苦主 → 管理员列表。
-// 场边工具不放这里（12-03）：在活动详情「时间地点」卡（场边记分、排班与冲场）。
 const C = require('../../utils/cup');
 const R = require('../../utils/rating');
 const K = require('../../utils/racket');
 const CUP_KEY = 'cache_cup_mine'; // 「我的 LULU 积分」卡上次的结果：{ uid, cup }
 
-// 球风数据卡的五个维度、近 30 场空格子与徽章总数：summary 到之前先占位，卡片高度不跳
+// 球风数据卡的五个维度和近 30 场空格子：summary 到之前先占位，卡片高度不跳
 const PV = require('../../utils/player');
 const AXES0 = PV.styleView([], '', '').axes.map((a) => ({ k: a.k, l: a.l, v: 0 }));
-const BADGE_TOTAL = PV.careerView([], '', '', [], {}).total;
 // 近 30 场胜负卡：格子固定 30 个，打过的写 w / l，没打满的留空；没打过的不写场数和下面那行字（12-22 用户要求）。ready：比赛数据读到了
 const dotsOf = (res) => Array.from({ length: 30 }, (_, i) => ({ i, r: i < res.length ? (res[i] ? 'w' : 'l') : '' }));
 const last30View = (l) => ({ ready: true, dots: dotsOf(l.res), played: l.res.length, sub: l.res.length ? `赢了 ${l.win} 场` : '' });
 const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
-const thisMonthStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
-
-// 三列瓷砖副文案：LULU 积分 / 成长档案
-function buildCupSub(cup, stops) {
-  if (!cup || !cup.any) return { num: '', text: '年度积分' };
-  const s = Number(cup.single) || 0, d = Number(cup.double) || 0, e = Number(cup.encounter) || 0;
-  const boards = (s > 0 ? 1 : 0) + (d > 0 ? 1 : 0) + (e > 0 ? 1 : 0);
-  if (boards === 1) {
-    const val = s > 0 ? cup.single : d > 0 ? cup.double : cup.encounter;
-    return { num: String(val), text: stops ? ` 分 · ${stops} 站` : ' 分' };
-  }
-  const bits = [];
-  if (s > 0) bits.push(`单${cup.single}`);
-  if (d > 0) bits.push(`双${cup.double}`);
-  if (e > 0 && bits.length < 2) bits.push(`遭${cup.encounter}`);
-  return { num: '', text: bits.join(' · ') || '年度积分' };
-}
-function buildGrowthSub(matchCount, trainMonth) {
-  if (matchCount > 0) return { num: String(matchCount), text: ' 场记录' };
-  if (trainMonth > 0) return { num: String(trainMonth), text: ' 次本月训练' };
-  return { num: '', text: '记录 · 训练' };
-}
 
 // 计算「赛季目标 / 下一档进度」Bento 卡片（覆盖等级 / 场次 / 训练时长三类目标）
 function buildGoalCard(curLevel, yearPlayed, goals, yearTrainMin) {
@@ -116,9 +92,6 @@ function buildEquip(data) {
 Page({
   data: {
     myId: '', joinedAt: 0, isAdmin: false, cup: null,
-    cupSub: { num: '', text: '年度积分' },
-    growthSub: { num: '', text: '记录 · 训练' },
-    career: { got: 0, total: BADGE_TOTAL, pct: 0, titles: 0 },
     home: { report: null, axes: AXES0, topAxis: -1 },
     last30: { ready: false, dots: dotsOf([]), played: 0, sub: '' },
     goalCard: buildGoalCard(null, 0, []),
@@ -136,7 +109,7 @@ Page({
     // 我的 LULU 积分：先显示本机记着的上一次结果（同一账号、同一年），云端读完再更正（2026-11-24 用户嫌出来慢）
     let cup = null;
     try { const c = wx.getStorageSync(CUP_KEY); if (c && c.uid === myId && c.cup && c.cup.year === C.thisYear()) cup = c.cup; } catch (e) {}
-    const patch = Object.assign({ myId, joinedAt, isAdmin: M.isAdminLocal() }, cup ? { cup, cupSub: buildCupSub(cup) } : {});
+    const patch = Object.assign({ myId, joinedAt, isAdmin: M.isAdminLocal() }, cup ? { cup } : {});
     try {
       const RK = require('../../utils/rackets');
       const cached = RK && RK.cachedList && RK.cachedList();
@@ -146,15 +119,11 @@ Page({
       const A = require('../../utils/archive');
       const pk = A && A.peekTraining && A.peekTraining();
       if (pk && Array.isArray(pk.goals)) this.goals = pk.goals;
-      const ym = thisMonthStr(), yr = ym.slice(0, 4);
+      const yr = String(new Date().getFullYear());
       if (pk && Array.isArray(pk.logs)) {
-        this.trainMonth = pk.logs.filter((x) => x && String(x.date || '').slice(0, 7) === ym).length;
         this.yearTrainMin = pk.logs.reduce((sum, x) => sum + (x && String(x.date || '').slice(0, 4) === yr ? (Number(x.minutes) || 0) : 0), 0);
       }
       if (this.goals) patch.goalCard = buildGoalCard(null, 0, this.goals, this.yearTrainMin || 0);
-      const gl = A && A.peek && A.peek();
-      if (Array.isArray(gl)) this.growthCount = gl.length;
-      if (this.growthCount || this.trainMonth) patch.growthSub = buildGrowthSub(this.growthCount || 0, this.trainMonth || 0);
     } catch (e) {}
     this.setData(patch);
   },
@@ -175,14 +144,12 @@ Page({
     const patch = {}, meta = {};
     await Promise.all([
       this.load(patch),
-      this.loadGrowth(patch),
+      this.loadGrowth(),
       this.loadCup(patch, meta),
       this.loadGoal(patch),
       this.loadEquip(patch),
     ]);
     if (seq !== this.refreshSeq) return;
-    const growthSub = buildGrowthSub(this.growthCount || 0, this.trainMonth || 0);
-    if (JSON.stringify(growthSub) !== JSON.stringify(this.data.growthSub)) patch.growthSub = growthSub;
     // 目标卡等几路都读完再按最新的等级、场次算：等的时候比赛数据可能已经到了（onHomeSummary），先算好的会把它盖回 0 场
     const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || [], this.yearTrainMin || 0);
     if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) patch.goalCard = goalCard;
@@ -209,10 +176,9 @@ Page({
         single: n(m.single.total), double: n(m.double.total), encounter: m.encounter.stops ? n(m.encounter.total) : '',
         last: l ? { date: l.year === year ? l.date.slice(5) : l.date, kind: C.stopKindText(l), format: C.formatText(l.format), tier: C.tierText(l.tier), total: n(l.total), which: l.board, year: l.year } : null,
       };
-      const cupSub = buildCupSub(cup, stops);
-      if (JSON.stringify(cup) !== JSON.stringify(this.data.cup) || JSON.stringify(cupSub) !== JSON.stringify(this.data.cupSub)) {
-        if (sink) { sink.cup = cup; sink.cupSub = cupSub; if (meta) { meta.cupSrc = list; meta.cupKey = key; } }
-        else { this.cupSrc = list; this.cupKey = key; this.setData({ cup, cupSub }); }
+      if (JSON.stringify(cup) !== JSON.stringify(this.data.cup)) {
+        if (sink) { sink.cup = cup; if (meta) { meta.cupSrc = list; meta.cupKey = key; } }
+        else { this.cupSrc = list; this.cupKey = key; this.setData({ cup }); }
         try { wx.setStorage({ key: CUP_KEY, data: { uid: myId, cup }, fail() {} }); } catch (e) {}
       } else {
         this.cupSrc = list; this.cupKey = key;
@@ -225,17 +191,12 @@ Page({
     wx.navigateTo({ url: `/pkg-manage/cup-mine/cup-mine?year=${year}&which=${l && l.year === year ? l.which : 'single'}` });
   },
 
-  // 成长档案：预读私人记录并刷新三列瓷砖场次，读不到不提示
-  loadGrowth(sink) {
-    const seq = this.growthSeq = (this.growthSeq || 0) + 1;
-    return require('../../utils/archive').list().then((list) => {
-      if (seq !== this.growthSeq) return;
-      this.growthCount = Array.isArray(list) ? list.length : 0;
-      if (!sink) this.refreshGrowthSub();
-    }).catch((e) => console.warn('[我的] 私人记录预读失败', e && e.message));
+  // 成长档案：先把私人记录读到缓存里，点进去就能马上显示；读不到不提示
+  loadGrowth() {
+    return require('../../utils/archive').list().catch((e) => console.warn('[我的] 私人记录预读失败', e && e.message));
   },
 
-  // 赛季目标：读云端 60 秒缓存，刷新 Bento 目标进度条与本月训练次数
+  // 赛季目标：读云端 60 秒缓存，刷新 Bento 目标进度条
   async loadGoal(sink) {
     const seq = this.goalSeq = (this.goalSeq || 0) + 1;
     try {
@@ -244,24 +205,14 @@ Page({
       const r = await A.training();
       if (seq !== this.goalSeq) return;
       this.goals = (r && r.goals) || [];
-      const ym = thisMonthStr(), yr = ym.slice(0, 4);
+      const yr = String(new Date().getFullYear());
       const logs = Array.isArray(r && r.logs) ? r.logs : [];
-      this.trainMonth = logs.filter((x) => x && String(x.date || '').slice(0, 7) === ym).length;
       this.yearTrainMin = logs.reduce((sum, x) => sum + (x && String(x.date || '').slice(0, 4) === yr ? (Number(x.minutes) || 0) : 0), 0);
       if (sink) return; // refreshAll 几路都读完后统一算
       const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || [], this.yearTrainMin || 0);
-      const patch = {};
-      if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) patch.goalCard = goalCard;
-      const growthSub = buildGrowthSub(this.growthCount || 0, this.trainMonth || 0);
-      if (JSON.stringify(growthSub) !== JSON.stringify(this.data.growthSub)) patch.growthSub = growthSub;
-      if (Object.keys(patch).length) this.setData(patch);
+      if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) this.setData({ goalCard });
     } catch (e) { /* 读不到沿用升档进度 */ }
   },
-  refreshGrowthSub() {
-    const growthSub = buildGrowthSub(this.growthCount || 0, this.trainMonth || 0);
-    if (JSON.stringify(growthSub) !== JSON.stringify(this.data.growthSub)) this.setData({ growthSub });
-  },
-
   // 我的主力装备：60 秒缓存读本人球拍与穿线记录，渲染 Bento 主力球拍 + 当前球线橱窗
   async loadEquip(sink) {
     const seq = this.equipSeq = (this.equipSeq || 0) + 1;
@@ -295,6 +246,7 @@ Page({
     const tab = (e && e.currentTarget && e.currentTarget.dataset.tab) || 'active';
     wx.navigateTo({ url: '/pkg-manage/members/members' + (tab ? '?tab=' + tab : '') });
   },
+  openBanners() { wx.navigateTo({ url: '/pkg-manage/banners/banners' }); },
   // 球员主页组件算好的「球风与年度数据」及近 30 场胜负
   onHomeSummary(e) {
     const d = e.detail || {};
@@ -313,15 +265,6 @@ Page({
       this.yearPlayed = rep.yearPlayed || 0;
       const goalCard = buildGoalCard(this.curLevel, this.yearPlayed, this.goals || [], this.yearTrainMin || 0);
       if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) patch.goalCard = goalCard;
-    }
-    if (d.career) {
-      const career = {
-        got: Number(d.career.got) || 0,
-        total: Number(d.career.total) || BADGE_TOTAL,
-        pct: Number(d.career.pct) || 0,
-        titles: Number(d.career.titles) || 0,
-      };
-      if (JSON.stringify(career) !== JSON.stringify(this.data.career)) patch.career = career;
     }
     if (Object.keys(patch).length) this.setData(patch);
   },

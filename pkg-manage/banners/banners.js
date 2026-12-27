@@ -1,0 +1,94 @@
+// 首页轮播（只有管理员，「我的」→ 管理 → 首页轮播）：从相册选照片、裁成 16:9 上传，检测通过后在活动首页轮播；
+//   每张可以选一个已经决出冠军的活动，照片底部写冠军名字。没有照片时首页照旧转内置的 3 张图
+const db = require('../../utils/db');
+const cloud = require('../../utils/cloud');
+const P = require('../../utils/photo');
+const BN = require('../../utils/banner');
+const { setChanged } = require('../../utils/set-changed');
+const W = 1280, H = 720;
+const OPTS = 30; // 选冠军时列最近 30 个活动
+const STATE = { checking: ['检测中', 'warn'], reject: ['没通过检测', 'bad'], error: ['检测出错，请重新上传', 'bad'] };
+const POLL_MS = [4000, 12000, 30000]; // 上传后过一会儿看检测结果
+
+Page({
+  data: { ready: false, busy: false, full: false, max: 6, list: [], opts: [] },
+  onLoad() {
+    wx.hideShareMenu({ fail() {} });
+    this.temp = {}; // 刚传的先用本机那份显示
+    this.load();
+  },
+  onUnload() { this.gone = true; clearTimeout(this.timer); },
+  onPullDownRefresh() { require('../../utils/memo').invalidate(); this.load().then(() => wx.stopPullDownRefresh()); },
+  async load() {
+    const seq = this.loadSeq = (this.loadSeq || 0) + 1;
+    try {
+      const [r, draws, matches] = await Promise.all([cloud.fresh('bannerList', { manage: true }), db.drawsShared(), db.matchesShared()]);
+      if (seq !== this.loadSeq || this.gone) return;
+      const by = {};
+      matches.forEach((m) => { if (m.drawId) (by[m.drawId] = by[m.drawId] || []).push(m); });
+      const won = draws.map((d) => ({ id: d._id, date: d.date || '', title: d.title, champ: BN.champOf(d, by[d._id] || []) })).filter((x) => x.champ)
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+      const opts = [{ id: '', label: '不写冠军' }].concat(won.slice(0, OPTS).map((x) => ({ id: x.id, label: `${x.title} · ${x.champ}` })));
+      const list = r.list.map((b) => {
+        const w = won.find((x) => x.id === b.drawId) || {}, st = STATE[b.status] || ['', ''];
+        const src = !b.url ? '' : this.temp[b.id] = this.temp[b.id] || b.url; // 同一张不换地址，免得闪
+        return { id: b.id, src, state: st[0], cls: st[1], champ: w.champ || '', title: w.champ ? w.title : '', opt: Math.max(0, opts.findIndex((o) => o.id === b.drawId)) };
+      });
+      const live = r.list.filter((b) => b.status === 'pass' || b.status === 'checking').length;
+      setChanged(this, { ready: true, list, opts, max: r.max, full: live >= r.max });
+      this.checking = r.list.some((b) => b.status === 'checking');
+    } catch (e) {
+      if (seq !== this.loadSeq || this.gone) return;
+      console.error(e);
+      wx.showToast({ title: e.message || '读取失败，请下拉重试', icon: 'none' });
+    }
+  },
+  // 检测中的过一会儿再看结果
+  poll(i) {
+    clearTimeout(this.timer);
+    if (this.gone || i >= POLL_MS.length) return;
+    this.timer = setTimeout(async () => { await this.load(); if (this.checking) this.poll(i + 1); }, POLL_MS[i]);
+  },
+  canvas() {
+    return new Promise((ok, bad) => {
+      wx.createSelectorQuery().in(this).select('#bn-cv').fields({ node: true }).exec((r) => {
+        const node = r && r[0] && r[0].node;
+        if (node) ok(node); else bad(new Error('当前微信版本不支持处理照片，请升级微信后重试'));
+      });
+    });
+  },
+  // 一次只做一件事；失败弹窗说明
+  async run(title, fn) {
+    if (this.data.busy) return;
+    this.setData({ busy: true });
+    wx.showLoading({ title, mask: true });
+    let err = null;
+    try { await fn(); await this.load(); } catch (e) { console.error(e); err = e; }
+    wx.hideLoading();
+    this.setData({ busy: false });
+    if (err) wx.showModal({ title: '没有成功', content: err.message || '请稍后再试', showCancel: false });
+  },
+  async add() {
+    if (this.data.busy || !this.data.ready || this.data.full) return;
+    let path;
+    try { path = await P.pick('album', '16:9'); } catch (e) {
+      wx.showModal({ title: '没有选好照片', content: e.message || '请重试', showCancel: false });
+      return;
+    }
+    if (!path) return;
+    await this.run('上传照片', async () => {
+      const file = await P.toSize(await this.canvas(), path, W, H);
+      this.temp[await BN.upload(file, await db.myOpenid())] = file;
+    });
+    if (this.checking) this.poll(0);
+  },
+  setChamp(e) {
+    const id = e.currentTarget.dataset.id, o = this.data.opts[Number(e.detail.value)];
+    if (o) this.run('保存中', () => cloud.call('bannerSet', { id, drawId: o.id }));
+  },
+  moveUp(e) { const id = e.currentTarget.dataset.id; this.run('保存中', () => cloud.call('bannerMove', { id })); },
+  remove(e) {
+    const id = e.currentTarget.dataset.id;
+    wx.showModal({ title: '删除照片', content: '删除后首页不再显示这张照片。', confirmText: '删除', confirmColor: '#b34d4d', success: (r) => { if (r.confirm) this.run('删除中', () => cloud.call('bannerRemove', { id })); } });
+  },
+});

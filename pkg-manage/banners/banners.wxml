@@ -1,0 +1,23 @@
+<view class="page">
+  <view class="btn-primary {{busy || !ready || full ? 'disabled' : ''}}" hover-class="tap-on" bindtap="add">{{full ? '最多放 ' + max + ' 张' : '上传照片'}}</view>
+
+  <view wx:if="{{ready && !list.length}}" class="empty"><image class="empty-art" src="/images/art-ball.png" mode="aspectFit" /><view>还没有照片</view></view>
+
+  <!-- 每张照片按首页的样子预览：底部淡紫晕染 + 冠军 -->
+  <view wx:for="{{list}}" wx:key="id" class="card bn">
+    <view class="bn-pic {{item.src ? '' : 'none'}}">
+      <image wx:if="{{item.src}}" class="bn-img" src="{{item.src}}" mode="aspectFill" />
+      <view wx:if="{{item.src}}" class="bn-fade"></view>
+      <text wx:if="{{item.state}}" class="ui-tag {{item.cls}} bn-st">{{item.state}}</text>
+      <view wx:if="{{item.champ}}" class="bn-cap"><view class="bn-champ"><text class="ui-tag lime bn-ct">冠军</text><text class="bn-cn">{{item.champ}}</text></view><view class="bn-ce">{{item.title}}</view></view>
+    </view>
+    <view class="bn-acts">
+      <picker wx:if="{{item.src}}" class="bn-pick" mode="selector" range="{{opts}}" range-key="label" value="{{item.opt}}" data-id="{{item.id}}" bindchange="setChamp"><view class="btn-line mini">{{item.champ ? '换冠军' : '选冠军'}}</view></picker>
+      <view wx:if="{{item.src && index}}" class="btn-line mini bn-up" hover-class="tap-on" data-id="{{item.id}}" bindtap="moveUp">上移</view>
+      <view class="btn-danger mini bn-del" hover-class="tap-on" data-id="{{item.id}}" bindtap="remove">删除</view>
+    </view>
+  </view>
+</view>
+<canvas type="2d" id="bn-cv" class="bn-cv"></canvas>
+<!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->
+<privacy-pop id="privacy-pop" />

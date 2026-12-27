@@ -176,14 +176,14 @@ test('克星 / 苦主 / 最佳拍档（2026-12-08 由苦主 / 福星改名）：
 test('球员主页「克星 · 苦主」（2026-12-08）：和球风数据页同一个口径；本人写「你」、别人写「TA」；战绩从主人这边算；对方有账号才能点；大家都看得到', () => {
   const nem = { key: 'ub', name: 'B', played: 3, win: 1, lose: 2 }, prey = { key: 'n:C', name: 'C', played: 4, win: 3, lose: 1 };
   const prof = { ub: { name: 'B' } };
-  assert.deepStrictEqual(PV.rivalsView(nem, prey, prof, 'TA').map((x) => [x.l, x.name, x.uid, x.rec, x.line]),
-    [['克星', 'B', 'ub', 'TA 1 胜 2 负', 'TA一见就头疼'], ['苦主', 'C', '', 'TA 3 胜 1 负', '被TA拿捏了']]);
-  assert.deepStrictEqual(PV.rivalsView(null, prey, prof, '你').map((x) => [x.l, x.rec, x.line]), [['苦主', '你 3 胜 1 负', '被你拿捏了']]);
+  assert.deepStrictEqual(PV.rivalsView(nem, prey, prof, 'Amy').map((x) => [x.l, x.name, x.uid, x.line]),
+    [['克星', 'B', 'ub', 'Amy 1 胜 2 负 · 一见就头疼'], ['苦主', 'C', '', 'Amy 3 胜 1 负 · 轻松拿捏']]);
+  assert.deepStrictEqual(PV.rivalsView(null, prey, prof, '你').map((x) => [x.l, x.line]), [['苦主', '你 3 胜 1 负 · 轻松拿捏']]);
   assert.strictEqual(PV.rivalsView(null, null, prof, 'TA'), null);
   const fs = require('fs'), path = require('path');
   const js = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.js'), 'utf8');
   const xml = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
-  assert.ok(/PV\.rivalsView\(cv\.nemesis, cv\.prey, profiles, isSelf \? '你' : 'TA'\)/.test(js));
+  assert.ok(/PV\.rivalsView\(cv\.nemesis, cv\.prey, profiles, isSelf \? '你' : v\.profile\.name\)/.test(js));
   assert.ok(/<view wx:if="\{\{rivals\}\}" class="card rv-card">/.test(xml) && !/wx:if="\{\{rivals && !isSelf/.test(xml), '本人和别人的主页都显示');
   assert.ok(/openRival\(e\) \{[\s\S]*?nav\.go\('\/pages\/player\/player\?uid='/.test(js), '点了进对方主页走 nav.go（会循环的链接）');
 });

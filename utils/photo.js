@@ -310,7 +310,8 @@ function clear() {
 const p = (fn, o) => new Promise((ok, bad) => fn(Object.assign({}, o, { success: ok, fail: bad })));
 
 // 选图并裁剪：返回裁好的本地临时路径；取消返回 ''
-async function pick(source) {
+//   scale：裁剪比例，球员照片 1:1，首页轮播图 16:9
+async function pick(source, scale = '1:1') {
   let r;
   try {
     // 取原图：裁剪、缩放后统一压一次，避免先被压缩再放大变糊
@@ -330,24 +331,25 @@ async function pick(source) {
   const src = r.tempFiles && r.tempFiles[0] && r.tempFiles[0].tempFilePath;
   if (!src) return '';
   if (!wx.cropImage) return src; // 基础库低于 2.26.0 没有裁剪：缩放时居中取正方形
-  try { return (await p(wx.cropImage, { src, cropScale: '1:1' })).tempFilePath; } catch (e) {
+  try { return (await p(wx.cropImage, { src, cropScale: scale })).tempFilePath; } catch (e) {
     if (/cancel/.test((e && e.errMsg) || '')) return '';
     throw new Error('裁剪失败，请重试');
   }
 }
 
-// 用页面上的 2d 画布把照片画成 SIZE×SIZE（不是正方形就居中裁），导出 JPG
-async function toSquare(canvas, src) {
-  canvas.width = SIZE;
-  canvas.height = SIZE;
+// 用页面上的 2d 画布把照片画成 w×h，导出 JPG（球员照片是 SIZE×SIZE 的正方形）
+const toSquare = (canvas, src) => toSize(canvas, src, SIZE, SIZE);
+async function toSize(canvas, src, w, h) {
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
   const img = canvas.createImage();
   await new Promise((ok, bad) => { img.onload = ok; img.onerror = () => bad(new Error('照片读取失败，请换一张')); img.src = src; });
-  const s = Math.min(img.width, img.height);
+  const k = Math.min(img.width / w, img.height / h), sw = w * k, sh = h * k; // 比例不对就居中裁
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, SIZE, SIZE);
-  const r = await p(wx.canvasToTempFilePath, { canvas, x: 0, y: 0, width: SIZE, height: SIZE, destWidth: SIZE, destHeight: SIZE, fileType: 'jpg', quality: QUALITY });
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, w, h);
+  const r = await p(wx.canvasToTempFilePath, { canvas, x: 0, y: 0, width: w, height: h, destWidth: w, destHeight: h, fileType: 'jpg', quality: QUALITY });
   return r.tempFilePath;
 }
 
@@ -364,4 +366,4 @@ async function upload(filePath, uid) {
   return Object.assign({}, r, { fileID: r.pending || fileID });
 }
 
-module.exports = { SIZE, warm, clear, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, toSquare, upload, setMine, ownSrc, syncMine, applyMine };
+module.exports = { SIZE, warm, clear, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, toSquare, toSize, upload, setMine, ownSrc, syncMine, applyMine };

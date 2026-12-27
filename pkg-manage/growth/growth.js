@@ -24,7 +24,7 @@ function rowOf(r) {
     id: r.id, date: r.date, md: r.date.slice(5).replace('-', '/'),
     type: G.TYPES[r.type] || '', kind: (G.KINDS[r.kind] || '') + (mode ? ' · ' + mode : ''), formal: r.kind === 'formal',
     res: res[0], resCls: res[1], fin: r.finish === 'retiredMe' || r.finish === 'retiredOpp' ? G.finishText(r) : '',
-    score: G.scoreText(r), tags: r.tags || [],
+    score: G.scoreText(r),
   };
 }
 // 记录列表分批画（2026-12-04）：首屏只放最近 PAGE 条，上拉每次再加 PAGE 条；统计、走势照样用全部记录算。

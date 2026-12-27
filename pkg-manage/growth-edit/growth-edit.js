@@ -1,5 +1,5 @@
 // 成长档案 · 新增 / 编辑一条私人比赛记录（只有本人可见）。
-//   比分用记分组件录入（utils/rules.js 校验），胜负由比分算出；备注只能从固定标签里选，没有文字输入。
+//   比分用记分组件录入（utils/rules.js 校验），胜负由比分算出，没有文字输入。备注标签 2026-12-27 删除（用户要求），以前记的留在库里不显示。
 //   计分方式：按局 / 抢7 / 抢10 / 抢11分（抢分只用于练习赛，可选先到即赢或领先 2 分）；三盘两胜可选决胜盘（正常打盘 / 抢7 / 抢10，抢分决胜要领先 2 分）；
 //   比赛状态：正常完赛（按比分判断）/ 未打完 / 我方退赛 / 对方退赛（保存打到哪儿的实际比分），校验和胜负都在 G.scoreOf。
 //   保存、删除都经云函数，云端按本人 OPENID 校验记录归属（utils/archive.js）。
@@ -16,13 +16,12 @@ const pointsValue = (s) => /^\d+$/.test(s) ? Number(s) : NaN;
 Page({
   data: {
     id: '', ready: false, error: '', today: '', date: '', type: 'single', kind: 'practice',
-    rule: { setGames: 4, noAd: true, bestOf: 1 }, init: [], tags: [], tagOpts: [],
+    rule: { setGames: 4, noAd: true, bestOf: 1 }, init: [],
     race: 0, by2: false, decider: 'set', finish: 'normal', points: { a: '', b: '' },
     raceOpts: G.RACE_TO, deciderOpts: Object.keys(G.DECIDERS).map((k) => ({ k, t: G.DECIDERS[k] })),
     finishOpts: Object.keys(G.FINISHES).map((k) => ({ k, t: G.FINISHES[k] })),
     raceHint: '', mtb: false, mtbTo: 10,
     check: { ok: false, msg: '请填写比分' }, saving: false, removing: false,
-    maxTags: G.MAX_TAGS,
   },
 
   onLoad(o) {
@@ -35,7 +34,6 @@ Page({
       const cfg = R.normCfg(last);
       this.setData({ today: t, date: t, rule: { setGames: cfg.setGames, noAd: cfg.noAd, bestOf: last.bestOf === 3 ? 3 : 1 }, decider: G.DECIDERS[last.decider] ? last.decider : 'set', ready: true });
       this.syncMode();
-      this.refreshTags();
       return;
     }
     wx.setNavigationBarTitle({ title: '编辑记录' });
@@ -51,10 +49,11 @@ Page({
     }).catch((e) => this.setData({ error: e.message || '读取失败' }));
   },
   fill(r) {
+    this.oldTags = r.tags || []; // 以前记的备注：不显示，改这条时原样带回去
     const race = G.raceOf(r);
     const score = race && r.sets && r.sets[0];
     this.setData({
-      date: r.date, type: r.type, kind: r.kind, tags: r.tags || [],
+      date: r.date, type: r.type, kind: r.kind,
       rule: { setGames: r.setGames === 6 ? 6 : 4, noAd: r.noAd !== false, bestOf: r.bestOf === 3 ? 3 : 1 },
       race: race ? race.to : 0, by2: !!(race && race.by2), decider: G.DECIDERS[r.decider] ? r.decider : 'set',
       finish: G.FINISHES[r.finish] ? r.finish : 'normal',
@@ -63,7 +62,6 @@ Page({
     });
     if (!race) this.raw = (r.sets || []).map((s) => Object.assign({}, s));
     this.syncMode();
-    this.refreshTags();
     this.refreshCheck();
   },
   // 计分方式、决胜盘变了：比分卡的说明、记分组件的决胜盘
@@ -73,11 +71,6 @@ Page({
       raceHint: d.race ? `先到 ${d.race} 分${d.by2 ? '并领先 2 分' : ''}的一方获胜` : '',
       mtb, mtbTo: d.decider === 'tb7' ? 7 : 10,
     });
-  },
-
-  refreshTags() {
-    const on = this.data.tags;
-    this.setData({ tagOpts: G.NOTE_TAGS.map((t) => ({ t, on: on.indexOf(t) >= 0 })) });
   },
 
   onDate(e) { this.setData({ date: e.detail.value }); },
@@ -127,21 +120,12 @@ Page({
           : sets + (res.result === 'win' ? '我赢了' : '我输了');
     this.setData({ check: { ok: true, tone: res.result === 'win' ? 'win' : res.result === 'lose' ? 'lose' : '', msg } });
   },
-  toggleTag(e) {
-    const t = e.currentTarget.dataset.t, tags = this.data.tags.slice(), i = tags.indexOf(t);
-    if (i >= 0) tags.splice(i, 1);
-    else if (tags.length >= G.MAX_TAGS) { wx.showToast({ title: `最多选 ${G.MAX_TAGS} 个`, icon: 'none' }); return; }
-    else tags.push(t);
-    this.setData({ tags });
-    this.refreshTags();
-  },
-
   async save() {
     if (this.data.saving) return;
     const d = this.data;
     const res = this.scoreResult();
     if (!res.ok) { wx.showToast({ title: res.msg, icon: 'none' }); return; }
-    const c = G.clean(Object.assign(this.form(), { date: d.date, type: d.type, kind: d.kind, sets: res.sets, tags: d.tags }), d.today);
+    const c = G.clean(Object.assign(this.form(), { date: d.date, type: d.type, kind: d.kind, sets: res.sets, tags: this.oldTags || [] }), d.today);
     if (!c.ok) { wx.showToast({ title: c.msg, icon: 'none' }); return; }
     this.setData({ saving: true });
     try {

@@ -35,7 +35,7 @@
 /* 选项按文字宽度排，放不下就换行（「全员单循环」这类长文字不会被截断） */
 .pills { display: flex; flex-wrap: wrap; margin: 0 -8rpx -16rpx; }
 .pill { flex: 1 0 auto; box-sizing: border-box; min-width: 110rpx; padding: 0 20rpx; white-space: nowrap; margin: 0 8rpx 16rpx; height: 72rpx; line-height: 72rpx; text-align: center; border-radius: 18rpx; background: #EFEFF6; font-size: 26rpx; color: #5C5C76; }
-.pill.on { background: #8484B6; color: #fff; font-weight: 600; } /* 单选：选中实心淡紫（和双打排班一致），不描边 */
+.pill.on { background: #8484B6; color: #fff; font-weight: 600; } /* 单选：选中实心淡紫，不描边 */
 
 .row { display: flex; justify-content: space-between; align-items: center; }
 .links .btn-line { margin-left: 16rpx; }

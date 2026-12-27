@@ -210,7 +210,6 @@ function scorePage(peek, fresh) {
       fetchDrawDetail: () => fresh.p, matchesShared: async () => [], myOpenid: async () => 'me',
     },
     '../../utils/member': { isAdminLocal: () => false },
-    '../pkg-manage/utils/scorer': { loadDraft: () => null, sameEv: () => false, sameCfg: () => false, takePending: () => '' },
   };
   return load('pkg-manage/score/score.js', { setNavigationBarTitle() {} }, deps);
 }

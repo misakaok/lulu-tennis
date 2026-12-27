@@ -2,7 +2,7 @@
 //   启动 / 回到前台查一次状态（memberStatus，云端顺手登记进成员名单）：拿用户 ID、是不是管理员、公开展示授权、有没有资料
 const KEEP = { my_openid: 1, last_rules: 1, last_event_rules: 1 };
 
-// 清空本机存的个人数据和缓存（保留用户 ID 等少数几项），场边记分草稿、冲场进度也一起清
+// 清空本机存的个人数据和缓存（保留用户 ID 等少数几项）
 function clearProtected() {
   require('./memo').invalidate();
   try { require('./alerts').reset(); } catch (e) {} // 「看过」的记录在本机存储里，下面一起删；这里清内存和角标

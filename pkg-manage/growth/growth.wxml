@@ -79,7 +79,6 @@
           <text class="gr-date">{{item.md}}</text>
           <view class="gr-m">
             <view><text class="ui-tag">{{item.type}}</text><text class="ui-tag {{item.formal ? 'solid' : ''}} gr-k">{{item.kind}}</text></view>
-            <view wx:if="{{item.tags.length}}" class="gr-tags"><text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="t" class="gr-tag">{{t}}</text></view>
           </view>
           <view class="gr-r"><text wx:if="{{item.fin}}" class="gr-fin">{{item.fin}}</text><text class="gr-res {{item.resCls}}">{{item.res}}</text><text class="gr-sc">{{item.score}}</text></view>
         </view>

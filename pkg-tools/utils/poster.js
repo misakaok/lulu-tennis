@@ -44,7 +44,8 @@ function drawRadar(ctx, cx, cy, R, style) {
   };
   const poly = (rs) => {
     ctx.beginPath();
-    rs.forEach((r, i) => { const [x, y] = pt(i, r); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    let on = false;
+    rs.forEach((r, i) => { if (r === null) return; const [x, y] = pt(i, r); if (on) ctx.lineTo(x, y); else ctx.moveTo(x, y); on = true; });
     ctx.closePath();
   };
   poly([1, 1, 1, 1, 1]);
@@ -69,7 +70,7 @@ function drawRadar(ctx, cx, cy, R, style) {
     ctx.stroke();
   }
   const rs = unlocked
-    ? axes.map((a) => Math.max(0.18, Math.min(1, (Number(a.v) || 0) / 100)))
+    ? axes.map((a) => (a.v === null ? null : Math.max(0.18, Math.min(1, (Number(a.v) || 0) / 100)))) // null：这一维没有数据，不画点
     : [0.52, 0.52, 0.52, 0.52, 0.52];
   poly(rs);
   ctx.fillStyle = unlocked ? 'rgba(255, 255, 255, 0.30)' : 'rgba(255, 255, 255, 0.08)';
@@ -81,6 +82,7 @@ function drawRadar(ctx, cx, cy, R, style) {
   if (ctx.setLineDash) ctx.setLineDash([]);
   if (unlocked) {
     rs.forEach((r, i) => {
+      if (r === null) return;
       const [x, y] = pt(i, r);
       if (i === top) {
         ctx.beginPath();
@@ -108,7 +110,7 @@ function drawRadar(ctx, cx, cy, R, style) {
   axes.forEach((a, i) => {
     const [dx, dy, align] = off[i];
     const tx = cx + dx, ty = cy + dy;
-    const val = unlocked ? String(a.v) : '';
+    const val = unlocked ? (a.v === null ? '—' : String(a.v)) : '';
     ctx.font = `600 24px ${FONT}`;
     const lw = ctx.measureText(a.l).width;
     ctx.font = `bold 30px ${NUM}`;

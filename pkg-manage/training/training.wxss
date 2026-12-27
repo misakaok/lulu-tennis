@@ -54,6 +54,6 @@
 .sh-l { font-size: 24rpx; font-weight: 600; color: #5C5C76; margin-bottom: 10rpx; }
 .sh-pills { display: flex; flex-wrap: wrap; margin: 0 -6rpx -10rpx; }
 .sh-pill { margin: 0 6rpx 10rpx; padding: 12rpx 22rpx; border-radius: 16rpx; font-size: 22rpx; font-weight: 600; color: #5C5C76; background: #F6F6FB; border: 2rpx solid transparent; }
-.sh-pill.on { background: #8484B6; color: #fff; } /* 单选：选中实心淡紫（和双打排班一致），不描边 */
+.sh-pill.on { background: #8484B6; color: #fff; } /* 单选：选中实心淡紫，不描边 */
 .sh-ok { margin-top: 28rpx; }
 

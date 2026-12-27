@@ -140,9 +140,9 @@ Component({
       }
       const form = (v.rows || []).filter((r) => r.outcome === 'normal').slice(0, RECENT).map((r, i) => ({ i, w: r.win }));
       const isSelf = !!this.myId && this.myId === uid;
-      // 克星 · 苦主：本人的写「你」，别人的写「TA」（和球风数据页同一个口径）
+      // 克星 · 苦主：本人的写「你」，别人的写昵称（和球风数据页同一个口径）
       const cv = v.profile ? v.career : null;
-      const rivals = cv ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : 'TA') : null;
+      const rivals = cv ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : v.profile.name) : null;
       const mine = !!this.data.mine;
       const recentSlice = mine ? [] : v.rows.slice(0, RECENT);
       const patch = Object.assign({
@@ -157,9 +157,7 @@ Component({
       //   等这一轮更新完再交：第一次画是在组件 attached 里、页面还在初次渲染，这时让页面 setData 会报
       //   「recursive update detected」（2026-12-04 真机调试日志）
       if (mine && this.triggerEvent) {
-        const sc = shown.career;
-        const career = sc ? { has: !!sc.has, got: sc.got || 0, total: sc.total || 0, pct: sc.pct || 0, titles: (sc.titles || []).length } : null;
-        const fire = () => this.triggerEvent('summary', { report, career });
+        const fire = () => this.triggerEvent('summary', { report });
         if (typeof wx !== 'undefined' && wx.nextTick) wx.nextTick(fire); else setTimeout(fire, 0);
       }
     },

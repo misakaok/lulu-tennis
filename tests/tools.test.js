@@ -1,11 +1,9 @@
-// 场边实用工具与数据闭环测试：4～8 人双打均衡排班、一键复刻上次活动、五维球风与关键分统计、球拍贴铅片配重计算、战绩按日期筛选
+// 实用工具与数据闭环测试：一键复刻上次活动、五维球风与关键分统计、球拍贴铅片配重计算、战绩按日期筛选
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { createRequire } = require('module');
-const MX = require('../pkg-tools/utils/mixer');
-const LD = require('../pkg-tools/utils/ladder');
 const PV = require('../utils/player');
 const ID = require('../utils/ident');
 const K = require('../utils/racket');
@@ -14,211 +12,6 @@ const T = [];
 const test = (name, fn) => T.push({ name, fn });
 const root = path.resolve(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
-
-test('双打均衡排班（utils/mixer.js）：4 人按水平最均衡配对；6 人多轮轮休公平；8 人 2 块场全员同时上场且文案可复制', () => {
-  // 4 人：高+低 vs 中+中（4.0+2.0=3.0 vs 3.5+2.5=3.0），应选出最接近组合
-  const p4 = [
-    { id: 'a', name: '高', level: 4.0 }, { id: 'b', name: '中高', level: 3.5 },
-    { id: 'c', name: '中低', level: 2.5 }, { id: 'd', name: '低', level: 2.0 },
-  ];
-  const r4 = MX.schedule(p4, { rounds: 1, courts: 1, seed: 0 });
-  assert.strictEqual(r4.rounds.length, 1);
-  assert.strictEqual(r4.rounds[0].matches[0].tag, '势均力敌');
-  assert.strictEqual(r4.rounds[0].matches[0].shareA, 50);
-
-  // 6 人 6 轮 1 块场：每人应恰好上场 4 轮、轮休 2 轮（上场次数极差 ≤ 1）
-  const p6 = [1, 2, 3, 4, 5, 6].map((i) => ({ id: 'u' + i, name: '球友' + i, level: 2 + i * 0.25 }));
-  const r6 = MX.schedule(p6, { rounds: 6, courts: 1, seed: 0 });
-  const plays6 = r6.summary.map((s) => s.played);
-  assert.strictEqual(Math.max(...plays6) - Math.min(...plays6), 0, '6 人 6 轮每人恰好打 4 轮');
-  assert.ok(r6.rounds.every((rd) => rd.rest.length === 2));
-
-  // 8 人 4 轮 2 块场：每轮同时开 2 场、无人轮休
-  const p8 = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ id: 'm' + i, name: '球员' + i, level: 2 + i * 0.2 }));
-  const r8 = MX.schedule(p8, { rounds: 4, courts: 2, seed: 0 });
-  assert.ok(r8.rounds.every((rd) => rd.matches.length === 2 && rd.rest.length === 0));
-  assert.ok(r8.summary.every((s) => s.played === 4));
-  const txt = MX.formatSchedule(r8);
-  assert.match(txt, /8 人 · 4 轮（2 块场）/);
-  assert.match(txt, /1 号场/);
-  assert.match(txt, /2 号场/);
-  assert.strictEqual(MX.schedule(p4.slice(0, 3)), null, '不足 4 人返回 null');
-});
-
-test('升降级冲场（utils/ladder.js + pkg-tools/mixer）：12 人 3 场冲 1 号场强制拆搭档、平局金球定胜负、10 人公平轮休、按分动态配对与本地恢复', () => {
-  const pairSet = (rd) => {
-    const s = new Set();
-    rd.matches.forEach((m) => {
-      const k = (x, y) => (x < y ? `${x}|${y}` : `${y}|${x}`);
-      s.add(k(m.a[0], m.a[1]));
-      s.add(k(m.b[0], m.b[1]));
-    });
-    return s;
-  };
-
-  // 1. 12 人 3 片场「冲 1 号场」：同水平按原编号顺序分场（1~4 号先上 1 号场），胜升负降、1 号场守擂、末场留场、强制拆开上轮搭档
-  const eq12 = Array.from({ length: 12 }, (_, i) => ({ id: 'q' + (i + 1), name: `${i + 1} 号球友`, level: 2.5 }));
-  const seq12 = LD.startSession(eq12, { mode: 'king', preset: 'g4' });
-  assert.deepStrictEqual(seq12.current.matches[0].a.concat(seq12.current.matches[0].b).sort(), ['q1', 'q2', 'q3', 'q4'], '同水平编号球友 1~4 号先上 1 号场，不被字典序打乱');
-  const p12 = Array.from({ length: 12 }, (_, i) => ({ id: 'u' + (i + 1), uid: 'u' + (i + 1), name: '球友' + (i + 1), level: 4.0 - i * 0.1 }));
-  let s = LD.startSession(p12, { mode: 'king', preset: 'g4' });
-  assert.deepStrictEqual([s.mode, s.courts, s.current.round, s.current.matches.length, s.current.restIds.length], ['king', 3, 1, 3, 0]);
-  assert.strictEqual(LD.canAdvance(s), false);
-  const r1Pairs = pairSet(s.current);
-  const r1m1 = s.current.matches[0], r1m2 = s.current.matches[1], r1m3 = s.current.matches[2];
-  // 第 1 场 A 胜（4:2），第 2 场 B 胜（2:4），第 3 场 A 胜（4:1）
-  s = LD.setScore(s, 1, 'a', '4'); s = LD.setScore(s, 1, 'b', '2');
-  s = LD.setScore(s, 2, 'a', '2'); s = LD.setScore(s, 2, 'b', '4');
-  s = LD.setScore(s, 3, 'a', '4'); s = LD.setScore(s, 3, 'b', '1');
-  assert.strictEqual(LD.canAdvance(s), true);
-  let adv = LD.advanceRound(s);
-  assert.strictEqual(adv.ok, true);
-  s = adv.session;
-  assert.strictEqual(s.current.round, 2);
-  // 校验各场 4 人归属：1 号场 = 1场胜方 + 2场胜方；2 号场 = 1场负方 + 3场胜方；3 号场 = 2场负方 + 3场负方
-  const idsOf = (m) => m.a.concat(m.b).sort();
-  assert.deepStrictEqual(idsOf(s.current.matches[0]), r1m1.a.concat(r1m2.b).sort());
-  assert.deepStrictEqual(idsOf(s.current.matches[1]), r1m1.b.concat(r1m3.a).sort());
-  assert.deepStrictEqual(idsOf(s.current.matches[2]), r1m2.a.concat(r1m3.b).sort());
-  // 强制拆伙：第 2 轮所有搭档组合不得与第 1 轮重复
-  const r2Pairs = pairSet(s.current);
-  r2Pairs.forEach((pk) => assert.ok(!r1Pairs.has(pk), '第 2 轮必须拆开上一轮搭档：' + pk));
-  // 校验标签：1 号场有守擂和 ↑ 升场
-  const c1Badges = s.current.matches[0].aPlayers.concat(s.current.matches[0].bPlayers).map((p) => p.badge).sort();
-  assert.deepStrictEqual(c1Badges, ['↑ 升场', '↑ 升场', '守擂', '守擂']);
-
-  // 2. 冲 1 号场平局金球定胜负与撤回恢复
-  s = LD.setScore(s, 1, 'a', '3'); s = LD.setScore(s, 1, 'b', '3');
-  s = LD.setScore(s, 2, 'a', '4'); s = LD.setScore(s, 2, 'b', '2');
-  s = LD.setScore(s, 3, 'a', '4'); s = LD.setScore(s, 3, 'b', '1');
-  assert.strictEqual(s.current.matches[0].needTieBreak, true);
-  assert.strictEqual(LD.canAdvance(s), false);
-  assert.strictEqual(LD.advanceRound(s).ok, false);
-  s = LD.setTieBreak(s, 1, 'b');
-  assert.strictEqual(LD.canAdvance(s), true);
-  adv = LD.advanceRound(s);
-  assert.strictEqual(adv.ok, true);
-  s = adv.session;
-  assert.strictEqual(s.history[1].matches[0].byTieBreak, true);
-  assert.strictEqual(s.history[1].matches[0].winner, 'b');
-  assert.ok(s.current.matches.every((m) => m.a.length === 2 && m.b.length === 2), '金球结算后每片场仍恒为 4 人');
-  // 撤回第 2 轮结算，应完整恢复比分和金球选择
-  const undone = LD.undoRound(s);
-  assert.strictEqual(undone.current.round, 2);
-  assert.strictEqual(undone.history.length, 1);
-  assert.deepStrictEqual([undone.current.matches[0].scoreA, undone.current.matches[0].scoreB, undone.current.matches[0].needTieBreak, undone.current.matches[0].tieBreak], ['3', '3', true, 'b']);
-
-  // 3. 10 人 2 片场（每轮 2 人轮休）：轮休者下轮优先上场，多轮后全员出场次数极差 ≤ 1
-  const p10 = p12.slice(0, 10);
-  let s10 = LD.startSession(p10, { mode: 'king', preset: 'g4' });
-  assert.strictEqual(s10.current.restIds.length, 2);
-  const firstRest = s10.current.restIds.slice();
-  for (let rd = 0; rd < 4; rd++) {
-    s10 = LD.setScore(s10, 1, 'a', '4'); s10 = LD.setScore(s10, 1, 'b', '2');
-    s10 = LD.setScore(s10, 2, 'a', '4'); s10 = LD.setScore(s10, 2, 'b', '1');
-    s10 = LD.advanceRound(s10).session;
-    if (rd === 0) {
-      const c2Ids = s10.current.matches[1].a.concat(s10.current.matches[1].b);
-      firstRest.forEach((id) => assert.ok(c2Ids.includes(id), '上轮轮休球友下轮必须优先补进末号场'));
-    }
-    assert.strictEqual(s10.current.restIds.length, 2);
-    const seen = new Set(s10.current.restIds);
-    s10.current.matches.forEach((m) => m.a.concat(m.b).forEach((id) => seen.add(id)));
-    assert.strictEqual(seen.size, 10, '每轮 10 人无遗漏无重复');
-  }
-  const st10 = LD.standings(s10);
-  const plays10 = st10.map((r) => r.played);
-  assert.ok(Math.max(...plays10) - Math.min(...plays10) <= 1, '10 人 4 轮出场次数均衡');
-
-  // 4. 按分动态配对（8 人 2 片场）：允许平局直接结算，高分聚 1 号场
-  const p8 = p12.slice(0, 8);
-  let sp = LD.startSession(p8, { mode: 'points', preset: 'free' });
-  sp = LD.setScore(sp, 1, 'a', '3'); sp = LD.setScore(sp, 1, 'b', '3');
-  sp = LD.setScore(sp, 2, 'a', '6'); sp = LD.setScore(sp, 2, 'b', '1');
-  assert.strictEqual(LD.canAdvance(sp), true, '按分动态配对允许平局');
-  const p2Winners = sp.current.matches[1].a.slice();
-  sp = LD.advanceRound(sp).session;
-  const topIds = sp.current.matches[0].a.concat(sp.current.matches[0].b);
-  p2Winners.forEach((id) => assert.ok(topIds.includes(id), '2 号场大胜方应按分升入 1 号场'));
-  const stp = LD.standings(sp);
-  assert.ok(stp.some((r) => r.tie === 1));
-
-  // 5. 战报文案、页面交互与命名规范（绝不出现「墨西哥 / Mexicano」和赛事禁词）
-  const roundTxt = LD.formatCurrentRound(s);
-  const reportTxt = LD.formatFinalReport(s);
-  assert.match(roundTxt, /冲 1 号场升降级 · 第 3 轮对阵/);
-  assert.match(roundTxt, /LULU 网球/);
-  assert.match(reportTxt, /实时排行榜/);
-  assert.match(reportTxt, /\(金球\)/);
-  assert.ok(!/墨西哥|Mexicano|赛事|晋级|淘汰赛/i.test(roundTxt + reportTxt));
-
-  const mixerFiles = [
-    read('pkg-tools/utils/ladder.js'),
-    read('pkg-tools/mixer/mixer.js'),
-    read('pkg-tools/mixer/mixer.wxml'),
-    read('pkg-tools/mixer/mixer.json'),
-  ].join('\n');
-  assert.ok(!/墨西哥|Mexicano/i.test(mixerFiles), '界面和代码不使用墨西哥/Mexicano命名');
-  const mixerCfg = JSON.parse(read('pkg-tools/mixer/mixer.json'));
-  assert.strictEqual(mixerCfg.enableShareAppMessage, false);
-  assert.strictEqual(mixerCfg.enableShareTimeline, false);
-
-  // 6. 页面脚本端到端仿真：8 人速开 → 填分 → 结算生成第 2 轮 → 重新打开自动恢复
-  const store = {};
-  const mockWx = {
-    hideShareMenu() {}, showToast() {}, showModal(o) { if (o.success) o.success({ confirm: true }); },
-    getStorageSync: (k) => store[k],
-    setStorageSync: (k, v) => { store[k] = v; },
-    removeStorageSync: (k) => { delete store[k]; },
-  };
-  const prevWx = global.wx;
-  global.wx = mockWx;
-  try {
-    const mixerFile = path.join(root, 'pkg-tools/mixer/mixer.js');
-    const mixerReq = createRequire(mixerFile);
-    let mDef;
-    const runMixer = () => {
-      vm.runInNewContext(read('pkg-tools/mixer/mixer.js'), {
-        require: (id) => (id === '../../utils/db' ? { cachedPlayersFull: () => [], cachedMatches: () => [] } : mixerReq(id)),
-        wx: mockWx,
-        Page: (d) => { mDef = d; }, console, Date,
-      });
-      return Object.assign({}, mDef, {
-        data: JSON.parse(JSON.stringify(mDef.data)),
-        setData(o) { Object.assign(this.data, o); },
-      });
-    };
-    const mp = runMixer();
-    mp.onLoad({});
-    assert.strictEqual(mp.data.modeTab, 'mix');
-    mp.setModeTab({ currentTarget: { dataset: { v: 'ladder' } } });
-    mp.quickLadder({ currentTarget: { dataset: { n: '8' } } });
-    assert.deepStrictEqual([mp.data.ldPicked.length, mp.data.ldCourts], [8, 2]);
-    mp.startLadder();
-    assert.strictEqual(mp.data.ldSession.current.round, 1);
-    mp.onLdScore({ currentTarget: { dataset: { court: '1', side: 'a' } }, detail: { value: '4' } });
-    mp.onLdScore({ currentTarget: { dataset: { court: '1', side: 'b' } }, detail: { value: '2' } });
-    mp.onLdScore({ currentTarget: { dataset: { court: '2', side: 'a' } }, detail: { value: '4' } });
-    mp.onLdScore({ currentTarget: { dataset: { court: '2', side: 'b' } }, detail: { value: '1' } });
-    mp.nextLdRound();
-    assert.strictEqual(mp.data.ldSession.current.round, 2);
-    assert.strictEqual(mp.data.ldStandings.length, 8);
-    assert.ok(mp.data.ldLeader);
-    assert.ok(store[LD.STORAGE_KEY], '进行中的冲场局已持久化到本机缓存');
-    // 重新打开页面自动恢复未结束的冲场局并默认切到升降级冲场页签
-    const mp2 = runMixer();
-    mp2.onLoad({});
-    assert.strictEqual(mp2.data.modeTab, 'ladder');
-    assert.strictEqual(mp2.data.ldSession.current.round, 2);
-    // 结束重开清理缓存
-    mp2.resetLadder();
-    assert.strictEqual(mp2.data.ldSession, null);
-    assert.strictEqual(store[LD.STORAGE_KEY], undefined);
-  } finally {
-    if (prevWx === undefined) delete global.wx;
-    else global.wx = prevWx;
-  }
-});
 
 test('一键复刻上次活动（pages/draw-new）：复用形式、规则、场地、地图和建议水平；日期保持今天且不自动勾选 LULU 积分', () => {
   const filename = path.join(root, 'pkg-manage/draw-new/draw-new.js');
@@ -293,11 +86,22 @@ test('关键分统计（PV.clutchView）与五维球风（PV.styleView）：满 
     { _id: 'c5', date: '2026-11-05', type: 'single', a: ['我'], b: ['对1'], aIds: ['me'], bIds: ['o1'], winner: 'a', sets: [{ a: 6, b: 3 }] },
   ]);
   const ms5 = ID.normalizeMatches(more, players);
-  const st5 = PV.styleView(ms5, 'me', '我', require('../utils/rating').ratingsOf(ms5, players), PV.clutchView(ms5, 'me', '我'), PV.heatmapView(ms5, 'me', '我', '2026-11-25'));
+  const st5 = PV.styleView(ms5, 'me', '我', require('../utils/rating').ratingsOf(ms5, players), PV.clutchView(ms5, 'me', '我'));
   assert.strictEqual(st5.unlocked, true);
   assert.strictEqual(st5.axes.length, 5);
   assert.ok(st5.axes.every((a) => a.v >= 18 && a.v <= 99));
   assert.ok(st5.tags.length >= 1 && st5.tags.length <= 3);
+  // 12-27 调整：没打过胶着盘的关键分是 null、不当最强项；稳定发挥看起伏不看胜率；出勤按第一次参加后的比赛日算
+  const mk = (id, day, me, op, a, b) => ({ _id: id, date: '2026-11-' + day, type: 'single', a: [me], b: ['对1'], aIds: [op], bIds: ['o1'], winner: a > b ? 'a' : 'b', sets: [{ a, b }] });
+  const sv = (scores, extra) => { const x = ID.normalizeMatches(scores.map(([a, b], i) => mk('s' + i, '0' + (i + 1), '我', 'me', a, b)).concat(extra || []), players); return PV.styleView(x, 'me', '我', null, PV.clutchView(x, 'me', '我')); };
+  const val = (s, k) => s.axes.find((a) => a.k === k).v;
+  const even = sv([[2, 4], [2, 4], [2, 4], [2, 4], [2, 4]]), wild = sv([[4, 0], [0, 4], [4, 0], [0, 4], [4, 0]]);
+  assert.strictEqual(val(even, 'cl'), null);
+  assert.ok(!even.tags.some((t) => /关键分/.test(t)));
+  assert.strictEqual((Buffer.from(even.radarUri.split(',')[1], 'base64').toString('utf8').match(/stroke-width="1\.8"/g) || []).length, 4, '没数据的那一维不画点');
+  assert.ok(val(even, 'stb') > 90 && val(wild, 'stb') < 25, '全输但每场差不多的算稳定，大胜大败的不算');
+  const later = ['11', '12', '13', '14', '15'].map((d) => mk('x' + d, d, '搭', 'pa', 4, 1));
+  assert.ok(val(even, 'act') > 80 && val(sv([[2, 4], [2, 4], [2, 4], [2, 4], [2, 4]], later), 'act') === 50, '后来 5 个比赛日没来：来了一半');
   const decoded = Buffer.from(st5.radarUri.split(',')[1], 'base64').toString('utf8');
   assert.ok(decoded.startsWith('<svg ') && decoded.endsWith('</svg>'));
   // 二级页存在且不出现「用户画像」，不可分享
@@ -322,15 +126,15 @@ test('球拍贴铅片配重计算（K.tuneRacket）：按标准 27 英寸力学�
   assert.strictEqual(tail.newWeight, 310);
   assert.ok(tail.balDiff < -8);
   assert.ok(tail.swDelta < 0.3);
-  // 入口与合规：球拍页有配重计算入口；活动详情页「时间地点」卡有「场边工具」（放在原来 AA 算账的位置，AA 算账 12-08 已删除）；场边工具不放「我的」
+  // 入口与合规：球拍页有配重计算入口；活动详情没有「场边工具」和双打排班（12-27 删除，没人用）
   assert.ok(/bindtap="openTune"/.test(read('pages/racket/racket.wxml')));
-  assert.ok(/<view class="card info">[\s\S]*?bindtap="openTools">场边工具<\/view>/.test(read('pages/draw-view/draw-view.wxml')));
+  assert.ok(!/openTools|场边工具/.test(read('pages/draw-view/draw-view.wxml') + read('pages/draw-view/draw-view.js')));
+  assert.ok(!fs.existsSync(path.join(root, 'pkg-tools/mixer')) && !/mixer/.test(read('app.json')));
   const noComments = (t) => t.replace(/<!--[\s\S]*?-->|\/\/.*$/gm, '');
   assert.ok(!/openAA|AA 算账|aa\/aa/.test(noComments(read('pages/draw-view/draw-view.wxml') + read('pages/draw-view/draw-view.js')) + read('app.json')), 'AA 算账已删除');
   assert.ok(!fs.existsSync(path.join(root, 'pkg-tools/aa')) && !fs.existsSync(path.join(root, 'pkg-tools/utils/aa.js')));
   const meXml = read('pages/me/me.wxml').replace(/<!--[\s\S]*?-->/g, '');
   assert.ok(!/openScorer|openAA|openMixer|场边工具/.test(meXml));
-  assert.ok(/bindtap="openScorer"/.test(read('pkg-manage/score/score.wxml')) && /\/pkg-manage\/scorer\/scorer\?go=1/.test(read('pkg-manage/score/score.js')));
 });
 
 test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛、单双打/本人胜负统计、相邻比赛日切换与一键清除', () => {
@@ -502,7 +306,7 @@ test('录完比赛顺手记球拍时长（K.estimateMatchMins / K.liveRackets + 
   assert.strictEqual(backs, 2);
 });
 
-test('个人全部比赛页（pages/history）：单双打、胜负、日期多维筛选与每页 15 场翻页（没有「活动 / 日常比赛」分段）；亮点标签和对手同一行', () => {
+test('个人全部比赛页（pages/history）：单双打、胜负、日期多维筛选与每页 15 场翻页（没有「活动 / 日常比赛」分段）；亮点标签在轮次那一行', () => {
   const filename = path.join(root, 'pkg-manage/history/history.js');
   const req = createRequire(filename);
   let def;
@@ -558,12 +362,15 @@ test('个人全部比赛页（pages/history）：单双打、胜负、日期多�
     assert.ok(!/日常比赛|'daily'|st\.daily/.test(noComments(read(f))), f);
   });
   assert.ok(!/bindtap="setFilter"/.test(wxml));
-  // 全部比赛、球员主页的近期比赛和交手记录：标签都和对手同一行，最多 2 个
+  // 全部比赛、球员主页的近期比赛和交手记录（2026-12-27 改版）：活动名只在一组的第一场上面写一次，标签在轮次 / 搭档那行后面，最多 2 个
   for (const f of ['pkg-manage/history/history.wxml', 'components/player-home/player-home.wxml']) {
-    const x = read(f);
-    assert.strictEqual((x.match(/<view class="mr-l">\s*<view class="mr-opp">[^\n]*\n\s*<text wx:for="\{\{item\.tags\}\}"[^>]*class="ui-tag \{\{t\.cls\}\} mr-tag"/g) || []).length, f.indexOf('history') >= 0 ? 1 : 2, f);
-    assert.ok(!/mr-tags/.test(x), f);
+    const x = read(f), n = f.indexOf('history') >= 0 ? 1 : 2;
+    assert.strictEqual((x.match(/<view wx:if="\{\{item\.head\}\}" class="mr-hd">/g) || []).length, n, f);
+    assert.strictEqual((x.match(/<text class="mr-st">\{\{item\.sub\}\}<\/text>\s*<text wx:for="\{\{item\.tags\}\}"[^>]*class="ui-tag \{\{t\.cls\}\} mr-tag"/g) || []).length, n, f);
   }
+  const mk = (id, drawId, stage, mate) => PV.matchRow({ _id: id, date: '2026-12-26', drawId, drawTitle: '圣诞赛', stage, a: mate ? ['我', mate] : ['我'], b: ['甲'], winner: 'a', sets: [{ a: 4, b: 1 }] }, 'x', '我', {});
+  const heads = PV.inlineTags([mk('1', 'd1', '单淘汰 · 最后一轮 · 双打', '乙'), mk('2', 'd1', '单淘汰 · 4 强 · 单打'), mk('3', 'd2', 'A 组 · 第 2 轮')]);
+  assert.deepStrictEqual(heads.map((r) => [r.head, r.event, r.sub]), [[true, '圣诞赛', '决赛 · 搭档 乙'], [false, '圣诞赛', '半决赛'], [true, '圣诞赛', 'A 组 第 2 轮']]);
   const five = [{ tags: [1, 2, 3, 4, 5] }, { tags: [1] }];
   assert.deepStrictEqual(PV.inlineTags(five).map((r) => r.tags.length), [2, 1]);
   assert.strictEqual(five[0].tags.length, 5, '不改共享数据');
@@ -1004,27 +811,7 @@ test('外传名字（pkg-tools/utils/mask.js）：存相册的图、复制的文
   };
   assert.ok(!/阿哲|林晨/.test(JSON.stringify(DP.buildModel(dGk, [], { nameOf }))), '分组积分榜和组内对阵也换掉');
 
-  // 4. 双打排班、升降级冲场复制出去的文字
-  const picked = [
-    { id: 'u1', uid: 'u1', name: '小雨', level: 3.0 }, { id: 'u2', uid: 'u2', name: '阿哲', level: 3.0 },
-    { id: 'u3', uid: 'u3', name: '林晨', level: 3.0 }, { id: 'me', uid: 'me', name: '我自己', level: 3.0 },
-    { id: 'u5', uid: 'u5', name: '大维', level: 3.0 },
-  ];
-  const outOf = (list) => Mask.masker(list.map((p) => ({ id: p.id, uid: p.uid, name: p.name })), profiles, 'me');
-  const res = MX.schedule(picked, { rounds: 3, courts: 1, seed: 0 });
-  const plainTxt = MX.formatSchedule(res);
-  const txt = MX.formatSchedule(res, outOf(picked));
-  assert.ok(/阿哲/.test(plainTxt) && !/阿哲|林晨|大维/.test(txt), '排班文字里没同意的写球友（大维没资料也算）');
-  assert.ok(/小雨/.test(txt) && /我自己/.test(txt) && /球友1/.test(txt) && /球友3/.test(txt));
-  const s = LD.startSession(picked.concat([{ id: 'u6', uid: 'u6', name: '甲' }, { id: 'u7', uid: 'u7', name: '乙' }, { id: 'u8', uid: 'u8', name: '丙' }]), { preset: 'g4' });
-  const ldOut = outOf(s.roster);
-  const rTxt = LD.formatCurrentRound(s, ldOut), fTxt = LD.formatFinalReport(s, ldOut);
-  assert.ok(!/阿哲|林晨|大维|甲|乙|丙/.test(rTxt + fTxt) && /球友/.test(rTxt) && /小雨/.test(fTxt));
-  assert.ok(/阿哲/.test(LD.formatFinalReport(s)), '不传 nameOf 时和原来一样');
-  const mixerJs = read('pkg-tools/mixer/mixer.js');
-  assert.ok(/formatSchedule\(this\.data\.res, this\.outNameOf\(/.test(mixerJs) && (mixerJs.match(/this\.outNameOf\(s && s\.roster\)/g) || []).length === 2, '三处复制都换名字');
-
-  // 5. 年度战报图只给本人生成；图里的拍档、对手按授权换
+  // 4. 年度战报图只给本人生成；图里的拍档、对手按授权换
   const repXml = read('pkg-tools/report/report.wxml');
   assert.ok(/wx:if="\{\{annual && annual\.hasPlay && isSelf\}\}"[^>]*bindtap="openPoster"/.test(repXml), '看别人的页面不显示「生成战报图」；今年还没打过也不显示（2026-12-05）');
   const repJs = read('pkg-tools/report/report.js');
@@ -1050,13 +837,11 @@ test('外传名字（pkg-tools/utils/mask.js）：存相册的图、复制的文
   assert.strictEqual(ctxp.posterAnnual().bestMate.name, '球友1', '还没拿到这次云端的最新资料：不信本机记着的授权');
   assert.ok(!/posterAnnual[\s\S]{0,600}this\.profiles\b/.test(repJs), '战报图换名不用本机缓存的资料');
 
-  // 6. 对阵长图：拿到这次云端的最新授权之前不让存、不让全屏预览（全屏预览能长按保存）；读不到按谁都没同意
+  // 5. 对阵长图：拿到这次云端的最新授权之前不让存、不让全屏预览（全屏预览能长按保存）；读不到按谁都没同意
   const dpJs = read('pkg-tools/draw-poster/draw-poster.js');
   assert.ok(/previewPoster\(\) \{\n    if \(!this\.posterPath \|\| this\.notChecked\(\)\) return;/.test(dpJs));
   assert.ok(/if \(this\.notChecked\(\)\) return;/.test(dpJs.slice(dpJs.indexOf('savePoster()'))));
   assert.ok(/this\.profiles = players && db\.profilesOf \? \(db\.profilesOf\(players\) \|\| \{\}\) : \{\};/.test(dpJs), '读不到最新资料时不沿用旧授权');
-  // 排班复制：同样只认这次云端的资料
-  assert.ok(/this\.profilesFresh \? \(this\.profiles \|\| \{\}\) : \{\}/.test(mixerJs));
   // 常打对手（至少交手 2 场）、最佳拍档（至少搭档 3 场）都带统计身份
   const g = (id, a, b, ak, bk, w) => ({ _id: id, date: '2026-03-0' + id.slice(1), type: a.length > 1 ? 'double' : 'single', a, b, aKeys: ak, bKeys: bk, winner: w, sets: [{ a: w === 'a' ? 6 : 2, b: w === 'a' ? 2 : 6 }] });
   const ms = [
@@ -1076,7 +861,7 @@ test('外传名字（pkg-tools/utils/mask.js）：存相册的图、复制的文
   assert.strictEqual(ctxp.posterAnnual(), null, '年度摘要没了不报错');
 });
 
-test('外传名字（续）：没同意的人拿亚军、冲场打完几轮带轮休、两块场排班、编号速排照常；页面只认这次云端的授权', async () => {
+test('外传名字（续）：没同意的人拿亚军也换；页面只认这次云端的授权', async () => {
   const Mask = require('../pkg-tools/utils/mask');
   const DP = require('../pkg-tools/utils/draw-poster');
   const profiles = { u1: { shown: true, shownVer: 2 }, u2: { shown: false }, me: { shown: false } };
@@ -1096,45 +881,7 @@ test('外传名字（续）：没同意的人拿亚军、冲场打完几轮带�
   assert.deepStrictEqual([m.champion, m.runnerUp], ['我自己', '球友1']);
   assert.ok(!/阿哲|林晨/.test(JSON.stringify(m)));
 
-  // 2. 冲场：5 人 1 片场（每轮 1 人轮休），打完一轮后的对阵和战报（含各轮比分）
-  const roster = [['u1', '小雨'], ['u2', '阿哲'], ['u3', '林晨'], ['me', '我自己'], ['u5', '大维']].map(([id, name], i) => ({ id, uid: id, name, level: 3.5 - i * 0.1 }));
-  let s = LD.startSession(roster, { preset: 'g4' });
-  assert.strictEqual(s.current.restIds.length, 1);
-  s = LD.setScore(s, 1, 'a', '4'); s = LD.setScore(s, 1, 'b', '2');
-  s = LD.advanceRound(s).session;
-  const out = Mask.masker(roster.map((p) => ({ id: p.id, uid: p.uid, name: p.name })), profiles, 'me');
-  const rTxt = LD.formatCurrentRound(s, out), fTxt = LD.formatFinalReport(s, out);
-  assert.match(rTxt, /本轮轮休：/);
-  assert.match(fTxt, /各轮比分：/);
-  assert.ok(!/阿哲|林晨|大维/.test(rTxt + fTxt), '轮休、排行、各轮比分都换掉');
-  // 缺 ID 数组的旧结构：传了 nameOf 也不退回原文
-  const broken = { mode: 'points', courts: 1, roster: [], history: [], current: { round: 1, matches: [{ court: 1, aText: '阿哲 / 林晨', bText: '小雨 / 大维' }], restText: '老王' } };
-  const bTxt = LD.formatCurrentRound(broken, out);
-  assert.ok(!/阿哲|林晨|老王/.test(bTxt) && /球友/.test(bTxt));
-
-  // 3. 两块场排班
-  const eight = roster.concat([['u6', '甲'], ['u7', '乙'], ['u8', '丙']].map(([id, name]) => ({ id, uid: id, name, level: 3.0 })));
-  const res = MX.schedule(eight, { rounds: 2, courts: 2, seed: 0 });
-  const out8 = Mask.masker(eight.map((p) => ({ id: p.id, uid: p.uid, name: p.name })), profiles, 'me');
-  const t8 = MX.formatSchedule(res, out8);
-  assert.match(t8, /2 号场/);
-  assert.ok(!/阿哲|林晨|大维|甲|乙|丙/.test(t8) && /小雨/.test(t8) && /我自己/.test(t8));
-
-  // 4. 排班页 outNameOf 实际跑：编号速排照常；没拿到云端最新资料时连同意过的也写球友；没有用户 ID 的真人也换
-  const mixerFile = path.join(root, 'pkg-tools/mixer/mixer.js');
-  const mixerReq = createRequire(mixerFile);
-  let mDef;
-  vm.runInNewContext(read('pkg-tools/mixer/mixer.js'), {
-    require: (id) => (id === '../../utils/db' ? {} : mixerReq(id)), wx: {}, Page: (x) => { mDef = x; }, console, Date,
-  });
-  const mp = Object.assign(Object.create(mDef), { profiles, myId: 'me', profilesFresh: false });
-  const f1 = mp.outNameOf([{ id: 'q1', name: '1 号球友' }, { id: 'u1', uid: 'u1', name: '小雨' }, { id: 'oldx', name: '老王' }, { id: 'me', uid: 'me', name: '我自己' }]);
-  assert.deepStrictEqual([f1('q1'), f1('u1'), f1('oldx'), f1('me')], ['1 号球友', '球友1', '球友2', '我自己']);
-  mp.profilesFresh = true;
-  const f2 = mp.outNameOf([{ id: 'u1', uid: 'u1', name: '小雨' }, { id: 'u2', uid: 'u2', name: '阿哲' }]);
-  assert.deepStrictEqual([f2('u1'), f2('u2')], ['小雨', '球友']);
-
-  // 5. 对阵长图页实际跑：本机记着阿哲同意过（旧授权）→ 第一帧露名字但不能存；云端资料读失败 → 按谁都没同意重画，之后才能存
+  // 2. 对阵长图页实际跑：本机记着阿哲同意过（旧授权）→ 第一帧露名字但不能存；云端资料读失败 → 按谁都没同意重画，之后才能存
   const texts = [];
   const noop = () => {};
   const ctx = {
@@ -1314,53 +1061,8 @@ test('对阵长图：从活动详情点进来（这次启动 60 秒内刚从云�
   assert.deepStrictEqual(await run(false, 'cloud://a.jpg'), { first: [false], all: [false, true] }, '内存里没有：先画占位版，核对完再画');
 });
 
-test('P2 · 场边记分草稿时长读取 createdAt/updatedAt、排班与冲场 0 场自评按 0.5 档展示、年度战报图两位小数等级防贴边', () => {
-  // 1. 录分页 openRkPrompt 读取 scorer.js 草稿的 createdAt / updatedAt 算出真实分钟数
-  const SC = require('../pkg-manage/utils/scorer');
-  const scoreFile = path.resolve(__dirname, '../pkg-manage/score/score.js');
-  let scoreDef;
-  vm.runInNewContext(fs.readFileSync(scoreFile, 'utf8'), {
-    require: createRequire(scoreFile), Page: (d) => { scoreDef = d; }, wx: {}, console,
-  });
-  const t0 = 1700000000000;
-  let draft = SC.start({ setGames: 4, noAd: true, bestOf: 1 }, t0);
-  draft = SC.addPoint(draft, 'a', t0 + 43 * 60000);
-  const pg = Object.assign({}, scoreDef, {
-    liveRks: [{ id: 'rk1', name: '主力拍' }],
-    data: JSON.parse(JSON.stringify(scoreDef.data)),
-    setData(o) { Object.assign(this.data, o); },
-  });
-  assert.strictEqual(pg.openRkPrompt([{ a: 4, b: 2 }], '2026-12-14', draft), true);
-  assert.strictEqual(pg.data.rkMin, '43', '按场边记分起止时间算出 43 分钟，而非退回局数估算');
-
-  // 2. 双打排班与升降级冲场：有正式比赛的显示两位小数（R.fmt），0 场自评显示一位小数档位（R.fmtTier）
-  const R = require('../utils/rating');
-  const players = [
-    { uid: 'u1', name: '已定级', level: 3.0, self: true },
-    { uid: 'u2', name: '零场自评', level: 3.0, self: true },
-    { uid: 'u3', name: '对手甲', level: 3.0, self: true },
-    { uid: 'u4', name: '对手乙', level: 3.0, self: true },
-  ];
-  const matches = [
-    { _id: 'm1', date: '2026-12-01', type: 'single', a: ['已定级'], b: ['对手甲'], aKeys: ['u1'], bKeys: ['u3'], sets: [{ a: 4, b: 1 }], winner: 'a', outcome: 'normal', createdAt: 1 },
-  ];
-  const mixerFile = path.resolve(__dirname, '../pkg-tools/mixer/mixer.js');
-  let mxDef;
-  vm.runInNewContext(fs.readFileSync(mixerFile, 'utf8'), {
-    require: createRequire(mixerFile), Page: (d) => { mxDef = d; }, wx: { hideShareMenu() {} }, console,
-  });
-  const mp = Object.assign({}, mxDef, { data: JSON.parse(JSON.stringify(mxDef.data)), setData(o) { Object.assign(this.data, o); } });
-  mp.buildList(players, matches);
-  const pRated = mp.data.all.find((x) => x.uid === 'u1');
-  const pSelf = mp.data.all.find((x) => x.uid === 'u2');
-  assert.strictEqual(pRated.lvText, R.fmt(pRated.level));
-  assert.strictEqual(pSelf.lvText, '3.0', '0 场正式比赛的自评档位显示 3.0 而非 3.00');
-  const sch = MX.schedule(mp.data.all, { rounds: 1, courts: 1 });
-  assert.strictEqual(sch.summary.find((x) => x.id === 'u2').lv, '3.0');
-  const lds = LD.startSession(mp.data.all, { mode: 'king', preset: 'g4' });
-  assert.strictEqual(LD.standings(lds).find((x) => x.id === 'u2').lvText, '3.0');
-
-  // 3. 年度战报图：4 字符两位小数等级（如 3.67）在宽字体下自动收窄左列长昵称，留出至少 24px 间距
+test('P2 · 年度战报图两位小数等级防贴边', () => {
+  // 年度战报图：4 字符两位小数等级（如 3.67）在宽字体下自动收窄左列长昵称，留出至少 24px 间距
   const Poster = require('../pkg-tools/utils/poster');
   const noop = () => {};
   const drawn = [];

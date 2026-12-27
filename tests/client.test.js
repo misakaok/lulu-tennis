@@ -828,9 +828,9 @@ test('新增只读接口不清缓存；cached 拒绝写操作，避免把写入�
   assert.throws(() => cloud.cached('cancelSignup', { drawId: 'd1' }), /只读/);
   assert.strictEqual(c.calls(), n);
 });
-test('成员记录读取超时（2026-12-04）：本机记分草稿、双打排班、没传上云端的训练打卡都还在；没有成员记录的、被移除的都照常用，什么都不清', async () => {
+test('成员记录读取超时（2026-12-04）：本机记分草稿、没传上云端的训练打卡都还在；没有成员记录的、被移除的都照常用，什么都不清', async () => {
   const env = createEnv(); env.load(); seed(env);
-  const local = { scorer_draft: { rule: { setGames: 4 }, points: 'abba' }, mixer_ladder_v1: { courts: 2 }, growth_training_logs_v1: { u: [{ id: 't1' }] } };
+  const local = { scorer_draft: { rule: { setGames: 4 }, points: 'abba' }, growth_training_logs_v1: { u: [{ id: 't1' }] } };
   const boot = (uid) => { // 真实的 utils/member.js、utils/cloud.js 直连内存云函数
     const c = client(env, uid);
     const nav = [];

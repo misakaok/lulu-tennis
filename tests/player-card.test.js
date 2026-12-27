@@ -216,7 +216,7 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
 
 test('「我的」页入口：球风数据一整行 + 三列 Bento 瓷砖（LULU 积分 / 成长档案 / 生涯成就）；不放全部比赛、新人起步卡（12-10 / 12-14）', () => {
   const js = read('components/player-home/player-home.js'), xml = read('pages/me/me.wxml'), meJs = read('pages/me/me.js');
-  assert.ok(/triggerEvent\('summary', \{ report, career \}\)/.test(js));
+  assert.ok(/triggerEvent\('summary', \{ report \}\)/.test(js));
   const plain = xml.replace(/<!--[\s\S]*?-->/g, '');
   assert.ok(!/全部比赛/.test(plain), '「我的」页不放全部比赛');
   assert.ok(!/me-new|去看活动|定级进度|home\.fresh/.test(plain) && !/openEvents/.test(meJs), '不放新人起步卡');
@@ -244,7 +244,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
   // 「编辑资料」胶囊只用半透明白底，不用毛玻璃（页面重画时模糊层重算，字看着会跳）
   assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit, \.pc-style \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
-  // 「我的」入口格子（12-03 / 12-14 改版）：图标是 wxss 里的单色线条图（和活动录分页的场边记分入口同一套），不用 emoji
+  // 「我的」入口格子（12-03 / 12-14 改版）：图标是 wxss 里的单色线条图，不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
   ['style', 'cup', 'growth', 'career', 'members', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '(?:\\s|")').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
   assert.ok(!/📈|👥|🏆/.test(me));
@@ -797,7 +797,7 @@ test('「我的」页三列 Bento 功能瓷砖（2026-12-14 方案 A）：LULU �
   assert.ok(/\.cr-sh-x \{ width: 88rpx; height: 88rpx; line-height: 88rpx; margin: -16rpx;/.test(phCss), '弹层关闭按钮 88rpx 可点区');
   assert.ok(/\.cr-sh \{[^}]*bottom: calc\(100rpx \+ env\(safe-area-inset-bottom\)\)/.test(phCss), '弹层贴在自绘标签栏上方');
 
-  // 跑一遍 player-home：summary 透传 career（含 got / total / pct / titles），弹层开关与切页自动收起
+  // 跑一遍 player-home：生涯成就弹层开关与切页自动收起
   const phFile = path.resolve(__dirname, '../components/player-home/player-home.js');
   const runHome = async (mine, matches) => {
     let compDef;
@@ -823,8 +823,7 @@ test('「我的」页三列 Bento 功能瓷砖（2026-12-14 方案 A）：LULU �
   };
 
   const empty = await runHome(true, []);
-  const emptyCareer = empty.evs[empty.evs.length - 1][1].career;
-  assert.deepStrictEqual([emptyCareer.got, emptyCareer.titles, empty.c.data.badgeSheet], [0, 0, false]);
+  assert.deepStrictEqual([empty.c.careerBadges.length > 0, empty.c.careerBadges.some((b) => b.got), empty.c.data.badgeSheet], [true, false, false]);
   empty.c.openBadges();
   assert.deepStrictEqual([empty.c.data.badgeSheet, empty.c.data.badgeOnlyGot], [true, false]);
   empty.compDef.pageLifetimes.hide.call(empty.c);
@@ -836,44 +835,17 @@ test('「我的」页三列 Bento 功能瓷砖（2026-12-14 方案 A）：LULU �
     drawId: 'd1', drawTitle: '冬日积分站', stage,
   });
   const rich = await runHome(true, [win60('m1', '小组赛'), win60('m2', '半决赛'), win60('m3', '最后一轮')]);
-  const richCareer = rich.evs[rich.evs.length - 1][1].career;
-  assert.ok(richCareer.got >= 6 && richCareer.titles === 1 && richCareer.pct > 0, 'summary 透传已达成徽章数与冠军数');
+  assert.ok(rich.c.careerBadges.filter((b) => b.got).length >= 6);
   rich.c.openBadges();
   rich.c.toggleSheetBadges();
   assert.strictEqual(rich.c.data.badgeOnlyGot, true);
   rich.c.closeBadges();
   assert.strictEqual(rich.c.data.badgeSheet, false);
 
-  // 跑一遍 pages/me：三列副文案计算（积分、私人场次、本月训练、生涯成就摘要）与 openBadges 转发
-  const meFile = path.resolve(__dirname, '../pages/me/me.js');
-  let meDef;
-  const ym = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
-  const state = { list: [{ id: 'g1' }, { id: 'g2' }], logs: [{ date: `${ym}-02` }], opened: 0 };
-  vm.runInNewContext(fs.readFileSync(meFile, 'utf8'), {
-    require: (id) => {
-      if (id === '../../utils/member') return { knownActive: () => true, isAdminLocal: () => false };
-      if (id === '../../utils/rackets') return { cachedList: () => null };
-      if (id === '../../utils/archive') return { peek: () => null, peekTraining: () => null, list: async () => state.list, training: async () => ({ logs: state.logs, goals: [] }) };
-      return createRequire(meFile)(id);
-    },
-    Page: (d) => { meDef = d; }, console, Date,
-    wx: { hideShareMenu() {}, getStorageSync: () => '' },
-  });
-  const pg = Object.assign({}, meDef, {
-    data: JSON.parse(JSON.stringify(meDef.data)),
-    setData(o) { Object.assign(this.data, o); },
-    selectComponent: () => ({ openBadges() { state.opened++; } }),
-  });
-  await pg.loadGrowth();
-  assert.deepStrictEqual([pg.data.growthSub.num, pg.data.growthSub.text], ['2', ' 场记录']);
-  state.list = [];
-  await pg.loadGrowth();
-  await pg.loadGoal();
-  assert.deepStrictEqual([pg.data.growthSub.num, pg.data.growthSub.text], ['1', ' 次本月训练']);
-  pg.onHomeSummary({ detail: { report: null, career: richCareer } });
-  assert.deepStrictEqual([pg.data.career.got, pg.data.career.titles], [richCareer.got, 1]);
-  pg.openBadges();
-  assert.strictEqual(state.opened, 1);
+  // 三格只有居中的图标和标题，不写积分 / 场次 / 徽章数（2026-12-27 用户要求删）
+  const trio = meXml.slice(meXml.indexOf('class="me-trio"'), meXml.indexOf('</player-home>'));
+  assert.ok(!/\{\{/.test(trio), '三格里没有会变的数字');
+  assert.ok(!/me-tri-(sub|bar)/.test(meXml + meCss) && !/cupSub|growthSub|BADGE_TOTAL/.test(read('pages/me/me.js')));
 });
 
 test('同日排序与连胜一致性（P1-9）：同日倒序输入下 annualView.bestStreak / styleView 与 career.js 一致；近期与交手同日按 tsOf 降序（不再按 _id 乱序）', () => {

@@ -19,7 +19,6 @@
         "racket-log/racket-log",
         "racket-tune/racket-tune",
         "racket-lab/racket-lab",
-        "mixer/mixer",
         "draw-poster/draw-poster"
       ]
     },
@@ -41,7 +40,7 @@
         "match/match",
         "score/score",
         "profile/profile",
-        "scorer/scorer"
+        "banners/banners"
       ]
     }
   ],

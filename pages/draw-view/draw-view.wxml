@@ -55,9 +55,7 @@
       <view class="card-title row">
         <text>时间地点</text>
         <view class="in-acts">
-          <view wx:if="{{!signing}}" class="btn-line mini in-gap" hover-class="tap-on" bindtap="openPoster">{{posterBtnText === '生成战果图' ? '战果图' : '对阵图'}}</view>
-          <!-- 场边工具（12-08 从战绩页右下角挪到这里，放在原来 AA 算账的位置）：场边记分、排班与冲场 -->
-          <view class="btn-line mini" hover-class="tap-on" bindtap="openTools">场边工具</view>
+          <view wx:if="{{!signing}}" class="btn-line mini" hover-class="tap-on" bindtap="openPoster">{{posterBtnText === '生成战果图' ? '战果图' : '对阵图'}}</view>
           <view wx:if="{{canEdit}}" class="btn-line mini in-edit" hover-class="tap-on" bindtap="goEdit">编辑</view>
         </view>
       </view>
@@ -247,7 +245,7 @@
         
       </view>
 
-      <!-- 四人轮换：每轮的搭档、对手和状态（不排总名次）；还没录分的轮次可以直接场边记分 -->
+      <!-- 四人轮换：每轮的搭档、对手和状态（不排总名次） -->
       <view wx:if="{{tab === 'board' && isRot}}">
         <view wx:for="{{rotRounds}}" wx:key="key" class="card rot-r {{item.me ? 'mine' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapItem">
           <view class="rot-h"><text class="rot-n">第 {{item.round}} 轮</text><text class="ui-tag {{item.win ? 'lime' : item.done ? '' : item.me ? 'solid' : ''}}">{{item.st}}</text></view>
@@ -262,7 +260,6 @@
           </view>
           <view wx:if="{{item.score}}" class="rot-score">{{item.score}}</view>
           <view wx:if="{{item.me}}" class="rot-me">{{item.me}}</view>
-          <view wx:if="{{item.canScore}}" class="rot-acts"><view class="btn-line mini" hover-class="tap-on" data-key="{{item.key}}" catchtap="openRotScorer">场边记分</view></view>
         </view>
         
       </view>

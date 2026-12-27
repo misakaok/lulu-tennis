@@ -25,11 +25,11 @@
         </view>
         <view class="rad-stage {{view.style.unlocked ? '' : 'lock'}}">
           <view class="rad-svg" style="background-image:url('{{view.style.radarUri}}')"></view>
-          <view class="rad-lbl p0"><text class="rl-k">{{view.style.axes[0].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 0 ? 'top' : ''}}">{{view.style.axes[0].v}}</text></view>
-          <view class="rad-lbl p1"><text class="rl-k">{{view.style.axes[1].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 1 ? 'top' : ''}}">{{view.style.axes[1].v}}</text></view>
-          <view class="rad-lbl p2"><text class="rl-k">{{view.style.axes[2].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 2 ? 'top' : ''}}">{{view.style.axes[2].v}}</text></view>
-          <view class="rad-lbl p3"><text class="rl-k">{{view.style.axes[3].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 3 ? 'top' : ''}}">{{view.style.axes[3].v}}</text></view>
-          <view class="rad-lbl p4"><text class="rl-k">{{view.style.axes[4].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 4 ? 'top' : ''}}">{{view.style.axes[4].v}}</text></view>
+          <view class="rad-lbl p0"><text class="rl-k">{{view.style.axes[0].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 0 ? 'top' : ''}}">{{view.style.axes[0].v === null ? '—' : view.style.axes[0].v}}</text></view>
+          <view class="rad-lbl p1"><text class="rl-k">{{view.style.axes[1].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 1 ? 'top' : ''}}">{{view.style.axes[1].v === null ? '—' : view.style.axes[1].v}}</text></view>
+          <view class="rad-lbl p2"><text class="rl-k">{{view.style.axes[2].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 2 ? 'top' : ''}}">{{view.style.axes[2].v === null ? '—' : view.style.axes[2].v}}</text></view>
+          <view class="rad-lbl p3"><text class="rl-k">{{view.style.axes[3].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 3 ? 'top' : ''}}">{{view.style.axes[3].v === null ? '—' : view.style.axes[3].v}}</text></view>
+          <view class="rad-lbl p4"><text class="rl-k">{{view.style.axes[4].l}}</text><text wx:if="{{view.style.unlocked}}" class="rl-v num {{topAxisIdx === 4 ? 'top' : ''}}">{{view.style.axes[4].v === null ? '—' : view.style.axes[4].v}}</text></view>
         </view>
 
         <!-- 没解锁只看标题右边的「已打 N / 5 场」（2026-12-03 用户要求去掉「再打 N 场…自动解锁」提示，进度条跟着去掉）；
@@ -62,7 +62,7 @@
         </view>
       </view>
       <view class="tr-x {{view.trend.sameDay ? 'one' : ''}}"><text>{{view.trend.from}}</text><text wx:if="{{!view.trend.sameDay}}">{{view.trend.to}}</text></view>
-      <view class="tr-legend"><view class="tr-dot up"></view>涨<view class="tr-dot down"></view>跌</view>
+      <view class="tr-legend"><view class="tr-dot up"></view>涨<view class="tr-dot down"></view>跌<view class="tr-dot flat"></view>持平</view>
     </view>
 
     <!-- 年度打球黄绿热力图 -->

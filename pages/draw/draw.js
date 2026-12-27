@@ -6,6 +6,7 @@ const TL = require('../../utils/timeline');
 const M = require('../../utils/member');
 const A = require('../../utils/alerts');
 const PV = require('../../utils/privacy');
+const BN = require('../../utils/banner');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 const PAGE = 5; // 活动列表每页显示 5 场（和战绩页统一翻页节奏）
@@ -129,10 +130,10 @@ function dayOf(date) {
   return { d: String(dd), m: `${mo}月`, w: '周' + WEEK[new Date(y, mo - 1, dd).getDay()] };
 }
 
-const HERO_SLIDES = 3; // 顶部背景轮播张数（hero-court + hero-2 + hero-3）
+const HERO_SLIDES = 3; // 没有照片时顶部背景轮播张数（hero-court + hero-2 + hero-3）
 const HERO_MS = 3000; // 每张停 3 秒（2026-11-23 用户嫌 4 秒慢）
 Page({
-  data: { shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', tabSeg: 'all', mineCount: 0, next: null, signed: [], nextStale: false, canPublish: false, slide: 0 },
+  data: { shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', tabSeg: 'all', mineCount: 0, next: null, signed: [], nextStale: false, canPublish: false, slide: 0, prev: -1, banners: [], dots: [0, 1, 2] },
   onLoad() {
     // 朋友圈单页模式：只显示固定介绍，隐藏自绘标签栏，不读缓存、不调云函数（见 utils/timeline.js）
     if (TL.isTimeline()) { this.timeline = true; M.hideTabs(); this.setData({ timeline: true, loading: false }); return; }
@@ -140,6 +141,7 @@ Page({
     this.initMemberCache();
   },
   initMemberCache() {
+    this.bannerSrc = BN.first(); // 本机存着的轮播照片（24 小时内确认过的）：第一帧就画
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
     this.signups = (db.cachedMySignups && db.cachedMySignups()) || [];
     // 这次启动已经读到过（比如从分享的活动详情进来再点「活动」）：用内存里的共享数据（和 load 拿到的同一批数组，没变就不再重画），
@@ -192,12 +194,51 @@ Page({
   // 顶部背景轮播：3 张（0 = 底下固定的 hero-court），每 HERO_MS 换一张；切走页面就停，回来接着转；点小圆点直接切换并重新计时
   heroStart() {
     this.heroStop();
-    this.heroTimer = setInterval(() => this.setData({ slide: (this.data.slide + 1) % HERO_SLIDES }), HERO_MS);
+    if (this.data.dots.length < 2) return; // 只有一张照片：不转
+    this.heroTimer = setInterval(() => this.setData({ prev: this.data.slide, slide: (this.data.slide + 1) % this.data.dots.length }), HERO_MS);
+  },
+  // 管理员传的轮播照片（没有就照旧转内置的 3 张）；冠军按活动现在的对阵算，改了比分、删了活动跟着变
+  drawBanners(byDraw) {
+    const list = (this.bannerSrc || []).map((b) => {
+      const d = b.drawId ? (this.draws || []).find((x) => x._id === b.drawId) : null;
+      return { id: b.id, src: b.src, champ: d ? BN.champOf(d, byDraw[d._id] || []) : '', title: d ? d.title : '' };
+    });
+    const ids = (l) => l.map((x) => x.id).join();
+    const patch = { banners: list };
+    if (ids(list) !== ids(this.data.banners)) {
+      Object.assign(patch, { slide: 0, prev: -1, dots: Array.from({ length: list.length || HERO_SLIDES }, (_x, i) => i) });
+    } else {
+      list.forEach((x, i) => { x.src = this.data.banners[i].src; }); // 同一张照片不换地址，免得闪一下
+    }
+    setChanged(this, patch);
+    if (patch.dots && !this.hidden) this.heroStart();
+  },
+  async loadBanners() {
+    const list = await BN.load();
+    if (!list || this.gone) return; // 没读到：照旧显示手上的
+    const next = list.filter((b) => !(this.bannerBad && this.bannerBad[b.id] > 1));
+    const sig = (l) => JSON.stringify((l || []).map((b) => [b.id, b.drawId]));
+    if (sig(next) === sig(this.bannerSrc)) return;
+    this.bannerSrc = next;
+    this.render();
+  },
+  // 照片显示不出来（链接过期、本机文件坏了）：重新取一次地址，还不行就不放这张
+  async bannerFail(e) {
+    const id = e.currentTarget.dataset.id;
+    this.bannerBad = this.bannerBad || {};
+    const again = !this.bannerBad[id];
+    this.bannerBad[id] = again ? 1 : 2;
+    BN.drop(id);
+    const list = again ? await BN.load(true) : null;
+    if (this.gone) return;
+    this.bannerSrc = again && list ? list : (this.bannerSrc || []).filter((b) => b.id !== id);
+    setChanged(this, { banners: this.data.banners.map((b) => Object.assign({}, b, { src: ((this.bannerSrc.find((x) => x.id === b.id)) || b).src })) });
+    this.render();
   },
   heroStop() { if (this.heroTimer) { clearInterval(this.heroTimer); this.heroTimer = null; } },
   pickSlide(e) {
     const i = Number(e.currentTarget.dataset.i);
-    if (i !== this.data.slide) this.setData({ slide: i });
+    if (i !== this.data.slide) this.setData({ prev: this.data.slide, slide: i });
     this.heroStart();
   },
   onPullDownRefresh() { if (this.timeline) { wx.stopPullDownRefresh(); return; }
@@ -209,6 +250,7 @@ Page({
     // 先按活动把比赛分好组，每个活动只看自己的比赛（不用每个活动都扫一遍全部战绩）
     const byDraw = {};
     (this.matches || []).forEach((m) => { if (m.drawId) (byDraw[m.drawId] = byDraw[m.drawId] || []).push(m); });
+    this.drawBanners(byDraw);
     const now = nowKey();
     const list = (this.draws || []).map((d) => Object.assign(toView(d, byDraw[d._id] || [], this.myId, signed, now), { alert: A.drawTagOf(d._id) })); // 有新变化：已递补、对阵已出…（utils/alerts.js）
     // 置顶的排最前（越晚置顶越靠前），其余保持原来的顺序（按创建时间，新的在前）
@@ -267,6 +309,7 @@ Page({
     const soft = (p, fallback) => p.catch(() => { stale = true; return fallback(); });
     // 「创建活动」按钮只决定显示（创建页打开时实时校验身份，云函数也会校验）：用 60 秒缓存，不每次切 tab 都调云函数；
     // 单独更新，不等活动、战绩这些读完
+    this.loadBanners(); // 单独更新，不等活动、战绩
     const showNew = require('../../utils/member').statusCached()
       .then((m) => !!m && m.status === 'active' && !!m.isAdmin, () => false)
       .then((v) => { if (seq === this.loadSeq && v !== this.data.canPublish) this.setData({ canPublish: v }); });
