@@ -959,10 +959,11 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
   await clock.run(async () => {
     const nav = [];
     const pageWx = { navigateTo: (o) => nav.push(o.url), hideShareMenu() {} };
+    const rkApi = { cachedList: () => null, applyBadge() {} };
     const file = path.join(__dirname, '..', 'pages/racket/racket.js');
     let def;
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-      require: (id) => (id === '../../utils/rackets' ? { cachedList: () => null } : createRequire(file)(id)),
+      require: (id) => (id === '../../utils/rackets' ? rkApi : createRequire(file)(id)),
       wx: pageWx,
       Page: (d) => { def = d; }, setTimeout, clearTimeout, console,
     });
@@ -997,6 +998,12 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
     const rk = { id: 'r1', no: 1, brand: 'wilson', model: 'Clash', status: 'active' };
     p.show({ rackets: [rk, Object.assign({}, rk, { id: 'r2', no: 2, status: 'spare' })], logs: [] });
     assert.deepStrictEqual(p.data.cards.map((c) => [c.status, 'last' in c]), [['', false], ['备用', false]]);
+    // 大屏一屏放得下、没滑过：读完就看一次在不在最底下（2026-12-28）；旧基础库没有 getWindowInfo 也能量
+    rkApi.load = async () => ({ rackets: [rk], logs: [] });
+    bottom = 800; delete pageWx.getWindowInfo; pageWx.getSystemInfoSync = () => ({ windowHeight: 800 });
+    p.setData({ atEnd: false });
+    await p.load();
+    assert.strictEqual(p.data.atEnd, true, '刚打开就缩小，不挡「铅片配重」');
     const ymd = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     p.show({ rackets: [rk], logs: [{ id: 'l3', racketId: 'r1', kind: 'string', date: ymd(1), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }] });
     assert.deepStrictEqual(['last' in p.data.cards[0], 'lastAgo' in p.data.o], [false, false], '球拍卡和列表页头卡都不写上次穿线');

@@ -1,4 +1,4 @@
-// 球风与年度数据二级页：集中展示年度战报卡（可本地生成海报图存相册）、五维球风雷达、年度打球黄绿热力图、关键分统计、对手与拍档、双打搭档表。
+// 球风与年度数据二级页：集中展示年度战报卡（可本地生成海报图存相册）、五维球风雷达、年度打球黄绿热力图、对手与拍档、双打搭档表。
 //   所有数据均由正式比赛比分实时计算，不接微信转发或社交分享接口。
 const nav = require('../../utils/nav');
 const db = require('../../utils/db');
@@ -12,7 +12,7 @@ const PRV = require('../../utils/privacy');
 function noProfileView(uid) {
   return {
     profile: { uid, name: '未设置资料', none: true }, level: { match: '待定级' }, stats: { wl: '暂无' },
-    style: PV.styleView([], uid, ''), trend: null, heatmap: null, clutch: null, relations: null, partners: null,
+    style: PV.styleView([], uid, ''), trend: null, heatmap: null, relations: null, partners: null,
   };
 }
 
@@ -43,7 +43,7 @@ const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(
 Page({
   data: {
     loading: true, view: null, annual: null, hmPick: '',
-    topAxisIdx: -1, hasClutchMetrics: false,
+    topAxisIdx: -1,
     posterOpen: false, posterBusy: false, posterReady: false,
     isSelf: false, // 战报图只给本人生成（2026-11-26 用户确认）：看别人的页面不显示「生成战报图」
   },
@@ -107,7 +107,6 @@ Page({
         if (v.style.axes[i].v > v.style.axes[topAxisIdx].v) topAxisIdx = i;
       }
     }
-    const hasClutchMetrics = !!(v.clutch && (v.clutch.tb.played || v.clutch.tight.played || v.clutch.comeback.played));
     // 热力图的 371 格留在页面实例上画进画布，不传给界面；界面只拿几个数
     const hm = v.heatmap;
     const weeks = hm ? hm.weeks : null;
@@ -121,13 +120,12 @@ Page({
       trend: v.trend,
       style: v.style,
       heatmap,
-      clutch: v.clutch,
       relations: v.relations,
       partners: v.partners,
     };
     // 标题只写「球风数据」（report.json 写死，这里不改）：名字在下面的头卡里已经有了，「XX 的球风数据」在安卓上被右上角胶囊挤成「XX 的球…」（2026-12-05）
     // 云端返回与本机缓存完全一致时跳过第二次全量 setData，避免 371 格热力图与柱状图重复重绘
-    const sig = JSON.stringify([isSelf, annualShown, topAxisIdx, hasClutchMetrics, view, weeks]);
+    const sig = JSON.stringify([isSelf, annualShown, topAxisIdx, view, weeks]);
     if (sig === this.renderedSig) return;
     this.renderedSig = sig;
     if (weeks && (!this.hmWeeks || weeks.length !== this.hmWeeks.length || hm.year !== this.hmYear)) this.hmOff = null; // 换了一年：重新滚到最近几个月
@@ -139,13 +137,12 @@ Page({
       isSelf,
       annual: annualShown,
       topAxisIdx,
-      hasClutchMetrics,
       view,
       hmPick: '',
     }, () => this.drawHeatmap(0));
   },
 
-  // 拿到画布：刚挂载时安卓上可能晚一帧才拿得到，短暂重试；拿到后按屏幕像素设好尺寸，之后拖动只重画
+  // 拿到画布：页面刚打开时可能晚一会儿才拿得到（只等 0.2 秒会留下空白，2026-12-28），每 0.1 秒再试、最多 3 秒；拿到后按屏幕像素设好尺寸，之后拖动只重画
   drawHeatmap(tries) {
     clearTimeout(this.hmTimer);
     const weeks = this.hmWeeks;
@@ -154,7 +151,7 @@ Page({
       if (weeks !== this.hmWeeks || this.unloaded) return; // 又有新数据：以新的为准
       const r = res && res[0];
       const node = r && r.node;
-      if (!node || !r.width) { if (tries < 3) this.hmTimer = setTimeout(() => this.drawHeatmap(tries + 1), 60); return; }
+      if (!node || !r.width) { if (tries < 30) this.hmTimer = setTimeout(() => this.drawHeatmap(tries + 1), 100); return; }
       let dpr = 2;
       try { dpr = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).pixelRatio || 2; } catch (e) {}
       node.width = Math.round(r.width * dpr);

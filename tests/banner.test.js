@@ -22,7 +22,8 @@ test('轮播照片：只有管理员能传、改、删；检测通过才给别�
   no(await asAdmin(env, 'bannerAdd', { fileID: pf('bob', 'a') }), /位置不对/);
   const { id } = ok(await asAdmin(env, 'bannerAdd', { fileID: pf('alice', 'a') }));
   assert.ok(env.deletedFiles.includes(pf('alice', 'a')), '客户端传的那份用完就删');
-  assert.deepStrictEqual(ok(await env.call('bob', 'bannerList', { manage: true })).list, [], '检测中别人看不到，带 manage 也没用');
+  no(await env.call('bob', 'bannerList', { manage: true }), /只有管理员/);
+  assert.deepStrictEqual(ok(await env.call('bob', 'bannerList')).list, [], '检测中别人看不到');
   assert.strictEqual(ok(await asAdmin(env, 'bannerList', { manage: true })).list[0].status, 'checking');
   await pass(env, 1);
   const seen = ok(await env.call('bob', 'bannerList')).list;
@@ -66,6 +67,15 @@ test('轮播照片：最多 6 张（没通过的不占）；新的在前、能�
     assert.deepStrictEqual(await order(), [5, 4, 3, 2, 1, 0]);
     ok(await asAdmin(env, 'bannerMove', { id: ids[4] }));
     assert.deepStrictEqual(await order(), [4, 5, 3, 2, 1, 0]);
+    // 两位管理员同时上移相邻的两张：不会写成同一个顺序
+    const both = env.call.bind(env); // asAdmin 会改环境变量，同时调两次要包在一层里
+    await asAdmin({ call: () => Promise.all([both('alice', 'bannerMove', { id: ids[5] }), both('alice', 'bannerMove', { id: ids[3] })]) });
+    const orders = Object.values(env.coll('banners')).map((b) => b.order);
+    assert.strictEqual(new Set(orders).size, 6);
+    assert.deepStrictEqual((await order()).slice().sort(), [0, 1, 2, 3, 4, 5]);
+    while ((await order())[0] !== 4) ok(await asAdmin(env, 'bannerMove', { id: ids[4] }));
+    env.coll('banners')[ids[0]].status = 'reject';
+    no(await asAdmin(env, 'bannerSet', { id: ids[0], drawId: 'd1' }), /没通过检测/);
     env.put('draws', { _id: 'd1', title: 'T' }); env.put('draws', { _id: 'd2', title: 'T', deleted: true });
     ok(await asAdmin(env, 'bannerSet', { id: ids[4], drawId: 'd1' }));
     no(await asAdmin(env, 'bannerSet', { id: ids[4], drawId: 'd2' }), /不在了/);
@@ -130,6 +140,25 @@ test('轮播照片：首页有照片就换掉内置图，切换记住上一张�
   assert.deepStrictEqual([pg.data.slide, pg.data.prev, pg.data.banners[0].champ], [0, -1, '']);
   pg.heroStart();
   assert.ok(!pg.heroTimer, '只有一张不转');
+});
+
+test('轮播照片：失败两次的不再放，别的照片重新取地址也不带回来；管理页打开时接着看检测结果', async () => {
+  const B = require('../utils/banner');
+  let def; global.Page = (o) => { def = o; };
+  global.wx = { getStorageSync() {}, setStorageSync() {}, setStorage() {} };
+  const f = require.resolve('../pages/draw/draw'); delete require.cache[f]; require(f);
+  const load = B.load, drop = B.drop;
+  try {
+    B.drop = () => {}; B.load = async () => [{ id: 'a', drawId: '', src: 'a2' }, { id: 'b', drawId: '', src: 'b2' }];
+    const pg = Object.assign({}, def, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { banners: [] }), setData(p) { Object.assign(this.data, p); }, render() {} });
+    pg.bannerSrc = [{ id: 'a', src: 'a1' }, { id: 'b', src: 'b1' }];
+    const fail = (id) => pg.bannerFail({ currentTarget: { dataset: { id } } });
+    await fail('a'); await fail('a');
+    assert.deepStrictEqual(pg.bannerSrc.map((b) => b.id), ['b']);
+    await fail('b');
+    assert.deepStrictEqual(pg.bannerSrc.map((b) => b.src), ['b2']);
+  } finally { B.load = load; B.drop = drop; }
+  assert.ok(/this\.load\(\)\.then\(\(\) => \{ if \(this\.checking\) this\.poll\(0\); \}\)/.test(require('fs').readFileSync(path.join(__dirname, '../pkg-manage/banners/banners.js'), 'utf8')));
 });
 
 test('首页轮播管理页（2026-12-28 改版）：没有照片时大上传框 + 自带 3 张小图；有照片后上传框变一条跟在最后，放满不显示', () => {

@@ -53,6 +53,26 @@ test('一键复刻上次活动（pages/draw-new）：复用形式、规则、场
   assert.ok(toasts.some((t) => /复用/.test(t)));
 });
 
+test('球风数据热力图：画布晚一会儿才拿得到也画出来，离开页面就停（2026-12-28 有时空白）', async () => {
+  const clock = require('./fake-clock')();
+  await clock.run(async () => {
+    const vm = require('vm'), file = path.join(__dirname, '../pkg-tools/report/report.js');
+    let def, asks = 0, readyAt = 10;
+    const node = { getContext: () => ({ scale() {} }) };
+    const wx = { getWindowInfo: () => ({ windowWidth: 375, pixelRatio: 2 }), createSelectorQuery: () => ({ in() { return this; }, select() { return this; }, fields() { return this; }, exec(cb) { asks++; cb([asks > readyAt ? { node, width: 300, height: 89 } : null]); } }) };
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: require('module').createRequire(file), wx, Page: (d) => { def = d; }, setTimeout, clearTimeout, console });
+    let painted = 0;
+    const mk = () => Object.assign({}, def, { data: {}, hmWeeks: [{ cells: [] }], paintHeatmap() { painted++; } });
+    mk().drawHeatmap(0);
+    await clock.wait(2000);
+    assert.strictEqual(painted, 1, '晚 1 秒才有也画');
+    readyAt = Infinity; asks = 0;
+    const p = mk();
+    p.drawHeatmap(0); await clock.wait(250); p.onUnload(); const n = asks; await clock.wait(1000);
+    assert.strictEqual(asks, n);
+  });
+});
+
 test('关键分统计（PV.clutchView）与五维球风（PV.styleView）：满 5 场解锁五维雷达与正向标签；二级页 pages/report 承接深度统计', () => {
   const players = [
     { name: '我', uid: 'me', self: true, level: 3 },
@@ -107,7 +127,7 @@ test('关键分统计（PV.clutchView）与五维球风（PV.styleView）：满 
   // 二级页存在且不出现「用户画像」，不可分享
   const rptXml = read('pkg-tools/report/report.wxml');
   const rptCfg = JSON.parse(read('pkg-tools/report/report.json'));
-  assert.ok(/五维球风/.test(rptXml) && /关键分统计/.test(rptXml) && !/用户画像|关键分画像/.test(rptXml));
+  assert.ok(/五维球风/.test(rptXml) && !/关键分统计|class="cl-|按 .*场完赛/.test(rptXml) && !/用户画像|关键分画像/.test(rptXml));
   assert.strictEqual(rptCfg.enableShareAppMessage, false);
   assert.strictEqual(rptCfg.enableShareTimeline, false);
 });

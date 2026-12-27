@@ -281,6 +281,8 @@ test('定级中沿用「定级中 N/5」；不足 8 局按比例、到了上下�
   const short = one(['me'], ['op'], 'a', [{ a: 4, b: 1 }]);
   assert.ok(why([short], {}, short._id, 'me').w.notes.indexOf('这场一共 5 局（不到 8 局），变化幅度会小一些') >= 0);
   assert.ok(!why([list[0]], {}, list[0]._id, 'me').w.notes.some((t) => /不到 8 局/.test(t)), '8 局及以上不提');
+  const four = one(['me'], ['op'], 'a', [{ a: 5, b: 3 }], { setGames: 4 });
+  assert.ok(!why([four], {}, four._id, 'me').w.notes.some((t) => /不到 8 局/.test(t)), '4 局制打满 8 局也不提');
   // 上限：涨到 7.0 停住；已经在 7.0 就没有变化
   const top = one(['me'], ['op'], 'a', [{ a: 6, b: 0 }]);
   const near = why([top], { me: 6.95, op: 6.95 }, top._id, 'me');

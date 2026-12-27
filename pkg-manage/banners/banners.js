@@ -15,7 +15,7 @@ Page({
   onLoad() {
     wx.hideShareMenu({ fail() {} });
     this.temp = {}; // 刚传的先用本机那份显示
-    this.load();
+    this.load().then(() => { if (this.checking) this.poll(0); }); // 上次传完就退出了：接着看检测结果
   },
   onUnload() { this.gone = true; clearTimeout(this.timer); },
   onPullDownRefresh() { require('../../utils/memo').invalidate(); this.load().then(() => wx.stopPullDownRefresh()); },

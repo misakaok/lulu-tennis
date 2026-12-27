@@ -21,7 +21,7 @@
         <!-- 五维球风雷达（满 5 场正式比赛解锁） -->
         <view class="h-rad-hd">
           <text class="h-rad-t">五维球风</text>
-          <text class="h-rad-s">{{view.style.unlocked ? '按 ' + view.style.played + ' 场完赛计算' : '已打 ' + view.style.played + ' / ' + view.style.need + ' 场'}}</text>
+          <text wx:if="{{!view.style.unlocked}}" class="h-rad-s">已打 {{view.style.played}} / {{view.style.need}} 场</text>
         </view>
         <view class="rad-stage {{view.style.unlocked ? '' : 'lock'}}">
           <view class="rad-svg" style="background-image:url('{{view.style.radarUri}}')"></view>
@@ -86,43 +86,6 @@
           <view class="hm-lc hm-lv0"></view><view class="hm-lc hm-lv1"></view><view class="hm-lc hm-lv2"></view><view class="hm-lc hm-lv3"></view><view class="hm-lc hm-lv4"></view>
           <text class="hm-lt">多</text>
         </view>
-      </view>
-    </view>
-
-    <!-- 关键分统计（稀疏态自动收紧，不铺三格空壳） -->
-    <view wx:if="{{view.clutch}}" class="card compact">
-      <view class="card-title row-t"><text>关键分统计</text><text class="sum-t">按 {{view.clutch.played}} 场完赛统计</text></view>
-      <view wx:if="{{hasClutchMetrics}}" class="cl-grid">
-        <view class="cl-c">
-          <view class="cl-n num {{view.clutch.tb.played ? '' : 'cl-none'}}">{{view.clutch.tb.rate}}</view>
-          <view class="cl-l">抢七胜率</view>
-          <view class="cl-s">{{view.clutch.tb.sub}}</view>
-        </view>
-        <view class="cl-c cl-bl">
-          <view class="cl-n num {{view.clutch.tight.played ? '' : 'cl-none'}}">{{view.clutch.tight.rate}}</view>
-          <view class="cl-l">胶着盘胜率</view>
-          <view class="cl-s">{{view.clutch.tight.sub}}</view>
-        </view>
-        <view class="cl-c cl-bl">
-          <view class="cl-n num {{view.clutch.comeback.played ? '' : 'cl-none'}}">{{view.clutch.comeback.rate}}</view>
-          <view class="cl-l">丢首盘逆转</view>
-          <view class="cl-s">{{view.clutch.comeback.sub}}</view>
-        </view>
-      </view>
-      <view wx:if="{{view.clutch.single.played || view.clutch.double.played}}" class="cl-cmp {{hasClutchMetrics ? '' : 'cl-cmp-top'}}">
-        <view wx:if="{{view.clutch.single.played}}" class="cl-row">
-          <text class="cl-k">单打</text>
-          <view class="cl-bar"><view class="cl-fill" style="width:{{view.clutch.single.rate}}%"></view></view>
-          <text class="cl-r">{{view.clutch.single.rate}}%</text><view class="cl-rec"><text class="cl-wn">{{view.clutch.single.win}}</text><text class="cl-wu">胜</text><text class="cl-wn">{{view.clutch.single.lose}}</text><text class="cl-wu">负</text></view>
-        </view>
-        <view wx:if="{{view.clutch.double.played}}" class="cl-row">
-          <text class="cl-k">双打</text>
-          <view class="cl-bar"><view class="cl-fill cl-dbl" style="width:{{view.clutch.double.rate}}%"></view></view>
-          <text class="cl-r">{{view.clutch.double.rate}}%</text><view class="cl-rec"><text class="cl-wn">{{view.clutch.double.win}}</text><text class="cl-wu">胜</text><text class="cl-wn">{{view.clutch.double.lose}}</text><text class="cl-wu">负</text></view>
-        </view>
-      </view>
-      <view wx:if="{{!hasClutchMetrics}}" class="cl-none-bar">
-        <text class="cl-none-t">暂无抢七、胶着盘或逆转记录</text>
       </view>
     </view>
 

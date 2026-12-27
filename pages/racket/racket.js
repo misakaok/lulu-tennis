@@ -139,7 +139,7 @@ Page({
     };
     if (!this.data.st) { done(false); return; } // 还没有球拍：底下没有要让开的卡片
     try {
-      const h = wx.getWindowInfo().windowHeight;
+      const h = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowHeight;
       wx.createSelectorQuery().in(this).select('.tb-gap').boundingClientRect((r) => done(!!r && r.bottom <= h + 12)).exec();
     } catch (e) { done(false); }
   },
@@ -155,7 +155,7 @@ Page({
       if (seq !== this.loadSeq) return;
       this.show({ rackets, logs });
       API.applyBadge(rackets, logs);
-      if (this.data.atEnd) this.checkEnd(); // 增删球拍后页面高度会变：重新看还在不在最底下
+      this.checkEnd(); // 刚打开（大屏一屏放得下、不用滑）、增删球拍后页面高度变了：看是不是已经在最底下
     } catch (e) {
       if (seq !== this.loadSeq) return;
       // 已经画过（本机上次的记录或之前读到的）：保留着，只轻提示；从来没画出来过才整页显示读取失败

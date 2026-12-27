@@ -1153,7 +1153,8 @@ async function bannerAdd({ fileID, drawId }, uid) {
   } finally { await removeFiles([fileID]); }
 }
 async function bannerSet({ id, drawId }) {
-  await bannerOf(id);
+  const b = await bannerOf(id);
+  if (b.status !== 'pass' && b.status !== 'checking') deny('这张照片没通过检测，请重新上传');
   await db.collection(BANNERS).doc(id).update({ data: { drawId: await bannerDraw(drawId) } });
   return {};
 }
@@ -1166,9 +1167,11 @@ async function bannerMove({ id }) {
   const [a, b] = [list[i - 1], list[i]];
   await photoTransaction(async (tx) => {
     const ra = tx.collection(BANNERS).doc(a._id), rb = tx.collection(BANNERS).doc(b._id);
-    if (!(await readOptionalDoc(ra)) || !(await readOptionalDoc(rb))) deny('照片刚有变化，请刷新');
-    await ra.update({ data: { order: b.order } });
-    await rb.update({ data: { order: a.order === b.order ? a.order + 1 : a.order } });
+    const ca = await readOptionalDoc(ra), cb = await readOptionalDoc(rb); // 按事务里读到的换：另一位管理员可能刚挪过
+    if (!ca || !cb) deny('照片刚有变化，请刷新');
+    if (bannerOrder(ca, cb) > 0) return; // 已经在前面了
+    await ra.update({ data: { order: cb.order } });
+    await rb.update({ data: { order: ca.order === cb.order ? ca.order + 1 : ca.order } });
   });
   return {};
 }
@@ -1182,7 +1185,8 @@ async function bannerRemove({ id }, uid) {
 const bannerOrder = (a, b) => (b.order || 0) - (a.order || 0) || (a._id < b._id ? -1 : 1);
 // 所有人：检测通过的；管理员带 manage: true：连检测中、没通过的一起（检测超过 1 小时没结果的判为出错）
 async function bannerList({ manage }, uid) {
-  const all = manage === true && isAdmin(uid);
+  if (manage === true && !isAdmin(uid)) deny('只有管理员可以操作');
+  const all = manage === true;
   let list = (await allDocs(BANNERS, all ? {} : { status: 'pass' })).sort(bannerOrder);
   if (all) {
     const late = list.filter((b) => b.status === 'checking' && Date.now() - (b.at || 0) > PHOTO_CHECK_MAX_MS);

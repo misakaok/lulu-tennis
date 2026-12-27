@@ -213,10 +213,12 @@ Page({
     setChanged(this, patch);
     if (patch.dots && !this.hidden) this.heroStart();
   },
+  // 失败过两次的照片不再放（重新取地址时别的照片会把它带回来）
+  okBanners(list) { return list.filter((b) => !(this.bannerBad && this.bannerBad[b.id] > 1)); },
   async loadBanners() {
     const list = await BN.load();
     if (!list || this.gone) return; // 没读到：照旧显示手上的
-    const next = list.filter((b) => !(this.bannerBad && this.bannerBad[b.id] > 1));
+    const next = this.okBanners(list);
     const sig = (l) => JSON.stringify((l || []).map((b) => [b.id, b.drawId]));
     if (sig(next) === sig(this.bannerSrc)) return;
     this.bannerSrc = next;
@@ -231,7 +233,7 @@ Page({
     BN.drop(id);
     const list = again ? await BN.load(true) : null;
     if (this.gone) return;
-    this.bannerSrc = again && list ? list : (this.bannerSrc || []).filter((b) => b.id !== id);
+    this.bannerSrc = again && list ? this.okBanners(list) : (this.bannerSrc || []).filter((b) => b.id !== id);
     setChanged(this, { banners: this.data.banners.map((b) => Object.assign({}, b, { src: ((this.bannerSrc.find((x) => x.id === b.id)) || b).src })) });
     this.render();
   },

@@ -327,7 +327,7 @@ function whyOf(ratings, matchId, key) {
   const total = x.games + x.oppGames;
   const notes = [];
   if (x.clamped && dir !== 'flat') notes.push(`水平分到了${x.after >= MAX_LEVEL ? '上限 ' + MAX_LEVEL.toFixed(1) : '下限 ' + MIN_LEVEL.toFixed(1)}，变化在这里停住`);
-  if (x.weight < 1) notes.push(`这场一共 ${total} 局（不到 ${FULL_GAMES} 局），变化幅度会小一些`);
+  if (x.weight < 1 && total < FULL_GAMES) notes.push(`这场一共 ${total} 局（不到 ${FULL_GAMES} 局），变化幅度会小一些`);
   if (!oppNew && typeof x.damp === 'number' && x.damp < 1) {
     notes.push(`双方赛前水平差距较大且结果符合预期，本场变化幅度按 ${Math.round(x.damp * 100)}% 折算`);
   }
