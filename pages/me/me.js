@@ -1,6 +1,6 @@
 // 我的：就是自己的球员主页（和报名名单 / 排行榜点进去的球员主页共用 components/player-home），
 // 不显示近期比赛（player-home 的 mine）；下方为 Bento 个人档案区（2026-12-14 改版）：
-//   近 30 场胜负 + 赛季目标双格（纯展示）→ 我的主力装备橱窗（两格纯展示，点「球拍管理 ›」切球拍 tab）→ 球风数据雷达卡 → LULU 积分 / 成长档案 / 生涯成就三列瓷砖 → 克星 · 苦主 → 管理员列表。
+//   近 30 场胜负 + 赛季目标双格（纯展示）→ 我的主力装备橱窗（两格纯展示，点「球拍管理 ›」切球拍 tab）→ 球风数据雷达卡 → LULU 积分 / 成长档案 / 生涯成就三列瓷砖 → 管理员列表。
 const C = require('../../utils/cup');
 const R = require('../../utils/rating');
 const K = require('../../utils/racket');
@@ -9,13 +9,13 @@ const CUP_KEY = 'cache_cup_mine'; // 「我的 LULU 积分」卡上次的结果�
 // 球风数据卡的五个维度和近 30 场空格子：summary 到之前先占位，卡片高度不跳
 const PV = require('../../utils/player');
 const AXES0 = PV.styleView([], '', '').axes.map((a) => ({ k: a.k, l: a.l, v: 0 }));
-// 近 30 场胜负卡：格子固定 30 个，打过的写 w / l，没打满的留空；没打过的不写场数和下面那行字（12-22 用户要求）。ready：比赛数据读到了
+// 近 30 场胜负卡：格子固定 30 个，打过的写 w / l，没打满的留空；只画格子，不写场数和赢了几场（12-28 用户要求）
 const dotsOf = (res) => Array.from({ length: 30 }, (_, i) => ({ i, r: i < res.length ? (res[i] ? 'w' : 'l') : '' }));
-const last30View = (l) => ({ ready: true, dots: dotsOf(l.res), played: l.res.length, sub: l.res.length ? `赢了 ${l.win} 场` : '' });
+const last30View = (l) => ({ dots: dotsOf(l.res) });
 const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 
-// 计算「赛季目标 / 下一档进度」Bento 卡片（覆盖等级 / 场次 / 训练时长三类目标）
+// 计算「赛季目标 / 下一档进度」Bento 卡片（覆盖等级 / 场次 / 训练时长三类目标）；只有数字和进度条，不写还差多少、百分比（12-28 用户要求）
 function buildGoalCard(curLevel, yearPlayed, goals, yearTrainMin) {
   const year = String(new Date().getFullYear());
   const g = (Array.isArray(goals) ? goals : []).find((x) => x && String(x.year) === year);
@@ -29,33 +29,29 @@ function buildGoalCard(curLevel, yearPlayed, goals, yearTrainMin) {
       const base = Math.max(1.0, lvGoal - 1.5);
       const span = Math.max(0.5, lvGoal - base);
       const pct = done ? 100 : Math.max(6, Math.min(99, Math.round(((curLevel - base) / span) * 100)));
-      const gap = Math.max(0.01, Math.round((lvGoal - curLevel) * 100) / 100);
       return {
         title: '赛季目标', big: R.fmt(curLevel), unit: `/ ${R.fmtTier(lvGoal)} 档`,
-        pct, sub: done ? '已达成目标' : `差 ${R.fmt(gap)} 达标`, pctText: `${pct}%`, done,
+        pct,
       };
     }
-    return { title: '赛季目标', big: '待定级', unit: `目标 ${R.fmtTier(lvGoal)}`, pct: 0, sub: '', pctText: '', done: false, none: true };
+    return { title: '赛季目标', pre: '目标', big: R.fmtTier(lvGoal), unit: '', pct: 0 }; // 还没定级：只写目标，上面球员卡已经写了「待定级」
   }
   // 2. 设了年度场次目标
   if (mGoal > 0) {
     const played = Number(yearPlayed) || 0;
-    const done = played >= mGoal;
     const pct = Math.min(100, Math.round((played / mGoal) * 100));
     return {
       title: '年度目标', big: String(played), unit: `/ ${mGoal} 场`,
-      pct, sub: done ? '已达成目标' : `还差 ${mGoal - played} 场`, pctText: `${pct}%`, done,
+      pct,
     };
   }
   // 3. 设了年度训练时长目标
   if (hGoal > 0) {
     const hours = Math.round(((Number(yearTrainMin) || 0) / 60) * 10) / 10;
-    const done = hours >= hGoal;
     const pct = Math.min(100, Math.round((hours / hGoal) * 100));
-    const left = Math.round(Math.max(0, hGoal - hours) * 10) / 10;
     return {
       title: '训练目标', big: String(hours), unit: `/ ${hGoal} 小时`,
-      pct, sub: done ? '已达成目标' : `还差 ${left} 小时`, pctText: `${pct}%`, done,
+      pct,
     };
   }
   // 4. 还没设赛季目标：有比赛等级时展示升入下一 0.5 档进度
@@ -63,13 +59,12 @@ function buildGoalCard(curLevel, yearPlayed, goals, yearTrainMin) {
     const floor = Math.floor(curLevel * 2) / 2;
     const next = Math.min(7.0, floor + 0.5);
     const pct = curLevel >= 7.0 ? 100 : Math.max(6, Math.min(99, Math.round(((curLevel - floor) / 0.5) * 100)));
-    const gap = Math.max(0.01, Math.round((next - curLevel) * 100) / 100);
     return {
       title: '赛季目标', big: R.fmt(curLevel), unit: `/ ${R.fmtTier(next)} 档`,
-      pct, sub: curLevel >= 7.0 ? '已达最高档' : `差 ${R.fmt(gap)} 升档`, pctText: `${pct}%`, done: curLevel >= 7.0,
+      pct,
     };
   }
-  return { title: '赛季目标', big: '待定级', unit: '', pct: 0, sub: '', pctText: '', done: false, none: true };
+  return { title: '赛季目标', big: '待定级', unit: '', pct: 0, none: true };
 }
 
 // 从球拍列表提取主力球拍 + 当前球线摘要（与球拍页同一套口径）
@@ -93,7 +88,7 @@ Page({
   data: {
     myId: '', joinedAt: 0, isAdmin: false, cup: null,
     home: { report: null, axes: AXES0, topAxis: -1 },
-    last30: { ready: false, dots: dotsOf([]), played: 0, sub: '' },
+    last30: last30View({ res: [] }),
     goalCard: buildGoalCard(null, 0, []),
     equip: null, equipReady: false,
   },
@@ -251,8 +246,8 @@ Page({
   onHomeSummary(e) {
     const d = e.detail || {};
     const rep = d.report || null;
-    // 只留渲染层用到的 tag / radar，避免把 last30 / axes 在 home.report 里重复序列化一份
-    const slimRep = rep ? { tag: rep.tag || '', radar: rep.radar || '' } : null;
+    // 只留渲染层用到的 tag / radar，避免把 last30 / axes 在 home.report 里重复序列化一份；球风标签只在没解锁时留「N/5 场解锁球风」，解锁后不写（最强维度已经高亮）
+    const slimRep = rep ? { tag: rep.unlocked ? '' : rep.tag || '', radar: rep.radar || '' } : null;
     const home = { report: slimRep, axes: (rep && rep.axes) || AXES0, topAxis: rep && typeof rep.topAxis === 'number' ? rep.topAxis : -1 };
     const patch = {};
     if (JSON.stringify(home) !== JSON.stringify(this.data.home)) patch.home = home;

@@ -1,12 +1,5 @@
-/* 顶部淡紫柔幕（与战绩页 / 排行页同款衔接语言）：导航栏下弧形柔紫托住球拍展台，不再一刀切进平灰 */
-page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) no-repeat; background-size: 100% 460rpx; }
-.page { position: relative; z-index: 0; }
+.page { position: relative; z-index: 0; } /* 页顶不垫淡紫柔幕，导航栏下面直接是页面灰底（12-28 用户要求） */
 .page.with-dock { padding-bottom: 0; } /* 最后一张卡自己有 24rpx 下边距，和卡片之间一样宽，不再另加（12-27 用户嫌多）；标签栏高度由页尾 .tb-gap 留 */
-.page::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 224rpx; pointer-events: none; z-index: -1;
-  border-radius: 0 0 50% 50% / 0 0 42rpx 42rpx;
-  background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 16%, #DCDCEA 66%, #E9E9F4 100%);
-}
 
 .state { text-align: center; color: #70708C; font-size: 26rpx; padding: 120rpx 0; }
 .state-card { text-align: center; padding: 50rpx 30rpx; }
@@ -28,26 +21,14 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .rk-tab-n { color: #8484B6; margin-right: 8rpx; font-weight: 700; }
 .rk-tab-dot { width: 12rpx; height: 12rpx; border-radius: 50%; background: #E0B34A; margin-left: 10rpx; flex: none; }
 
-/* 清透柔雾淡紫球拍展台（2026-12-14 方案 1）：去灰提润渐变 + 中心柔白棚灯光晕 + 轻盈斜向球线网纹 + C 位竖立矢量球拍 */
+/* 球拍展台：场地实拍图（images/bg-racket.jpg，2026-12-28 用户选的），球拍像平放在场地上，影子和图里的球同一个方向 */
 .hero {
   position: relative; overflow: hidden;
   border-radius: 36rpx; padding: 26rpx 28rpx 28rpx; margin-bottom: 24rpx; color: #fff;
-  background: linear-gradient(155deg, #B9B9DF 0%, #9A9AC6 52%, #8484B6 100%);
+  background: #9A9AC6;
   box-shadow: 0 8rpx 24rpx rgba(110, 110, 163, 0.24);
 }
 .hero.off { opacity: 0.82; }
-.hero::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-  border-radius: inherit; pointer-events: none; z-index: 0;
-  background:
-    radial-gradient(ellipse 68% 58% at 50% 42%, rgba(255, 255, 255, 0.40) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0) 76%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 35%);
-  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.52);
-}
-.hero::after {
-  content: ''; position: absolute; right: 0; top: 0; width: 340rpx; height: 100%; pointer-events: none; z-index: 0; opacity: 0.72;
-  background: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNjAgMjIwIj48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9Im0iIGN4PSIyMTUiIGN5PSI0MCIgcj0iMTkwIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI0ZGRkZGRiIgc3RvcC1vcGFjaXR5PSIwLjE0Ii8+PHN0b3Agb2Zmc2V0PSI1NSUiIHN0b3AtY29sb3I9IiNGRkZGRkYiIHN0b3Atb3BhY2l0eT0iMC4wNiIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI0ZGRkZGRiIgc3RvcC1vcGFjaXR5PSIwIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PGcgdHJhbnNmb3JtPSJyb3RhdGUoLTIyIDE0MCAxMDApIiBzdHJva2U9InVybCgjbSkiIHN0cm9rZS13aWR0aD0iMS4zIiBmaWxsPSJub25lIj48cGF0aCBkPSJNLTQwIC00MFYyNjBNLTQwIC00MEgzMDBNLTE2IC00MFYyNjBNLTQwIC0xNkgzMDBNOCAtNDBWMjYwTS00MCA4SDMwME0zMiAtNDBWMjYwTS00MCAzMkgzMDBNNTYgLTQwVjI2ME0tNDAgNTZIMzAwTTgwIC00MFYyNjBNLTQwIDgwSDMwME0xMDQgLTQwVjI2ME0tNDAgMTA0SDMwME0xMjggLTQwVjI2ME0tNDAgMTI4SDMwME0xNTIgLTQwVjI2ME0tNDAgMTUySDMwME0xNzYgLTQwVjI2ME0tNDAgMTc2SDMwME0yMDAgLTQwVjI2ME0tNDAgMjAwSDMwME0yMjQgLTQwVjI2ME0tNDAgMjI0SDMwME0yNDggLTQwVjI2ME0tNDAgMjQ4SDMwME0yNzIgLTQwVjI2ME0tNDAgMjcySDMwME0yOTYgLTQwVjI2ME0tNDAgMjk2SDMwMCIvPjwvZz48L3N2Zz4=") right top / 100% 100% no-repeat;
-}
 .hero-main { position: relative; z-index: 1; }
 .st-top { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
 .st-pill {
@@ -60,12 +41,8 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .st-cnt { font-size: 22rpx; font-weight: 600; color: rgba(255, 255, 255, 0.9); white-space: nowrap; }
 
 .st-stage { position: relative; display: flex; align-items: center; justify-content: center; height: 320rpx; margin: 6rpx 0 4rpx; }
-.st-glow {
-  position: absolute; bottom: 14rpx; width: 220rpx; height: 34rpx; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(ellipse, rgba(64, 62, 116, 0.24) 0%, rgba(64, 62, 116, 0) 72%);
-}
 .st-art-wrap { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; }
-.st-stage .st-art { width: 304rpx; height: 304rpx; background: transparent; border-radius: 0; }
+.st-stage .st-art { width: 312rpx; height: 312rpx; background: transparent; border-radius: 0; }
 .st-arr {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
   width: 60rpx; height: 60rpx; border-radius: 50%;
@@ -100,8 +77,6 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .pg-tog { display: inline-flex; background: #EFEFF6; border-radius: 999rpx; padding: 4rpx; }
 .pg-ti { padding: 4rpx 18rpx; border-radius: 999rpx; font-size: 22rpx; font-weight: 600; color: #70708C; }
 .pg-ti.on { background: #fff; color: #4F4F7D; font-weight: 700; box-shadow: 0 2rpx 6rpx rgba(80, 80, 140, 0.12); }
-.pg-pct { font-size: 36rpx; font-weight: 800; color: #4F4F7D; line-height: 1; }
-.pg-pct.none { color: #C5C5DA; font-weight: 600; }
 .pg-bar { height: 14rpx; border-radius: 7rpx; background: #E9E9F4; overflow: hidden; }
 .pg-fill { height: 100%; border-radius: 7rpx; background: linear-gradient(90deg, #A3A3CB, #C9E33A); }
 .pg-fill.soon { background: #E0B34A; }

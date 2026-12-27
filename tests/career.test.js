@@ -183,8 +183,8 @@ test('球员主页「克星 · 苦主」（2026-12-08）：和球风数据页同
   const fs = require('fs'), path = require('path');
   const js = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.js'), 'utf8');
   const xml = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
-  assert.ok(/PV\.rivalsView\(cv\.nemesis, cv\.prey, profiles, isSelf \? '你' : v\.profile\.name\)/.test(js));
-  assert.ok(/<view wx:if="\{\{rivals\}\}" class="card rv-card">/.test(xml) && !/wx:if="\{\{rivals && !isSelf/.test(xml), '本人和别人的主页都显示');
+  assert.ok(/const rivals = cv && !mine \? PV\.rivalsView\(cv\.nemesis, cv\.prey, profiles, isSelf \? '你' : v\.profile\.name\)/.test(js), '「我的」页不放（2026-12-28）');
+  assert.ok(/<view wx:if="\{\{rivals\}\}" class="card rv-card">/.test(xml) && !/wx:if="\{\{rivals && !isSelf/.test(xml), '球员主页都显示');
   assert.ok(/openRival\(e\) \{[\s\S]*?nav\.go\('\/pages\/player\/player\?uid='/.test(js), '点了进对方主页走 nav.go（会循环的链接）');
 });
 

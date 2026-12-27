@@ -1,12 +1,4 @@
-
-/* 顶部淡紫柔幕（与战绩页同款）：导航栏下面一道弧形淡紫幕布柔和衔接页面，不再一刀切进平灰 */
-page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) no-repeat; background-size: 100% 460rpx; }
-.page { position: relative; z-index: 0; }
-.page::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 224rpx; pointer-events: none; z-index: -1;
-  border-radius: 0 0 50% 50% / 0 0 44rpx 44rpx;
-  background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 20%, #DCDCEA 70%, #E9E9F4 100%);
-}
+.page { position: relative; z-index: 0; } /* 页顶不垫淡紫柔幕，导航栏下面直接是页面灰底（12-28 用户要求） */
 
 /* 前三名紧凑型体育播报台（2026-12-14 方案 C）：淡紫球场纹理 bg-card.jpg + 淡白透视球场线条，
    冠军顶部大横幅 + 第 2、3 名下方烟熏冷紫毛玻璃双格（0.16），不做任何入场动画与按下反馈 */
@@ -104,8 +96,8 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .hn-t { flex: 1; margin-right: 16rpx; }
 .hn-b { flex: none; padding: 6rpx 22rpx; border-radius: 999rpx; background: #A3A3CB; color: #fff; font-weight: 600; }
 
-/* 水平排行 / LULU 农场 / LULU 积分（垫在淡紫柔幕上：用轻透霜白槽，不压暗顶部） */
-.view-seg { margin-bottom: 18rpx; background: rgba(255, 255, 255, 0.52); box-shadow: inset 0 0 0 1rpx rgba(255, 255, 255, 0.35); }
+/* 水平排行 / LULU 农场 / LULU 积分 */
+.view-seg { margin-bottom: 18rpx; }
 
 /* 第二行：左边「全部 / 单打 / 双打」，右边筛选按钮（生涯 / 赛季、排序、性别收在弹层里） */
 .flt-row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 18rpx; }

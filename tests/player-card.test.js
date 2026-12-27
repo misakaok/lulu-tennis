@@ -246,7 +246,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit, \.pc-style \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
   // 「我的」入口格子（12-03 / 12-14 改版）：图标是 wxss 里的单色线条图，不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
-  ['style', 'cup', 'growth', 'career', 'members', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-ic me-ic-' + k + '(?:\\s|")').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
+  ['style', 'cup', 'growth', 'career', 'members', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-(?:bn-)?ic me-ic-' + k + '(?:\\s|")').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
   assert.ok(!/📈|👥|🏆/.test(me));
 } });
 
@@ -670,9 +670,8 @@ test('头像首字居中：所有 <pl-av> 用的样式类都带居中（2026-12-
   assert.ok(/"navigationBarTitleText": "球风数据"/.test(read('pkg-tools/report/report.json')) && !/setNavigationBarTitle/.test(read('pkg-tools/report/report.js')), '标题由页面配置写死，页面里不再按名字改');
 });
 
-test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕 + 近 30 场胜负格子 & 赛季目标双格 + 我的主力装备橱窗 + 最强球风高亮', async () => {
+test('「我的」页 Bento 档案升级版（2026-12-14）：近 30 场胜负格子 & 赛季目标双格 + 我的主力装备橱窗 + 最强球风高亮', async () => {
   const xml = read('pages/me/me.wxml'), css = read('pages/me/me.wxss');
-  assert.ok(/\.page::before/.test(css) && /linear-gradient\(180deg, #A3A3CB/.test(css), '顶部淡紫柔幕衔接导航');
   assert.ok(/class="me-bn-row"/.test(xml) && /wx:for="\{\{last30\.dots\}\}"/.test(xml) && /class="me-gbar"/.test(xml), 'Bento 双格：近 30 场格子与目标进度');
   const bnBlock = xml.slice(xml.indexOf('class="me-bn-row"'), xml.indexOf('class="me-bx me-eq"'));
   assert.ok(!/bindtap=|hover-class=|热力图 ›/.test(bnBlock), '近 30 场和赛季目标只展示，不绑点击跳转和箭头文案');
@@ -718,32 +717,33 @@ test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕
   assert.deepStrictEqual([pg.data.equip.id, pg.data.equip.title, pg.data.equip.name], ['r1', '1 号拍', 'Wilson Blade'], '主力在役拍排在备用拍前面');
   assert.strictEqual(pg.data.equip.str.short, 'Hawk Touch');
 
-  // 近 30 场：没打过的不写场数、不写提示
-  assert.deepStrictEqual([pg.data.last30.ready, pg.data.last30.dots.length, pg.data.last30.sub], [false, 30, '']);
-  pg.onHomeSummary({ detail: { report: { last30: { res: [], win: 0 } } } });
-  assert.deepStrictEqual([pg.data.last30.ready, pg.data.last30.sub, pg.data.goalCard.sub], [true, '', '']);
-  assert.ok(/wx:if="\{\{last30\.played\}\}" class="me-bn-cnt num"/.test(xml) && !/me-eq-sub/.test(xml), '0 场不写；装备两格只写名字，不写穿线次数、磅数、几天前');
+  // 近 30 场只画格子，赛季目标只有数字和进度条，解锁后不写球风标签（2026-12-28 用户要求）
+  assert.strictEqual(pg.data.last30.dots.length, 30);
+  pg.onHomeSummary({ detail: { report: { tag: '0/5 场解锁球风', unlocked: false, last30: { res: [] } } } });
+  assert.strictEqual(pg.data.home.report.tag, '0/5 场解锁球风', '没解锁的留着，不然不知道雷达为什么是空的');
+  assert.deepStrictEqual([pg.data.goalCard.pre, pg.data.goalCard.big, pg.data.goalCard.unit], ['目标', '4.5', ''], '还没定级只写目标，不再写一遍「待定级」');
+  assert.ok(!/last30\.(?:played|sub)|goalCard\.(?:sub|pctText)|me-eq-sub/.test(xml), '双格不写场数、赢了几场、还差多少、百分比；装备两格只写名字，不写穿线次数、磅数、几天前');
 
   // 1. 设了等级目标
-  pg.onHomeSummary({ detail: { report: { axes: [{ k: 'a', l: '胜率', v: 70 }, { k: 'b', l: '关键分', v: 92 }], topAxis: 1, last30: { res: [1, 0, 1], win: 2 }, curLevel: 4.12, yearPlayed: 14 } } });
-  assert.deepStrictEqual([pg.data.home.topAxis, pg.data.last30.played, pg.data.last30.sub, pg.data.last30.dots.map((d) => d.r || '-').join('')], [1, 3, '赢了 2 场', 'wlw' + '-'.repeat(27)]);
-  assert.deepStrictEqual([pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.sub, pg.data.goalCard.done], ['4.12', '/ 4.5 档', '差 0.38 达标', false]);
+  pg.onHomeSummary({ detail: { report: { tag: '出勤王', unlocked: true, axes: [{ k: 'a', l: '胜率', v: 70 }, { k: 'b', l: '关键分', v: 92 }], topAxis: 1, last30: { res: [1, 0, 1] }, curLevel: 4.12, yearPlayed: 14 } } });
+  assert.deepStrictEqual([pg.data.home.topAxis, pg.data.home.report.tag, pg.data.last30.dots.map((d) => d.r || '-').join('')], [1, '', 'wlw' + '-'.repeat(27)]);
+  assert.deepStrictEqual([pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct], ['4.12', '/ 4.5 档', 75]);
 
   // 2. 设了年度场次目标
   state.goals = [{ year, level: 0, matches: 50 }];
   await pg.loadGoal();
-  assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct, pg.data.goalCard.sub], ['年度目标', '14', '/ 50 场', 28, '还差 36 场']);
+  assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct], ['年度目标', '14', '/ 50 场', 28]);
 
   // 2b. 只设了年度训练时长目标
   state.goals = [{ year, level: 0, matches: 0, hours: 20 }];
   state.logs = [{ date: `${year}-05-01`, minutes: 150 }, { date: `${year}-05-02`, minutes: 90 }];
   await pg.loadGoal();
-  assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct, pg.data.goalCard.sub], ['训练目标', '4', '/ 20 小时', 20, '还差 16 小时']);
+  assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct], ['训练目标', '4', '/ 20 小时', 20]);
 
-  // 3. 未设自定义目标：按下一 0.5 档算升档进度（纯展示百分比，不带跳转箭头）
+  // 3. 未设自定义目标：按下一 0.5 档算升档进度（纯展示，不带跳转箭头）
   state.goals = [];
   await pg.loadGoal();
-  assert.deepStrictEqual([pg.data.goalCard.unit, pg.data.goalCard.sub, pg.data.goalCard.pctText], ['/ 4.5 档', '差 0.38 升档', '24%']);
+  assert.deepStrictEqual([pg.data.goalCard.unit, pg.data.goalCard.pct], ['/ 4.5 档', 24]);
 
   // 4. 空球拍列表 & 跳转球拍 tab
   state.rackets = { rackets: [], logs: [] };
@@ -780,7 +780,7 @@ test('「我的」页 Bento 档案升级版（2026-12-14）：顶部淡紫柔幕
   });
   await ph.load();
   const rep = evs[evs.length - 1][1].report;
-  assert.deepStrictEqual([Array.from(rep.last30.res), rep.last30.win], [[1, 1, 0], 2], '排除弃权；今天赢的两场在前，昨天输的在后');
+  assert.deepStrictEqual(Array.from(rep.last30.res), [1, 1, 0], '排除弃权；今天赢的两场在前，昨天输的在后');
   ph.srcRef = null; ph.render(phProfs, phPlayers, [], 'u1', false);
   assert.strictEqual(evs[evs.length - 1][1].report.last30, undefined, '比赛数据还没读到：不当成没打过');
   assert.strictEqual(typeof rep.curLevel, 'number');

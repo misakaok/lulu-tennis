@@ -82,6 +82,13 @@ function stringPath(d, hex) {
   return `<path d="${d}" ${at} stroke="${hex}" stroke-opacity="0.92" stroke-width="0.44"/>`;
 }
 
+/** 平放在场地上的软影子（朝右下，和 images/bg-racket.jpg 里球的影子同向）：几层越来越宽的淡色叠出柔边，画在图里，不用样式里的实时投影（安卓卡） */
+function groundShadow(g) {
+  const d = `<path d="${g.outer}${g.hole}" fill-rule="evenodd"/><path d="${SHAFT}"/><path d="${GRIP}"/>`;
+  return '<g transform="translate(4.4 3)" fill="#38366C" stroke="#38366C" stroke-linejoin="round">' +
+    [0.1, 1, 2, 3, 4, 5].map((w) => `<g opacity="0.06" stroke-width="${w}">${d}</g>`).join('') + '</g>';
+}
+
 /**
  * 生成 SVG 文本。c 来自 artOf / artFor：f 拍框主色、a 点缀色、g 手柄、p 涂装方式、m 哑光、s 线床密度、
  * z 拍面大小、w 拍框粗细；sm / sc 是记了颜色时竖线、横线的颜色，gu 是手柄顶上露出来的底胶颜色
@@ -103,9 +110,9 @@ function svgOf(c) {
     `<clipPath id="b"><path d="${g.inner}"/></clipPath>` +
     `<clipPath id="w"><path d="${GRIP}"/></clipPath>` +
     '</defs>' +
-    (c.u ? '<g transform="translate(50 50) scale(0.98) translate(-50 -52)">' : '<g transform="translate(53 50.5) rotate(-20) scale(0.95) translate(-50 -52)">') + // 默认斜放，展台传 u: 1 竖直居中
-    // 落在底上的淡影：只给斜放的；竖放的立在展台上，背后的偏移影子像重影，靠展台底下的椭圆影子落地（2026-12-18）
-    (c.u ? '' : `<g transform="translate(1.4 1.8)" fill="#28285A" fill-opacity="0.09"><path d="${g.outer}${g.hole}" fill-rule="evenodd"/><path d="${GRIP}"/></g>`) +
+    (c.d ? '<g transform="translate(50 50) scale(0.95) translate(-50 -53)">' : c.u ? '<g transform="translate(50 50) scale(0.98) translate(-50 -52)">' : '<g transform="translate(53 50.5) rotate(-20) scale(0.95) translate(-50 -52)">') + // 默认斜放，u: 1 竖直居中，再带 d: 1 是平放在场地上（留出影子的位置）
+    // 落在底上的淡影：只给斜放的；竖放的背后偏移影子像重影，不画（2026-12-18）；d: 1 的画场地上的软影子
+    (c.d ? groundShadow(g) : c.u ? '' : `<g transform="translate(1.4 1.8)" fill="#28285A" fill-opacity="0.09"><path d="${g.outer}${g.hole}" fill-rule="evenodd"/><path d="${GRIP}"/></g>`) +
     // 手柄（浅色手胶的斜纹用暗线）、拍杆、拍喉、拍框
     `<path d="${GRIP}" fill="${c.g}" ${paleGrip ? EDGE_PALE : edge}/>` +
     `<path d="${wraps()}" clip-path="url(#w)" fill="none" stroke="${paleGrip ? '#000' : '#fff'}" stroke-opacity="${paleGrip ? 0.08 : 0.15}" stroke-width="0.9"/>` +
@@ -138,7 +145,7 @@ function b64(s) {
 const cache = {};
 /** 配色、形状、拍线颜色 → data URI（同一套只生成一次） */
 function uriOf(c) {
-  const key = [c.f, c.a, c.g, c.p, c.m, c.s, c.z, c.w, c.sm || '', c.sc || '', c.gu || '', c.u ? 1 : 0].join('|');
+  const key = [c.f, c.a, c.g, c.p, c.m, c.s, c.z, c.w, c.sm || '', c.sc || '', c.gu || '', c.u ? 1 : 0, c.d ? 1 : 0].join('|');
   if (!cache[key]) cache[key] = 'data:image/svg+xml;base64,' + b64(svgOf(c));
   return cache[key];
 }

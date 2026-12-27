@@ -103,7 +103,7 @@
                 </block>
                 <text wx:if="{{m.a.tag}}" class="otag {{m.a.win ? 'w' : ''}}">{{m.a.tag}}</text>
                 <view wx:if="{{m.hasSets}}" class="gms">
-                  <view wx:for="{{m.a.setCols}}" wx:key="index" wx:for-item="sc" class="gm-c num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="gm-tb">{{sc.tb}}</text></view>
+                  <view wx:for="{{m.a.setCols}}" wx:key="index" wx:for-item="sc" class="gm-c num {{sc.w ? 'w' : ''}} {{sc.txt ? 'txt' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="gm-tb">{{sc.tb}}</text></view>
                 </view>
                 <text wx:elif="{{m.a.win && !m.a.tag}}" class="tick">✓</text>
               </view>
@@ -125,7 +125,7 @@
                 </block>
                 <text wx:if="{{m.b.tag}}" class="otag {{m.b.win ? 'w' : ''}}">{{m.b.tag}}</text>
                 <view wx:if="{{m.hasSets}}" class="gms">
-                  <view wx:for="{{m.b.setCols}}" wx:key="index" wx:for-item="sc" class="gm-c num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="gm-tb">{{sc.tb}}</text></view>
+                  <view wx:for="{{m.b.setCols}}" wx:key="index" wx:for-item="sc" class="gm-c num {{sc.w ? 'w' : ''}} {{sc.txt ? 'txt' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="gm-tb">{{sc.tb}}</text></view>
                 </view>
                 <text wx:elif="{{m.b.win && !m.b.tag}}" class="tick">✓</text>
               </view>

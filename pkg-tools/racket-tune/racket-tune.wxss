@@ -1,14 +1,7 @@
-page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 480rpx) no-repeat; background-size: 100% 480rpx; }
-/* 顶部淡紫柔幕：和装备实验室同一套 */
-.page { position: relative; z-index: 0; }
-.page::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 220rpx; pointer-events: none; z-index: -1;
-  border-radius: 0 0 50% 50% / 0 0 42rpx 42rpx;
-  background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 18%, #DCDCEA 68%, #E9E9F4 100%);
-}
+.page { position: relative; z-index: 0; } /* 页顶不垫淡紫柔幕，导航栏下面直接是页面灰底（12-28 用户要求） */
 .hero {
   border-radius: 36rpx; padding: 30rpx 26rpx 26rpx; margin-bottom: 24rpx; color: #fff;
-  background: radial-gradient(ellipse 62% 44% at 42% 38%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 100%), linear-gradient(148deg, #A3A3CB 0%, #8484B6 100%); /* 球拍背后一片淡光，和球拍页展台一样 */
+  background: radial-gradient(ellipse 62% 44% at 42% 38%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 100%), linear-gradient(148deg, #A3A3CB 0%, #8484B6 100%); /* 球拍背后一片淡光 */
   box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2), inset 0 1rpx 0 rgba(255, 255, 255, 0.4);
 }
 .hero-top { display: flex; align-items: center; justify-content: space-between; }

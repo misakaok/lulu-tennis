@@ -19,7 +19,8 @@
     </scroll-view>
 
     <!-- 淡紫球拍展台（方案 B）：居中竖立 <rk-art> 矢量球拍 + 左右切拍 / 滑动切拍 + 底部型号与黄绿「查看详情」 -->
-    <view wx:if="{{cur}}" class="hero {{cur.retired ? 'off' : ''}}" bindtouchstart="stStart" bindtouchend="stEnd">
+    <view wx:if="{{cur}}" class="hero bg-host {{cur.retired ? 'off' : ''}}" bindtouchstart="stStart" bindtouchend="stEnd">
+      <image class="bg-img" src="/images/bg-racket.jpg" mode="aspectFill" />
       <view class="hero-main">
         <view class="st-top">
           <view class="st-pill">
@@ -31,9 +32,8 @@
         </view>
         <view class="st-stage">
           <view wx:if="{{cards.length > 1}}" class="st-arr l" hover-class="tap-on" catchtap="prevRacket">‹</view>
-          <view class="st-glow"></view>
           <view class="st-art-wrap" data-id="{{cur.id}}" bindtap="open">
-            <rk-art class="st-art" brand="{{cur.brand}}" model="{{cur.model}}" look="{{cur.look}}" upright />
+            <rk-art class="st-art" brand="{{cur.brand}}" model="{{cur.model}}" look="{{cur.look}}" upright laid />
           </view>
           <view wx:if="{{cards.length > 1}}" class="st-arr r" hover-class="tap-on" catchtap="nextRacket">›</view>
         </view>
@@ -48,13 +48,14 @@
     </view>
 
     <!-- 还没有球拍（2026-12-27 用户要求）：和有球拍的同一套版面、同样高，只是不画球拍、数字留空；整张卡点了去添加 -->
-    <view wx:else class="hero hero-empty" hover-class="tap-on" bindtap="add">
+    <view wx:else class="hero hero-empty bg-host" hover-class="tap-on" bindtap="add">
+      <image class="bg-img" src="/images/bg-racket.jpg" mode="aspectFill" />
       <view class="hero-main">
         <view class="st-top">
           <view class="st-pill"><text>未添加</text></view>
           <text class="st-cnt">穿线 0 次 · 维护 0 次</text>
         </view>
-        <view class="st-stage"><view class="st-glow"></view><view class="st-plus"></view></view>
+        <view class="st-stage"><view class="st-plus"></view></view>
         <view class="st-foot">
           <view class="st-fl"><view class="st-name">还没有球拍</view></view>
           <view class="st-cta">添加球拍</view>
@@ -65,13 +66,12 @@
     <!-- 高对比白卡：当前穿线与使用进度（支持时长 / 天数切换） -->
     <view wx:if="{{cur}}" class="card str-card">
       <view class="str-top">
-        <text class="str-t">{{cur.curStr.has ? '当前穿线 · 使用进度' : '使用进度'}}</text>
+        <text class="str-t">{{cur.curStr.has ? '当前球线' : '使用进度'}}</text>
         <view class="str-tr">
           <view class="pg-tog">
             <text class="pg-ti {{progMode === 'hours' ? 'on' : ''}}" data-m="hours" bindtap="setProgMode">时长</text>
             <text class="pg-ti {{progMode === 'days' ? 'on' : ''}}" data-m="days" bindtap="setProgMode">天数</text>
           </view>
-          <text wx:if="{{curProg && curProg.pctText}}" class="pg-pct num">{{curProg.pctText}}</text>
         </view>
       </view>
       <view wx:if="{{curProg && curProg.hasTarget}}" class="pg-bar">
@@ -106,13 +106,12 @@
 
     <view wx:if="{{!cur}}" class="card str-card">
       <view class="str-top">
-        <text class="str-t">当前穿线 · 使用进度</text>
+        <text class="str-t">当前球线</text>
         <view class="str-tr">
           <view class="pg-tog">
             <text class="pg-ti {{progMode === 'hours' ? 'on' : ''}}" data-m="hours" bindtap="setProgMode">时长</text>
             <text class="pg-ti {{progMode === 'days' ? 'on' : ''}}" data-m="days" bindtap="setProgMode">天数</text>
           </view>
-          <text class="pg-pct num none">—</text>
         </view>
       </view>
       <view class="pg-bar"></view>

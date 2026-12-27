@@ -258,6 +258,22 @@ test('遭遇赛 · 循环＋淘汰：3 队一组 4 组、每组前 2 名进入 8
   assert.deepStrictEqual(E.progressOf(d, ms).total, 38, '12 次分组对抗 + 7 次单淘汰对抗，每次 2 场');
 });
 
+test('淘汰赛对阵卡 · 遭遇赛（2026-12-28）：写单打、双打两场的局分（前单后双），底色给赢下的那场；弃权、没开打就退赛的写「胜 / 弃 / 退」，不编比分', () => {
+  const d = { _id: 'k', type: 'team', mode: 'bracket', size: 2, status: 'drawn', lines: [{ name: T1 }, { name: T2 }], entrants: [T1, T2], teams: { [T1]: TEAMS[T1], [T2]: TEAMS[T2] } };
+  const key = E.tiesOf(d, [])[0].key;
+  d.lineups = { [key]: { teams: [T1, T2], singles: ['Alice', 'Dora'] } };
+  const rec = (k, o) => Object.assign({ _id: k, drawId: 'k', drawKey: key + k, ea: k === 's' ? 'Alice' : 'Bob / Carl', eb: k === 's' ? 'Dora' : 'Eve / Finn', createdAt: 1 }, o);
+  const cols = (...ms) => { const m = boardOf()(d, ms).rounds[0].matches[0]; return ['a', 'b'].map((k) => m[k].setCols.map((c) => c.v + (c.tb ? `(${c.tb})` : '') + (c.w ? '*' : '')).join(' ')).concat(m.a.win ? 'a' : m.b.win ? 'b' : ''); };
+  const S1 = rec('s', { winner: 'a', sets: [{ a: 4, b: 1 }] });
+  assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', sets: [{ a: 2, b: 4 }] })), ['4* 2', '1 4*', 'a'], '1:1 比总局数 6:5');
+  assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', sets: [{ a: 3, b: 4, tbA: 5, tbB: 7 }] })), ['4* 3(5)', '1 4(7)*', 'a']);
+  assert.deepStrictEqual(cols(rec('s', { ea: 'Dora', eb: 'Alice', winner: 'b', sets: [{ a: 1, b: 4 }] }), rec('d', { winner: 'a', sets: [{ a: 4, b: 0 }] })), ['4* 4*', '1 0', 'a'], '记录里两边写反了也对得上');
+  assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', outcome: 'walkover', sets: [] })), ['4* 弃', '1 胜*', 'b']);
+  assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', outcome: 'retired', sets: [{ a: 2, b: 1 }] })), ['4* 2', '1 1*', 'a'], '退赛：写停下时的局分，底色给胜方');
+  assert.deepStrictEqual(cols(S1), ['', '', ''], '还差一场：先不写');
+  assert.ok(!/background/.test(read('components/draw-board/draw-board.wxss').match(/\n\.gm-c \{[\s\S]*?\}/)[0]), '没赢下的格子不加底色');
+});
+
 function loadDef(file, deps, wx) {
   const vm = require('vm');
   const { createRequire } = require('module');
@@ -384,6 +400,15 @@ test('活动详情 · 遭遇赛：分组循环本队阵容合并为 1 行锁定�
   }
   const end = await headNow();
   assert.deepStrictEqual([end.show, end.names, end.lineup, /^2:0/.test(end.score)], [true, false, '对抗结果', true]);
+  // 写哪队胜（打单打的那位代表），比分赢的那队在前；1:1 再写局数（12-28）
+  const pick = (h) => [h.winName, h.winGap, h.score, h.games, h.byDouble];
+  const sg = schOf(env, id).find((y) => y.key === t.key + 's'), db2 = schOf(env, id).find((y) => y.key === t.key + 'd');
+  assert.deepStrictEqual(pick(end), [(sg.tie.winner === 'a' ? sg.aMembers : sg.bMembers)[0], true, '2:0', '', false]);
+  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: sg.key, sets: [{ a: 4, b: 2 }] }));
+  ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: db2.key, sets: [{ a: 1, b: 4 }] }));
+  assert.deepStrictEqual(pick(await headNow()), [sg.bMembers[0], true, '1:1', '6:5', false], '下面那队赢：局数也反过来写');
+  const dw = read('pages/draw-view/draw-view.wxss');
+  assert.ok(!/background/.test(dw.match(/\n\.sch-gm \{[^}]*\}/)[0]) && /\.sch-tb \{[^}]*line-height: 0;/.test(dw), '没赢下的格子不加底色；抢七小分不把数字压低');
 });
 
 test('遭遇赛 · 换了对手要重新交：单淘汰前面改了比分、这次对抗换了对手，之前交的不算「已交」、不会被公布；没公布时录分提示阵容还没公布', async () => {

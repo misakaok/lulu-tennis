@@ -63,8 +63,8 @@
 .pm-photo.init { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 44rpx; font-weight: 700; }
 .pm-main { flex: 1; min-width: 0; margin: 0 16rpx 0 22rpx; }
 .pm-main .pc-name { margin-right: 0; }
-.pm-join { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 24rpx; font-weight: 600; color: rgba(255, 255, 255, 0.94); } /* 天数放大加粗；在句子里，不用 .num 窄体 */
-.pm-join-n { margin: 0 6rpx; font-size: 32rpx; font-weight: 800; color: #fff; }
+.pm-join { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.86); } /* 天数和两边的字一样大、只加粗（12-28，原来放大一圈和名字抢眼）；在句子里，不用 .num 窄体 */
+.pm-join-n { margin: 0 6rpx; font-weight: 700; color: #fff; }
 .pm-body { margin-top: 30rpx; }
 .pm-mid { margin-top: 14rpx; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; } /* 大数字 + 近 5 场一行放不下（窄屏）时，近 5 场换到下一行；上边距 14rpx：安卓数字字形顶得高，太贴「比赛等级」 */
 .pm-lv { font-size: 128rpx; font-weight: 800; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.18); }

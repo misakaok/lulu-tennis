@@ -303,9 +303,11 @@
         <block wx:else>
         <view wx:if="{{!schedule.length}}" class="muted center">{{onlyMine ? '你在这个活动里没有比赛' : '还没有比赛'}}</view>
         <block wx:for="{{schedule}}" wx:key="key">
-        <!-- 遭遇赛对抗头：公布前写两队、阵容交了没有，本队还能选谁打单打；公布后不写（名字卡里都有），打完只写一行对抗比分，也不写名字 -->
+        <!-- 遭遇赛对抗头：公布前写两队、阵容交了没有，本队还能选谁打单打；公布后不写（名字卡里都有），打完只写一行「某某队胜 2:0」，用打单打的那位代表，不写三个人全名 -->
         <view wx:if="{{item.tieHead.show}}" class="tie-h">
-          <view class="tie-top"><text class="sch-stage">{{item.tieHead.lineup}}</text><text wx:if="{{item.tieHead.score}}" class="tie-score num">{{item.tieHead.score}}</text></view>
+          <view class="tie-top"><text class="sch-stage">{{item.tieHead.lineup}}</text>
+            <view wx:if="{{item.tieHead.score}}" class="tie-res"><text class="tie-win">{{item.tieHead.winName}}</text><text class="tie-lbl {{item.tieHead.winGap ? 'gap' : ''}}">队胜</text><text class="tie-score num">{{item.tieHead.score}}</text><block wx:if="{{item.tieHead.games}}"><text class="tie-lbl gap">· 局数</text><text class="tie-score num">{{item.tieHead.games}}</text></block><text wx:if="{{item.tieHead.byDouble}}" class="tie-lbl gap">· 看双打</text></view>
+          </view>
           <block wx:if="{{item.tieHead.names}}">
           <view class="tie-n {{item.tieHead.winner === 'a' ? 'w' : ''}}">{{item.tieHead.a}}</view>
           <view class="tie-n {{item.tieHead.winner === 'b' ? 'w' : ''}}">{{item.tieHead.b}}</view>

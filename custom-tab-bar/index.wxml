@@ -4,6 +4,6 @@
       <image class="tb-ic {{selected === index ? 'off' : ''}}" src="{{item.icon}}" mode="aspectFit" fade-in="{{false}}" />
       <image class="tb-ic {{selected === index ? '' : 'off'}}" src="{{item.on}}" mode="aspectFit" fade-in="{{false}}" />
     </view>
-    <view class="tb-t {{selected === index ? 'on' : ''}} {{dots[index] ? 'alert' : ''}}"><view wx:if="{{dots[index]}}" class="tb-dot"></view>{{item.text}}</view>
+    <view class="tb-t {{selected === index ? 'on' : ''}}"><view wx:if="{{dots[index]}}" class="tb-dot"></view>{{item.text}}</view>
   </view>
 </view>

@@ -185,7 +185,7 @@ test('活动首页卡片：进行中的活动有进度条（已完成场数 / �
   assert.ok(/class="card draw [^"]*"[^>]*bindtap="open"/.test(xml) && !/class="card (?:draw|nx)[^"]*"[^>]*hover-class="tap-on"/.test(xml), '活动卡片不要按下缩放反馈');
 });
 
-test('排行榜前三紧凑型体育播报台（2026-12-14 方案 C）：淡紫柔幕衔接导航、bg-card.jpg 淡紫球场质感 + 淡白透视球场线条、冠军横幅 + 亚季军毛玻璃双格；筛选收进弹层', () => {
+test('排行榜前三紧凑型体育播报台（2026-12-14 方案 C）：bg-card.jpg 淡紫球场质感 + 淡白透视球场线条、冠军横幅 + 亚季军毛玻璃双格；筛选收进弹层', () => {
   const fs = require('fs'), path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const xml = read('pages/rank/rank.wxml'), css = read('pages/rank/rank.wxss');
@@ -206,7 +206,6 @@ test('排行榜前三紧凑型体育播报台（2026-12-14 方案 C）：淡紫�
   assert.ok(/\.c-rno\.r3 \{ background: #fff; color: #4F4F7D; \}/.test(css) && /\.pr-rno\.r3 \{ background: #fff; color: #4F4F7D; \}/.test(css), '第 2、3 名名次圆同一个样式（白底深紫字）');
   const table = xml.slice(xml.indexOf('<!-- 完整榜单'));
   assert.ok(/<view class="c-n"><text class="lv num">\{\{item\.colText\}\}<\/text><\/view>/.test(table) && !/定级中/.test(xml) && !/\.(?:prov|nm-sub|c-rprov) \{/.test(css), '排行页不标「定级中」，水平一列只放数字、上下对齐');
-  assert.ok(/\.page::before \{[^}]*#A3A3CB 0%/.test(css), '页顶淡紫柔幕衔接导航栏');
   assert.ok(/class="c-hero \{\{runners\.length \? '' : 'solo'\}\}"/.test(stage) && /wx:if="\{\{runners\.length\}\}" class="c-runners"/.test(stage), '冠军顶部大横幅 + 亚季军并排双格');
   // 第一名点击热区收在左侧头像 + 信息块（.c-lead），右侧空白、分数（.c-score）与下方空隙不误跳第一名主页
   assert.ok(/<view class="c-hero \{\{runners\.length \? '' : 'solo'\}\}">\s*<view class="c-lead" data-key="\{\{lead\.key\}\}" bindtap="tapPlayer">/.test(stage), '第一名仅左侧头像信息块触发跳转，不绑在整行 .c-hero 上');
@@ -223,14 +222,16 @@ test('排行榜前三紧凑型体育播报台（2026-12-14 方案 C）：淡紫�
   assert.ok(/bindtap="openFlt"[^>]*>[\s\S]*?\{\{view === 'egg' \? eggFlt : fltText\}\}/.test(rkw) && /wx:if="\{\{fltOpen\}\}"/.test(rkw), '筛选按钮写着当前选择，点开是底部弹层');
 });
 
-test('战绩页背景与记分牌（2026-11-25）：顶部淡紫柔幕、我的战绩卡对角柔光且内容盖在上面、比赛卡纯 CSS 球场暗纹；不加图片、不加入场动画', () => {
+test('战绩页背景与记分牌（2026-11-25）：我的战绩卡对角柔光且内容盖在上面、比赛卡纯 CSS 球场暗纹；不加图片、不加入场动画', () => {
   const fs = require('fs'), path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const xml = read('pages/index/index.wxml'), css = read('pages/index/index.wxss');
   const rule = (sel) => { const m = css.match(new RegExp('\\n' + sel.replace(/[.:()]/g, '\\$&') + ' \\{([^}]*)\\}')); return m ? m[1] : ''; };
-  // 柔幕：局部层叠，垫在页面内容下面
-  assert.ok(/position: relative; z-index: 0;/.test(rule('.page')));
-  assert.ok(/pointer-events: none; z-index: -1;/.test(rule('.page::before')) && /#A3A3CB 0%/.test(rule('.page::before')));
+  // 页顶淡紫柔幕去掉了（2026-12-28 用户要求）：导航栏下面直接是页面灰底
+  ['pages/index/index', 'pages/rank/rank', 'pages/racket/racket', 'pages/me/me', 'pkg-tools/report/report', 'pkg-tools/racket-lab/racket-lab', 'pkg-tools/racket-tune/racket-tune'].forEach((p) => {
+    const s = read(p + '.wxss');
+    assert.ok(!/\.page::before|(?:^|\n)page \{/.test(s), p + ' 页顶不垫柔幕、不改页面底色');
+  });
   // 我的战绩卡：::before 铺满整卡（z 0），内容 z 1；背景图仍是第一个子元素；已去掉高光扫过
   assert.ok(/<view wx:if="\{\{me\}\}" class="mine bg-host"[^>]*>\s*<image class="bg-img"/.test(xml));
   assert.ok(/bottom: 0;[^}]*z-index: 0;/.test(rule('.mine::before')) && !/\.mine::after/.test(css));

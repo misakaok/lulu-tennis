@@ -1,13 +1,6 @@
 /* 注意：player-home 组件会套用本页样式，本页新类名不要和组件里的类名重名（本页一律用 me- 前缀，且避免 me-s*） */
 
-/* 顶部淡紫柔幕（与战绩页 / 排行页 / 球拍页同款衔接语言）：导航栏下弧形柔紫托住个人档案卡 */
-page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) no-repeat; background-size: 100% 460rpx; }
-.page { position: relative; z-index: 0; }
-.page::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 224rpx; pointer-events: none; z-index: -1;
-  border-radius: 0 0 50% 50% / 0 0 42rpx 42rpx;
-  background: linear-gradient(180deg, #A3A3CB 0%, #C5C5DA 16%, #DCDCEA 66%, #E9E9F4 100%);
-}
+.page { position: relative; z-index: 0; } /* 页顶不垫淡紫柔幕，导航栏下面直接是页面灰底（12-28 用户要求） */
 
 /* Bento 双格（2026-12-14 改版）：近 30 场胜负 + 赛季目标 / 升档进度 */
 .me-bn-row { display: flex; gap: 20rpx; margin-bottom: 24rpx; }
@@ -20,33 +13,30 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .me-bn-hd { display: flex; align-items: center; justify-content: space-between; gap: 8rpx; }
 .me-bn-hl { display: flex; align-items: center; min-width: 0; }
 .me-bn-ic {
-  flex: none; width: 38rpx; height: 38rpx; border-radius: 12rpx; margin-right: 10rpx;
-  background-color: #EFEFF6; background-repeat: no-repeat; background-position: center; background-size: 26rpx 26rpx;
+  /* 近 30 场、赛季目标、我的装备、球风数据四张卡的标题同一套：图标 44rpx、字 28rpx（12-28 统一） */
+  flex: none; width: 44rpx; height: 44rpx; border-radius: 14rpx; margin-right: 12rpx;
+  background-color: #EFEFF6; background-repeat: no-repeat; background-position: center; background-size: 30rpx 30rpx;
 }
 .me-bn-ic-cal { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHJlY3QgeD0iMy41IiB5PSI1IiB3aWR0aD0iMTciIGhlaWdodD0iMTUuNSIgcng9IjMiLz48cGF0aCBkPSJNOCAzdjMuNU0xNiAzdjMuNU0zLjUgMTBoMTciLz48cmVjdCB4PSI3LjUiIHk9IjEzIiB3aWR0aD0iMyIgaGVpZ2h0PSIzIiByeD0iMC44IiBmaWxsPSIjQzlFMzNBIiBzdHJva2U9Im5vbmUiLz48cmVjdCB4PSIxMy41IiB5PSIxMyIgd2lkdGg9IjMiIGhlaWdodD0iMyIgcng9IjAuOCIgZmlsbD0iI0E0QzQxQiIgc3Ryb2tlPSJub25lIi8+PC9zdmc+"); }
 .me-bn-ic-goal { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIuMSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48cGF0aCBkPSJNNi41IDE5di01LjVNMTIgMTlWMTAiLz48cGF0aCBkPSJNMTcuNSAxOVY1LjUiIHN0cm9rZT0iIzU4NzQwMCIvPjxjaXJjbGUgY3g9IjE3LjUiIGN5PSI1LjUiIHI9IjEuNSIgZmlsbD0iI0M5RTMzQSIgc3Ryb2tlPSJub25lIi8+PC9zdmc+"); }
 .me-bn-ic-bag { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTguNSA3VjUuNWEzLjUgMy41IDAgMCAxIDcgMFY3Ii8+PHJlY3QgeD0iNCIgeT0iNyIgd2lkdGg9IjE2IiBoZWlnaHQ9IjEzIiByeD0iMyIvPjxwYXRoIGQ9Ik00IDEyLjVoMTYiLz48Y2lyY2xlIGN4PSIxMiIgY3k9IjEyLjUiIHI9IjEuNiIgZmlsbD0iI0M5RTMzQSIgc3Ryb2tlPSJub25lIi8+PC9zdmc+"); }
-.me-bn-t { font-size: 24rpx; font-weight: 700; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.me-bn-cnt { flex: none; font-size: 28rpx; font-weight: 800; color: #4F4F7D; white-space: nowrap; }
-.me-bn-u { font-size: 22rpx; font-weight: 600; color: #70708C; }
+.me-bn-t { font-size: 28rpx; font-weight: 700; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .me-dgrid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8rpx; margin: 18rpx 0; }
 .me-dot { height: 22rpx; border-radius: 6rpx; background: #EFEFF6; }
 .me-dot.me-dw { background: #C9E33A; }
 .me-dot.me-dl { background: #B9B9DA; }
-.me-bn-ft { min-height: 32rpx; display: flex; align-items: center; justify-content: space-between; gap: 8rpx; }
-.me-bn-sub { font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .me-gl-body { margin: 14rpx 0 12rpx; }
 .me-gl-val { display: flex; align-items: baseline; flex-wrap: nowrap; }
 .me-gl-big { font-size: 46rpx; font-weight: 800; line-height: 1.05; color: #4F4F7D; white-space: nowrap; }
 .me-gl-big.me-gl-none { font-size: 32rpx; font-weight: 700; color: #A5A5BA; }
 .me-gl-unit { margin-left: 8rpx; font-size: 22rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.me-gl-pre { margin: 0 8rpx 0 0; }
 .me-gbar { height: 12rpx; border-radius: 6rpx; background: #E9E9F4; overflow: hidden; margin-top: 16rpx; }
 .me-gfill { height: 100%; border-radius: 6rpx; background: linear-gradient(90deg, #A3A3CB, #C9E33A); }
-.me-gl-pct { flex: none; font-size: 22rpx; font-weight: 700; color: #587400; white-space: nowrap; }
 
 /* 我的装备双格橱窗（直切球拍管理 tab） */
-.me-eq { flex-direction: column; padding: 24rpx; }
+.me-eq { flex-direction: column; }
 .me-eq-hd { display: flex; align-items: center; justify-content: space-between; }
 .me-eq-t { font-size: 28rpx; font-weight: 700; color: #2E2E4A; }
 .me-eq-go { font-size: 22rpx; font-weight: 600; color: #6E6EA3; padding: 10rpx 0 10rpx 20rpx; margin: -10rpx 0; }
@@ -79,10 +69,10 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 
 /* 入口格子：球风数据一整行（雷达 + 五个维度，最强维黄绿高亮），下面并排两个矮格 */
 .me-bx {
-  box-sizing: border-box; display: flex; padding: 26rpx; margin-bottom: 24rpx;
+  box-sizing: border-box; display: flex; padding: 24rpx; margin-bottom: 24rpx;
   background: #fff; border-radius: 28rpx; border: 1rpx solid rgba(132, 132, 182, 0.16); box-shadow: 0 2rpx 8rpx rgba(84, 84, 146, 0.06);
 }
-.me-bt { margin-left: 18rpx; font-size: 30rpx; font-weight: 700; color: #2E2E4A; }
+.me-bt { font-size: 28rpx; font-weight: 700; color: #2E2E4A; }
 .me-play { flex-direction: column; }
 .me-play-h { display: flex; align-items: center; }
 .me-play-tag { margin-left: auto; }
@@ -116,11 +106,12 @@ page { background: #F0F0F7 linear-gradient(180deg, #E9E9F4 0%, #F0F0F7 460rpx) n
 .me-ic-members { background-image: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNkU2RUEzIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PGNpcmNsZSBjeD0iOSIgY3k9IjgiIHI9IjMuMiIvPjxwYXRoIGQ9Ik0zIDE5LjVhNiA2IDAgMCAxIDEyIDAiLz48Y2lyY2xlIGN4PSIxNyIgY3k9IjkiIHI9IjIuNSIgc3Ryb2tlPSIjN0M5ODAwIi8+PHBhdGggZD0iTTE1LjggMTQuM2E0LjYgNC42IDAgMCAxIDUuNyA0LjciIHN0cm9rZT0iIzdDOTgwMCIvPjwvc3ZnPg=="); }
 
 /* 管理（只有管理员，12-10 用户要的列表样式）：卡片标题 + 三行，图标用入口格子同款浅紫方块，行与行之间一条细线 */
-.me-admin-t { margin-bottom: 8rpx; }
+.me-admin { padding: 24rpx; } /* 边距、标题字号和上面几张卡一样，左边对齐（12-28） */
+.me-admin-t { margin-bottom: 8rpx; font-size: 28rpx; }
 .me-arow { display: flex; align-items: center; padding: 18rpx 0; }
 .me-arow + .me-arow { border-top: 1rpx solid #EFEFF6; }
 .me-arow:last-child { padding-bottom: 0; }
-.me-an { flex: 1; min-width: 0; margin-left: 20rpx; font-size: 30rpx; font-weight: 600; color: #2E2E4A; }
+.me-an { flex: 1; min-width: 0; margin-left: 20rpx; font-size: 28rpx; color: #2E2E4A; }
 .me-ago { margin-left: 14rpx; font-size: 32rpx; color: #A5A5BA; }
 
 /* 页面底部：最后一张卡片自带 24rpx 下边距，再加 4rpx，和左右边距（28rpx）一致 */

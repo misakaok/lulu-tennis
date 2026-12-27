@@ -132,7 +132,7 @@ Component({
         const normalRows = (v.rows || []).filter((r) => r.outcome === 'normal');
         // 近 30 场胜负（12-22 起按场不按天：很多人一周打一次，30 天的格子大多是空的）：一格一场，新的在前，和「近 5 场」同一个顺序；比赛数据还没读到时不给，免得有比赛的人先闪一下「没打过」
         const last30 = normalRows.slice(0, 30);
-        if (known) report.last30 = { res: last30.map((r) => (r.win ? 1 : 0)), win: last30.filter((r) => r.win).length };
+        if (known) report.last30 = { res: last30.map((r) => (r.win ? 1 : 0)) };
         const thisYear = String(new Date().getFullYear());
         const lvNum = v.level && v.level.match && v.level.match !== '待定级' ? Number(v.level.match) : null;
         report.curLevel = typeof lvNum === 'number' && !isNaN(lvNum) ? lvNum : null;
@@ -140,10 +140,10 @@ Component({
       }
       const form = (v.rows || []).filter((r) => r.outcome === 'normal').slice(0, RECENT).map((r, i) => ({ i, w: r.win }));
       const isSelf = !!this.myId && this.myId === uid;
-      // 克星 · 苦主：本人的写「你」，别人的写昵称（和球风数据页同一个口径）
-      const cv = v.profile ? v.career : null;
-      const rivals = cv ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : v.profile.name) : null;
       const mine = !!this.data.mine;
+      // 克星 · 苦主：本人的写「你」，别人的写昵称（和球风数据页同一个口径）；「我的」页不放（12-28 用户要求）
+      const cv = v.profile ? v.career : null;
+      const rivals = cv && !mine ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : v.profile.name) : null;
       const recentSlice = mine ? [] : v.rows.slice(0, RECENT);
       const patch = Object.assign({
         rivals,

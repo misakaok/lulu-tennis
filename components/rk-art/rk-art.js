@@ -12,10 +12,11 @@ Component({
     model: { type: String, value: '' },
     look: { type: Object, value: null },
     upright: { type: Boolean, value: false },
+    laid: { type: Boolean, value: false }, // 竖放时平放在场地上：右下方画一片软影子（球拍页展台）
   },
   // 复合监听：切拍时 brand / model / look / upright 同时变只生成一次 SVG、只调一次 setData
   observers: {
-    'brand, model, look, upright': function () { if (this._ready) this.paint(); },
+    'brand, model, look, upright, laid': function () { if (this._ready) this.paint(); },
   },
   data: { uri: '' },
   lifetimes: {
@@ -25,7 +26,7 @@ Component({
   methods: {
     paint() {
       const c = A.artFor(this.data.brand, this.data.model, this.data.look);
-      const uri = S.uriOf(this.data.upright ? Object.assign({}, c, { u: 1 }) : c);
+      const uri = S.uriOf(this.data.upright ? Object.assign({}, c, this.data.laid ? { u: 1, d: 1 } : { u: 1 }) : c);
       if (uri !== this.data.uri) this.setData({ uri });
     },
   },

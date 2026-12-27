@@ -13,16 +13,16 @@ function tabLabelOf(r) {
   return b && b.k !== 'other' ? b.n : K.racketTitle(r);
 }
 
+// 右边那句（right）：离到期还远时不写，快到了、到期了才写还剩多少 / 超了多少；不写「提醒已开」（2026-12-28 用户要求）
 function progOf(r, s, t) {
   const retired = r.status === 'retired';
   const hasHours = s.play.target > 0 && !retired;
   const hours = {
     hasTarget: hasHours,
     pct: hasHours ? s.play.pct : 0,
-    pctText: hasHours ? `${s.play.pct}%` : '',
     state: hasHours ? s.play.state : '',
     left: s.play.target > 0 ? `已打 ${s.play.hours} / ${s.play.target} 小时` : `${s.lastString ? '这条线' : '累计'}已打 ${s.play.hours} 小时`,
-    right: hasHours ? `${s.play.text} · 提醒已开` : (retired ? '已退役' : '未设时长提醒'),
+    right: hasHours ? (s.play.state === 'ok' ? '' : s.play.text) : (retired ? '已退役' : '未设时长提醒'),
   };
   const every = (r.remind && r.remind.string) || 0;
   const base = (s.lastString && s.lastString.date) || r.bought || '';
@@ -33,13 +33,13 @@ function progOf(r, s, t) {
     const leftDays = every - used;
     const state = leftDays < 0 ? 'over' : leftDays <= K.SOON_DAYS ? 'soon' : 'ok';
     days = {
-      hasTarget: true, pct, pctText: `${pct}%`, state,
+      hasTarget: true, pct, state,
       left: `已用 ${used} / ${every} 天`,
-      right: leftDays < 0 ? `已超过 ${-leftDays} 天 · 提醒已开` : leftDays === 0 ? '今天到期 · 提醒已开' : `还有 ${leftDays} 天 · 提醒已开`,
+      right: state === 'ok' ? '' : leftDays < 0 ? `已超过 ${-leftDays} 天` : leftDays === 0 ? '今天到期' : `还有 ${leftDays} 天`,
     };
   } else {
     days = {
-      hasTarget: false, pct: 0, pctText: '', state: '',
+      hasTarget: false, pct: 0, state: '',
       left: base ? `${s.lastString ? '已穿线' : '已使用'} ${used} 天` : '暂无穿线日期',
       right: retired ? '已退役' : (every > 0 ? '待记录穿线' : '未设天数提醒'),
     };

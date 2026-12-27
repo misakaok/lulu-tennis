@@ -92,6 +92,8 @@
 .pl.tm { height: auto; padding-top: 12rpx; padding-bottom: 12rpx; }
 .pl-mems { flex: 1; min-width: 0; display: grid; justify-content: start; align-items: center; column-gap: 10rpx; row-gap: 8rpx; }
 .pl-mems .mem-t { font-size: 22rpx; }
+.pl.tm.lose .nm { color: #70708C; }
+.pl.tm.lose .pl-av { opacity: 0.6; }
 .seed.after { margin: 0 0 0 8rpx; }
 
 /* 轻量化编号标：弱化色块重量，视觉优先给名字和比分（对阵树格子窄，字号例外用 18rpx） */
@@ -109,12 +111,14 @@
 .gms { flex: none; display: flex; align-items: center; margin-left: 10rpx; }
 .gm-c {
   min-width: 38rpx; height: 38rpx; line-height: 38rpx; text-align: center; border-radius: 9rpx;
-  font-size: 24rpx; font-weight: 600; color: #A5A5BA; background: #F6F6FB;
+  font-size: 24rpx; font-weight: 600; color: #70708C; /* 底色只给赢下的那一格（12-28） */
   padding: 0 4rpx; box-sizing: border-box;
 }
 .gm-c + .gm-c { margin-left: 6rpx; }
 .gm-c.w { color: #2E2E4A; font-weight: 700; background: #E9E9F4; }
-.gm-tb { font-size: 16rpx; font-weight: 600; vertical-align: super; margin-left: 1rpx; color: inherit; opacity: 0.85; } /* 抢七小分上标，例外 */
+.pl.tm .gm-c { min-width: 44rpx; height: 44rpx; line-height: 44rpx; font-size: 28rpx; } /* 遭遇赛：单打、双打两场的局分 */
+.pl.tm .gm-c.txt { font-size: 22rpx; }
+.gm-tb { font-size: 16rpx; font-weight: 600; line-height: 0; vertical-align: super; margin-left: 1rpx; color: inherit; opacity: 0.85; } /* 抢七小分上标，例外 */
 
 /* 对阵树连线：列间距 36rpx，中轴在列右 + 18rpx；所有连线围绕中轴与中点对称并重叠交点，避免加粗或高分屏下 T 字接口错位 / 断开 */
 .link { position: absolute; right: -19rpx; width: 19rpx; border-right: 2rpx solid #DCDCEA; box-sizing: border-box; }

@@ -449,7 +449,7 @@ test('tab 下标和 app.json 一致；页面接上了（首页卡片 / 我的下
   done();
 });
 
-test('自绘标签栏（12-13 方案 B）：和 app.json 的 tab 顺序、图标一致；有提醒的名字前琥珀小点、名字加深；访客时藏起来；红点和隐藏都经 utils/tabbar.js，不再调原生接口', () => {
+test('自绘标签栏（12-13 方案 B）：和 app.json 的 tab 顺序、图标一致；有提醒的名字前琥珀小点、名字不加深（12-28）；访客时藏起来；红点和隐藏都经 utils/tabbar.js，不再调原生接口', () => {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   assert.strictEqual(app.tabBar.custom, true);
   global.wx = {};
@@ -464,7 +464,7 @@ test('自绘标签栏（12-13 方案 B）：和 app.json 的 tab 顺序、图标
   const css = fs.readFileSync(path.join(root, 'custom-tab-bar/index.wxss'), 'utf8');
   assert.ok(/wx:if="\{\{!hidden\}\}" class="tb"/.test(xml), '访客时整条藏起来');
   assert.ok(/<view wx:if="\{\{dots\[index\]\}\}" class="tb-dot"><\/view>\{\{item\.text\}\}/.test(xml), '小点在名字前');
-  assert.ok(/\.tb-dot \{[^}]*background: #E0B34A/.test(css) && /\.tb-t\.alert \{[^}]*font-weight: 600/.test(css));
+  assert.ok(/\.tb-dot \{[^}]*background: #E0B34A/.test(css) && !/\.alert/.test(css), '只留小点：名字加深会比当前页的标签还显眼');
   assert.ok(!/hover-class|transition|animation/.test(xml + css), '不加按下效果和动画');
   for (const f of ['utils/alerts.js', 'utils/member.js', 'utils/rackets.js']) {
     assert.ok(!/TabBarRedDot/.test(fs.readFileSync(path.join(root, f), 'utf8')), f + ' 不再调原生红点');

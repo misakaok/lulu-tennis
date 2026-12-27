@@ -42,8 +42,8 @@ T.push({ name: '所有注册页面和组件：没有相册、评价、简介、�
   // 球拍没有照片：不上传、不调用 racketPhoto，也没有拍照 / 相册 / 画布
   const rk = fs.readFileSync(path.join(root, 'utils/rackets.js'), 'utf8');
   assert.ok(!/racketPhoto|require\('\.\/photo'\)/.test(rk), '球拍不能上传照片');
-  // 例外只有包里的静态界面配图（/images/ 下的固定图片，不是用户上传的）：空状态插画
-  const FIXED_ART = /<image class="[\w-]+" src="\/images\/[\w-]+\.(?:png|jpg)" mode="aspectFit" \/>/g;
+  // 例外只有包里的静态界面配图（/images/ 下的固定图片，不是用户上传的）：空状态插画、展台的场地图
+  const FIXED_ART = /<image class="[\w-]+" src="\/images\/[\w-]+\.(?:png|jpg)" mode="aspectFi(?:t|ll)" \/>/g;
   assert.ok(!/racket-hero\.png/.test(fs.readFileSync(path.join(root, 'pages/racket/racket.wxml'), 'utf8')), '球拍页顶部卡片不再放重复的球拍插图');
   for (const p of ['pages/racket/racket', 'pkg-tools/racket-view/racket-view', 'pkg-tools/racket-edit/racket-edit', 'pkg-tools/racket-log/racket-log']) {
     const code = fs.readFileSync(path.join(root, p + '.js'), 'utf8') + fs.readFileSync(path.join(root, p + '.wxml'), 'utf8').replace(FIXED_ART, '');
@@ -121,7 +121,7 @@ T.push({ name: '界面配图：背景图只用包里的静态图片（.bg-host �
     assert.ok(fs.existsSync(f), src + ' 不存在');
     assert.ok(fs.statSync(f).size < 80 * 1024, src + ' 太大');
   });
-  ['/images/hero-court.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg', '/pkg-manage/images/bg-score.jpg', '/images/bg-mine.jpg', '/images/bg-card.jpg', '/images/bg-gate.jpg', '/pkg-manage/images/bg-growth.jpg', '/images/art-ball.png', '/images/art-net.png', '/pkg-manage/images/art-basket.png', '/images/badges/champ.png']
+  ['/images/hero-court.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg', '/pkg-manage/images/bg-score.jpg', '/images/bg-mine.jpg', '/images/bg-card.jpg', '/images/bg-gate.jpg', '/images/bg-racket.jpg', '/pkg-manage/images/bg-growth.jpg', '/images/art-ball.png', '/images/art-net.png', '/pkg-manage/images/art-basket.png', '/images/badges/champ.png']
     .forEach((f) => assert.ok(used[f], f + ' 没用上'));
   const draw = fs.readFileSync(path.join(root, 'pages/draw/draw.wxml'), 'utf8');
   assert.ok(/class="hero-title">活动</.test(draw) && /class="hero-btn"[^>]*bindtap="goNew"/.test(draw), '标题和按钮不放进图片里');
@@ -466,7 +466,7 @@ T.push({ name: '样式里的颜色都在 app.wxss 开头的色板里；圆角不
   sources.forEach(([f, s]) => (s.match(HEX) || []).forEach((c) => { if (!pal.has(c.toLowerCase())) badColor.push(f + ' ' + c); }));
   assert.deepStrictEqual(badColor, [], '色板外的颜色：先看色板里有没有能用的，确实要加就写进 app.wxss 开头的色板');
   // 圆角：超过 40rpx 的只能是胶囊（999rpx 或高度一半）和写明的例外
-  const EXC = /\.page::before|\.share\b/;
+  const EXC = /\.share\b/;
   const badRadius = [];
   sources.filter(([f]) => f.endsWith('.wxss')).forEach(([f, s]) => {
     for (const m of s.matchAll(/([^{}]*)\{([^{}]*)\}/g)) {

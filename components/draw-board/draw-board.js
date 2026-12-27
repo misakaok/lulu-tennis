@@ -18,6 +18,31 @@ function setColsOf(sets, side) {
   });
 }
 
+// 遭遇赛的一次对抗：写单打、双打两场的局分（前单后双），底色给赢下那场的（2026-12-28 用户选的；原来写赢了几场，1:1 看不出谁赢）。
+// 弃权、没开打就退赛的没有局分，写「胜 / 弃 / 退」，不编比分；三盘两胜的写这一场的总局数
+function tieColsOf(d, idx, m) {
+  const lu = E.lineupOf(d, m.key, m.a.name, m.b.name);
+  if (!lu) return null;
+  const a = [], b = [];
+  for (const k of ['s', 'd']) {
+    const r = E.resultFor(idx[m.key + k], E.teamLabel(lu[k][0]), E.teamLabel(lu[k][1]));
+    if (!r) return null;
+    const win = r.winner === 'a';
+    let va, vb, tb = ['', ''];
+    if (r.sets.length === 1) {
+      const x = setColsOf(r.sets, 'a')[0], y = setColsOf(r.sets, 'b')[0];
+      va = x.v; vb = y.v; tb = [x.tb, y.tb];
+    } else if (r.sets.length) {
+      const g = E.gamesOf({ sets: r.sets, outcome: 'normal' }); va = String(g[0]); vb = String(g[1]);
+    } else {
+      const lost = r.outcome === 'retired' ? '退' : '弃'; va = win ? '胜' : lost; vb = win ? lost : '胜';
+    }
+    const txt = !r.sets.length;
+    a.push({ v: va, w: win, tb: tb[0], txt }); b.push({ v: vb, w: !win, tb: tb[1], txt });
+  }
+  return { a, b };
+}
+
 // 参赛者（单打 1 人 / 双打 2 人）的头像列表：交给全局 <pl-av> 渲染真实头像或彩色首字圆
 // 性别：头像右下角角标（和场次列表同一份）。页面按这次读到的球员算好 { 名字: '男' / '女' } 传进来（genders）；
 // 不读本机存储：超过 24 小时没校验成员资格、或第一次打开时，本机缓存读不到，角标会缺。没传时才按本机球员资料找
@@ -73,12 +98,13 @@ function memWidth(teams, font, seedW, cap) {
 function refreshGender(map) { gOf = map ? (name) => map[name] || '' : S.genderFinder(db.cachedPlayersFull()); }
 
 // 补齐淘汰赛对阵卡展示数据（轮次和三四名共用）
-function decorateMatch(d, m, isMe, picks) {
+function decorateMatch(d, m, isMe, picks, idx) {
+  const tie = m.tie && idx ? tieColsOf(d, idx, m) : null;
   const hasSets = !!(m.sets && m.sets.length);
   ['a', 'b'].forEach((k) => {
     const x = m[k];
     x.avs = !x.bye && !x.tbd && x.name ? avatarsOf(d, x.name) : [];
-    x.setCols = setColsOf(m.sets, k);
+    x.setCols = tie ? tie[k] : setColsOf(m.sets, k);
     x.mine = !!x.name && isMe(x.name);
     // 结果标签：轮空 / 弃权胜 / 弃权负 / 退赛（不生成虚假局分）
     x.tag = '';
@@ -166,12 +192,13 @@ Component({
       }
       if (v) {
         koPending = d.mode === 'groups_ko' && !v.complete;
+        const idx = isTeam ? E.indexFor(matches || [], d._id) : null;
         v.rounds.forEach((rd, rIdx) => {
           rd.id = `rd-${rIdx}`;
-          rd.matches.forEach((m) => decorateMatch(d, m, isMe, picks));
+          rd.matches.forEach((m) => decorateMatch(d, m, isMe, picks, idx));
         });
         if (v.third) {
-          third = decorateMatch(d, v.third, isMe, picks);
+          third = decorateMatch(d, v.third, isMe, picks, idx);
           third.a.rankTag = third.done ? (third.a.win ? '第 3 名' : '第 4 名') : '';
           third.b.rankTag = third.done ? (third.b.win ? '第 3 名' : '第 4 名') : '';
         }

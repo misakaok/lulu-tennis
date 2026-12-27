@@ -185,6 +185,9 @@ test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方
   // 竖放（展台、「我的」装备橱窗）不画背后偏移的灰影，斜放照旧（2026-12-18）
   assert.ok(!/translate\(1\.4 1\.8\)/.test(S.svgOf(Object.assign({}, A.artOf('wilson', 'Clash'), { u: 1 }))), '竖放没有偏移影子');
   assert.ok(/translate\(1\.4 1\.8\)/.test(S.svgOf(A.artOf('wilson', 'Clash'))), '斜放保留淡影');
+  // 展台平放在场地图上（2026-12-28）：影子画在图里，和竖放的分开缓存
+  const up = Object.assign({}, A.artOf('wilson', 'Clash'), { u: 1 }), laid = Object.assign({}, up, { d: 1 });
+  assert.ok(/translate\(4\.4 3\)/.test(S.svgOf(laid)) && !/translate\(4\.4 3\)/.test(S.svgOf(up)) && S.uriOf(laid) !== S.uriOf(up), '平放的画软影子');
   ['a', 'ab', 'abc', 'abcd'].forEach((x) => assert.strictEqual(S.b64(x), Buffer.from(x).toString('base64')));
   const xml = fs.readFileSync(path.join(__dirname, '../components/rk-art/rk-art.wxml'), 'utf8');
   assert.ok(!/<image\b/.test(xml) && /background-image:url\(\{\{uri\}\}\)/.test(xml), '画成背景图，页面上不放图片标签');
@@ -684,8 +687,19 @@ test('球拍列表卡片右边一栏：这条线（从最近一次穿线算起�
   assert.strictEqual(pl('r3').pct, -1, '已退役不画进度条');
   const xml = require('fs').readFileSync(require('path').join(__dirname, '../pages/racket/racket.wxml'), 'utf8');
   assert.ok(/class="pg-bar"/.test(xml) && /wx:if="\{\{curProg && curProg\.hasTarget\}\}" class="pg-bar"/.test(xml), '展台下方穿线白卡按目标画进度条');
+  assert.ok(!/pctText|pg-pct/.test(xml), '不写百分比：进度条和「已用 22 / 90 天」已经说清楚（2026-12-28 用户要求）');
   assert.strictEqual(p.data.cur.id, 'r1');
   assert.deepStrictEqual([p.data.progMode, p.data.curProg.hasTarget, p.data.curProg.pct], ['hours', true, 35]);
+  assert.deepStrictEqual([p.data.curProg.left, p.data.curProg.right], ['已打 3.5 / 10 小时', ''], '离到期还远：右边不写');
+  {
+    const right = (used, mode, mins) => {
+      const q = rackKit({ store: { my_openid: 'alice' } }).page();
+      q.show({ rackets: [Object.assign({}, R1, { hours: 10, remind: { string: 90 } })], logs: [Object.assign(str({ id: 's1', date: d(used) }), { racketId: 'r1' }), { id: 'p1', racketId: 'r1', kind: 'play', date: d(1), minutes: mins || 60 }] });
+      return q.data.cur.prog[mode].right;
+    };
+    assert.deepStrictEqual([22, 83, 85, 90, 93].map((n) => right(n, 'days')), ['', '还有 7 天', '还有 5 天', '今天到期', '已超过 3 天'], '7 天内到期才写');
+    assert.deepStrictEqual([right(22, 'hours', 540), right(22, 'hours', 660)], ['还差 1 小时', '已超过 1 小时']);
+  }
   // 切换到「天数」和切到第 2 支拍（未设提醒不画进度条）
   p.setProgMode({ currentTarget: { dataset: { m: 'days' } } });
   assert.strictEqual(p.data.progMode, 'days');
@@ -882,8 +896,10 @@ test('球拍页方案 B（2026-12-14）：顶部快切胶囊 + 淡紫竖立球�
   const xml = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxss'), 'utf8');
   assert.ok(/class="rk-tabs"/.test(xml) && /bindtap="pickRacket"/.test(xml) && /catchtap="prevRacket"/.test(xml) && /catchtap="nextRacket"/.test(xml), '顶部快切胶囊与左右切拍');
-  assert.ok(/<rk-art class="st-art"[^>]*upright \/>/.test(xml), '展台竖立矢量球拍');
-  assert.ok(/class="hero hero-empty"[^>]*bindtap="add"/.test(xml) && /还没有球拍/.test(xml), '空状态淡紫展台引导添加');
+  assert.ok(/<rk-art class="st-art"[^>]*upright laid \/>/.test(xml), '展台竖立矢量球拍');
+  assert.strictEqual((xml.match(/class="hero [^>]*bg-host[^>]*>\s*<image class="bg-img" src="\/images\/bg-racket\.jpg" mode="aspectFill" \/>/g) || []).length, 2, '有球拍和空卡铺同一张场地图（2026-12-28）');
+  assert.ok(/upright laid \/>/.test(xml) && !/st-glow|\.hero::(before|after)/.test(xml + css), '球拍影子落在场地上，不叠光晕和网纹');
+  assert.ok(/class="hero hero-empty bg-host"[^>]*bindtap="add"/.test(xml) && /还没有球拍/.test(xml), '空状态淡紫展台引导添加');
   // 还没有球拍：和有球拍的同一套版面（展台 + 穿线卡 + 装备统计），不画球拍（2026-12-27 用户要求）
   const emptyHero = xml.slice(xml.indexOf('hero hero-empty'), xml.indexOf('高对比白卡'));
   assert.ok(!/<rk-art/.test(emptyHero) && /class="st-top"/.test(emptyHero) && /class="st-foot"/.test(emptyHero) && /wx:if="\{\{!cur\}\}" class="card str-card"/.test(xml));
@@ -895,7 +911,6 @@ test('球拍页方案 B（2026-12-14）：顶部快切胶囊 + 淡紫竖立球�
   }
   assert.ok(/class="card str-card"/.test(xml) && /bindtap="setProgMode"/.test(xml) && /class="str-coil"/.test(xml), '高对比白卡当前穿线 + 时长/天数切换 + 矢量球线盘');
   assert.ok(!/clearAll|清除全部球拍|danger-zone/.test(xml + css), '球拍列表页不放清除全部按钮，在每支球拍详情里按拍删除');
-  assert.ok(/\.page::before \{[^}]*#A3A3CB 0%/.test(css), '顶部柔紫幕');
   assert.ok(/<text wx:if="\{\{cur\.status\}\}" class="ui-tag">/.test(xml) && !/'solid'/.test(xml), '「在用」不标，备用 / 已退役用普通小标签');
   const vxml = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.wxml'), 'utf8');
   const vjs = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.js'), 'utf8');
