@@ -210,6 +210,7 @@ test('资料页：只同意过旧版说明的老成员显示「说明已更新 �
 test('资料页：未勾选公开展示时卡片和勾选框有淡紫描边提示，勾上后去掉', () => {
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.wxss'), 'utf8');
+  assert.ok(/\.name-in \{ width: 100%;/.test(css) && /\.nm-pen \{ position: absolute;[^}]*pointer-events: none/.test(css), '昵称右边的笔叠在输入框上：点笔也能改名字');
   assert.ok(xml.indexOf(`<view class="card consent {{shown ? '' : 'cs-off'}}">`) >= 0);
   assert.ok(/\.consent\.cs-off \{[^}]*border/.test(css) && /\.cs-off \.cbox \{[^}]*border-color/.test(css));
 });

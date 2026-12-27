@@ -2,20 +2,33 @@
   <view wx:if="{{tip}}" class="tip">{{tip}}</view>
 
   <!-- 照片：1:1 裁剪，1080×1080 高清；同意公开展示、检测通过后其他成员才看得到
-       点照片或右下角相机角标弹出菜单（从相册选 / 拍照 / 查看大图 / 删除照片），下面只留一行状态和一行说明 -->
+       点照片或右下角相机角标弹出菜单（从相册选 / 拍照 / 查看大图 / 删除照片）
+       名片（2026-12-28 用户选的方案 A）：左边照片，右边昵称、性别，合成一张紫色横卡；照片的状态写在下面 -->
   <view class="card ph-card">
-    <view class="ph-wrap" hover-class="tap-on" bindtap="photoMenu">
-      <view class="ph-ring">
-        <!-- 先显示本机缩略图（photoBase），原图 / 新照片（photoShow）加载完再盖上：进页面不闪 -->
-        <view wx:if="{{photoShow || photoBase}}" class="photo ph-stack">
-          <image wx:if="{{photoBase}}" class="ph-img on" src="{{photoBase}}" mode="aspectFill" binderror="baseErr" />
-          <image wx:if="{{photoShow}}" class="ph-img {{photoReady || !photoBase ? 'on' : ''}}" src="{{photoShow}}" mode="aspectFill" bindload="photoLoaded" />
+    <view class="ph-main">
+      <view class="ph-wrap" hover-class="tap-on" bindtap="photoMenu">
+        <view class="ph-ring">
+          <!-- 先显示本机缩略图（photoBase），原图 / 新照片（photoShow）加载完再盖上：进页面不闪 -->
+          <view wx:if="{{photoShow || photoBase}}" class="photo ph-stack">
+            <image wx:if="{{photoBase}}" class="ph-img on" src="{{photoBase}}" mode="aspectFill" binderror="baseErr" />
+            <image wx:if="{{photoShow}}" class="ph-img {{photoReady || !photoBase ? 'on' : ''}}" src="{{photoShow}}" mode="aspectFill" bindload="photoLoaded" />
+          </view>
+          <view wx:else class="photo init" style="background:{{color}}">{{initial}}</view>
         </view>
-        <view wx:else class="photo init" style="background:{{color}}">{{initial}}</view>
+        <view class="ph-cam"><view class="cam-body"><view class="cam-lens"></view></view></view>
       </view>
-      <view class="ph-cam"><view class="cam-body"><view class="cam-lens"></view></view></view>
+      <view class="ph-info">
+        <view class="nm-row">
+          <input class="name-in" type="nickname" value="{{name}}" placeholder="点击填写，可用微信昵称" placeholder-class="name-ph" maxlength="10"
+            bindinput="onName" bindblur="onName" bindchange="onName" />
+          <view class="nm-pen"></view>
+        </view>
+        <view class="gseg">
+          <view class="g-item {{gender === 'm' ? 'on' : ''}}" data-v="m" bindtap="pickGender">男</view>
+          <view class="g-item {{gender === 'f' ? 'on' : ''}}" data-v="f" bindtap="pickGender">女</view>
+        </view>
+      </view>
     </view>
-    <view class="ph-t">{{photoShow || photoBase ? '更换照片' : '添加照片'}}</view>
     <view wx:if="{{photoNew && isNew}}" class="ph-pill">新照片 · 点「完成」后上传</view>
     <view wx:elif="{{stateText && !photoNew}}" class="ph-pill {{photoState === 'checking' ? '' : 'bad'}}">{{stateText}}</view>
     <view wx:elif="{{hasPhoto && !shown}}" class="ph-pill bad">没有开启公开展示，照片只有你自己能看到</view>
@@ -23,32 +36,14 @@
   </view>
   <canvas type="2d" id="photo-cv" class="photo-cv"></canvas>
 
-  <!-- 基本资料：昵称、性别是同一张卡里的两行，细线分隔（2026-12-04 去掉各自的灰底框） -->
-  <view class="card pf-basic">
-    <view class="name-row">
-      <text class="label">昵称</text>
-      <input class="name-in" type="nickname" value="{{name}}" placeholder="点击填写，可用微信昵称" maxlength="10"
-        bindinput="onName" bindblur="onName" bindchange="onName" />
-    </view>
-
-    <view class="name-row">
-      <text class="label">性别</text>
-      <view class="gseg">
-        <view class="g-item {{gender === 'm' ? 'on' : ''}}" data-v="m" bindtap="pickGender">男</view>
-        <view class="g-item {{gender === 'f' ? 'on' : ''}}" data-v="f" bindtap="pickGender">女</view>
-      </view>
-    </view>
-
-  </view>
-
   <!-- 公开展示授权（审核要求：展示昵称和照片前本人知情并同意）：不强制，不同意也能保存资料；之后随时可以开关 -->
   <view class="card consent {{shown ? '' : 'cs-off'}}">
     <view class="cs-row" hover-class="tap-row-on" bindtap="toggleShown">
       <view class="cbox {{shown ? 'on' : ''}}"><text wx:if="{{shown}}" class="ck">✓</text></view>
-      <text class="cs-t">同意向其他成员公开展示我的昵称和照片</text>
+      <text class="cs-t">同意向其他成员展示昵称和照片</text>
     </view>
-    <!-- 说明一行（12-17 审核整改：不写「转发到小程序以外」）；完整说明在授权弹窗里（utils/consent.js）。「仍显示昵称」不能删：审核要求事先知情 -->
-    <view class="cs-d">不开启也照常报名、录分：照片只有你自己能看到，排行榜不显示你，LULU 积分和对阵图里显示为「球友」；报名名单、对阵表和比赛记录仍显示昵称。</view>
+    <!-- 说明一行（12-17 审核整改：不写「转发到小程序以外」）；完整说明在授权弹窗里（utils/consent.js）。标题里「同意、其他成员、昵称和照片」和这里的「仍显示昵称」不能删：审核要求事先知情。12-28 只改短、意思没变，说明版本不加 -->
+    <view class="cs-d">不开启也能报名、录分，照片仅自己可见，不进排行榜，积分和对阵图写「球友」；名单、对阵表和比赛记录仍显示昵称。</view>
     <!-- 只同意过旧版说明的老成员（2026-11-26 说明更新）：点开看新说明再确认；确认后这一行消失，新成员看不到 -->
     <view wx:if="{{shown && shownOld}}" class="cs-new">
       <text class="cs-nt">说明已更新：对阵图里也会显示你的昵称和照片</text>

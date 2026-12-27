@@ -1298,7 +1298,7 @@ test('授权说明：写明 LULU 积分榜和各站积分明细，没同意时�
   assert.ok(/LULU 积分榜和各站积分明细/.test(text.split('\n')[0]), '同意的展示位置里有积分榜和各站明细');
   assert.ok(/LULU 积分榜和各站积分明细（含双打搭档）里你的名字显示为「球友」/.test(text));
   const pf = read('pkg-manage/profile/profile.wxml');
-  assert.ok(/同意向其他成员公开展示我的昵称和照片/.test(pf) && /LULU 积分和对阵图里显示为「球友」/.test(pf) && /仍显示昵称/.test(pf), '资料页的勾选说明（精简成一行）同步');
+  assert.ok(/同意向其他成员展示昵称和照片/.test(pf) && /照片仅自己可见，不进排行榜，积分和对阵图写「球友」/.test(pf) && /仍显示昵称/.test(pf), '资料页的勾选说明（精简成一行）同步');
   assert.ok(!/小程序以外/.test(pf.replace(/<!--[\s\S]*?-->/g, '')), '授权卡不写「转发到小程序以外」（12-17 审核整改）');
 });
 
