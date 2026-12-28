@@ -585,9 +585,9 @@ test('高频组件合并 observers 与单次 setData（pl-av / rk-art / member-s
   // 2. <rk-art>：复合 observers，初始不预生成空拍 SVG，切拍单次 setData
   const rkDef = loadDef('components/rk-art/rk-art.js');
   assert.strictEqual(rkDef.data.uri, '', '模块加载时不提前生成会被覆盖的空拍 SVG');
-  assert.ok(rkDef.observers && rkDef.observers['brand, model, look, upright, laid'], 'rk-art 使用复合 observers');
+  assert.ok(rkDef.observers && rkDef.observers['brand, model, look, upright, laid, fine'], 'rk-art 使用复合 observers');
   const rk = host(rkDef, { brand: 'wilson', model: 'Clash', upright: true }, rkDef.methods);
-  rkDef.observers['brand, model, look, upright, laid'].call(rk);
+  rkDef.observers['brand, model, look, upright, laid, fine'].call(rk);
   assert.strictEqual((rk.sets || []).length, 0, '挂载前不画');
   rkDef.lifetimes.attached.call(rk);
   assert.strictEqual(rk.sets.length, 1, '挂载只画 1 次');

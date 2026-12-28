@@ -42,7 +42,8 @@
 
 .st-stage { position: relative; display: flex; align-items: center; justify-content: center; height: 320rpx; margin: 6rpx 0 4rpx; }
 .st-art-wrap { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; }
-.st-stage .st-art { width: 312rpx; height: 312rpx; background: transparent; border-radius: 0; }
+/* 比展台高一点、往上伸进顶上一行中间的空处，卡片不用加高；和图里的球按真实大小配（球约是拍长的 1/10），改这里要一起看球 */
+.st-stage .st-art { width: 364rpx; height: 364rpx; margin-top: -26rpx; background: transparent; border-radius: 0; }
 .st-arr {
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
   width: 60rpx; height: 60rpx; border-radius: 50%;

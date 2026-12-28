@@ -18,7 +18,7 @@
       </view>
     </scroll-view>
 
-    <!-- 淡紫球拍展台（方案 B）：居中竖立 <rk-art> 矢量球拍 + 左右切拍 / 滑动切拍 + 底部型号与黄绿「查看详情」 -->
+    <!-- 淡紫球拍展台（方案 B）：居中竖放 <rk-art> 球拍 + 左右切拍 / 滑动切拍 + 底部型号与黄绿「查看详情」 -->
     <view wx:if="{{cur}}" class="hero bg-host {{cur.retired ? 'off' : ''}}" bindtouchstart="stStart" bindtouchend="stEnd">
       <image class="bg-img" src="/images/bg-racket.jpg" mode="aspectFill" />
       <view class="hero-main">

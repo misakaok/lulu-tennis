@@ -1,1 +1,8 @@
-<view class="class rka"><view class="rka-img" style="background-image:url({{uri}})"></view></view>
+<view class="class rka {{laid ? 'laid' : ''}}">
+  <!-- 从下到上：地面影子（只有展台）、平涂颜色、光影 -->
+  <view wx:if="{{uri}}" class="rka-in {{upright ? '' : 'tilt'}}">
+    <image wx:if="{{laid}}" class="rka-img" src="/images/rk-{{shape}}-s.png" />
+    <view class="rka-img" style="background-image:url({{uri}})"></view>
+    <image class="rka-img" src="/images/rk-{{light}}.png" />
+  </view>
+</view>

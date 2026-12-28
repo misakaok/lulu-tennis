@@ -7,7 +7,7 @@
     </view>
     <!-- 横放的球拍：画本人这支（没有球拍画通用的），圆点标铅片贴在哪，贴了的变黄绿 -->
     <view class="dg">
-      <rk-art class="dg-rk" brand="{{rk.brand}}" model="{{rk.model}}" look="{{rk.look}}" upright />
+      <rk-art class="dg-rk" fine brand="{{rk.brand}}" model="{{rk.model}}" look="{{rk.look}}" upright />
       <view class="dot {{top > 0 ? 'on' : ''}}" style="{{pos.top}}"></view>
       <view class="dot {{side > 0 ? 'on' : ''}}" style="{{pos.nine}}"></view>
       <view class="dot {{side > 0 ? 'on' : ''}}" style="{{pos.three}}"></view>

@@ -157,7 +157,7 @@ test('页面：我的球拍各页不能分享，没有文字输入框（费用�
   assert.ok(/racketList: 1/.test(cloud), 'racketList 是只读操作');
 });
 
-test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方式和线床密度有效、base64 正确、同一配色只生成一次；组件不用 <image>', () => {
+test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方式和线床密度有效、base64 正确、同一配色只生成一次；上面盖同一画布的光影图（12-28 换成 3D 渲染）', () => {
   const fs = require('fs'), path = require('path');
   const A = require('../utils/racket-art');
   const S = require('../utils/racket-svg');
@@ -168,7 +168,7 @@ test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方
       assert.ok(PAINTS.indexOf(raw.p) >= 0, `${b.n} ${m} 涂装方式 ${raw.p}`);
       const c = A.artOf(b.k, m);
       const svg = S.svgOf(c);
-      assert.ok(/^<svg [^>]*viewBox="0 0 100 100"/.test(svg) && svg.endsWith('</svg>'), `${b.k} ${m}`);
+      assert.ok(/^<svg [^>]*viewBox="0 0 1900 3800"/.test(svg) && svg.endsWith('</svg>'), `${b.k} ${m}`);
       assert.ok(/^[\x20-\x7e]*$/.test(svg), 'SVG 只写 ASCII（base64 是按 ASCII 编的）');
       assert.ok(svg.indexOf(c.f) >= 0 && svg.indexOf(c.g) >= 0, '用上了拍框和手柄的颜色');
       const uri = S.uriOf(c);
@@ -176,24 +176,24 @@ test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方
       assert.strictEqual(S.uriOf(Object.assign({}, c)), uri, '同一配色只生成一次');
     }
   }
-  // 18×20 比 16×19 多画拍线（竖线是 V、横线是 H 线段）；亮漆与哑光由横向受光渐变区分，不再画会超出拍框的左侧白线
-  const lines = (svg) => [(svg.match(/M[\d.]+ [\d.]+V[\d.]+/g) || []).length, (svg.match(/M[\d.]+ [\d.]+H[\d.]+/g) || []).length];
-  assert.deepStrictEqual(lines(S.svgOf(A.artOf('head', 'Prestige'))), [18, 20]);
-  assert.deepStrictEqual(lines(S.svgOf(A.artOf('head', 'Speed'))), [16, 19]);
-  assert.ok(/stop-opacity="0\.34"/.test(S.svgOf(A.artOf('wilson', 'Clash'))) && /stop-opacity="0\.14"/.test(S.svgOf(A.artOf('wilson', 'Pro Staff'))), '亮漆与哑光由横向高光渐变区分');
-  assert.ok(!/M29\.4 16\.5/.test(S.svgOf(A.artOf('wilson', 'Clash'))), '不再画超出拍框边缘的左侧白线');
-  // 竖放（展台、「我的」装备橱窗）不画背后偏移的灰影，斜放照旧（2026-12-18）
-  assert.ok(!/translate\(1\.4 1\.8\)/.test(S.svgOf(Object.assign({}, A.artOf('wilson', 'Clash'), { u: 1 }))), '竖放没有偏移影子');
-  assert.ok(/translate\(1\.4 1\.8\)/.test(S.svgOf(A.artOf('wilson', 'Clash'))), '斜放保留淡影');
-  // 展台平放在场地图上（2026-12-28）：影子画在图里，和竖放的分开缓存
-  const up = Object.assign({}, A.artOf('wilson', 'Clash'), { u: 1 }), laid = Object.assign({}, up, { d: 1 });
-  assert.ok(/translate\(4\.4 3\)/.test(S.svgOf(laid)) && !/translate\(4\.4 3\)/.test(S.svgOf(up)) && S.uriOf(laid) !== S.uriOf(up), '平放的画软影子');
+  // 18×20 比 16×19 多画拍线（竖线是 V、横线是 H 线段）；展台上不垫灰边，拍线只画一遍
+  const lines = (svg) => [(svg.split('</g>')[0].match(/M\d+ \d+V\d+/g) || []).length, (svg.split('</g>')[0].split('<g ')[1].match(/M\d+ \d+H\d+/g) || []).length];
+  assert.deepStrictEqual(lines(S.svgOf(Object.assign({ d: 1 }, A.artOf('head', 'Prestige')))), [18, 20]);
+  assert.deepStrictEqual(lines(S.svgOf(Object.assign({ d: 1 }, A.artOf('head', 'Speed')))), [16, 19]);
   ['a', 'ab', 'abc', 'abcd'].forEach((x) => assert.strictEqual(S.b64(x), Buffer.from(x).toString('base64')));
+  // 每种外形都有光影图和影子图，画布同是 1:2；影子只给展台（12-18 用户嫌竖放的影子像重影）
   const xml = fs.readFileSync(path.join(__dirname, '../components/rk-art/rk-art.wxml'), 'utf8');
-  assert.ok(!/<image\b/.test(xml) && /background-image:url\(\{\{uri\}\}\)/.test(xml), '画成背景图，页面上不放图片标签');
+  assert.ok(/<image wx:if="\{\{laid\}\}" class="rka-img" src="\/images\/rk-\{\{shape\}\}-s\.png" \/>\s*<view class="rka-img" style="background-image:url\(\{\{uri\}\}\)"><\/view>\s*<image class="rka-img" src="\/images\/rk-\{\{light\}\}\.png" \/>/.test(xml), '从下到上：影子、颜色、光影');
+  let kb = 0;
+  Object.keys(require('../utils/racket-shape')).forEach((n) => ['', '-t', '-s'].forEach((x) => {
+    const png = fs.readFileSync(path.join(__dirname, `../images/rk-${n}${x}.png`));
+    assert.strictEqual(png.readUInt32BE(20), png.readUInt32BE(16) * 2, n + x);
+    kb += png.length / 1024;
+  }));
+  assert.ok(kb < 220, '12 张合计 ' + Math.round(kb) + 'KB');
 });
 
-test('球拍示意图按型号区分外形（2026-12-05）：拍面 95 / 98 / 100 / 105、拍框薄 / 中 / 厚都有效；拍面越大拍头越大，框越厚拍线区越小', () => {
+test('球拍示意图按型号区分外形（2026-12-05）：拍面 95 / 98 / 100 / 105、拍框薄 / 中 / 厚都有效；归成 4 种外形，拍面越大拍头越大', () => {
   const A = require('../utils/racket-art');
   const S = require('../utils/racket-svg');
   for (const b of K.RACKET_BRANDS) {
@@ -209,17 +209,13 @@ test('球拍示意图按型号区分外形（2026-12-05）：拍面 95 / 98 / 10
   assert.deepStrictEqual([A.artOf('babolat', 'Boost').z, A.artOf('babolat', 'Boost').w], [105, 'thick']);
   assert.deepStrictEqual([A.artOf('head', 'Speed').z, A.artOf('head', 'Speed').w], [100, 'mid'], '没写的是 100、中等');
   assert.deepStrictEqual([A.artOf('', '').z, A.artOf('', '').w], [100, 'mid']);
-  // 拍线区：拍面越大越宽越长；同样拍面，框越厚拍线区越小
-  const bed = (z, w) => S.geom(z, w).bed;
-  const size = (x) => x.hw * (x.yB - x.yT);
-  assert.ok(size(bed(95, 'mid')) < size(bed(98, 'mid')) && size(bed(98, 'mid')) < size(bed(100, 'mid')) && size(bed(100, 'mid')) < size(bed(105, 'mid')));
-  assert.ok(size(bed(100, 'thick')) < size(bed(100, 'mid')) && size(bed(100, 'mid')) < size(bed(100, 'thin')));
-  // 每种组合都画得出，拍头不超出画布（拍头最宽处 50 ± 23 × 1.05 以内，顶部从 3 开始）
-  for (const z of A.SIZES) for (const w of ['thin', 'mid', 'thick']) {
-    const g = S.geom(z, w);
-    assert.ok(g.bed.yT > 3 && g.bed.yB < 62 && g.bed.hw > 15 && g.bed.hw < 24.2, `${z} ${w}`);
-    assert.ok(/^M[\d. CZ]+$/.test(g.outer) && /^M[\d. CZ]+$/.test(g.inner) && /^M[\d. QLZ]+$/.test(g.hole));
-  }
+  // 4 种外形：密线床、薄框或小拍面、厚框、标准
+  const of = (b, m) => S.shapeOf(A.artOf(b, m));
+  assert.deepStrictEqual([of('head', 'Prestige'), of('wilson', 'Blade'), of('wilson', 'Clash'), of('babolat', 'Boost'), of('', '')], ['dense', 'thin', 'mid', 'thick', 'mid']);
+  const G = require('../utils/racket-shape');
+  assert.deepStrictEqual(Object.keys(G).sort(), ['dense', 'mid', 'thick', 'thin']);
+  assert.ok(G.dense.bed.a < G.thin.bed.a && G.thin.bed.a < G.mid.bed.a && G.mid.bed.a < G.thick.bed.a && G.thin.bed.fw < G.mid.bed.fw && G.mid.bed.fw < G.thick.bed.fw);
+  Object.keys(G).forEach((n) => assert.ok(/^M[\d LZ]+$/.test(G[n].frame) && /^M[\d LZ]+$/.test(G[n].bridge), n));
   // 形状不同的同一配色是两张图
   const c = A.artOf('head', 'Speed');
   assert.notStrictEqual(S.uriOf(c), S.uriOf(Object.assign({}, c, { z: 105 })));
@@ -277,10 +273,10 @@ test('球拍示意图画成本人的样子（2026-12-05）：手柄画手胶、�
   assert.ok(svg.indexOf(`fill="${A.GRIP_HEX.pink}"`) >= 0 && svg.indexOf(`stroke="${A.STRING_HEX.black}"`) >= 0 && svg.indexOf(`stroke="${A.STRING_HEX.natural}"`) >= 0);
   assert.deepStrictEqual(A.artFor('wilson', 'Blade', null), base);
   assert.deepStrictEqual(A.artFor('wilson', 'Blade', { grip: '', main: '', cross: '' }), base);
-  assert.ok(/stroke="#70708C" stroke-opacity="0\.5"/.test(S.svgOf(base)), '没记颜色：淡灰拍线');
+  assert.ok(/stroke="#ECECF2"/.test(S.svgOf(base)), '没记颜色：近白的拍线');
   // 白色、本色这类浅色拍线垫一道灰边，不然看不见
   const white = S.svgOf(A.artFor('wilson', 'Blade', { main: 'white', cross: 'white' }));
-  assert.ok(/stroke="#70708C" stroke-opacity="0\.45" stroke-width="0\.62"\/><path [^>]*stroke="#FBFBFD"/.test(white));
+  assert.ok(/stroke="#70708C" stroke-opacity="0\.55" stroke-width="20"\/><path [^>]*stroke="#FBFBFD"/.test(white));
   assert.notStrictEqual(S.uriOf(c), S.uriOf(base), '颜色不同是两张图');
   // 手柄顶上那圈底胶：记了用底胶色，没记用默认手柄色；和手柄同色、手胶没缠在外面（under: null）都不画
   const band = (look) => A.artFor('wilson', 'Blade', look).gu;
@@ -290,7 +286,7 @@ test('球拍示意图画成本人的样子（2026-12-05）：手柄画手胶、�
   assert.strictEqual(band({ grip: '', under: '' }), undefined, '都没记颜色：和默认画法一样');
   assert.strictEqual(band({ grip: 'pink', under: null }), undefined);
   const banded = A.artFor('wilson', 'Blade', { grip: 'blue', under: 'pink' });
-  assert.ok(S.svgOf(banded).indexOf(`fill="${A.GRIP_HEX.pink}"`) >= 0 && S.svgOf(c).indexOf('M44 72.4H56V76.6L44 79.4Z') < 0);
+  assert.ok(S.svgOf(banded).indexOf(`fill="${A.GRIP_HEX.pink}"`) >= 0 && (S.svgOf(c).match(new RegExp(`fill="${A.GRIP_HEX.pink}"`, 'g')) || []).length === 2, '没露底胶：顶上那圈和手柄同色');
   assert.notStrictEqual(S.uriOf(banded), S.uriOf(A.artFor('wilson', 'Blade', { grip: 'blue', under: 'yellow' })), '只换底胶也是另一张图');
   // 页面：本人的球拍都按记的颜色画（球拍页、详情、编辑、装备实验室）
   const fs = require('fs'), path = require('path');
@@ -426,7 +422,7 @@ test('球拍示意图：每个品牌、每个系列都有配色，「其他」�
     for (const m of K.modelsOf(K.RACKET_BRANDS, b.k)) { const c = A.artOf(b.k, m); assert.ok(hex.test(c.f) && hex.test(c.a) && hex.test(c.g), `${b.k} ${m}`); }
     assert.deepStrictEqual(A.artOf(b.k, K.OTHER), A.artOf(b.k, '没有的型号'));
   }
-  assert.strictEqual(A.artOf('', '').f, '#A3A3CB');
+  assert.strictEqual(A.artOf('', '').f, '#8484B6');
   // 云端：球拍照片接口已删除；以前版本留下的照片字段不下发，删除球拍时一起删文件
   const env = setup();
   const a = ok(await env.call('alice', 'racketSave', { racket: racket() })).id;
@@ -716,11 +712,10 @@ test('球拍列表卡片右边一栏：这条线（从最近一次穿线算起�
   // 重新加载后保留当前选中的球拍
   p.show({ rackets, logs });
   assert.strictEqual(p.data.cur.id, 'r3');
-  // 竖立展台 SVG 和列表斜放 SVG 缓存分离且不旋转
+  // 展台和别处的分开缓存（展台不描边）；斜放只在组件样式里转，不进图
   const A = require('../utils/racket-art'), S = require('../utils/racket-svg');
   const baseArt = A.artFor('wilson', 'Blade', null);
-  const upSvg = S.svgOf(Object.assign({}, baseArt, { u: 1 }));
-  assert.ok(!/rotate\(-20\)/.test(upSvg) && S.uriOf(Object.assign({}, baseArt, { u: 1 })) !== S.uriOf(baseArt));
+  assert.ok(!/rotate/.test(S.svgOf(baseArt)) && S.uriOf(Object.assign({}, baseArt, { d: 1 })) !== S.uriOf(baseArt));
 });
 
 test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }，只认同一账号；内容没变不重复写；读的期间有过作废不写；退出成员身份时清掉', async () => {
@@ -1078,3 +1073,41 @@ test('球拍「穿线配方 × 实战胜率」打通（Lab.crossAnalyze + Lab.st
 });
 
 module.exports = T;
+
+test('配重页的圆点按球拍外形算位置：和组件竖放时的画布占比（104%）、方框位置一致，拍头大的往外', () => {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const js = read('pkg-tools/racket-tune/racket-tune.js');
+  assert.ok(/\.rka-in \{[^}]*top: -2%; width: 52%; height: 104%;/.test(read('components/rk-art/rk-art.wxss')) && /const CM = \(520 \* 1\.04\) \/ 76;/.test(js));
+  assert.ok(/\.dg \.dg-rk \{[^}]*left: 130rpx; top: -91rpx; width: 520rpx; height: 520rpx; transform: rotate\(-90deg\)/.test(read('pkg-tools/racket-tune/racket-tune.wxss')), '方框中心在 (390, 169)');
+  const posOf = new Function('S', 'A', js.slice(js.indexOf('const CM ='), js.indexOf('const PRESETS')) + 'return posOf;')(require('../utils/racket-svg'), require('../utils/racket-art'));
+  const xy = (t) => t.match(/-?\d+(?=rpx)/g).map(Number);
+  const mid = posOf('wilson', 'Clash'), big = posOf('babolat', 'Boost');
+  assert.deepStrictEqual([xy(mid.top)[1], xy(mid.throat)[1], xy(mid.handle)[1]], [169, 169, 169], '拍顶、拍喉、手柄在中线上');
+  assert.strictEqual(xy(mid.nine)[1] + xy(mid.three)[1], 338, '3 点、9 点上下对称');
+  assert.ok(xy(mid.top)[0] < xy(mid.nine)[0] && xy(mid.nine)[0] < xy(mid.throat)[0] && xy(mid.throat)[0] < xy(mid.handle)[0], '拍头朝左');
+  assert.ok(xy(big.nine)[1] < xy(mid.nine)[1], '大拍面的圆点更靠外');
+});
+
+test('球拍小图不画拍线细节（12-28：缩小后糊成杂点）：没写 fine / laid 的用 -t 光影图、拍线画淡；大图和淡紫底上的写 fine', () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  let def;
+  vm.runInNewContext(read('components/rk-art/rk-art.js'), { require: (id) => require(path.join(__dirname, '../components/rk-art', id)), Component: (d) => { def = d; } });
+  const light = (o) => { const h = { data: Object.assign({ brand: 'wilson', model: 'Blade', look: null, uri: '' }, o), setData(p) { Object.assign(this.data, p); } }; def.methods.paint.call(h); return [h.data.light, h.data.uri]; };
+  const small = light({}), fine = light({ fine: true }), laid = light({ laid: true });
+  assert.deepStrictEqual([small[0], fine[0], laid[0]], ['thin-t', 'thin', 'thin']);
+  assert.ok(small[1] !== fine[1] && fine[1] !== laid[1]);
+  assert.ok(/<rk-art class="dg-rk" fine /.test(read('pkg-tools/racket-tune/racket-tune.wxml')) && /<rk-art class="hero-ph" fine /.test(read('pkg-tools/racket-view/racket-view.wxml')));
+});
+
+test('拍臂换色（throat 涂装）只有一刀，横着绕拍臂、在接口下面；硬换色的地方留一点过渡（以前几道细条顺着拍臂拉长，像划痕，12-28）', () => {
+  const A = require('../utils/racket-art'), S = require('../utils/racket-svg');
+  const grad = (b, m) => /<linearGradient id="l"[^>]*x1="(-?\d+)" y1="(-?\d+)" x2="(-?\d+)" y2="(-?\d+)">(.*?)<\/linearGradient>/.exec(S.svgOf(A.artFor(b, m, null)));
+  const g = grad('babolat', 'Pure Drive'), off = [...g[5].matchAll(/offset="([\d.]+)"/g)].map((x) => +x[1]);
+  assert.strictEqual(off.length, 4, '两种颜色、一处换色');
+  assert.ok(off[2] > off[1] && off[2] - off[1] < 0.004);
+  assert.ok(+g[3] > +g[1], '左半边的渐变往右下走：分色线横切拍臂');
+  const o = grad('babolat', 'Pure Aero');
+  assert.ok(+o[3] < +o[1], '拍头的分色线照旧，越靠外越高');
+});

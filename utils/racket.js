@@ -5,10 +5,10 @@
 const OTHER = '其他';
 // 球拍品牌和常见系列（每个品牌都可以选「其他」）
 const RACKET_BRANDS = [
-  { k: 'wilson', n: 'Wilson', models: ['Pro Staff', 'Blade', 'Clash', 'Ultra', 'Shift', 'Burn', 'Six.One'] },
-  { k: 'head', n: 'Head', models: ['Speed', 'Radical', 'Prestige', 'Extreme', 'Gravity', 'Boom', 'Instinct'] },
-  { k: 'babolat', n: 'Babolat', models: ['Pure Aero', 'Pure Drive', 'Pure Strike', 'Evo Drive', 'Evo Aero', 'Boost'] },
-  { k: 'yonex', n: 'Yonex', models: ['EZONE', 'VCORE', 'Percept', 'Astrel'] },
+  { k: 'wilson', n: 'Wilson', models: ['Blade', 'Clash', 'Pro Staff', 'RF 01', 'Ultra', 'Shift', 'Defyer', 'Burn', 'Six.One'] },
+  { k: 'head', n: 'Head', models: ['Speed', 'Radical', 'Prestige', 'Extreme', 'Gravity', 'Boom', 'Instinct', 'IG Speed', 'Ti.S6'] },
+  { k: 'babolat', n: 'Babolat', models: ['Pure Aero', 'Pure Drive', 'Pure Strike', 'Evo Drive', 'Evo Aero', 'Evo Strike', 'Boost'] },
+  { k: 'yonex', n: 'Yonex', models: ['EZONE', 'VCORE', 'Percept', 'MUSE', 'VCORE Pro', 'Astrel'] },
   { k: 'prince', n: 'Prince', models: ['Phantom', 'Tour', 'Textreme', 'Ripstick', 'Warrior', 'Beast'] },
   { k: 'tecnifibre', n: 'Tecnifibre', models: ['TFight', 'TF40', 'Tempo', 'TF-X1', 'T-Rebound'] },
   { k: 'dunlop', n: 'Dunlop', models: ['CX', 'SX', 'FX', 'LX'] },
@@ -16,7 +16,8 @@ const RACKET_BRANDS = [
   { k: 'diadem', n: 'Diadem', models: ['Nova', 'Elevate', 'Rise'] },
   { k: 'solinco', n: 'Solinco', models: ['Whiteout', 'Blackout'] },
   { k: 'prokennex', n: 'ProKennex', models: ['Ki Q+', 'Black Ace'] },
-  { k: 'artengo', n: 'Artengo 迪卡侬', models: ['TR960', 'TR990', 'TR930'] },
+  { k: 'artengo', n: 'Artengo 迪卡侬', models: ['TR960', 'TR990', 'TR930', 'TR500', 'TR190'] },
+  { k: 'teloon', n: 'Teloon 天龙', models: ['SENSUS', 'COACH'] },
   { k: 'other', n: '其他品牌', models: [] },
 ];
 // 球线品牌和常见系列

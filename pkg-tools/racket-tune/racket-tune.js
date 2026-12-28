@@ -5,12 +5,13 @@ const A = require('../../utils/racket-art');
 const S = require('../../utils/racket-svg');
 const API = require('../../utils/rackets');
 
-// 圆点画在哪（rpx）：竖拍画布 100×100 转成横放（拍头朝左），拍面大小、拍框粗细不同的球拍各自对准自己的拍框
+// 圆点画在哪（rpx）：竖拍转成横放（拍头朝左），不同外形的球拍各自对准自己的拍框。
+//   方框 520、中心在 (390, 169)；组件 rk-art 竖放时 76 厘米高的画布占方框的 104%，中心是离拍尾 34.3 厘米
+const CM = (520 * 1.04) / 76;
 function posOf(brand, model) {
-  const c = A.artOf(brand, model), b = S.geom(c.z, c.w).bed;
-  const at = (y, dx) => `left:${Math.round(130 + ((y - 52) * 0.98 + 50) * 5.2)}rpx;top:${Math.round(169 - dx * 0.98 * 5.2)}rpx`;
-  const mid = b.yT + (b.yB - b.yT) * 0.455, out = b.hw + 1.6;
-  return { top: at((3 + b.yT) / 2, 0), nine: at(mid, out), three: at(mid, -out), throat: at(b.yB + 1.3, 0), handle: at(88, 0) };
+  const b = S.bedOf(A.artOf(brand, model)), half = b.fw / 2;
+  const at = (y, dx) => `left:${Math.round(390 - (y - 34.3) * CM)}rpx;top:${Math.round(169 - dx * CM)}rpx`;
+  return { top: at(b.cy + b.b + half, 0), nine: at(b.cy, b.a + half), three: at(b.cy, -b.a - half), throat: at(b.cy - b.b - 0.55, 0), handle: at(8, 0) };
 }
 
 const PRESETS = [
