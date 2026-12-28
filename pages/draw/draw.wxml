@@ -10,9 +10,9 @@
 </view>
 
 <block wx:else>
-<!-- 顶部：球场图只作背景，标题和按钮是页面组件，叠在左边一块纯色场地上。
+<!-- 顶部：球场图只作背景，标题和说明是页面组件，叠在左边一块纯色场地上。
      背景是 3 张轮播（2026-11-23 用户要求，「每页最多一张背景图」的唯一例外）：底下固定 hero-court.jpg，
-     hero-2 / hero-3 叠在上面按 slide 淡入淡出（只动 opacity）；文字和按钮不动。三张图都是左边 60% 干净场地。
+     hero-2 / hero-3 叠在上面按 slide 淡入淡出（只动 opacity）；文字不动。三张图都是左边 60% 干净场地。
      管理员传了照片（pkg-manage/banners，2026-12-27 用户要求）就换成照片轮播：底部淡紫晕染，写冠军和活动名 -->
 <view class="hero bg-host {{banners.length ? 'photo' : ''}}">
   <image class="bg-img" src="/images/hero-court.jpg" mode="aspectFill" />
@@ -28,14 +28,12 @@
     <view wx:for="{{dots}}" wx:key="*this" class="hero-dot" data-i="{{item}}" catchtap="pickSlide"><view class="hero-dot-i {{slide === item ? 'on' : ''}}"></view></view>
   </view>
   <block wx:if="{{banners.length}}">
-    <view wx:if="{{canPublish}}" class="hero-btn hero-new" hover-class="tap-on" bindtap="goNew">＋ 新建活动</view>
     <view wx:if="{{banners[slide].champ}}" class="hero-cap"><view class="hero-champ"><text class="ui-tag lime hero-ct">冠军</text><text class="hero-cn">{{banners[slide].champ}}</text></view><view class="hero-ce">{{banners[slide].title}}</view></view>
   </block>
   <view wx:else class="hero-in">
     <view class="hero-title">活动</view>
     <!-- 流程说明两行字（2026-12-06 用户觉得编号圆点四步不如原来好看，换回原来的两行） -->
     <view class="hero-sub"><view>报名参加 → 管理员出对阵</view><view>按场次录分 → 名次和战绩自动更新</view></view>
-    <view wx:if="{{canPublish}}" class="hero-btn" hover-class="tap-on" bindtap="goNew">＋ 新建活动</view>
   </view>
 </view>
 
@@ -166,6 +164,11 @@
     <view class="pg-btn {{page >= totalPages ? 'off' : ''}}" hover-class="{{page < totalPages ? 'tap-on' : ''}}" bindtap="nextPage">下一页 ›</view>
   </view>
 </view>
+<!-- 新建活动（只有管理员看得到）：右下角悬浮的「＋」，不压轮播照片（2026-12-28 用户选的）；fab-gap 让最后一张卡、翻页条能滑到按钮上面 -->
+<block wx:if="{{canPublish}}">
+  <view class="fab-gap"></view>
+  <view class="fab" hover-class="tap-on" aria-role="button" aria-label="新建活动" bindtap="goNew"></view>
+</block>
 <!-- 自绘标签栏浮在页面最底下：留出同样高的空白，最后一行不被挡住（app.wxss .tb-gap） -->
 <view class="tb-gap"></view>
 </block>

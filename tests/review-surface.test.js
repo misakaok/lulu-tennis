@@ -124,7 +124,10 @@ T.push({ name: '界面配图：背景图只用包里的静态图片（.bg-host �
   ['/images/hero-court.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg', '/pkg-manage/images/bg-score.jpg', '/images/bg-mine.jpg', '/images/bg-card.jpg', '/images/bg-gate.jpg', '/images/bg-racket.jpg', '/pkg-manage/images/bg-growth.jpg', '/images/art-ball.png', '/images/art-net.png', '/pkg-manage/images/art-basket.png', '/images/badges/champ.png']
     .forEach((f) => assert.ok(used[f], f + ' 没用上'));
   const draw = fs.readFileSync(path.join(root, 'pages/draw/draw.wxml'), 'utf8');
-  assert.ok(/class="hero-title">活动</.test(draw) && /class="hero-btn"[^>]*bindtap="goNew"/.test(draw), '标题和按钮不放进图片里');
+  assert.ok(/class="hero-title">活动</.test(draw), '标题不放进图片里');
+  // 新建活动：右下角悬浮按钮，只给管理员，不放在轮播上（2026-12-28 用户选的）
+  assert.strictEqual((draw.match(/bindtap="goNew"/g) || []).length, 1);
+  assert.ok(/<block wx:if="{{canPublish}}">\s*<view class="fab-gap"><\/view>\s*<view class="fab"[^>]*bindtap="goNew"/.test(draw));
   const css = fs.readFileSync(path.join(root, 'app.wxss'), 'utf8');
   // 图片垫在卡片内容下面：卡片自成一层（z-index: 0），图片 z-index: -1
   assert.ok(/\.bg-host \{ position: relative; overflow: hidden; z-index: 0; \}/.test(css) && /\.bg-img \{ position: absolute;[^}]*z-index: -1; \}/.test(css));
