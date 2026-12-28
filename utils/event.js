@@ -350,7 +350,7 @@ function autoBouts(sides, kind, levelOf, times) {
   let seed = 7;
   const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
   const avg = (u) => u.reduce((t, n) => t + lv[n], 0) / u.length;
-  const attempt = () => {
+  const attempt = (w) => { // w：总场数少的先上，占多大比重
     const played = { 1: {}, 2: {} }, all = {}, met = {};
     const c = (m, k) => m[k] || 0, vs = (x, y) => (x < y ? x + '\n' + y : y + '\n' + x);
     let cost = 0;
@@ -362,7 +362,7 @@ function autoBouts(sides, kind, levelOf, times) {
       let best = null, bestCost = Infinity;
       const tryIt = (u) => {
         if (must.some((n) => u.indexOf(n) < 0)) return;
-        const k = u.reduce((t, n) => t + c(all, n) * 4, 0) + (size === 2 ? c(met, vs(u[0], u[1])) * 10 + Math.abs(lv[u[0]] - lv[u[1]]) : 0) + extra(u);
+        const k = u.reduce((t, n) => t + c(all, n) * w, 0) + (size === 2 ? c(met, vs(u[0], u[1])) * 10 + Math.abs(lv[u[0]] - lv[u[1]]) : 0) + extra(u);
         if (k + rnd() * 0.6 < bestCost) { bestCost = k; best = u; }
       };
       pool.forEach((x, i) => { if (size === 1) tryIt([x]); else for (let k = i + 1; k < pool.length; k++) tryIt([x, pool[k]]); });
@@ -381,10 +381,16 @@ function autoBouts(sides, kind, levelOf, times) {
       }
       return list.sort((x, y) => avg(x.a) + avg(x.b) - avg(y.a) - avg(y.b));
     });
-    return { cost, list: [].concat(...out) };
+    // 单双打混排时，换搭档的代价可能盖过场数，排出同队差 2 场以上的：uneven 记超出多少
+    const uneven = [sides.red, sides.blue].reduce((k, l) => { const t = l.map((n) => c(all, n)); return k + Math.max(0, Math.max(...t) - Math.min(...t) - 1); }, 0);
+    return { cost, uneven, list: [].concat(...out) };
   };
-  let best = attempt();
-  for (let i = 1; i < 30; i++) { const x = attempt(); if (x.cost < best.cost) best = x; }
+  let best = attempt(4);
+  // 试 30 次挑最好的：先看场数匀不匀，再看代价；30 次都不匀就加大场数的比重接着试（最多 300 次）
+  for (let i = 1; i < 30 || (best.uneven && i < 300); i++) {
+    const x = attempt(i < 30 ? 4 : 100);
+    if (x.uneven < best.uneven || (x.uneven === best.uneven && x.cost < best.cost)) best = x;
+  }
   return best.list;
 }
 

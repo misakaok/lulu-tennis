@@ -78,6 +78,20 @@ test('分队：按水平蛇形、男女先各自分开排，两队人数最多�
   }
 });
 
+test('自动排场：单双打混排每人 3 场，两队人数不一样时同队也最多差 1 场（以前会排出 3,4,5,3）', () => {
+  const lv = (x) => 2 + (Number(x.slice(1)) * 7 % 10) / 5;
+  [
+    { red: ['p0', 'p5', 'p6', 'p1', 'p3'], blue: ['p8', 'p2', 'p7', 'p4'] },
+    { red: ['p2', 'p3', 'p6', 'p8', 'p4'], blue: ['p0', 'p1', 'p7', 'p5'] },
+  ].forEach((sides) => {
+    const list = E.autoBouts(sides, 'mixed', lv, 3);
+    [sides.red, sides.blue].forEach((l) => {
+      const c = l.map((x) => list.filter((b) => b.a.concat(b.b).includes(x)).length);
+      assert.ok(Math.min(...c) >= 3 && Math.max(...c) - Math.min(...c) <= 1, '每人 ' + c);
+    });
+  });
+});
+
 test('自动排场换人：8 人每人 3 场双打，搭档不重复；一样的名单每次排出来一样；人很多时不超过总数上限', () => {
   const sides = { red: ['a', 'b', 'c', 'd'], blue: ['e', 'f', 'g', 'h'] }, lv = (n) => 3 + 'abcdefgh'.indexOf(n) % 4 / 4;
   const list = E.autoBouts(sides, 'double', lv, 3);
