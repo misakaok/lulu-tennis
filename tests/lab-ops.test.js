@@ -322,7 +322,7 @@ test('管理员提效：运营统计（时段/水平成局率、30/90天活跃�
   assert.match(rep.exports.summaryText, /小安/);
   assert.match(rep.exports.membersCsv, /^昵称,性别,比赛等级/);
   assert.match(rep.exports.cupCsv, /单打年终榜,1,小安/);
-  assert.ok(!/俱乐部|赛事|决赛|签表/.test(rep.exports.summaryText + rep.exports.membersCsv + rep.exports.cupCsv));
+  assert.ok(!/俱乐部|决赛|签表/.test(rep.exports.summaryText + rep.exports.membersCsv + rep.exports.cupCsv));
 });
 
 test('运营统计年份（2026-12-04）：只有活动记录的往年也能选、能导出——因人数不够删掉的、普通活动都算；还没到日期的报名中活动不带出年份', () => {

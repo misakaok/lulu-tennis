@@ -480,7 +480,7 @@ test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.
   assert.ok(texts.some((t) => /2026 年度球场战报/.test(t)));
   assert.ok(texts.some((t) => /五维球风/.test(t)));
   assert.ok(!texts.some((t) => /年度装备|¥120/.test(t)), '战报图不画年度装备（2026-12-03 用户要求）');
-  assert.ok(!texts.some((t) => /用户画像|赛事/.test(t)));
+  assert.ok(!texts.some((t) => /用户画像/.test(t)));
   assert.strictEqual(draws.length, 0, '无真实头像时不调 drawImage，显示首字圆');
   assert.ok(texts.includes('小'), '无真实头像时绘制首字圆');
   const rp = require('fs').readFileSync(require('path').join(__dirname, '..', 'pkg-tools/report/report.wxml'), 'utf8') + require('fs').readFileSync(require('path').join(__dirname, '..', 'pkg-tools/report/report.js'), 'utf8');
@@ -682,7 +682,7 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
   assert.ok(hKo >= 760);
   assert.ok(c1.texts.includes('LULU 网球') && c1.texts.includes('周六单淘汰') && c1.texts.includes('冠军') && c1.texts.includes('退赛') && c1.texts.some((t) => /亚军：林晨/.test(t)));
   assert.deepStrictEqual(c1.badFills, [], 'Canvas fillStyle 不能传 CSS linear-gradient 字符串（否则头像圆会变黑）');
-  assert.ok(!c1.texts.some((t) => /出线|赛事|参赛|种子/.test(t)), '海报文本不含任何赛事禁词');
+  assert.ok(!c1.texts.some((t) => /种子/.test(t)), '海报不写种子');
 
   // 2. 循环＋淘汰（2 组 × 3 人）：完整版含组内对阵，精简版只含积分榜与单淘汰，高度明显缩短
   const dGk = {

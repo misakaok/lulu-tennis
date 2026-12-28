@@ -463,7 +463,7 @@ test('场地表单：旧的场地文字和 location 里的旧地图文字不回�
   assert.deepStrictEqual(value.place, { name: '已保存的地点', address: '某路 1 号' });
 });
 
-test('分享封面：只画日期、时间和人数（不画活动名称、昵称），报名人数和页面一致，没有赛事用语', () => {
+test('分享封面：只画日期、时间和人数（不画活动名称、昵称），报名人数和页面一致', () => {
   const Card = require('../utils/share-card');
   const d = { status: 'signup', date: '2026-11-21', startTime: '14:00', title: '用户填的名称', entrants: ['张三'] };
   const a = Card.cardInfo(d, { people: 10, cap: 8, wait: 2 });
@@ -478,7 +478,7 @@ test('分享封面：只画日期、时间和人数（不画活动名称、昵�
     : k === 'createLinearGradient' ? () => ({ addColorStop: noop }) : (k in o ? o[k] : noop), set: (o, k, v) => { o[k] = v; return true; } });
   Card.paint(ctx, a);
   assert.deepStrictEqual(texts, ['LULU 网球', '报名中', '11月21日', '周六 14:00', '已报名', '8', '/ 8 人', '候补 2 人']);
-  assert.ok(!texts.some((t) => /用户填的名称|张三|小组赛|淘汰赛|赛事|参赛|圈/.test(t)));
+  assert.ok(!texts.some((t) => /用户填的名称|张三|小组赛|淘汰赛|圈/.test(t)));
   // 活动详情页：报名人数变了才重画，分享时没画好就等它（微信最多等 3 秒），否则用固定封面
   const view = fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.js'), 'utf8');
   assert.ok(/imageUrl: this\.cover \|\| Card\.FALLBACK/.test(view) && /promise: this\.drawCover\(\)/.test(view));

@@ -430,7 +430,7 @@ test('tab 页显示时强制重设角标（上一次在非 tab 页设置，失�
   done();
 });
 
-test('tab 下标和 app.json 一致；页面接上了（首页卡片 / 我的下一场 / 战绩卡片 / 详情记成看过 / 成员校验 / 退出清掉）；标签文字不用赛事和消息推送说法', () => {
+test('tab 下标和 app.json 一致；页面接上了（首页卡片 / 我的下一场 / 战绩卡片 / 详情记成看过 / 成员校验 / 退出清掉）；标签文字不用消息推送说法', () => {
   const { A } = fresh();
   const tabs = require('../app.json').tabBar.list.map((x) => x.pagePath);
   assert.strictEqual(tabs[A.ACT_TAB], 'pages/draw/draw');
@@ -445,7 +445,7 @@ test('tab 下标和 app.json 一致；页面接上了（首页卡片 / 我的下
   assert.match(read('utils/member.js'), /require\('\.\/alerts'\)\.refresh\(\)/);
   assert.match(read('utils/member.js'), /require\('\.\/alerts'\)\.reset\(\)/);
   const words = Object.values(A.TAGS).map((t) => t.text).concat(Object.values(A.MATCH_TAGS)).join('');
-  assert.ok(!/赛事|晋级|决赛|签表|通知|消息|推送/.test(words), words);
+  assert.ok(!/晋级|决赛|签表|通知|消息|推送/.test(words), words);
   done();
 });
 

@@ -147,24 +147,9 @@ T.push({ name: '所有注册页面和组件：文字输入只有比赛名称、�
   });
 } });
 
-T.push({ name: '所有注册页面和组件：没有多行文字框和可输入弹窗，原因只从固定选项里选', fn() {
-  const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
+T.push({ name: '选原因的菜单每组 2～6 项（微信底部菜单最多 6 项）', fn() {
   const E = require('../utils/event');
   Object.keys(E.REASONS).forEach((k) => assert.ok(E.REASONS[k].length >= 2 && E.REASONS[k].length <= 6, k + '：选择菜单最多 6 项'));
-  const seen = new Set();
-  const inspect = (base) => {
-    if (seen.has(base)) return;
-    seen.add(base);
-    const code = fs.readFileSync(base + '.js', 'utf8');
-    const xml = fs.readFileSync(base + '.wxml', 'utf8');
-    assert.ok(!/<textarea\b|<editor\b/.test(xml), base + ' 不应有多行文字框');
-    assert.ok(!/editable\s*:\s*true|placeholderText/.test(code), base + ' 不应有可输入弹窗');
-    const config = JSON.parse(fs.readFileSync(base + '.json', 'utf8'));
-    Object.values(config.usingComponents || {}).forEach((target) => {
-      inspect(target.startsWith('/') ? path.join(root, target.slice(1)) : path.resolve(path.dirname(base), target));
-    });
-  };
-  allPages(app).forEach((page) => inspect(path.join(root, page)));
 } });
 
 // 提取 JS 源码里的有效字符串 / 模板字面量内容，跳过注释与正则字面量（避免误杀 E.stageText / career.js 等兼容旧数据的正则）
@@ -226,9 +211,9 @@ function jsStrings(src) {
   return out;
 }
 
-T.push({ name: '所有注册页面、组件、自绘标签栏与工具模块：界面文字不用赛事、参赛、抽签、出线、赛制、总决赛（小组赛、淘汰赛、决赛、晋级 12-17 已放开）和社交圈子用语（球友圈、社区、交友等）；「种子」只出现在种子设置相关的界面', fn() {
+T.push({ name: '所有注册页面、组件、自绘标签栏与工具模块：界面文字不用「分开排位」；「种子」只出现在种子设置相关的界面', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
-  const banned = /总决赛|分开排位|抽签|出线|赛制|参赛|赛事|球友圈|圈子|社区|社群|交友/; // 「球友圈」2026-11-19 未过审核；「比赛名称」按用户要求用在创建 / 编辑活动的名称栏；小组赛、淘汰赛、签表、赛程、决赛、晋级 12-17 用户放开；积分站叫「年终站」不叫「年终总决赛」
+  const banned = /分开排位/; // 个人主体时为过审禁的词 2026-12-28 都取消了；这个是用户要求改成「种子」说法的
   // 「种子」只用在种子设置相关的界面（2026-11-22 用户要求把「分开排位」改成看得懂的种子设置；
   // 2026-11-29 活动列表卡片精简不再显示种子数，小组积分表下方增加「种子号」图例）：
   // 创建 / 生成对阵页的种子区块、活动详情的种子名单、小组积分表图例，且只用下面几种固定说法
@@ -264,10 +249,10 @@ T.push({ name: '所有注册页面、组件、自绘标签栏与工具模块：�
   allPages(app).forEach((page) => inspect(path.join(root, page)));
   inspect(path.join(root, 'custom-tab-bar/index'));
   SEED_PAGES.forEach((p) => assert.ok(seedUsed.has(p), path.relative(root, p) + ' 应显示种子设置（不再用「分开排位」）'));
-  // 扫描工具模块与云函数共享模块里的展示字符串：拦住「年终总决赛」等文案漏网，放行注释与兼容旧数据的正则字面量
-  assert.ok(banned.test(jsStrings("const x = { label: '年终总决赛' };").join('\n')), '自检：应拦住字符串里的禁用词');
-  assert.ok(banned.test(jsStrings('const x = `${a ? `内${"参赛"}` : "ok"}`;').join('\n')), '自检：应拦住嵌套模板字符串里的禁用词');
-  assert.ok(!banned.test(jsStrings("// 年终总决赛\n/* 参赛 */\nconst r = s.replace(/赛事/g, '活动').replace(/1\\/4 总决赛/g, '8 强');\nconst n = i++ / 2;").join('\n')), '自检：放行注释、旧数据兼容正则与除法');
+  // 扫描工具模块与云函数共享模块里的展示字符串：拦住「分开排位」漏网，放行注释与兼容旧数据的正则字面量
+  assert.ok(banned.test(jsStrings("const x = { label: '分开排位' };").join('\n')), '自检：应拦住字符串里的禁用词');
+  assert.ok(banned.test(jsStrings('const x = `${a ? `内${"分开排位"}` : "ok"}`;').join('\n')), '自检：应拦住嵌套模板字符串里的禁用词');
+  assert.ok(!banned.test(jsStrings("// 分开排位\n/* 分开排位 */\nconst r = s.replace(/分开排位/g, '活动').replace(/1\\/4 总决赛/g, '8 强');\nconst n = i++ / 2;").join('\n')), '自检：放行注释、旧数据兼容正则与除法');
   const walkJs = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const f = path.join(dir, e.name);
     return e.isDirectory() ? walkJs(f) : e.name.endsWith('.js') ? [f] : [];

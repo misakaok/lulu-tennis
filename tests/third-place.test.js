@@ -490,7 +490,7 @@ test('对阵表组件与长图导出：旧活动第 3、4 名没打不显示，�
   DP.paint(ctx, modDone, DAY);
   assert.ok(texts.includes('第 3、4 名') && texts.includes('第 3 名') && texts.includes('第 4 名') && texts.includes('球友'));
   assert.ok(!texts.includes('阿哲'), '没授权的真名不出现在画布文字里');
-  assert.ok(!texts.some((t) => /季军|三四名|赛事/.test(t)), '海报无禁词');
+  assert.ok(!texts.some((t) => /季军|三四名/.test(t)), '海报无禁词');
 
   // 界面代码检查：不得出现「季军」
   for (const f of ['utils/draw.js', 'utils/event.js', 'utils/withdraw-view.js', 'components/draw-board/draw-board.js', 'components/draw-board/draw-board.wxml', 'pkg-tools/utils/draw-poster.js', 'pages/draw/draw.js', 'pages/draw-view/draw-view.js']) {

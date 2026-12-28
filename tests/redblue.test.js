@@ -395,7 +395,7 @@ test('战果长图：大比分、两队名单、各场比分；没同意公开�
   const a = draw(full), b = draw(sum);
   assert.ok(['红队', '蓝队', '蓝队胜', '第 1 场 · 双打'].every((t) => a.texts.includes(t)), a.texts.join('|'));
   assert.ok(b.texts.includes('蓝队胜') && !b.texts.includes('第 1 场 · 双打'));
-  assert.ok(a.h > b.h - 400 && a.h === DP.measureHeight(full) && !/赛事|参赛|抽签|出线|赛制/.test(a.texts.concat(b.texts).join()));
+  assert.ok(a.h > b.h - 400 && a.h === DP.measureHeight(full));
 });
 
 test('四人轮转已删除：代码里没有残留', () => {
