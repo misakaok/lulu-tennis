@@ -417,6 +417,9 @@ test('个人全部比赛页（pages/history）：单双打、胜负、日期多�
     assert.strictEqual((x.match(/class="mr-sc num /g) || []).length, n, f);
     const css = read(f.replace('.wxml', '.wxss'));
     assert.ok(/\.mr-hd \{[^}]*background: #F6F6FB/.test(css) && /\.mr-sc \{[^}]*text-align: right/.test(css), f);
+    // 打几盘的长比分小一档，标签放不下就截住、不盖到比分上
+    assert.strictEqual((x.match(/item\.score\.length > 5 \? 'long' : ''/g) || []).length, n, f);
+    assert.ok(/\.mr-sc\.long \{ font-size: 28rpx; \}/.test(css) && /\.mr-sub \{[^}]*overflow: hidden/.test(css), f);
   }
   const mk = (id, drawId, stage, mate) => PV.matchRow({ _id: id, date: '2026-12-26', drawId, drawTitle: '圣诞赛', stage, a: mate ? ['我', mate] : ['我'], b: ['甲'], winner: 'a', sets: [{ a: 4, b: 1 }] }, 'x', '我', {});
   const heads = PV.inlineTags([mk('1', 'd1', '单淘汰 · 最后一轮 · 双打', '乙'), mk('2', 'd1', '单淘汰 · 4 强 · 单打'), mk('3', 'd2', 'A 组 · 第 2 轮')]);

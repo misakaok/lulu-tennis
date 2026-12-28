@@ -51,7 +51,7 @@
 .mr:last-child { padding-bottom: 0; } /* 卡片最后一行：下边距不叠在卡片内边距上（否则底部比顶部多出一截留白） */
 .mr-l { flex: 1; min-width: 0; margin: 0 16rpx 0 20rpx; }
 .mr-opp { font-size: 30rpx; line-height: 40rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mr-sub { display: flex; align-items: center; margin-top: 4rpx; font-size: 22rpx; line-height: 32rpx; color: #70708C; }
+.mr-sub { display: flex; align-items: center; overflow: hidden; margin-top: 4rpx; font-size: 22rpx; line-height: 32rpx; color: #70708C; }
 .mr-st { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-res { flex: none; height: 40rpx; line-height: 40rpx; min-width: 56rpx; box-sizing: border-box; text-align: center; font-size: 22rpx; font-weight: 600; border-radius: 10rpx; padding: 0 10rpx; white-space: nowrap; }
 /* 胜黄绿、负淡紫灰（和比赛详情一致；红色只给危险操作，2026-12-03） */
@@ -59,6 +59,7 @@
 .mr-res.l { background: #EFEFF6; color: #70708C; }
 .mr-sc { flex: none; text-align: right; font-size: 38rpx; line-height: 40rpx; color: #4F4F7D; font-weight: 700; white-space: nowrap; }
 .mr-sc.l { color: #70708C; }
+.mr-sc.long { font-size: 28rpx; } /* 打几盘的、带抢七小分的比分小一档，给对手名字留地方 */
 .mr-d { flex: none; width: 28rpx; margin-left: 8rpx; text-align: center; font-size: 24rpx; line-height: 40rpx; color: #70708C; font-weight: 600; }
 .mr-d.up { color: #6E6EA3; } /* 涨淡紫、跌淡砖红，不用红绿 */
 .mr-d.down { color: #b34d4d; }

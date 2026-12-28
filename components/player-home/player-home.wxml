@@ -125,7 +125,7 @@
             <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="mr-tag">{{t.t}}</text>
           </view>
         </view>
-        <text class="mr-sc num {{item.win ? '' : 'l'}}">{{item.score}}</text>
+        <text class="mr-sc num {{item.win ? '' : 'l'}} {{item.score.length > 5 ? 'long' : ''}}">{{item.score}}</text>
       </view>
     </block>
     <view wx:if="{{h2h.total > h2h.rows.length}}" class="h2h-more">只显示最近 {{h2h.rows.length}} 场，共 {{h2h.total}} 场</view>
@@ -196,7 +196,7 @@
             <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="mr-tag">{{t.t}}</text>
           </view>
         </view>
-        <text class="mr-sc num {{item.win ? '' : 'l'}}">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
+        <text class="mr-sc num {{item.win ? '' : 'l'}} {{item.score.length > 5 ? 'long' : ''}}">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
       </view>
     </block>
   </view>
