@@ -1893,6 +1893,11 @@ async function restoreDraw({ drawId }, uid) {
     await db.collection('draws').doc(drawId).update({ data: rb }).catch(() => {});
     deny('删除后已经补录了同一天的 LULU 积分，请先撤下补录的那一站，再撤回删除');
   }
+  // 删除期间管理员撤销过的比分：那场的改分申请不能再恢复，不然比赛没了、谁也处理不了
+  const held = (await allDocs('requests', { drawId, status: 'cancelled', handleNote: '活动已删除' })).filter((q) => q.type === 'score');
+  const sigs = {};
+  (await byIds('matches', held.map((q) => q.matchId))).forEach((m) => { sigs[m._id] = sigOf(m); });
+  for (const q of held) if (!sigs[q.matchId] || (q.baseSig && q.baseSig !== sigs[q.matchId])) await finish(q._id, { status: 'stale', handleNote: '比赛记录已作废' });
   await db.collection('requests').where({ drawId, status: 'cancelled', handleNote: '活动已删除' }).update({ data: { status: 'pending', handleNote: '' } });
   await logAction({ type: 'restoreDraw', drawId, by: uid, byAdmin: true, deletedBy: d.deletedBy || '', deleteReason: d.deleteReason || '' });
   return { restored: true };

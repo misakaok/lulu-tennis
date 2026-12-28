@@ -166,7 +166,7 @@ function computeRank(matches, type) {
     p.rate = p.played ? Math.round((p.win / p.played) * 100) : 0;
     p.diff = p.gameW - p.gameL;
     return p;
-  }).sort((x, y) => y.win - x.win || y.rate - x.rate || y.diff - x.diff);
+  }).sort((x, y) => y.win - x.win || y.rate - x.rate || y.diff - x.diff || (x.key < y.key ? -1 : 1)); // 全一样的按统计身份排，名次不随比赛的读取顺序变
 }
 
 const PALETTE = [

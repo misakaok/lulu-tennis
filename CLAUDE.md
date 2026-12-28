@@ -117,6 +117,7 @@
 ## 测试
 
 - `node tests/run.js`：不用装依赖，在内存数据库里跑真实云函数代码，并检查共享文件已同步，约 2 秒。改云函数的权限、业务规则时在 `tests/cloud.test.js` 补用例。
+- 随机模糊测试 `tests/fuzz.test.js`：固定种子随全量一起跑（约 1 秒）。改了赛制、改分、退赛、排场的规则，另外跑 `FUZZ_ROUNDS=1000 node tests/fuzz.test.js`；失败信息里有复现命令，真问题修好后在文件末尾加固定用例。
 - 要等计时器的测试用 `tests/fake-clock.js` 的虚拟时间，不要真的等。
 - 提交前钩子：`git config core.hooksPath .githooks`，测试不过不能提交。
 
