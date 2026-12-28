@@ -165,7 +165,7 @@ test('公开展示说明更新（第 2 版）：同意过旧版的老成员问�
   }
   // 说明里写明昵称和照片会进保存到相册的对阵图（12-17 起不写「转发到小程序以外」）；同意时带上版本
   const C = require('../utils/consent');
-  assert.match(C.TEXT, /保存到相册的活动对阵图/);
+  assert.match(C.TEXT, /保存到相册的对阵图/);
   assert.ok(/昵称和照片/.test(C.TEXT) && !/小程序以外/.test(C.TEXT));
   assert.strictEqual(C.VER, 2);
   assert.ok(C.latest({ shown: true, shownVer: 2 }) && !C.latest({ shown: true }) && !C.latest({ shown: false, shownVer: 2 }));

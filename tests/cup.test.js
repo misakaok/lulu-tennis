@@ -19,7 +19,6 @@ const ADMIN = 'admin';
 const stop = (o, places) => Object.assign({ date: YESTERDAY, kind: 'weekly', format: 'single', places: Object.assign({ champion: ['alice'], runnerUp: ['bob'], semis: [['carl'], ['dora']], floor: [['eve'], ['fay']] }, places || {}) }, o || {});
 const g = { alice: 'f', fay: 'f', bob: 'm', carl: 'm', dora: 'f', eve: 'm' };
 const settle = (s) => { const c = C.cleanStop(s, TODAY); assert.ok(c.ok, c.error); return C.results(c.rec, (id) => g[id] || ''); };
-const byTier = (rs, tier) => rs.filter((r) => r.tier === tier);
 
 function setup() {
   const env = createEnv();
@@ -453,8 +452,6 @@ test('LULU 积分榜先显示、后更正：本机记着上次的积分（只认
   assert.deepStrictEqual([d.c.data.loading, d.c.data.stops.length], [true, 0]);
   await new Promise((r) => setImmediate(r));
   assert.ok(/没有读取成功/.test(d.c.data.error));
-  // 退出成员身份（clearProtected）会清掉：不在保留名单里
-  assert.ok(!/cache_cup_board/.test(fs.readFileSync(path.join(__dirname, '../utils/member.js'), 'utf8').match(/const KEEP = \{[^}]*\}/)[0]));
 });
 
 function loadDef(file, deps, wx) {
@@ -1297,10 +1294,11 @@ test('积分活动页面：创建页默认不计、开启 / 换类别不改已�
   assert.match(ce4.data.authError, /还有场次没打完/);
 });
 
-test('授权说明：写明 LULU 积分榜和各站积分明细，没同意时显示「球友」', () => {
+test('授权说明：写明 LULU 积分会展示，没同意时显示「球友」', () => {
   const text = require('../utils/consent').TEXT;
-  assert.ok(/LULU 积分榜和各站积分明细/.test(text.split('\n')[0]), '同意的展示位置里有积分榜和各站明细');
-  assert.ok(/LULU 积分榜和各站积分明细（含双打搭档）里你的名字显示为「球友」/.test(text));
+  assert.ok(/LULU 积分/.test(text.split('\n')[0]), '同意的展示位置里有 LULU 积分');
+  assert.ok(/照片仅自己可见，名单和比赛记录仍显示昵称/.test(text));
+  assert.ok(text.length <= 90, '弹窗说明保持简短（12-28 用户嫌字太多）');
   const pf = read('pkg-manage/profile/profile.wxml');
   assert.ok(/同意向其他成员展示昵称和照片/.test(pf) && /照片仅自己可见，不进排行榜，积分和对阵图写「球友」/.test(pf) && /仍显示昵称/.test(pf), '资料页的勾选说明（精简成一行）同步');
   assert.ok(!/小程序以外/.test(pf.replace(/<!--[\s\S]*?-->/g, '')), '授权卡不写「转发到小程序以外」（12-17 审核整改）');

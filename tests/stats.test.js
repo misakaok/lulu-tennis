@@ -10,7 +10,6 @@ const T = [];
 const test = (name, fn) => T.push({ name, fn });
 
 const m = (id, a, b, aIds, bIds, winner, ga, gb, date) => ({ _id: id, a, b, aIds, bIds, winner, sets: [{ a: ga, b: gb }], date, createdAt: id.length });
-const profiles = (list) => { const o = {}; list.forEach((p) => { if (p.uid) o[p.uid] = p; }); return o; };
 
 test('等级显示：比赛等级两位小数（2.67、3.12），自评等档位 0.5 一档（fmtTier）；涨跌只显示箭头', () => {
   const cases = [[3.03, '3.03'], [2.674, '2.67'], [3.125, '3.13'], [2.5, '2.50'], [1.0, '1.00'], [7.0, '7.00']];

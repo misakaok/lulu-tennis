@@ -259,7 +259,7 @@ function cleanCourt(input, today) {
 
 /* ---------- 训练打卡、赛季目标（只有本人可见） ----------
  * 2026-12-04 用户要求从本机改成存云端（集合 training_logs、season_goals，经云函数按 OPENID 读写）：
- *   原来只在手机上，换手机、删小程序、退出成员身份都会丢。全部固定选项，没有文字输入。 */
+ *   原来只在手机上，换手机、删小程序都会丢。全部固定选项，没有文字输入。 */
 const DRILLS = [
   { id: 'serve', label: '发球专项', short: '发球' },
   { id: 'rally', label: '底线多拍', short: '底线' },

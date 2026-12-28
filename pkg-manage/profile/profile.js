@@ -33,7 +33,7 @@ Page({
     this.fromSignup = options && options.from === 'signup';
     const p = db.cachedProfile();
     if (p) this.fill(p);
-    if (this.fromSignup) this.setData({ tip: '报名前请先设置昵称' });
+    if (this.fromSignup) this.setData({ tip: '报名前请先填写昵称和性别' });
     db.getMyProfile().then((x) => { if (x) this.fill(x); else this.prefill(); }).catch((e) => console.error(e));
     this.quickPhoto();
     this.loadPhoto();

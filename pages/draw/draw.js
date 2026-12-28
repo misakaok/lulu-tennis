@@ -22,7 +22,6 @@ function roleOf(d, myId, signed) {
 }
 
 function toView(d, matches, myId, signed, now) {
-  const isG = d.mode === 'groups';
   const signing = d.status === 'signup';
   const ended = !!d.endedAt;
   const cfg = E.cfgOf(d);
@@ -98,7 +97,7 @@ function toView(d, matches, myId, signed, now) {
     roleTags.length = 0;
   }
   return {
-    _id: d._id, signing, ended, mine: !!role, roleTags, tags, where, sign,
+    _id: d._id, mine: !!role, roleTags, tags, where, sign,
     pinnedAt: Number(d.pinnedAt) || 0, // 置顶（管理员设置）：排在最前面，越晚置顶越靠前
     title: d.title,
     date: d.date || '',
@@ -106,7 +105,7 @@ function toView(d, matches, myId, signed, now) {
     status: early ? { text: '提前结束', cls: '' } : ended ? { text: '已结束', cls: '' } : signing ? (sign && sign.full ? { text: '已满', cls: '' } : { text: '报名中', cls: 'lime' }) : finished ? { text: '已结束', cls: '' } : upcoming ? { text: '未开始', cls: '' } : { text: '进行中', cls: 'solid' },
     st: ended ? 'done' : signing ? 'sign' : finished ? 'done' : 'play', // 日期块色带：报名中黄绿 / 进行中淡紫 / 已结束灰
     flipAt, // 未开始的活动几点变成进行中（render 记下最早的一个，到点后切回首页时重画）
-    progressPct, progressShort, isG, // 普通活动卡片不显示冠军（2026-12-01 用户要求）；LULU 积分活动和遭遇赛的冠军放在 sign.champ（遭遇赛按人拆开的在 sign.champTeam）
+    progressPct, progressShort, // 普通活动卡片不显示冠军（2026-12-01 用户要求）；LULU 积分活动和遭遇赛的冠军放在 sign.champ（遭遇赛按人拆开的在 sign.champTeam）
   };
 }
 

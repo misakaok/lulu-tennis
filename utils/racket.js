@@ -325,18 +325,9 @@ function summary(racket, logs, today) {
   };
 }
 
-/** 全部球拍的总览：球拍数、累计穿线 / 维护次数、待处理提醒数 */
-function overview(rackets, logs, today) {
-  const ids = {};
-  (rackets || []).forEach((r) => { ids[r.id] = 1; });
-  const mine = (logs || []).filter((l) => ids[l.racketId]);
-  const due = (rackets || []).reduce((n, r) => n + summary(r, mine, today).due, 0);
-  const strings = mine.filter((l) => l.kind === 'string').sort(byDate);
-  return {
-    rackets: (rackets || []).length, inUse: (rackets || []).filter((r) => r.status !== 'retired').length,
-    stringCount: strings.length, maintCount: mine.filter((l) => l.kind === 'maint').length, // 使用记录不算维护
-    lastString: strings[0] ? strings[0].date : '', due,
-  };
+/** 全部球拍的待处理提醒数（球拍 tab 小红点） */
+function dueTotal(rackets, logs, today) {
+  return (rackets || []).reduce((n, r) => n + summary(r, logs || [], today).due, 0);
 }
 
 /**
@@ -476,6 +467,6 @@ module.exports = {
   OTHER, RACKET_BRANDS, STRING_BRANDS, STATUS, MAINT_ITEMS, COLOR_ITEMS, GRIP_COLORS, STRING_COLORS, REMIND_ITEMS, REMIND_DAYS, REMIND_HOURS, RACKET_TAGS, STRING_TAGS,
   TENSION_MIN, TENSION_MAX, COST_MAX, MAX_TAGS, MAX_RACKETS, MAX_LOGS, SOON_DAYS, PLAY_MIN, PLAY_MAX, SOON_RATIO,
   validDate, addDays, daysBetween, modelsOf, cleanRacket, cleanLog,
-  racketName, racketTitle, stringText, stringShort, colorText, lookOf, tensionText, everyText, agoText, hoursText, minutesText, hoursEveryText, summary, overview, yearlyStats, tuneRacket,
+  racketName, racketTitle, stringText, stringShort, colorText, lookOf, tensionText, everyText, agoText, hoursText, minutesText, hoursEveryText, summary, dueTotal, yearlyStats, tuneRacket,
   estimateMatchMins, liveRackets,
 };

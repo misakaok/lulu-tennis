@@ -581,9 +581,9 @@ function realClient(handler) {
   global.getCurrentPages = () => [];
   Object.keys(require.cache).forEach((k) => { if (k.startsWith(path.join(ROOT, 'utils'))) delete require.cache[k]; });
   const req = (m) => require(path.join(ROOT, 'utils', m + '.js'));
-  return { db: req('db'), memo: req('memo'), member: req('member'), storage, calls };
+  return { db: req('db'), memo: req('memo'), storage, calls };
 }
-test('点卡片预取活动详情：详情页第一次读取接过这个请求（只调 1 次云函数），只接一次；期间有写操作 / 清缓存就不用', async () => {
+test('点卡片预取活动详情：详情页第一次读取接过这个请求（只调 1 次云函数），只接一次；期间有写操作就不用', async () => {
   let n = 0;
   const c = realClient(async (d) => (d.action === 'drawDetail' ? { ok: true, draw: { _id: d.drawId, title: 'T' + (++n), status: 'signup' }, profile: null, signups: [{ _id: 's' + n }] } : { ok: true }));
   c.db.prefetchDrawDetail('d1');
@@ -595,26 +595,19 @@ test('点卡片预取活动详情：详情页第一次读取接过这个请求�
   await new Promise((res) => setTimeout(res, 0));
   c.memo.invalidate();
   assert.strictEqual((await c.db.fetchDrawDetail('d1')).draw.title, 'T4');
-  // 退出成员身份：预取的作废
-  c.db.prefetchDrawDetail('d1');
-  c.member.clearProtected();
-  c.storage.member_ok_at = Date.now();
-  assert.strictEqual((await c.db.fetchDrawDetail('d1')).draw.title, 'T6');
   // 双击卡片：同一个活动只发一次
   const before = c.calls.filter((a) => a === 'drawDetail').length;
   c.db.prefetchDrawDetail('d1'); c.db.prefetchDrawDetail('d1');
   assert.strictEqual(c.calls.filter((a) => a === 'drawDetail').length, before + 1, '连点两次只发一次');
-  assert.strictEqual((await c.db.fetchDrawDetail('d1')).draw.title, 'T7');
+  assert.strictEqual((await c.db.fetchDrawDetail('d1')).draw.title, 'T5');
   // 别的活动的预取不影响
   c.db.prefetchDrawDetail('d9');
-  assert.strictEqual((await c.db.fetchDrawDetail('d1')).draw.title, 'T9');
-  // 报名名单记在本机（受保护缓存），最多 10 个活动；退出成员身份时清掉
-  assert.deepStrictEqual(c.db.cachedDrawSignups('d1'), [{ _id: 's9' }]);
+  assert.strictEqual((await c.db.fetchDrawDetail('d1')).draw.title, 'T7');
+  // 报名名单记在本机，最多 10 个活动
+  assert.deepStrictEqual(c.db.cachedDrawSignups('d1'), [{ _id: 's7' }]);
   for (let i = 0; i < 12; i++) await c.db.fetchDrawDetail('x' + i);
   assert.strictEqual(Object.keys(c.storage.cache_draw_signups).length, 10);
   assert.ok(c.db.cachedDrawSignups('x11') && !c.db.cachedDrawSignups('x0'));
-  c.member.clearProtected();
-  assert.strictEqual(c.storage.cache_draw_signups, undefined);
   delete global.wx;
 });
 
@@ -624,7 +617,7 @@ function matchPage(rec, opts) {
   const calls = [], used = [];
   const st = later();
   const p = load('pkg-manage/match/match.js', { navigateTo() {} }, {
-    '../../utils/cloud': { call: (a, d) => { calls.push(a); return st.p; } },
+    '../../utils/cloud': { call: (a) => { calls.push(a); return st.p; } },
     '../../utils/db': {
       cachedMatchesAll: () => [rec], cachedPlayersFull: () => [], cachedMatches: () => [rec], cachedMatchesOrNull: () => [rec], cachedOpenid: () => opts.me || 'me',
       myOpenid: async () => opts.me || 'me', matchesShared: async () => [rec],
@@ -759,7 +752,7 @@ test('match-social：页面传进来的云端状态直接用、不再读；以�
   assert.ok(!/canEdit/.test(xml) && !/mode=edit/.test(read('pkg-manage/components/match-social/match-social.js')));
 });
 
-test('点比赛卡片预读 matchState：比赛详情第一次读取接过去（只调 1 次），只接一次；连点只发一次；写操作 / 清缓存 / 超过 10 秒不用', async () => {
+test('点比赛卡片预读 matchState：比赛详情第一次读取接过去（只调 1 次），只接一次；连点只发一次；写操作 / 超过 10 秒不用', async () => {
   let n = 0;
   const c = realClient(async (d) => (d.action === 'matchState' ? { ok: true, matchId: d.matchId, detail: d.detail, n: ++n } : { ok: true }));
   const cnt = () => c.calls.filter((a) => a === 'matchState').length;
@@ -774,19 +767,14 @@ test('点比赛卡片预读 matchState：比赛详情第一次读取接过去（
   c.db.prefetchMatchState('m1');
   c.memo.invalidate();
   assert.strictEqual((await c.db.fetchMatchState('m1')).n, 5);
-  // 退出成员身份（forget）：清掉
-  c.db.prefetchMatchState('m1');
-  c.member.clearProtected();
-  c.storage.member_ok_at = Date.now();
-  assert.strictEqual((await c.db.fetchMatchState('m1')).n, 7);
   // 超过 10 秒没被接走：不用
   const now = Date.now, t0 = now();
   c.db.prefetchMatchState('m1');
   Date.now = () => t0 + 10001;
-  try { assert.strictEqual((await c.db.fetchMatchState('m1')).n, 9); } finally { Date.now = now; }
+  try { assert.strictEqual((await c.db.fetchMatchState('m1')).n, 7); } finally { Date.now = now; }
   // 别的比赛的预读不影响
   c.db.prefetchMatchState('m9');
-  assert.strictEqual((await c.db.fetchMatchState('m1')).n, 11);
+  assert.strictEqual((await c.db.fetchMatchState('m1')).n, 9);
   delete global.wx;
   // 三个入口都在跳转前预读
   [['pages/index/index.js', '  openMatch(e)'], ['pkg-manage/history/history.js', '  openMatch(e)'], ['components/player-home/player-home.js', '    openMatch(e)']].forEach(([f, head]) => {
@@ -1042,7 +1030,7 @@ test('截止报名 · 生成对阵：活动详情刚读过就第一帧画出这�
   assert.deepStrictEqual(plain(c.p.selected), []);
 });
 
-test('成员管理：在「我的」点入口先发出成员列表的实时读取，成员管理页接过去（只发一次）；只接一次，写操作 / 退出 / 超过 10 秒不用', async () => {
+test('成员管理：在「我的」点入口先发出成员列表的实时读取，成员管理页接过去（只发一次）；只接一次，写操作 / 超过 10 秒不用', async () => {
   let n = 0;
   const c = realClient(async (d) => (d.action === 'listMembers' ? { ok: true, active: [], n: ++n } : { ok: true }));
   const cloud = require(path.join(ROOT, 'utils', 'cloud.js'));
@@ -1056,13 +1044,10 @@ test('成员管理：在「我的」点入口先发出成员列表的实时读�
   cloud.prefetch('listMembers');
   c.memo.invalidate();
   assert.strictEqual((await cloud.fresh('listMembers')).n, 4, '期间有写操作：不用');
-  cloud.prefetch('listMembers');
-  c.member.clearProtected(); c.storage.member_ok_at = Date.now();
-  assert.strictEqual((await cloud.fresh('listMembers')).n, 6, '退出成员身份：不用');
   const now = Date.now, t0 = now();
   cloud.prefetch('listMembers');
   Date.now = () => t0 + 10001;
-  try { assert.strictEqual((await cloud.fresh('listMembers')).n, 8, '超过 10 秒：不用'); } finally { Date.now = now; }
+  try { assert.strictEqual((await cloud.fresh('listMembers')).n, 6, '超过 10 秒：不用'); } finally { Date.now = now; }
   assert.throws(() => cloud.prefetch('cupSave'), /只读/);
   delete global.wx;
   const me = read('pages/me/me.js');

@@ -23,12 +23,12 @@ let byUid = null, byName = null;
 const subs = new Set(); // 正在显示的头像组件：照片名单变了就刷新
 let ready = false;      // 这次启动已经拿到最新球员资料（本机缩略图可以用了）
 let readyWaiters = [];
-const settleReady = (ok) => { const w = readyWaiters; readyWaiters = []; w.forEach((fn) => fn(ok)); };
+const settleReady = () => { const w = readyWaiters; readyWaiters = []; w.forEach((fn) => fn()); };
 function whenReady() {
   if (ready) return Promise.resolve(true);
   return new Promise((res) => {
     const timer = setTimeout(() => { readyWaiters = readyWaiters.filter((f) => f !== done); res(false); }, READY_WAIT_MS);
-    const done = (ok) => { clearTimeout(timer); res(ok); };
+    const done = () => { clearTimeout(timer); res(true); };
     readyWaiters.push(done);
   });
 }
@@ -45,7 +45,7 @@ function setPlayers(players, profiles, cached) {
   byUid = u; byName = n;
   if (!cached) {
     if (L.prune(new Set(Object.keys(u).map((k) => u[k]).concat(Object.keys(n).map((k) => n[k]))))) changed = true; // 不再公开的照片：本机文件删掉（先显示着的要换掉）
-    if (!ready) { ready = true; settleReady(true); }
+    if (!ready) { ready = true; settleReady(); }
   }
   if (mine && mine.fileID && u[mine.uid] === mine.fileID) { setMine(null); return; } // 检测通过了：大家看到的就是这张
   if (changed) refreshAll();
@@ -129,7 +129,6 @@ const urls = {}; // fileID → { url, exp }
 let pending = {}, timer = null;
 const inFlight = new Map();
 const retriedAt = new Map();
-let generation = 0;
 
 // 本机缩略图现在能不能用：这次启动已经确认过（最新球员资料到了 / 云端说还公开），或者 24 小时内确认过（先用着，后台照样问，
 //   不公开了就删文件、换回首字）。以前要等这次启动确认完才用，冷启动头像总要空一两秒（2026-12-05 用户选的：先用本机照片）
@@ -151,10 +150,9 @@ function resolve(fileID, skipLocal) {
   if (!fileID) return Promise.resolve('');
   if (!skipLocal && L.has(fileID)) {
     if (usable(fileID)) { const local = peek(fileID); if (local) return Promise.resolve(local); }
-    const epoch = generation;
     return new Promise((res) => {
       let done = false, said = null;
-      const finish = (v) => { if (!done) { done = true; res(epoch === generation ? v : ''); } };
+      const finish = (v) => { if (!done) { done = true; res(v); } };
       const local = () => (L.has(fileID) ? L.get(fileID) : '');
       const usePublic = () => { const l = local(); if (l) finish(l); else resolve(fileID, true).then(finish); }; // 本机文件刚被删（坏了）：改用链接
       checkPublic(fileID).then((ok) => {
@@ -162,8 +160,7 @@ function resolve(fileID, skipLocal) {
         if (ok) usePublic(); // 云端确认还公开
       });
       whenReady().then((ok) => {
-        if (epoch !== generation) finish(''); // 退出成员身份了
-        else if (ok) finish(local()); // 最新资料到了：还公开的本机文件还在
+        if (ok) finish(local()); // 最新资料到了：还公开的本机文件还在
         else if (said === false) finish(''); // 等资料超时：云端也没说公开
         else if (said === null) checkPublic(fileID).then((pub) => (pub ? usePublic() : finish(''))); // 还在问：等它
       });
@@ -182,19 +179,16 @@ function resolve(fileID, skipLocal) {
 }
 async function flush() {
   timer = null;
-  const epoch = generation;
   const waiters = pending;
   pending = {};
   const ids = Object.keys(waiters);
   for (let i = 0; i < ids.length; i += BATCH) {
     const chunk = ids.slice(i, i + BATCH);
-    if (epoch !== generation) { chunk.forEach((id) => waiters[id].forEach((fn) => fn(''))); continue; }
     let files = {}, thumbs = {};
     try {
       const r = await require('./cloud').call('photoUrls', { fileIDs: chunk });
       files = r.files || {}; thumbs = r.thumbs || {};
     } catch (e) { console.warn('[照片] 获取链接失败', e && e.message); }
-    if (epoch !== generation) { chunk.forEach((id) => waiters[id].forEach((fn) => fn(''))); continue; }
     const now = Date.now();
     chunk.forEach((id) => {
       urls[id] = files[id] ? { url: files[id], exp: now + SAFE_MS } : { url: '', exp: now + FAIL_MS };
@@ -222,17 +216,14 @@ function checkPublic(fileID) {
 }
 async function flushChecks() {
   checkTimer = null;
-  const epoch = generation;
   const waiters = checkPending;
   checkPending = {};
   const ids = Object.keys(waiters);
   for (let i = 0; i < ids.length; i += CHECK_BATCH) {
     const chunk = ids.slice(i, i + CHECK_BATCH);
     let r = null;
-    if (epoch === generation) {
-      try { r = await require('./cloud').call('photoUrls', { fileIDs: chunk, check: true }); } catch (e) { console.warn('[照片] 确认照片失败', e && e.message); }
-    }
-    const live = epoch === generation && !!r;
+    try { r = await require('./cloud').call('photoUrls', { fileIDs: chunk, check: true }); } catch (e) { console.warn('[照片] 确认照片失败', e && e.message); }
+    const live = !!r;
     const pub = (live && (r.shown || r.files)) || {};
     let dropped = false;
     chunk.forEach((id) => {
@@ -241,7 +232,7 @@ async function flushChecks() {
       // 云端说不公开了（关了公开展示、换了照片、被移除）：本机文件删掉，先显示着的头像换掉
       if (live && !ok && L.has(id)) { L.drop(id); dropped = true; }
       if (live && !r.shown && r.files && r.files[id]) urls[id] = { url: r.files[id], exp: Date.now() + SAFE_MS }; // 旧版云函数：链接也留着
-      if (!live && epoch === generation) checks.delete(id); // 没问成：下次再问（退出成员身份时 clear 已经清过，别删掉之后新发的）
+      if (!live) checks.delete(id); // 没问成：下次再问
       waiters[id].forEach((fn) => fn(live && ok));
     });
     if (live) L.mark(chunk.filter((id) => pub[id]));
@@ -273,12 +264,11 @@ function full(fileID) {
   const c = fullUrls[fileID];
   if (c && c.exp > Date.now()) return Promise.resolve(c.url);
   if (fullFlight.has(fileID)) return fullFlight.get(fileID); // 先取好的（组件显示时）和点开时的合并成一次
-  const epoch = generation;
   const task = (async () => {
     try {
       const url = ((await require('./cloud').call('photoUrls', { fileIDs: [fileID], full: true })).files || {})[fileID] || '';
-      if (url && epoch === generation) fullUrls[fileID] = { url, exp: Date.now() + SAFE_MS };
-      return epoch === generation ? url : '';
+      if (url) fullUrls[fileID] = { url, exp: Date.now() + SAFE_MS };
+      return url;
     } catch (e) { console.warn('[照片] 获取原图失败', e && e.message); return ''; }
     finally { fullFlight.delete(fileID); }
   })();
@@ -286,58 +276,51 @@ function full(fileID) {
   return task;
 }
 
-function clear() {
-  generation++;
-  L.clearAll();
-  ready = false; settleReady(false);
-  confirmed.clear(); checks.clear(); warmed = false;
-  if (checkTimer) clearTimeout(checkTimer);
-  checkTimer = null;
-  const oldChecks = checkPending; checkPending = {};
-  Object.keys(oldChecks).forEach((id) => oldChecks[id].forEach((fn) => fn(false)));
-  Object.keys(fullUrls).forEach((k) => delete fullUrls[k]);
-  fullFlight.clear();
-  mine = null; synced = false; store(null);
-  polls.forEach(clearTimeout); polls = [];
-  byUid = {}; byName = {};
-  Object.keys(urls).forEach((k) => delete urls[k]);
-  inFlight.clear(); retriedAt.clear();
-  if (timer) clearTimeout(timer);
-  timer = null;
-  const old = pending; pending = {};
-  Object.keys(old).forEach((id) => old[id].forEach((fn) => fn('')));
-  subs.forEach((c) => { try { c.refresh(); } catch (e) {} });
-}
-
 /* ---------- 上传 ---------- */
 const p = (fn, o) => new Promise((ok, bad) => fn(Object.assign({}, o, { success: ok, fail: bad })));
 
-// 选图并裁剪：返回裁好的本地临时路径；取消返回 ''
-//   scale：裁剪比例，球员照片 1:1，首页轮播图 16:9
-async function pick(source, scale = '1:1') {
+// 选图：返回原图的本地临时路径（最多 count 张）；取消返回 []
+async function choose(source, count) {
   let r;
   try {
     // 取原图：裁剪、缩放后统一压一次，避免先被压缩再放大变糊
-    r = await p(wx.chooseMedia, { count: 1, mediaType: ['image'], sourceType: [source], sizeType: ['original'], camera: 'front' });
+    r = await p(wx.chooseMedia, { count, mediaType: ['image'], sourceType: [source], sizeType: ['original'], camera: 'front' });
   } catch (e) {
     const msg = (e && e.errMsg) || '';
     const no = e && e.errno;
-    if (/cancel/.test(msg)) return '';
+    if (/cancel/.test(msg)) return [];
     console.error('[照片] 选图失败', no, msg);
     // 112：后台「用户隐私保护指引」没声明这项（真机才会拦，模拟器不拦）；104：用户没同意隐私保护指引
     if (no === 112 || /not declared in the privacy/i.test(msg)) throw new Error(`小程序还没有声明使用${source === 'camera' ? '摄像头' : '相册照片'}，请联系管理员在后台「用户隐私保护指引」里补上`);
     // 104：微信弹了隐私保护指引、用户没同意 → 停止这次操作（轻提示，不再弹报错）
-    if (require('./privacy').isDenied(e)) { require('./privacy').stopped(); return ''; }
+    if (require('./privacy').isDenied(e)) { require('./privacy').stopped(); return []; }
     if (/auth den|authorize/i.test(msg)) throw new Error(source === 'camera' ? '没有使用摄像头的权限，请点右上角「…」→ 设置，打开摄像头' : '没有访问相册的权限，请在手机设置里允许微信访问照片');
     throw new Error((source === 'camera' ? '无法打开相机' : '无法打开相册') + (msg ? '（' + msg.replace(/^chooseMedia:fail\s*/, '') + '）' : ''));
   }
-  const src = r.tempFiles && r.tempFiles[0] && r.tempFiles[0].tempFilePath;
-  if (!src) return '';
+  return (r.tempFiles || []).map((f) => f && f.tempFilePath).filter(Boolean).slice(0, count);
+}
+// 裁剪一张：返回裁好的路径；取消返回 ''
+async function crop(src, scale) {
   if (!wx.cropImage) return src; // 基础库低于 2.26.0 没有裁剪：缩放时居中取正方形
   try { return (await p(wx.cropImage, { src, cropScale: scale })).tempFilePath; } catch (e) {
     if (/cancel/.test((e && e.errMsg) || '')) return '';
     throw new Error('裁剪失败，请重试');
   }
+}
+// 选一张并裁剪：返回裁好的本地临时路径；取消返回 ''
+//   scale：裁剪比例，球员照片 1:1，首页轮播图 16:9
+async function pick(source, scale = '1:1') {
+  const [src] = await choose(source, 1);
+  return src ? crop(src, scale) : '';
+}
+// 一次选多张，再一张一张裁：裁剪时点取消的那张跳过，裁剪失败的计入 failed，都不影响其他张
+async function pickMany(source, scale, count) {
+  const paths = [];
+  let failed = 0;
+  for (const src of await choose(source, count)) {
+    try { const x = await crop(src, scale); if (x) paths.push(x); } catch (e) { failed++; }
+  }
+  return { paths, failed };
 }
 
 // 用页面上的 2d 画布把照片画成 w×h，导出 JPG（球员照片是 SIZE×SIZE 的正方形）
@@ -369,4 +352,4 @@ async function upload(filePath, uid) {
   return Object.assign({}, r, { fileID: r.pending || fileID });
 }
 
-module.exports = { SIZE, warm, clear, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, toSquare, toSize, upload, setMine, ownSrc, syncMine, applyMine };
+module.exports = { SIZE, warm, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, pickMany, toSquare, toSize, upload, setMine, ownSrc, syncMine, applyMine };

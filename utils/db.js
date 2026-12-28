@@ -1,5 +1,5 @@
 // 数据读写。所有集合在控制台都设为「仅管理端可读写」：小程序端不直接访问数据库，
-// 而是经云函数 tennis 的数据网关（utils/gateway.js），先校验成员资格，再按「成员可读、创建者可改」执行。
+// 而是经云函数 tennis 的数据网关（utils/gateway.js）只读；写入都走专门的云函数操作。
 //   matches  比赛记录      players  球员 / 个人资料
 //   draws    抽签          signups  报名
 const { dedupe, tsOf, publicDraw, publicMatch } = require('./event');
@@ -8,7 +8,7 @@ const OF = require('./official');
 const { newestFirst } = require('./rating');
 const GW = require('./gateway');
 const db = () => GW;
-// 受保护的缓存：只有最近 24 小时内确认过是正式成员才读（被移除后，下次校验会清空缓存和这个标记）
+// 本机缓存：只有最近 24 小时内查到过本人状态才读
 const cacheGet = (k, d) => {
   try {
     const ok = wx.getStorageSync('member_ok_at');
@@ -34,16 +34,15 @@ const isTagged = (k, tag) => !!tag && cacheGet(k + '#of', '') === tag;
 const untag = (k) => { try { wx.removeStorageSync(k + '#of'); } catch (e) {} };
 const setTag = (k, tag) => { if (tag) { try { wx.setStorageSync(k + '#of', tag); } catch (e) {} } };
 // 大块缓存（球员、报名等；比赛和活动列表会超过 1MB，走下面分段的 bigSetLater）：异步写，不卡界面；只在内容变了、重新整理时才写。
-// 写完时缓存已经被清空过（成员资格被取消，见 forget），就把刚写进去的删掉。tag：来源标记（见上，不传就不动标记）
+// tag：来源标记（见上，不传就不动标记）
 function cacheSetLater(k, v, tag) {
   if (tag !== undefined) untag(k);
   if (typeof wx.setStorage !== 'function') { if (cacheSet(k, v)) setTag(k, tag); return; }
-  const started = generation;
   const drop = () => { try { wx.removeStorageSync(k); } catch (e) {} };
   try {
     wx.setStorage({
       key: k, data: v,
-      success: () => { if (started !== generation) drop(); else setTag(k, tag); },
+      success: () => setTag(k, tag),
       fail: (e) => { console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e); drop(); },
     });
   } catch (e) { drop(); }
@@ -97,14 +96,12 @@ function bigSetLater(k, list, tag) {
       }
       return;
     }
-    const started = generation;
     try {
       wx.setStorage({
         key: k, data: list,
         success: () => {
           const curState = bigState[k];
           if (curState && curState.seq !== seq) { if (curState.dropped) bigDropAll(k); return; }
-          if (started !== generation) { bigDropAll(k); return; }
           bigDropParts(k, 1);
           setTag(k, tag);
         },
@@ -156,7 +153,6 @@ function bigSetLater(k, list, tag) {
     }
     return;
   }
-  const started = generation;
   let failed = false, left = chunks.length - 1;
   const superseded = () => bigState[k] && bigState[k].seq !== seq;
   const onFail = (key, e) => {
@@ -168,13 +164,13 @@ function bigSetLater(k, list, tag) {
   };
   const writeHead = () => {
     if (superseded()) { if (bigState[k].dropped) bigDropAll(k); return; }
-    if (failed || started !== generation) { bigDropAll(k); return; }
+    if (failed) { bigDropAll(k); return; }
     try {
       wx.setStorage({
         key: k, data: headData,
         success: () => {
           if (superseded()) { if (bigState[k].dropped) bigDropAll(k); return; }
-          if (failed || started !== generation) { bigDropAll(k); return; }
+          if (failed) { bigDropAll(k); return; }
           bigDropParts(k, chunks.length);
           setTag(k, tag);
         },
@@ -190,7 +186,7 @@ function bigSetLater(k, list, tag) {
         key: pk, data: pd,
         success: () => {
           if (superseded()) { if (bigState[k].dropped) bigDropAll(k); return; }
-          if (failed || started !== generation) { bigDropAll(k); return; }
+          if (failed) { bigDropAll(k); return; }
           if (--left === 0) writeHead();
         },
         fail: (e) => onFail(pk, e),
@@ -268,11 +264,9 @@ async function getVerified(id) {
 const DS_COLLS = ['matches', 'players', 'verified'];
 const ORD_MATCHES = [['date', 'desc'], ['createdAt', 'desc']];
 const ORD_PLAYERS = [['createdAt', 'asc']];
-const cleared = () => Object.assign(new Error('缓存已清除'), { code: 'CACHE_CLEARED' });
 // 只有云函数是旧版本（未知操作）才退回分页读取（数据太大 tooLarge 在 datasetRaw 里直接返回 null）；
-// 网络异常、缓存已清除都照常报错，不能悄悄改成分页再读一遍
-const datasetFallback = (e) => { if (e && e.code !== 'CACHE_CLEARED' && /未知操作/.test(e.message || '')) return null; throw e; };
-let generation = 0; // 清除受保护缓存后，不接受此前请求的整理结果
+// 网络异常照常报错，不能悄悄改成分页再读一遍
+const datasetFallback = (e) => { if (/未知操作/.test((e && e.message) || '')) return null; throw e; };
 let lastDs = null; // 上一次取到的数据集（内存里）：{ hash, matches, players }
 // 本机也存一份原始数据集和它的指纹（cache_ds，2026-12-08）：冷启动内存里没有指纹，原来每次都整包下载（1,500 场约 500KB，
 //   3,000 多场要分两段取）。现在带上本机这份的指纹，内容没变云端只回 same，直接用本机这份：和整包下载拿到的一模一样
@@ -307,7 +301,7 @@ function dsSave(hash, chunks, players) {
   const seq = ++dsSeq;
   if (!hash || !chunks.length || chunks.length > DS_MAX_PARTS || typeof wx.setStorage !== 'function') { dsDrop(); return; }
   try { wx.removeStorageSync(DS_KEY); } catch (e) {} // 先删头
-  const started = generation, n = chunks.length;
+  const n = chunks.length;
   const stamp = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
   let left = n, failed = false;
   const onFail = (e) => {
@@ -322,7 +316,6 @@ function dsSave(hash, chunks, players) {
         key: DS_KEY + '@' + i, data: i ? { stamp, matches: list } : { stamp, matches: list, players },
         success: () => {
           if (seq !== dsSeq) return; // 又有更新的一份在写：交给它（stamp 不同，混在一起也认不成完整的）
-          if (started !== generation) { dsDrop(); return; } // 期间清空过（退出成员身份）：刚写进去的删掉
           if (failed || --left > 0) return;
           try {
             wx.setStorageSync(DS_KEY, { v: 1, hash, parts: n, stamp }); // 各段都写好了才写头
@@ -337,11 +330,10 @@ function dsSave(hash, chunks, players) {
 // 战绩多了会分段下发（chunked，2026-11-29）：先取第 0 段（带球员），有几段就并行取其余的，按顺序拼回整份；
 // 取的期间有人录分、指纹变了（changed）就整体重取，重取 DS_RETRY 次还不行就退回分页读取
 const DS_RETRY = 2;
-async function datasetOnce(call, started) {
+async function datasetOnce(call) {
   const disk = lastDs ? null : dsHead(); // 冷启动：内存里没有上一次的，用本机存的那份的指纹
   const have = lastDs ? lastDs.hash : disk ? disk.hash : '';
   const r = await call('dataset', Object.assign({ chunked: true }, have ? { have } : {}));
-  if (started !== generation) throw cleared();
   if (r.tooLarge) return { tooLarge: true };
   if (r.same) {
     if (have && r.hash === have) {
@@ -356,7 +348,6 @@ async function datasetOnce(call, started) {
   const chunks = [r.matches || []];
   if (parts > 1) {
     const rest = await Promise.all(Array.from({ length: parts - 1 }, (_, i) => call('dataset', { chunked: true, part: i + 1, hash: r.hash })));
-    if (started !== generation) throw cleared();
     if (rest.some((x) => x.tooLarge)) return { tooLarge: true };
     if (rest.some((x) => x.changed || x.hash !== r.hash || x.part !== rest.indexOf(x) + 1)) return { changed: true };
     rest.forEach((x) => chunks.push(x.matches || []));
@@ -366,11 +357,10 @@ async function datasetOnce(call, started) {
 }
 function datasetRaw() {
   return memo.raw('dataset', DS_COLLS, async () => {
-    const started = generation;
     const call = require('./cloud').call;
     try {
       for (let i = 0; i <= DS_RETRY; i++) {
-        const got = await datasetOnce(call, started);
+        const got = await datasetOnce(call);
         if (got.tooLarge) { lastDs = null; dsDrop(); return null; }
         if (got.changed) continue;
         lastDs = got.ds.hash ? got.ds : null;
@@ -390,13 +380,11 @@ function datasetRaw() {
 // 数据集内容没变（指纹相同）时，过了缓存期也直接沿用上一次整理好的结果。
 // 这些结果的有效期跟着原始数据走（见 utils/memo.js 的 deps）。
 const DEP_KEYS = ['dataset', keyOf('matches', ORD_MATCHES), keyOf('players', ORD_PLAYERS), keyOf('verified', [])];
-let kept = {}; // 名称 → { hash, value }
-let latest = {}; // 名称 → 这次启动最近一次整理好的结果（共享版，只读）：先画页面用（见 firstMatchesOrNull）
+const kept = {}; // 名称 → { hash, value }
+const latest = {}; // 名称 → 这次启动最近一次整理好的结果（共享版，只读）：先画页面用（见 firstMatchesOrNull）
 function derived(name, load, compute, noCopy) {
   return memo[noCopy ? 'raw' : 'get']('d:' + name, DS_COLLS, async () => {
-    const started = generation;
     const src = await load();
-    if (started !== generation) throw cleared();
     const k = kept[name];
     if (src.hash && k && k.hash === src.hash) { latest[name] = k.value; return k.value; }
     const value = compute(src);
@@ -405,14 +393,6 @@ function derived(name, load, compute, noCopy) {
     return value;
   }, DEP_KEYS);
 }
-// 本机缓存被清空时（utils/member.js 的 clearProtected）调用：忘掉沿用的结果，下次重新整理并写回本机
-function forget() {
-  require('./photo').clear(); generation++; kept = {}; latest = {}; drawsKept = null; lastDs = null;
-  Object.keys(removedDraws).forEach((k) => delete removedDraws[k]); lastRemoved = null; // 刚删除的活动、「撤回」提示也是这个账号的
-  prefetched = {}; msPrefetched = {}; // 点卡片时预先发出的活动详情 / 比赛状态请求：换了账号不能再用
-  memo.invalidate(DS_COLLS.concat('draws'));
-}
-
 // 读全部比赛记录并标出状态：official 正式 / pending 日常比赛待对手确认 / invalid 不认可（见 utils/official.js）
 async function loadMatches() {
   const ds = await datasetRaw().catch(datasetFallback);
@@ -453,7 +433,7 @@ const cachedMatchesOrNull = () => { const a = bigGet('cache_matches_all', null);
 // 先画页面用（同步，2026-12-08 提速）：这次启动已经从云端读到过，就直接用内存里那份共享数据（只读，不能修改）——
 //   和本机缓存一样新或更新（本机缓存就是从它写的），不用再读一遍本机存储、整理全部战绩（战绩多了上 MB，安卓上要几十毫秒）；
 //   云端回来内容没变时是同一个数组，页面比较引用就不再重算、不再重画（水平分、统计、亮点都按数组引用缓存）。
-//   这次启动还没读到过才读本机缓存（cached*，复制版）。退出成员身份（forget）后内存里的也一起清掉
+//   这次启动还没读到过才读本机缓存（cached*，复制版）
 const firstMatchesOrNull = () => (latest.matches ? latest.matches.official : cachedMatchesOrNull());
 // 这次启动已经从云端读到过的比赛和球员（共享版，只读）；还没读到过返回 null（页面改读本机缓存）
 const sharedNow = () => (latest.matches && latest.players ? { official: latest.matches.official, all: latest.matches.all, players: latest.players } : null);
@@ -545,9 +525,7 @@ async function setShown(on) {
 const ORD_DRAWS = [['createdAt', 'desc']];
 let drawsKept = null; // { sig, value }
 const drawsShared = () => memo.raw('d:draws', 'draws', async () => {
-  const started = generation;
   const raw = await memo.raw(keyOf('draws', ORD_DRAWS), 'draws', () => fetchAllRaw('draws', ORD_DRAWS));
-  if (started !== generation) throw cleared();
   const sig = JSON.stringify(raw);
   if (drawsKept && drawsKept.sig === sig) return drawsKept.value;
   const value = raw.map(publicDraw);
@@ -567,7 +545,7 @@ async function getDraw(id) { return publicDraw((await db().collection('draws').d
 // 点活动卡片时先发出去（利用页面切换动画的时间），活动详情 load 第一次读取时接过这个请求，不再另发。
 // 只接一次（之后的刷新、下拉照常发新请求）；期间有过写操作 / 清缓存（epoch 变了）或超过 PREFETCH_MS 没被接走的不用
 const PREFETCH_MS = 10 * 1000;
-let prefetched = {};
+const prefetched = {};
 function prefetchDrawDetail(id) {
   if (!id) return;
   const cur = prefetched[id];
@@ -584,7 +562,7 @@ function fetchDrawDetail(id) {
 }
 // 比赛详情的 matchState（detail：比赛记录、状态、确认情况、修改记录）：和活动详情一样，点比赛卡片时先发出去，
 // 比赛详情 load 第一次读取接过来（只接一次；期间有写操作 / 清缓存或超过 PREFETCH_MS 的不用；连点两次只发一次）
-let msPrefetched = {};
+const msPrefetched = {};
 const matchStateNow = (id) => require('./cloud').call('matchState', { matchId: id, detail: true });
 function prefetchMatchState(id) {
   if (!id) return;
@@ -602,19 +580,18 @@ function fetchMatchState(id) {
 }
 async function fetchDrawDetailNow(id) {
   let r;
-  const started = generation, since = memo.epoch();
+  const since = memo.epoch();
   try { r = await require('./cloud').call('drawDetail', { drawId: id }); } catch (e) {
     if (/未知操作/.test((e && e.message) || '')) return null;
     throw e;
   }
-  if (started !== generation) throw cleared(); // 读的时候退出了成员身份：不把资料写回本机
   if (since === memo.epoch()) cacheSet('my_profile', r.profile || ''); // 期间有过写操作（如刚改完资料）：不让旧结果盖掉本机资料
   r.draw = publicDraw(r.draw);
   // 录分页先用它画出来（只在内存、60 秒，任何写操作、下拉刷新都作废）；读的过程中有过写操作的不放，免得旧结果盖掉
   if (memo.put(detailKey(id), memo.ANY, r, since)) keepSignups(id, r.signups);
   return memo.clone(r);
 }
-// 最近打开过的活动的报名名单（本机，受保护缓存：退出成员身份时清掉）：再打开活动详情时先显示上次的名单和人数，
+// 最近打开过的活动的报名名单（本机缓存）：再打开活动详情时先显示上次的名单和人数，
 // 云端读完再更正；报名 / 取消这些按钮仍要等云端读完（ready）。最多记 SIGNUPS_KEEP 个活动
 const SIGNUPS_KEY = 'cache_draw_signups', SIGNUPS_KEEP = 10;
 function keepSignups(id, list) {
@@ -716,19 +693,18 @@ async function fetchSignups(drawId) {
 }
 
 // 我报过名的活动（自己报的，或被搭档带上的）：活动页「我的活动」和活动详情首帧预判报名按钮用
-// 云函数 mySignups 1 次调用；云函数还是旧版本（未知操作）时分开读；同步缓存一份到本机受保护存储（退出成员身份自动清掉）
+// 云函数 mySignups 1 次调用；云函数还是旧版本（未知操作）时分开读；同步缓存一份到本机
 const MY_SIGNUPS_KEY = 'cache_my_signups';
 async function fetchMySignups() {
   const me = await myOpenid();
   return memo.get('mySignups:' + me, 'signups', async () => {
-    const started = generation;
     let list;
     try { list = (await require('./cloud').call('mySignups')).list || []; } catch (e) {
       if (!/未知操作/.test((e && e.message) || '')) throw e;
       const [own, asPartner] = await Promise.all([fetchAll('signups', [], { _openid: me }), fetchAll('signups', [], { partnerId: me })]);
       list = own.concat(asPartner);
     }
-    if (started === generation) cacheSetLater(MY_SIGNUPS_KEY, { uid: me, list });
+    cacheSetLater(MY_SIGNUPS_KEY, { uid: me, list });
     return list;
   });
 }
@@ -762,7 +738,7 @@ module.exports = {
   fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, removeMatch, getMatch,
   fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
-  cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots, setBout,
+  cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots, setBout,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,
   _setCachePartBytes,
 };

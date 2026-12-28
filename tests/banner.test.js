@@ -184,4 +184,41 @@ test('轮播照片：两位管理员同时传第 6 张，不会存进 7 张；�
   assert.strictEqual(Object.keys(env.coll('banners')).length, 6);
 });
 
+test('首页轮播管理页：一次选多张，只能选到放满；取消裁剪的跳过，一张没成功不影响其他；先选的排前面', async () => {
+  const P = require('../utils/photo'), B = require('../utils/banner'), db = require('../utils/db');
+  let def; global.Page = (o) => { def = o; };
+  let files = ['a', 'b', 'c', 'd'], asked = 0, modal = null;
+  const tips = [], sent = [];
+  global.wx = {
+    getStorageSync() {}, setStorageSync() {}, setStorage() {}, hideLoading() {}, pageScrollTo() {},
+    showLoading: (o) => tips.push(o.title), showModal: (o) => { modal = o; },
+    chooseMedia: (o) => { asked = o.count; if (files) o.success({ tempFiles: files.map((x) => ({ tempFilePath: x })) }); else o.fail({ errMsg: 'chooseMedia:fail cancel' }); },
+    cropImage: (o) => (o.src === 'b' ? o.fail({ errMsg: 'cropImage:fail cancel' }) : o.success({ tempFilePath: o.src + '1' })),
+  };
+  const f = require.resolve('../pkg-manage/banners/banners'); delete require.cache[f]; require(f);
+  const old = [P.toSize, B.upload, db.myOpenid, console.error];
+  let loads = 0;
+  const pg = Object.assign({}, def, { temp: {}, data: Object.assign({}, def.data, { ready: true, live: 2, max: 6 }), setData(p) { Object.assign(this.data, p); }, canvas: async () => ({}), load: async () => { loads++; } });
+  try {
+    console.error = () => {};
+    P.toSize = async (c, src) => src;
+    db.myOpenid = async () => 'alice';
+    B.upload = async (x) => { sent.push(x); return 'id-' + x; };
+    await pg.add();
+    assert.strictEqual(asked, 4, '已有 2 张，最多再选 4 张');
+    assert.deepStrictEqual(sent, ['d1', 'c1', 'a1'], '倒着传：先选的最后传、排最前');
+    assert.deepStrictEqual(tips.slice(-3), ['上传 1 / 3', '上传 2 / 3', '上传 3 / 3']);
+    assert.deepStrictEqual([modal, loads, pg.data.busy], [null, 1, false]);
+    sent.length = 0;
+    B.upload = async (x) => { if (x === 'c1') throw new Error('网络不好'); sent.push(x); return 'id-' + x; };
+    await pg.add();
+    assert.deepStrictEqual(sent, ['d1', 'a1']);
+    assert.strictEqual(modal.content, '传好 2 张，1 张没成功：网络不好');
+    assert.strictEqual(loads, 2, '有没成功的也刷新列表');
+    files = null; modal = null; sent.length = 0;
+    await pg.add();
+    assert.deepStrictEqual([sent.length, modal, loads, pg.picking], [0, null, 2, false]);
+  } finally { [P.toSize, B.upload, db.myOpenid, console.error] = old; }
+});
+
 module.exports = T;

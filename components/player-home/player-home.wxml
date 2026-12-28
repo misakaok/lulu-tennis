@@ -89,7 +89,6 @@
 </view>
 
 <block wx:if="{{view.profile}}">
-  <view wx:if="{{view.ambiguous}}" class="foot-note">这个昵称和其他账号重复，统计暂不可用</view>
   <view wx:if="{{isSelf && !view.profile.shown}}" class="foot-note">没有开启公开展示，排行榜里不显示你</view>
 </block>
 

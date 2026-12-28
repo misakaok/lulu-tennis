@@ -281,10 +281,8 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   const topItem = p.data.groups[0].items.find((x) => x._id === 'r1');
   const grpItem = p.data.groups[0].items.find((x) => x._id === 'r2');
   assert.strictEqual(topItem.eventTitle, '第2站 3.0组周赛');
-  assert.strictEqual(topItem.eventStage, '半决赛', '去掉冗余的「淘汰赛 · 」前缀');
-  assert.strictEqual(grpItem.eventStage, 'A 组', '小组赛阶段照常保留');
-  assert.deepStrictEqual(Array.from(topItem.eventStageParts), ['半决赛']); // 页面跑在隔离环境里，数组先换成本环境的再比
-  assert.deepStrictEqual(Array.from(grpItem.eventStageParts), ['A 组']);
+  assert.deepStrictEqual(Array.from(topItem.eventStageParts), ['半决赛'], '去掉冗余的「淘汰赛 · 」前缀'); // 页面跑在隔离环境里，数组先换成本环境的再比
+  assert.deepStrictEqual(Array.from(grpItem.eventStageParts), ['A 组'], '小组赛阶段照常保留');
   assert.ok(/wx:for="\{\{item\.eventStageParts\}\}"[\s\S]*?class="mc-ev-dot"/.test(read('pages/index/index.wxml')), '轮次里的「·」拆开画，和活动名后面的分隔点一样淡');
   assert.ok(!('tags' in topItem) && !('tag' in topItem), '战绩卡不放亮点标签（连胜、抢七、爆冷…，2026-12-14 取消），也不再算');
   const idxXml = read('pages/index/index.wxml'), idxCss = read('pages/index/index.wxss');
@@ -453,13 +451,7 @@ test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.
   }
   const ms = ID.normalizeMatches(raw, players);
   const v = PV.playerView(pf, players, ms, 'u1');
-  const rkStats = K.yearlyStats(
-    [{ id: 'r1', no: 1, brand: 'Wilson', model: 'Blade', status: 'active' }],
-    [{ id: 'l1', racketId: 'r1', kind: 'string', date: '2026-11-01', cost: 120, brand: 'Luxilon', model: 'Alu' },
-      { id: 'l2', racketId: 'r1', kind: 'play', date: '2026-11-02', minutes: 90 }],
-    '2026-11-25',
-  );
-  const ann = PV.annualView(v, ms, 'u1', '小雨', '2026', rkStats);
+  const ann = PV.annualView(v, ms, 'u1', '小雨', '2026');
   assert.deepStrictEqual([ann.year, ann.played, ann.win, ann.lose, ann.rate, ann.days, ann.bestStreak], ['2026', 5, 4, 1, '80%', 5, 4]);
   assert.strictEqual(ann.mostOpp.name, '阿哲');
 
@@ -514,7 +506,7 @@ test('年度战报只算当年：抢七写「N 胜 N 负」不出现 undefined�
   const lastYear = [1, 2, 3, 4].map((i) => g('p' + i, `2025-06-0${i}`, '老搭档', 'a', tbWin));
   const view = (raw, year) => {
     const ms = ID.normalizeMatches(raw, players);
-    return [PV.annualView(PV.playerView(pf, players, ms, 'u0'), ms, 'u0', '我', year, null), ms];
+    return [PV.annualView(PV.playerView(pf, players, ms, 'u0'), ms, 'u0', '我', year), ms];
   };
   const texts = [];
   const noop = () => {};
@@ -1092,7 +1084,7 @@ test('对阵长图：从活动详情点进来（这次启动 60 秒内刚从云�
     const wx = { hideShareMenu() {}, setNavigationBarTitle() {}, nextTick() {}, showToast() {} };
     vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (id === '../../utils/db' ? db : createRequire(file)(id)), Page: (d) => { def = d; }, wx, console, setTimeout, clearTimeout });
     const draws = [];
-    const pg = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { if (o.busy === true) draws.push(this.profilesFresh); Object.assign(this.data, o); } });
+    const pg = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { if (o.busy === true) draws.push(this.profilesFresh); Object.assign(this.data, o); } });
     pg.onLoad({ id: 'd1' });
     const first = draws.slice();
     release(); await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));

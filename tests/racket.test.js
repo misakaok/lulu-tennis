@@ -74,8 +74,8 @@ test('提醒和统计：从最近一次记录算，没有记录从购入日期�
   assert.strictEqual(s.due, 3);
   assert.strictEqual(K.summary(Object.assign({}, r, { bought: '' }), [], TODAY).reminders[0].state, 'none');
   assert.strictEqual(K.summary(Object.assign({}, r, { status: 'retired' }), logs, TODAY).reminders.length, 0);
-  const o = K.overview([r, { id: 'r2', no: 2, brand: 'head', model: 'Speed', status: 'retired', remind: {} }], logs, TODAY);
-  assert.deepStrictEqual([o.rackets, o.inUse, o.stringCount, o.maintCount, o.lastString, o.due], [2, 1, 3, 1, '2026-11-16', 3]);
+  const due = K.dueTotal([r, { id: 'r2', no: 2, brand: 'head', model: 'Speed', status: 'retired', remind: {} }], logs, TODAY);
+  assert.strictEqual(due, 3, '退役的不算');
   assert.strictEqual(K.racketName({ brand: 'other', model: K.OTHER }), '其他');
   assert.strictEqual(K.racketName({ brand: 'head', model: K.OTHER }), 'Head 其他型号');
 });
@@ -116,7 +116,7 @@ test('云函数：球拍和记录只属于本人；客户端传的 owner 无效�
   no(await env.call('alice', 'racketLogSave', { racketId: a1.id, log: str({ date: '2999-01-01' }) }), /晚于今天/);
 });
 
-test('云函数：删除球拍连同记录一起删；清除全部只清本人；新用户也能用、只看得到自己的', async () => {
+test('云函数：删除球拍连同记录一起删，别人的不受影响；新用户也能用、只看得到自己的', async () => {
   const env = setup();
   const a1 = ok(await env.call('alice', 'racketSave', { racket: racket() })).id;
   const a2 = ok(await env.call('alice', 'racketSave', { racket: racket({ model: 'Clash' }) })).id;
@@ -130,8 +130,7 @@ test('云函数：删除球拍连同记录一起删；清除全部只清本人�
   assert.deepStrictEqual(l.rackets.map((r) => r.id), [a2]); assert.deepStrictEqual(l.logs.map((x) => x.id), [keep]);
   assert.strictEqual(ok(await env.call('alice', 'racketSave', { racket: racket() })).no, 3, '删掉的编号不复用到在用的球拍上');
   ok(await env.call('alice', 'racketLogRemove', { id: keep }));
-  no(await env.call('alice', 'racketClear', {}), /确认/);
-  ok(await env.call('alice', 'racketClear', { confirm: true }));
+  for (const x of ok(await env.call('alice', 'racketList')).rackets) ok(await env.call('alice', 'racketRemove', { id: x.id }));
   assert.strictEqual(ok(await env.call('alice', 'racketList')).rackets.length, 0);
   const bl = ok(await env.call('bob', 'racketList'));
   assert.deepStrictEqual([bl.rackets.length, bl.logs.length], [1, 1], '别人的不受影响');
@@ -530,12 +529,12 @@ test('换线提醒：时长和天数合成同一条「穿线」，两个都到�
   // 退役：不提醒，但时长照常统计
   s = K.summary(Object.assign({}, base, { hours: 10, status: 'retired' }), [fresh, p2('a', 600)], TODAY);
   assert.deepStrictEqual([s.reminders.length, s.play.minutes, s.play.state], [0, 600, '']);
-  // tab 上的数字（overview.due）同样只算一次；使用记录不算维护
-  const o = K.overview([Object.assign({}, base, { hours: 20 })], [str1, p('a', 600), p('b', 600)], TODAY);
-  assert.deepStrictEqual([o.due, o.maintCount, o.stringCount], [1, 0, 1]);
+  // tab 小红点（dueTotal）同样只算一次
+  const due = K.dueTotal([Object.assign({}, base, { hours: 20 })], [str1, p('a', 600), p('b', 600)], TODAY);
+  assert.strictEqual(due, 1);
 });
 
-test('云函数：使用记录只属于本人；分钟数严格校验；编辑不能换类型；旧版小程序编辑球拍不清掉时长提醒；删除球拍 / 清除全部一起删', async () => {
+test('云函数：使用记录只属于本人；分钟数严格校验；编辑不能换类型；旧版小程序编辑球拍不清掉时长提醒；删除球拍一起删', async () => {
   const env = setup();
   const a = ok(await env.call('alice', 'racketSave', { racket: racket({ hours: 20 }) })).id;
   const b = ok(await env.call('bob', 'racketSave', { racket: racket() })).id;
@@ -569,7 +568,7 @@ test('云函数：使用记录只属于本人；分钟数严格校验；编辑�
   ok(await env.call('alice', 'racketSave', { id: a, racket: racket({ hours: 0 }) }));
   assert.strictEqual(env.coll('rackets')[a].hours, 0);
   no(await env.call('alice', 'racketSave', { id: a, racket: racket({ hours: 33 }) }), /时长/);
-  // 删除：逐条、删除球拍、清除全部
+  // 删除：逐条、删除球拍
   const p2 = ok(await env.call('alice', 'racketLogSave', { racketId: a, log: play() })).id;
   ok(await env.call('alice', 'racketLogRemove', { id: p2 }));
   assert.ok(!env.coll('racket_logs')[p2]);
@@ -578,7 +577,7 @@ test('云函数：使用记录只属于本人；分钟数严格校验；编辑�
   ok(await env.call('alice', 'racketRemove', { id: a }));
   assert.ok(!env.coll('racket_logs')[pid] && env.coll('racket_logs')[p3], '删除球拍只删它自己的使用记录');
   const bp = ok(await env.call('bob', 'racketLogSave', { racketId: b, log: play() })).id;
-  ok(await env.call('alice', 'racketClear', { confirm: true }));
+  ok(await env.call('alice', 'racketRemove', { id: a2 }));
   assert.ok(!env.coll('racket_logs')[p3]);
   assert.ok(env.coll('racket_logs')[bp], '别人的不受影响');
 });
@@ -664,7 +663,7 @@ const R2 = { id: 'r2', no: 2, brand: 'wilson', model: 'Blade', status: 'active',
 const tickR = () => new Promise((r) => setImmediate(r));
 const plainR = (x) => JSON.parse(JSON.stringify(x));
 
-test('球拍列表卡片右边一栏：这条线（从最近一次穿线算起）打了多少小时，没穿过线算全部；设了按时长提醒、没退役的才画进度条', () => {
+test('球拍页穿线白卡：这条线（从最近一次穿线算起）打了多少小时；设了按时长提醒的才画进度条', () => {
   const k = rackKit({ store: { my_openid: 'alice' } });
   const p = k.page();
   const d = (n) => { const x = new Date(Date.now() - n * 86400000); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -677,10 +676,6 @@ test('球拍列表卡片右边一栏：这条线（从最近一次穿线算起�
     { id: 'p4', racketId: 'r3', kind: 'play', date: d(3), minutes: 600 },
   ];
   p.show({ rackets, logs });
-  const pl = (id) => plainR(p.data.cards.find((c) => c.id === id).pl);
-  assert.deepStrictEqual(pl('r1'), { label: '这条线', hours: '3.5', pct: 35, state: 'ok' });
-  assert.deepStrictEqual(pl('r2'), { label: '已打', hours: '0.8', pct: -1, state: '' }, '没穿过线：算全部打球时长；没设时长提醒不画进度条');
-  assert.strictEqual(pl('r3').pct, -1, '已退役不画进度条');
   const xml = require('fs').readFileSync(require('path').join(__dirname, '../pages/racket/racket.wxml'), 'utf8');
   assert.ok(/class="pg-bar"/.test(xml) && /wx:if="\{\{curProg && curProg\.hasTarget\}\}" class="pg-bar"/.test(xml), '展台下方穿线白卡按目标画进度条');
   assert.ok(!/pctText|pg-pct/.test(xml), '不写百分比：进度条和「已用 22 / 90 天」已经说清楚（2026-12-28 用户要求）');
@@ -718,7 +713,7 @@ test('球拍列表卡片右边一栏：这条线（从最近一次穿线算起�
   assert.ok(!/rotate/.test(S.svgOf(baseArt)) && S.uriOf(Object.assign({}, baseArt, { d: 1 })) !== S.uriOf(baseArt));
 });
 
-test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }，只认同一账号；内容没变不重复写；读的期间有过作废不写；退出成员身份时清掉', async () => {
+test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }，只认同一账号；内容没变不重复写；读的期间有过作废不写', async () => {
   const k = rackKit({ store: { my_openid: 'alice' } });
   k.state.reply = { rackets: [R1], logs: [] };
   assert.strictEqual(k.API.cachedList(), null, '没读过：没有可先显示的');
@@ -735,7 +730,7 @@ test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }
   k.store.my_openid = 'bob';
   assert.strictEqual(k.API.cachedList(), null);
   k.store.my_openid = 'alice';
-  // 读的期间有过作废（写操作 / 清除受保护缓存）：结果照常返回，但不写进本机
+  // 读的期间有过作废（写操作）：结果照常返回，但不写进本机
   k.state.reply = { rackets: [R1, R2], logs: [] };
   k.state.onCall = () => { k.state.epoch++; };
   assert.strictEqual((await k.API.load()).rackets.length, 2);
@@ -746,9 +741,6 @@ test('球拍列表本机缓存：读到云端结果后存 { uid, rackets, logs }
   k2.state.reply = { rackets: [R1], logs: [] };
   await k2.API.load();
   assert.ok(!(k2.API.KEY in k2.store));
-  // 退出成员身份（clearProtected）会清掉：不在保留名单里
-  const member = require('fs').readFileSync(require('path').join(__dirname, '../utils/member.js'), 'utf8');
-  assert.ok(!new RegExp(k.API.KEY).test(member.match(/const KEEP = \{[^}]*\}/)[0]));
 });
 
 test('球拍列表页：有上次的记录就直接画出来（不显示「正在读取…」），云端读完再更正；读取失败时保留上次的记录只轻提示，没有记录才整页显示读取失败', async () => {
@@ -758,8 +750,7 @@ test('球拍列表页：有上次的记录就直接画出来（不显示「正�
   const p = k.page();
   p.onLoad();
   assert.deepStrictEqual([p.data.loading, p.data.cards.length], [false, 1], '第一帧就有上次的球拍');
-  // 顶部卡片静止（用户觉得动画太多）：数字直接是实际值，不滑入、配图不动
-  assert.strictEqual(p.sets[0].o.inUse, 1); assert.ok(!('o.inUse' in p.sets[0]), '数字不滚');
+  // 顶部卡片静止（用户觉得动画太多）：不滑入、配图不动
   const rxml = require('fs').readFileSync(require('path').join(__dirname, '../pages/racket/racket.wxml'), 'utf8');
   assert.match(rxml, /class="hero /);
   assert.ok(!/art-in|art-box/.test(rxml));
@@ -1001,7 +992,7 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
     assert.strictEqual(p.data.atEnd, true, '刚打开就缩小，不挡「铅片配重」');
     const ymd = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
     p.show({ rackets: [rk], logs: [{ id: 'l3', racketId: 'r1', kind: 'string', date: ymd(1), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }] });
-    assert.deepStrictEqual(['last' in p.data.cards[0], 'lastAgo' in p.data.o], [false, false], '球拍卡和列表页头卡都不写上次穿线');
+    assert.ok(!('last' in p.data.cards[0]), '球拍卡不写上次穿线');
     assert.ok(!/rk-last|item\.last\b/.test(fs.readFileSync(path.join(__dirname, '../pages/racket/racket.wxml'), 'utf8')), '球拍卡没有最近一条记录那一行');
     assert.ok(!p.data.st.chips.some((c) => c.indexOf('常用') >= 0), '只穿过 1 次不算常用');
     p.show({ rackets: [rk], logs: [{ id: 'l3', racketId: 'r1', kind: 'string', date: ymd(1), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }, { id: 'l4', racketId: 'r1', kind: 'string', date: ymd(20), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }] });

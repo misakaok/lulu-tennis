@@ -61,8 +61,6 @@ function cardOf(r, logs, t) {
     retired: r.status === 'retired',
     status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), // 「在用」是默认状态不标，只标备用 / 已退役（2026-12-03）
     stringCount: s.stringCount, maintCount: s.maintCount,
-    // 这条线（从最近一次穿线算起）打了多少小时；没穿过线算全部打球时长。设了按时长提醒、没退役的才画进度条
-    pl: { label: s.lastString ? '这条线' : '已打', hours: s.play.hours, pct: s.play.target && r.status !== 'retired' ? s.play.pct : -1, state: s.play.state },
     curStr: s.lastString ? { has: true, text: s.lastString.text, tension: s.lastString.tension, date: s.lastString.date, ago: s.lastString.ago } : { has: false },
     prog,
     hasDue: alerts.length > 0,
@@ -95,7 +93,7 @@ function statsView(rackets, logs, t) {
 }
 
 Page({
-  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, progMode: 'hours', curProg: null, o: null, st: null, scrolling: false, atEnd: false, paused: false },
+  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, progMode: 'hours', curProg: null, st: null, scrolling: false, atEnd: false, paused: false },
 
   onLoad() {
     wx.hideShareMenu(); // 私人数据不能分享
@@ -170,14 +168,13 @@ Page({
     this.drawn = true;
     // 顶部卡片不做动画（2026-11-25 用户觉得动画太多）：数字直接显示，不滚
     const cards = list.map((r) => cardOf(r, logs, t));
-    const o = K.overview(rackets, logs, t);
     let curIdx = this.curId ? cards.findIndex((c) => c.id === this.curId) : 0;
     if (curIdx < 0) curIdx = 0;
     const cur = cards[curIdx] || null;
     this.curId = cur ? cur.id : '';
     const progMode = this.modePicked ? this.data.progMode : cur ? cur.prog.defMode : 'hours';
     const curProg = cur ? cur.prog[progMode] : null;
-    setChanged(this, { loading: false, error: '', cards, curIdx, cur, progMode, curProg, o, st: statsView(rackets, logs, t) });
+    setChanged(this, { loading: false, error: '', cards, curIdx, cur, progMode, curProg, st: statsView(rackets, logs, t) });
   },
   selectAt(idx) {
     const cards = this.data.cards;

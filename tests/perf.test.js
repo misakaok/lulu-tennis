@@ -432,7 +432,7 @@ test('分段切换（utils/seg.js）：先只改滑块和选中的字，这一�
   assert.ok(/class="type-chip \{\{filterSeg === item\.value/.test(read('pages/rank/rank.wxml')));
 });
 
-test('先画页面用的数据（2026-12-08 提速）：这次启动已经从云端读到过，就直接给内存里的共享数组、不读本机存储；还没读到过、退出成员身份后读本机缓存', async () => {
+test('先画页面用的数据（2026-12-08 提速）：这次启动已经从云端读到过，就直接给内存里的共享数组、不读本机存储；还没读到过（重新打开小程序）读本机缓存', async () => {
   const createEnv = require('./mock-cloud');
   const env = createEnv(); env.load();
   env.members([['alice', 'Alice'], ['bob', 'Bob']]);
@@ -465,12 +465,13 @@ test('先画页面用的数据（2026-12-08 提速）：这次启动已经从云
     require(path.join(ROOT, 'utils/memo.js')).invalidate();
     assert.strictEqual(await db.matchesShared(), off);
     assert.strictEqual(db.sharedNow().official, off);
-    // 退出成员身份（clearProtected → forget）：内存里的一起清掉，改读本机缓存（复制版）
-    db.forget();
-    assert.strictEqual(db.sharedNow(), null);
-    const c = db.firstMatchesOrNull();
+    // 重新打开小程序（内存里的没了）：先读本机缓存（复制版）
+    Object.keys(require.cache).forEach((k) => { if (k.startsWith(path.join(ROOT, 'utils'))) delete require.cache[k]; });
+    const db2 = require(path.join(ROOT, 'utils/db.js'));
+    assert.strictEqual(db2.sharedNow(), null);
+    const c = db2.firstMatchesOrNull();
     assert.ok(Array.isArray(c) && c !== off && c.length === off.length, '读本机缓存');
-    assert.ok(db.firstDraws() !== draws);
+    assert.ok(db2.firstDraws() !== draws);
   } finally {
     global.wx = saved.wx; global.getCurrentPages = saved.pages;
     Object.keys(require.cache).forEach((k) => { if (k.startsWith(path.join(ROOT, 'utils'))) delete require.cache[k]; });

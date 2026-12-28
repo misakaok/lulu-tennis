@@ -14,7 +14,7 @@ function client(call) {
   delete require.cache[photoPath];
   delete require.cache[cachePath];
   const P = require(photoPath);
-  return { P, L: require(cachePath), restore() { P.clear(); delete require.cache[photoPath]; delete require.cache[cachePath]; if (old) require.cache[cloudPath] = old; else delete require.cache[cloudPath]; } };
+  return { P, L: require(cachePath), restore() { P.setMine(null); delete require.cache[photoPath]; delete require.cache[cachePath]; if (old) require.cache[cloudPath] = old; else delete require.cache[cloudPath]; } };
 }
 test('照片列表：大量重复组件按 50 张合并；在途请求和链接缓存均去重', async () => {
   const calls = [];
@@ -42,20 +42,6 @@ test('照片列表：共享坏图只重试一次；失败链接一分钟内不�
     assert.strictEqual(calls, 2);
     await P.resolve('missing'); await P.resolve('missing');
     assert.strictEqual(calls, 3);
-  } finally { restore(); }
-});
-test('照片列表：成员缓存清除后，旧的在途回包不能重新缓存或显示照片', async () => {
-  let release;
-  const { P, restore } = client(() => new Promise((r) => { release = r; }));
-  try {
-    P.setPlayers([], { alice: { photo: 'private' } });
-    const pending = P.resolve('private');
-    await tick();
-    P.clear();
-    release({ files: { private: 'private-url' } });
-    assert.strictEqual(await pending, '');
-    assert.strictEqual(P.peek('private'), '');
-    assert.strictEqual(P.fileOf('alice', ''), '');
   } finally { restore(); }
 });
 test('积分榜里没公开的人写「球友」、不带用户 ID：不按名字找照片，真有人昵称叫「球友」也不会串', () => {
@@ -102,7 +88,7 @@ test('本人马上看到：查到检测结果后更新——检测中用本人�
     assert.strictEqual(P.peek('p2'), 'https://ok/p2', '不用等下一次读资料，也不用再取链接');
   } finally { restore(); }
 });
-test('本人马上看到：重启后只有本机记着有照片在检测才查 myPhoto；退出成员身份时清掉', async () => {
+test('本人马上看到：重启后只有本机记着有照片在检测才查 myPhoto', async () => {
   const mem = {};
   global.wx = { getStorageSync: (k) => mem[k], setStorageSync: (k, v) => { mem[k] = v; }, removeStorageSync: (k) => { delete mem[k]; } };
   let calls = 0;
@@ -120,9 +106,6 @@ test('本人马上看到：重启后只有本机记着有照片在检测才查 m
     assert.ok(!mem.photo_pending);
     P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p3', src: 'wxfile://p3.jpg' });
     assert.ok(mem.photo_pending);
-    P.clear();
-    assert.strictEqual(P.ownSrc('alice'), '');
-    assert.ok(!mem.photo_pending);
   } finally { restore(); delete global.wx; }
 });
 
@@ -157,7 +140,7 @@ function fakeWx() {
       mkdirSync() {}, rmdirSync(d) { Object.keys(files).filter((f) => f.indexOf(d + '/') === 0).forEach((f) => delete files[f]); },
       saveFile({ tempFilePath, filePath, success }) { files[filePath] = tempFilePath; setTimeout(success, 0); },
       unlinkSync(f) { if (!(f in files)) throw new Error('no such file'); delete files[f]; },
-      statSync: (f) => ({ size: 30000 }),
+      statSync: () => ({ size: 30000 }),
       readdirSync: (d) => Object.keys(files).filter((f) => f.indexOf(d + '/') === 0).map((f) => f.slice(d.length + 1)),
     }),
   };
@@ -192,7 +175,7 @@ test('缩略图缓存：拿到缩略图链接后存到本机；隔了一天再�
     assert.strictEqual(calls.length, 2, '冷启动问一次 photoUrls 确认还公开（和等最新资料一起走）');
     assert.strictEqual(fw.downloads.length, 1, '没有重新下载');
     P = P2;
-  } finally { P.clear(); restore(); delete global.wx; }
+  } finally { P.setMine(null); restore(); delete global.wx; }
 });
 
 test('冷启动头像（2026-12-04 用户嫌空白很久）：photoUrls 先确认还公开就直接用本机文件，不等全部战绩和球员资料；photoUrls 没给就等最新资料，不再公开的不显示', async () => {
@@ -221,9 +204,9 @@ test('冷启动头像（2026-12-04 用户嫌空白很久）：photoUrls 先确�
     await wait();
     assert.strictEqual(gotB, '', '最新资料里 bob 没有照片了：不显示');
     assert.ok(!L.has(b), '本机文件删掉');
-  } finally { P.clear(); restore(); delete global.wx; }
+  } finally { P.setMine(null); restore(); delete global.wx; }
 });
-test('冷启动头像（2026-12-04）：启动时（warm）把本机存着的缩略图一次问完「还公开吗」（check，不换链接）；确认过的头像一挂上就用本机文件；旧版云函数回链接也算公开；退出后作废', async () => {
+test('冷启动头像（2026-12-04）：启动时（warm）把本机存着的缩略图一次问完「还公开吗」（check，不换链接）；确认过的头像一挂上就用本机文件；旧版云函数回链接也算公开', async () => {
   const fw = fakeWx(); global.wx = fw;
   const calls = [];
   let { P, L, restore } = client(thumbsCall(calls));
@@ -275,18 +258,7 @@ test('冷启动头像（2026-12-04）：启动时（warm）把本机存着的缩
     fail = false;
     assert.strictEqual(await P5.resolve(a), 'wxfile://usr/pl/alice_r1.jpg');
     assert.deepStrictEqual(asked5.map((d) => d.check), [true, true], '没问成的再问一次');
-    // 问的期间退出成员身份：回来的结果不算
-    let rel2;
-    const g2 = new Promise((r) => { rel2 = r; });
-    const P4 = relaunch(async (action, d) => { await g2; return { shown: { [a]: 1 } }; });
-    P4.warm();
-    const got = P4.resolve(a);
-    await wait(5);
-    P4.clear();
-    rel2();
-    assert.strictEqual(await got, '');
-    assert.strictEqual(P4.peek(a), '');
-  } finally { P.clear(); restore(); delete global.wx; }
+  } finally { P.setMine(null); restore(); delete global.wx; }
 });
 test('冷启动头像（2026-12-05 用户嫌每次打开都慢）：24 小时内确认过还公开的本机缩略图一挂上就用，不等云端；后台照样问，不公开了删文件、头像换掉；确认过的往后顺延', async () => {
   const fw = fakeWx(); global.wx = fw;
@@ -325,13 +297,13 @@ test('冷启动头像（2026-12-05 用户嫌每次打开都慢）：24 小时内
     assert.strictEqual(await P.resolve(a), 'wxfile://usr/pl/alice_r1.jpg');
     L._restart();
     assert.ok(Date.now() - fw.mem.photo_files[a].ok < 60000, '确认过就记下时间');
-  } finally { P.clear(); restore(); delete global.wx; }
+  } finally { P.setMine(null); restore(); delete global.wx; }
 });
 test('启动时确认头像（warm）只在本机 24 小时内确认过是正式成员、不是朋友圈单页模式时调用', () => {
   const app = require('fs').readFileSync(path.join(__dirname, '../app.js'), 'utf8');
   assert.ok(/if \(require\('\.\/utils\/timeline'\)\.isTimeline\(\)\) \{ require\('\.\/utils\/member'\)\.hideTabs\(\); return; \}\n(?:[^\n]*\n){1,2}\s*if \(require\('\.\/utils\/member'\)\.knownActive\(\)\) require\('\.\/utils\/photo'\)\.warm\(\);/.test(app));
 });
-test('缩略图缓存：关掉公开展示、换照片、管理员移除（最新资料里没有了）就删本机文件；退出成员身份全部删掉', async () => {
+test('缩略图缓存：关掉公开展示、换照片、管理员移除（最新资料里没有了）就删本机文件', async () => {
   const fw = fakeWx(); global.wx = fw;
   const { P, L, restore } = client(thumbsCall([]));
   const a = snap('alice', 'r1'), b = snap('bob', 'r2'), b2 = snap('bob', 'r3');
@@ -345,9 +317,6 @@ test('缩略图缓存：关掉公开展示、换照片、管理员移除（最�
     assert.ok(!L.has(a) && !L.has(b));
     await P.resolve(b2); await wait();
     assert.deepStrictEqual(Object.keys(fw.files), ['wxfile://usr/pl/bob_r3.jpg']);
-    P.clear();
-    assert.deepStrictEqual(Object.keys(fw.files), []);
-    assert.ok(!fw.mem.photo_files);
   } finally { restore(); delete global.wx; }
 });
 test('缩略图缓存：下载期间照片不再公开就不留；目录里索引外的文件在启动后清掉；超过上限删最久没用的', async () => {
@@ -374,7 +343,7 @@ test('缩略图缓存：下载期间照片不再公开就不留；目录里索�
 test('缩略图缓存：旧版云函数发的原图不存；下载域名没配就不再试，照常用链接；本机文件坏了改用链接', async () => {
   const fw = fakeWx(); global.wx = fw;
   const calls = [];
-  const { P, L, restore } = client(thumbsCall(calls, false));
+  const { P, restore } = client(thumbsCall(calls, false));
   try {
     const a = snap('alice', 'r1');
     P.setPlayers([], { alice: { photo: a } });
@@ -400,7 +369,7 @@ test('缩略图缓存：旧版云函数发的原图不存；下载域名没配�
     assert.strictEqual(await c2.P.resolve(d), 'https://thumb/' + d);
   } finally { c2.restore(); delete global.wx; }
 });
-test('点开看大图：取原图链接（full），缓存一会儿；退出后不再用', async () => {
+test('点开看大图：取原图链接（full），缓存一会儿', async () => {
   const calls = [];
   const { P, restore } = client(thumbsCall(calls));
   try {
@@ -409,9 +378,6 @@ test('点开看大图：取原图链接（full），缓存一会儿；退出后�
     assert.strictEqual(await P.full(a), 'https://full/' + a);
     assert.strictEqual(calls.length, 1);
     assert.strictEqual(calls[0].full, true);
-    P.clear();
-    await P.full(a);
-    assert.strictEqual(calls.length, 2);
   } finally { restore(); }
 });
 

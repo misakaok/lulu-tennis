@@ -92,7 +92,7 @@ Page({
       v = noProfileView(this.uid);
     }
     const year = (v.heatmap && v.heatmap.year) || String(new Date().getFullYear());
-    const annual = v.profile.none ? null : PV.annualView(v, matches, this.uid, v.profile.name, year, null); // 不带年度装备（2026-12-03 用户要求：战报页和战报图都不显示）
+    const annual = v.profile.none ? null : PV.annualView(v, matches, this.uid, v.profile.name, year);
     this.annual = annual; // 完整年度摘要留给本机 Canvas 海报使用
     // 视图层只传 WXML 展示所需的精简字段，避免把 annual.style（重复雷达 SVG）再传一遍
     const annualShown = annual ? {

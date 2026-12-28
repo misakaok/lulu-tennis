@@ -149,4 +149,4 @@ page {
 .tb-gap { height: calc(100rpx + env(safe-area-inset-bottom)); }
 .tap-on { opacity: 0.86; }
 .tap-row-on { opacity: 0.5; }
-.disabled.tap-on, .dis.tap-on { opacity: 0.45; }
+.disabled.tap-on { opacity: 0.45; }

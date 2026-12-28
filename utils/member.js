@@ -1,18 +1,5 @@
 // 本人状态（前端）：12-17 起去掉准入页、球队口令和邀请（用户要求），谁打开都直接用，云函数不看成员记录、不拦人。
 //   启动 / 回到前台查一次状态（memberStatus，云端顺手登记进成员名单）：拿用户 ID、是不是管理员、公开展示授权、有没有资料
-const KEEP = { my_openid: 1, last_rules: 1, last_event_rules: 1 };
-
-// 清空本机存的个人数据和缓存（保留用户 ID 等少数几项）
-function clearProtected() {
-  require('./memo').invalidate();
-  try { require('./alerts').reset(); } catch (e) {} // 「看过」的记录在本机存储里，下面一起删；这里清内存和角标
-  try { require('./db').forget(); } catch (e) {} // 本机缓存清空后，下次读取要重新整理并写回
-  try {
-    const info = wx.getStorageInfoSync();
-    (info.keys || []).forEach((k) => { if (!KEEP[k]) wx.removeStorageSync(k); });
-  } catch (e) {}
-}
-
 const hasWx = (name) => typeof wx !== 'undefined' && typeof wx[name] === 'function';
 // 自绘标签栏（12-13）：显示 / 隐藏只改 utils/tabbar.js 的状态。不能调原生 wx.showTabBar：会把微信自带的那条也叫出来，底部变成两排（12-26）；
 //   原生 hideTabBar 只在朋友圈单页模式调（那里不会再显示回来），隐私弹窗只藏自绘的
@@ -80,4 +67,4 @@ function knownActive() {
   try { const ok = wx.getStorageSync('member_ok_at'); return !!ok && Date.now() - ok <= 24 * 3600 * 1000; } catch (e) { return false; }
 }
 
-module.exports = { status, statusCached, check, clearProtected, isAdminLocal, knownActive, hideTabs, showTabs };
+module.exports = { status, statusCached, check, isAdminLocal, knownActive, hideTabs, showTabs };

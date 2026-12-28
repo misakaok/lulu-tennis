@@ -14,15 +14,14 @@ const WV = require('../../utils/withdraw-view'); // 「退赛／弃权」筛选�
 const Card = require('../../utils/share-card'); // 分享卡片封面（不指定时微信截页面顶部，有时截成空白）
 const S = require('../../utils/stats');
 const SP = require('../../utils/sign-picks');
-const { colorOf, initialOf } = require('../../utils/rules');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { setChanged } = require('../../utils/set-changed'); // 预览、云端两次内容一样时不再整块传（对阵表、赛程有十几 KB，对阵组件也不用重算）
 
 const NO_PARTNER = '暂时没有搭档（由发起人配对）';
-// 读到过的活动天气：{ 活动 ID: { at, sig, w } }，也存在本机（cache_weather，退出成员身份时 clearProtected 一起清掉）。
+// 读到过的活动天气：{ 活动 ID: { at, sig, w } }，也存在本机（cache_weather）。
 //   再打开同一个活动时第一帧先画（3 小时内、同一份预报；重启小程序也算），云端读完再更正
 const WEATHER_KEY = 'cache_weather', WEATHER_MEMO_MS = 3 * 3600 * 1000;
-// 内存里那份在缓存代际变了时（写操作、下拉刷新、退出成员身份 clearProtected）重新从本机读：退出身份后本机已清空，不会再把旧的写回去
+// 内存里那份在缓存代际变了时（写操作、下拉刷新）重新从本机读
 let weatherMemo = null, weatherEpoch = -1;
 const wMemo = () => {
   const ep = require('../../utils/memo').epoch();
@@ -297,7 +296,7 @@ Page({
       solo: E.soloSignup(d), isTeam: E.isTeam(d), // 每人单独报名（红蓝对抗、随机搭档、遭遇赛）；遭遇赛三人一队
       isOwner, canManage, canClose, canReopen, canEdit: isAdmin, canPublish: isOwner && isAdmin, canEditMatchups, canAddBout: canManage && !signing && !ended && E.isRedblue(d), editMatchupsText: E.isRedblue(d) ? '重新分队 / 调整对阵' : E.hasGroups(d) ? '重新分组 / 调整对阵' : '调整对阵', canFill, fillOn, fillBtn, canAddCup, posterBtnText, info: this.infoOf(d),
     };
-    // 性别角标：按这次读到的球员算，不在画的时候读本机存储（超过 24 小时没校验成员资格、或第一次打开时本机缓存读不到，角标会缺）；
+    // 性别角标：按这次读到的球员算，不在画的时候读本机存储（超过 24 小时没查过本人状态、或第一次打开时本机缓存读不到，角标会缺）；
     //   本机缓存画的预览没有球员，沿用这页上次读到的
     const gPlayers = (fresh && fresh.players && fresh.players.players) || this.gPlayers || db.cachedPlayersFull();
     this.gPlayers = gPlayers;
@@ -610,7 +609,7 @@ Page({
       // 等级数字和「定级中 / 自评」分两层显示（数字大、说明小），不再整串加粗
       const sp = shown.level.indexOf(' ');
       return Object.assign({
-        name, uid: uid || '', initial: initialOf(name), color: colorOf(name),
+        name, uid: uid || '',
         lvVal, poolTier, poolEdited: !!overTier,
         lvNum: !known ? '' : sp < 0 ? shown.level : shown.level.slice(0, sp), lvNote: !known || sp < 0 ? '' : shown.level.slice(sp + 1),
         // 名字下一行不写「排名」「战绩」标签：「第 11 名 · 7 胜 2 负」；没打过正式比赛的写一句淡色说明（statsWait 时先空着）。
@@ -948,7 +947,7 @@ Page({
     try { me = await db.getMyProfile(); } catch (e) {}
     if (!me) {
       wx.showModal({
-        title: '先设置昵称', content: '报名名单里会显示你的昵称', confirmText: '去设置',
+        title: '先设置昵称和性别', content: '报名名单里会显示你的昵称', confirmText: '去设置',
         success: (r) => { if (r.confirm) wx.navigateTo({ url: '/pkg-manage/profile/profile?from=signup' }); },
       });
       return;
@@ -1046,7 +1045,7 @@ Page({
     const gm = this.data.genders;
     const gOf = gm ? (n) => gm[n] || '' : S.genderFinder(db.cachedPlayersFull());
     const uidOf = this.uidOf || {};
-    const side = (members) => members.map((n) => ({ name: n, uid: uidOf[n] || '', initial: initialOf(n), color: colorOf(n), gender: gOf(n, uidOf[n]) }));
+    const side = (members) => members.map((n) => ({ name: n, uid: uidOf[n] || '', gender: gOf(n, uidOf[n]) }));
     const setCols = (sets, s) => {
       const opp = s === 'a' ? 'b' : 'a', tbk = s === 'a' ? 'tbA' : 'tbB';
       return (sets || []).map((x) => {

@@ -1,4 +1,4 @@
-// 首页轮播（只有管理员，「我的」→ 管理 → 首页轮播）：从相册选照片、裁成 16:9 上传，检测通过后在活动首页轮播；
+// 首页轮播（只有管理员，「我的」→ 管理 → 首页轮播）：从相册选照片（可一次选多张）、逐张裁成 16:9 上传，检测通过后在活动首页轮播；
 //   每张可以选一个已经决出冠军的活动，照片底部写冠军名字。没有照片时首页照旧转内置的 3 张图
 const db = require('../../utils/db');
 const cloud = require('../../utils/cloud');
@@ -68,19 +68,36 @@ Page({
     this.setData({ busy: false });
     if (err) wx.showModal({ title: '没有成功', content: err.message || '请稍后再试', showCancel: false });
   },
+  // 一次可以选多张（最多选到放满），逐张裁剪后依次上传
   async add() {
-    if (this.data.busy || !this.data.ready || this.data.full) return;
-    let path;
-    try { path = await P.pick('album', '16:9'); } catch (e) {
+    if (this.data.busy || this.picking || !this.data.ready || this.data.full) return;
+    this.picking = true; // 两次裁剪之间会露出这一页，别让上传框再点一次
+    let got;
+    try { got = await P.pickMany('album', '16:9', this.data.max - this.data.live); } catch (e) {
       wx.showModal({ title: '没有选好照片', content: e.message || '请重试', showCancel: false });
       return;
-    }
-    if (!path) return;
-    let done = false;
+    } finally { this.picking = false; }
+    const { paths, failed } = got, n = paths.length;
+    if (!n && !failed) return;
+    let done = 0;
     await this.run('上传照片', async () => {
-      const file = await P.toSize(await this.canvas(), path, W, H);
-      this.temp[await BN.upload(file, await db.myOpenid())] = file;
-      done = true;
+      let why = failed ? '裁剪失败，请重试' : '';
+      if (n) {
+        const canvas = await this.canvas(), uid = await db.myOpenid();
+        // 新传的排在最前面：从最后选的开始传，传完先选的在前
+        for (let i = 0; i < n; i++) {
+          if (n > 1) wx.showLoading({ title: `上传 ${i + 1} / ${n}`, mask: true });
+          try {
+            const file = await P.toSize(canvas, paths[n - 1 - i], W, H);
+            this.temp[await BN.upload(file, uid)] = file;
+            done++;
+          } catch (e) { console.error(e); why = e.message || '请稍后再试'; } // 一张没成功，其他照样传
+        }
+      }
+      const bad = n + failed - done;
+      if (!bad) return;
+      if (done) await this.load();
+      throw new Error(n + failed > 1 ? `传好 ${done} 张，${bad} 张没成功：${why}` : why);
     });
     if (done) wx.pageScrollTo({ scrollTop: 0, duration: 0 }); // 新照片排在最前面，上传框在最下面
     if (this.checking) this.poll(0);

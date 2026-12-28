@@ -1,6 +1,6 @@
 const db = require('../../utils/db');
 const R = require('../../utils/rating');
-const { colorOf, initialOf, isNormal } = require('../../utils/rules');
+const { isNormal } = require('../../utils/rules');
 const S = require('../../utils/stats');
 const Anim = require('../../utils/anim');
 const A = require('../../utils/alerts');
@@ -90,7 +90,7 @@ function scoreOf(m) {
 
 function toView(m, deltas, gOf) {
   const d = deltas[m._id] || {};
-  const side = (k) => (m[k] || []).map((n, i) => ({ name: n, uid: (m[k + 'Ids'] || [])[i] || '', initial: initialOf(n), color: colorOf(n), gender: gOf ? gOf(n, (m[k + 'Ids'] || [])[i]) : '' }));
+  const side = (k) => (m[k] || []).map((n, i) => ({ name: n, uid: (m[k + 'Ids'] || [])[i] || '', gender: gOf ? gOf(n, (m[k + 'Ids'] || [])[i]) : '' }));
   // 一队一个箭头：同队两人涨跌方向一致（同一个得局率），但一人还在定级期或有定级折扣时幅度可能不同、甚至一人不变，取先有变化的那位
   const teamDelta = (k) => {
     if (!(m[k] || []).length) return undefined;
@@ -101,27 +101,18 @@ function toView(m, deltas, gOf) {
   // 卡片标题行（2026-12-14 方案 A）：去掉「单打 / 双打」胶囊与冗余的「淘汰赛 · 」前缀，活动名与轮次分开显示；
   // 右边不放亮点标签（连胜、抢七、爆冷…，2026-12-14 用户要求取消），只在有未读提醒时放「新 / 比分有改动」
   const stage = String(m.stage || '').replace(/^(单淘汰|淘汰赛)\s*·\s*/, '').trim();
-  const typeText = m.type === 'double' ? '双打' : '单打';
-  const eventTitle = m.drawId ? (m.drawTitle || '活动') : typeText;
+  const eventTitle = m.drawId ? (m.drawTitle || '活动') : m.type === 'double' ? '双打' : '单打';
   const eventStageParts = m.drawId && stage ? stage.split(/\s*·\s*/).filter(Boolean) : []; // 「A 组 · 第 3 轮」拆开画，每个分隔点都用同样的淡灰
-  const eventStage = eventStageParts.join(' · ');
   return {
     _id: m._id,
     drawId: m.drawId || '',
     eventTitle,
-    eventStage,
     eventStageParts,
-    typeText,
-    formatText: (m.bestOf === 1 ? '一盘' : '三盘两胜') + ` · ${m.setGames || 4}局制`
-      + (m.noAd === false ? ' · 占先' : ' · 金球')
-      + (m.mtb === true && m.bestOf === 3 ? (m.mtbTo === 7 ? ' · 决胜盘抢七' : ' · 决胜盘抢十') : ''),
     winner: m.winner,
     a: side('a'),
     b: side('b'),
     aDelta: deltaText('a'), bDelta: deltaText('b'),
     aUp: (teamDelta('a') || 0) > 0, bUp: (teamDelta('b') || 0) > 0,
-    aText: (m.a || []).join(' / '),
-    bText: (m.b || []).join(' / '),
     ...scoreOf(m),
   };
 }
@@ -288,7 +279,7 @@ Page({
       if (!uid || !all.length) return null;
       const nm = p.name || '球友'; // 没设置昵称的
       return {
-        name: nm, uid, initial: initialOf(nm), color: colorOf(nm), level: '—', levelLbl: '待定级', rankText: '还没有比赛记录',
+        name: nm, uid, level: '—', levelLbl: '待定级', rankText: '还没有比赛记录',
         played: 0, win: 0, lose: 0, rate: '—', recent: [0, 1, 2, 3, 4].map((i) => ({ i, none: true })),
       };
     }
@@ -296,8 +287,7 @@ Page({
     const recent = R.newestFirst(all).filter((m) => isNormal(m) && ((m.aKeys || []).indexOf(uid) >= 0 || (m.bKeys || []).indexOf(uid) >= 0))
       .slice(0, 5).map((m, i) => ({ i, w: m.winner === ((m.aKeys || []).indexOf(uid) >= 0 ? 'a' : 'b') }));
     return {
-      name, uid, initial: initialOf(name), color: colorOf(name),
-      level: R.fmt(s.level), levelLbl: s.provisional ? '定级中' : '水平分',
+      name, uid, level: R.fmt(s.level), levelLbl: s.provisional ? '定级中' : '水平分',
       rankText: !s.boardRank ? '未开启公开展示，不在排行榜里' : `排名第 ${s.boardRank} 位` + (s.provisional ? ' · 定级中' : ''),
       played: s.played, win: s.win, lose: s.played - s.win, rate: s.rate, recent,
     };

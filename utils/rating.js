@@ -85,10 +85,6 @@ function expectedWin(ra, rb, setGames, bestOf) {
   return bestOf === 3 ? ps * ps * (3 - 2 * ps) : ps;
 }
 
-function expectedPerf(ra, rb, setGames, bestOf) {
-  return (1 - WIN_WEIGHT) * expectedShare(ra, rb) + WIN_WEIGHT * expectedWin(ra, rb, setGames, bestOf);
-}
-
 // 一场的份量和综合表现：得局率部分按局数、胜负部分按局制固定，合起来 perf / expPerf 是按份量加权的平均，
 //   变化 ∝ weight × (perf − expPerf)。正式计算和赛前模拟都用这个
 function weighOf(share, winScore, mine, opp, setGames, bestOf, total) {
@@ -562,7 +558,7 @@ function matchupPreview(ratings, players, matches, opts) {
 module.exports = {
   ordered, newestFirst,
   DEFAULT_LEVEL, PROVISIONAL, SELF_LEVELS, WIN_WEIGHT, FULL_GAMES, DAMP_GAP,
-  expectedShare, setWinProb, expectedWin, expectedPerf, mismatchDamp, drawStageOrder,
+  expectedShare, setWinProb, expectedWin, mismatchDamp, drawStageOrder,
   computeRatings, ratingsOf, startLevelsFrom, ratingOf, levelOf, tierOf, fmt, fmtTier, fmtDelta, whyOf, unratedOf,
   simulateMatch, matchupPreview, scorePresets,
 };

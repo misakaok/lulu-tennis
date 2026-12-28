@@ -6,7 +6,6 @@ const S = require('./stats');
 const { outcomeOf, isNormal, initialOf, colorOf } = require('./rules');
 const { stageText } = require('./event');
 const CA = require('./career');
-const SE = require('./season');
 const H = require('./highlight');
 
 const NONE = S.NONE;
@@ -160,12 +159,11 @@ function partnersView(matches, key, name) {
 
 /**
  * profiles: { uid: 本人资料 }（db.cachedProfiles）；players: db.fetchPlayersFull；matches: 正式战绩
- * 返回 { profile, ambiguous, level, stats, rows, career }，没有这个人时 profile 为 null
+ * 返回 { profile, level, stats, rows, career }，没有这个人时 profile 为 null
  */
-// 生涯成就和各赛季战绩（utils/career.js），整理成页面直接能用的文字
+// 生涯成就（utils/career.js），整理成页面直接能用的文字
 function careerView(matches, uid, name, history, pre) {
   const c = CA.career(matches, uid, name, history, pre);
-  const cur = SE.current();
   // 生涯成就下面一行小字的 3 项（去掉常年为 0 的「决赛 / 当前连胜」）；有冠军时首项高亮「冠军」，未夺冠时显示「参加活动」
   const cells = [
     c.titles.length ? { n: String(c.titles.length), l: '冠军' } : { n: String(c.events), l: '参加活动' },
@@ -178,12 +176,11 @@ function careerView(matches, uid, name, history, pre) {
     played: c.played, win: c.win, lose: c.lose, rate: c.rate,
     single: { played: c.single.played, win: c.single.win }, double: { played: c.double.played, win: c.double.win },
     cells,
-    lines: [], got: c.got, total: c.badges.length, pct: c.badges.length ? Math.round((c.got / c.badges.length) * 100) : 0,
+    got: c.got, total: c.badges.length, pct: c.badges.length ? Math.round((c.got / c.badges.length) * 100) : 0,
     // 徽章进度条：progress 是「已有/需要」，达成的是 100
     badges: c.badges.map((b) => { const [v, need] = String(b.progress).split('/').map(Number); return Object.assign({}, b, { pct: b.got ? 100 : need ? Math.min(100, Math.round((v / need) * 100)) : 0 }); }),
     nemesis: c.nemesis, prey: c.prey,
-    titles: c.titles.map((t) => ({ title: t.title, date: t.date })),
-    seasons: c.seasons.map((s) => ({ season: s.season, now: s.season === cur, played: s.played, wl: `${s.win}-${s.lose}`, rate: s.played ? s.rate + '%' : NONE, titles: s.titles })),
+    titles: c.titles,
   };
 }
 
@@ -290,11 +287,11 @@ function clutchView(matches, key, name) {
   const pct = (w, t) => (t ? Math.round((w / t) * 100) + '%' : NONE);
   return {
     played: normal.length,
-    tb: { played: tbTot, win: tbWon, rate: pct(tbWon, tbTot), sub: tbTot ? `${tbWon} 胜 ${tbTot - tbWon} 负` : '暂无抢七' },
-    tight: { played: tightTot, win: tightWon, rate: pct(tightWon, tightTot), sub: tightTot ? `${tightWon} 胜 ${tightTot - tightWon} 负` : '暂无胶着盘' },
-    comeback: { played: cbTot, win: cbWon, rate: pct(cbWon, cbTot), sub: cbTot ? `${cbWon}/${cbTot} 场逆转` : '暂无多盘落后' },
-    single: { played: sTot, win: sWin, lose: sTot - sWin, rate: sTot ? Math.round((sWin / sTot) * 100) : 0 },
-    double: { played: dTot, win: dWin, lose: dTot - dWin, rate: dTot ? Math.round((dWin / dTot) * 100) : 0 },
+    tb: { played: tbTot, win: tbWon, rate: pct(tbWon, tbTot) },
+    tight: { played: tightTot, win: tightWon, rate: pct(tightWon, tightTot) },
+    comeback: { played: cbTot, win: cbWon, rate: pct(cbWon, cbTot) },
+    single: { played: sTot, win: sWin, rate: sTot ? Math.round((sWin / sTot) * 100) : 0 },
+    double: { played: dTot, win: dWin, rate: dTot ? Math.round((dWin / dTot) * 100) : 0 },
   };
 }
 
@@ -442,7 +439,7 @@ function styleView(matches, key, name, ratings, clutch) {
 function relationsView(nemesis, prey, mate, profiles) {
   if (!nemesis && !prey && !mate) return null;
   const cell = (l, d, r) => (r
-    ? { l, d, name: r.name, initial: initialOf(r.name), color: colorOf(r.name), rec: `${r.win} 胜 ${r.lose} 负`, uid: profiles && profiles[r.key] ? r.key : '' }
+    ? { l, d, name: r.name, rec: `${r.win} 胜 ${r.lose} 负`, uid: profiles && profiles[r.key] ? r.key : '' }
     : { l, d, none: true });
   return [cell('克星', '输给 TA 最多', nemesis), cell('苦主', '赢 TA 最多', prey), cell('最佳拍档', '搭档胜率最高', mate)];
 }
@@ -470,7 +467,6 @@ function playerView(profiles, players, matches, uid) {
   const r = stats.ratings.players[uid] || null;
   const mine = R.newestFirst(matches).filter((m) => sideOf(m, uid, p.name)); // 第一行的涨跌就是最近一次变化
   const wins = mine.filter((m) => isNormal(m) && m.winner === sideOf(m, uid, p.name)).length;
-  const ambiguous = false;
   const deltaOf = {};
   (r ? r.history : []).forEach((h) => { deltaOf[h.id] = h; });
   const tagsOf = H.tagsOf(matches || [], stats.ratings); // 按数组引用缓存（共享数组时和战绩页、比赛详情同一次），结果只读
@@ -487,7 +483,6 @@ function playerView(profiles, players, matches, uid) {
   const stv = styleView(matches || [], uid, p.name, stats.ratings, cl);
   return {
     profile: { uid, name: p.name, initial: initialOf(p.name), color: colorOf(p.name), gender: S.GENDER[p.gender] || '性别未填', shown },
-    ambiguous,
     level: {
       // 比赛等级（由正式比赛算）和自评等级（资料里填的）分开标注；没有就是「待定级」
       match: r ? R.fmt(r.level) : UNRATED,
@@ -515,8 +510,8 @@ function playerView(profiles, players, matches, uid) {
   };
 }
 
-// 某一年（默认当年）的年度网球战报摘要：纯从正式比赛（及本人可选的球拍年度统计）计算，客观展示不做主观评价
-function annualView(view, matches, key, name, yearStr, racketStats) {
+// 某一年（默认当年）的年度网球战报摘要：纯从正式比赛计算，客观展示不做主观评价
+function annualView(view, matches, key, name, yearStr) {
   const year = String(yearStr || (view && view.heatmap && view.heatmap.year) || new Date().getFullYear());
   const prefix = year + '-';
   const mine = R.ordered(matches).filter((m) => String(m.date || '').indexOf(prefix) === 0 && sideOf(m, key, name));
@@ -558,11 +553,6 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
   // 最佳拍档、抢七只算这一年的（view.partners / view.clutch 是历年全部，不能直接用）
   const pv = partnersView(mine, key, name);
   const bestMate = pv && pv.best ? pv.best : null;
-  const rk = racketStats && racketStats.hasData ? {
-    yearStrings: racketStats.yearStrings || 0,
-    yearPlayHours: racketStats.yearPlayHours || '0 小时',
-    topString: racketStats.topString ? racketStats.topString.name : '',
-  } : null;
   const prof = (view && view.profile) || { name: name || '', initial: initialOf(name || ''), color: colorOf(name || '') };
   const lv = (view && view.level) || { match: UNRATED, tier: '' };
   const style = (view && view.style) || { unlocked: false, played: 0, need: STYLE_MIN, axes: [], tags: [] };
@@ -584,7 +574,6 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
     tbRate: tbTot ? Math.round((tbWon / tbTot) * 100) + '%' : '',
     tbSub: tbTot ? `${tbWon} 胜 ${tbTot - tbWon} 负` : '',
     style,
-    racket: rk,
     headline: played
       ? `${year} 年出勤 ${days} 天 · 完赛 ${played} 场 · 赢下 ${gamesWon} 局`
       : `${year} 年还没有正式比赛`,

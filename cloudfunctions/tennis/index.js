@@ -1,4 +1,4 @@
-// 网球小程序云函数：成员准入、管理员发布活动、报名、对阵、录分、比分纠错和正式战绩。
+// 网球小程序云函数：成员名单、管理员发布活动、报名、对阵、录分、比分纠错和正式战绩。
 // 身份只来自 cloud.getWXContext().OPENID，所有权限在服务端校验。
 // 日常比赛的录入已停用（2026-12-08，大家都在活动里打）：以前录的照常显示、计入战绩，只有管理员能更正、撤销。
 // 评价、简介、关注、相册等内容功能接口已删除；旧数据仅由既有删除／清理流程处理。
@@ -831,7 +831,7 @@ async function saveProfile({ name, avatar, level, gender, shown, shownVer }, uid
       savedDoc = now;
     }
   }
-  // 成员名单里的昵称（准入时填的）跟着资料昵称走，两边保持一致；只更新已有的成员记录，不新建
+  // 成员名单里的昵称跟着资料昵称走，两边保持一致；只更新已有的成员记录，不新建
   await db.collection('members').where({ _id: uid, name: _.neq(nm) }).update({ data: { name: nm } }).catch(() => {});
   return { profile: publicPlayer(Object.assign({}, savedDoc || {}, data, { updatedAt: Date.now() })) };
 }
@@ -3140,8 +3140,6 @@ async function mySignups(_d, uid) {
   return { list: list.map(publicSignup) };
 }
 
-const ping = async () => ({}); // 现在的小程序不再调用；保留给旧版本（不保留会报「未知操作」），只校验成员资格、顺带触发旧记录迁移
-
 // 一次返回前端统计要用的全部数据（只读）：比赛记录（已在服务端判定 official / pending，不认可的 invalid 不返回）+ 球员资料。
 // 前端原来要分别 count + 分页读三个集合（约 9 次调用），现在 1 次。
 // 云函数返回的数据有大小上限（DATASET_MAX_BYTES）。球员资料只返回前端要用的字段（utils/db.js 的 buildPlayers）；比赛记录原样返回（很多页面直接用）。
@@ -3304,7 +3302,7 @@ async function createMemberProfile(target, gender, uid) {
   return { ok: true, created: true };
 }
 
-const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, removeDraw: 1, restoreDraw: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, auditSignups: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, setDrawCup: 1, pinDraw: 1, setFillByes: 1, setPoolTier: 1, bannerAdd: 1, bannerSet: 1, bannerMove: 1, bannerRemove: 1 };
+const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, removeDraw: 1, restoreDraw: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, setDrawCup: 1, pinDraw: 1, setFillByes: 1, setPoolTier: 1, bannerAdd: 1, bannerSet: 1, bannerMove: 1, bannerRemove: 1 };
 
 // 本人状态：谁都能用，status 一律回 active（旧版小程序据此不进准入页）；顺手登记进成员名单（register）
 async function memberStatus(_d, uid) {
@@ -3318,13 +3316,6 @@ async function memberStatus(_d, uid) {
   out.joinedAt = tsOf({ createdAt: m.decidedAt || m.appliedAt }) || tsOf(me);
   return out;
 }
-
-// 旧版小程序（2.0.1 及以前）的准入页还会调这两个：谁都能直接用，直接告诉它；顺手登记进成员名单
-async function applyMember(_d, uid) {
-  await register(uid);
-  return { status: 'active' };
-}
-const acceptInvite = applyMember;
 
 // 管理员看：正式成员、已移除。「历史球友」导入（importMembers）2026-12-03 删掉了；待审核和球队口令 12-17 随准入页一起删掉了
 // 运营统计的成局率：因「报名人数不够」删除的活动算没成局（网关不下发已删除的活动）。
@@ -3400,42 +3391,9 @@ async function allDocs(col, where) {
   }
 }
 
-// 报名数据核对（仅管理员，只读）：修复前报名记录的名字是客户端填的，可能被冒名。
-// 找出：报名名字 / 搭档名字和对应账号的昵称（含曾用名）对不上的、同一活动里不同账号用同一个名字的。
-async function auditSignups() {
-  const [su, profs, draws] = await Promise.all([allDocs('signups'), allDocs('players', { self: true }), allDocs('draws')]);
-  const prof = {};
-  profs.sort((a, b) => tsOf(a) - tsOf(b)).forEach((p) => { if (p._openid && !prof[p._openid]) prof[p._openid] = p; });
-  const drawOf = {};
-  draws.forEach((d) => { drawOf[d._id] = d; });
-  const known = (uid, name) => { const p = prof[uid]; return !!p && (p.name === name || (p.formerNames || []).indexOf(name) >= 0); };
-  const issues = [];
-  const add = (s, who, name, uid, problem) => {
-    const d = drawOf[s.drawId];
-    issues.push({
-      id: s._id + '#' + who, drawId: s.drawId, drawTitle: d ? E.titleOf(d) : '（活动不存在）', drawDeleted: !!(d && d.deleted),
-      who, name, uid: uid || '', uidTail: String(uid || '').slice(-6), nickname: (prof[uid] && prof[uid].name) || '', problem,
-    });
-  };
-  const byDraw = {};
-  su.forEach((s) => {
-    if (!s._openid) add(s, '报名人', s.name, '', '没有报名人 ID');
-    else if (!prof[s._openid]) add(s, '报名人', s.name, s._openid, '报名人没有设置资料');
-    else if (!known(s._openid, s.name)) add(s, '报名人', s.name, s._openid, '报名名字和本人昵称（含曾用名）对不上');
-    if (s.partner && s.partnerId && !known(s.partnerId, s.partner)) add(s, '搭档', s.partner, s.partnerId, prof[s.partnerId] ? '搭档名字和搭档账号的昵称（含曾用名）对不上' : '搭档账号没有设置资料');
-    const m = byDraw[s.drawId] = byDraw[s.drawId] || {};
-    [[s.name, s._openid], [s.partner, s.partnerId]].forEach(([n, u]) => { if (n && u) (m[n] = m[n] || {})[u] = s; });
-  });
-  Object.keys(byDraw).forEach((d) => Object.keys(byDraw[d]).forEach((n) => {
-    const owners = Object.keys(byDraw[d][n]);
-    if (owners.length > 1) owners.forEach((u) => add(byDraw[d][n][u], '同名', n, u, `同一活动里有 ${owners.length} 个账号用了「${n}」这个名字`));
-  }));
-  return { total: su.length, issues };
-}
-
 /* ========== 数据网关：小程序端所有数据库读写都经过这里 ========== */
 // 所有集合在控制台都设为「仅管理端可读写」，小程序端不能直接访问。
-// 这里先校验成员资格，再按白名单只读：网关不再有任何写入（2026-12-08 日常比赛录入停用，原来唯一的写入也去掉了）。
+// 这里按白名单只读：网关不再有任何写入（2026-12-08 日常比赛录入停用，原来唯一的写入也去掉了）。
 // 写入都走专门的云函数操作：报名 signUp / cancelSignup，活动 createDraw / generateDraw / updateDrawInfo / removeDraw，
 // 比分 recordEventMatch / resolveFixture / 改分申请 / revokeMatch，本人资料 saveProfile
 const GW_READ = { matches: 1, players: 1, draws: 1, signups: 1, verified: 1 };
@@ -3791,16 +3749,6 @@ async function racketLogRemove({ id }, uid) {
   await db.collection(RLOGS).doc(id).remove();
   return { removed: 1 };
 }
-// 清除本人的全部球拍和记录（不可恢复）
-async function racketClear({ confirm }, uid) {
-  if (confirm !== true) deny('请确认要清除全部球拍数据');
-  const photos = (await allDocs(RACKETS, { owner: uid })).map((r) => r.photo).filter(Boolean); // 以前版本上传的球拍照片
-  const logs = await db.collection(RLOGS).where({ owner: uid }).remove();
-  const rackets = await db.collection(RACKETS).where({ owner: uid }).remove();
-  await removeFiles(photos);
-  return { rackets: (rackets && rackets.stats && rackets.stats.removed) || 0, logs: (logs && logs.stats && logs.stats.removed) || 0 };
-}
-
 /* ---------- LULU 积分：管理员按最终名次补录一站（比赛可能在其他平台打完），云端结算 ----------
  * 集合 cup_stops（仅管理端可读写，不在网关白名单里）。一站一条记录，名次和结算结果（results）都存在这一条里：
  * 重复保存 / 发布、更正名次都是更新同一条，年度榜按已发布的站实时累加，不会重复加分。
@@ -4136,7 +4084,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, setBout, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, bannerList, bannerAdd, bannerSet, bannerMove, bannerRemove, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, setBout, removeDraw, restoreDraw, pinDraw, closeDraw, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, bannerList, bannerAdd, bannerSet, bannerMove, bannerRemove, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

@@ -28,7 +28,7 @@ test('赛季：按比赛日期的自然年划分，当前赛季总在列表里�
   assert.deepStrictEqual([a.played, a.win, a.lose], [2, 1, 1]);
 });
 
-test('生涯：场数、连胜、冠军、赛季战绩；弃权和中途退赛不算场数，但决赛弃权胜算夺冠', () => {
+test('生涯：场数、连胜、冠军；弃权和中途退赛不算场数，但决赛弃权胜算夺冠', () => {
   const ms = [
     mk('2025-03-01', 'a'), mk('2025-03-02', 'a'), mk('2025-03-03', 'a'), mk('2025-03-04', 'b'),
     mk('2025-05-01', 'a', { drawId: 'd1', drawTitle: '春季赛', stage: '半决赛' }),
@@ -46,8 +46,6 @@ test('生涯：场数、连胜、冠军、赛季战绩；弃权和中途退赛�
   assert.deepStrictEqual(c.titles.map((t) => t.title), ['秋季赛', '春季赛']); // 最近的在前；弃权胜也算
   assert.strictEqual(c.events, 4);
   assert.strictEqual(c.peak, 2.9);
-  assert.strictEqual(c.first, '2025-03-01');
-  assert.deepStrictEqual(c.seasons.map((s) => [s.season, s.played, s.win, s.lose, s.titles]), [['2026', 1, 0, 1, 1], ['2025', 6, 5, 1, 1]]);
   // 对手 B 的角度：同一批比赛，胜负相反
   const b = CA.career(ms, 'ub', 'B', []);
   assert.deepStrictEqual([b.played, b.win, b.titles.length, b.finals], [7, 2, 1, 3]);
@@ -75,14 +73,12 @@ test('徽章：达成的标出来，没达成的给进度；送蛋、逆转、�
   assert.strictEqual(CA.career(ms, 'nobody', 'N', []).got, 0);
 });
 
-test('球员主页：带出生涯和赛季（按用户 ID，同名的人不会算进来）', () => {
+test('球员主页：带出生涯（按用户 ID，同名的人不会算进来）', () => {
   const ms = [mk('2026-02-01', 'a'), { _id: 'y', date: '2026-02-02', a: ['A'], b: ['B'], aKeys: ['other'], bKeys: ['ub'], winner: 'a', sets: [{ a: 4, b: 0 }], type: 'single' }];
   const v = PV.playerView({ ua: { name: 'A' } }, [{ name: 'A', uid: 'ua' }], ms, 'ua');
   assert.strictEqual(v.career.has, true);
-  assert.deepStrictEqual(v.career.seasons.map((s) => [s.season, s.played, s.wl]), [['2026', 1, '1-0']]);
   assert.deepStrictEqual(v.career.cells.map((x) => x.l), ['参加活动', '最长连胜', '最高等级']);
   assert.strictEqual(v.career.cells.find((x) => x.l === '最高等级').n !== '暂无', true);
-  assert.deepStrictEqual(v.career.lines, []);
   const champView = PV.playerView({ ua: { name: 'A' } }, [{ name: 'A', uid: 'ua' }], [mk('2026-03-01', 'a', { drawId: 'd1', drawTitle: '春季活动', stage: '最后一轮' })], 'ua');
   assert.deepStrictEqual(champView.career.cells.map((x) => x.l), ['冠军', '最长连胜', '最高等级']);
   assert.strictEqual(champView.career.cells[0].cls, 'hot');
@@ -230,7 +226,7 @@ test('阶段名：叫「决赛 / 半决赛 / 1/4 决赛 / N 强」（12-17 放�
 });
 
 test('同一天同一活动先录第 5 场再补第 1 场：水平分、亮点、连胜、生涯、战绩列表都按场次先后，第一行就是最近一次涨跌', () => {
-  const R = require('../utils/rating'), H = require('../utils/highlight'), S = require('../utils/stats'), PV = require('../utils/player'), CA = require('../utils/career');
+  const R = require('../utils/rating'), S = require('../utils/stats'), PV = require('../utils/player'), CA = require('../utils/career');
   const mk = (n, winner, at) => ({ _id: 'm' + n, drawId: 'd', drawKey: 'rb' + n, date: '2026-12-20', type: 'single', a: ['甲'], b: ['乙'], aKeys: ['u1'], bKeys: ['u2'], winner, sets: [winner === 'a' ? { a: 4, b: 2 } : { a: 2, b: 4 }], outcome: 'normal', createdAt: at });
   // 实际顺序：乙先赢 1 场，甲再连赢 4 场；第 1 场最后才补录
   const ms = [mk(1, 'b', 99), mk(2, 'a', 2), mk(3, 'a', 3), mk(4, 'a', 4), mk(5, 'a', 1)];

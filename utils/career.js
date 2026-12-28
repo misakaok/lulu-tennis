@@ -4,7 +4,6 @@
 const { isNormal } = require('./rules');
 const E = require('./event');
 const { tsOf } = E;
-const SE = require('./season');
 const H = require('./highlight');
 const { ordered } = require('./rating');
 
@@ -53,7 +52,7 @@ function teamFinals(matches) {
     const date = String(md.date || '') >= String(ms.date || '') ? (md.date || ms.date || '') : (ms.date || '');
     out.push({
       drawId: ms.drawId, drawTitle: md.drawTitle || ms.drawTitle || '活动', date,
-      ts: Math.max(tsOf(ms), tsOf(md)), season: SE.seasonOf(md) || SE.seasonOf(ms),
+      ts: Math.max(tsOf(ms), tsOf(md)),
       winner, a: sa.names, aKeys: sa.keys, b: sb.names, bKeys: sb.keys, s: ms, d: md,
     });
   });
@@ -100,29 +99,24 @@ function career(matches, key, name, history, pre) {
   const mine = ordered(matches).filter((m) => sideOf(m, key, name));
   const c = {
     played: 0, win: 0, lose: 0, rate: 0, titles: [], finals: 0, events: 0, streak: 0, bestStreak: 0,
-    peak: null, single: { played: 0, win: 0 }, double: { played: 0, win: 0 }, first: '', bagels: 0, comebacks: 0, seasons: [],
+    peak: null, single: { played: 0, win: 0 }, double: { played: 0, win: 0 }, bagels: 0, comebacks: 0,
     tbWins: 0, bestDay: 0, upsets: 0, bestWeeks: 0, partners: 0, revenges: 0, nemesis: null, prey: null,
   };
-  const draws = {}, bySeason = {}, opp = {}, days = {}, weeks = {}, mates = {};
-  const seasonRow = (s) => bySeason[s] || (bySeason[s] = { season: s, played: 0, win: 0, titles: 0 });
+  const draws = {}, opp = {}, days = {}, weeks = {}, mates = {};
   mine.forEach((m) => {
     const side = sideOf(m, key, name), o = side === 'a' ? 'b' : 'a', won = m.winner === side;
-    const season = SE.seasonOf(m);
     if (m.drawId) draws[m.drawId] = 1;
     if (isFinal(m)) {
       c.finals++;
-      if (won) { c.titles.push({ title: m.drawTitle || '活动', date: m.date || '', season, _ts: tsOf(m) }); if (season) seasonRow(season).titles++; }
+      if (won) c.titles.push({ title: m.drawTitle || '活动', date: m.date || '', _ts: tsOf(m) });
     }
     if (!isNormal(m)) return; // 弃权、中途退赛：不算场数、胜负和连胜
     c.played++;
-    if (!c.first) c.first = m.date || '';
     const t = m.type === 'double' ? c.double : c.single;
     t.played++;
-    if (season) seasonRow(season).played++;
     if (won) {
       c.win++; t.win++; c.streak++;
       if (c.streak > c.bestStreak) c.bestStreak = c.streak;
-      if (season) seasonRow(season).win++;
     } else c.streak = 0;
     if (H.bagelBy(m, side)) c.bagels++;
     if (H.comebackBy(m, side)) c.comebacks++;
@@ -147,13 +141,10 @@ function career(matches, key, name, history, pre) {
     const side = sideOf(tf, key, name);
     if (!side) return;
     c.finals++;
-    if (tf.winner === side) {
-      c.titles.push({ title: tf.drawTitle, date: tf.date, season: tf.season, _ts: tf.ts });
-      if (tf.season) seasonRow(tf.season).titles++;
-    }
+    if (tf.winner === side) c.titles.push({ title: tf.drawTitle, date: tf.date, _ts: tf.ts });
   });
   c.titles.sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || (y._ts || 0) - (x._ts || 0));
-  c.titles = c.titles.map(({ title, date, season }) => ({ title, date, season }));
+  c.titles = c.titles.map(({ title, date }) => ({ title, date }));
   c.lose = c.played - c.win;
   c.rate = pct(c.win, c.played);
   c.events = Object.keys(draws).length;
@@ -168,10 +159,6 @@ function career(matches, key, name, history, pre) {
   c.partners = Object.keys(mates).length;
   let run = 0, prev = null;
   Object.keys(weeks).map(Number).sort((x, y) => x - y).forEach((w) => { run = prev !== null && w === prev + 1 ? run + 1 : 1; prev = w; if (run > c.bestWeeks) c.bestWeeks = run; });
-  c.seasons = Object.keys(bySeason).sort().reverse().map((s) => {
-    const r = bySeason[s];
-    return Object.assign(r, { lose: r.played - r.win, rate: pct(r.win, r.played) });
-  });
   c.badges = BADGES.map((b) => {
     const v = b.v(c);
     return { id: b.id, name: b.name, desc: b.desc, got: v >= b.need, progress: v >= b.need ? '' : `${v}/${b.need}` };

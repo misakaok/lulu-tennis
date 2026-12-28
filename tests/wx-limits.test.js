@@ -124,7 +124,6 @@ test('中优修复：记中途退赛时普通录分表单和按钮藏起来；�
   ['pkg-manage/history/history.js', 'pkg-manage/cup-mine/cup-mine.js'].forEach((p) => assert.ok(rd(p).includes('onShow() { if (this.opened) this.load(); this.opened = true; }'), p));
   const cl = rd('utils/cloud.js');
   ['updateDrawSettings', 'closeDraw'].forEach((a) => assert.ok(cl.includes(a + ": ['draws', 'signups', 'requests']"), a));
-  assert.ok(cl.includes('auditSignups: 1'));
 });
 
 module.exports = T;

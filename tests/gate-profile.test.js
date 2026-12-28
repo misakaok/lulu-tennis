@@ -62,7 +62,7 @@ test('报名时还没资料：活动详情带去资料页（from=signup）昵称
   const p = profile(store, nav, saved);
   p.onLoad({ from: 'signup' });
   await tick();
-  assert.strictEqual(p.data.tip, '报名前请先设置昵称');
+  assert.strictEqual(p.data.tip, '报名前请先填写昵称和性别');
   assert.strictEqual(p.data.name, '小林', '昵称预填');
   await p.save();
   assert.deepStrictEqual(saved, [], '没选性别不保存');
@@ -76,7 +76,7 @@ test('报名时还没资料：活动详情带去资料页（from=signup）昵称
   const js = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.js'), 'utf8');
   assert.ok(!/稍后再设置|fromGate/.test(xml + js) && !/after_gate|from === 'join'/.test(js), '第一次打开的自动跳转删掉了（12-17）');
   const view = fs.readFileSync(path.join(__dirname, '../pages/draw-view/draw-view.js'), 'utf8');
-  assert.ok(/title: '先设置昵称'[^\n]*\n[^\n]*profile\?from=signup/.test(view), '点报名时没资料：提示先设置昵称、去资料页');
+  assert.ok(/title: '先设置昵称和性别'[^\n]*\n[^\n]*profile\?from=signup/.test(view), '点报名时没资料：提示先设置昵称和性别、去资料页');
 
   // 平时从「我的」进来编辑：保存后照旧返回
   const nav3 = [];

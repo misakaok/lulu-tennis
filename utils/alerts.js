@@ -10,7 +10,6 @@
 //   · 我自己的操作不提示：我录的 / 我改的比赛直接记成看过；在活动详情里做的操作，详情页读完会按最新内容记成看过。
 //   · 只用这次从云端读到的数据算（活动、战绩、我的报名任一项没读到就不更新），不用本机缓存先画，免得标签闪现又消失。
 //   · 「已递补 / 进入候补」要云端 mySignups 带 waiting（旧版云函数没有时这两种标签不出现）。
-// 本机记录随 utils/member.js 的 clearProtected 清掉（退出成员身份）。
 const E = require('./event');
 const ID = require('./ident');
 
@@ -260,24 +259,16 @@ async function refresh() {
   } catch (e) {} // 读不到：保留上次的，不误判
 }
 
-// 退出成员身份 / 换账号：忘掉内存里的结果和角标
-function reset() {
-  mem = null;
-  last = { uid: '', draws: {}, matches: {}, moved: {}, ver: last.ver + 1 };
-  ctx = { draws: null, matches: null, mySignups: null };
-  applyBadges();
-}
-
 const drawTagOf = (id) => (last.draws[id] ? TAGS[last.draws[id]] : null);
 // 「我的下一场」这一场有没有变：活动级的变了，或者正好是这一场的单场安排变了
 const nextMoved = (drawId, key) => { const m = last.draws[drawId] === 'moved' && last.moved[drawId]; return !!m && (m.info || m.keys.indexOf(key) >= 0); };
 const matchTags = () => { const out = {}; Object.keys(last.matches).forEach((id) => { out[id] = MATCH_TAGS[last.matches[id]]; }); return out; }; // { 比赛ID: '新' | '比分有改动' }
 const version = () => last.ver;
-const uid = () => last.uid; // 现在这份结果是哪个账号的（reset 后为空）
+const uid = () => last.uid; // 现在这份结果是哪个账号的（还没算过为空）
 const isAppHidden = () => appHidden;
 
 module.exports = {
   KEY, ACT_TAB, MATCH_TAB, MAX_MATCHES, TAGS, ORDER, MATCH_TAGS,
-  drawSig, drawTag, updateDraws, updateMatches, seeDraw, seeMatches, viewMatches, refresh, reset, applyBadges,
+  drawSig, drawTag, updateDraws, updateMatches, seeDraw, seeMatches, viewMatches, refresh, applyBadges,
   drawTagOf, nextMoved, matchTags, version, uid, isAppHidden, MAX_GONE,
 };

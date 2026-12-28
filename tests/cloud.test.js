@@ -298,11 +298,9 @@ test('被移除的成员：照样能用，但球员资料带 left（选人的地
     const make = (ents) => env.call('admin', 'createDraw', { draw: { title: '选人', mode: 'bracket', size: 4, entrants: ents, lines: D.makeBracket(ents, [], 4), uidOf: Object.fromEntries(ents.map((n) => [n, n.toLowerCase()])) } });
     no(await make(['Alice', 'Bob', 'Carl', 'Eve']), /「Bob」已不是正式成员/);
     ok(await make(['Alice', 'Carl', 'Eve', 'Owner']));
-    // 被移除的人照样能打开小程序、查状态（12-17 起不拦人），但不会自己登记回名单（旧版准入页的申请、用口令也不会）；
+    // 被移除的人照样能打开小程序、查状态（12-17 起不拦人），但不会自己登记回名单；
     //   管理员「恢复为成员」后标记消失，原来的资料和战绩接上，又能选、能记
-    ok(await env.call('bob', 'ping', {}));
     assert.strictEqual(ok(await env.call('bob', 'memberStatus')).status, 'active');
-    ok(await env.call('bob', 'applyMember', { name: 'Bob' }));
     assert.strictEqual(env.coll('members').bob.status, 'removed');
     assert.strictEqual(ok(await env.call('alice', 'dataset', {})).players.find((p) => p.name === 'Bob').left, true);
     ok(await env.call('admin', 'reviewMember', { uid: 'bob', approve: true }));
@@ -1321,23 +1319,18 @@ test('原因只能从固定选项里选：手写文字一律拒绝；改分原�
   wd.reason = '旧的手写退赛原因';
   assert.strictEqual(ok(await env.call('owner', 'drawRequests', { drawId: 'd1' })).list.find((x) => x.type === 'withdraw').reason, '');
 });
-test('旧版准入页（2.0.1）：申请加入、用口令加入都直接回正式成员，不检测昵称、不写邀请；被移除的也能进、不登记回名单；不再接收「拒绝」；移除原因只能是固定选项', async () => {
+test('成员管理：不再接收「拒绝」；移除原因只能是固定选项；被移除的不登记回名单，手写的旧原因不下发', async () => {
   const env = setup();
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'admin';
   try {
     env.put('members', { _id: 'admin', status: 'active' });
-    assert.strictEqual(ok(await env.call('n1', 'applyMember', { name: '新人', note: '手写说明' })).status, 'active');
-    assert.strictEqual(ok(await env.call('n2', 'acceptInvite', { code: 'OLDCODE', name: '一二三四五六七八九十一' })).status, 'active');
-    assert.deepStrictEqual([env.coll('members').n1.name, env.coll('members').n1.note, env.coll('members').n2.name], ['', undefined, ''], '旧版带来的昵称、说明都不存');
-    assert.ok(!env.textChecks.length, '不再检测准入昵称');
-    assert.ok(!Object.keys(env.coll('invites')).length);
+    ok(await env.call('n1', 'memberStatus'));
     no(await env.call('admin', 'reviewMember', { uid: 'n1', approve: false, reason: '不认识这位球友' }), /没有要审核的申请/);
     assert.strictEqual(env.coll('members').n1.status, 'active');
     no(await env.call('admin', 'removeMember', { uid: 'alice', reason: '手写的移除原因' }), /固定选项/);
     ok(await env.call('admin', 'removeMember', { uid: 'alice', reason: '本人要求退出' }));
-    assert.strictEqual(ok(await env.call('alice', 'applyMember', { name: 'Alice' })).status, 'active', '被移除的旧版小程序也能进');
-    ok(await env.call('alice', 'acceptInvite', { code: 'OLDCODE' }));
+    ok(await env.call('alice', 'memberStatus'));
     assert.strictEqual(env.coll('members').alice.status, 'removed', '不登记回名单');
     Object.assign(env.coll('members').alice, { reason: '旧的手写移除原因' });
     assert.ok(!JSON.stringify(ok(await env.call('alice', 'memberStatus'))).includes('旧的手写移除原因'));
@@ -1461,25 +1454,6 @@ test('成员管理：环境变量里的管理员总在「成员」里（即使�
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
 });
 
-test('数据核对：找出冒名报名、搭档名字不符、同活动同名；曾用名不算问题；只有管理员能用', async () => {
-  const env = setup();
-  const old = process.env.ADMIN_OPENIDS;
-  process.env.ADMIN_OPENIDS = 'owner';
-  try {
-    env.coll('players').p_bob.formerNames = ['Bobby'];
-    env.put('signups', { _id: 's1', _openid: 'alice', drawId: 'd1', name: 'Alice' });               // 正常
-    env.put('signups', { _id: 's2', _openid: 'bob', drawId: 'd1', name: 'Bobby' });                 // 曾用名，正常
-    env.put('signups', { _id: 's3', _openid: 'eve', drawId: 'd1', name: 'Carl' });                  // 冒名
-    env.put('signups', { _id: 's4', _openid: 'carl', drawId: 'd2', name: 'Carl', partner: 'Bob', partnerId: 'eve' }); // 搭档名字不符
-    env.put('signups', { _id: 's5', _openid: 'carl', drawId: 'd1', name: 'Carl' });                 // 和 s3 同活动同名
-    const r = ok(await env.call('owner', 'auditSignups'));
-    assert.strictEqual(r.total, 5);
-    const has = (id, re) => r.issues.some((x) => x.id.startsWith(id) && re.test(x.problem));
-    assert.ok(has('s3', /对不上/)); assert.ok(has('s4', /搭档/)); assert.ok(has('s3', /同一活动/)); assert.ok(has('s5', /同一活动/));
-    assert.ok(!r.issues.some((x) => x.id.startsWith('s1') || x.id.startsWith('s2')));
-    no(await env.call('alice', 'auditSignups'), /管理员/);
-  } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
-});
 test('活动申请列表：活动的审计留档再多，也不会把退赛申请挤掉（drawRequests / drawDetail 一致）', async () => {
   const env = setup();
   env.coll('draws').d1.status = 'drawn';
@@ -1515,8 +1489,9 @@ test('相册已停用：不能读取照片数量；检测推送只处理球员�
 });
 
 
-test('resetScores 已移除：调用一律按未知操作拒绝', async () => {
+test('已移除的操作：调用一律按未知操作拒绝（清空战绩、旧准入页、数据核对、清除全部球拍）', async () => {
   const env = setup();
+  for (const a of ['ping', 'applyMember', 'acceptInvite', 'auditSignups', 'racketClear']) no(await adminCall(env, 'owner', a, { confirm: true }), /未知操作/);
   no(await adminCall(env, 'owner', 'resetScores', { confirm: '清空全部战绩' }), /未知操作/);
 });
 
@@ -1529,9 +1504,9 @@ test('成员记录读取超时（2026-12-04）：入口不看成员记录，普�
   env.beforeDocGet = env.beforeQuery = down;
   ok(await env.call('alice', 'mySignups'));
   ok(await env.call('newbie', 'mySignups'));
-  for (const [uid, action, data] of [['alice', 'memberStatus'], ['bob', 'memberStatus'], ['newbie', 'memberStatus'], ['newbie', 'applyMember', { name: '换个昵称' }]]) {
-    const r = await env.call(uid, action, data);
-    assert.ok(r.ok === false && !('status' in r), `${uid} ${action}：${JSON.stringify(r)}`);
+  for (const uid of ['alice', 'bob', 'newbie']) {
+    const r = await env.call(uid, 'memberStatus');
+    assert.ok(r.ok === false && !('status' in r), `${uid}：${JSON.stringify(r)}`);
     assert.match(r.error, /服务器出错/);
   }
   assert.strictEqual(JSON.stringify(env.coll('members')), before, '读不到时不登记、不把被移除的改回、不覆盖');
@@ -1550,7 +1525,7 @@ test('第一次打开：成员记录没写进去（超时）查状态回服务�
   env.beforeDocWrite = null;
   ok(await env.call('z1', 'memberStatus'));
   assert.deepStrictEqual([env.coll('members').z1.status, env.coll('members').z1.source], ['active', 'open']);
-  const many = await Promise.all([['memberStatus'], ['memberStatus'], ['applyMember', {}]].map(([a, d]) => env.call('z4', a, d)));
+  const many = await Promise.all([1, 2, 3].map(() => env.call('z4', 'memberStatus')));
   many.forEach(ok);
   assert.strictEqual(env.coll('members').z4.status, 'active');
 });
@@ -2221,12 +2196,11 @@ test('两人退赛登记交错（2026-12-04）：同一活动两名球员的退�
   assert.strictEqual(ok(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Carl', approve: true, policy: 'walkover', reason: '受伤' })).walkovers, 3);
 });
 
-test('订阅消息已移除：没有 notifyTemplates 操作；录分、申请、审核照常', async () => {
+test('订阅消息已移除：没有 notifyTemplates 操作；录分、申请照常', async () => {
   const env = setup();
   assert.strictEqual((await env.call('alice', 'notifyTemplates')).error, '未知操作');
   const { reqId } = await lockedWithRequest(env);
   ok(await env.call('alice', 'respondScoreChange', { requestId: reqId, accept: true }));
-  ok(await env.call('newbie', 'applyMember', { name: '新人' }));
 });
 
 /* ---------- 单场安排 ---------- */

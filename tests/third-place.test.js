@@ -10,7 +10,6 @@ const D = require('../utils/draw');
 const E = require('../utils/event');
 const C = require('../utils/cup');
 const CR = require('../utils/career');
-const S = require('../utils/stats');
 const R = require('../utils/rating');
 const RUL = require('../utils/rules');
 const ID = require('../utils/ident');

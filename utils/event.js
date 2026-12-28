@@ -1026,11 +1026,6 @@ function fillRoom(d, count) {
 const canFillByes = (d, count) => fillRoom(d, count) > 0;
 // 这个活动要补几个空位（没开、或不能补是 0）
 const koFill = (d, count) => (d && d.fillByes === true ? fillRoom(d, count) : 0);
-// 「每组前 2 名和 2 个最佳第 3 名进入淘汰赛」
-function koEntryText(d) {
-  const adv = advOf(d), b = koFill(d);
-  return `每组前 ${adv} 名` + (b ? `和 ${b} 个最佳第 ${adv + 1} 名` : '') + '进入淘汰赛';
-}
 // 各组同一名次之间比成绩：胜率 → 场均净胜盘 → 场均净胜局 → 小组顺序（遭遇赛：总胜率 → 场均总净胜局 → 场均双打净胜局）
 function crossCmp(x, y) {
   const per = (k) => (y.row[k] || 0) * (x.row.played || 1) - (x.row[k] || 0) * (y.row.played || 1);
@@ -1304,5 +1299,5 @@ module.exports = {
   SUB_KEYS, isSubKey, tieKeyOf, lineupOf, gamesOf, tieOf, tieText, tiesOf, lineupPending,
   nickError, splitSafeMap, mergeSafeMap,
   isThirdKey, isRedblue, isBoutKey, SIDES, REDBLUE_MIN, BOUT_MAX, BOUT_TIMES, sidesOf, boutsOf, boutOf, boutError, sidesError, redblueError, splitSides, autoBouts, redblueFor, redblueText,
-  withdrawalsOf, withdrawStage, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, thirdOn, koSpare, canFillByes, koFill, koEntryText,
+  withdrawalsOf, withdrawStage, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, thirdOn, koSpare, canFillByes, koFill,
 };

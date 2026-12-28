@@ -490,7 +490,7 @@ test('分享封面：只画日期、时间和人数（不画活动名称、昵�
   const calls = [], texts2 = [];
   const ctx2 = new Proxy({}, { get: (o, k) => k === 'fillText' ? (t) => texts2.push(t)
     : k === 'measureText' ? (t) => ({ width: String(t).length * 40 })
-    : ['drawImage', 'createLinearGradient', 'arc'].indexOf(k) >= 0 ? (...a) => { calls.push(k); return { addColorStop: noop }; }
+    : ['drawImage', 'createLinearGradient', 'arc'].indexOf(k) >= 0 ? () => { calls.push(k); return { addColorStop: noop }; }
     : (k in o ? o[k] : noop), set: (o, k, v) => { o[k] = v; return true; } });
   const bg = {};
   Card.paint(ctx2, a, bg);

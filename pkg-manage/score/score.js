@@ -1,7 +1,6 @@
 // 活动录分：从签表 / 赛程点进来，双方和赛制都已确定，只填局分
 const E = require('../../utils/event');
 const RT = require('../../utils/rating');
-const R = require('../../utils/rules');
 const db = require('../../utils/db');
 const cloud = require('../../utils/cloud');
 const pick = require('../../utils/pick');
@@ -100,7 +99,7 @@ Page({
     const uidOf = ID.drawUids(d, signups);
     // 顶部双方头像：带用户 ID（有照片显示照片）和性别角标（2026-12-02 补，原来只按名字画首字圆）
     const gOf = S.genderFinder(players || []);
-    const person = (n) => ({ name: n, uid: uidOf[n] || '', gender: gOf(n, uidOf[n]), initial: R.initialOf(n), color: R.colorOf(n) });
+    const person = (n) => ({ name: n, uid: uidOf[n] || '', gender: gOf(n, uidOf[n]) });
     this.ids = { a: ID.idsFor(f.aMembers, uidOf), b: ID.idsFor(f.bMembers, uidOf) };
     const inMatch = !!myId && this.ids.a.concat(this.ids.b).indexOf(myId) >= 0;
     const endedUnplayed = !!d.endedAt && !f.done;

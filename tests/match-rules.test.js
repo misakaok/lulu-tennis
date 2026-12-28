@@ -16,19 +16,6 @@ const T = [];
 const test = (name, fn) => T.push({ name, fn });
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
-function mockWx(store) {
-  return {
-    getStorageSync: (k) => (k in store ? plain(store[k]) : ''),
-    setStorageSync: (k, v) => { store[k] = plain(v); },
-    removeStorageSync: (k) => { delete store[k]; },
-    getStorageInfoSync: () => ({ keys: Object.keys(store) }),
-  };
-}
-function withWx(store, fn) {
-  const saved = global.wx;
-  global.wx = mockWx(store);
-  return Promise.resolve().then(fn).finally(() => { global.wx = saved; });
-}
 function loadPage(file, wx, deps, globals) {
   const filename = path.resolve(__dirname, '..', file);
   let def;
@@ -207,7 +194,7 @@ test('显示：E.scoreText、player.matchRow、highlight、战绩卡、比赛详
   assert.deepStrictEqual([cor.data.setGames, cor.data.bestOf, cor.data.mtb], [8, 1, false]);
   assert.match(cor.data.ruleText, /8 局制/);
 
-  // 战绩页卡片：抢十写 [10-8]，formatText 带决胜盘抢十和 8 局制
+  // 战绩页卡片：抢十写 [10-8]
   const idxPage = loadPage('pages/index/index.js', { hideShareMenu() {}, getStorageSync: () => '' }, {
     '../../utils/db': { cachedMatchesAll: () => [], cachedPlayersFull: () => [], cachedProfile: () => null, cachedOpenid: () => '', profilesOf: () => ({}) },
   });
@@ -215,8 +202,6 @@ test('显示：E.scoreText、player.matchRow、highlight、战绩卡、比赛详
   idxPage.render();
   const cards = idxPage.data.groups[0].items;
   assert.strictEqual(cards[0].setText, '4-2  2-4  [10-8]');
-  assert.match(cards[0].formatText, /6局制.*占先.*决胜盘抢十/);
-  assert.match(cards[1].formatText, /一盘 · 8局制 · 金球/);
 
   // 比赛详情记分牌：抢十盘带 mtb 标记，format 正确
   const matchPage = loadPage('pkg-manage/match/match.js', { getStorageSync: () => '' }, {
@@ -266,7 +251,7 @@ test('显示：决胜盘抢七在战绩卡、比赛详情、改分页、亮点�
   });
   idxPage.setSource([m], [], '', [m]);
   idxPage.render();
-  assert.match(idxPage.data.groups[0].items[0].formatText, /决胜盘抢七/);
+  assert.strictEqual(idxPage.data.groups[0].items[0].setText, '4-2  2-4  [7-5]');
 
   const matchPage = loadPage('pkg-manage/match/match.js', { getStorageSync: () => '' }, {
     '../../utils/db': { cachedMatchesAll: () => [m], cachedPlayersFull: () => [], cachedOpenid: () => '' },

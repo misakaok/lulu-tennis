@@ -100,7 +100,6 @@ Component({
       this.careerBadges = fullCareer ? (fullCareer.badges || []) : [];
       if (fullCareer) {
         const sc = Object.assign({}, fullCareer);
-        delete sc.seasons;
         if (this.data.mine) delete sc.badges;
         shown.career = sc;
       }

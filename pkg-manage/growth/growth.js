@@ -62,7 +62,7 @@ const courtCardOf = (courts, t) => ({ courts: CT.summary(courts, t).courts });
 // 赛季目标入口格子：设了目标写「达成几项 / 共几项」，没设写「未设定」
 const goalTileOf = (gv) => (gv && gv.has ? { n: `${gv.items.filter((x) => x.done).length}/${gv.items.length}`, l: '项已达成' } : { n: '', l: '未设定' });
 // 三个格子上的数在本机记一份（2026-12-04 用户嫌真机上格子的数字出来慢）：只存这几个数，不存记录本身；
-//   同一账号、同一个月才用（「本月」次数跨月就不对了），打开先画，云端读完再更正。退出成员身份时随 clearProtected 清掉
+//   同一账号、同一个月才用（「本月」次数跨月就不对了），打开先画，云端读完再更正
 const TILE_KEY = 'cache_growth_tiles';
 function readTiles(uid, ym) {
   try {

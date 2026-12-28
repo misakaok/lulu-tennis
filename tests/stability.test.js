@@ -108,7 +108,7 @@ test('dataset：只有「未知操作」（旧版云函数）退回分页；网�
 });
 
 /* ---------- 缓存代际保护 ---------- */
-test('缓存代际：读的过程中有写操作 / 清除受保护缓存，晚到的 drawDetail、cloud.fresh 结果不写回缓存', async () => {
+test('缓存代际：读的过程中有写操作，晚到的 drawDetail、cloud.fresh 结果不写回缓存', async () => {
   let gate = null;
   const c = client(async (d) => {
     if (gate) await gate.p;
@@ -137,26 +137,9 @@ test('缓存代际：读的过程中有写操作 / 清除受保护缓存，晚�
   gate = null;
   await c.cloud.fresh('listMembers');
   assert.ok(c.cloud.peek('listMembers'), '没有写入时照常留给别的页面');
-  // 读的时候退出了成员身份（clearProtected）：不把本人资料写回本机
-  gate = deferred();
-  task = c.db.fetchDrawDetail('d1');
-  await flush(); c.member.clearProtected(); gate.resolve();
-  await assert.rejects(task, (e) => e.code === 'CACHE_CLEARED');
-  assert.strictEqual(c.storage.my_profile, undefined);
-  assert.strictEqual(c.db.peekDrawDetail('d1'), null);
   // memo.put 的 since
   assert.strictEqual(c.memo.put('k', c.memo.ANY, 1, c.memo.epoch() - 1), false);
   assert.strictEqual(c.memo.put('k', c.memo.ANY, 1, c.memo.epoch()), true);
-});
-test('db.forget（clearProtected）连同刚删除的活动和「撤回」提示一起清掉', async () => {
-  const c = client(async () => ({ ok: true }));
-  await c.db.removeDraw('d1', '重复创建', '周末赛');
-  assert.strictEqual(c.db.recentRemoved().id, 'd1');
-  const list = [{ _id: 'd1' }, { _id: 'd2' }];
-  assert.strictEqual(c.db.withoutRemoved(list).length, 1);
-  c.member.clearProtected();
-  assert.strictEqual(c.db.recentRemoved(), null);
-  assert.strictEqual(c.db.withoutRemoved(list), list, '换了账号不再隐藏');
 });
 
 /* ---------- 活动详情：乱序和连点 ---------- */

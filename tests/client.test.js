@@ -226,13 +226,6 @@ test('整理后的结果也缓存：缓存期内不重写本机存储；过期�
     await tick();
     assert.ok(ps.some((p) => p.name === 'Bobby')); assert.ok(writes > w1);
     assert.ok((await c.db.fetchMatches()).some((m) => m.a.concat(m.b).indexOf('Bobby') >= 0), '战绩里的名字跟着账号走');
-    // 本机缓存被清空后：即使内容没变也重新整理并写回
-    const w2 = writes;
-    require(path.join(ROOT, 'utils/member.js')).clearProtected();
-    c.storage.member_ok_at = Date.now();
-    await c.db.fetchMatches();
-    await tick();
-    assert.ok(writes > w2); assert.ok(c.db.cachedMatches().length > 0);
   } finally { Date.now = realNow; }
 });
 test('共享数据：数据没变时返回同一个数组（页面比较引用）；复制版和共享版内容一致、互不影响；内容变了才换新数组', async () => {
@@ -275,7 +268,7 @@ test('共享数据：数据没变时返回同一个数组（页面比较引用�
     assert.notStrictEqual(d2, d1); assert.strictEqual(d2[0].title, '新名称');
   } finally { Date.now = realNow; global.wx.setStorageSync = set; }
 });
-test('本机缓存：比赛只存一份（cache_matches_all），异步写；cachedMatches 从里面去掉待确认的；清空后晚到的写入被删掉', async () => {
+test('本机缓存：比赛只存一份（cache_matches_all），异步写；cachedMatches 从里面去掉待确认的', async () => {
   const env = createEnv(); env.load(); seed(env);
   const c = client(env, 'alice');
   c.storage.cache_matches = [{ _id: 'old' }]; // 以前版本留下的
@@ -285,15 +278,8 @@ test('本机缓存：比赛只存一份（cache_matches_all），异步写；cac
   assert.strictEqual(c.storage.cache_matches, undefined, '旧的重复缓存删掉');
   assert.deepStrictEqual(c.db.cachedMatches().map((m) => m._id).sort(), official.map((m) => m._id).sort());
   assert.strictEqual(c.db.cachedMatchesAll().length, (await c.db.matchesAllShared()).length);
-  // 写入还没落盘时缓存被清空（成员资格被取消）：落盘后删掉
-  const c2 = client(env, 'alice');
-  await c2.db.fetchMatches();
-  require(path.join(ROOT, 'utils/member.js')).clearProtected();
-  await tick();
-  assert.strictEqual(c2.storage.cache_matches_all, undefined);
-  assert.strictEqual(c2.storage.cache_players_full, undefined);
 });
-test('本机缓存分段：超上限拆段（头最后写、每段不超上限），拼回一致；缺段/stamp 不符当没缓存；回落变回数组并删旧段；超 6 段不缓存；老格式可读；清空与 forget 清理全部段', async () => {
+test('本机缓存分段：超上限拆段（头最后写、每段不超上限），拼回一致；缺段/stamp 不符当没缓存；回落变回数组并删旧段；超 6 段不缓存；老格式可读；写失败清掉全部段', async () => {
   const flush = async () => { await tick(); await tick(); await tick(); };
   const partKeys = (st) => Object.keys(st).filter((k) => k === 'cache_matches_all' || k.startsWith('cache_matches_all@'));
 
@@ -394,24 +380,7 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
     assert.strictEqual(c.db.cachedMatchesOrNull(), null);
   } finally { c.db._setCachePartBytes(); }
 
-  // 6. 写的过程中 forget()：写完后头和分段都被删掉（测试分段写入中、头写入中两个时机）
-  const c2 = client(env, 'alice');
-  c2.db._setCachePartBytes(limit);
-  try {
-    await c2.db.matchesAllShared();
-    c2.db.forget(); // 第 1～n-1 段还没落盘时清空
-    await flush();
-    assert.deepStrictEqual(partKeys(c2.storage), [], '分段未落盘时 forget：头和分段都删掉');
-
-    await c2.db.matchesAllShared();
-    await tick(); // 分段已落盘，头刚发出还没落盘
-    assert.ok(c2.storage['cache_matches_all@1']);
-    c2.db.forget();
-    await flush();
-    assert.deepStrictEqual(partKeys(c2.storage), [], '头未落盘时 forget：头和分段都删掉');
-  } finally { c2.db._setCachePartBytes(); }
-
-  // 7. 某一段写失败：删掉头和全部分段
+  // 6. 某一段写失败：删掉头和全部分段
   const c3 = client(env, 'alice');
   c3.db._setCachePartBytes(limit);
   const realWarn = console.warn;
@@ -428,17 +397,6 @@ test('本机缓存分段：超上限拆段（头最后写、每段不超上限�
     assert.deepStrictEqual(partKeys(c3.storage), [], '某一段写失败：头和所有分段都删掉');
     assert.ok(warned > 0, '写失败时控制台有警告');
   } finally { console.warn = realWarn; c3.db._setCachePartBytes(); }
-
-  // 8. clearProtected 之后头和分段都没有
-  const c4 = client(env, 'alice');
-  c4.db._setCachePartBytes(limit);
-  try {
-    await c4.db.matchesAllShared();
-    await flush();
-    assert.ok(partKeys(c4.storage).length > 1, '清空前有头和分段');
-    require(path.join(ROOT, 'utils/member.js')).clearProtected();
-    assert.deepStrictEqual(partKeys(c4.storage), [], 'clearProtected 后头和分段都没有');
-  } finally { c4.db._setCachePartBytes(); }
 });
 test('共享数据只读：各页面用到的统计、等级、亮点、生涯、活动进度计算都不会改动它', async () => {
   const env = createEnv(); env.load(); seed(env);
@@ -611,29 +569,6 @@ test('原始 dataset 冻结后仍能整理；修改返回的嵌套数组不污�
   assert.strictEqual(JSON.stringify(dataset), original);
   assert.ok(!(await c.db.fetchPlayersFull()).find((p) => p.uid === 'bob').formerNames.includes('污染'));
 });
-test('forget：未完成的数据集请求不能恢复已清空的整理结果和本机缓存', async () => {
-  const env = createEnv(); env.load(); seed(env);
-  const c = client(env, 'alice');
-  const original = wx.cloud.callFunction;
-  let release, started;
-  const ready = new Promise((r) => { started = r; });
-  wx.cloud.callFunction = async (args) => {
-    const result = await original(args);
-    if (args.data.action === 'dataset') { started(); await new Promise((r) => { release = r; }); }
-    return result;
-  };
-  const pending = c.db.fetchMatches();
-  await ready;
-  c.db.forget(); release();
-  await assert.rejects(pending, /缓存已清除/);
-  await tick(); // 等异步写落盘
-  assert.strictEqual(c.storage.cache_matches_all, undefined);
-  assert.strictEqual(c.storage.cache_players_full, undefined);
-  wx.cloud.callFunction = original;
-  assert.ok((await c.db.fetchMatches()).length);
-  await tick();
-  assert.ok(c.storage.cache_matches_all.length);
-});
 // 冷启动带本机存的指纹（2026-12-08）：原来指纹只在内存里，每次冷启动都整包下载
 const flush = async () => { for (let i = 0; i < 4; i++) await tick(); }; // 等异步写（含分段写完再写头）全部落盘
 function dsSpy() {
@@ -689,7 +624,7 @@ test('冷启动带本机存的指纹：内容没变云端只回 same、用本机
   assert.ok(f.seen[0].same && f.seen[0].have === head2.hash);
   assert.deepStrictEqual(f.got, e.got); assert.deepStrictEqual(f.writes, []);
 });
-test('本机存的数据集：按云端分段存、拼回一致；缺段或 stamp 不符就去掉、不带指纹整包重取；超过 4 段不存；超过 24 小时没确认身份不带指纹；写到一半退出成员身份，晚到的写入删掉', async () => {
+test('本机存的数据集：按云端分段存、拼回一致；缺段或 stamp 不符就去掉、不带指纹整包重取；超过 4 段不存；超过 24 小时没确认身份不带指纹', async () => {
   const env = createEnv(); env.load(); seed(env); addMany(env, 120);
   const { seen, spy } = dsSpy();
   const dsKeys = (st) => Object.keys(st).filter((k) => k === 'cache_ds' || k.startsWith('cache_ds@')).sort();
@@ -732,12 +667,6 @@ test('本机存的数据集：按云端分段存、拼回一致；缺段或 stam
     assert.deepStrictEqual(await e.db.matchesAllShared(), ref);
     assert.ok(seen.length && !seen[0].have, '不带指纹');
     await flush();
-    // 整包下载完、本机那份还没写完时退出成员身份（clearProtected）：晚到的写入删掉，不留半份
-    const f = client(env, 'alice');
-    await f.db.matchesAllShared();
-    require(path.join(ROOT, 'utils/member.js')).clearProtected();
-    await flush();
-    assert.deepStrictEqual(dsKeys(f.storage), []);
   });
   // 超过 4 段：不存，原来存的也去掉（给其他缓存留空间）
   await withMax(6000, async () => {

@@ -1,8 +1,8 @@
 // 我的球拍的数据读写（球拍档案、穿线 / 维护记录，只有本人可见）：一律经云函数，身份由云端 OPENID 决定。
 // 读取在内存里缓存 60 秒（cloud.cached）；保存、删除都是写操作，成功后自动作废缓存（utils/cloud.js）。
 // 列表页「先显示、后更正」（2026-11-25 用户要求，打开不再等「正在读取…」）：每次读到云端结果，本机存一份上次的
-//   { uid, rackets, logs }（KEY），只认同一账号；打开时先用它画，云端读完再更正。退出成员身份时随 clearProtected 清掉
-//   （不在 KEEP 里）。只给列表页先显示用，详情、编辑、删除照旧读云端。
+//   { uid, rackets, logs }（KEY），只认同一账号；打开时先用它画，云端读完再更正。
+//   只给列表页先显示用，详情、编辑、删除照旧读云端。
 const cloud = require('./cloud');
 const memo = require('./memo');
 
@@ -11,7 +11,7 @@ const myId = () => { try { return wx.getStorageSync('my_openid') || ''; } catch 
 let savedJson = ''; // 上次写进本机的内容：没变就不再写
 function keep(r, since) {
   const uid = myId();
-  if (!uid || since !== memo.epoch()) return; // 不知道是谁，或读的期间有过作废（写操作、清除受保护缓存）：不写
+  if (!uid || since !== memo.epoch()) return; // 不知道是谁，或读的期间有过作废（写操作、下拉刷新）：不写
   const data = { uid, rackets: r.rackets, logs: r.logs };
   const json = JSON.stringify(data);
   if (json === savedJson) return;
@@ -61,7 +61,7 @@ const RACKET_TAB = 3;
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 function applyBadge(rackets, logs) {
   const d = new Date();
-  const n = require('./racket').overview(rackets, logs, `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`).due;
+  const n = require('./racket').dueTotal(rackets, logs, `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
   require('./tabbar').dot(RACKET_TAB, n > 0); // 自绘标签栏（12-13）
   return n;
 }

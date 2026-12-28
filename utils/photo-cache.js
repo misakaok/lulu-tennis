@@ -3,13 +3,12 @@
 //   照片每次上传都是新的 fileID、内容不会变，所以文件不用判断过期，换照片自然就是新文件。
 //   文件放在 wx.env.USER_DATA_PATH/pl/，索引在本机存储 photo_files：{ fileID: { f: 文件名, s: 字节数, t: 最近使用时间, ok: 最近一次确认还公开的时间 } }。
 //   照片不再公开（换了照片、关掉公开展示、管理员移除）就删掉（prune，由 photo.js 在拿到最新球员资料后调用）；
-//   超过 LIMIT 按最近使用时间删最旧的；退出成员身份时整个删掉（clearAll）。
+//   超过 LIMIT 按最近使用时间删最旧的。
 const KEY = 'photo_files';
 const LIMIT = { count: 200, bytes: 20 * 1024 * 1024 }; // 一张约 20～40KB，200 张也就几 MB（测试可以改）
 let idx = null;
 let broken = false;        // 下载不了（比如 downloadFile 合法域名没配）：这次启动不再试
 let swept = false;         // 本次启动是否已经清过目录里索引外的文件
-let generation = 0;
 const busy = new Set();
 
 const dir = () => ((typeof wx !== 'undefined' && wx.env && wx.env.USER_DATA_PATH) || '') + '/pl';
@@ -59,19 +58,18 @@ function mark(fileIDs) {
 }
 const ids = () => Object.keys(load()); // 本机存着的全部（启动时一次确认还公开，utils/photo.js 的 warm）
 
-// 后台下载并保存；wanted(fileID) 为 false（期间照片不再公开、被清空）就不留
+// 后台下载并保存；wanted(fileID) 为 false（期间照片不再公开）就不留
 function save(fileID, url, wanted) {
   const f = nameOf(fileID);
   if (!f || !url || broken || load()[fileID] || busy.has(fileID) || typeof wx === 'undefined' || !wx.downloadFile) return;
   const fs = fsm();
   if (!fs) return;
-  const gen = generation;
   busy.add(fileID);
   const done = () => busy.delete(fileID);
   wx.downloadFile({
     url,
     success(r) {
-      if (gen !== generation || r.statusCode !== 200 || !r.tempFilePath) return done();
+      if (r.statusCode !== 200 || !r.tempFilePath) return done();
       try { fs.mkdirSync(dir(), true); } catch (e) {} // 已经有了会报错，不管
       unlink(f);
       fs.saveFile({
@@ -79,7 +77,7 @@ function save(fileID, url, wanted) {
         filePath: dir() + '/' + f,
         success() {
           done();
-          if (gen !== generation || (wanted && !wanted(fileID))) return unlink(f);
+          if (wanted && !wanted(fileID)) return unlink(f);
           let s = 0;
           try { s = fs.statSync(dir() + '/' + f).size || 0; } catch (e) {}
           load()[fileID] = { f, s, t: Date.now(), ok: Date.now() }; // 链接是 photoUrls 刚发的：发链接时就核对过还公开
@@ -127,23 +125,10 @@ function prune(keep) {
   return changed;
 }
 
-// 退出成员身份 / 换账号：全部删掉
-function clearAll() {
-  generation++;
-  busy.clear();
-  const fs = fsm();
-  Object.keys(load()).forEach((k) => unlink(idx[k].f));
-  if (fs) try { fs.rmdirSync(dir(), true); } catch (e) {}
-  idx = {};
-  swept = false;
-  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
-  try { wx.removeStorageSync(KEY); } catch (e) {}
-}
-
 // 测试用：模拟重新启动（丢掉内存里的状态，本机存储和文件保留）
 function _restart() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; try { wx.setStorageSync(KEY, load()); } catch (e) {} }
   idx = null; broken = false; swept = false; busy.clear();
 }
 
-module.exports = { LIMIT, get, has, fresh, mark, ids, save, drop, prune, clearAll, _restart };
+module.exports = { LIMIT, get, has, fresh, mark, ids, save, drop, prune, _restart };

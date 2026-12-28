@@ -12,14 +12,14 @@ const S = require('../../utils/stats');
 const memo = require('../../utils/memo');
 
 // 先显示、后更正（2026-11-25 用户要求，切到「LULU 积分」不再先空一块）：每次读到 cupList，本机存一份上次的结果
-//   { uid, r }（只认同一账号；普通成员拿到的本来就是匿名过的，管理员的带草稿）。打开先用它画，云端读完再更正；
-//   退出成员身份时随 clearProtected 清掉（不在保留名单里）。只是显示，补录 / 更正照旧在补录页读云端
+//   { uid, r }（只认同一账号；普通成员拿到的本来就是匿名过的，管理员的带草稿）。打开先用它画，云端读完再更正。
+//   只是显示，补录 / 更正照旧在补录页读云端
 const BOARD_KEY = 'cache_cup_board';
 // 积分算式：只有双打平分或有加分时才写「10 ÷ 2 + 5 = 10」，只有基础分的只写分数（不写「2 = 2」）
 const formula = (r) => (r.split || r.bonus ? C.pointsText(r) : '');
 let savedJson = ''; // 上次写进本机的内容：没变就不再写
 function keepBoard(uid, r, since) {
-  if (!uid || !r || since !== memo.epoch()) return; // 不知道是谁，或读的期间有过作废（写操作、下拉刷新、清除受保护缓存）
+  if (!uid || !r || since !== memo.epoch()) return; // 不知道是谁，或读的期间有过作废（写操作、下拉刷新）
   const data = { uid, r };
   const json = JSON.stringify(data);
   if (json === savedJson) return;

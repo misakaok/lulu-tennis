@@ -150,7 +150,7 @@
 .sg-partner { margin-top: 10rpx; font-size: 26rpx; color: #70708C; }
 .sg-foot { display: flex; align-items: center; margin-top: 20rpx; }
 
-/* 朋友圈单页模式的介绍卡（和准入页同一张背景、同一只小狗和影子） */
+/* 朋友圈单页模式的介绍卡 */
 .tl-card { margin-top: 20rpx; padding: 60rpx 40rpx 48rpx; border-radius: 32rpx; color: #fff; text-align: center; background: #9A9AC6; box-shadow: 0 6rpx 16rpx rgba(133, 133, 184, 0.22); }
 .tl-dog { position: relative; width: 161rpx; height: 200rpx; margin: 0 auto; }
 .tl-dog-img { display: block; width: 161rpx; height: 200rpx; }

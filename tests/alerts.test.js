@@ -157,7 +157,7 @@ test('比赛：别人录了「新」、别人改了「比分有改动」；我�
   done();
 });
 
-test('换账号不串、退出成员身份（reset）清掉；读取失败（不是数组）保留上次的；本机记录按账号存', () => {
+test('换账号不串；读取失败（不是数组）保留上次的；本机记录按账号存', () => {
   const store = {};
   const { A, badges } = fresh(store);
   A.updateDraws([sign('a')], [], [], 'me');
@@ -170,7 +170,6 @@ test('换账号不串、退出成员身份（reset）清掉；读取失败（不
   A.updateDraws([sign('a'), sign('b'), sign('c')], [], [], 'u9');
   assert.deepStrictEqual([tagOf(A, 'b'), tagOf(A, 'c')], ['', '']);
   assert.strictEqual(store[A.KEY].uid, 'u9');
-  A.reset();
   assert.strictEqual(badges.act, false);
   // 冷启动（新的模块实例）读本机记录：同一账号接着比
   const again = fresh(store);
@@ -346,7 +345,7 @@ test('战绩页（真的跑页面）：读到就记成看过、小红点消失�
   const vm = require('vm');
   const { createRequire } = require('module');
   const clock = require('./fake-clock')();
-  const { A, badges } = fresh();
+  const { badges } = fresh();
   const app = {};
   Object.assign(global.wx, { onAppHide: (f) => { app.hide = f; }, onAppShow: (f) => { app.show = f; } });
   delete require.cache[require.resolve('../utils/alerts')];
@@ -404,8 +403,8 @@ test('战绩页（真的跑页面）：读到就记成看过、小红点消失�
     st.all = [mk('m4', 'u2', 4)].concat(st.all);
     await tabAway(); p.onShow(); await p.load();
     assert.deepStrictEqual(shown(), { m4: '新' });
-    p.onHide(); stack.push({}); await clock.wait(Anim.LEAVE_MS + 10); // 进了子页面（比如退出成员身份的流程）
-    A2.reset(); stack.pop(); p.onShow();
+    p.onHide(); stack.push({}); await clock.wait(Anim.LEAVE_MS + 10); // 进了子页面（期间换成了别的账号）
+    A2.updateMatches([], 'u9'); stack.pop(); p.onShow();
     assert.deepStrictEqual(shown(), {});
   });
   delete global.getCurrentPages;
@@ -430,7 +429,7 @@ test('tab 页显示时强制重设角标（上一次在非 tab 页设置，失�
   done();
 });
 
-test('tab 下标和 app.json 一致；页面接上了（首页卡片 / 我的下一场 / 战绩卡片 / 详情记成看过 / 成员校验 / 退出清掉）；标签文字不用消息推送说法', () => {
+test('tab 下标和 app.json 一致；页面接上了（首页卡片 / 我的下一场 / 战绩卡片 / 详情记成看过 / 成员校验）；标签文字不用消息推送说法', () => {
   const { A } = fresh();
   const tabs = require('../app.json').tabBar.list.map((x) => x.pagePath);
   assert.strictEqual(tabs[A.ACT_TAB], 'pages/draw/draw');
@@ -443,7 +442,6 @@ test('tab 下标和 app.json 一致；页面接上了（首页卡片 / 我的下
   assert.match(read('pages/index/index.js'), /A\.seeMatches\(this\.myId\)/);
   assert.match(read('pages/draw-view/draw-view.js'), /require\('\.\.\/\.\.\/utils\/alerts'\)\.seeDraw\(d, myId, signups,/);
   assert.match(read('utils/member.js'), /require\('\.\/alerts'\)\.refresh\(\)/);
-  assert.match(read('utils/member.js'), /require\('\.\/alerts'\)\.reset\(\)/);
   const words = Object.values(A.TAGS).map((t) => t.text).concat(Object.values(A.MATCH_TAGS)).join('');
   assert.ok(!/晋级|决赛|签表|通知|消息|推送/.test(words), words);
   done();
