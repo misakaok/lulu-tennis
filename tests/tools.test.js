@@ -480,7 +480,10 @@ test('年度球场战报与纯本机海报绘制（PV.annualView + utils/poster.
   assert.ok(!texts.includes('小'), '有真实头像时不叠加首字');
   // 页面合规：pages/report 仍禁用分享，无动态 <image src="{{...}}">，使用 canvas id="poster-cv"
   const rptXml = read('pkg-tools/report/report.wxml');
-  assert.ok(/id="poster-cv"/.test(rptXml) && /生成战报图/.test(rptXml) && !/<image\b/.test(rptXml));
+  assert.ok(/id="poster-cv"/.test(rptXml) && /生成战报图/.test(rptXml));
+  // 紫卡铺内置场地图（2026-12-28），除此之外没有图片；年度 4 项不套半透明框
+  assert.strictEqual((rptXml.match(/<image\b[^>]*>/g) || []).join(), '<image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />');
+  assert.ok(/\.h-stats \{ display: flex;[^}]*border-top[^}]*\}/.test(read('pkg-tools/report/report.wxss')) && !/\.h-stats \{[^}]*background/.test(read('pkg-tools/report/report.wxss')));
   assert.ok(!/自动汇总|仅供球友参考|rad-note/.test(rptXml + read('pkg-tools/report/report.wxss')), '球风雷达下面不放得分来源说明（2026-12-03 用户要求删掉）');
 });
 

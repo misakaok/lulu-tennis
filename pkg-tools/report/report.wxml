@@ -6,8 +6,9 @@
   </view>
 
   <block wx:else>
-    <!-- 顶部淡紫球风主卡：融合球员摘要、五维球风雷达、球风标签与年度核心 4 项毛玻璃数据条 -->
-    <view class="hero">
+    <!-- 顶部淡紫球风主卡：融合球员摘要、五维球风雷达、球风标签与年度核心 4 项 -->
+    <view class="hero bg-host">
+      <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
       <view class="hero-in">
         <view class="hero-top">
           <pl-av wx:if="{{!view.profile.none}}" class="h-av" uid="{{view.profile.uid}}" name="{{view.profile.name}}" /><view wx:else class="h-av h-av-none"></view>
@@ -38,12 +39,12 @@
           <text wx:for="{{view.style.tags}}" wx:key="*this" class="h-tag">{{item}}</text>
         </view>
 
-        <!-- 年度核心 4 项：同款烟熏冷紫毛玻璃数据条 -->
+        <!-- 年度核心 4 项：一条细线隔开，不套半透明框（和「我的」页球员卡一样） -->
         <view wx:if="{{annual}}" class="h-stats">
           <view class="hs"><text class="hs-n num">{{annual.played}}</text><text class="hs-l">年度场数</text></view>
-          <view class="hs hs-bl"><text class="hs-n num hs-hi">{{annual.rate}}</text><text class="hs-l">年度胜率</text></view>
-          <view class="hs hs-bl"><text class="hs-n num">{{annual.days}}</text><text class="hs-l">出勤天数</text></view>
-          <view class="hs hs-bl"><text class="hs-n num">{{annual.bestStreak}}</text><text class="hs-l">最长连胜</text></view>
+          <view class="hs"><text class="hs-n num hs-hi">{{annual.rate}}</text><text class="hs-l">年度胜率</text></view>
+          <view class="hs"><text class="hs-n num">{{annual.days}}</text><text class="hs-l">出勤天数</text></view>
+          <view class="hs"><text class="hs-n num">{{annual.bestStreak}}</text><text class="hs-l">最长连胜</text></view>
         </view>
       </view>
     </view>

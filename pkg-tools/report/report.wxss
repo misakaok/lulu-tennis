@@ -5,20 +5,12 @@
 .empty-t { font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
 .empty-s { margin-top: 10rpx; font-size: 24rpx; color: #70708C; }
 
-/* 顶部淡紫球风主卡：承载球员信息、五维雷达、球风标签与年度核心 4 项毛玻璃数据条 */
+/* 顶部淡紫球风主卡：场地质感底图（和排行页、球拍页一套，2026-12-28），承载球员信息、五维雷达、球风标签与年度核心 4 项 */
 .hero {
   position: relative; overflow: hidden;
-  border-radius: 38rpx; padding: 30rpx 28rpx 26rpx; margin-bottom: 22rpx; color: #fff;
-  background: linear-gradient(154deg, #A3A3CB 0%, #8484B6 58%, #8484B6 100%);
+  border-radius: 38rpx; padding: 30rpx 28rpx 28rpx; margin-bottom: 22rpx; color: #fff;
+  background: #9A9AC6;
   box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2);
-}
-.hero::before {
-  content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: 0;
-  border-radius: inherit; pointer-events: none; z-index: 0;
-  background:
-    radial-gradient(ellipse 68% 42% at 50% 44%, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 72%),
-    linear-gradient(138deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 44%, rgba(56, 54, 108, 0.16) 100%);
-  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.46), inset 0 0 0 1rpx rgba(255, 255, 255, 0.18);
 }
 .hero-in { position: relative; z-index: 1; }
 
@@ -48,44 +40,33 @@
 .h-rad-t { font-size: 26rpx; font-weight: 700; color: #fff; letter-spacing: 0.5rpx; }
 .h-rad-s { font-size: 22rpx; color: rgba(255, 255, 255, 0.80); font-weight: 600; }
 
-/* 雷达 320rpx，标签贴着图形放（2026-12-03：原来 280rpx，标签和图形之间空着一圈）。
-   解锁后标签下面多一行分数，没解锁（.lock）时没有，所以两种状态高度不同；上下标签离顶点都约 12rpx。
-   区域宽 638rpx（页面 750 - 两边 28 - 卡片两边 28），左右标签按这个宽度贴着左右两个顶点 */
-.rad-stage { position: relative; height: 388rpx; margin: 4rpx 0 4rpx; }
-.rad-stage.lock { height: 324rpx; }
-.rad-svg { position: absolute; left: 50%; top: 38rpx; width: 320rpx; height: 320rpx; margin-left: -160rpx; background-size: 100% 100%; background-repeat: no-repeat; }
-.rad-stage.lock .rad-svg { top: 7rpx; }
-.rad-lbl { position: absolute; display: flex; flex-direction: column; align-items: center; width: 124rpx; }
+/* 雷达 400rpx（2026-12-28 从 320 放大），标签贴着顶点，分数居中写在标签下面。
+   解锁后标签下面多一行分数，没解锁（.lock）时没有，所以两种状态高度不同。
+   区域宽 638rpx（页面 750 - 两边 28 - 卡片两边 28），五个标签按这个宽度对着各自的顶点 */
+.rad-stage { position: relative; height: 438rpx; }
+.rad-stage.lock { height: 376rpx; }
+.rad-svg { position: absolute; left: 50%; top: 24rpx; width: 400rpx; height: 400rpx; margin-left: -200rpx; background-size: 100% 100%; background-repeat: no-repeat; }
+.rad-stage.lock .rad-svg { top: -7rpx; }
+.rad-lbl { position: absolute; display: flex; flex-direction: column; align-items: center; }
 .rl-k { font-size: 22rpx; font-weight: 600; color: rgba(255, 255, 255, 0.90); white-space: nowrap; }
 .rl-v { font-size: 26rpx; font-weight: 700; color: #fff; line-height: 1.1; margin-top: 2rpx; }
 .rl-v.top { color: #E2F86A; }
-.rad-lbl.p0 { left: 50%; top: 4rpx; transform: translateX(-50%); }
-.rad-lbl.p1 { left: 466rpx; top: 136rpx; align-items: flex-start; } /* 左边缘离右顶点约 25rpx */
-.rad-lbl.p2 { right: 138rpx; bottom: 4rpx; }
-.rad-lbl.p3 { left: 138rpx; bottom: 4rpx; }
-.rad-lbl.p4 { right: 466rpx; top: 136rpx; align-items: flex-end; } /* 右边缘离左顶点约 25rpx */
-.rad-stage.lock .rad-lbl.p1, .rad-stage.lock .rad-lbl.p4 { top: 120rpx; } /* 没有分数：标签和左右顶点齐平 */
+.rad-lbl.p0 { left: 50%; top: 0; transform: translateX(-50%); }
+.rad-lbl.p1 { left: 488rpx; top: 153rpx; }
+.rad-lbl.p2 { left: 386rpx; bottom: 0; }
+.rad-lbl.p3 { right: 386rpx; bottom: 0; }
+.rad-lbl.p4 { right: 488rpx; top: 153rpx; }
+.rad-stage.lock .rad-lbl.p1, .rad-stage.lock .rad-lbl.p4 { top: 138rpx; } /* 没有分数：标签和左右顶点齐平 */
 
-
-.h-tags { display: flex; flex-wrap: wrap; justify-content: center; margin: 10rpx -6rpx 0; }
+.h-tags { display: flex; flex-wrap: wrap; justify-content: center; margin: 18rpx -6rpx 0; }
 .h-tag {
   margin: 0 6rpx 4rpx; padding: 5rpx 20rpx; border-radius: 18rpx;
   font-size: 22rpx; font-weight: 600; background: #C9E33A; color: #2E3600;
-  box-shadow: 0 4rpx 12rpx rgba(48, 46, 96, 0.16);
 }
 
-/* 紫卡底栏：烟熏冷紫 4 格数据条（与球员卡 .pc-stats / 战绩页 .ms 同款底色）。
-   这页和上面的「生成战报图」胶囊不加背景模糊：后面只是平滑渐变，模糊了看不出区别，
-   安卓上每一帧都要重算模糊（2026-12-05） */
-.h-stats {
-  display: flex; margin-top: 20rpx; padding: 16rpx 0; border-radius: 22rpx;
-  background: rgba(56, 54, 108, 0.16);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0));
-  border: 1rpx solid rgba(255, 255, 255, 0.24);
-  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.26), 0 8rpx 20rpx rgba(48, 46, 96, 0.14);
-}
+/* 紫卡底栏：年度 4 项，细线隔开、不套半透明框 */
+.h-stats { display: flex; margin-top: 22rpx; padding-top: 22rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.26); }
 .hs { flex: 1; display: flex; flex-direction: column; align-items: center; }
-.hs-bl { border-left: 1rpx solid rgba(255, 255, 255, 0.16); }
 .hs-n { font-size: 36rpx; font-weight: 700; line-height: 1.15; color: #fff; }
 .hs-n.hs-hi { color: #E2F86A; }
 .hs-l { margin-top: 4rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.86); }
