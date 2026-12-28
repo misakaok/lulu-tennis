@@ -126,6 +126,14 @@
 .nx-stale { margin-bottom: 16rpx; padding: 14rpx 20rpx; border-radius: 20rpx; font-size: 24rpx; color: #6B5200; background: #FBF0C8; } /* 和 .ui-tag.warn 同色 */
 .nx-stale-s { margin-top: 8rpx; font-size: 24rpx; color: #70708C; }
 
+/* 倒计时条：铺满卡片顶边（负边距和卡片内边距对应） */
+.cd-bar {
+  display: flex; align-items: center; justify-content: flex-end; margin: -28rpx -28rpx 24rpx; padding: 12rpx 28rpx;
+  border-radius: 28rpx 28rpx 0 0; font-size: 24rpx; font-weight: 600; color: #fff; background: linear-gradient(150deg, #A3A3CB, #8484B6);
+}
+.sg .cd-bar { margin-top: -26rpx; }
+.cd-n { min-width: 36rpx; margin: 0 8rpx; padding: 0 6rpx; box-sizing: border-box; border-radius: 8rpx; line-height: 36rpx; text-align: center; font-weight: 700; color: #6E6EA3; background: #fff; }
+
 /* 我报名的活动（报名中、未生成对阵） */
 .sg { padding: 26rpx 28rpx 24rpx; }
 .sg-top { display: flex; align-items: flex-start; justify-content: space-between; }

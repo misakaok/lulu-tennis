@@ -43,6 +43,14 @@ function parseTime(s) {
 // 一律按北京时间（+08:00）换算成 Unix 秒，不受手机时区影响
 const bjtSec = (date, time) => Math.floor(Date.parse(`${date}T${time}:00+08:00`) / 1000);
 
+// 倒计时：开打时间（日期或时间没定的是 0），和离现在还有几天几时几分（不满 1 分钟算 1 分；到点了、时间没定的是 null，不显示）
+const atOf = (date, time) => (parseDate(date) && parseTime(time) ? bjtSec(parseDate(date), parseTime(time)) : 0);
+function leftOf(at, nowMs) {
+  const min = at ? Math.ceil((at * 1000 - nowMs) / 60000) : 0;
+  if (min <= 0) return null;
+  return { d: Math.floor(min / 1440), h: p2(Math.floor(min % 1440 / 60)), m: p2(min % 60) };
+}
+
 // 共用：按日期、时间、场地与备注生成写进手机日历的参数（纯计算，不调微信接口；内容会离开小程序，不带任何人名和用户 ID）
 function buildCal(d, date, time, court, description) {
   const dt = parseDate(date);
@@ -145,7 +153,7 @@ function viewOf(b, myId) {
     drawId: d._id, key: x.key,
     title: E.titleOf(d), stage, double,
     dateText: date ? E.dayText(date) : '日期待定',
-    time, clock,
+    time, clock, at: atOf(date, clock),
     court: slot.court || d.venue || '场地待定',
     partner: partners.join(E.TEAM_SEP),
     partnerP: people(partners),
@@ -186,6 +194,7 @@ function signedDraws(draws, signups, myId, today) {
         title: E.titleOf(d),
         dateText: date ? E.dayText(date) : '日期待定',
         time,
+        at: atOf(date, time),
         place,
         court,
         waiting,
@@ -199,4 +208,4 @@ function signedDraws(draws, signups, myId, today) {
   return rows.slice(0, SIGNED_MAX).map((x) => x.view);
 }
 
-module.exports = { nextMatch, signedDraws, todayOf };
+module.exports = { nextMatch, signedDraws, leftOf, todayOf };

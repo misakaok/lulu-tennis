@@ -56,6 +56,7 @@
   <block wx:if="{{tab === 'next'}}">
     <view wx:if="{{nextStale && (next || signed.length)}}" class="nx-stale">网络异常，下拉刷新重试</view>
     <view wx:if="{{next}}" class="card nx" bindtap="openNext">
+      <view wx:if="{{cd.next}}" class="cd-bar">距离比赛<block wx:if="{{cd.next.d}}"><text class="cd-n num">{{cd.next.d}}</text>天</block><text class="cd-n num">{{cd.next.h}}</text>时<text class="cd-n num">{{cd.next.m}}</text>分</view>
       <!-- 左边活动名、轮次、日期 · 场地，右边开打时间大字（本场没排时间用活动开始时间，都没有写「待定」）；线下是搭档、对手 -->
       <view class="nx-head">
         <view class="nx-hl">
@@ -81,6 +82,7 @@
     </view>
     <block wx:if="{{signed.length}}">
       <view wx:for="{{signed}}" wx:key="drawId" class="card sg" data-id="{{item.drawId}}" bindtap="openSigned">
+        <view wx:if="{{cd[item.drawId]}}" class="cd-bar">距离比赛<block wx:if="{{cd[item.drawId].d}}"><text class="cd-n num">{{cd[item.drawId].d}}</text>天</block><text class="cd-n num">{{cd[item.drawId].h}}</text>时<text class="cd-n num">{{cd[item.drawId].m}}</text>分</view>
         <view class="sg-top">
           <text class="sg-title">{{item.title}}</text>
           <text class="ui-tag {{item.waiting ? 'warn' : 'lime'}} sg-tag">{{item.waiting ? '候补' : '已报名'}}</text>

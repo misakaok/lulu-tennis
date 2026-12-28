@@ -134,8 +134,16 @@ function dayOf(date) {
 
 const HERO_SLIDES = 3; // 没有照片时顶部背景轮播张数（hero-court + hero-2 + hero-3）
 const HERO_MS = 3000; // 每张停 3 秒（2026-11-23 用户嫌 4 秒慢）
+const CD_MS = 10000; // 倒计时每 10 秒看一次，分钟变了才更新
+// 各张卡片的倒计时：{ next: 下一场, 活动 ID: 报名的活动 }
+function cdOf(next, signed) {
+  const cd = {}, now = Date.now();
+  if (next) cd.next = NX.leftOf(next.at, now);
+  (signed || []).forEach((x) => { cd[x.drawId] = NX.leftOf(x.at, now); });
+  return cd;
+}
 Page({
-  data: { shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', tabSeg: 'all', mineCount: 0, next: null, signed: [], nextStale: false, canPublish: false, slide: 0, prev: -1, banners: [], dots: [0, 1, 2] },
+  data: { shown: [], page: 1, totalPages: 1, totalCount: 0, pageOpts: ['第 1 页'], loading: true, undo: null, tab: 'all', tabSeg: 'all', mineCount: 0, next: null, signed: [], cd: {}, nextStale: false, canPublish: false, slide: 0, prev: -1, banners: [], dots: [0, 1, 2] },
   onLoad() {
     // 朋友圈单页模式：只显示固定介绍，隐藏自绘标签栏，不读缓存、不调云函数（见 utils/timeline.js）
     if (TL.isTimeline()) { this.timeline = true; M.hideTabs(); this.setData({ timeline: true, loading: false }); return; }
@@ -160,6 +168,7 @@ Page({
     require('../../utils/tabbar').sync(this, 0);
     if (this.timeline) return;
     this.heroStart();
+    this.cdStart();
     A.applyBadges(true); // 从非 tab 页回来时补设角标（在非 tab 页设会失败）
     // 刚删除了活动：先从手上的列表里去掉马上显示，再在后台重新读取；
     // 从活动详情回来（已经算看过）：马上去掉那张卡片的标签，不等云端（读不到也不卡着）
@@ -191,8 +200,17 @@ Page({
       wx.showModal({ title: '撤回失败', content: e.message || '请稍后再试', showCancel: false });
     } finally { this.restoring = false; }
   },
-  onHide() { this.hidden = true; this.heroStop(); },
-  onUnload() { this.gone = true; this.hidden = true; this.heroStop(); },
+  onHide() { this.hidden = true; this.heroStop(); this.cdStop(); },
+  onUnload() { this.gone = true; this.hidden = true; this.heroStop(); this.cdStop(); },
+  // 「我的下一场」卡片顶上的倒计时（12-28 用户选的）：只在看着这一栏时走，字变了才更新；切走就停
+  cdStart() {
+    this.cdStop();
+    if (this.data.tab !== 'next' || this.hidden) return;
+    this.cdTick();
+    this.cdTimer = setInterval(() => this.cdTick(), CD_MS);
+  },
+  cdStop() { if (this.cdTimer) { clearInterval(this.cdTimer); this.cdTimer = null; } },
+  cdTick() { setChanged(this, { cd: cdOf(this.data.next, this.data.signed) }); },
   // 顶部背景轮播：3 张（0 = 底下固定的 hero-court），每 HERO_MS 换一张；切走页面就停，回来接着转；点小圆点直接切换并重新计时
   heroStart() {
     this.heroStop();
@@ -268,7 +286,7 @@ Page({
     const next = NX.nextMatch(this.draws, this.matches, this.myId, this.signups, this.today);
     if (next) next.moved = A.nextMoved(next.drawId, next.key); // 这一场的时间、场地刚变过（同一活动别的场次变了不算）
     const signedList = NX.signedDraws(this.draws, this.signups, this.myId, this.today);
-    setChanged(this, { mineCount: list.filter((x) => x.mine).length, next, signed: signedList });
+    setChanged(this, { mineCount: list.filter((x) => x.mine).length, next, signed: signedList, cd: cdOf(next, signedList) }); // 倒计时一起给，免得卡片先矮后高
     this.apply();
   },
   // 按页切片交给渲染层（每页 PAGE 场）：数据刷新（录分、报名后回来）保持当前页并防越界，切换选项卡回到第 1 页
@@ -286,7 +304,7 @@ Page({
   },
   setTab(e) {
     const v = e.currentTarget.dataset.v;
-    segSwitch(this, { tabSeg: v }, () => { this.page = 1; this.setData({ tab: v }); this.apply(); }); // tabSeg 只给分段的滑块和选中的字用（先动）
+    segSwitch(this, { tabSeg: v }, () => { this.page = 1; this.setData({ tab: v }); this.apply(); this.cdStart(); }); // tabSeg 只给分段的滑块和选中的字用（先动）
   },
   goPage(next) {
     if (this.timeline) return;

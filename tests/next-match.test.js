@@ -743,3 +743,29 @@ test('活动首页：真的读不到提示「网络异常」；12-17 起云函�
     assert.ok(!/notMember|NOT_MEMBER/.test(fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8')), f);
   });
 });
+
+test('倒计时条：按北京时间算到分钟；时间没定、到点了不显示；只在「我的下一场」这一栏看着时走，切走就停', () => {
+  const at = Date.parse('2026-12-30T19:30:00+08:00') / 1000;
+  const left = (s) => { const r = NX.leftOf(at, Date.parse(s)); return r && [r.d, r.h, r.m]; };
+  assert.deepStrictEqual(left('2026-12-28T14:52:00+08:00'), [2, '04', '38']);
+  assert.deepStrictEqual(left('2026-12-30T17:25:00+08:00'), [0, '02', '05'], '当天不写「0 天」（页面里 d 为 0 时不画）');
+  assert.deepStrictEqual(left('2026-12-30T19:29:30+08:00'), [0, '00', '01'], '不满 1 分钟算 1 分');
+  assert.strictEqual(left('2026-12-30T19:30:00+08:00'), null, '到点了不显示');
+  assert.strictEqual(NX.leftOf(0, Date.now()), null, '时间没定不显示');
+  const two = day(2);
+  const n = NX.nextMatch([single({ date: two })], [], 'me', [], TODAY);
+  assert.strictEqual(n.at, Date.parse(`${two}T14:00:00+08:00`) / 1000, '本场没排时间：和卡片大字一样用活动开始时间');
+  assert.strictEqual(NX.nextMatch([single({ date: two, startTime: '' })], [], 'me', [], TODAY).at, 0);
+  const s = NX.signedDraws([{ _id: 'g1', status: 'signup', date: two, startTime: '09:00', type: 'single' }, { _id: 'g2', status: 'signup', date: two, type: 'single' }], [{ drawId: 'g1', _openid: 'me' }, { drawId: 'g2', _openid: 'me' }], 'me', TODAY);
+  assert.deepStrictEqual(s.map((x) => x.at), [Date.parse(`${two}T09:00:00+08:00`) / 1000, 0]);
+  // 页面：只在这一栏走，别的栏、切走页面都停
+  const p = load('pages/draw/draw.js', {}, {});
+  p.data.next = { at: Math.floor(Date.now() / 1000) + 3 * 86400 }; p.data.signed = [{ drawId: 'g2', at: 0 }];
+  p.data.tab = 'all'; p.cdStart(); assert.ok(!p.cdTimer);
+  p.data.tab = 'next'; p.cdStart(); assert.ok(p.cdTimer);
+  assert.ok(p.data.cd.next.d >= 2 && p.data.cd.g2 === null);
+  p.onHide(); assert.ok(!p.cdTimer);
+  p.cdStart(); assert.ok(!p.cdTimer, '页面不在前台不走');
+  const xml = fs.readFileSync(path.resolve(__dirname, '../pages/draw/draw.wxml'), 'utf8');
+  assert.ok(/wx:if="\{\{cd\.next\}\}" class="cd-bar"/.test(xml) && /wx:if="\{\{cd\[item\.drawId\]\}\}" class="cd-bar"/.test(xml) && /wx:if="\{\{cd\.next\.d\}\}"/.test(xml));
+});
