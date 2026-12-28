@@ -721,6 +721,16 @@ test('活动首页「我报名的活动」：渲染、点卡片进详情、addCa
   assert.ok(/查看活动 ›/.test(xml) && /时间待定/.test(xml));
 });
 
+test('今天、现在都按北京时间算，不看手机时区；球员页确认是自己再跳「我的」前先看还在不在这一页', () => {
+  const fs = require('fs'), path = require('path');
+  assert.strictEqual(NX.todayOf(new Date('2026-12-05T16:30:00Z')), '2026-12-06');
+  assert.strictEqual(NX.todayOf(new Date('2026-12-05T15:30:00Z')), '2026-12-05');
+  const src = fs.readFileSync(path.join(__dirname, '../pages/draw/draw.js'), 'utf8');
+  const nowKey = new Function(src.match(/function nowKey[\s\S]*?\n}/)[0] + '; return nowKey;')();
+  assert.strictEqual(nowKey(new Date('2026-12-05T16:30:00Z')), '2026-12-06 00:30');
+  assert.ok(/me === uid && nav\.stillHere\(this\)\) wx\.switchTab/.test(fs.readFileSync(path.join(__dirname, '../pages/player/player.js'), 'utf8')));
+});
+
 module.exports = T;
 
 test('活动首页：真的读不到提示「网络异常」；12-17 起云函数不拦人，不再有「不是成员」这一种', async () => {

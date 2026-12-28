@@ -179,5 +179,6 @@ Page({
     if (me && uid === me) { wx.switchTab({ url: '/pages/me/me' }); return; }
     nav.go('/pages/player/player?uid=' + encodeURIComponent(uid));
   },
+  onChanged() { this.load(); }, // 同意 / 裁定采用了新比分：记分牌、水平分、修改记录重读
   onRevoked() { setTimeout(() => { if (nav.stillHere(this)) wx.navigateBack(); }, 600); }, // 这期间自己先返回了就不再多退一层
 });

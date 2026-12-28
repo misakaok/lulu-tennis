@@ -245,6 +245,49 @@ test('活动录分页：从活动详情点进来先用刚读到的活动显示�
   assert.strictEqual(s.data.error, ''); assert.strictEqual(s.data.loading, true);
 });
 
+test('活动录分页：从管理员更正页回来重读比分；正在改分时不重读；网络不好保留画面只提示', async () => {
+  const key = E.scheduleOf(drawnDraw(), [])[0].key;
+  const recOf = (b) => ({ _id: 'm1', drawId: 'd2', drawKey: key, ea: '小明', eb: '阿杰', a: ['小明'], b: ['阿杰'], winner: 'a', sets: [{ a: 4, b }], date: '2026-11-29', createdAt: 1 });
+  let ms = [recOf(1)], reads = 0, bad = false;
+  const toasts = [];
+  const p = load('pkg-manage/score/score.js', { setNavigationBarTitle() {}, showToast: (o) => toasts.push(o.title) }, {
+    '../../utils/db': {
+      peekDrawDetail: () => null, cachedProfile: () => ({ name: '小明' }), myOpenid: async () => 'me', matchesShared: async () => ms,
+      fetchDrawDetail: async () => { reads++; if (bad) throw new Error('网络异常'); return { draw: drawnDraw(), profile: { name: '小明' }, signups: [] }; },
+    },
+    '../../utils/member': { isAdminLocal: () => false },
+  });
+  const wait = async () => { for (let i = 0; i < 6; i++) await tick(); };
+  p.onLoad({ drawId: 'd2', key }); p.onShow();
+  await wait();
+  assert.deepStrictEqual([reads, p.data.done, p.data.resultSets[0].b], [1, true, 1], '第一次打开只读一次');
+  ms = [recOf(2)];
+  p.onShow(); await wait();
+  assert.deepStrictEqual([reads, p.data.resultSets[0].b], [2, 2]);
+  bad = true;
+  p.onShow(); await wait();
+  assert.deepStrictEqual([p.data.error, p.data.resultSets[0].b, toasts.length], ['', 2, 1]);
+  p.startEdit(); p.onShow(); await wait();
+  assert.strictEqual(reads, 3, '正在改分：不重读');
+});
+
+test('活动详情 · 选搭档：选单开着时名单不换，选完按当时看到的那份取人；关掉后换上新名单', () => {
+  const v = load('pages/draw-view/draw-view.js', {}, { '../../utils/db': {} });
+  const pool = (...n) => n.map((name) => ({ uid: 'u' + name, name }));
+  const joined = [];
+  v.join = (x) => { joined.push(x && x.name); };
+  v.data.partnerOpts = v.partnerOptsOf(pool('甲', '乙', '丙'));
+  v.openPartner();
+  assert.strictEqual(v.partnerOptsOf(pool('乙', '丙')), v.data.partnerOpts, '开着：选项不变');
+  v.joinDouble({ detail: { value: '2' } });
+  assert.deepStrictEqual([joined, plain(v.data.partnerOpts).slice(1)], [['乙'], ['乙', '丙']]);
+  v.openPartner(); v.partnerOptsOf(pool('丙')); v.closePartner();
+  v.joinDouble({ detail: { value: '1' } });
+  v.joinDouble({ detail: { value: '0' } });
+  assert.deepStrictEqual(joined, ['乙', '丙', null]);
+  assert.ok(/bindtap="openPartner" bindcancel="closePartner" bindchange="joinDouble"/.test(read('pages/draw-view/draw-view.wxml')));
+});
+
 test('内存缓存 peek / put：有效期内同步取到，过期、正在读、作废后取不到', async () => {
   const memo = require('../utils/memo');
   memo.invalidate();

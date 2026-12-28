@@ -263,13 +263,13 @@ test('淘汰赛对阵卡 · 遭遇赛（2026-12-28）：写单打、双打两场
   const key = E.tiesOf(d, [])[0].key;
   d.lineups = { [key]: { teams: [T1, T2], singles: ['Alice', 'Dora'] } };
   const rec = (k, o) => Object.assign({ _id: k, drawId: 'k', drawKey: key + k, ea: k === 's' ? 'Alice' : 'Bob / Carl', eb: k === 's' ? 'Dora' : 'Eve / Finn', createdAt: 1 }, o);
-  const cols = (...ms) => { const m = boardOf()(d, ms).rounds[0].matches[0]; return ['a', 'b'].map((k) => m[k].setCols.map((c) => c.v + (c.tb ? `(${c.tb})` : '') + (c.w ? '*' : '')).join(' ')).concat(m.a.win ? 'a' : m.b.win ? 'b' : ''); };
+  const cols = (...ms) => { const m = boardOf()(d, ms).rounds[0].matches[0]; return ['a', 'b'].map((k) => m[k].setCols.map((c) => c.v + (c.tb ? `(${c.tb})` : '') + (c.ret ? '退' : '') + (c.w ? '*' : '')).join(' ')).concat(m.a.win ? 'a' : m.b.win ? 'b' : ''); };
   const S1 = rec('s', { winner: 'a', sets: [{ a: 4, b: 1 }] });
   assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', sets: [{ a: 2, b: 4 }] })), ['4* 2', '1 4*', 'a'], '1:1 比总局数 6:5');
   assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', sets: [{ a: 3, b: 4, tbA: 5, tbB: 7 }] })), ['4* 3(5)', '1 4(7)*', 'a']);
   assert.deepStrictEqual(cols(rec('s', { ea: 'Dora', eb: 'Alice', winner: 'b', sets: [{ a: 1, b: 4 }] }), rec('d', { winner: 'a', sets: [{ a: 4, b: 0 }] })), ['4* 4*', '1 0', 'a'], '记录里两边写反了也对得上');
   assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', outcome: 'walkover', sets: [] })), ['4* 弃', '1 胜*', 'b']);
-  assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', outcome: 'retired', sets: [{ a: 2, b: 1 }] })), ['4* 2', '1 1*', 'a'], '退赛：写停下时的局分，底色给胜方');
+  assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', outcome: 'retired', sets: [{ a: 2, b: 1 }] })), ['4* 2退', '1 1*', 'a'], '退赛：写停下时的局分，退赛那方加「退」，底色给胜方');
   assert.deepStrictEqual(cols(S1), ['', '', ''], '还差一场：先不写');
   assert.ok(!/background/.test(read('components/draw-board/draw-board.wxss').match(/\n\.gm-c \{[\s\S]*?\}/)[0]), '没赢下的格子不加底色');
 });
@@ -452,6 +452,15 @@ test('遭遇赛 · 换了对手要重新交：单淘汰前面改了比分、这�
   const l = env.coll('draws')[id].lineups['k0-0'];
   assert.deepStrictEqual(l.teams.map((t, i) => [t, l.singles[i]]).sort(), [[T2, 'Dora'], [T3, 'Hana']]);
   assert.deepStrictEqual(card(null)[T3], ['Hana:单打:s on', 'Gus:双打:d on', 'Ivy:双打:d on'], '公布后大家都看得到');
+  // 公布过之后前面改分换了对手、又改回来：两边都看过了，当时交的不能自动算「已交」，要重新交
+  const shown = JSON.parse(JSON.stringify(env.coll('draws')[id]));
+  await win('g0-0-1', T1);
+  assert.ok(!(env.coll('draws')[id].lineups || {})['k0-0']);
+  await win('g0-0-1', T2);
+  assert.ok(tieOfTeams(env, id, T2, T3).ready);
+  assert.deepStrictEqual(ok(await env.call('gus', 'drawDetail', { drawId: id })).lineup.sent, {});
+  assert.ok(Object.values(env.coll('lineups')).some((x) => x.key === E.GROUP_LINEUP_KEY), '小组赛固定方案照留');
+  env.coll('draws')[id] = shown; // 后面接着看公布时的样子
   assert.ok(boardOf()(drawOf(env, id), recsOf(env, id)).colH === 404 && /class="pl-mems"/.test(read('components/draw-board/draw-board.wxml')), '格子变高、不叠头像');
   assert.ok(/fixtureVersion/.test(read('cloudfunctions/tennis/index.js').split('async function revealLineups')[1].split('async function drawDetail')[0]), '公布时核对期间没人改过比分');
 });
@@ -521,6 +530,11 @@ test('P1-11 · 遭遇赛周边全链路：未公布阵容时的下一场 / 排�
     { _id: 'rd', drawId: 'r', drawKey: 'g0-0-1d', ea: 'Bob / Carl', eb: 'Eve / Finn', sets: [{ a: 2, b: 4 }], winner: 'b', outcome: 'normal', createdAt: 2 },
   ], 'r'), 'g0-0-1', T1, T2);
   assert.deepStrictEqual([retRes.winner, retRes.tie.games], ['a', [6, 4]], 'Dora 0:1 退赛按 Alice 4:0 计，T1 总局数 6:4 胜');
+  // 6 局制 5:5、6:5 退赛要补到 7；三盘两胜打完一盘才退的，那一盘按打完算，不改写比分
+  const ret = (sets, winner, setGames, bestOf) => E.gamesOf({ outcome: 'retired', winner, sets: sets.map(([a, b]) => ({ a, b })) }, { setGames, bestOf });
+  assert.deepStrictEqual([ret([[5, 5]], 'a', 6, 1), ret([[5, 6]], 'a', 6, 1), ret([[6, 6]], 'b', 6, 1), ret([[2, 4]], 'a', 6, 1)], [[7, 5], [7, 6], [6, 7], [6, 4]]);
+  assert.deepStrictEqual([ret([[3, 3]], 'a', 4, 1), ret([[1, 0]], 'a', 4, 1), ret([[0, 3]], 'a', 4, 1)], [[4, 3], [4, 0], [4, 3]], '4 局制照旧');
+  assert.deepStrictEqual([ret([[2, 6]], 'a', 6, 3), ret([[6, 2]], 'a', 6, 3), ret([[2, 6], [3, 1]], 'a', 6, 3)], [[14, 6], [12, 2], [14, 7]]);
 
   // 11a: 阵容公布前，下一场、排期冲突、改期提醒、场地表均可识别队伍成员
   const d1 = {
@@ -800,7 +814,7 @@ test('遭遇赛 ABC 选手池（2026-12-15）：自动按 LULU 水平/自评分�
 
   // 3. 云端 setPoolTier 调档权限与持久化 + cleanStructure 非法配比拦截 + 活动详情选手池展示
   const env = setup();
-  const id = ok(await asAdmin(env, 'createDraw', { draw: { title: '遭遇赛选手池', mode: 'groups_ko', groupCount: 2, advance: 2, type: 'team', date: '2026-12-22' } })).id;
+  const id = ok(await asAdmin(env, 'createDraw', { draw: { title: '遭遇赛选手池', mode: 'groups_ko', groupCount: 1, advance: 2, type: 'team', date: '2026-12-22' } })).id;
   for (const n of NAMES) ok(await env.call(n.toLowerCase(), 'signUp', { drawId: id }));
   no(await env.call('alice', 'setPoolTier', { drawId: id, targetUid: 'alice', tier: 'A' }), /只有管理员/);
   no(await asAdmin(env, 'setPoolTier', { drawId: id, targetUid: 'nobody', tier: 'A' }), /不在当前报名名单/);

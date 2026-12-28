@@ -737,6 +737,7 @@ test('我的积分（C.mine / myYears / latestOf）：按用户 ID 认自己；�
   const l = C.latestOf(list, 'alice');
   assert.deepStrictEqual([l.stopId, l.date, l.tier, l.total, l.board], ['s1', '2026-11-22', 'champion', 10, 'single'], '最近一站不算草稿');
   assert.strictEqual(C.latestOf(list, 'gus'), null);
+  assert.match(C.stopKindText(C.latestOf([Object.assign({}, list[0], { floorOnly: true })], 'alice')), /保底/, '只记保底的那站「我的」页也写明');
   assert.strictEqual(C.mine(list, 'gus', 2026).single.total, 0);
   // 和年度榜同一套累计
   assert.strictEqual(C.board(list, 2026, 'double').find((r) => r.key === 'alice').total, m.double.total);
@@ -1706,6 +1707,29 @@ test('删除活动：结算过的积分一起从榜上去掉（管理员也看�
   ok(await asAdmin(env, 'cupRemove', { id: 'manual20261122', reason: '重复录入' }));
   ok(await asAdmin(env, 'restoreDraw', { drawId: 'dd1' }));
   assert.deepStrictEqual(await ids(), both);
+});
+
+test('同一天同类别：手动补录和活动结算（或两边都补录）同时保存，不会留下两站', async () => {
+  const race = async (first, second) => {
+    const env = setup();
+    cupDraw(env, 'dw1');
+    await playAll(env, 'dw1');
+    const fresh = (await fromDrawOf(env, 'dw1')).fresh;
+    const run = { draw: () => settleDraw(env, 'dw1', fresh), a: () => save(env, 'cAAAAAAAA01', stop({ date: fresh.date })), z: () => save(env, 'cZZZZZZZZ01', stop({ date: fresh.date })) };
+    let hit = false, inner = null;
+    env.afterQuery = async (c, w) => { // 第一位查过「这一天还没有」之后，第二位整个存完
+      if (c !== 'cup_stops' || !w.date || !w.kind || hit) return;
+      hit = true;
+      inner = await run[second]();
+    };
+    const outer = await run[first]();
+    env.afterQuery = null;
+    assert.ok(hit);
+    ok(inner);
+    no(outer, /另一位管理员/);
+    assert.strictEqual(Object.keys(env.coll('cup_stops')).length, 1, first + '/' + second);
+  };
+  for (const [x, y] of [['a', 'draw'], ['draw', 'a'], ['a', 'z'], ['z', 'a']]) await race(x, y);
 });
 
 module.exports = T;

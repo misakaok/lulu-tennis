@@ -295,8 +295,7 @@ test('活动首页卡片：对阵已出、还没到开始时间、一场没录�
     pg.render();
     return pg.data.shown[0].status;
   };
-  const p2 = (n) => String(n).padStart(2, '0');
-  const at = (ms) => { const t = new Date(Date.now() + ms); return [`${t.getFullYear()}-${p2(t.getMonth() + 1)}-${p2(t.getDate())}`, `${p2(t.getHours())}:${p2(t.getMinutes())}`]; };
+  const at = (ms) => { const t = new Date(Date.now() + ms + 8 * 3600e3).toISOString(); return [t.slice(0, 10), t.slice(11, 16)]; }; // 北京时间
   { const s = statusOf('2099-12-31', '13:00', []); assert.deepStrictEqual([s.text, s.cls], ['未开始', '']); }
   assert.strictEqual(pg.data.shown[0].progressShort, '', '未开始不画「0/N 场」进度条');
   assert.strictEqual(pg.data.shown[0].st, 'play', '日期块色带照旧淡紫');

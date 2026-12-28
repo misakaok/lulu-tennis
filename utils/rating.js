@@ -158,6 +158,7 @@ function drawStageOrder(key) {
   return 500;
 }
 
+// 比赛先后只有这一套：水平分、连胜、亮点、生涯、战绩列表都用它（同一天同一活动按轮次，不按谁先录）
 function matchOrder(a, b) {
   const da = a.date || '', db = b.date || '';
   if (da !== db) return da < db ? -1 : 1;
@@ -547,6 +548,7 @@ function matchupPreview(ratings, players, matches, opts) {
 }
 
 module.exports = {
+  matchOrder,
   DEFAULT_LEVEL, PROVISIONAL, SELF_LEVELS, WIN_WEIGHT, FULL_GAMES, DAMP_GAP,
   expectedShare, setWinProb, expectedWin, expectedPerf, mismatchDamp, drawStageOrder,
   computeRatings, ratingsOf, startLevelsFrom, ratingOf, levelOf, tierOf, fmt, fmtTier, fmtDelta, whyOf, unratedOf,

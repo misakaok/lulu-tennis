@@ -18,6 +18,16 @@ function nextKey(key) {
   return m ? `${m[1]}${Number(m[2]) + 1}-${Math.floor(Number(m[3]) / 2)}` : '';
 }
 
+// 真正要打的下一场：下一轮对手那边整片轮空的不在场次里（直接晋级），接着往后找
+function nextOf(key, byKey) {
+  for (let nk = nextKey(key), i = 0; nk && i < 7; nk = nextKey(nk), i++) {
+    const n = byKey[nk + 's'] || byKey[nk];
+    if (n) return n;
+  }
+  return null;
+}
+const isFinalStage = (stage) => /(^| · )决赛$/.test(String(stage || '').replace(/ · (单打|双打)$/, ''));
+
 function impactOf(x, byKey) {
   const W = x.winner === 'a' ? x.a : x.b, L = x.winner === 'a' ? x.b : x.a;
   if (x.tie) {
@@ -28,8 +38,8 @@ function impactOf(x, byKey) {
     if (!x.tie.done || !x.tie.winner) return `${part}（等另一场打完决出对抗胜负）`;
     const tw = x.tie.winner === 'a' ? x.tie.a : x.tie.b;
     if (/^g/.test(x.tie.key)) return `${part}；本次对抗 ${tw} 胜，计入积分榜`;
-    const nk = nextKey(x.tie.key), next = nk && (byKey[nk + 's'] || byKey[nk]);
-    if (!next) return `${part}；${tw} 赢下决赛`;
+    const next = nextOf(x.tie.key, byKey);
+    if (!next) return `${part}；${tw} ${isFinalStage(x.stage) ? '赢下决赛' : '晋级'}`;
     const nt = next.tie || next;
     const opp = nt.a === tw ? (nt.tbdB ? '' : nt.b) : nt.b === tw ? (nt.tbdA ? '' : nt.a) : '';
     const stg = (next.stage || '').replace(/ · (单打|双打)$/, '');
@@ -42,8 +52,8 @@ function impactOf(x, byKey) {
     return `积分榜上 ${W} 记胜，已打的局计入局分（没打完的那一盘不算盘分）`;
   }
   if (E.isThirdKey(x.key)) return x.outcome === 'walkover' ? `${L} 弃权，${W} 获得第 3 名` : `${W} 获得第 3 名`;
-  const nk = nextKey(x.key), next = nk && byKey[nk];
-  if (!next) return `${W} 赢下决赛`;
+  const next = nextOf(x.key, byKey);
+  if (!next) return `${W} ${isFinalStage(x.stage) ? '赢下决赛' : '晋级'}`;
   const opp = next.a === W ? (next.tbdB ? '' : next.b) : next.b === W ? (next.tbdA ? '' : next.a) : '';
   return `${W} 晋级：${next.stage}${opp ? ` 对 ${opp}` : '，对手待定'}`;
 }

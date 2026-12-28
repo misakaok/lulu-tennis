@@ -578,6 +578,13 @@ test('一键智能排场 · 「仅排未安排」不改手动填的时间：只�
   assert.strictEqual(run({ '2-0': at('18:00') }, { courtTypes: { '1 号场': 'd' } }).slots['2-0'].court, '2 号场');
   // 活动有场地编号的沿用活动场地，不另外补；重排全部才会改时间
   assert.deepStrictEqual([run({ '2-0': at('18:00') }, {}, { venue: '5 号场' }).slots['2-0'], run({ '2-0': at('18:00') }, {}, { venue: '5 号场' }).kept], [undefined, 1]);
+  // 默认场地那个时间只能沿用一场：同时开打的第二场补一片空场地，没有空的就说明
+  const dup = run({ '0-0': at('09:00'), '0-1': at('09:00') }, {}, { venue: '1 号场' });
+  assert.deepStrictEqual([dup.slots['0-0'], dup.slots['0-1'], dup.kept, dup.noCourt], [undefined, at('09:00', '2 号场'), 1, 0]);
+  const taken = run({ '0-0': at('09:00'), '0-1': at('09:00', '1 号场') }, {}, { venue: '1 号场' });
+  assert.deepStrictEqual(taken.slots['0-0'], at('09:00', '2 号场'), '别人自己选了默认场地：让开');
+  const none = run({ '0-0': at('09:00'), '0-1': at('09:00', '1 号场'), '0-2': at('09:00', '2 号场') }, {}, { venue: '1 号场' });
+  assert.deepStrictEqual([none.slots['0-0'], none.noCourt], [undefined, 1]);
   assert.notStrictEqual(run({ '2-0': at('18:00') }, { overwrite: true }).slots['2-0'].time, '18:00');
   // 弹层里能切到「重排全部」
   const v = slotPage(Object.assign(eight('single', 'bracket'), { slots: { '2-0': at('18:00') } }));

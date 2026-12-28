@@ -186,7 +186,7 @@ Component({
     },
     openReport() {
       if (!this.data.uid) return;
-      wx.navigateTo({ url: '/pkg-tools/report/report?uid=' + encodeURIComponent(this.data.uid) });
+      nav.go('/pkg-tools/report/report?uid=' + encodeURIComponent(this.data.uid)); // 球风数据页里又能点进球员主页，来回点会叠满 10 层
     },
 
     toggleBadges() { this.setData({ allBadges: !this.data.allBadges }); },

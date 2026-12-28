@@ -73,8 +73,10 @@ function setMine(v) {
   refreshAll();
 }
 // 本人的头像：有检测中的新照片就返回它的显示地址，否则 ''
+// 没有用户 ID 的「球友」是没同意公开展示的人的代称（积分榜等）：不按名字找，免得真有人昵称叫「球友」时全显示成 TA 的照片
+const anon = (uid, name) => !uid && name === '球友';
 function ownSrc(uid, name) {
-  if (!mine) return '';
+  if (!mine || anon(uid, name)) return '';
   return (uid ? uid === mine.uid : !!name && name === mine.name) ? mine.src : '';
 }
 // 本人在资料页删除照片后立即清掉内存里自己的公开照片（不等最新球员资料回来），头像马上换回首字；检测中的新照片也一起作废
@@ -117,6 +119,7 @@ function applyMine(uid, name, r) {
 }
 // 有用户 ID 按 ID 找；只有名字时按名字找（同名的不算）
 function fileOf(uid, name) {
+  if (anon(uid, name)) return '';
   seed();
   return (uid ? byUid[uid] : byName[name]) || '';
 }

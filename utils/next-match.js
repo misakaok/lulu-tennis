@@ -21,8 +21,7 @@ const SIGNED_MAX = 5;      // 「我报名的活动」最多显示 5 个
 
 const p2 = (n) => String(n).padStart(2, '0');
 function todayOf(now) {
-  now = now || new Date();
-  return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())}`;
+  return new Date((now || new Date()).getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10); // 活动日期都是北京时间，不看手机时区
 }
 
 function parseDate(s) {

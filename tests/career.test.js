@@ -229,4 +229,18 @@ test('阶段名：叫「决赛 / 半决赛 / 1/4 决赛 / N 强」（12-17 放�
   for (const stage of ['半决赛', '4 强', '单淘汰 · 4 强']) assert.strictEqual(CA.career([mk(stage)], 'u1', '甲').titles.length, 0, stage);
 });
 
+test('同一天同一活动先录第 5 场再补第 1 场：水平分、亮点、连胜、生涯、战绩列表都按场次先后，第一行就是最近一次涨跌', () => {
+  const R = require('../utils/rating'), H = require('../utils/highlight'), S = require('../utils/stats'), PV = require('../utils/player'), CA = require('../utils/career');
+  const mk = (n, winner, at) => ({ _id: 'm' + n, drawId: 'd', drawKey: 'rb' + n, date: '2026-12-20', type: 'single', a: ['甲'], b: ['乙'], aKeys: ['u1'], bKeys: ['u2'], winner, sets: [winner === 'a' ? { a: 4, b: 2 } : { a: 2, b: 4 }], outcome: 'normal', createdAt: at });
+  // 实际顺序：乙先赢 1 场，甲再连赢 4 场；第 1 场最后才补录
+  const ms = [mk(1, 'b', 99), mk(2, 'a', 2), mk(3, 'a', 3), mk(4, 'a', 4), mk(5, 'a', 1)];
+  assert.strictEqual(S.boards(ms, null, 'all', '2026-12').streak.u1, 4);
+  assert.strictEqual(CA.career(ms, 'u1', '甲', [], {}).streak, 4);
+  assert.deepStrictEqual(ms.slice().sort(H.byTime).map((m) => m._id), ['m1', 'm2', 'm3', 'm4', 'm5']);
+  const prof = { u1: { uid: 'u1', name: '甲', shown: true } };
+  const v = PV.playerView(prof, [Object.assign({ self: true }, prof.u1)], ms, 'u1');
+  const hist = R.computeRatings(ms, {}).players.u1.history;
+  assert.deepStrictEqual([v.rows[0].id, hist[hist.length - 1].id], ['m5', 'm5']);
+});
+
 module.exports = T;

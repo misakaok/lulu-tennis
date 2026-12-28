@@ -29,7 +29,7 @@
         <view class="pm-s"><text class="n num">{{statsKnown ? view.stats.rate : ''}}</text><text class="l">胜率</text></view>
       </view>
     </view>
-    <view wx:elif="{{isSelf}}" class="pc-cta">完善球员资料 ›</view>
+    <view wx:elif="{{isSelf}}" class="pc-cta" hover-class="tap-on" catchtap="edit">完善球员资料 ›</view>
   </block>
 
   <block wx:else>
@@ -84,7 +84,7 @@
         <view class="pcs"><text class="n num">{{statsKnown ? view.stats.rate : ''}}</text><text class="l cap on-dark">胜率</text></view>
       </view>
     </block>
-    <view wx:elif="{{isSelf}}" class="pc-cta">完善球员资料 ›</view>
+    <view wx:elif="{{isSelf}}" class="pc-cta" hover-class="tap-on" catchtap="edit">完善球员资料 ›</view>
   </block>
 </view>
 

@@ -220,6 +220,7 @@ function opsReport(input) {
   const nameOf = (uid) => (mMap[uid] && mMap[uid].name) || (profByUid[uid] && profByUid[uid].name) || '成员';
   const singleBoard = C.board(stops, year, 'single');
   const doubleBoard = C.board(stops, year, 'double');
+  const encounterBoard = C.board(stops, year, 'encounter'); // 遭遇赛单独一个榜，不进年终榜
   const yearStops = stops.filter((s) => Number(s.year) === year).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
 
   const lines = [
@@ -233,25 +234,22 @@ function opsReport(input) {
     `- 年度 LULU 积分站：已发布 ${yearStops.length} 站`,
   ];
 
+  let sec = 1;
+  const head = (t) => lines.push('', `${'一二三四五六'[sec++]}、${t}`); // 没有的一段跳过，编号接着排
   const topActive = memberRows.filter((m) => m.mYear > 0).slice().sort((a, b) => b.mYear - a.mYear || b.wYear - a.wYear).slice(0, 10);
   if (topActive.length) {
-    lines.push('', '二、年度出勤榜 Top10');
+    head('年度出勤榜 Top10');
     topActive.forEach((m, i) => lines.push(`${i + 1}. ${m.name}（${m.levelText}）— ${m.mYear} 场 · ${m.wYear}胜${m.mYear - m.wYear}负（胜率 ${m.yearRate}%）`));
   }
-  if (singleBoard.length) {
-    lines.push('', `三、${year} 单打年终积分榜 Top10`);
-    singleBoard.slice(0, 10).forEach((r) => {
+  [['单打年终积分榜', singleBoard], ['双打年终积分榜', doubleBoard], ['遭遇赛积分榜', encounterBoard]].forEach(([label, board]) => {
+    if (!board.length) return;
+    head(`${year} ${label} Top10`);
+    board.slice(0, 10).forEach((r) => {
       lines.push(`${r.rank}. ${r.ids.map(nameOf).join(' / ')} — ${C.numText(r.total)} 分（${r.stops} 站，${r.champions} 冠）`);
     });
-  }
-  if (doubleBoard.length) {
-    lines.push('', `四、${year} 双打年终积分榜 Top10`);
-    doubleBoard.slice(0, 10).forEach((r) => {
-      lines.push(`${r.rank}. ${r.ids.map(nameOf).join(' / ')} — ${C.numText(r.total)} 分（${r.stops} 站，${r.champions} 冠）`);
-    });
-  }
+  });
   if (bySlot.length) {
-    lines.push('', '五、活动时段成局率');
+    head('活动时段成局率');
     bySlot.forEach((b) => lines.push(`- ${b.label}：成局 ${b.formed}/${b.total}（${b.rate}%）· 均 ${b.avgPeople} 人`));
   }
 
@@ -261,7 +259,7 @@ function opsReport(input) {
   );
 
   const cupCsvRows = [];
-  [['单打年终榜', singleBoard], ['双打年终榜', doubleBoard]].forEach(([label, board]) => {
+  [['单打年终榜', singleBoard], ['双打年终榜', doubleBoard], ['遭遇赛积分榜', encounterBoard]].forEach(([label, board]) => {
     board.forEach((r) => {
       cupCsvRows.push([label, r.rank, r.ids.map(nameOf).join(' / '), C.numText(r.total), r.stops, r.champions]);
     });

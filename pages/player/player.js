@@ -1,6 +1,7 @@
 // 球员主页（看别人）：和「我的」共用 components/player-home。按用户 ID 打开：/pages/player/player?uid=xxx
 // 打开的是自己时直接跳到「我的」，保证自己的主页只有一个入口和一份数据。
 const db = require('../../utils/db');
+const nav = require('../../utils/nav');
 
 Page({
   data: { uid: '' },
@@ -15,7 +16,7 @@ Page({
     const p = (db.cachedProfiles ? db.cachedProfiles() : {})[uid];
     if (p) wx.setNavigationBarTitle({ title: p.name + ' 的主页' });
     if (!cachedMe && uid && db.myOpenid) {
-      db.myOpenid().then((me) => { if (me && me === uid) wx.switchTab({ url: '/pages/me/me' }); }).catch(() => {});
+      db.myOpenid().then((me) => { if (me && me === uid && nav.stillHere(this)) wx.switchTab({ url: '/pages/me/me' }); }).catch(() => {});
     }
   },
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存

@@ -322,6 +322,11 @@ test('管理员提效：运营统计（时段/水平成局率、30/90天活跃�
   assert.match(rep.exports.summaryText, /小安/);
   assert.match(rep.exports.membersCsv, /^昵称,性别,比赛等级/);
   assert.match(rep.exports.cupCsv, /单打年终榜,1,小安/);
+  // 遭遇赛单独一个榜：CSV 和年度总结都要有；没有的一段跳过、编号接着排
+  const enc = Ops.opsReport({ draws, matches: ms, players, members, today: '2026-11-26', year: 2026, stops: stops.map((s) => Object.assign({}, s, { kind: 'encounter' })) });
+  assert.match(enc.exports.cupCsv, /遭遇赛积分榜,1,小安/);
+  assert.ok(!/年终榜/.test(enc.exports.cupCsv));
+  assert.match(enc.exports.summaryText, /\n三、2026 遭遇赛积分榜 Top10\n1\. 小安/);
   assert.ok(!/俱乐部|决赛|签表/.test(rep.exports.summaryText + rep.exports.membersCsv + rep.exports.cupCsv));
 });
 

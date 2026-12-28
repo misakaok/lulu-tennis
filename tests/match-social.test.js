@@ -149,4 +149,23 @@ test('点「比分无误，确认」先弹窗写出比分（胜方在前），�
   const page = fs.readFileSync(path.join(__dirname, '../pkg-manage/match/match.wxml'), 'utf8');
   assert.ok(/<match-social [^>]*board="\{\{m\}\}"/.test(page));
 });
+test('改分申请：同意 / 裁定采用新比分后通知所在页面重读，拒绝不通知；录分页里不再放第二个「修改比分」', async () => {
+  let def;
+  const root = path.join(__dirname, '..');
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'pkg-manage/components/match-social/match-social.js'), 'utf8'), {
+    Component: (x) => { def = x; }, console, wx: { showToast() {}, showModal() {} },
+    require: (id) => (/cloud$/.test(id) ? { call: async () => ({ matchId: 'm1', sides: {}, request: { id: 'r1' } }) } : { reason: async () => '原因' }),
+  });
+  const events = [];
+  const c = Object.assign({ data: { matchId: 'm1', busy: false, st: { request: { id: 'r1' } } }, setData(p) { Object.assign(this.data, p); }, triggerEvent(n) { if (n !== 'state') events.push(n); } }, def.methods);
+  const tap = (v) => ({ currentTarget: { dataset: { v } } });
+  await c.respond(tap('0')); await c.rule(tap('0'));
+  assert.deepStrictEqual(events, []);
+  await c.respond(tap('1')); await c.rule(tap('1'));
+  assert.deepStrictEqual(events, ['changed', 'changed']);
+  const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+  ['pkg-manage/match/match', 'pkg-manage/score/score'].forEach((f) => assert.ok(/<match-social [^>]*bind:changed="onChanged"/.test(read(f + '.wxml')) && /onChanged\(\)/.test(read(f + '.js')), f));
+  assert.ok(/<match-social [^>]* in-score /.test(read('pkg-manage/score/score.wxml')));
+  assert.ok(/!inScore && [^"]*"[^>]*>修改比分/.test(read('pkg-manage/components/match-social/match-social.wxml')));
+});
 module.exports = T;

@@ -228,13 +228,21 @@ test('退赛申请被拒绝后：保留「发起人拒绝了你的退赛申请�
 });
 
 /* ---------- 已软删除活动的比赛改分 ---------- */
-test('改分页：比赛所属活动已删除（读不到）时不报错，沿用比赛记录自带的规则（和云端 ruleOfMatch 一致）', async () => {
+test('改分页：比赛所属活动已删除的直接说明，不给填不了的表单（云端本来就拒绝）；活动记录读不到的沿用比赛自带的规则（和云端 ruleOfMatch 一致）', async () => {
   const env = createEnv(); env.load();
   env.members([['alice', 'Alice'], ['bob', 'Bob']]);
   env.put('draws', { _id: 'dd', _openid: 'owner', title: '删掉的活动', status: 'drawn', type: 'single', mode: 'bracket', size: 2, entrants: ['Alice', 'Bob'], lines: [{ name: 'Alice' }, { name: 'Bob' }], deleted: true, rules: { setGames: 6, noAd: false, bestOf: 3 } });
   env.put('matches', { _id: 'evm', drawId: 'dd', drawKey: '0-0', type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', setGames: 6, noAd: false, bestOf: 3, sets: [{ a: 6, b: 3 }, { a: 6, b: 4 }], outcome: 'normal', date: '2026-11-01', createdAt: 1 });
   const c = realClient(env, 'alice');
   await assert.rejects(() => c.db.getDraw('dd'), '已删除的活动网关读不到');
+  for (const mode of ['request', 'admin']) {
+    const p = loadPage('pkg-manage/correct/correct.js', c.wx, {});
+    p.onLoad({ matchId: 'evm', mode });
+    await flush(60);
+    assert.deepStrictEqual([!!p.data.error, p.data.loading], [true, false], mode);
+  }
+  const draw = env.coll('draws').dd;
+  delete env.coll('draws').dd;
   for (const mode of ['request', 'admin']) {
     const p = loadPage('pkg-manage/correct/correct.js', c.wx, {});
     p.onLoad({ matchId: 'evm', mode });
@@ -246,7 +254,7 @@ test('改分页：比赛所属活动已删除（读不到）时不报错，沿�
   }
   // 活动还在：照旧按活动这一场的规则
   const E = require('../utils/event');
-  env.coll('draws').dd.deleted = false;
+  env.coll('draws').dd = Object.assign(draw, { deleted: false });
   const p = loadPage('pkg-manage/correct/correct.js', c.wx, {});
   p.onLoad({ matchId: 'evm', mode: 'request' });
   await flush(60);

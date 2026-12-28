@@ -3201,7 +3201,7 @@ test('P1-5 · setPhoto 与事务读不存在文档：识别 TCB 多种 not-found
   assert.ok(hits > 0, '钩子必须实际命中 early- 文档读取');
   assert.ok(r.pending && !env.deletedFiles.includes(r.pending), '不能误删刚上传的照片快照');
 
-  // 非 not-found 数据库错误（如临时超时）照旧抛出，不能被静默吞掉
+  // 检测记录已经写好、再查提前到的结果时数据库超时：重读一次还不行就照常等推送；照片文件不能删，不然通过后头像是坏的
   let errHits = 0;
   env.beforeDocGet = (coll, id) => {
     if (coll === 'avatar_checks' && String(id).indexOf('early-') === 0) {
@@ -3209,9 +3209,33 @@ test('P1-5 · setPhoto 与事务读不存在文档：识别 TCB 多种 not-found
       throw Object.assign(new Error('database timeout'), { errCode: -501001 });
     }
   };
-  no(await env.call('alice', 'setPhoto', { fileID: 'cloud://env1.x/avatars/alice/b.jpg' }), /稍后再试|出错/);
-  assert.ok(errHits > 0, '非 not-found 钩子必须实际命中');
+  const b = ok(await env.call('alice', 'setPhoto', { fileID: 'cloud://env1.x/avatars/alice/b.jpg' }));
+  assert.strictEqual(errHits, 2, '读出错再读一次');
+  assert.ok(b.state === 'checking' && b.pending && !env.deletedFiles.includes(b.pending));
   env.beforeDocGet = null;
+  const trace = Object.values(env.coll('avatar_checks')).find((c) => c.fileID === b.pending)._id;
+  await env.push({ trace_id: trace, result: { suggest: 'pass' } });
+  assert.strictEqual(env.coll('players').p_alice.photo, b.pending, '推送到了照常公开');
+  assert.ok(!env.deletedFiles.includes(b.pending));
+  // 只超时一次：重读就好，提前到的结果照常处理
+  let once = 0;
+  env.beforeDocGet = (coll, id) => { if (coll === 'avatar_checks' && String(id).indexOf('early-') === 0 && !once++) throw new Error('database timeout'); };
+  assert.strictEqual(ok(await env.call('alice', 'setPhoto', { fileID: 'cloud://env1.x/avatars/alice/c.jpg' })).state, 'checking');
+  env.beforeDocGet = null;
+});
+
+test('dataset：快照集合读出错就整次报错（前端保留原来的），不能把不认可的活动记录当正式战绩发下去；集合还没建才按全部计入', async () => {
+  const env = setup();
+  env.put('matches', { _id: 'fake', _openid: 'x', drawId: 'd1', drawKey: '0-0', a: ['Alice'], b: ['Bob'], ea: 'Alice', eb: 'Bob', winner: 'a', sets: [{ a: 4, b: 1 }], date: '2026-12-01', createdAt: 1 });
+  const ids = (r) => ok(r).matches.map((m) => m._id);
+  assert.deepStrictEqual(ids(await env.call('alice', 'dataset', {})), []);
+  let err = new Error('database timeout');
+  env.beforeQuery = (coll) => { if (coll === 'verified') throw err; };
+  const r = await env.call('alice', 'dataset', {}).catch((e) => ({ ok: false, error: e.message }));
+  assert.ok(!r.ok && !r.matches);
+  err = Object.assign(new Error('collection not exists'), { errCode: -502005 });
+  assert.deepStrictEqual(ids(await env.call('alice', 'dataset', {})), ['fake']);
+  env.beforeQuery = null;
 });
 
 test('P1-6 · 级联作废场次（voidRecords）与判弃权（resolveFixture）自动关闭待处理改分申请，新场次不被死锁也不窜场', async () => {
@@ -3284,6 +3308,10 @@ test('P1-8 & P1-12 · 软删除活动的比赛在 dataGateway 分页与 loadMatc
   assert.strictEqual(ok(await env.call('alice', 'data', { op: 'get', coll: 'matches', limit: 100 })).data.length, 0);
   assert.strictEqual(ok(await env.call('alice', 'data', { op: 'count', coll: 'matches' })).total, 0);
   assert.strictEqual(ok(await env.call('alice', 'data', { op: 'get', coll: 'matches', where: { drawId: id }, limit: 100 })).data.length, 0);
+  // 按编号单独读也不下发比分和修改记录（以前只挡了列表）
+  no(await env.call('alice', 'data', { op: 'doc', coll: 'matches', id: mid }), /不存在/);
+  const gone = ok(await env.call('alice', 'matchState', { matchId: mid, detail: true }));
+  assert.deepStrictEqual([gone.match, gone.changes, gone.finished, gone.reason], [null, [], false, '所属活动已删除']);
   // 确认 / 改分申请 / 管理员更正均拒绝已删活动的比赛
   no(await env.call('bob', 'confirmResult', { matchId: mid }), /所属活动已删除/);
   no(await env.call('alice', 'requestScoreChange', { matchId: mid, sets: [{ a: 4, b: 2 }], reason: '局数录错了' }), /所属活动已删除/);
@@ -4147,6 +4175,28 @@ test('回归审计 · 上游改分/淘汰赛退赛与下游首次录分并发不
     }), /签位不对/);
     no(await adminCall(env, 'owner', 'toString', {}), /未知操作/);
   }
+});
+
+test('低优修复：1 个人的小组 / 组数对不上不给生成；连点取消报名不报错、名单版本只加一次；加入时的昵称不合规不能补建资料', async () => {
+  const env = setup();
+  const names = ['Alice', 'Bob', 'Carl'], uidOf = { Alice: 'alice', Bob: 'bob', Carl: 'carl' };
+  const g = (...a) => ({ members: a.map((name) => ({ name })) });
+  const base = { title: '小组', mode: 'groups_ko', groupCount: 2, advance: 1, type: 'single' };
+  no(await adminCall(env, 'owner', 'createDraw', { draw: Object.assign({ entrants: names, uidOf, groups: [g('Alice', 'Bob'), g('Carl')] }, base) }), /每组至少需要 2/);
+  no(await adminCall(env, 'owner', 'createDraw', { draw: Object.assign({ entrants: names, uidOf, groups: [g(...names)] }, base) }), /分组数量/);
+  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: base })).id;
+  for (const u of ['alice', 'bob', 'carl']) ok(await env.call(u, 'signUp', { drawId: id }));
+  no(await adminCall(env, 'owner', 'generateDraw', { drawId: id, draw: { entrants: names, uidOf, groups: [g('Alice', 'Bob'), g('Carl')] } }), /每组至少需要 2/);
+  // 第一次点的已经取消完，第二次点的才进事务
+  const v0 = env.coll('draws')[id].rosterVersion;
+  let hit = false, inner = null;
+  env.afterQuery = async (c) => { if (c !== 'signups' || hit) return; hit = true; inner = await env.call('alice', 'cancelSignup', { drawId: id }); env.openid = 'alice'; };
+  const outer = ok(await env.call('alice', 'cancelSignup', { drawId: id }));
+  env.afterQuery = null;
+  assert.deepStrictEqual([ok(inner).removed, outer.removed, env.coll('draws')[id].rosterVersion], [1, 0, v0 + 1]);
+  env.put('members', { _id: 'dot', status: 'active', name: 'a.b' });
+  no(await adminCall(env, 'owner', 'setMemberGender', { uid: 'dot', gender: 'm' }), /不能用/);
+  assert.ok(!Object.values(env.coll('players')).some((p) => p._openid === 'dot'));
 });
 
 module.exports = T;

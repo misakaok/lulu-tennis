@@ -97,7 +97,7 @@ const BADGES = [
  */
 function career(matches, key, name, history, pre) {
   const mine = (matches || []).filter((m) => sideOf(m, key, name))
-    .sort((x, y) => String(x.date || '').localeCompare(String(y.date || '')) || tsOf(x) - tsOf(y));
+    .sort(H.byTime);
   const c = {
     played: 0, win: 0, lose: 0, rate: 0, titles: [], finals: 0, events: 0, streak: 0, bestStreak: 0,
     peak: null, single: { played: 0, win: 0 }, double: { played: 0, win: 0 }, first: '', bagels: 0, comebacks: 0, seasons: [],

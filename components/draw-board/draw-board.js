@@ -37,8 +37,8 @@ function tieColsOf(d, idx, m) {
     } else {
       const lost = r.outcome === 'retired' ? '退' : '弃'; va = win ? '胜' : lost; vb = win ? lost : '胜';
     }
-    const txt = !r.sets.length;
-    a.push({ v: va, w: win, tb: tb[0], txt }); b.push({ v: vb, w: !win, tb: tb[1], txt });
+    const txt = !r.sets.length, ret = !txt && r.outcome === 'retired'; // 打了一半退赛：局分照写停下时的，退赛那方后面加「退」（不然 2:1 领先却没底色，看着像写反了）
+    a.push({ v: va, w: win, tb: tb[0], txt, ret: ret && !win }); b.push({ v: vb, w: !win, tb: tb[1], txt, ret: ret && win });
   }
   return { a, b };
 }

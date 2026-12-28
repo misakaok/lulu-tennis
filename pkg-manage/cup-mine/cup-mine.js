@@ -23,6 +23,7 @@ Page({
     this.early();
     this.load();
   },
+  onShow() { if (this.opened) this.load(); this.opened = true; }, // 从资料页开了公开展示回来：上面那条提示要收起
   // 第一帧就画（2026-11-25 用户嫌点进来先空白）：60 秒内读过的 cupList（「我的」页卡片刚读过）优先，
   // 没有就用积分榜存在本机的上次结果（cache_cup_board，只认同一账号）；云端读完再静默更正
   early() {

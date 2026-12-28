@@ -99,7 +99,7 @@ test('nav.stillHere：保存后延时返回 / 跳转前看这一页还在不在�
 test('会循环的链接（比赛详情、球员主页、活动详情、全部比赛、战报页）都经 nav.go 打开', () => {
   const want = {
     'pages/draw-view/draw-view.js': ['/pages/player/player'],
-    'components/player-home/player-home.js': ['/pkg-manage/match/match', '/pkg-manage/history/history'],
+    'components/player-home/player-home.js': ['/pkg-manage/match/match', '/pkg-manage/history/history', '/pkg-tools/report/report'],
     'pkg-manage/match/match.js': ['/pages/draw-view/draw-view', '/pages/player/player'],
     'pkg-manage/history/history.js': ['/pkg-manage/match/match'],
     'pkg-tools/report/report.js': ['/pages/player/player'],
@@ -111,6 +111,20 @@ test('会循环的链接（比赛详情、球员主页、活动详情、全部�
       assert.ok(!t.includes("wx.navigateTo({ url: '" + u), f + ' 不应再直接 navigateTo ' + u);
     });
   });
+});
+
+test('中优修复：记中途退赛时普通录分表单和按钮藏起来；比赛记录、我的积分页返回时重读；改名额 / 提前结束后「我的报名」缓存作废', () => {
+  const fs = require('fs'), path = require('path');
+  const rd = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  const sx = rd('pkg-manage/score/score.wxml');
+  assert.strictEqual((sx.match(/wx:if="\{\{editing\}\}"[^>]*hidden="\{\{!!retire\}\}"/g) || []).length, 2);
+  assert.ok(sx.includes('wx:elif="{{done && canEdit && !editLocked && !retire}}"'));
+  assert.ok(/async retireStart\(\) \{\s*if \(this\.data\.busy \|\| this\.data\.submitting \|\| this\.leaving\) return;/.test(rd('pkg-manage/score/score.js')));
+  assert.ok(rd('pkg-manage/history/history.wxml').includes('wx:if="{{shown.length}}" class="card list"'), '没有记录时不留空白卡');
+  ['pkg-manage/history/history.js', 'pkg-manage/cup-mine/cup-mine.js'].forEach((p) => assert.ok(rd(p).includes('onShow() { if (this.opened) this.load(); this.opened = true; }'), p));
+  const cl = rd('utils/cloud.js');
+  ['updateDrawSettings', 'closeDraw'].forEach((a) => assert.ok(cl.includes(a + ": ['draws', 'signups', 'requests']"), a));
+  assert.ok(cl.includes('auditSignups: 1'));
 });
 
 module.exports = T;

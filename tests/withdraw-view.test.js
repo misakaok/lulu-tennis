@@ -103,4 +103,37 @@ test('活动详情页：场次里有「全部场次 / 退赛／弃权」两档�
   assert.ok(!/require\('\.\/(db|cloud)'\)/.test(wv), '只整理现有数据，不另外读写');
 });
 
+test('淘汰赛两人先后退赛：先退的输，后退的那位之前的晋级和已打比分不变；决赛两人都退，后退的是冠军', () => {
+  const d = { _id: 'k', mode: 'bracket', size: 4, status: 'drawn', type: 'single', entrants: ['甲', '乙', '丙', '丁'], lines: ['甲', '乙', '丙', '丁'].map((name) => ({ name })) };
+  const wd = (...n) => Object.assign({}, d, { withdrawals: n.map((entrant, i) => ({ entrant, stage: 'ko', policy: 'walkover', keepSeat: true, at: i + 1 })) });
+  const semi = rec('k', '0-1', '丙', '丁', 'a'), fin = rec('k', '1-0', '乙', '丙', 'a');
+  const names = (x, ms) => { const v = E.bracketFor(x, ms); return [v.rounds[1].matches[0].a.name, v.rounds[1].matches[0].b.name, (v.champion || {}).name]; };
+  // 甲先退，乙不打就进决赛、还赢了决赛；乙后来登记退赛，决赛比分不能作废
+  assert.deepStrictEqual(names(wd('甲'), [semi, fin]), ['乙', '丙', '乙']);
+  assert.deepStrictEqual(names(wd('甲', '乙'), [semi, fin]), ['乙', '丙', '乙']);
+  assert.deepStrictEqual(E.impactOf(wd('甲'), [semi, fin], wd('甲', '乙'), [semi, fin]), []);
+  // 乙先退、甲后退：甲晋级
+  assert.strictEqual(names(wd('乙', '甲'), [semi])[0], '甲');
+  // 决赛两人都退：先退的不能当冠军
+  const s1 = rec('k', '0-0', '甲', '乙', 'a');
+  assert.deepStrictEqual([names(wd('甲', '丙'), [s1, semi])[2], names(wd('丙', '甲'), [s1, semi])[2]], ['丙', '甲']);
+});
+
+test('小组赛三盘两胜，打完一盘才退赛：打完的那盘算盘分，没打完的只算局', () => {
+  const g = { _id: 'g', mode: 'groups', groupCount: 1, status: 'drawn', type: 'single', setGames: 6, bestOf: 3, entrants: ['甲', '乙'], groups: [{ name: 'A 组', members: [{ name: '甲' }, { name: '乙' }] }] };
+  const row = (sets) => { const r = E.groupsFor(g, [rec('g', 'g0-0-1', '甲', '乙', 'a', { outcome: 'retired', sets })])[0].table.find((x) => x.name === '甲'); return [r.win, r.setW, r.setL, r.gameW, r.gameL]; };
+  assert.deepStrictEqual(row([{ a: 2, b: 6 }]), [1, 0, 1, 2, 6]);
+  assert.deepStrictEqual(row([{ a: 6, b: 2 }, { a: 1, b: 3 }]), [1, 1, 0, 7, 5]);
+});
+
+test('退赛／弃权：下一轮对手那边整片轮空的，写真正的下一场，不误写「赢下决赛」；决赛照写', () => {
+  const p = (name) => ({ name }), bye = { bye: true };
+  const d = { _id: 'bb', mode: 'bracket', type: 'single', size: 8, status: 'drawn', entrants: ['甲', '乙', '丙', '丁'], lines: [p('甲'), p('乙'), bye, bye, p('丙'), bye, p('丁'), bye] };
+  const wo = (key, a, b) => rec('bb', key, a, b, 'a', { outcome: 'walkover', sets: [] });
+  const first = view(d, [wo('0-0', '甲', '乙')]).rows[0];
+  assert.match(first.impact, /^甲 晋级：决赛/);
+  const all = [wo('0-0', '甲', '乙'), wo('1-1', '丙', '丁'), wo('2-0', '甲', '丙')];
+  assert.strictEqual(view(d, all).rows.find((r) => r.key === '2-0').impact, '甲 赢下决赛');
+});
+
 module.exports = T;

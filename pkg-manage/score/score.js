@@ -38,6 +38,12 @@ Page({
     this.load();
   },
 
+  // 从「管理员更正」「申请修改比分」页回来，或在这页同意 / 裁定了改分：重读比分。
+  // 正在填局分、记退赛、等着返回时不重读，免得冲掉
+  onShow() { if (this.shown && !this.filling()) this.load(true); this.shown = true; },
+  onChanged() { this.load(true); },
+  filling() { const d = this.data; return !!(d.editing || d.retire || d.busy || d.submitting || this.leaving); },
+
   // 从活动详情点进来：先用活动详情刚读到的活动和报名（内存里 60 秒，db.peekDrawDetail）+ 本机战绩画出来（2026-11-24 用户嫌打开慢），
   // 云端读完后这一场没变化就不动（免得冲掉正在填的局分），变了再按最新的重画。提交时云端照样核对对阵版本
   preview() {
@@ -51,7 +57,9 @@ Page({
     catch (e) { this.shownSig = ''; } // 本机数据找不到这一场：不显示错误，等云端
   },
 
-  async load() {
+  async load(refresh) {
+    const seq = this.loadSeq = (this.loadSeq || 0) + 1; // 连着读了两次：只认最后一次
+    let read = false;
     try {
       // 活动、报名名单、我的资料：云函数 drawDetail 一次取齐（原来分开读 3 次）；云函数还是旧版本时分开读
       const [bundle, matches, myId, players] = await Promise.all([
@@ -69,9 +77,13 @@ Page({
           db.fetchSignups(this.drawId).catch(() => []),
         ]);
       }
+      read = true;
+      if (seq !== this.loadSeq || (refresh && this.filling())) return;
       this.apply(d, matches, me, signups, myId, true, players);
     } catch (e) {
+      if (seq !== this.loadSeq) return;
       console.error(e);
+      if (refresh && !read && this.f) { wx.showToast({ title: '网络异常，显示的是之前读到的比分', icon: 'none' }); return; } // 画过了：保留画面
       this.shownSig = '';
       this.setData({ loading: false, error: e.message || '加载失败，请稍后再试' });
     }
@@ -350,6 +362,7 @@ Page({
     finally { this.setData({ busy: false }); }
   },
   async retireStart() {
+    if (this.data.busy || this.data.submitting || this.leaving) return;
     const side = await this.pickSide(); // 谁中途退赛
     if (!side) return;
     this.setData({ retire: { side, name: side === 'a' ? this.data.aLabel : this.data.bLabel, sets: [{ a: '', b: '' }], reason: '' } });

@@ -351,10 +351,16 @@ function autoSchedule(d, matches, uidOf, opts) {
     if (date && fd && fd !== date) return;
     const fm = toMins(s.time);
     if (fm < 0) return;
-    const c = E.courtOf(s.court) || fallbackCourt;
-    if (c && initCourtLoad[c] !== undefined) initCourtLoad[c]++;
-    fixedSameDay.push(Object.assign({}, x, { mins: fm, court: c, own: E.courtOf(s.court) })); // own：这一场自己选的，不含沿用的活动场地
+    const own = E.courtOf(s.court);
+    fixedSameDay.push(Object.assign({}, x, { mins: fm, court: own, own })); // own：这一场自己选的，不含沿用的活动场地
   });
+  // 只填了时间的沿用活动场地；那片场地那个时间已经有别的场次了（同时开打的只有第一场能沿用），后面的留给下面补一片空着的
+  if (fallbackCourt) {
+    fixedSameDay.filter((x) => !x.own).forEach((x) => {
+      if (!fixedSameDay.concat(played).some((y) => y !== x && y.court === fallbackCourt && Math.abs(y.mins - x.mins) < waveStep)) x.court = fallbackCourt;
+    });
+  }
+  fixedSameDay.forEach((x) => { if (x.court && initCourtLoad[x.court] !== undefined) initCourtLoad[x.court]++; });
 
   // 只填了时间、没有场地的：时间不动，补一片那个时间空着的场地（优先本区、场次少的）；没有合适的就原样留着
   const filled = [];

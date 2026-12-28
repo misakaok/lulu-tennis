@@ -31,6 +31,7 @@ Page({
     else this.render(db.cachedProfiles(), db.cachedPlayersFull(), db.cachedMatches());
     this.load();
   },
+  onShow() { if (this.opened) this.load(); this.opened = true; }, // 从比赛详情改完 / 撤销回来：重读（没变就不重画）
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     this.load().then(() => wx.stopPullDownRefresh()); },
   async load() {

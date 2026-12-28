@@ -169,4 +169,19 @@ test('首页轮播管理页（2026-12-28 改版）：没有照片时大上传框
   assert.ok(/max: r\.max, live, full: live >= r\.max/.test(read('js')));
 });
 
+test('轮播照片：两位管理员同时传第 6 张，不会存进 7 张；被撤的那张文件一起删', async () => {
+  const env = setup();
+  for (let i = 0; i < 5; i++) ok(await asAdmin(env, 'bannerAdd', { fileID: pf('alice', 'p' + i) }));
+  let hit = false, inner = null;
+  env.afterQuery = async (c) => { // 第一位刚数完（5 张），第二位整个传完
+    if (c !== 'banners' || hit) return;
+    hit = true;
+    inner = await env.call('alice', 'bannerAdd', { fileID: pf('alice', 'x') });
+  };
+  no(await asAdmin(env, 'bannerAdd', { fileID: pf('alice', 'y') }), /最多放 6 张/);
+  env.afterQuery = null;
+  ok(inner);
+  assert.strictEqual(Object.keys(env.coll('banners')).length, 6);
+});
+
 module.exports = T;

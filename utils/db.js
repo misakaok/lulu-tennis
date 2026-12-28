@@ -5,6 +5,7 @@
 const { dedupe, tsOf, publicDraw, publicMatch } = require('./event');
 const ID = require('./ident');
 const OF = require('./official');
+const { matchOrder } = require('./rating');
 const GW = require('./gateway');
 const db = () => GW;
 // 受保护的缓存：只有最近 24 小时内确认过是正式成员才读（被移除后，下次校验会清空缓存和这个标记）
@@ -433,7 +434,7 @@ async function loadMatches() {
 const matchLists = () => derived('matches', loadMatches, ({ hash, tagged, players }) => {
   const official = ID.normalizeMatches(dedupe(tagged.filter((m) => m.status === 'official')).map(publicMatch), players);
   const pending = ID.normalizeMatches(tagged.filter((m) => m.status === 'pending').map(publicMatch), players);
-  const all = official.concat(pending).sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || (tsOf(y) - tsOf(x)));
+  const all = official.concat(pending).sort((x, y) => matchOrder(y, x));
   const tag = tagOf(hash);
   if (!isTagged('cache_matches_all', tag)) bigSetLater('cache_matches_all', all, tag); // 同一份数据、同一个发布版整理过的本机已经有了：不重写
   try { wx.removeStorageSync('cache_matches'); } catch (e) {} // 以前单独存的正式战绩（和 all 重复）

@@ -639,8 +639,7 @@ Page({
     const takenId = {};
     let people = 0;
     list.forEach((s) => { people += s.partner ? 2 : 1; if (s._openid) takenId[s._openid] = 1; if (s.partnerId) takenId[s.partnerId] = 1; });
-    this.partnerPool = players.filter((p) => p.uid && !p.left && p.uid !== myId && !takenId[p.uid]);
-    const partnerOpts = [NO_PARTNER].concat(this.partnerPool.map((p) => p.name));
+    const partnerOpts = this.partnerOptsOf(players.filter((p) => p.uid && !p.left && p.uid !== myId && !takenId[p.uid]));
     // 遭遇赛报名选手池：按 A / B / C 三档分组展示（有战绩按 LULU 水平，新人按自评；管理员可随时调档），候补单独排下面；
     // 无本机战绩缓存（!known）时不先按默认值误分档闪跳，等战绩读完立刻精准分三档
     let poolGroups = [], poolSummary = '', poolPlan = '';
@@ -912,9 +911,24 @@ Page({
   },
 
   // 双打：先在弹出的列表里选搭档
+  // 选单打开着的时候名单不换：选完只回第几个，中途换了名单会对到别人；新名单先放着，选完或取消再换上。
+  //   开着的这段时间里刚被别人报走的，提交前会再核对（joinNow）
+  partnerOptsOf(pool) {
+    if (this.picking) { this.nextPool = pool; return this.data.partnerOpts; }
+    this.partnerPool = pool;
+    return [NO_PARTNER].concat(pool.map((p) => p.name));
+  },
+  openPartner() { this.picking = true; },
+  closePartner() {
+    this.picking = false;
+    const pool = this.nextPool;
+    this.nextPool = null;
+    if (pool) this.setData({ partnerOpts: this.partnerOptsOf(pool) });
+  },
   joinDouble(e) {
-    const i = Number(e.detail.value);
-    this.join(i > 0 ? this.partnerPool[i - 1] : null);
+    const i = Number(e.detail.value), pick = i > 0 ? this.partnerPool[i - 1] : null;
+    this.closePartner();
+    this.join(pick);
   },
 
   // 在第一个 await 之前就上锁：读资料的那一下连点两次也只报一次名（busy 要等读完资料才设）

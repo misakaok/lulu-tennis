@@ -26,16 +26,16 @@ async function call(action, data) {
 const READ_ONLY = {
   memberStatus: 1, matchState: 1,
   drawRequests: 1, listMembers: 1, opsDroppedDraws: 1, dataset: 1, drawDetail: 1, drawWeather: 1, mySignups: 1,
-  myPhoto: 1, photoUrls: 1, growthList: 1, courtList: 1, trainingList: 1, racketList: 1, cupList: 1, cupFromDraw: 1, bannerList: 1,
+  myPhoto: 1, photoUrls: 1, growthList: 1, courtList: 1, trainingList: 1, racketList: 1, cupList: 1, cupFromDraw: 1, bannerList: 1, auditSignups: 1,
 };
 // 明确只改动这些集合的写操作：只作废相关缓存（ANY 的只读结果照样作废），战绩、球员不用重新拉
 const WRITES = {
-  updateDrawSettings: ['draws', 'requests'],
+  updateDrawSettings: ['draws', 'signups', 'requests'], // 改名额会改变谁是候补（mySignups 带 waiting）
   updateDrawCupKind: ['draws', 'requests'],
   setDrawCup: ['draws', 'requests'], // 补选计入 LULU 积分：只改活动的 cup
   removeDraw: ['draws', 'signups', 'requests', 'matches'], // 软删除活动、作废申请；这个活动的比赛不再计入战绩，战绩要重新拉
   pinDraw: ['draws', 'requests'], // 置顶 / 取消置顶：只改活动的 pinnedAt
-  closeDraw: ['draws', 'requests'], // 提前结束 / 恢复活动：只改 endedAt / endReason 与挂起的退赛申请
+  closeDraw: ['draws', 'signups', 'requests'], // 提前结束 / 恢复活动：只改 endedAt / endReason 与挂起的退赛申请；结束了就不再算候补（mySignups 带 waiting）
   restoreDraw: ['draws', 'signups', 'requests', 'matches'], // 撤回删除：活动、被作废的申请和这个活动的战绩恢复
   submitLineup: ['draws'], // 遭遇赛交阵容：只改 lineups（活动详情重新读）
   revealLineups: ['draws'], // 遭遇赛公布阵容：只改活动的 lineups

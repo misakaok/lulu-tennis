@@ -200,6 +200,14 @@ function lineupOf(d, key, ta, tb) {
     d: [ma.filter((n) => n !== sa), mb.filter((n) => n !== sb)],
   };
 }
+// 这一盘打完了没有（只看局数，不看抢七小分）：先到 sg 局并领先 2 局，4 局制 4:3，6 局制 7:5、7:6（8 局制同理）
+function setOver(s, sg) {
+  const x = Number(s.a) || 0, y = Number(s.b) || 0, hi = Math.max(x, y), lo = Math.min(x, y);
+  if (hi === sg) return hi - lo >= (sg === 4 ? 1 : 2);
+  return sg !== 4 && hi === sg + 1 && lo >= sg - 1 && lo < hi;
+}
+// 对手停在 lose 局时，赢下这一盘要几局：6 局制对手已有 5 局要 7:5、6 局要 7:6
+const gamesToWin = (lose, sg) => Math.max(sg !== 4 && lose >= sg - 1 ? sg + 1 : sg, lose + 1);
 // 弃权的一场按这一场规则打满算局数（一盘 4 局制 = 4:0）；
 // 中途退赛：退赛方保留已打局数，获胜方按至少赢下所需盘局补齐（如一盘 4 局制 1:0 退赛记 4:0，0:3 领先方退赛记 4:3），防止落后方借退赛反抢 1:1 胜利
 function gamesOf(res, rule) {
@@ -219,9 +227,9 @@ function gamesOf(res, rule) {
     sets.forEach((s, i) => {
       const sw = Number(s[wKey]) || 0, sl = Number(s[lKey]) || 0;
       if (s.mtb === true) { if (i === last || sw > sl) wonSets++; return; }
-      const done = i < last && sw !== sl;
+      const done = i < last ? sw !== sl : setOver(s, sg); // 最后一盘也可能是打完了才退的（盘间退赛）
       if (done) { if (sw > sl) wonSets++; return; }
-      const target = Math.max(sg, sl + 1);
+      const target = gamesToWin(sl, sg);
       if (sw < target) got[wi] += target - sw;
       wonSets++;
     });
@@ -783,8 +791,10 @@ function koLookup(d, idx) {
     if (hit) return hit;
     const wa = wd[a.name], wb = wd[b.name];
     if (!wa && !wb) return null;
-    const w = wa && !wb ? 'b' : 'a';
-    return { winner: w, sets: [], id: '', outcome: 'walkover', virtual: true, resolution: { type: 'withdraw', reason: (wa || wb).reason || '', side: w === 'a' ? 'b' : 'a' } };
+    // 两人都退了：先退的那位输（后退的当时已经靠 TA 弃权晋级，后面可能都打过了，不能翻过来）。按登记先后，withdrawals 只往后加
+    const at = (n) => (d.withdrawals || []).findIndex((x) => x && x.entrant === n);
+    const w = wa && (!wb || at(a.name) < at(b.name)) ? 'b' : 'a';
+    return { winner: w, sets: [], id: '', outcome: 'walkover', virtual: true, resolution: { type: 'withdraw', reason: (w === 'a' ? wb : wa).reason || '', side: w === 'a' ? 'b' : 'a' } };
   };
 }
 
@@ -814,9 +824,10 @@ function roundRobin(n) {
 }
 
 // 小组排名：胜场 → 两人同胜场看交手 → 净胜盘 → 净胜局
-//   弃权场次：算胜负，不算盘和局；中途退赛：胜负按处理结果，已打的盘局照算
+//   弃权场次：算胜负，不算盘和局；中途退赛：胜负按处理结果，已打的盘局照算（没打完的那盘只算局）
 //   退赛（withdrawn）的球员排在最后、不能出线；成绩被取消（void）的球员和 TA 的场次都不计入
-function standings(members, fixtures, wd) {
+function standings(members, fixtures, wd, rule) {
+  const sg = (rule && rule.setGames) || 4;
   wd = wd || {};
   const row = {};
   members.forEach((p, i) => {
@@ -833,7 +844,7 @@ function standings(members, fixtures, wd) {
       return;
     }
     if (f.outcome === 'walkover') { (f.winner === 'a' ? B : A).wo++; return; }
-    const lastOpen = f.outcome === 'retired' ? f.sets.length - 1 : -1; // 中途退赛：最后一盘没打完，只算局不算盘
+    const li = f.sets.length - 1, lastOpen = f.outcome === 'retired' && li >= 0 && !setOver(f.sets[li], sg) ? li : -1; // 中途退赛：最后一盘没打完的，只算局不算盘
     f.sets.forEach((s, si) => {
       if (si === lastOpen || s.a === s.b) { A.gameW += s.a; A.gameL += s.b; B.gameW += s.b; B.gameL += s.a; return; }
       A.gameW += s.a; A.gameL += s.b; B.gameW += s.b; B.gameL += s.a;
@@ -975,7 +986,7 @@ function groupsFor(d, matches) {
         outcome: v ? 'void' : res ? res.outcome : '', resolution: res && !v ? res.resolution : null,
       }, res && res.tie && !v ? { tie: res.tie } : {}));
     }));
-    const table = team ? teamStandings(members, d, idx, fixtures, wd) : standings(members, fixtures, wd);
+    const table = team ? teamStandings(members, d, idx, fixtures, wd) : standings(members, fixtures, wd, ruleFor(d, `g${gi}-`));
     return { name: g.name, members, fixtures, table, done: fixtures.filter((f) => f.done).length };
   });
 }

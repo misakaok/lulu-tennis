@@ -58,6 +58,15 @@ test('照片列表：成员缓存清除后，旧的在途回包不能重新缓�
     assert.strictEqual(P.fileOf('alice', ''), '');
   } finally { restore(); }
 });
+test('积分榜里没公开的人写「球友」、不带用户 ID：不按名字找照片，真有人昵称叫「球友」也不会串', () => {
+  const { P, restore } = client(async () => ({ files: {} }));
+  try {
+    P.setPlayers([{ name: '球友', uid: 'u1', photo: 'f1' }], { u1: { photo: 'f1' } });
+    P.setMine({ uid: 'u1', name: '球友', fileID: 'new', src: 'wxfile://new.jpg' });
+    assert.deepStrictEqual([P.fileOf('', '球友'), P.ownSrc('', '球友')], ['', '']);
+    assert.deepStrictEqual([P.fileOf('u1', '球友'), P.ownSrc('u1', '球友')], ['f1', 'wxfile://new.jpg'], '有 ID 的照常');
+  } finally { restore(); }
+});
 test('本人马上看到：上传后本人（按 ID 或名字）看到新照片，别人不受影响；通过后换成正式照片', async () => {
   const { P, restore } = client(async () => { throw new Error('不应调用云函数'); });
   try {

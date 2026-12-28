@@ -119,8 +119,7 @@ function startKey(d) {
   return `${m[1]}-${p2(m[2])}-${p2(m[3])} ${t ? p2(t[1]) + ':' + t[2] : '00:00'}`;
 }
 function nowKey(now) {
-  now = now || new Date();
-  return `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
+  return new Date((now || new Date()).getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' '); // 北京时间，和活动时间比
 }
 
 // 左边日期块：大字日，小字月和星期；没有日期显示「待定」

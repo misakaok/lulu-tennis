@@ -119,6 +119,7 @@
 .gm-c.w { color: #2E2E4A; font-weight: 700; background: #E9E9F4; }
 .pl.tm .gm-c { min-width: 44rpx; height: 44rpx; line-height: 44rpx; font-size: 28rpx; } /* 遭遇赛：单打、双打两场的局分 */
 .pl.tm .gm-c.txt { font-size: 22rpx; }
+.gm-ret { font-size: 22rpx; font-weight: 400; }
 .gm-tb { font-size: 16rpx; font-weight: 600; line-height: 0; vertical-align: super; margin-left: 1rpx; color: inherit; opacity: 0.85; } /* 抢七小分上标，例外 */
 
 /* 对阵树连线：列间距 36rpx，每一场自己画完整的一条「出去 → 拐弯 → 接到下一场」（::before 出去的半弯、::after 进来的半弯，中间重叠 2rpx）。

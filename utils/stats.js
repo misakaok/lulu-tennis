@@ -66,10 +66,9 @@ function display(stats, name, profile, uid) {
 // month: 'YYYY-MM'。返回 { active, streak, gain }，各自是 { 统计身份: 数值 }
 function boards(matches, ratings, type, month) {
   const { isNormal } = require('./rules');
-  const { tsOf } = require('./event');
   const active = {}, streak = {}, gain = {};
   (matches || []).filter((m) => isNormal(m) && (type === 'all' || m.type === type))
-    .sort((x, y) => String(x.date || '').localeCompare(String(y.date || '')) || tsOf(x) - tsOf(y))
+    .sort(R.matchOrder)
     .forEach((m) => ['a', 'b'].forEach((side) => {
       const keys = m[side + 'Keys'] || [];
       (m[side] || []).forEach((n, i) => {

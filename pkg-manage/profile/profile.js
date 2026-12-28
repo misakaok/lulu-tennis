@@ -212,9 +212,17 @@ Page({
   async toggleShown() {
     if (this.data.saving) return;
     if (!this.data.shown) { await this.agree(); return; }
-    if (this.data.isNew) { this.shownPending = true; this.touch('shown'); this.setData({ shown: false }); return; }
+    if (this.data.isNew) { this.shownPending = true; this.touch('shown'); this.setData({ shown: false }); this.dropPhoto(); return; }
     const off = await new Promise((done) => wx.showModal({ title: '关闭公开展示', content: '关闭后，其他成员看不到你的照片，排行榜里也不显示你；你的照片会保留，重新开启后恢复显示。', confirmText: '关闭', cancelText: '取消', success: (x) => done(x.confirm), fail: () => done(false) }));
-    if (off && (await this.applyShown(false))) { this.shownPending = false; this.touch('shown'); this.setData({ shown: false, shownOld: false }); wx.showToast({ title: '已关闭', icon: 'success' }); }
+    if (off && (await this.applyShown(false))) { this.shownPending = false; this.touch('shown'); this.setData({ shown: false, shownOld: false }); if (!this.dropPhoto()) wx.showToast({ title: '已关闭', icon: 'success' }); }
+  },
+
+  // 不同意公开展示就不能传照片（云端会拒绝）：选好还没传的先撤下，免得点「完成」时资料存了、照片报错
+  dropPhoto() {
+    if (!this.photoTemp) return false;
+    this.undoPhoto();
+    wx.showToast({ title: '没开启公开展示，照片不上传', icon: 'none' });
+    return true;
   },
 
   /* ---------- 文字 ---------- */

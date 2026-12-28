@@ -49,6 +49,7 @@ Component({
     matchId: { type: String, value: '' },
     preset: { type: Object, value: null }, // 页面已经取到的 matchState 结果：第一次直接用，不再调云函数
     revocable: { type: Boolean, value: false }, // 前端提示用：活动比赛的录入人（云函数会再校验）
+    inScore: { type: Boolean, value: false }, // 放在录分页里：页面自己有「修改比分」，这里不再放一个（点了会再压一层同样的录分页）
     board: { type: Object, value: null }, // 比赛详情页的记分牌数据：确认弹窗里写比分用（不传只写锁定说明）
   },
   // 多字段监听器在同批属性更新后执行，不依赖 Promise 微任务的调度时机。
@@ -126,6 +127,11 @@ Component({
       } catch (e) { wx.showModal({ title: '操作失败', content: e.message, showCancel: false }); return null; }
       finally { this.setData({ busy: false }); }
     },
+    // 改分申请处理完：刷新这张卡；采用了新比分的，告诉所在页面重读比分（不然记分牌还是旧的）
+    async settled(changed) {
+      await this.load();
+      if (changed) this.triggerEvent('changed');
+    },
     respond(e) {
       if (this.data.busy || !this.data.st || !this.data.st.request) return undefined;
       const accept = e.currentTarget.dataset.v === '1';
@@ -133,7 +139,7 @@ Component({
         const note = accept ? '' : await pick.reason('decline', '拒绝修改的原因');
         if (note === null) return;
         const r = await this.act('respondScoreChange', { requestId: this.data.st.request.id, accept, note }, accept ? '已同意，新比分生效' : '已拒绝，保留原比分');
-        if (r) await this.load();
+        if (r) await this.settled(accept);
       });
     },
     rule(e) {
@@ -154,7 +160,7 @@ Component({
           if (!ok) return;
           r = await this.act('ruleScoreChange', Object.assign(data, { confirmImpact: true }), '已裁定，后续比赛已重新安排');
         }
-        if (r) await this.load();
+        if (r) await this.settled(accept);
       });
     },
     cancelRequest() {

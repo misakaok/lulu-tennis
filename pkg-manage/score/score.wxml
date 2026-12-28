@@ -113,7 +113,8 @@
     </view>
 
     <!-- 录分 -->
-    <view wx:if="{{editing}}" class="card">
+    <!-- 记中途退赛时先藏起来（不拆掉，取消后填过的局分还在），免得两套表单、两个主按钮一起出现 -->
+    <view wx:if="{{editing}}" class="card" hidden="{{!!retire}}">
       <view class="line">
         <text class="label">比赛日期</text>
         <picker mode="date" value="{{date}}" end="{{today}}" bindchange="onDate">
@@ -153,12 +154,12 @@
       </view>
     </view>
 
-    <block wx:if="{{editing}}">
+    <view wx:if="{{editing}}" hidden="{{!!retire}}">
       <view class="btn-primary {{check.ok && !submitting ? '' : 'disabled'}}" hover-class="tap-on" bindtap="submit">{{submitting ? '保存中…' : (done ? '保存修改' : '提交比分')}}</view>
       <view wx:if="{{done}}" class="btn-line cancel" hover-class="tap-on" bindtap="cancelEdit">取消修改</view>
-    </block>
-    <view wx:elif="{{done && canEdit && !editLocked}}" class="btn-line edit" hover-class="tap-on" bindtap="startEdit">修改比分</view>
-    <match-social wx:if="{{done && !editing && recordId}}" match-id="{{recordId}}" revocable="{{revocable}}" bind:revoked="onRevoked" bind:state="onSocialState" />
+    </view>
+    <view wx:elif="{{done && canEdit && !editLocked && !retire}}" class="btn-line edit" hover-class="tap-on" bindtap="startEdit">修改比分</view>
+    <match-social wx:if="{{done && !editing && recordId}}" match-id="{{recordId}}" revocable="{{revocable}}" in-score bind:changed="onChanged" bind:revoked="onRevoked" bind:state="onSocialState" />
     <view wx:if="{{reason}}" class="foot">{{reason}}</view>
   </block>
 </view>

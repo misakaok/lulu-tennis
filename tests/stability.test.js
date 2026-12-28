@@ -336,6 +336,25 @@ test('资料页：第一次保存资料成功、照片没传上去，之后按�
   await p.save();
   assert.strictEqual(saved[1].shown, undefined, '再保存是「已有资料」');
 });
+test('资料页：选了照片又取消公开展示，照片先撤下，点「完成」只存资料、不报照片失败', async () => {
+  let ups = 0;
+  const saved = [];
+  const mk = async (prof) => {
+    const p = profilePage({ getMyProfile: async () => prof, saveMyProfile: async (x) => { saved.push(x); } });
+    p.onLoad({}); await flush();
+    p.onName({ detail: { value: '小明' } });
+    p.pickGender({ currentTarget: { dataset: { v: 'm' } } });
+    p.uploadPhoto = async () => { ups++; };
+    p.setData({ shown: true });
+    p.photoTemp = '/tmp/x.jpg';
+    await p.toggleShown();
+    assert.deepStrictEqual([p.data.shown, p.photoTemp], [false, '']);
+    await p.save();
+  };
+  await mk(null); // 第一次建资料
+  await mk({ name: '小明', gender: 'm', level: 3, shown: true }); // 已有资料、照片上次没传上去
+  assert.deepStrictEqual([ups, saved.length, saved[0].shown], [0, 2, false]);
+});
 test('资料页：无缓存打开已有资料时，云端返回前提前勾选公开展示，点保存不会丢失；prefill 也不覆盖已编辑清空的昵称', async () => {
   const cloudProfile = deferred(), saved = [];
   let setShownCalls = 0;

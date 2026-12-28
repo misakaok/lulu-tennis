@@ -46,7 +46,7 @@
   <!-- 操作：改分、管理员更正、撤销。「管理员更正」「撤销赛果」谁都看得到（12-18），没权限的点了只轻提示（match-social.js 判断）；云函数会再校验 -->
   <view wx:if="{{st}}" class="ms-acts">
     <block wx:if="{{st.finished && !st.request}}">
-      <view wx:if="{{st.drawId && st.mySide && !st.confirmed}}" class="ms-act" bindtap="edit">修改比分</view>
+      <view wx:if="{{!inScore && st.drawId && st.mySide && !st.confirmed}}" class="ms-act" bindtap="edit">修改比分</view>
       <view wx:elif="{{st.canRequestChange}}" class="ms-act" bindtap="requestChange">申请修改比分</view>
     </block>
     <view wx:if="{{st.finished}}" class="ms-act" bindtap="adminFix">管理员更正</view>

@@ -230,7 +230,7 @@ function latestOf(stops, uid) {
     if (!s || s.status !== 'published' || !uid) return;
     const r = (s.results || []).find((x) => x.ids.indexOf(uid) >= 0);
     if (!r || (best && best.date >= s.date)) return;
-    best = { stopId: s.id || s._id, date: s.date, year: Number(s.year), kind: s.kind, pointGroup: s.pointGroup, format: s.format, board: boardOfStop(s), tier: r.tier, base: r.base, bonus: r.bonus, bonusText: r.bonusText || '', total: r.total, team: r.team || null, teamBase: r.teamBase, split: r.split || 0 };
+    best = { stopId: s.id || s._id, date: s.date, year: Number(s.year), kind: s.kind, pointGroup: s.pointGroup, floorOnly: s.floorOnly === true, format: s.format, board: boardOfStop(s), tier: r.tier, base: r.base, bonus: r.bonus, bonusText: r.bonusText || '', total: r.total, team: r.team || null, teamBase: r.teamBase, split: r.split || 0 };
   });
   return best;
 }

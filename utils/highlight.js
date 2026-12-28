@@ -2,7 +2,7 @@
 //   全部由正式战绩和水平分实时算出，不存数据库，只看正常完赛的比赛（isNormal），不是第二套统计。
 //   生涯徽章（utils/career.js）用的是这里同一组判断，标签和徽章不会对不上。
 const { isNormal } = require('./rules');
-const { tsOf } = require('./event');
+const { matchOrder } = require('./rating');
 
 const UPSET_GAP = 0.5;   // 爆冷：赛前比赛等级（内部两位小数）比对手低 0.5 以上还赢了，也就是一档；不按显示档位比（四舍五入会让只差 0.02 的人算爆冷）。
                          // 2026-12-07 由 0.3 提到 0.5：差 0.5 以上显示一定至少差一档，不会出现两个同档的人之间标爆冷。有人还在定级期的比赛不算，等级还不准
@@ -31,8 +31,8 @@ const upsetBy = (m, side, pre) => {
   return !!p && !p.prov && m.winner === side && p[other(side)] - p[side] >= UPSET_GAP - 1e-9;
 };
 
-// 和生涯成就同一个先后顺序：比赛日期，再按录入时间
-const byTime = (x, y) => String(x.date || '').localeCompare(String(y.date || '')) || tsOf(x) - tsOf(y);
+// 和水平分、生涯成就同一个先后顺序
+const byTime = matchOrder;
 
 /**
  * matches: 正式战绩（带 aKeys / bKeys）；ratings: computeRatings 的结果（取 pre）

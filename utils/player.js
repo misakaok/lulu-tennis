@@ -8,6 +8,8 @@ const { tsOf, stageText } = require('./event');
 const CA = require('./career');
 const SE = require('./season');
 const H = require('./highlight');
+// 列表新的在前，先后和水平分同一套（第一行的涨跌就是最近一次变化）
+const newestFirst = (x, y) => R.matchOrder(y, x) || String(y._id || '').localeCompare(String(x._id || ''));
 
 const NONE = S.NONE;
 const UNRATED = '待定级'; // 球员卡：还没有比赛等级 / 没填自评等级
@@ -125,7 +127,7 @@ function h2hView(matches, myKey, myName, key, name, tagsOf) {
   if (double.played) chips.push({ k: 'double', label: '双打交手', text: `${double.win} 胜 ${double.lose} 负`, sub: `${double.played} 场`, tone: '' });
   if (partner.played) chips.push({ k: 'partner', label: '做搭档', text: `${partner.win} 胜 ${partner.lose} 负`, sub: `胜率 ${partner.rate}%`, tone: 'lime' });
   const rows = list.map((x) => x.m)
-    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || tsOf(y) - tsOf(x) || String(y._id || '').localeCompare(String(x._id || '')))
+    .sort(newestFirst)
     .slice(0, H2H_ROWS).map((m) => matchRow(m, myKey, myName, {}, tagsOf));
   return {
     played: normal.length, win, lose: normal.length - win, total: list.length,
@@ -479,7 +481,7 @@ function playerView(profiles, players, matches, uid) {
   const pv = partnersView(matches || [], uid, p.name);
   const rows = mine
     .slice()
-    .sort((x, y) => String(y.date || '').localeCompare(String(x.date || '')) || tsOf(y) - tsOf(x) || String(y._id || '').localeCompare(String(x._id || '')))
+    .sort(newestFirst)
     .map((m) => matchRow(m, uid, p.name, deltaOf, tagsOf));
   const last = r && r.history.length ? r.history[r.history.length - 1].delta : null;
   const selfLv = typeof p.level === 'number' ? p.level : null;
@@ -523,7 +525,7 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
   const year = String(yearStr || (view && view.heatmap && view.heatmap.year) || new Date().getFullYear());
   const prefix = year + '-';
   const mine = (matches || []).filter((m) => String(m.date || '').indexOf(prefix) === 0 && sideOf(m, key, name));
-  const normal = mine.filter((m) => isNormal(m)).sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || tsOf(a) - tsOf(b));
+  const normal = mine.filter((m) => isNormal(m)).sort(R.matchOrder);
   let win = 0, lose = 0, gamesWon = 0, gamesLost = 0, curSt = 0, bestStreak = 0, tbTot = 0, tbWon = 0;
   const daySet = {}, monthCnt = {}, oppMap = {};
   mine.forEach((m) => {
