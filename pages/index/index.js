@@ -293,7 +293,7 @@ Page({
       };
     }
     const name = p.name || '';
-    const recent = all.filter((m) => isNormal(m) && ((m.aKeys || []).indexOf(uid) >= 0 || (m.bKeys || []).indexOf(uid) >= 0))
+    const recent = R.newestFirst(all).filter((m) => isNormal(m) && ((m.aKeys || []).indexOf(uid) >= 0 || (m.bKeys || []).indexOf(uid) >= 0))
       .slice(0, 5).map((m, i) => ({ i, w: m.winner === ((m.aKeys || []).indexOf(uid) >= 0 ? 'a' : 'b') }));
     return {
       name, uid, initial: initialOf(name), color: colorOf(name),

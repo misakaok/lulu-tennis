@@ -556,6 +556,7 @@ const sameRule = (x, y) => x.setGames === y.setGames && x.noAd === y.noAd && x.b
 function koSize(d) {
   if (!d) return 2;
   if (d.mode === 'groups_ko') return D.nextPow2(Math.max(2, (d.groupCount || 2) * (d.advance || 2)));
+  if (Array.isArray(d.lines) && d.lines.length >= 2) return D.nextPow2(d.lines.length); // 对阵已生成：按实际签位算，轮次名和分轮次规则才对得上
   return D.nextPow2(d.size || 8);
 }
 // 淘汰赛有哪些轮次：[{ players: 8, name: '1/4 决赛' }, { players: 4, ... }, { players: 2, name: '决赛' }]

@@ -5,12 +5,10 @@
 const R = require('../../utils/rating');
 const S = require('../../utils/stats');
 const { isNormal } = require('../../utils/rules');
-const E = require('../../utils/event');
 const ID = require('../../utils/ident');
 
 const FORM = 5;     // 「近 5 场胜场」
 
-const byNewest = (x, y) => String(y.date || '').localeCompare(String(x.date || '')) || (E.tsOf(y) - E.tsOf(x));
 const keysOf = (m, side) => (m[side] || []).map((n, i) => (m[side + 'Keys'] || [])[i] || ID.NAME_KEY + n);
 const avg = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0);
 
@@ -45,7 +43,7 @@ function normalOf(matches) {
   const arr = matches || [];
   const hit = normalMemo.get(arr);
   if (hit && hit.len === arr.length) return hit.v;
-  const v = arr.filter((m) => isNormal(m) && (m.sets || []).length && (m.winner === 'a' || m.winner === 'b')).sort(byNewest);
+  const v = R.newestFirst(arr).filter((m) => isNormal(m) && (m.sets || []).length && (m.winner === 'a' || m.winner === 'b'));
   normalMemo.set(arr, { len: arr.length, v });
   return v;
 }

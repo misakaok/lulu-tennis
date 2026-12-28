@@ -4,7 +4,7 @@
 //   3. recommendTension：按气温、球线材质、打法倾向与手臂敏感度估算穿线磅数（经验参考，不是标准）
 const K = require('../../utils/racket');
 const { isNormal } = require('../../utils/rules');
-const { tsOf } = require('../../utils/event');
+const { ordered } = require('../../utils/rating');
 
 const FRESH_HOURS = 8; // 球线新鲜期分界（小时）：0～8h vs 8h+
 const MIN_N = 5;       // 两边各满 5 场才写对比的话；不够只列数字（2026-12-05：两三场就下结论站不住，胜负和对手关系更大）
@@ -154,10 +154,8 @@ function computeCrossAnalyze(rackets, logs, matches, uid, todayStr) {
   const singleActive = activeRackets.length === 1 ? activeRackets[0].id : '';
 
   // 给本人每一场正常完赛正式比赛匹配球拍 & 球线状态
-  const myMatches = (matches || [])
-    .filter((m) => isNormal(m) && sideOfMatch(m, uid))
-    .slice()
-    .sort((x, y) => String(x.date || '').localeCompare(String(y.date || '')) || tsOf(x) - tsOf(y));
+  const myMatches = ordered(matches)
+    .filter((m) => isNormal(m) && sideOfMatch(m, uid));
 
   const rkStat = Object.create(null);
   rkList.forEach((r) => {

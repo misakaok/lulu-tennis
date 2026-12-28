@@ -1732,4 +1732,25 @@ test('同一天同类别：手动补录和活动结算（或两边都补录）�
   for (const [x, y] of [['a', 'draw'], ['draw', 'a'], ['a', 'z'], ['z', 'a']]) await race(x, y);
 });
 
+test('同一天同类别：一边把旧草稿改日期并发布（或更正已发布的），一边新录一站，也不留两站；旧的那站退回原样', async () => {
+  for (const pub of [false, true]) {
+    const env = setup();
+    const d1 = '2026-11-20', d2 = '2026-11-21';
+    ok(await save(env, 'cOldStop0001', stop({ date: d1 }), pub));
+    const before = JSON.parse(JSON.stringify(env.coll('cup_stops').cOldStop0001));
+    let hit = false, inner = null;
+    env.afterQuery = async (c, w) => {
+      if (c !== 'cup_stops' || !w.date || !w.kind || hit) return;
+      hit = true;
+      inner = await save(env, 'cNewStop0001', stop({ date: d2 }));
+    };
+    const outer = await save(env, 'cOldStop0001', stop({ date: d2 }));
+    env.afterQuery = null;
+    ok(inner);
+    no(outer, /这次没有保存/);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(env.coll('cup_stops').cOldStop0001)), before);
+    assert.strictEqual(Object.values(env.coll('cup_stops')).filter((x) => x.date === d2).length, 1);
+  }
+});
+
 module.exports = T;

@@ -522,7 +522,10 @@ Page({
       if (r.already) wx.showModal({ title: '之前已经登记过退赛', content: `这次只结掉了申请，仍按之前登记的处理：${wdText(r)}。`, showCancel: false });
       else wx.showToast({ title: '已处理退赛', icon: 'success' });
       await this.load();
-    } catch (e) { wx.showModal({ title: '处理失败', content: e.message, showCancel: false }); }
+    } catch (e) {
+      wx.showModal({ title: '处理失败', content: e.message, showCancel: false });
+      if (base.requestId) this.loadRequests(); // 申请可能已经作废（对阵调整过）：收起那一条
+    }
   },
   approveWithdraw(e) { const x = this.data.wdPending[e.currentTarget.dataset.i]; return x ? this.doWithdraw({ requestId: x.id, entrant: x.entrant }) : undefined; },
   rejectWithdraw(e) {

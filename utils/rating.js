@@ -158,16 +158,29 @@ function drawStageOrder(key) {
   return 500;
 }
 
-// 比赛先后只有这一套：水平分、连胜、亮点、生涯、战绩列表都用它（同一天同一活动按轮次，不按谁先录）
-function matchOrder(a, b) {
-  const da = a.date || '', db = b.date || '';
-  if (da !== db) return da < db ? -1 : 1;
-  if (a.drawId && a.drawId === b.drawId && a.drawKey && b.drawKey) {
-    const sa = drawStageOrder(a.drawKey), sb = drawStageOrder(b.drawKey);
-    if (sa !== sb) return sa - sb;
-  }
-  return timeOf(a) - timeOf(b);
+// 比赛先后只有这一套：水平分、连胜、亮点、生涯、战绩列表都用它。返回从早到晚排好的新数组（按引用缓存，只读，要倒过来先复制）。
+//   日期 → 活动（按这个活动当天最早录入的一场排，同一天两个活动不穿插）→ 阶段轮次 → 录入时间 → 编号。
+//   先给每场算好完整的排序值再比：只拿两场互相比（同活动看轮次、不同活动看录入时间）会绕成圈，排出来的先后不可靠。
+//   要传全部正式战绩、排完再筛某个人：只拿一部分来排，两个活动谁先谁后可能和别处不一样
+const orderMemo = new WeakMap();
+function ordered(matches) {
+  matches = matches || [];
+  const hit = orderMemo.get(matches);
+  if (hit && hit.n === matches.length) return hit.v;
+  const first = {};
+  const rows = matches.map((m) => {
+    const t = timeOf(m), date = String(m.date || ''), draw = String(m.drawId || ''), k = date + '#' + draw;
+    if (draw && (first[k] === undefined || t < first[k])) first[k] = t;
+    return { m, date, draw, k, t, st: draw ? drawStageOrder(m.drawKey) : 0, id: String(m._id || '') };
+  });
+  rows.forEach((r) => { r.at = r.draw ? first[r.k] : r.t; });
+  const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+  rows.sort((x, y) => cmp(x.date, y.date) || x.at - y.at || cmp(x.draw, y.draw) || x.st - y.st || x.t - y.t || cmp(x.id, y.id));
+  const v = rows.map((r) => r.m);
+  orderMemo.set(matches, { n: matches.length, v });
+  return v;
 }
+const newestFirst = (matches) => ordered(matches).slice().reverse();
 
 /**
  * matches: 全部比赛（带 aKeys / bKeys 统计身份，见 utils/ident.js；没有时按名字）
@@ -190,7 +203,7 @@ function computeRatings(matches, startLevels) {
   const team = (m, side) => { const ks = m[side + 'Keys'] || []; return (m[side] || []).map((n, i) => get(ks[i] || n, n)); };
 
   // 弃权、中途退赛不计入水平分
-  const list = matches.filter((m) => (!m.outcome && !m.walkover) || m.outcome === 'normal').sort(matchOrder);
+  const list = ordered(matches).filter((m) => (!m.outcome && !m.walkover) || m.outcome === 'normal');
 
   list.forEach((m) => {
     const A = team(m, 'a'), B = team(m, 'b');
@@ -515,7 +528,7 @@ function matchupPreview(ratings, players, matches, opts) {
   else if (gap < 0.85) outlook = `${fav} 纸面占优，预计在 ${sg === 4 ? '4:1 ~ 4:2' : '6:2 ~ 6:3'} 左右`;
   else outlook = `${fav} 纸面优势较大，下风方多拿几局也能涨分`;
 
-  const normal = (matches || []).filter((m) => (!m.outcome && !m.walkover) || m.outcome === 'normal');
+  const normal = ordered(matches).filter((m) => (!m.outcome && !m.walkover) || m.outcome === 'normal');
   const akSig = aKeys.slice().sort().join('\x00');
   const bkSig = bKeys.slice().sort().join('\x00');
   let aWin = 0, bWin = 0;
@@ -528,8 +541,7 @@ function matchupPreview(ratings, players, matches, opts) {
 
   const formOf = (key) => {
     const out = [];
-    const sorted = normal.slice().sort(matchOrder);
-    sorted.forEach((m) => {
+    normal.forEach((m) => {
       const ksA = m.aKeys || m.a || [], ksB = m.bKeys || m.b || [];
       if (ksA.indexOf(key) >= 0) out.push(m.winner === 'a' ? 'w' : 'l');
       else if (ksB.indexOf(key) >= 0) out.push(m.winner === 'b' ? 'w' : 'l');
@@ -548,7 +560,7 @@ function matchupPreview(ratings, players, matches, opts) {
 }
 
 module.exports = {
-  matchOrder,
+  ordered, newestFirst,
   DEFAULT_LEVEL, PROVISIONAL, SELF_LEVELS, WIN_WEIGHT, FULL_GAMES, DAMP_GAP,
   expectedShare, setWinProb, expectedWin, expectedPerf, mismatchDamp, drawStageOrder,
   computeRatings, ratingsOf, startLevelsFrom, ratingOf, levelOf, tierOf, fmt, fmtTier, fmtDelta, whyOf, unratedOf,

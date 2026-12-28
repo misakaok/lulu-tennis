@@ -67,8 +67,7 @@ function display(stats, name, profile, uid) {
 function boards(matches, ratings, type, month) {
   const { isNormal } = require('./rules');
   const active = {}, streak = {}, gain = {};
-  (matches || []).filter((m) => isNormal(m) && (type === 'all' || m.type === type))
-    .sort(R.matchOrder)
+  R.ordered(matches).filter((m) => isNormal(m) && (type === 'all' || m.type === type))
     .forEach((m) => ['a', 'b'].forEach((side) => {
       const keys = m[side + 'Keys'] || [];
       (m[side] || []).forEach((n, i) => {

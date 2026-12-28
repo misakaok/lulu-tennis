@@ -12,6 +12,10 @@ const TABS = [
 ];
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const DEFAULT_SIDES = {
+  sideA: { name: 'Blade 98 16×19', brand: 'wilson', model: 'Blade', weight: '305', balance: '320', sw: '', head: 98, pattern: '16×19', top: 0, side: 0, handle: 0 },
+  sideB: { name: 'EZONE 100', brand: 'yonex', model: 'EZONE', weight: '300', balance: '320', sw: '', head: 100, pattern: '16×19', top: 0, side: 0, handle: 0 },
+};
 
 Page({
   data: {
@@ -23,8 +27,8 @@ Page({
     // 双拍对比
     presets: Lab.COMPARE_PRESETS,
     myOptions: [],
-    sideA: { name: 'Blade 98 16×19', brand: 'wilson', model: 'Blade', weight: '305', balance: '320', sw: '', head: 98, pattern: '16×19', top: 0, side: 0, handle: 0 },
-    sideB: { name: 'EZONE 100', brand: 'yonex', model: 'EZONE', weight: '300', balance: '320', sw: '', head: 100, pattern: '16×19', top: 0, side: 0, handle: 0 },
+    sideA: Object.assign({}, DEFAULT_SIDES.sideA),
+    sideB: Object.assign({}, DEFAULT_SIDES.sideB),
     headOpts: Lab.HEAD_OPTS,
     patternOpts: Lab.PATTERN_OPTS,
     cmp: null,
@@ -52,6 +56,8 @@ Page({
     if (c) this.applyData(c.rackets, c.logs, (db.firstMatchesOrNull ? db.firstMatchesOrNull() : db.cachedMatches()) || [], myId, false);
     this.load();
   },
+
+  onShow() { if (this.opened) this.load(); this.opened = true; }, // 从球拍详情改型号、加记录、删除回来：重读
 
   async load() {
     const seq = this.seq = (this.seq || 0) + 1;
@@ -99,6 +105,14 @@ Page({
       patch.sideA = Object.assign({ top: 0, side: 0, handle: 0 }, myOptions[0]);
       if (myOptions.length >= 2) patch.sideB = Object.assign({ top: 0, side: 0, handle: 0 }, myOptions[1]);
     }
+    // 正在对比的那支被删了：换成还在的一支，没有就回到默认型号
+    if (ready) ['sideA', 'sideB'].forEach((k, i) => {
+      const id = (patch[k] || this.data[k]).id;
+      if (!id || myOptions.some((x) => x.id === id)) return;
+      const other = (patch[i ? 'sideA' : 'sideB'] || this.data[i ? 'sideA' : 'sideB']).id;
+      const next = myOptions.find((x) => x.id !== other);
+      patch[k] = next ? Object.assign({ top: 0, side: 0, handle: 0 }, next) : Object.assign({}, DEFAULT_SIDES[k]);
+    });
     this.setData(patch, () => this.recalcCompare());
   },
 

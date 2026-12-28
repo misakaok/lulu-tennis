@@ -6,6 +6,7 @@ const E = require('./event');
 const { tsOf } = E;
 const SE = require('./season');
 const H = require('./highlight');
+const { ordered } = require('./rating');
 
 // 这位球员在这场的哪一方：按统计身份找；旧缓存里的记录没有统计身份时按名字
 function sideOf(m, key, name) {
@@ -96,8 +97,7 @@ const BADGES = [
  * pre: 每场赛前双方的等级（ratings.pre），用来认「巨人杀手」；不传就不算
  */
 function career(matches, key, name, history, pre) {
-  const mine = (matches || []).filter((m) => sideOf(m, key, name))
-    .sort(H.byTime);
+  const mine = ordered(matches).filter((m) => sideOf(m, key, name));
   const c = {
     played: 0, win: 0, lose: 0, rate: 0, titles: [], finals: 0, events: 0, streak: 0, bestStreak: 0,
     peak: null, single: { played: 0, win: 0 }, double: { played: 0, win: 0 }, first: '', bagels: 0, comebacks: 0, seasons: [],

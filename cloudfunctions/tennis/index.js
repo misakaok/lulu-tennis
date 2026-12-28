@@ -1312,6 +1312,12 @@ function cleanLevel(v) {
   return { min: v.min, max: v.max };
 }
 
+// 建活动、报名中改规则：淘汰赛要有签数（没有就成了不限名额），小组赛要有组数、报名上限要够每组 2 个
+function checkLayout(s) {
+  if (s.mode === 'bracket' && !s.size) deny('请选择签数');
+  if (E.hasGroups(s) && (!s.groupCount || (s.limit && s.groupCount * 2 > s.limit))) deny('每组至少需要 2 位球员或 2 支队伍，请调整组数或报名上限');
+}
+
 function cleanSettings(s) {
   s = s || {};
   if (!E.MODES[s.mode]) deny('请选择活动形式');
@@ -1382,6 +1388,8 @@ async function cleanStructure(drawId, settings, p, uid, priorUids = {}, priorPoo
     if (placed.length !== ents.length || new Set(placed).size !== ents.length) deny('每位参加者必须恰好在一个小组里');
   } else {
     if (!Array.isArray(p.lines) || p.lines.length < 2 || p.lines.length > 128 || (p.lines.length & (p.lines.length - 1))) deny('对阵表不对');
+    if (settings.size && ents.length > settings.size) deny(`参加人数超过了 ${settings.size} 签`);
+    if (settings.size && p.lines.length !== E.koSize({ mode: 'bracket', size: settings.size })) deny('签位数和对阵表不一致');
     out.lines = p.lines.map(koSlot);
     const placed = out.lines.filter((x) => x && x.name).map((x) => x.name);
     if (placed.length !== ents.length || new Set(placed).size !== ents.length) deny('每位参加者必须恰好有一个签位');
@@ -1479,6 +1487,7 @@ function packDrawMaps(s, forUpdate, cur) {
 async function createDraw({ draw }, uid) {
   const p = plainObj(draw) ? draw : {};
   const settings = cleanSettings(p);
+  checkLayout(settings);
   const doc = Object.assign({}, settings, cleanInfo(p), { results: {}, slots: {} });
   const level = cleanLevel(p.level);
   if (level) doc.level = level;
@@ -1647,6 +1656,8 @@ async function generateDraw({ drawId, draw, manual }, uid) {
   if (!manualDraw || d.status === 'signup' || !sameShape) { data.slots = _.set({}); data.slotCfg = _.remove(); } // 安排清空，排场设置一起清
   if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); }
   if (s.bouts) { data.sides = _.set(s.sides); data.bouts = _.set(s.bouts); } // 红蓝对抗：没有签位和分组
+  // 重新排过之后已经不在名单里的（换了搭档、换了人）：TA 们之前的退赛申请一起作废，免得挂着处理不了
+  const oldWd = wasDrawn ? (await allDocs('requests', { drawId, type: 'withdraw' })).filter((r) => isOpenReq(r) && s.entrants.indexOf(r.entrant) < 0) : [];
   await db.runTransaction(async (tx) => {
     const ref = tx.collection('draws').doc(drawId);
     const current = await readOptionalDoc(ref);
@@ -1669,6 +1680,11 @@ async function generateDraw({ drawId, draw, manual }, uid) {
     if (current.lineups !== undefined) writeData.lineups = _.remove();
     if (current.koVersion !== undefined) writeData.koVersion = _.remove();
     await ref.update({ data: writeData });
+    for (const r of oldWd) {
+      const rref = tx.collection('requests').doc(r._id);
+      const now = await readOptionalDoc(rref);
+      if (now && isOpenReq(now) && now.entrant === r.entrant) await rref.update({ data: { status: 'stale', handledBy: uid, handleNote: WD_GONE, handledAt: db.serverDate(), claimedBy: '', claimedMs: 0 } });
+    }
     if (manualDraw || wasDrawn) {
       const log = { type: 'manualDraw', drawId, by: uid, byAdmin: true };
       if (layoutChanged) {
@@ -1699,10 +1715,7 @@ async function updateDrawSettings({ drawId, settings, settingsVersion }, uid) {
     const next = cleanSettings(Object.assign({}, input, { type: d.type, category: d.category, pairing: d.pairing })); // 单双打、遭遇赛、搭档方式建好就固定
     // 旧版小程序不带 fillByes：保留原来的选择（新版总会带 true / false）
     if (input.fillByes === undefined && d.fillByes === true && E.canFillByes(next)) next.fillByes = true;
-    if (next.mode === 'bracket' && !next.size) deny('请选择签数');
-    if (E.hasGroups(next) && (!next.groupCount || (next.limit && next.groupCount * 2 > next.limit))) {
-      deny('每组至少需要 2 位球员或 2 支队伍，请调整组数或报名上限');
-    }
+    checkLayout(next);
     const cup = CUP.drawCupOf(d);
     const error = cup && CUP.drawCupError(next, cup.kind, !!cup.floorOnly);
     if (error) deny(error);
@@ -2491,6 +2504,7 @@ async function entrantsOf(draw, uid) {
   const map = await drawUidMap(draw._id, {});
   return (draw.entrants || []).filter((e) => E.membersOf(draw, e).some((n) => map[n] === uid));
 }
+const WD_GONE = '对阵已调整';
 const wdReqId = (drawId, entrant) => 'wd_' + md5(`${drawId}#${entrant}`); // 同一位参加者同时只有一条退赛申请
 // 遭遇赛、红蓝对抗不登记退赛：有人来不了，只在 TA 要打的那场判弃权
 const noWithdraw = (d) => (E.isTeam(d) ? '遭遇赛不登记整队退赛，有人来不了请发起人在那一场判弃权'
@@ -2529,11 +2543,16 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
     if (!(await claim(requestId, uid))) deny('这条申请已经处理过了');
   }
   try {
-    if (!entrant || (draw.entrants || []).indexOf(entrant) < 0) deny('参加者不存在');
     if (!approve) {
       if (!req) deny('请选择要处理的申请');
       await finish(requestId, { status: 'rejected', handledBy: uid, handleNote: why });
       return { status: 'rejected' };
+    }
+    if (!entrant || (draw.entrants || []).indexOf(entrant) < 0) {
+      if (!req) deny('参加者不存在');
+      // 申请之后对阵重新排过，这一队已经不在了：把申请结掉，不然一直挂着处理不了
+      await finish(requestId, { status: 'stale', handledBy: uid, handleNote: WD_GONE });
+      deny(`对阵已经调整过，「${entrant}」不在现在的参加名单里，这条申请已作废；还要退赛的请 TA 重新申请，或直接登记退赛`);
     }
     const wd = E.withdrawalsOf(draw);
     if (wd[entrant]) {
@@ -3946,6 +3965,18 @@ async function writeLinkedCup(linked, key, old, data) {
     else await stops.add({ data: Object.assign({ _id: key }, data, { createdBy: data.updatedBy, createdAt: db.serverDate(), fixes: 0 }) });
   });
 }
+// 撤回刚写进去的这一次：新建的删掉，原来就有的整条换回写之前的样子。这中间又被别人改过就不动（那次保存自己也会查重）
+async function undoCup(key, old, wrote) {
+  await db.runTransaction(async (tx) => {
+    const ref = tx.collection(CUP_STOPS).doc(key);
+    const cur = await readOptionalDoc(ref);
+    if (!cur || cupChanged(cur, wrote)) return;
+    if (!old) { await ref.remove(); return; }
+    const back = Object.assign({}, old);
+    delete back._id;
+    await ref.set({ data: back });
+  });
+}
 // 手动补录的站更新（草稿再保存、发布、更正）：和活动结算一样在事务里核对，两位管理员同时改，后提交的不会把先提交的整条覆盖
 async function updateManualCup(key, old, data) {
   await db.runTransaction(async (tx) => {
@@ -4054,12 +4085,11 @@ async function cupSave({ key, stop, publish, drawId }, uid) {
     try { await db.collection(CUP_STOPS).add({ data: Object.assign({ _id: key }, data, { createdBy: uid, createdAt: db.serverDate(), fixes: 0 }) }); }
     catch (e) { deny('这一站刚刚没读到，请返回积分页刷新后再试'); }
   }
-  // 两位管理员同时新建同一天同类别的两站（两边都补录，或一边补录、一边从活动结算）：写进去之后再查一次，查到就撤掉自己这站。
-  //   都是先写后查，至少有一方查得到；不能只让编号靠后的撤，另一方可能早就查完了，两站都留下。
-  //   已知边界：两人同时把两份已有的站改到同一天同类别，这里不拦（旧内容不能删）；之后再保存或发布其中一站，上面的 sameDayStop 会拦下
-  if (!old && await sameDayStop(rec, key)) {
-    await db.collection(CUP_STOPS).doc(key).remove();
-    deny(`这一天刚刚有另一位管理员也录了一站${CUP.kindText(rec.kind)} · ${CUP.formatText(rec.format)}的积分，请刷新后查看，没有的话再录一次`);
+  // 两位管理员同时存成同一天同类别的两站（都补录、一边补录一边从活动结算、改旧站的日期或发布草稿）：写进去之后再查一次，查到就撤回自己这次的。
+  //   都是先写后查，至少有一方查得到；不能只让编号靠后的撤，另一方可能早就查完了，两站都留下
+  if (await sameDayStop(rec, key)) {
+    await undoCup(key, old, Object.assign({}, old || {}, data));
+    deny(`这一天刚刚有另一位管理员也录了一站${CUP.kindText(rec.kind)} · ${CUP.formatText(rec.format)}的积分，这次没有保存，请刷新后查看`);
   }
   await logAction(Object.assign({ type: 'cup', how, stopId: key, by: uid, byAdmin: true, from: cupSummary(old), to: cupSummary(rec) }, linked ? { drawId: linked.drawId } : {}));
   return { id: key, status, how, stop: cupView(Object.assign({ _id: key }, old || {}, data, { fixes: data.fixes || (old && old.fixes) || 0 })) };

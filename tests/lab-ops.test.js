@@ -376,4 +376,25 @@ test('运营统计：只打开过小程序、没留过昵称的不算成员，�
   assert.strictEqual(rep.exports.membersCsv.trim().split('\n').length, 3, '表头加两位成员');
 });
 
+test('装备实验室：从球拍详情删拍、加记录返回后重读；正在对比的那支被删了换成还在的', async () => {
+  const fs = require('fs'), vm = require('vm'), path = require('path'), { createRequire } = require('module');
+  const file = path.join(__dirname, '../pkg-tools/racket-lab/racket-lab.js');
+  let def, rackets = ['r1', 'r2', 'r3'].map((id, i) => ({ id, no: i + 1, brand: 'wilson', model: 'Blade', status: 'main' }));
+  const deps = {
+    '../../utils/db': { cachedOpenid: () => 'me', cachedMatches: () => [], matchesShared: async () => [], myOpenid: async () => 'me' },
+    '../../utils/rackets': { load: async () => ({ rackets, logs: [] }), cachedList: () => null },
+  };
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => deps[id] || createRequire(file)(id), wx: { hideShareMenu() {} }, console, Page: (d) => { def = d; } });
+  const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); } });
+  const wait = () => new Promise((r) => setTimeout(r, 5));
+  p.onLoad({}); p.onShow(); await wait();
+  assert.deepStrictEqual([p.data.sideA.id, p.data.sideB.id], ['r1', 'r2']);
+  rackets = rackets.slice(1);
+  p.onShow(); await wait();
+  assert.deepStrictEqual([p.data.myOptions.length, p.data.sideA.id, p.data.sideB.id], [2, 'r3', 'r2']);
+  rackets = [];
+  p.onShow(); await wait();
+  assert.deepStrictEqual([p.data.sideA.id, p.data.sideA.name, p.data.sideB.name], [undefined, 'Blade 98 16×19', 'EZONE 100']);
+});
+
 module.exports = T;

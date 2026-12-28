@@ -819,7 +819,7 @@ test('活动组别：男子 / 女子组只收对应性别；混双搭档必须�
 test('报名上限和候补：满了还能报，排进候补；前面有人取消自动递补', async () => {
   const env = setup();
   const E = require('../utils/event');
-  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '周末赛', mode: 'groups', groupCount: 2, type: 'single', limit: 2 } })).id;
+  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '周末赛', mode: 'groups', groupCount: 1, type: 'single', limit: 2 } })).id;
   assert.strictEqual(env.coll('draws')[id].limit, 2);
   const waitIds = () => Object.keys(E.waitingOf(Object.values(env.coll('signups')).filter((s) => s.drawId === id), E.capacityOf(env.coll('draws')[id]))).map((k) => env.coll('signups')[k]._openid).sort();
   assert.ok(!ok(await env.call('alice', 'signUp', { drawId: id })).waiting);
@@ -2821,7 +2821,7 @@ async function vanishAtLast(make, coll, id, run) {
 test('事务里文档缺失：报名、取消报名、改规则、生成对阵、录分、照片的事务都按业务提示拒绝，不报服务器出错', async () => {
   const server = /服务器出错/;
   const bad = (r, what) => { if (r.ok === false) assert.ok(!server.test(r.error), `${what}：${r.error}`); };
-  const withSignups = () => { const env = setup(); ['alice', 'bob', 'carl', 'eve'].forEach((u) => env.put('signups', { _id: 's_' + u, _openid: u, drawId: 'd1', name: u[0].toUpperCase() + u.slice(1), createdAt: 1 })); return env; };
+  const withSignups = () => { const env = setup(); env.coll('draws').d1.size = 4; ['alice', 'bob', 'carl', 'eve'].forEach((u) => env.put('signups', { _id: 's_' + u, _openid: u, drawId: 'd1', name: u[0].toUpperCase() + u.slice(1), createdAt: 1 })); return env; };
   let r = await vanishAtLast(setup, 'draws', 'd1', (env) => env.call('alice', 'signUp', { drawId: 'd1' }));
   no(r, /截止/);
   r = await vanishAtLast(withSignups, 'draws', 'd1', (env) => env.call('alice', 'cancelSignup', { drawId: 'd1' }));
@@ -4197,6 +4197,41 @@ test('低优修复：1 个人的小组 / 组数对不上不给生成；连点取
   env.put('members', { _id: 'dot', status: 'active', name: 'a.b' });
   no(await adminCall(env, 'owner', 'setMemberGender', { uid: 'dot', gender: 'm' }), /不能用/);
   assert.ok(!Object.values(env.coll('players')).some((p) => p._openid === 'dot'));
+});
+
+test('退赛申请还没处理就重新排对阵：原来那队不在了，申请自动作废；以前留下的能拒绝，点同意会结掉并说明', async () => {
+  const env = setup();
+  const T = (a, b) => `${a} / ${b}`, teamsOf = (...ts) => Object.fromEntries(ts.map((t) => [t, t.split(' / ')]));
+  const uidOf = { Alice: 'alice', Bob: 'bob', Carl: 'carl', Eve: 'eve' };
+  const plan = (x, y) => ({ entrants: [x, y], teams: teamsOf(x, y), uidOf, lines: [{ name: x }, { name: y }] });
+  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: Object.assign({ title: '双打', mode: 'bracket', size: 2, type: 'double', pairing: 'random' }, plan(T('Alice', 'Bob'), T('Carl', 'Eve'))) })).id;
+  const ask = async (u) => ok(await env.call(u, 'requestWithdraw', { drawId: id, reason: '受伤' })).requestId;
+  const r1 = await ask('alice');
+  const redo = async (x, y) => ok(await adminCall(env, 'owner', 'generateDraw', { drawId: id, manual: true, draw: Object.assign({ size: 2, drawVersion: env.coll('draws')[id].drawVersion || 0 }, plan(x, y)) }));
+  await redo(T('Carl', 'Eve'), T('Alice', 'Bob'));
+  assert.strictEqual(env.coll('requests')[r1].status, 'pending', '队伍还在的申请照留');
+  await redo(T('Alice', 'Carl'), T('Bob', 'Eve'));
+  assert.strictEqual(env.coll('requests')[r1].status, 'stale');
+  // 以前留下的：直接造一条队伍已不在的待处理申请
+  const old = (n) => env.put('requests', { _id: n, type: 'withdraw', drawId: id, entrant: T('Alice', 'Bob'), requesterId: 'alice', reason: '受伤', status: 'pending', createdAt: 1 });
+  old('wdx1'); old('wdx2');
+  ok(await env.call('owner', 'handleWithdraw', { drawId: id, requestId: 'wdx1', approve: false, reason: '受伤' }));
+  assert.strictEqual(env.coll('requests').wdx1.status, 'rejected');
+  no(await env.call('owner', 'handleWithdraw', { drawId: id, requestId: 'wdx2', approve: true, reason: '受伤' }), /对阵已经调整过/);
+  assert.strictEqual(env.coll('requests').wdx2.status, 'stale');
+  assert.ok(!(env.coll('draws')[id].withdrawals || []).length);
+  await ask('alice'); // 按新的队伍可以重新申请
+});
+test('淘汰赛：建活动必须有签数；人数超过签数、签位数对不上不给生成；轮次名按实际签位算', async () => {
+  const env = setup();
+  const E = require('../utils/event');
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'], lines = ents.map((name) => ({ name }));
+  no(await adminCall(env, 'owner', 'createDraw', { draw: { title: 'x', mode: 'bracket' } }), /请选择签数/);
+  no(await adminCall(env, 'owner', 'createDraw', { draw: { title: 'x', mode: 'groups', groupCount: 4, limit: 6 } }), /每组至少/);
+  no(await adminCall(env, 'owner', 'createDraw', { draw: { title: 'x', mode: 'bracket', size: 8, entrants: ents, lines } }), /签位数/);
+  no(await adminCall(env, 'owner', 'createDraw', { draw: { title: 'x', mode: 'bracket', size: 2, entrants: ents, lines } }), /超过了 2 签/);
+  ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: 'x', mode: 'bracket', size: 4, entrants: ents, lines } }));
+  assert.match(E.ruleFor({ mode: 'bracket', size: 8, lines }, '1-0').stage, / 决赛$/);
 });
 
 module.exports = T;

@@ -236,11 +236,32 @@ test('同一天同一活动先录第 5 场再补第 1 场：水平分、亮点�
   const ms = [mk(1, 'b', 99), mk(2, 'a', 2), mk(3, 'a', 3), mk(4, 'a', 4), mk(5, 'a', 1)];
   assert.strictEqual(S.boards(ms, null, 'all', '2026-12').streak.u1, 4);
   assert.strictEqual(CA.career(ms, 'u1', '甲', [], {}).streak, 4);
-  assert.deepStrictEqual(ms.slice().sort(H.byTime).map((m) => m._id), ['m1', 'm2', 'm3', 'm4', 'm5']);
+  assert.deepStrictEqual(R.ordered(ms).map((m) => m._id), ['m1', 'm2', 'm3', 'm4', 'm5']);
   const prof = { u1: { uid: 'u1', name: '甲', shown: true } };
   const v = PV.playerView(prof, [Object.assign({ self: true }, prof.u1)], ms, 'u1');
   const hist = R.computeRatings(ms, {}).players.u1.history;
   assert.deepStrictEqual([v.rows[0].id, hist[hist.length - 1].id], ['m5', 'm5']);
+});
+
+test('同一天两个活动交错录分：每个活动内仍按轮次，水平分、连胜、主页第一行、近 5 场都一致，和传进来的顺序无关', () => {
+  const R = require('../utils/rating'), S = require('../utils/stats'), PV = require('../utils/player'), CA = require('../utils/career'), MC = require('../pkg-manage/utils/match-compare');
+  const mk = (id, drawId, drawKey, at, a, b, winner) => ({ _id: id, drawId, drawKey, date: '2026-12-20', type: 'single', a: [a], b: [b], aKeys: [a], bKeys: [b], winner, sets: [winner === 'a' ? { a: 4, b: 2 } : { a: 2, b: 4 }], outcome: 'normal', createdAt: at });
+  // d1：淘汰赛先录、小组赛最后补录；d2 夹在中间；d1 里别人的一场最早（只看甲自己的比赛会以为 d2 更早）
+  const ms = [mk('A', 'd1', 'g0-0-1', 3000, '甲', '乙', 'b'), mk('B', 'd2', '0-0', 2000, '甲', '丙', 'a'), mk('C', 'd1', 'k0-0', 2500, '甲', '丁', 'a'), mk('D', 'd1', 'g1-0-1', 1000, '戊', '己', 'a')];
+  const want = ['D', 'A', 'C', 'B'];
+  const perms = (xs) => (xs.length < 2 ? [xs] : [].concat(...xs.map((x, i) => perms(xs.filter((_, j) => j !== i)).map((r) => [x].concat(r)))));
+  const base = JSON.stringify(R.computeRatings(ms, {}).players);
+  perms(ms).forEach((list) => {
+    assert.deepStrictEqual(R.ordered(list).map((m) => m._id), want);
+    assert.strictEqual(JSON.stringify(R.computeRatings(list, {}).players['甲']), JSON.stringify(JSON.parse(base)['甲']));
+    assert.strictEqual(S.boards(list, null, 'all', '2026-12').streak['甲'], 2);
+    assert.strictEqual(CA.career(list, '甲', '甲', [], {}).streak, 2);
+    const v = PV.playerView({ 甲: { uid: '甲', name: '甲' } }, [], list, '甲');
+    assert.deepStrictEqual(v.rows.map((r) => r.id), ['B', 'C', 'A']);
+  });
+  assert.strictEqual(typeof MC.compareOf, 'function');
+  const fs = require('fs'), rd = (f) => fs.readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+  assert.ok(/R\.newestFirst\(arr\)/.test(rd('pkg-manage/utils/match-compare.js')) && /R\.newestFirst\(all\)\.filter/.test(rd('pages/index/index.js')) && /const official = newestFirst\(/.test(rd('utils/db.js')));
 });
 
 module.exports = T;
