@@ -12,7 +12,7 @@ const WEATHER_PATH = path.resolve(__dirname, '../cloudfunctions/tennis/weather-a
 
 module.exports = function createEnv() {
   const env = { store: {}, openid: '', queries: 0, clock: 1000, deletedFiles: [], deleteFails: [], textChecks: [], mediaChecks: [] };
-  const IN = Symbol('in'), NIN = Symbol('nin'), NEQ = Symbol('neq'), GT = Symbol('gt'), REMOVE = Symbol('remove'), INC = Symbol('inc');
+  const IN = Symbol('in'), NIN = Symbol('nin'), NEQ = Symbol('neq'), GT = Symbol('gt'), LTE = Symbol('lte'), AND = Symbol('and'), REMOVE = Symbol('remove'), INC = Symbol('inc');
   const SD = { serverDate: true };
   const coll = (n) => (env.store[n] = env.store[n] || {});
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -25,15 +25,16 @@ module.exports = function createEnv() {
       checkBson(v[k]);
     });
   };
-  const match = (doc, w) => Object.keys(w || {}).every((k) => {
+  const match = (doc, w) => (w && w[AND] ? w.list.every((x) => match(doc, x)) : Object.keys(w || {}).every((k) => {
     const v = w[k], d = doc[k];
     if (v && v[IN]) return v.list.includes(d);
     if (v && v[NIN]) return !v.list.includes(d);
     if (v && v[NEQ]) return JSON.stringify(d) !== JSON.stringify(v.v);
     if (v && v[GT]) return (typeof d === 'number' || typeof d === 'string') && typeof d === typeof v.v && d > v.v;
+    if (v && v[LTE]) return (typeof d === 'number' || typeof d === 'string') && typeof d === typeof v.v && d <= v.v;
     if (Array.isArray(d) && !Array.isArray(v)) return d.includes(v);
     return JSON.stringify(d) === JSON.stringify(v);
-  });
+  }));
   const applyData = (doc, data) => {
     Object.keys(data).forEach((k) => {
       const v = data[k];
@@ -63,12 +64,14 @@ module.exports = function createEnv() {
     };
     return {
       where: (w) => q({ where: w }), orderBy: (f, d) => q({ orders: (st.orders || []).concat([[f, d]]) }), skip: (s) => q({ skip: s }), limit: (l) => q({ limit: l }),
+      field: (f) => q({ field: f }), // 只支持 { 字段: true }，和真实数据库一样总带 _id
       get: async () => {
         env.queries++;
+        if (st.limit > 1000) throw new Error('limit 最多 1000'); // 真实数据库也是
         if (env.beforeQuery) await env.beforeQuery(n, st.where || {});
         const data = clone(rows().slice(st.skip || 0, (st.skip || 0) + (st.limit || 100)));
         if (env.afterQuery) await env.afterQuery(n, st.where || {});
-        return { data };
+        return { data: st.field ? data.map((d) => Object.keys(d).reduce((o, k) => { if (k === '_id' || st.field[k]) o[k] = d[k]; return o; }, {})) : data };
       },
       count: async () => { env.queries++; return { total: rows().length }; },
       update: async ({ data }) => { const r = rows(); r.forEach((d) => applyData(d, data)); return { stats: { updated: r.length } }; },
@@ -98,7 +101,8 @@ module.exports = function createEnv() {
     };
   }
   const command = {
-    in: (list) => ({ [IN]: true, list }), nin: (list) => ({ [NIN]: true, list }), neq: (v) => ({ [NEQ]: true, v }), gt: (v) => ({ [GT]: true, v }),
+    in: (list) => ({ [IN]: true, list }), nin: (list) => ({ [NIN]: true, list }), neq: (v) => ({ [NEQ]: true, v }), gt: (v) => ({ [GT]: true, v }), lte: (v) => ({ [LTE]: true, v }),
+    and: (list) => ({ [AND]: true, list }), // 只支持放在 where 最外层：_.and([条件, 条件])
     set: (v) => ({ __set: 1, v }), remove: () => ({ [REMOVE]: true }), inc: (n) => ({ [INC]: true, n }),
   };
   let transactions = Promise.resolve();
@@ -166,6 +170,15 @@ module.exports = function createEnv() {
     delete require.cache[target];
     try { env.fn = require(target); } finally { Module._resolveFilename = orig; }
     return env.fn;
+  };
+  // 直接测云函数里没有对外的内部函数（不为测试在正式代码里加导出）：env.inner('allDocs, _')；改写源码做对照时传 edit
+  env.inner = (names, edit) => {
+    env.load();
+    const orig = Module._resolveFilename, m = new Module(FN_PATH, null);
+    m.filename = FN_PATH; m.paths = [];
+    Module._resolveFilename = function (req, ...a) { return req === 'wx-server-sdk' ? 'wx-server-sdk' : orig.call(this, req, ...a); };
+    try { m._compile(`${(edit || ((s) => s))(require('fs').readFileSync(FN_PATH, 'utf8'))}\nmodule.exports = { ${names} };`, FN_PATH); } finally { Module._resolveFilename = orig; }
+    return m.exports;
   };
   env.call = async (uid, action, data) => {
     env.openid = uid;

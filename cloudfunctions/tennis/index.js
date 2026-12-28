@@ -46,16 +46,8 @@ async function byIds(col, values, field) {
   const list = Array.from(new Set((values || []).filter((x) => typeof x === 'string' && x)));
   const chunks = [];
   for (let i = 0; i < list.length; i += 100) chunks.push(list.slice(i, i + 100));
-  // 各批同时查（结果仍按批次顺序拼接）
-  const parts = await Promise.all(chunks.map(async (chunk) => {
-    const w = { [f]: _.in(chunk) }, out = [];
-    for (let skip = 0; ; skip += 1000) {
-      const r = await db.collection(col).where(w).skip(skip).limit(1000).get();
-      out.push(...r.data);
-      if (r.data.length < 1000) break;
-    }
-    return out;
-  }));
+  // 各批同时查（结果仍按批次顺序拼接，每批里按 _id 排）
+  const parts = await Promise.all(chunks.map((chunk) => allDocs(col, { [f]: _.in(chunk) })));
   return [].concat(...parts);
 }
 // 先查缓存里已有的文档（null 表示确认过不存在），没有再查数据库
@@ -3379,16 +3371,38 @@ async function clearMemberHistory(_d, uid) {
   return { cleared: list.length };
 }
 
-// 读一个集合里符合条件的全部记录（服务端每次最多 1000 条，自动翻页）
-// 按 _id 排好再翻页：不排序时数据库不保证每页顺序一致，skip 翻页可能重复或漏掉文档
+// 读一个集合里符合条件的全部记录，按 _id 从小到大（服务端每次最多 1000 条）
+//   不到 1000 条：只查这一次。满 1000 条才翻页：从第 1 页最后一条的 _id 往后，先数还剩多少条，再把剩下的几页同时读。
+//   剩下的不止一页时先取每页最后一条的 _id 当分界，各页按「上一个分界 < _id <= 这个分界」读：不直接用 skip 翻，
+//   因为几页同时读的时候有人写入或删除，skip 的位置会错开，可能漏掉或重复；按 _id 分段就不受影响
+const PAGE_MAX = 1000;
 async function allDocs(col, where) {
-  const out = [];
-  for (let skip = 0; ; skip += 1000) {
-    const q = where ? db.collection(col).where(where) : db.collection(col);
-    const r = await q.orderBy('_id', 'asc').skip(skip).limit(1000).get();
-    out.push(...r.data);
-    if (r.data.length < 1000) return out;
-  }
+  const own = where && Object.keys(where).length ? [where] : [];
+  // from 之后、到 to 为止（没有 to 就到最后）；原来的条件里可能已经有 _id，用 _.and 合并，不能覆盖
+  const query = (from, to) => {
+    const c = own.concat(from ? [{ _id: _.gt(from) }] : [], to ? [{ _id: _.lte(to) }] : []);
+    return c.length ? db.collection(col).where(c.length > 1 ? _.and(c) : c[0]) : db.collection(col);
+  };
+  const page = async (from, to) => (await query(from, to).orderBy('_id', 'asc').limit(PAGE_MAX).get()).data;
+  const first = await page();
+  if (first.length < PAGE_MAX) return first;
+  const start = first[first.length - 1]._id;
+  const { total } = await query(start).count();
+  if (!total) return first;
+  const cuts = await Promise.all(Array.from({ length: Math.ceil(total / PAGE_MAX) - 1 }, (x, i) => query(start)
+    .orderBy('_id', 'asc').skip((i + 1) * PAGE_MAX - 1).limit(1).field({ _id: true }).get()));
+  const ends = Array.from(new Set([].concat(...cuts.map((r) => r.data.map((d) => d._id))))).sort();
+  const parts = await Promise.all([start].concat(ends).map(async (from, i) => {
+    let out = [];
+    for (let at = from; ;) { // 一般一次读完；这一段里刚好有新写入、一次读不下的接着往后读
+      const rows = await page(at, ends[i]);
+      out = out.concat(rows);
+      if (rows.length < PAGE_MAX) return out;
+      at = rows[rows.length - 1]._id;
+      if (at === ends[i]) return out;
+    }
+  }));
+  return first.concat(...parts);
 }
 
 /* ========== 数据网关：小程序端所有数据库读写都经过这里 ========== */

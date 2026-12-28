@@ -4208,4 +4208,86 @@ test('淘汰赛：建活动必须有签数；人数超过签数、签位数对�
   assert.match(E.ruleFor({ mode: 'bracket', size: 8, lines }, '1-0').stage, / 决赛$/);
 });
 
+// allDocs / byIds：一次最多读 1000 条，超过的并行翻页
+const bigId = (i) => 'd' + String(i).padStart(6, '0');
+const fillBig = (env, n, extra) => { for (let i = 0; i < n; i++) env.put('big', Object.assign({ _id: bigId((i * 7919) % n * 10), n: i }, extra && extra(i))); }; // 打乱写入顺序；编号隔 10 个，中间留给测试插入
+const ascUnique = (rows) => rows.every((d, i) => !i || rows[i - 1]._id < d._id);
+// 记下每次查询和同时在读的最多有几个
+const watchReads = (env) => {
+  const w = { reads: 0, now: 0, max: 0 };
+  env.beforeQuery = async () => { w.reads++; w.now++; w.max = Math.max(w.max, w.now); await new Promise((r) => setImmediate(r)); };
+  env.afterQuery = async () => { w.now--; };
+  return w;
+};
+test('allDocs：不到 1000 条只查 1 次、不数条数；刚好 1000 条数一次就停；1001～2000 条接着读一页；更多的几页同时读', async () => {
+  // [条数, 读几次, 一共几次（含数条数）, 同时读几页]；2000 条最后一页是满的，要再读一次才知道后面没有了
+  for (const [n, reads, all, max] of [[0, 1, 1, 1], [999, 1, 1, 1], [1000, 1, 2, 1], [1001, 2, 3, 1], [2000, 3, 4, 1], [2600, 4, 5, 2], [4300, 8, 9, 4]]) {
+    const env = createEnv(), { allDocs } = env.inner('allDocs');
+    fillBig(env, n);
+    const w = watchReads(env); env.queries = 0;
+    const rows = await allDocs('big');
+    assert.deepStrictEqual([rows.length, w.reads, env.queries, w.max], [n, reads, all, max], `${n} 条`);
+    assert.deepStrictEqual(rows, Object.values(env.coll('big')).sort((a, b) => (a._id < b._id ? -1 : 1)), '内容完整、按 _id 从小到大');
+  }
+});
+// 第一页读完、几页同时在读的时候，前面、中间、后面都有人写入和删除：一直都在的一条不漏，都不重复，顺序不变
+async function churn(edit) {
+  const env = createEnv(), { allDocs } = env.inner('allDocs', edit);
+  fillBig(env, 3600);
+  const before = Object.keys(env.coll('big')), gone = new Set();
+  let reads = 0;
+  env.afterQuery = async () => {
+    const k = ++reads;
+    if (k === 1) for (let i = 0; i < 30; i++) env.put('big', { _id: bigId(12000 + i * 10 + 5), late: true }); // 数条数之前
+    if (k > 1 && k < 9) {
+      for (let i = 0; i < 40; i++) { env.put('big', { _id: bigId(10000 + k * 100 + i * 10 + 3), late: true }); env.put('big', { _id: bigId(36000 + k * 100 + i), late: true }); }
+      if (k % 2) for (let i = 0; i < 25; i++) { const id = bigId((1100 + k * 30 + i) * 10); if (env.coll('big')[id]) { delete env.coll('big')[id]; gone.add(id); } }
+    }
+  };
+  const rows = await allDocs('big');
+  const got = new Set(rows.map((d) => d._id));
+  return { rows, missed: before.filter((id) => !gone.has(id) && !got.has(id)).length };
+}
+test('allDocs：并行翻页的中途有人写入、删除，一直都在的不漏、不重复，照样按 _id 排；直接用 skip 并行翻页会漏', async () => {
+  const { rows, missed } = await churn();
+  assert.strictEqual(missed, 0);
+  assert.ok(ascUnique(rows), '不重复、顺序不变');
+  assert.ok(rows.some((d) => d.late), '确实在中途写入过');
+  // 对照：同样的写入，几页直接用 skip 读就出错，说明上面真的测到了
+  const bySkip = await churn((s) => s.replace('const cuts = await Promise.all(', `const parts0 = await Promise.all(Array.from({ length: Math.ceil(total / PAGE_MAX) }, (x, i) => query(start).orderBy('_id', 'asc').skip(i * PAGE_MAX).limit(PAGE_MAX).get()));
+  if (total) return first.concat(...parts0.map((r) => r.data));
+  const cuts = await Promise.all(`));
+  assert.ok(bySkip.missed > 0 || !ascUnique(bySkip.rows));
+});
+test('allDocs：取好分界之后，某一段里一下写进 1500 条、最后面又写进 1200 条，都接着读完', async () => {
+  const env = createEnv(), { allDocs } = env.inner('allDocs');
+  fillBig(env, 2600);
+  let reads = 0;
+  env.beforeQuery = async () => {
+    if (++reads !== 3) return; // 第 1 页、1 个分界之后，正要读剩下的
+    for (let i = 0; i < 1500; i++) env.put('big', { _id: bigId(12000) + 'x' + String(i).padStart(4, '0') });
+    for (let i = 0; i < 1200; i++) env.put('big', { _id: bigId(26000 + i) });
+  };
+  const rows = await allDocs('big');
+  assert.strictEqual(rows.length, 2600 + 1500 + 1200);
+  assert.ok(ascUnique(rows));
+});
+test('allDocs：条件里原来就有 _id 的，翻页后照样只读这些；byIds 每批超过 1000 条也读全', async () => {
+  const env = createEnv(), { allDocs, byIds, _ } = env.inner('allDocs, byIds, _');
+  fillBig(env, 6000, (i) => ({ status: i % 10 ? 'on' : 'off', matchId: 'm' + (i % 150) }));
+  const want = Object.keys(env.coll('big')).filter((id, i) => i % 2);
+  const where = { _id: _.in(want), status: 'on' };
+  const rows = await allDocs('big', where);
+  const expect = want.filter((id) => env.coll('big')[id].status === 'on').sort();
+  assert.ok(expect.length > 2500);
+  assert.deepStrictEqual(rows.map((d) => d._id), expect);
+  assert.deepStrictEqual(Object.keys(where), ['_id', 'status'], '不改传进来的条件');
+  // 150 个值分两批：第一批 4000 条、第二批 2000 条
+  const ms = Array.from({ length: 150 }, (x, i) => 'm' + i);
+  const got = await byIds('big', ms.concat(ms, ['', null]), 'matchId');
+  assert.strictEqual(got.length, 6000);
+  assert.strictEqual(new Set(got.map((d) => d._id)).size, 6000);
+  assert.ok(ascUnique(got.slice(0, 4000)) && ascUnique(got.slice(4000)), '批次按传入的先后，每批里按 _id');
+});
+
 module.exports = T;
