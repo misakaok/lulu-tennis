@@ -234,7 +234,14 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .h-cup .ui-tag { display: inline-flex; align-items: center; min-height: 48rpx; box-sizing: border-box; }
 .h-cup-action { display: inline-flex; align-items: center; min-height: 48rpx; }
 .h-cup-edit { margin-left: 10rpx; font-size: 30rpx; line-height: 1; opacity: .85; }
-.cb-note { font-size: 24rpx; line-height: 1.5; color: #70708C; }
+/* LULU 积分结算卡（管理员）：不用动手的状态只占一行 */
+.cb-row { display: flex; align-items: center; }
+.cb-main { flex: 1; min-width: 0; }
+.cb-t { display: flex; align-items: center; font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
+.cb-tag { margin-left: 12rpx; }
+.cb-mini { flex: none; margin-left: 20rpx; }
+.cb-note { margin-top: 8rpx; font-size: 24rpx; line-height: 1.5; color: #70708C; }
+.cb-note.ok { color: #587400; font-weight: 600; }
 .cb-note.warn { color: #b34d4d; font-weight: 600; }
 .cb-btn { margin-top: 20rpx; height: 80rpx; line-height: 80rpx; font-size: 28rpx; }
 

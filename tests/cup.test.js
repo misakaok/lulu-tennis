@@ -1272,6 +1272,7 @@ test('积分活动页面：创建页默认不计、开启 / 换类别不改已�
   assert.deepStrictEqual([ce.data.kind, ce.data.format], ['weekly', 'single'], '类别、单打 / 双打跟活动走');
   assert.ok(!ce.data.preview.error, JSON.stringify(ce.data.preview));
   assert.strictEqual(ce.data.preview.lines[0].names, 'Alice');
+  assert.ok(ce.data.from.notes.some((n) => /请核对实际到场的人$/.test(n)) && !ce.data.from.ok, '结算时提示核对参加保底');
   await ce.submit(true);
   const st = stopsOf(env, 'dw5');
   assert.strictEqual(st.length, 1);
@@ -1279,12 +1280,14 @@ test('积分活动页面：创建页默认不计、开启 / 换类别不改已�
   const ce2 = mkEdit();
   await ce2.onLoad({ drawId: 'dw5' });
   assert.deepStrictEqual([ce2.key, ce2.data.editing, ce2.data.published, ce2.data.from.stale], [st[0]._id, true, true, false], '再次进入打开原来那一站');
+  assert.deepStrictEqual([ce2.data.from.ok, ce2.data.from.notes], [true, []], '发布过就不再提示核对参加保底，写名次和对阵一致（12-28）');
   // 从积分页打开这一站：同样跟活动走，保存带上活动
   const ce3 = mkEdit();
   await ce3.onLoad({ id: st[0]._id });
   assert.ok(ce3.data.from && ce3.drawId === 'dw5');
   await view.loadCupBox(true);
-  assert.strictEqual(view.data.cupBox.btn, '查看积分');
+  assert.deepStrictEqual([view.data.cupBox.btn, view.data.cupBox.ok, /^✓ 已发布/.test(view.data.cupBox.note)], ['查看积分', true, true]);
+  assert.ok(/cupBox\.btn && !cupBox\.primary\}\}" class="btn-line mini cb-mini"/.test(read('pages/draw-view/draw-view.wxml')), '已发布不用动手：小按钮放右边，只占一行（12-28）');
   assert.strictEqual(view.data.canEditCup, false);
   // 没打完的活动从结算页进来：直接提示
   cupDraw(env, 'dw6');

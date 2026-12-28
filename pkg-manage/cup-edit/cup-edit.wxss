@@ -3,6 +3,11 @@
 .ce-pick { min-width: 160rpx; text-align: center; padding: 14rpx 20rpx; border-radius: 16rpx; background: #F6F6FB; font-size: 26rpx; color: #4F4F7D; }
 .ce-pick.ph { color: #70708C; }
 .ce-note { margin-top: 14rpx; font-size: 22rpx; color: #70708C; line-height: 1.6; }
+/* 来自活动：小字标签在上、活动名当标题，下面一行写状态 */
+.ce-from-k { font-size: 22rpx; color: #70708C; }
+.ce-from-t { margin-top: 4rpx; font-size: 32rpx; font-weight: 700; line-height: 1.4; color: #2E2E4A; }
+.ce-from-s { margin-top: 8rpx; font-size: 24rpx; }
+.ce-from-s.ok { color: #587400; font-weight: 600; }
 .ce-slot { display: flex; align-items: center; min-height: 88rpx; padding: 14rpx 0; box-sizing: border-box; }
 .ce-slot + .ce-slot { border-top: 1rpx solid #EFEFF6; } /* 分隔线只画在两行之间（见 tests/review-surface.test.js） */
 .ce-slot:last-child { padding-bottom: 0; } /* 最后一行不再多出下边距 */

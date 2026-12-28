@@ -44,10 +44,16 @@
     </view>
 
     <!-- LULU 积分结算（只有管理员看到） -->
-    <view wx:if="{{cupBox}}" class="card">
-      <view class="card-title">LULU 积分<text class="sub">管理员</text></view>
-      <view class="cb-note {{cupBox.warn ? 'warn' : ''}}">{{cupBox.note}}</view>
-      <view wx:if="{{cupBox.btn}}" class="{{cupBox.primary ? 'btn-primary' : 'btn-line'}} cb-btn" hover-class="tap-on" bindtap="openCupSettle">{{cupBox.btn}}</view>
+    <!-- 已发布、等完赛这类不用动手的：状态在左、小按钮在右，只占一行；要管理员处理的（结算、重新核对）在下面放整行主按钮 -->
+    <view wx:if="{{cupBox}}" class="card cb">
+      <view class="cb-row">
+        <view class="cb-main">
+          <view class="cb-t">LULU 积分<text class="ui-tag cb-tag">仅管理员</text></view>
+          <view class="cb-note {{cupBox.warn ? 'warn' : cupBox.ok ? 'ok' : ''}}">{{cupBox.note}}</view>
+        </view>
+        <view wx:if="{{cupBox.btn && !cupBox.primary}}" class="btn-line mini cb-mini" hover-class="tap-on" bindtap="openCupSettle">{{cupBox.btn}}</view>
+      </view>
+      <view wx:if="{{cupBox.btn && cupBox.primary}}" class="btn-primary cb-btn" hover-class="tap-on" bindtap="openCupSettle">{{cupBox.btn}}</view>
     </view>
 
     <!-- 时间地点 -->

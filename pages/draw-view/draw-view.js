@@ -82,12 +82,12 @@ function cupStateOf(d, items, r) {
   }
   if (r && r.removed) return { cupBox: { note: '这个活动的积分已经撤下', btn: '' }, canEditCup: false };
   // 已经发布过、后来又有场次被撤销 / 重新打开：积分照旧有效，留着入口好更正
-  if (!done) return { cupBox: s && s.status === 'published' ? { note: '有场次撤销或重新打开，已发布的积分照旧有效', warn: true, btn: '查看积分', primary: false } : wait, canEditCup: !s };
+  if (!done) return { cupBox: s && s.status === 'published' ? { note: '有场次撤销或重开，已发布的积分照旧有效', warn: true, btn: '查看积分', primary: false } : wait, canEditCup: !s };
   // 只记参加保底的活动提前结束了也能结算（C.fromDraw）
   if (!s) return { cupBox: { note: ended ? '活动已结束' : '全部场次已结束', btn: '结算 LULU 积分', primary: true }, canEditCup: true };
   if (r.stale) return { cupBox: { note: '赛果改过，名次和' + (s.status === 'published' ? '已发布的积分' : '草稿') + '对不上', warn: true, btn: '重新核对积分', primary: true }, canEditCup: false };
   if (s.status !== 'published') return { cupBox: { note: '已保存草稿，成员还看不到', btn: '继续结算', primary: true }, canEditCup: false };
-  return { cupBox: { note: '已发布' + (s.fixes ? ` · 更正过 ${s.fixes} 次` : ''), btn: '查看积分', primary: false }, canEditCup: false };
+  return { cupBox: { note: '✓ 已发布' + (s.fixes ? ` · 更正过 ${s.fixes} 次` : ''), ok: true, btn: '查看积分', primary: false }, canEditCup: false };
 }
 
 // 退赛名单名字一格的最小宽度（rpx）：按最长的名字估（26rpx 粗体：汉字 26、字母数字约 17），说明文字从同一位置开始。

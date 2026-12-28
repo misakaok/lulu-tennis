@@ -16,6 +16,8 @@ const newKey = () => 'c' + Date.now().toString(36) + Math.random().toString(36).
 const blank = (size) => Array.from({ length: size }, () => '');
 const emptyPlaces = (size) => ({ champion: blank(size), runnerUp: blank(size), semis: [blank(size), blank(size)], floor: [] });
 
+const FLOOR_NOTE = /^参加保底按对阵名单带入/; // utils/cup.js fromDraw 的那条提示
+
 Page({
   data: {
     ok: false, authError: '', loading: true, busy: false, editing: false, published: false, fixes: 0,
@@ -23,7 +25,7 @@ Page({
     pointGroup: 'open', pointGroups: C.POINT_GROUPS, showPointGroup: false,
     slots: [], preview: null,
     sheet: null, // 选球员弹层（components/member-sheet）：{ title, sub, multi, list }
-    from: null, // 从活动结算：{ title, notes, stale }
+    from: null, // 从活动结算：{ title, notes, stale, ok? }；ok = 已发布、名次和对阵一致、没有别的要留意
     floorOnly: false, // 只记参加保底（2026-12-06）：不排名次，参加的人每人 2 分，不加活动加分
   },
 
@@ -102,7 +104,13 @@ Page({
     this.fresh = fd ? fd.fresh : null;
     if (!fd && s && s.drawId) this.setData({ from: { title: '', notes: ['暂时读不到对应的活动（可能已删除），这一站只能撤下'], stale: false } });
     if (fd) {
-      this.setData({ from: { title: fd.title, notes: fd.fresh.notes || [], stale: !!(s && fd.stale) } });
+      const from = { title: fd.title, notes: fd.fresh.notes || [], stale: !!(s && fd.stale) };
+      // 「参加保底……请核对」只在结算时有用，发布过就不再提示；没有别的提示时写名次和对阵一致
+      if (s && s.status === 'published') {
+        from.notes = from.notes.filter((n) => !FLOOR_NOTE.test(n));
+        from.ok = !!fd.fresh.done && !from.stale && !from.notes.length;
+      }
+      this.setData({ from });
       wx.setNavigationBarTitle({ title: s && s.status === 'published' ? '更正活动积分' : '结算 LULU 积分' });
     }
     if (s) {
@@ -139,7 +147,7 @@ Page({
   refill() {
     if (!this.fresh || !this.fresh.done) { wx.showToast({ title: '活动还有场次没打完', icon: 'none' }); return; }
     this.fill(this.fresh);
-    this.setData({ 'from.stale': false });
+    this.setData({ 'from.stale': false, 'from.notes': this.fresh.notes || [] });
     this.render();
     wx.showToast({ title: '已按最新对阵带入', icon: 'none' });
   },
