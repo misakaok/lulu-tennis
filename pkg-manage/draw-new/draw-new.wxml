@@ -58,13 +58,13 @@
   </view>
 
   <!-- 活动设置 -->
-  <view wx:if="{{!editingSettings || !fixedRotation}}" class="card">
+  <view wx:if="{{!editingSettings || !fixedRb}}" class="card">
     <view class="card-title">活动设置</view>
     <view wx:if="{{!editingSettings}}" class="field first">
       <text class="label">比赛名称</text>
       <input class="title-in" value="{{title}}" maxlength="20" bindinput="onTitle" placeholder="请输入比赛名称，例如：周末内部赛" disabled="{{fromSignup}}" />
     </view>
-    <view wx:if="{{!fromSignup && !editingSettings && mode !== 'rotation'}}" class="field">
+    <view wx:if="{{!fromSignup && !editingSettings}}" class="field">
       <text class="label">参加方式</text>
       <view class="seg">
         <view class="seg-item {{entry === 'signup' ? 'on' : ''}}" data-v="signup" bindtap="setEntry">公开报名</view>
@@ -77,7 +77,7 @@
         <view class="seg-item {{mode === 'groups' ? 'on' : ''}}" data-v="groups" bindtap="setMode">小组赛</view>
         <view class="seg-item {{mode === 'bracket' ? 'on' : ''}}" data-v="bracket" bindtap="setMode">淘汰赛</view>
         <view class="seg-item {{mode === 'groups_ko' ? 'on' : ''}}" data-v="groups_ko" bindtap="setMode">小组＋淘汰</view>
-        <view wx:if="{{!editingSettings}}" class="seg-item {{mode === 'rotation' ? 'on' : ''}}" data-v="rotation" bindtap="setMode">四人轮转</view>
+        <view wx:if="{{!editingSettings}}" class="seg-item {{mode === 'redblue' ? 'on' : ''}}" data-v="redblue" bindtap="setMode">红蓝对抗</view>
       </view>
       
     </view>
@@ -87,7 +87,7 @@
         <view wx:for="{{sizes}}" wx:key="*this" class="pill {{size === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setSize">{{item}} 签</view>
       </view>
     </view>
-    <view wx:elif="{{mode !== 'rotation'}}" class="field">
+    <view wx:elif="{{mode !== 'redblue'}}" class="field">
       <text class="label">分几组</text>
       <view class="pills {{fromSignup && !editingMatchups ? 'locked' : ''}}">
         <view wx:for="{{groupOpts}}" wx:key="*this" class="pill {{groupCount === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setGroups">{{item === 1 ? '全员单循环' : item + ' 组'}}</view>
@@ -109,14 +109,14 @@
       </view>
     </view>
     <!-- LULU 积分（默认不计）：开启后选类别；活动形式由管理员选（小组赛＋淘汰赛或淘汰赛），开启 / 换类别不改已选的形式 -->
-    <view wx:if="{{!fromSignup && !editingSettings && mode !== 'rotation'}}" class="field">
+    <view wx:if="{{!fromSignup && !editingSettings && mode !== 'redblue'}}" class="field">
       <text class="label">计入 LULU 积分</text>
       <view class="seg">
         <view class="seg-item {{cupOn ? '' : 'on'}}" data-v="0" bindtap="setCup">不计入</view>
         <view class="seg-item {{cupOn ? 'on' : ''}}" data-v="1" bindtap="setCup">计入</view>
       </view>
     </view>
-    <view wx:if="{{!fromSignup && !editingSettings && cupOn && mode !== 'rotation'}}" class="field">
+    <view wx:if="{{!fromSignup && !editingSettings && cupOn && mode !== 'redblue'}}" class="field">
       <text class="label">积分类别</text>
       <view class="seg cup-kinds">
         <view wx:for="{{cupKinds}}" wx:key="value" class="seg-item {{cupKind === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setCupKind">{{item.label}}</view>
@@ -151,33 +151,34 @@
   <!-- 比赛规则：录分时直接沿用，不用每场再选 -->
   <view class="card">
     <view class="card-title">计分规则</view>
-    <view wx:if="{{!editingSettings}}" class="field first">
+    <!-- 红蓝对抗单打、双打混着打，排场次时再定 -->
+    <view wx:if="{{!editingSettings && mode !== 'redblue'}}" class="field first">
       <text class="label">单打 / 双打</text>
-      <view class="seg {{fromSignup || mode === 'rotation' ? 'locked' : ''}}">
+      <view class="seg {{fromSignup ? 'locked' : ''}}">
         <view class="seg-item {{type === 'single' ? 'on' : ''}}" data-v="single" bindtap="setType">单打</view>
         <view class="seg-item {{type === 'double' ? 'on' : ''}}" data-v="double" bindtap="setType">双打</view>
-        <view wx:if="{{mode !== 'rotation'}}" class="seg-item {{type === 'team' ? 'on' : ''}}" data-v="team" bindtap="setType">遭遇赛</view>
+        <view class="seg-item {{type === 'team' ? 'on' : ''}}" data-v="team" bindtap="setType">遭遇赛</view>
       </view>
     </view>
     <!-- 双打搭档（2026-12-13）：固定搭档带搭档报名；随机搭档每人单独报名，生成对阵时按水平分档配对 -->
-    <view wx:if="{{type === 'double' && mode !== 'rotation'}}" class="field">
+    <view wx:if="{{type === 'double'}}" class="field">
       <text class="label">搭档</text>
       <view class="seg {{fromSignup || editingSettings ? 'locked' : ''}}">
         <view class="seg-item {{pairing === 'random' ? '' : 'on'}}" data-v="fixed" bindtap="setPairing">固定搭档</view>
         <view class="seg-item {{pairing === 'random' ? 'on' : ''}}" data-v="random" bindtap="setPairing">随机搭档</view>
       </view>
     </view>
-    <view wx:if="{{!editingSettings}}" class="field">
+    <view wx:if="{{!editingSettings}}" class="field {{mode === 'redblue' ? 'first' : ''}}">
       <text class="label">组别</text>
       <view class="pills {{fromSignup ? 'locked' : ''}}">
         <view class="pill {{category === '' ? 'on' : ''}}" data-v="" bindtap="setCategory">不限</view>
         <view class="pill {{category === 'm' ? 'on' : ''}}" data-v="m" bindtap="setCategory">男子</view>
         <view class="pill {{category === 'f' ? 'on' : ''}}" data-v="f" bindtap="setCategory">女子</view>
-        <view wx:if="{{type === 'double' && mode !== 'rotation'}}" class="pill {{category === 'mixed' ? 'on' : ''}}" data-v="mixed" bindtap="setCategory">混双</view>
+        <view wx:if="{{type === 'double'}}" class="pill {{category === 'mixed' ? 'on' : ''}}" data-v="mixed" bindtap="setCategory">混双</view>
       </view>
       <view wx:if="{{category && entry === 'pick' && !fromSignup}}" class="muted small">「邀请球友」不会自动检查性别，请自己把关</view>
     </view>
-    <view wx:if="{{mode !== 'bracket' && mode !== 'rotation' && entry === 'signup' && !fromSignup}}" class="field">
+    <view wx:if="{{mode !== 'bracket' && entry === 'signup' && !fromSignup}}" class="field">
       <text class="label">报名上限</text>
       <view class="pills">
         <view wx:for="{{limits}}" wx:key="*this" class="pill {{limit === item ? 'on' : ''}}" data-v="{{item}}" bindtap="setLimit">{{item ? item + (type === 'single' ? ' 人' : ' 队') : '不限'}}</view>
@@ -188,12 +189,12 @@
 
     <!-- 小组赛规则 -->
     <view wx:if="{{mode !== 'bracket'}}" class="stage">
-      <view class="stage-h">{{mode === 'rotation' ? '每轮的规则' : '小组赛的规则'}}</view>
+      <view class="stage-h">{{mode === 'redblue' ? '每场的规则' : '小组赛的规则'}}</view>
       <rule-picker value="{{rules.group}}" disabled="{{fromSignup}}" data-stage="group" bind:change="onRule" />
     </view>
 
     <!-- 淘汰赛规则：统一一套，或按轮次单独设置 -->
-    <view wx:if="{{mode !== 'groups' && mode !== 'rotation'}}" class="stage">
+    <view wx:if="{{mode !== 'groups' && mode !== 'redblue'}}" class="stage">
       <view class="stage-h row">
         <text>淘汰赛的规则</text>
         <view class="seg mini {{fromSignup ? 'locked' : ''}}">
@@ -234,7 +235,7 @@
         </view>
         <view wx:if="{{!chips.length}}" class="muted">还没有球员</view>
       </view>
-      <view class="info {{canDraw ? 'ok' : ''}}">{{info}}</view>
+      <view wx:if="{{!rb || !rb.show}}" class="info {{canDraw ? 'ok' : ''}}">{{info}}</view>
     </view>
 
     <!-- 按水平分档（随机搭档 2.5～4.0、遭遇赛 ABC 三档选手池）：每人点一个档位，再按档随机配对 / 组队 -->
@@ -312,8 +313,55 @@
       <view class="muted small">{{seedInfo}}</view>
     </view>
 
-    <view wx:if="{{!manualOnly || editingMatchups}}" class="btn-primary {{canDraw ? '' : 'disabled'}}" hover-class="tap-on" bindtap="doDraw">{{mode === 'rotation' ? '排三轮对阵' : (preview && !manualOpts.length) ? '重新排' : (mode === 'bracket' ? '随机排对阵' : '随机分组')}}</view>
-    <view wx:if="{{mode !== 'rotation' && (!preview || !manualOpts.length)}}" class="btn-line manual-start {{canDraw ? '' : 'disabled'}}" hover-class="tap-on" data-manual="yes" bindtap="doDraw">{{mode === 'bracket' ? '手动排对阵' : '手动分组'}}</view>
+    <!-- 红蓝对抗：分队（点名字换到另一队）+ 场次，确认后一起生成 -->
+    <block wx:if="{{rb && rb.show}}">
+      <view class="card">
+        <view class="card-title row">
+          <text>红蓝分队</text>
+          <view class="links"><view class="btn-line mini" hover-class="tap-on" data-how="level" bindtap="rbSplit">按水平</view><view class="btn-line mini" hover-class="tap-on" data-how="random" bindtap="rbSplit">随机</view></view>
+        </view>
+        <view class="muted small top">点名字换到另一队</view>
+        <view class="rb-sides">
+          <view class="rb-side red">
+            <view class="rb-sh"><text class="rb-sn">红队 {{rb.red.n}} 人</text><text wx:if="{{rb.red.avg}}" class="rb-sa">平均 {{rb.red.avg}}</text></view>
+            <view wx:for="{{rb.red.list}}" wx:key="name" class="rb-p" hover-class="tap-on" data-n="{{item.name}}" bindtap="rbSwap"><text class="rb-pn">{{item.name}}</text><text wx:if="{{item.level}}" class="seed-lv rb-pl">{{item.level}}</text></view>
+          </view>
+          <view class="rb-side blue">
+            <view class="rb-sh"><text class="rb-sn">蓝队 {{rb.blue.n}} 人</text><text wx:if="{{rb.blue.avg}}" class="rb-sa">平均 {{rb.blue.avg}}</text></view>
+            <view wx:for="{{rb.blue.list}}" wx:key="name" class="rb-p" hover-class="tap-on" data-n="{{item.name}}" bindtap="rbSwap"><text class="rb-pn">{{item.name}}</text><text wx:if="{{item.level}}" class="seed-lv rb-pl">{{item.level}}</text></view>
+          </view>
+        </view>
+      </view>
+      <view class="card">
+        <view class="card-title row">
+          <text>场次</text>
+          <view class="btn-line mini" hover-class="tap-on" bindtap="rbOpen">＋ 加一场</view>
+        </view>
+        <view class="seg">
+          <view class="seg-item {{rb.kind === 'double' ? 'on' : ''}}" data-v="double" bindtap="rbKindTap">全双打</view>
+          <view class="seg-item {{rb.kind === 'single' ? 'on' : ''}}" data-v="single" bindtap="rbKindTap">全单打</view>
+          <view class="seg-item {{rb.kind === 'mixed' ? 'on' : ''}}" data-v="mixed" bindtap="rbKindTap">单双混合</view>
+        </view>
+        <view class="rb-times">
+          <text class="rb-tl">每人打几场</text>
+          <view class="seg mini"><view wx:for="{{boutTimes}}" wx:key="*this" class="seg-item {{rb.times === item ? 'on' : ''}}" data-times="{{item}}" bindtap="rbKindTap">{{item}} 场</view></view>
+        </view>
+        <view class="rb-bouts">
+          <view wx:for="{{rb.bouts}}" wx:key="no" class="rb-b {{item.bad ? 'bad' : ''}}" hover-class="tap-row-on" data-i="{{index}}" bindtap="rbOpen">
+            <view class="rb-bi"><text class="rb-bn">第 {{item.no}} 场</text><text class="rb-bt">{{item.type}}</text></view>
+            <view class="rb-bm"><view class="rb-bp red">{{item.a}}</view><view class="rb-bp blue">{{item.b}}</view></view>
+            <text class="rb-bx">改</text>
+          </view>
+        </view>
+        <view class="info {{rb.ok ? 'ok' : ''}}">{{rb.info}}</view>
+        <view wx:if="{{rb.idle}}" class="muted small">{{rb.idle}}</view>
+      </view>
+    </block>
+    <view wx:if="{{mode === 'redblue'}}" class="btn-primary {{canDraw && !saving ? '' : 'disabled'}}" hover-class="tap-on" bindtap="save">{{saving ? '保存中…' : (editingMatchups ? '保存对阵' : fromSignup ? '确定，生成对阵' : '创建活动，生成对阵')}}</view>
+    <bout-sheet wx:if="{{rbSheet}}" red="{{rbSheet.red}}" blue="{{rbSheet.blue}}" bout="{{rbSheet.bout}}" removable="{{true}}" bind:save="rbSave" bind:remove="rbRemove" bind:close="rbClose" />
+
+    <view wx:if="{{mode !== 'redblue' && (!manualOnly || editingMatchups)}}" class="btn-primary {{canDraw ? '' : 'disabled'}}" hover-class="tap-on" bindtap="doDraw">{{(preview && !manualOpts.length) ? '重新排' : (mode === 'bracket' ? '随机排对阵' : '随机分组')}}</view>
+    <view wx:if="{{mode !== 'redblue' && (!preview || !manualOpts.length)}}" class="btn-line manual-start {{canDraw ? '' : 'disabled'}}" hover-class="tap-on" data-manual="yes" bindtap="doDraw">{{mode === 'bracket' ? '手动排对阵' : '手动分组'}}</view>
 
     <!-- 抽签结果预览 -->
     <view wx:if="{{preview}}" id="preview" class="preview">
@@ -329,13 +377,9 @@
         </picker>
       </view>
       <view class="preview-title">对阵预览</view>
-      <view wx:if="{{preview.rotRounds}}" class="rot-pv">
-        <view wx:for="{{preview.rotRounds}}" wx:key="*this" class="rot-pv-r"><text class="rot-pv-n">第 {{index + 1}} 轮</text><text class="rot-pv-t">{{item}}</text></view>
-        
-      </view>
-      <draw-board wx:else draw="{{preview}}" />
+      <draw-board draw="{{preview}}" />
       <view class="actions">
-        <view wx:if="{{!preview.rotRounds && !manualOpts.length}}" class="btn-line redo" hover-class="tap-on" bindtap="doDraw">重新抽</view>
+        <view wx:if="{{!manualOpts.length}}" class="btn-line redo" hover-class="tap-on" bindtap="doDraw">重新抽</view>
         <view class="btn-primary grow {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="save">{{saving ? '保存中…' : (editingMatchups ? '保存对阵' : fromSignup ? '确定，生成对阵' : '创建活动，生成对阵')}}</view>
       </view>
     </view>
@@ -347,14 +391,14 @@
     <view class="card pre-card">
       <view class="pre-head">
         <view class="pre-t">
-          <view class="pre-h">先加入的球友<text class="pre-opt">{{pre.length ? '已选 ' + pre.length + (type === 'double' && mode !== 'rotation' && pairing !== 'random' ? ' 队' : ' 人') : '选填'}}</text></view>
+          <view class="pre-h">先加入的球友<text class="pre-opt">{{pre.length ? '已选 ' + pre.length + (type === 'double' && pairing !== 'random' ? ' 队' : ' 人') : '选填'}}</text></view>
         </view>
         <view class="btn-line mini" hover-class="tap-on" bindtap="openPre">＋ 添加</view>
       </view>
       <view wx:if="{{pre.length}}" class="pre-list">
       <view wx:for="{{pre}}" wx:key="key" class="pre-row">
         <text class="pre-no">{{index + 1}}</text>
-        <text class="pre-n">{{type === 'double' && mode !== 'rotation' && pairing !== 'random' ? item.text : item.names}}</text>
+        <text class="pre-n">{{type === 'double' && pairing !== 'random' ? item.text : item.names}}</text>
         <text class="pre-x" data-i="{{index}}" bindtap="removePre">✕</text>
       </view>
       </view>

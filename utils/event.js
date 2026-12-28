@@ -4,7 +4,7 @@
 //   drawId  所属活动（draws 里的 _id）
 //   drawKey 是哪一场：淘汰赛 '轮-场'（如 '0-3'），小组赛 'g组-i-j'（如 'g0-1-2'），
 //           小组赛＋淘汰赛里的淘汰赛 'k轮-场'（如 'k1-0'），
-//           三四名 'p3'（淘汰赛）/ 'kp3'（小组赛＋淘汰赛），四人轮换 't0'～'t2'
+//           三四名 'p3'（淘汰赛）/ 'kp3'（小组赛＋淘汰赛），红蓝对抗 'rb1'、'rb2'…
 //   ea / eb 录入时双方的参赛名（单打是名字，双打是 '张三 / 李四'）
 // 签表、积分榜、赛程都由这些记录实时算出来，所以任何参赛者都能录分，
 // 不需要改 draws 里的数据（draws 只有发起人能改）。
@@ -18,8 +18,9 @@ function cfgOf(d) {
   const bestOf = d.bestOf === 3 ? 3 : 1;
   const setGames = d.setGames === 6 ? 6 : d.setGames === 8 ? 8 : 4;
   return {
-    // 四人轮换一定是双打；遭遇赛（'team'，2026-12-13）三人一队，每次对抗打 1 场单打 + 1 场双打
-    type: d.mode === 'rotation' || d.type === 'double' ? 'double' : d.type === 'team' ? 'team' : 'single',
+    // 遭遇赛（'team'，2026-12-13）三人一队，每次对抗打 1 场单打 + 1 场双打；
+    // 红蓝对抗每人单独报名、按人数算名额，这里固定是 'single'，每一场是单打还是双打看 ruleFor(d, key).type
+    type: d.mode === 'redblue' ? 'single' : d.type === 'double' ? 'double' : d.type === 'team' ? 'team' : 'single',
     setGames,
     noAd: d.noAd !== false,
     bestOf,
@@ -44,20 +45,19 @@ function formatText(cfg) {
 //   规则 = { setGames: 4|6, noAd: 金球?, bestOf: 1|3 }；rounds 的键是这一轮的人数（2 = 决赛）
 // 旧活动没有 rules：所有场次都用顶层的 setGames / noAd / bestOf
 // 界面用语：小组赛 / 淘汰赛 / 决赛 / 对阵表（12-17 用户放开；「赛事、参赛、抽签、出线、赛制」照旧不用）
-const MODES = { bracket: '淘汰赛', groups: '小组赛', groups_ko: '小组赛＋淘汰赛', rotation: '四人轮转双打' };
+const MODES = { bracket: '淘汰赛', groups: '小组赛', groups_ko: '小组赛＋淘汰赛', redblue: '红蓝对抗' };
 // 比分记录里存的阶段名换成现在的叫法：11-15～12-17 存的「分组循环」「单淘汰 · 最后一轮 / 4 强 / 8 强」
 //   显示成「小组赛」「淘汰赛 · 决赛 / 半决赛 / 1/4 决赛」（更早的记录本来就是这套）；只用于展示，数据库不动
 function stageText(s) {
   return typeof s === 'string' ? s.replace(/分组循环/g, '小组赛').replace(/单淘汰/g, '淘汰赛')
     .replace(/最后一轮/g, '决赛').replace(/(^|[^\d])8 强/g, '$11/4 决赛').replace(/(^|[^\d])4 强/g, '$1半决赛')
-    .replace(/三四名/g, '第 3、4 名') // 2026-12-03 起界面写「第 3、4 名」，旧记录里存的「单淘汰 · 三四名」显示时换掉
-    .replace(/四人轮换/g, '四人轮转') : s; // 2026-12-05 起叫「四人轮转双打」，旧记录里存的「四人轮换双打 · 第 N 轮」显示时换掉
+    .replace(/三四名/g, '第 3、4 名') : s; // 2026-12-03 起界面写「第 3、4 名」，旧记录里存的「单淘汰 · 三四名」显示时换掉
 }
 const hasGroups = (d) => !!d && (d.mode === 'groups' || d.mode === 'groups_ko');
-const hasKo = (d) => !!d && d.mode !== 'groups' && d.mode !== 'rotation';
-const isRotation = (d) => !!d && d.mode === 'rotation';
-// 四人轮换的场次 key：t0 / t1 / t2（rotationFor 生成）
-const isRotationKey = (key) => /^t\d$/.test(key || '');
+const isRedblue = (d) => !!d && d.mode === 'redblue';
+const hasKo = (d) => !!d && d.mode !== 'groups' && !isRedblue(d);
+// 红蓝对抗的场次 key：rb1、rb2…（云端发号，只增不复用）
+const isBoutKey = (key) => /^rb\d+$/.test(key || '');
 // 三四名的场次 key：淘汰赛 'p3'，小组赛＋淘汰赛 'kp3'
 const isThirdKey = (key) => key === 'p3' || key === 'kp3';
 
@@ -69,13 +69,13 @@ const isThirdKey = (key) => key === 'p3' || key === 'kp3';
 //   发起人或管理员「统一公布」后写进 draws.lineups[对抗 key] = { 队名: 单打球员 }，另外两人打双打。
 //   对抗胜负：先比赢几场，1:1 比两场的总局数，局数也一样算双打赢的那队赢（tieOf）
 const TEAM_SIZE = 3;
-const isTeam = (d) => !!d && d.type === 'team' && d.mode !== 'rotation';
-const isRandomPair = (d) => !!d && d.pairing === 'random' && d.type === 'double' && d.mode !== 'rotation';
-// 每人单独报名、不带搭档：四人轮转、随机搭档、遭遇赛
-const soloSignup = (d) => isRotation(d) || isRandomPair(d) || isTeam(d);
+const isTeam = (d) => !!d && d.type === 'team' && !isRedblue(d);
+const isRandomPair = (d) => !!d && d.pairing === 'random' && d.type === 'double' && !isRedblue(d);
+// 每人单独报名、不带搭档：红蓝对抗、随机搭档、遭遇赛
+const soloSignup = (d) => isRedblue(d) || isRandomPair(d) || isTeam(d);
 const unitSize = (d) => (isTeam(d) ? TEAM_SIZE : cfgOf(d).type === 'double' ? 2 : 1);
-// 「单打 / 双打 / 双打 · 随机搭档 / 遭遇赛」
-const typeText = (d) => (isTeam(d) ? '遭遇赛' : cfgOf(d).type === 'double' ? (isRandomPair(d) ? '双打 · 随机搭档' : '双打') : '单打');
+// 「单打 / 双打 / 双打 · 随机搭档 / 遭遇赛」；红蓝对抗单双打混着打，不写（空）
+const typeText = (d) => (isRedblue(d) ? '' : isTeam(d) ? '遭遇赛' : cfgOf(d).type === 'double' ? (isRandomPair(d) ? '双打 · 随机搭档' : '双打') : '单打');
 // 水平分档（随机搭档双打）：只用这 4 档，2～4 档由管理员按实际人数分
 const TIERS = [2.5, 3, 3.5, 4];
 function tierOf(level) {
@@ -259,35 +259,170 @@ function fixtureResult(d, idx, key, a, b) {
   return isTeam(d) ? tieOf(d, idx, key, a, b) : resultFor(idx[key], a, b);
 }
 
-/* ---------- 四人轮换双打（2026-11-23 用户要求）：固定 4 位球员，每人单独报名，三轮换搭档 ---------- */
-// entrants 是 4 位球员 [A, B, C, D]（按生成对阵时的顺序）：第 1 轮 A＋B 对 C＋D，第 2 轮 A＋C 对 B＋D，第 3 轮 A＋D 对 B＋C。
-// 每人打满三轮、任意两人恰好搭档一次。场次 key 是 't0' / 't1' / 't2'（每轮一条比赛记录），规则用 rules.group（「每轮的规则」）。
-// 只是普通活动：不排总名次、不出冠军，也不计 LULU 积分
-const ROTATION_SIZE = 4;
-const ROTATION = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
-function rotationPairs(ents) {
-  return ROTATION.map(([a, b]) => [a.map((i) => ents[i]), b.map((i) => ents[i])]);
+/* ---------- 红蓝对抗（2026-12-28 用户要求，代替四人轮转双打） ---------- */
+// 每人单独报名，生成对阵时全部人分成红队、蓝队（人数差不超过 1），再排若干场「红队 vs 蓝队」，单打、双打可以混着排，一个人可以打多场。
+//   draws.sides = { red: [名字], blue: [名字] }
+//   draws.bouts = [{ key: 'rb1', a: [红队 1 或 2 人], b: [蓝队同样人数] }]，按出场顺序；没录分的随时可以加、改、删
+//   draws.boutSeq  发到几号了（key 只增不复用）
+// 总分：每赢一场 1 分；打完（或提前结束）后先比总分，再比总净胜局，还一样就是打平。
+// 每场照常进正式战绩；阵营输赢不算冠军，不计 LULU 积分
+const SIDES = { red: '红队', blue: '蓝队' };
+const REDBLUE_MIN = 4, BOUT_MAX = 100;
+const strs = (v) => (Array.isArray(v) ? v.filter((n) => typeof n === 'string' && n) : []);
+const sidesOf = (d) => ({ red: strs(d && d.sides && d.sides.red), blue: strs(d && d.sides && d.sides.blue) });
+const boutsOf = (d) => (isRedblue(d) && Array.isArray(d.bouts) ? d.bouts : [])
+  .filter((x) => x && isBoutKey(x.key))
+  .map((x) => ({ key: x.key, a: strs(x.a), b: strs(x.b) }));
+const boutOf = (d, key) => boutsOf(d).find((x) => x.key === key) || null;
+
+// 校验（创建页和云端同一套）：没问题返回 ''
+function boutError(sides, x) {
+  const a = x && Array.isArray(x.a) ? x.a : [], b = x && Array.isArray(x.b) ? x.b : [];
+  if (a.length !== b.length || a.length < 1 || a.length > 2) return '每场是单打 1 对 1 或双打 2 对 2';
+  if (new Set(a).size !== a.length || new Set(b).size !== b.length) return '同一位球友不能在一场里出现两次';
+  if (a.some((n) => sides.red.indexOf(n) < 0) || b.some((n) => sides.blue.indexOf(n) < 0)) return '每场要红队对蓝队，请重新选人';
+  return '';
 }
-// 6 个搭档组合的队名 → 成员（存进 draws.teams，membersOf 照常能用）
-function rotationTeams(ents) {
-  const teams = {};
-  rotationPairs(ents).forEach(([a, b]) => { teams[teamLabel(a)] = a; teams[teamLabel(b)] = b; });
-  return teams;
+function sidesError(entrants, sides) {
+  const ents = entrants || [], all = sides.red.concat(sides.blue);
+  if (ents.length < REDBLUE_MIN) return `红蓝对抗至少要 ${REDBLUE_MIN} 人`;
+  if (all.length !== ents.length || new Set(all).size !== all.length || all.some((n) => ents.indexOf(n) < 0)) return '每位球友要正好在红队或蓝队里';
+  return Math.abs(sides.red.length - sides.blue.length) > 1 ? '两队人数最多差 1 人' : '';
 }
-function rotationFor(d, matches) {
-  const ents = d.entrants || [];
-  if (ents.length !== ROTATION_SIZE) return [];
+function redblueError(entrants, sides, bouts) {
+  const e = sidesError(entrants, sides);
+  if (e) return e;
+  const list = Array.isArray(bouts) ? bouts : [];
+  if (!list.length) return '至少排 1 场';
+  if (list.length > BOUT_MAX) return `最多排 ${BOUT_MAX} 场`;
+  return list.reduce((msg, x) => msg || boutError(sides, x), '');
+}
+
+// 分队。people：[{ name, level, g（'m' / 'f' / ''） }]；how：'level' 按水平蛇形（男、女、没填性别的各排各的，两边男女尽量一样多），'random' 随机
+function splitSides(people, how, rand) {
+  const out = { red: [], blue: [] }, sum = { red: 0, blue: 0 };
+  const lv = (p) => (Number.isFinite(Number(p.level)) ? Number(p.level) : 0);
+  if (how === 'random') {
+    const pool = (people || []).slice(), rnd = rand || Math.random;
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+    const first = rnd() < 0.5 ? 'red' : 'blue'; // 总人数是单数时，多的那个人随机到哪队
+    pool.forEach((p, i) => out[(i % 2 === 0) === (first === 'red') ? 'red' : 'blue'].push(p.name));
+    return out;
+  }
+  const g = (p) => (p.g === 'm' || p.g === 'f' ? p.g : '');
+  ['m', 'f', ''].forEach((k) => {
+    const list = (people || []).filter((p) => g(p) === k).sort((x, y) => lv(y) - lv(x));
+    if (!list.length) return;
+    // 蛇形 1 2 2 1 1 2 2 1…，从哪队开始：先看排完两队人数差，再看水平总和差
+    const plan = (start) => {
+      const other = start === 'red' ? 'blue' : 'red';
+      const at = list.map((_, i) => (Math.floor((i + 1) / 2) % 2 === 0 ? start : other));
+      const n = { red: out.red.length, blue: out.blue.length }, t = Object.assign({}, sum);
+      at.forEach((side, i) => { n[side]++; t[side] += lv(list[i]); });
+      return { at, t, dn: Math.abs(n.red - n.blue), dt: Math.abs(t.red - t.blue) };
+    };
+    const r = plan('red'), b = plan('blue');
+    const best = b.dn < r.dn || (b.dn === r.dn && b.dt < r.dt - 1e-9) ? b : r;
+    best.at.forEach((side, i) => out[side].push(list[i].name));
+    Object.assign(sum, best.t);
+  });
+  return out;
+}
+
+// 自动排场：每人打 times 场（1～3），一轮一轮排，先让上场少的人上，同队里各人场数最多差 1（人少的一队会多打）。
+//   尽量换搭档、换对手，两边水平接近；每轮里水平高的排在后面。kind：'double' 全双打 | 'single' 全单打 | 'mixed' 双打、单打轮着来（至少 2 场）。
+//   随机数是固定种子：同样的名单和水平每次排出来一样。levelOf(名字) → 数字
+const BOUT_TIMES = [1, 2, 3];
+function autoBouts(sides, kind, levelOf, times) {
+  const lv = {}, big = Math.max(sides.red.length, sides.blue.length);
+  sides.red.concat(sides.blue).forEach((n) => { const v = Number(levelOf ? levelOf(n) : 0); lv[n] = Number.isFinite(v) ? v : 0; });
+  if (!sides.red.length || !sides.blue.length) return [];
+  const waves = []; // 每一轮：几人一组、打几场
+  let left = BOUT_MAX;
+  const seen = { 1: 0, 2: 0 };
+  for (let r = 0; r < Math.max(kind === 'mixed' ? 2 : 1, times || 1); r++) {
+    const size = kind === 'single' || (kind === 'mixed' && r % 2 === 1) ? 1 : 2;
+    const total = Math.ceil((big * (seen[size] + 1)) / size), n = total - Math.ceil((big * seen[size]) / size);
+    if (n > left && r) break; // 超过总数上限就少排一轮
+    seen[size]++; left -= n;
+    waves.push({ size, n: Math.min(n, BOUT_MAX) });
+  }
+  let seed = 7;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const avg = (u) => u.reduce((t, n) => t + lv[n], 0) / u.length;
+  const attempt = () => {
+    const played = { 1: {}, 2: {} }, all = {}, met = {};
+    const c = (m, k) => m[k] || 0, vs = (x, y) => (x < y ? x + '\n' + y : y + '\n' + x);
+    let cost = 0;
+    // 从一队里挑一组：只从这一类打得最少的人里挑（不够再加上次少的），再按代价选
+    const choose = (list, size, extra) => {
+      const p = played[size], order = list.slice().sort((x, y) => c(p, x) - c(p, y));
+      const cap = c(p, order[Math.min(size, order.length) - 1]), low = c(p, order[0]);
+      const pool = list.filter((n) => c(p, n) <= cap), must = low < cap ? pool.filter((n) => c(p, n) === low) : [];
+      let best = null, bestCost = Infinity;
+      const tryIt = (u) => {
+        if (must.some((n) => u.indexOf(n) < 0)) return;
+        const k = u.reduce((t, n) => t + c(all, n) * 4, 0) + (size === 2 ? c(met, vs(u[0], u[1])) * 10 + Math.abs(lv[u[0]] - lv[u[1]]) : 0) + extra(u);
+        if (k + rnd() * 0.6 < bestCost) { bestCost = k; best = u; }
+      };
+      pool.forEach((x, i) => { if (size === 1) tryIt([x]); else for (let k = i + 1; k < pool.length; k++) tryIt([x, pool[k]]); });
+      cost += bestCost;
+      best.forEach((n) => { p[n] = c(p, n) + 1; all[n] = c(all, n) + 1; });
+      if (size === 2) met[vs(best[0], best[1])] = c(met, vs(best[0], best[1])) + 1;
+      return best;
+    };
+    const out = waves.map(({ size, n }) => {
+      const list = [];
+      for (let i = 0; i < n; i++) {
+        const a = choose(sides.red, size, () => 0);
+        const b = choose(sides.blue, size, (u) => Math.abs(avg(u) - avg(a)) * 3 + a.reduce((t, x) => t + u.reduce((m, y) => m + c(met, vs(x, y)), 0), 0) * (size === 1 ? 6 : 2));
+        a.forEach((x) => b.forEach((y) => { met[vs(x, y)] = c(met, vs(x, y)) + 1; }));
+        list.push({ a, b });
+      }
+      return list.sort((x, y) => avg(x.a) + avg(x.b) - avg(y.a) - avg(y.b));
+    });
+    return { cost, list: [].concat(...out) };
+  };
+  let best = attempt();
+  for (let i = 1; i < 30; i++) { const x = attempt(); if (x.cost < best.cost) best = x; }
+  return best.list;
+}
+
+// 每一场（按出场顺序）：红队在前、蓝队在后
+function boutsFor(d, matches) {
   const idx = indexFor(matches, d._id);
-  return rotationPairs(ents).map(([pa, pb], r) => {
-    const a = teamLabel(pa), b = teamLabel(pb), key = 't' + r;
-    const res = resultFor(idx[key], a, b);
+  return boutsOf(d).map((x, i) => {
+    const a = teamLabel(x.a), b = teamLabel(x.b), res = resultFor(idx[x.key], a, b);
     return {
-      key, round: r + 1, stage: `${MODES.rotation} · 第 ${r + 1} 轮`, a, b, ready: true,
-      done: !!res, void: false, winner: res ? res.winner : '', sets: res ? res.sets : [], recordId: res ? res.id : '',
-      outcome: res ? res.outcome : '', resolution: res ? res.resolution : null,
+      key: x.key, round: 1, no: i + 1, stage: `第 ${i + 1} 场 · ${x.a.length === 2 ? '双打' : '单打'}`,
+      a, b, aMembers: x.a, bMembers: x.b, ready: true, done: !!res, void: false, winner: res ? res.winner : '', sets: res ? res.sets : [],
+      recordId: res ? res.id : '', outcome: res ? res.outcome : '', resolution: res ? res.resolution : null,
     };
   });
 }
+// 总比分。winner：'red' / 'blue' / 'draw'，没打完是空；提前结束的按已经打完的场次算（一场没打就没有结果）
+function redblueFor(d, matches) {
+  const sides = sidesOf(d), fixtures = boutsFor(d, matches);
+  const score = [0, 0], games = [0, 0];
+  let done = 0;
+  fixtures.forEach((f) => {
+    if (!f.done || (f.winner !== 'a' && f.winner !== 'b')) return;
+    done++;
+    score[f.winner === 'a' ? 0 : 1]++;
+    const g = gamesOf(f, ruleFor(d, f.key));
+    games[0] += g[0]; games[1] += g[1];
+  });
+  const total = fixtures.length, over = done > 0 && (done === total || !!(d && d.endedAt));
+  const diff = score[0] - score[1] || games[0] - games[1];
+  return {
+    red: { name: SIDES.red, members: sides.red, score: score[0], games: games[0] },
+    blue: { name: SIDES.blue, members: sides.blue, score: score[1], games: games[1] },
+    done, total, over, winner: !over ? '' : diff > 0 ? 'red' : diff < 0 ? 'blue' : 'draw',
+    byGames: over && score[0] === score[1] && games[0] !== games[1], fixtures,
+  };
+}
+// 「红队胜 / 蓝队胜 / 红蓝打平」，没打完返回空
+const redblueText = (r) => (!r || !r.winner ? '' : r.winner === 'draw' ? '红蓝打平' : `${SIDES[r.winner]}胜`);
 
 // 名称按用户输入展示；场地只选固定编号，地图只保留坐标。
 const TITLE_MAX = 20;
@@ -374,6 +509,8 @@ function publicDraw(d) {
     Object.keys(d.poolTiers).forEach((k) => { const t = normPoolTier(d.poolTiers[k]); if (t) pt[k] = t; });
     if (Object.keys(pt).length) out.poolTiers = pt; else delete out.poolTiers;
   } else delete out.poolTiers;
+  if (isRedblue(d) && d.status !== 'signup') { out.sides = sidesOf(d); out.bouts = boutsOf(d); }
+  else { delete out.sides; delete out.bouts; delete out.boutSeq; }
   return out;
 }
 // 保留录分时的活动名称快照；处理原因只留在服务端审计，不随公开战绩下发。
@@ -430,7 +567,10 @@ function ruleFor(d, key) {
   const type = cfgOf(d).type;
   const s = stageRules(d);
   if (/^g/.test(key || '')) return Object.assign({ type, stage: MODES.groups }, s.group);
-  if (isRotationKey(key)) return Object.assign({ type, stage: MODES.rotation }, s.group);
+  if (isRedblue(d)) { // 每一场是单打还是双打看这场上几个人
+    const x = boutOf(d, key);
+    return Object.assign({ type: x && x.a.length === 2 ? 'double' : 'single', stage: MODES.redblue }, s.group);
+  }
   if (isThirdKey(key)) {
     const custom = s.rounds[4];
     return Object.assign({ type, stage: `${MODES.bracket} · 第 3、4 名`, custom: !!custom }, custom || s.ko);
@@ -444,7 +584,7 @@ function ruleFor(d, key) {
 // 活动详情里展示的赛制：每个阶段一行；单独设置过的轮次也列出来
 function rulesSummary(d) {
   const s = stageRules(d), out = [];
-  if (isRotation(d)) return [{ stage: '每轮', text: ruleText(s.group) }];
+  if (isRedblue(d)) return [{ stage: '每场', text: ruleText(s.group) }];
   if (hasGroups(d)) out.push({ stage: MODES.groups, text: ruleText(s.group) });
   if (hasKo(d)) {
     const rs = koRounds(d), custom = rs.filter((x) => s.rounds[x.players] && !sameRule(s.rounds[x.players], s.ko));
@@ -477,13 +617,12 @@ const CATEGORIES = { m: '男子', f: '女子', mixed: '混双' };
 function categoryOf(d) {
   const c = d && d.category;
   if (c === 'm' || c === 'f') return c;
-  return c === 'mixed' && cfgOf(d).type === 'double' && !isRotation(d) ? 'mixed' : ''; // 四人轮换每轮换搭档，没有混双
+  return c === 'mixed' && cfgOf(d).type === 'double' ? 'mixed' : '';
 }
 const categoryText = (d) => CATEGORIES[categoryOf(d)] || '';
 
 // 报名名额，按人数算（双打一队 2 人）：淘汰赛是签数，小组赛是创建时填的上限（没填 = 不限，返回 0）
 function capacityOf(d) {
-  if (isRotation(d)) return ROTATION_SIZE; // 固定 4 个个人名额
   const n = d && (d.mode === 'bracket' ? d.size : d.limit);
   return n > 0 ? n * unitSize(d) : 0;
 }
@@ -618,7 +757,6 @@ function groupWithdrawals(d) {
 // 现在退赛算哪个阶段（前端要不要问处理方式、云端登记同一套）。items：E.scheduleOf 的场次。
 // 小组赛＋淘汰赛：TA 的名字填进淘汰赛对阵之前算小组赛（和 koLines 一致：本组打完就填，开了空位补人的等全部小组打完）
 function withdrawStage(d, items, entrant) {
-  if (isRotation(d)) return 'rotation';
   if (!hasGroups(d)) return 'ko';
   if (d.mode === 'groups') return 'group';
   const gi = (d.groups || []).findIndex((g) => (g.members || []).some((m) => m && m.name === entrant));
@@ -1068,7 +1206,7 @@ function scheduleOf(d, matches) {
 }
 function baseSchedule(d, matches) {
   let out = [];
-  if (isRotation(d)) out = rotationFor(d, matches).map((f) => item(d, f));
+  if (isRedblue(d)) out = boutsFor(d, matches).map((f) => item(d, f));
   else if (hasGroups(d)) {
     const groups = groupsFor(d, matches);
     const all = [];
@@ -1147,6 +1285,6 @@ module.exports = {
   GROUP_LINEUP_KEY, isGroupTieKey,
   SUB_KEYS, isSubKey, tieKeyOf, lineupOf, gamesOf, tieOf, tieText, tiesOf, lineupPending,
   nickError, splitSafeMap, mergeSafeMap,
-  isRotation, isRotationKey, isThirdKey, ROTATION_SIZE, rotationPairs, rotationTeams, rotationFor,
+  isThirdKey, isRedblue, isBoutKey, SIDES, REDBLUE_MIN, BOUT_MAX, BOUT_TIMES, sidesOf, boutsOf, boutOf, boutError, sidesError, redblueError, splitSides, autoBouts, redblueFor, redblueText,
   withdrawalsOf, withdrawStage, outcomeText, impactOf, dayText, slotOf, slotText, MODES, stageText, hasGroups, hasKo, normRule, ruleText, sameRule, koSize, koRounds, stageRules, ruleFor, rulesSummary, koLines, knockoutFor, thirdOn, koSpare, canFillByes, koFill, koEntryText,
 };

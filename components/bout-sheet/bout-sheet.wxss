@@ -1,0 +1,26 @@
+.bs-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }
+.bs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 32rpx calc(24rpx + env(safe-area-inset-bottom)); }
+.bs-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }
+.bs-row { display: flex; justify-content: space-between; margin: 20rpx 0 4rpx; }
+.bs-modes { display: flex; background: #E9E9F4; border-radius: 14rpx; padding: 4rpx; }
+.bs-mode { padding: 10rpx 22rpx; border-radius: 10rpx; font-size: 24rpx; font-weight: 600; color: #70708C; }
+.bs-mode.on { background: #fff; color: #4F4F7D; }
+.bs-list { max-height: 50vh; }
+.bs-side { margin: 20rpx 0 6rpx; font-size: 26rpx; font-weight: 600; }
+.bs-side.red { color: #A64848; }
+.bs-side.blue { color: #5E5E96; }
+.bs-chips { display: flex; flex-wrap: wrap; margin: 0 -8rpx; }
+.bs-chip { display: flex; align-items: baseline; margin: 8rpx; padding: 12rpx 22rpx; border-radius: 30rpx; font-size: 26rpx; }
+.bs-chip.red { background: #FBF2F2; color: #A64848; }
+.bs-chip.blue { background: #EFEFF6; color: #5E5E96; }
+.bs-chip.red.on { background: #A64848; color: #fff; }
+.bs-chip.blue.on { background: #5E5E96; color: #fff; }
+.bs-n { max-width: 240rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bs-lv { margin-left: 10rpx; font-size: 24rpx; opacity: 0.8; }
+.bs-slot { display: flex; justify-content: space-between; margin-top: 20rpx; padding: 22rpx 0 0; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; }
+.bs-sl { color: #5C5C76; }
+.bs-sv { font-weight: 600; color: #5E5E96; }
+.bs-acts { display: flex; margin-top: 24rpx; }
+.bs-a { flex: 1; height: 84rpx; line-height: 84rpx; font-size: 28rpx; border-radius: 42rpx; }
+.bs-a + .bs-a { margin-left: 20rpx; }
+.btn-primary.bs-a { box-shadow: none; }

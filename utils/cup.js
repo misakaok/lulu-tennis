@@ -238,7 +238,7 @@ function latestOf(stops, uid) {
 /* ---------- 积分活动（2026-11-23 用户要求：创建 LULU 积分活动 → 完赛后结算） ---------- */
 // draws.cup = { kind, pointGroup, scoreVersion }：管理员创建活动时设定，组别在活动发布后固定。
 // 所有积分类别（含周赛、月赛，2026-11-24 用户要求放开）都由管理员选形式：小组赛＋淘汰赛（各组前几名进入淘汰阶段）或淘汰赛（签数按实际人数选），
-// 要有决赛，名次才能从对阵推出来；只有小组赛、四人轮换不行。创建、报名中改规则、更正积分类别都用 drawCupError 这一套。
+// 要有决赛，名次才能从对阵推出来；只有小组赛不行，红蓝对抗不计积分。创建、报名中改规则、更正积分类别都用 drawCupError 这一套。
 // 单打 / 双打跟着活动走。结算仍是补录页那一套：预填名次 → 管理员核对 → 发布（cupSave，一个活动只对应一站）
 // 2026-11-23 前建的旧积分活动（没有 scoreVersion）按不分组算。
 function drawCupOf(d) {
@@ -254,13 +254,14 @@ const drawCupText = (d) => {
   return c ? 'LULU 积分 · ' + stopKindText({ kind: c.kind, pointGroup: c.pointGroup }) : '';
 };
 // 活动设置 s = { mode, size } 能不能计这一类积分：返回错误文字，'' = 可以。
-// floorOnly（只记参加保底）不用推名次：小组赛也行，四人轮转双打照旧不计积分；没传时看 s.cup
+// floorOnly（只记参加保底）不用推名次：小组赛也行，红蓝对抗一律不计积分；没传时看 s.cup
 function drawCupError(s, kind, floorOnly) {
   s = s || {};
   if (!kindText(kind)) return '请选择有效积分类别';
+  if (s.mode === 'redblue') return '红蓝对抗不计 LULU 积分';
   if (s.type === 'team') return '三人一队的遭遇赛暂不能在活动里结算积分，打完后请在「LULU 积分」里补录';
   if (floorOnly === undefined) floorOnly = !!(s.cup && s.cup.floorOnly === true);
-  if (floorOnly) return s.mode === 'rotation' ? '四人轮转双打不计 LULU 积分' : '';
+  if (floorOnly) return '';
   return s.mode === 'bracket' || s.mode === 'groups_ko' ? '' : `${kindText(kind)}要有决赛，请把活动形式改成「小组赛＋淘汰赛」或「淘汰赛」`;
 }
 const drawCupNote = (kind, floorOnly) => {

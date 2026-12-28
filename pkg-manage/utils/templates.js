@@ -9,13 +9,13 @@ const MAX_TEMPLATES = 5;
 
 const BUILTINS = [
   {
-    id: 'builtin_rot',
+    id: 'builtin_rb',
     builtin: true,
-    name: '四人轮转双打 · 4局金球',
-    mode: 'rotation', size: 8, groupCount: 4, advance: 2,
-    type: 'double', category: '', limit: 0,
+    name: '红蓝对抗 · 4局金球',
+    mode: 'redblue', size: 8, groupCount: 4, advance: 2,
+    type: 'single', category: '', limit: 0,
     rules: { group: { setGames: 4, noAd: true, bestOf: 1 }, ko: { setGames: 4, noAd: true, bestOf: 1 }, rounds: {} },
-    startTime: '19:30', venue: '', location: null, place: null, level: { min: 2.5, max: 3.5 },
+    startTime: '19:30', venue: '', location: null, place: null, level: null,
     cupOn: false, cupKind: 'weekly', cupPointGroup: 'open',
   },
   {
@@ -55,7 +55,7 @@ function writeAll(list) {
 
 function defaultLabel(cfg) {
   const modeLbl = E.MODES[cfg.mode] || '活动';
-  const typeLbl = cfg.mode === 'rotation' ? '双打' : (cfg.type === 'double' ? '双打' : cfg.type === 'team' ? '遭遇赛' : '单打');
+  const typeLbl = cfg.mode === 'redblue' ? '' : (cfg.type === 'double' ? '双打' : cfg.type === 'team' ? '遭遇赛' : '单打');
   const lv = E.levelRangeText({ level: cfg.level });
   const parts = [cfg.startTime, lv, `${typeLbl}${modeLbl}`].filter(Boolean);
   return parts.join(' · ').slice(0, 20) || `${typeLbl}${modeLbl}`;
@@ -63,9 +63,9 @@ function defaultLabel(cfg) {
 
 function describe(t) {
   const modeLbl = E.MODES[t.mode] || '活动';
-  const typeLbl = t.mode === 'rotation' ? '双打' : (t.type === 'double' ? (t.pairing === 'random' ? '双打 · 随机搭档' : '双打') : t.type === 'team' ? '遭遇赛' : '单打');
+  const typeLbl = t.mode === 'redblue' ? '' : (t.type === 'double' ? (t.pairing === 'random' ? '双打 · 随机搭档' : '双打') : t.type === 'team' ? '遭遇赛' : '单打');
   const rule = E.normRule(t.mode === 'bracket' ? (t.rules && t.rules.ko) : (t.rules && t.rules.group));
-  const parts = [modeLbl, typeLbl, E.ruleText(rule)];
+  const parts = [modeLbl, typeLbl, E.ruleText(rule)].filter(Boolean);
   const lv = E.levelRangeText({ level: t.level });
   if (lv) parts.push(lv);
   if (t.startTime) parts.push(t.startTime);
@@ -75,9 +75,8 @@ function describe(t) {
 
 function buildTemplate(input) {
   const x = input || {};
-  const isRot = x.mode === 'rotation';
   const mode = E.MODES[x.mode] ? x.mode : 'bracket';
-  const type = isRot ? 'double' : (x.type === 'double' ? 'double' : x.type === 'team' ? 'team' : 'single');
+  const type = mode === 'redblue' ? 'single' : (x.type === 'double' ? 'double' : x.type === 'team' ? 'team' : 'single'); // 红蓝对抗不分单双打
   const rawTitle = String(x.title || '').trim();
   const isAutoTitle = /^\d{1,2}月\d{1,2}日\s*内部赛$/.test(rawTitle);
   const rules = E.stageRules({ mode, type, rules: x.rules });
@@ -92,16 +91,16 @@ function buildTemplate(input) {
     advance: x.advance === 1 ? 1 : 2,
     fillByes: mode === 'groups_ko' && x.fillByes === true, // 淘汰赛空位由最佳第 N 名补上（没有空位时不生效，见 E.koFill）
     type,
-    pairing: type === 'double' && !isRot && x.pairing === 'random' ? 'random' : '', // 双打随机搭档（2026-12-13）
-    category: (isRot || type === 'team') && x.category === 'mixed' ? '' : (x.category || ''),
-    limit: isRot || mode === 'bracket' ? 0 : (Number(x.limit) || 0),
+    pairing: type === 'double' && x.pairing === 'random' ? 'random' : '', // 双打随机搭档（2026-12-13）
+    category: type !== 'double' && x.category === 'mixed' ? '' : (x.category || ''),
+    limit: mode === 'bracket' ? 0 : (Number(x.limit) || 0),
     rules,
     startTime: x.startTime || '',
     venue: E.courtOf(x.venue),
     location: E.locationOf(x.location),
     place: x.location ? E.placeOf(x.place) : null,
     level: E.levelRangeOf(x.level),
-    cupOn: !isRot && !!x.cupOn && !C.drawCupError({ mode, type }, x.cupKind, x.cupFloor === true),
+    cupOn: !!x.cupOn && !C.drawCupError({ mode, type }, x.cupKind, x.cupFloor === true),
     cupKind: C.kindText(x.cupKind) ? x.cupKind : 'weekly',
     cupFloor: x.cupFloor === true,
     cupPointGroup: C.pointGroupText(x.cupPointGroup) ? x.cupPointGroup : 'open',

@@ -69,7 +69,7 @@ test('活动详情页：有能排进来的场次才多一个「场地」标签�
   const js = read('pages/draw-view/draw-view.js'), xml = read('pages/draw-view/draw-view.wxml'), cp = read('utils/court-plan.js');
   assert.ok(/CP\.courtPlan\(d, items/.test(js), '和场次列表同一份数据');
   assert.ok(/wx:if="\{\{plan\.count\}\}"[^>]*data-v="courts"/.test(xml), '没有可排的场次不显示标签');
-  assert.ok(/tab === 'courts' && !plan\.count \? 'schedule'/.test(js), '标签消失时退回场次');
+  assert.ok(/this\.data\.tab === 'courts' && !plan\.count\) \|\| \(this\.data\.tab === 'board' && E\.isRedblue\(d\)\) \? 'schedule'/.test(js), '标签消失时退回场次');
   const part = xml.slice(xml.indexOf('<!-- 场地：'), xml.indexOf('</scroll-view>'));
   assert.ok(/bindtap="tapItem"/.test(part));
   assert.ok(!/require\('\.\/(db|cloud)'\)/.test(cp), '不另外读写');
@@ -231,7 +231,7 @@ test('一键智能排场 · 分区固定场地：上半区 1、2 号场，下半
   const zs = ['g0', 'g1', 'g2'].map((id) => ({ id }));
   assert.deepStrictEqual(AS.splitCourts({ type: 'double' }, zs, C4.slice(0, 2)), { g0: ['1 号场'], g1: ['2 号场'], g2: ['1 号场'] });
   assert.deepStrictEqual(AS.splitCourts({ type: 'team' }, zs, C4), { g0: C4.slice(0, 2), g1: C4.slice(2), g2: C4.slice(0, 2) });
-  // 只有一场决赛、四人轮转、单个小组：没得分
+  // 只有一场决赛、单个小组：没得分
   assert.deepStrictEqual(AS.zonesOf(Object.assign(eight('single', 'bracket'), { size: 2, lines: [{ name: '甲1' }, { name: '甲2' }] }), []), []);
   assert.deepStrictEqual(AS.zonesOf(Object.assign(eight('single', 'groups_ko'), { mode: 'groups', groupCount: 1, groups: [{ name: 'A 组', members: [{ name: '甲1' }, { name: '甲2' }] }] }), []), []);
 });
@@ -697,26 +697,6 @@ test('一键智能排场 · 跨天不倒序、不改手动填的日期：前面�
   const w = slotPage(Object.assign(eight('single', 'groups_ko'), { slots: Object.assign({}, semis, groups) }));
   w.openAutoSlot();
   assert.deepStrictEqual([w.data.autoSlot.overwrite, w.data.autoSlot.preview.warn], [false, '1 场的前面轮次排在更晚的日子']);
-});
-
-test('一键智能排场 · 四人轮转：每轮都是同样 4 个人，不空波次、不提醒连打，面板不放「不连打」；撞场照样提醒', () => {
-  const AS = require('../utils/auto-slot');
-  const SC = require('../utils/slot-conflict');
-  const names = ['甲', '乙', '丙', '丁'], teams = {};
-  names.forEach((a) => names.forEach((b) => { if (a !== b) teams[`${a} / ${b}`] = [a, b]; }));
-  const d = { _id: 'rot', mode: 'rotation', type: 'double', status: 'drawn', date: '2026-12-26', startTime: '09:00', entrants: names, teams, slots: {} };
-  const r = AS.autoSchedule(d, [], {}, { startTime: '09:00', stepMins: 30, courts: C4 });
-  assert.deepStrictEqual(r.list.map((x) => [x.key, x.time]), [['t0', '09:00'], ['t1', '09:30'], ['t2', '10:00']]);
-  assert.deepStrictEqual([r.restWaves, r.backToBack], [0, 0]);
-  const hits = (time) => SC.slotConflicts(Object.assign({}, d, { slots: { t0: { date: '', time: '09:00', court: '1 号场' } } }), [], {}, 't1', { date: '', time, court: '2 号场' }, { stepMins: 30 });
-  assert.deepStrictEqual([hits('09:30').length, hits('09:00').length], [0, 1]);
-  const v = slotPage(d);
-  v.openAutoSlot();
-  assert.strictEqual(v.data.autoSlot.restRule, false);
-  assert.ok(!/连打/.test(v.data.autoSlot.preview.summary), v.data.autoSlot.preview.summary);
-  const other = slotPage(eight('single', 'bracket')); other.openAutoSlot();
-  assert.strictEqual(other.data.autoSlot.restRule, true);
-  assert.ok(/<view wx:if="\{\{autoSlot\.restRule\}\}"[^>]*>\s*<view class="as-lbl">不连打/.test(read('pages/draw-view/draw-view.wxml')));
 });
 
 test('一键智能排场 · 打到一半再排：打完的场次照占当时的场地，刚打完的人歇一波；提前打完的只占场地不挡人，弃权的不占', () => {

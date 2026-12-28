@@ -640,7 +640,7 @@ test('对阵长图清晰度：完整版（带组内对阵）不因为图长就�
   assert.ok(P.dprOf(9000, 3840) < P.dprOf(9000, 8192), '导出失败时退回的保守上限更小');
 });
 
-test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-poster）：支持单淘汰、循环＋淘汰（完整/精简）、四人轮换，Canvas 2D 零报错绘制与相册保存', async () => {
+test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-poster）：支持单淘汰、循环＋淘汰（完整/精简），Canvas 2D 零报错绘制与相册保存', async () => {
   const DP = require('../pkg-tools/utils/draw-poster');
   const makeCtx = () => {
     const texts = [], badFills = [];
@@ -703,19 +703,7 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
   DP.paint(c2.ctx, fullModel, '2026-11-29');
   assert.ok(c2.texts.includes('A 组') && c2.texts.includes('B 组') && c2.texts.includes('淘汰赛阶段'));
 
-  // 3. 四人轮换双打
-  const dRot = {
-    _id: 'd-rot', title: '晚间四人轮换', mode: 'rotation', type: 'double',
-    date: '2026-11-29', entrants: ['甲', '乙', '丙', '丁'],
-    teams: { '甲 / 乙': ['甲', '乙'], '丙 / 丁': ['丙', '丁'], '甲 / 丙': ['甲', '丙'], '乙 / 丁': ['乙', '丁'], '甲 / 丁': ['甲', '丁'], '乙 / 丙': ['乙', '丙'] },
-  };
-  const modRot = DP.buildModel(dRot, []);
-  assert.strictEqual(modRot.rotRounds.length, 3);
-  const c3 = makeCtx();
-  DP.paint(c3.ctx, modRot, '2026-11-29');
-  assert.ok(c3.texts.includes('本场球友') && c3.texts.includes('第 1 轮') && c3.texts.includes('第 3 轮'));
-
-  // 4. 页面配置、入口和端到端仿真（本机缓存即出图 → 切换精简版 → 保存相册）
+  // 3. 页面配置、入口和端到端仿真（本机缓存即出图 → 切换精简版 → 保存相册）
   const appCfg = JSON.parse(read('app.json'));
   const toolsPkg = appCfg.subpackages.find((s) => s.root === 'pkg-tools');
   assert.ok(toolsPkg && toolsPkg.pages.includes('draw-poster/draw-poster'), '对阵图页注册在 pkg-tools 分包');
@@ -857,15 +845,7 @@ test('外传名字（pkg-tools/utils/mask.js）：存相册的图、复制的文
   }, mk, '2026-11-28');
   assert.ok(!texts.some((x) => /阿哲|林晨/.test(x)) && texts.some((x) => /球友1/.test(x)), '画到画布上的字也换掉了');
 
-  // 3. 双打队名按成员逐个换；分组积分榜、四人轮换同样换
-  const dRot = {
-    _id: 'd-rot2', title: '四人轮换', mode: 'rotation', type: 'double', date: '2026-11-29',
-    entrants: ['小雨', '阿哲', '林晨', '我自己'], uidOf: dKo.uidOf,
-    teams: { '小雨 / 阿哲': ['小雨', '阿哲'], '林晨 / 我自己': ['林晨', '我自己'], '小雨 / 林晨': ['小雨', '林晨'], '阿哲 / 我自己': ['阿哲', '我自己'], '小雨 / 我自己': ['小雨', '我自己'], '阿哲 / 林晨': ['阿哲', '林晨'] },
-  };
-  const rot = DP.buildModel(dRot, [], { nameOf });
-  assert.deepStrictEqual([rot.rotRounds[0].aName, rot.rotRounds[0].aMembers], ['小雨 / 球友1', ['小雨', '球友1']]);
-  assert.ok(!/阿哲|林晨/.test(JSON.stringify(rot)));
+  // 3. 双打队名按成员逐个换；分组积分榜同样换
   const dGk = {
     _id: 'd-gk2', title: '循环', mode: 'groups_ko', groupCount: 1, advance: 2, type: 'single', date: '2026-11-29',
     entrants: ['小雨', '阿哲', '林晨', '我自己'], uidOf: dKo.uidOf,
@@ -1220,21 +1200,6 @@ test('活动完赛「一屏战报图」（mode: summary）：覆盖冠亚军、�
   assert.ok(drawnPhotos.includes('张三') && drawnPhotos.includes('王五'), '冠军和四强的已授权头像都要画上');
   assert.ok(!joined.includes('李四') && !joined.includes('赵六'), '未同意公开的真实名字绝不能出现在一屏战报图任何位置');
 
-  // 四人轮换单站战报：不出冠军、显示「本场积分表现」
-  const rot = {
-    _id: 'rot1', title: '周三轮换', mode: 'rotation', type: 'double', status: 'drawn',
-    date: '2026-12-14', entrants: ['张三', '李四', '王五', '赵六'],
-  };
-  const rotModel = DP.buildModel(rot, [
-    { _id: 'r1', drawId: 'rot1', drawKey: 'rot-0', type: 'double', a: ['张三', '李四'], b: ['王五', '赵六'], winner: 'a', sets: [{ a: 6, b: 4 }] },
-  ], { mode: 'summary', nameOf });
-  assert.strictEqual(rotModel.champion, '');
-  assert.strictEqual(rotModel.summary.topRows.length, 4);
-  const recRot = makeRec();
-  DP.paint(recRot.ctx, rotModel, '2026-12-14');
-  assert.ok(recRot.texts.includes('本场积分表现'));
-  assert.ok(!recRot.texts.join('\n').includes('李四'));
-
   // 边界 1：B 方夺冠时最后一轮比分从冠军视角翻转（6-4 而非 4-6）；单边抢七缺值不误显示 (0)
   const bWinMs = [
     ms[0], ms[1],
@@ -1245,7 +1210,7 @@ test('活动完赛「一屏战报图」（mode: summary）：覆盖冠亚军、�
   assert.strictEqual(bWinModel.summary.finalScore, '6-4 / 7-6', 'B 方夺冠比分翻转且缺省单边抢七不出 (0)');
   assert.ok(!bWinModel.summary.highlights.some((h) => h.tag === '抢七焦点战'), '缺省单边抢七小分不误标抢七焦点战');
 
-  // 边界 2：已公开展示的球友活动后改过昵称（a 为新昵称、aRaw 为对阵快照名），战报精彩数据与轮换榜均保留真名不误打码；重复 drawKey 去重只算最新一条
+  // 边界 2：已公开展示的球友活动后改过昵称（a 为新昵称、aRaw 为对阵快照名），战报精彩数据均保留真名不误打码；重复 drawKey 去重只算最新一条
   const renamedMs = [
     { _id: 'm1_old', drawId: 'sum1', drawKey: '0-0', type: 'single', a: ['张三新名'], b: ['王五'], aRaw: ['张三'], bRaw: ['王五'], ea: '张三', eb: '王五', winner: 'a', sets: [{ a: 6, b: 4 }], createdAt: 100 },
     { _id: 'm1_new', drawId: 'sum1', drawKey: '0-0', type: 'single', a: ['张三新名'], b: ['王五'], aRaw: ['张三'], bRaw: ['王五'], ea: '张三', eb: '王五', winner: 'a', sets: [{ a: 6, b: 0 }], createdAt: 200 },

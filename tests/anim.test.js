@@ -338,9 +338,9 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   dp.draws = [
     { _id: 'd1', title: '周六单打', mode: 'groups_ko', groupCount: 2, status: 'drawn', date: '2026-11-20', entrants: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], seeds: ['A', 'B'], level: { min: 2.5, max: 3 } },
     { _id: 'd2', title: '周日混双', mode: 'groups', groupCount: 2, type: 'double', category: 'mixed', status: 'drawn', date: '2026-11-21', entrants: ['A / B', 'C / D', 'E / F', 'G / H'] },
-    { _id: 'd3', title: '四人轮换', mode: 'rotation', type: 'double', status: 'drawn', date: '2026-11-22', entrants: ['A', 'B', 'C', 'D'] },
+    { _id: 'd3', title: '红蓝', mode: 'redblue', type: 'single', status: 'drawn', date: '2026-11-22', entrants: ['A', 'B', 'C', 'D'] },
     { _id: 'd4', title: '报名中约球', mode: 'groups_ko', groupCount: 2, type: 'single', status: 'signup', date: '2026-11-30', level: { min: 3, max: 3.5 } },
-    { _id: 'd5', title: '报名中轮换', mode: 'rotation', type: 'double', status: 'signup', date: '2026-11-30', level: { min: 2.5, max: 3 } },
+    { _id: 'd5', title: '报名中红蓝', mode: 'redblue', type: 'single', status: 'signup', date: '2026-11-30', level: { min: 2.5, max: 3 } },
   ];
   dp.matches = []; dp.signups = []; dp.myId = '';
   dp.render();
@@ -348,10 +348,10 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   // 2026-12-01 改版：人数挪到底部头像行（双打按人数算），标签里不再写
   assert.strictEqual(byId.d1, '单打 · 小组赛＋淘汰赛');
   assert.strictEqual(byId.d2, '混双 · 小组赛');
-  assert.strictEqual(byId.d3, '四人轮转双打');
+  assert.strictEqual(byId.d3, '红蓝对抗');
   assert.deepStrictEqual(['d1', 'd2', 'd3'].map((k) => dp.list.find((x) => x._id === k).sign.used), [8, 8, 4]);
   assert.strictEqual(byId.d4, '单打 · 小组赛＋淘汰赛', '2026-12-01 改版：建议水平只在详情页看');
-  assert.strictEqual(byId.d5, '四人轮转双打');
+  assert.strictEqual(byId.d5, '红蓝对抗');
   // 2. cup-edit 紧凑单行名次排版
   const ceXml = read('pkg-manage/cup-edit/cup-edit.wxml');
   const ceCss = read('pkg-manage/cup-edit/cup-edit.wxss');

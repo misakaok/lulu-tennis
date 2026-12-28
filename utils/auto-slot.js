@@ -3,7 +3,7 @@
 //   - 硬约束（必须满足）：
 //     1. 同场/同人不撞场：同一时间同一片场地只排 1 场；同一位球员（优先按 uid，无 uid 按名字）同一时间不出现在两场（遭遇赛同一次未公布对抗的 1 单 1 双允许并行）
 //     2. 选手 / 队伍不连打（默认严格开启）：同一选手 / 队伍不能连续排在相邻波次，中间至少间隔一场（避不开时自动插入轮休波次；遭遇赛同对抗 1 单 1 双非同一批人不算连打）；
-//        对手没定的淘汰赛场次按「可能晋级到这一场的人」算（feedsInto），和上一轮之间也留出休息；四人轮转每轮都是同样 4 个人，不查连打
+//        对手没定的淘汰赛场次按「可能晋级到这一场的人」算（feedsInto），和上一轮之间也留出休息
 //     3. 固定场地类型约束：标记为固定单打 / 固定双打的场地只排对应类型场次，无匹配场地时明确提示排程失败
 //     4. 阶段顺序：小组赛全部波次结束后再排淘汰赛；淘汰赛按轮次逐波推进，绝不倒挂；前面阶段有没排进去的，后面的阶段先不排；
 //        别的日子也算：前面轮次排在更晚的日子，或后面轮次排在更早的日子，这天就不排
@@ -36,7 +36,7 @@ const courtNum = (c) => COURT_OPTS.indexOf(c) + 1;
 
 function matchTypeOf(d, f) {
   if (f && f.tie && (f.tie.sub === 's' || f.tie.sub === 'd')) return f.tie.sub;
-  if (d && d.mode === 'rotation') return 'd';
+  if (E.isRedblue(d)) return E.ruleFor(d, f && f.key).type === 'double' ? 'd' : 's'; // 红蓝对抗单双打混着排，看这一场
   return d && d.type === 'double' ? 'd' : 's';
 }
 
@@ -96,7 +96,7 @@ function labelSide(f, side) {
 
 // 阶段顺序：确保前序阶段先排，后续轮次严格在后序波次开打
 function phaseOf(d, f) {
-  if (d && d.mode === 'rotation') return Math.max(0, (Number(f.round) || 1) - 1);
+  if (E.isRedblue(d)) return 0; // 场次之间没有先后依赖
   const k = String(f.key || '');
   if (/^g\d+-/.test(k)) return 0;
   const r = Number.isFinite(f.round) ? f.round : 0;
@@ -146,7 +146,7 @@ function groupDecides(d, prev, n, src, how) {
 // next 还没定的一方会不会由 prev 的人晋级上来：淘汰赛看上一轮对应的两场，小组赛看 TA 那个小组。
 // wide：排场用，淘汰赛首轮和全部小组赛之间都歇一波（小组赛本来就全部排完才排淘汰赛）；改单场、预览提醒不传，只看真正会进这一场的小组
 function feedsInto(d, prev, next, wide) {
-  if (!d || d.mode === 'rotation' || !prev || !next) return false;
+  if (!d || !prev || !next) return false;
   const n = KO_KEY.exec(String(next.key || ''));
   if (!n) return false;
   const src = next.tie || next;
@@ -161,7 +161,7 @@ function feedsInto(d, prev, next, wide) {
 
 // next 要不要等 prev 打完才能开打（不止上一轮：1/4 决赛之后还有决赛）：只看真正会打进这一场的小组、场次
 function mustPrecede(d, prev, next) {
-  if (!d || d.mode === 'rotation' || !prev || !next) return false;
+  if (!d || !prev || !next) return false;
   const n = KO_KEY.exec(String(next.key || ''));
   if (!n) return false;
   const src = next.tie || next;
@@ -182,10 +182,10 @@ function tooEarly(d, prev, next, waveStep) {
   return !!prev.time && !!next.time && toMins(next.time) - toMins(prev.time) < waveStep;
 }
 
-// 这一场属于哪个分区：小组赛按小组（g0、g1…），淘汰赛按上下半区（up / down）；决赛、第 3、4 名、四人轮转不分区
+// 这一场属于哪个分区：小组赛按小组（g0、g1…），淘汰赛按上下半区（up / down）；决赛、第 3、4 名、红蓝对抗不分区
 function zoneOf(d, key) {
   const k = String(key || '');
-  if (!d || d.mode === 'rotation') return '';
+  if (!d) return '';
   const g = /^g(\d+)-/.exec(k);
   if (g) return 'g' + g[1];
   const m = /^k?(\d+)-(\d+)[sd]?$/.exec(k);
@@ -288,8 +288,7 @@ function autoSchedule(d, matches, uidOf, opts) {
   const gap = Math.max(0, Math.min(60, Number(o.gapMins) || 0));
   const waveStep = step + gap;
   const overwrite = !!o.overwrite;
-  const rests = d.mode !== 'rotation'; // 四人轮转每轮都是同样 4 个人，不查连打
-  const strictNoB2B = rests && o.strictNoBackToBack !== false;
+  const strictNoB2B = o.strictNoBackToBack !== false;
   const fallbackCourt = E.courtOf(d.venue);
   const courtTypes = normalizeCourtTypes(courts, o.courtTypes);
   const typeOk = (f, court) => { const ct = courtTypes[court]; return !ct || ct === matchTypeOf(d, f); };
@@ -382,7 +381,7 @@ function autoSchedule(d, matches, uidOf, opts) {
     if (diff >= 2 * waveStep) return;
     const share = !sameTiePair(d, x.f, y.f) && sharePlayer(x.ps, y.ps);
     if (diff < waveStep) { if (share || (x.own && x.own === y.own)) fixedClash++; }
-    else if (rests && (share || (x.mins < y.mins ? feedsInto(d, x.f, y.f) : feedsInto(d, y.f, x.f)))) fixedB2B++;
+    else if (share || (x.mins < y.mins ? feedsInto(d, x.f, y.f) : feedsInto(d, y.f, x.f))) fixedB2B++;
   }));
   const fixedBad = fixedClash + (strictNoB2B ? fixedB2B : 0);
   const fixedOrder = dated.filter((y) => dated.some((x) => mustPrecede(d, x.f, y.f) && tooEarly(d, x.f.slot, y.f.slot, waveStep))).length;
@@ -519,7 +518,7 @@ function autoSchedule(d, matches, uidOf, opts) {
             if (conflictWithItems(cand, placed)) continue;
 
             // 硬约束 ①：选手 / 队伍不连打（同一次遭遇赛对抗的单双打不是同一批人，不算连打）
-            const adjOthers = rests ? adj.filter((x) => !sameTiePair(d, cand.f, x.f)) : [];
+            const adjOthers = adj.filter((x) => !sameTiePair(d, cand.f, x.f));
             let b2b = 0;
             let pLoad = 0;
             cand.ps.forEach((p) => {

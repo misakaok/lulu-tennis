@@ -150,6 +150,7 @@
       <text wx:elif="{{item.sign.wait}}" class="ui-tag warn d-wait">{{item.sign.wait}}</text>
       <view wx:if="{{item.sign.champTeam}}" class="d-champ team"><text class="d-champ-l">冠军</text><view wx:for="{{item.sign.champTeam}}" wx:key="index" wx:for-item="n" class="d-champ-m"><text wx:if="{{index}}" class="d-champ-s">/</text><text>{{n}}</text></view></view>
       <view wx:elif="{{item.sign.champ}}" class="d-champ"><text class="d-champ-l">冠军</text><text class="d-champ-n">{{item.sign.champ}}</text></view>
+      <text wx:elif="{{item.sign.rb}}" class="ui-tag {{item.sign.rbDraw ? '' : 'lime'}} d-rb">{{item.sign.rb}}</text>
     </view>
   </view>
   <!-- 翻页条（超过 1 页时显示；点击中间页码可直达任意页） -->

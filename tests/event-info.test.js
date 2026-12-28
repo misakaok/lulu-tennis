@@ -777,7 +777,7 @@ test('管理员代报名：选人弹层多选（单打多人、双打连选多�
   const v = load('pages/draw-view/draw-view.js', wx, 'Page', { '../../utils/cloud': cloud });
   let reloaded = 0;
   Object.assign(v, { id: 'd1', signupRows: [{ _openid: 'bob', partnerId: '' }], loadSignups: async () => { reloaded++; } });
-  v.setData({ canEdit: true, signing: true, isDouble: false, isRot: false });
+  v.setData({ canEdit: true, signing: true, isDouble: false });
 
   // 1) 单打多选两人 → 确定 → 确认框含两人 → 按顺序两次 adminAddSignup、只刷新一次名单
   await v.openAdminSignup();
@@ -810,7 +810,7 @@ test('管理员代报名：选人弹层多选（单打多人、双打连选多�
 
   // 2) 双打连选两队（一队带搭档、一队不带搭档），中间搭档界面 close 退回主界面、已选保留；点已选的人撤掉整队
   calls.length = 0; reloaded = 0; nextRes = () => ({ ok: true });
-  v.setData({ isDouble: true, isRot: false });
+  v.setData({ isDouble: true });
   await v.openAdminSignup();
   v.adminPick({ detail: { uid: 'ann' } });
   assert.deepStrictEqual([v.data.adminSheet.title, v.data.adminSheet.extra, v.data.adminSheet.multi], ['选择 Ann 的搭档', '不带搭档', false]);
@@ -896,7 +896,7 @@ test('管理员移除报名：按报名记录多选（双打一队一项、候�
   let reloaded = 0;
   Object.assign(v, { id: 'd1', loadSignups: async () => { reloaded++; } });
   const team = (id, ps, waiting) => ({ _id: id, waiting, members: ps.map(([uid, name, gender]) => ({ uid, name, gender })) });
-  v.setData({ canEdit: true, signing: true, ready: true, isDouble: true, isRot: false, signups: [
+  v.setData({ canEdit: true, signing: true, ready: true, isDouble: true, signups: [
     team('s1', [['ann', 'Ann', '女'], ['bob', 'Bob', '男']], false),
     team('s2', [['carl', 'Carl', '男']], false),
     team('s3', [['dan', 'Dan', '男'], ['eve', 'Eve', '女']], true),
@@ -982,7 +982,7 @@ test('已生成对阵重新分组（2026-12-14 方案 A）：4 组×3 人改成 
   assert.strictEqual(p.data.preview.groups.length, 4, '刚进来先显示原 4 组手动预览');
 
   // 点锁定的活动形式 / 单双打不会生效，也不会清空已选种子
-  p.setMode(tap({ v: 'rotation' }));
+  p.setMode(tap({ v: 'redblue' }));
   p.setType(tap({ v: 'double' }));
   assert.strictEqual(p.data.mode, 'groups_ko');
   assert.strictEqual(p.data.type, 'single');
@@ -1015,9 +1015,9 @@ test('已生成对阵重新分组（2026-12-14 方案 A）：4 组×3 人改成 
   // 活动详情按钮文案与模板放行检查
   const nw = fs.readFileSync(path.resolve(__dirname, '..', 'pkg-manage/draw-new/draw-new.wxml'), 'utf8');
   assert.ok(/fromSignup && !editingMatchups \? 'locked'/.test(nw));
-  assert.ok(/wx:if="\{\{!manualOnly \|\| editingMatchups\}\}"/.test(nw));
+  assert.ok(/wx:if="\{\{mode !== 'redblue' && \(!manualOnly \|\| editingMatchups\)\}\}"/.test(nw));
   const dv = fs.readFileSync(path.resolve(__dirname, '..', 'pages/draw-view/draw-view.js'), 'utf8');
-  assert.ok(/editMatchupsText: E\.hasGroups\(d\) \? '重新分组 \/ 调整对阵' : '调整对阵'/.test(dv));
+  assert.ok(/editMatchupsText: E\.isRedblue\(d\) \? '重新分队 \/ 调整对阵' : E\.hasGroups\(d\) \? '重新分组 \/ 调整对阵' : '调整对阵'/.test(dv));
 });
 
 test('活动详情分享封面（2026-12-06 安卓往上滑卡一下）：进页面不画，点分享时才放上画布现画；同一份内容只画一次，人数变了重画', async () => {

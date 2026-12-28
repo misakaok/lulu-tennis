@@ -666,20 +666,21 @@ test('单淘汰交阵容 / 统一公布：期间别的场地录了分（只是 f
 });
 
 test('P1-9 & P1-10 · 创建页套模板/复刻重置 entry 与 preview；生成对阵页冷启动缺球员资料时云端回来后自动重按真实水平分档', async () => {
-  // P1-9: 先在 pick 模式生成预览，再套用四人轮转模板或复刻上次，自动清 preview/seeds 并把轮转切回 signup
+  // P1-9: 先在 pick 模式生成预览，再套用红蓝对抗模板或复刻上次，自动清 preview/seeds
   const p = newPage();
   p.setData({
     entry: 'pick', mode: 'bracket', size: 4, type: 'single',
     preview: { entrants: ['Alice', 'Bob'] }, manualOpts: ['a'], manualIndexes: [0],
-    tplBuiltins: [{ id: 'rot', name: '四人轮转', mode: 'rotation', type: 'double' }],
+    tplBuiltins: [{ id: 'rb', name: '红蓝对抗', mode: 'redblue', type: 'double', category: 'mixed', cupOn: true }],
   });
   p.seeds = ['Alice'];
-  p.applyTemplate({ currentTarget: { dataset: { id: 'rot' } } });
-  assert.deepStrictEqual([p.data.entry, p.data.preview, p.seeds.length], ['signup', null, 0]);
+  p.applyTemplate({ currentTarget: { dataset: { id: 'rb' } } });
+  assert.deepStrictEqual([p.data.preview, p.seeds.length], [null, 0]);
+  assert.deepStrictEqual([p.data.type, p.data.category, p.data.cupOn], ['single', '', false], '红蓝对抗不分单双打、没有混双、不计积分');
   p.setData({ entry: 'pick', preview: { entrants: ['Alice', 'Bob'] } });
-  p.lastDrawRaw = { title: '上次轮转', mode: 'rotation', type: 'double' };
+  p.lastDrawRaw = { title: '上次红蓝', mode: 'redblue' };
   p.copyLastDraw();
-  assert.deepStrictEqual([p.data.entry, p.data.preview], ['signup', null]);
+  assert.deepStrictEqual([p.data.mode, p.data.type, p.data.preview], ['redblue', 'single', null]);
 
   // P1-10: 冷启动 peekDrawDetail 命中但本机无球员资料（混双随机搭档首帧报缺性别、canDraw=false），云端真实球员返回后自动重配解锁
   const draw = { _id: 'mx1', status: 'signup', type: 'double', pairing: 'random', category: 'mixed', mode: 'groups', groupCount: 1, title: '混双随机' };

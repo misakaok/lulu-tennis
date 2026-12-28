@@ -195,7 +195,7 @@ test('手动调场重校验（传 opts）：前后轮次倒序提醒，跨天也
   assert.deepStrictEqual(run({ '1-0': at('', '', '2026-12-27') }, '2-0', at('10:00', '1 号场')), [['1-0', '前面的轮次排在 12月27日 周日，这时还没打完']]);
   assert.deepStrictEqual(run({ '2-0': at('10:00', '1 号场') }, '1-0', at('', '', '2026-12-27')), [['2-0', '后面的轮次 12月26日 周六 10:00 就开打，来不及先打完这场']]);
   assert.deepStrictEqual(run({ '1-0': at('', '', '2026-12-26') }, '2-0', at('10:00', '1 号场')), []);
-  assert.strictEqual(require('../utils/auto-slot').mustPrecede({ mode: 'rotation' }, { key: 't0' }, { key: 't1' }), false, '四人轮转不分先后');
+  assert.strictEqual(require('../utils/auto-slot').mustPrecede({ mode: 'redblue' }, { key: 'rb1' }, { key: 'rb2' }), false, '红蓝对抗不分先后');
 });
 
 test('手动调场重校验（传 opts）：小组赛＋淘汰赛只看真正会打进这一场的小组；开了空位补人的要等全部小组', () => {

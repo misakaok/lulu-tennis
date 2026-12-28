@@ -587,7 +587,7 @@ async function signUp({ drawId, partnerId }, uid, addedBy, attempts = 0) {
   if (nameTaken(me.name, uid)) deny('报名名单里已经有同名的球友，请先改昵称');
 
   const double = E.cfgOf(draw).type === 'double';
-  if (E.soloSignup(draw) && partnerId) deny(E.isRotation(draw) ? '四人轮转双打每人单独报名，不用选搭档' : '这个活动每人单独报名，搭档或队友在生成对阵时按水平分配');
+  if (E.soloSignup(draw) && partnerId) deny(E.isRedblue(draw) ? '红蓝对抗每人单独报名，不用选搭档' : '这个活动每人单独报名，搭档或队友在生成对阵时按水平分配');
   let partner = null;
   if (double && partnerId) {
     if (typeof partnerId !== 'string') deny('搭档不对');
@@ -1297,19 +1297,20 @@ function cleanSettings(s) {
   s = s || {};
   if (!E.MODES[s.mode]) deny('请选择活动形式');
   // 遭遇赛（team，三人一队）；双打可选随机搭档（pairing: 'random'，每人单独报名、生成对阵时按档配对）
-  const out = { mode: s.mode, type: s.mode === 'rotation' || s.type === 'double' ? 'double' : s.type === 'team' ? 'team' : 'single' };
-  if (s.pairing === 'random' && out.type === 'double' && out.mode !== 'rotation') out.pairing = 'random';
+  const redblue = s.mode === 'redblue'; // 红蓝对抗：每人单独报名，单双打在排场时一场一场定
+  const out = { mode: s.mode, type: redblue ? 'single' : s.type === 'double' ? 'double' : s.type === 'team' ? 'team' : 'single' };
+  if (s.pairing === 'random' && out.type === 'double') out.pairing = 'random';
   const size = intOr(s.size, 2, 128), gc = intOr(s.groupCount, 1, 16), adv = intOr(s.advance, 1, 2);
   if (size !== undefined) out.size = size;
   if (gc !== undefined) out.groupCount = gc;
   if (adv !== undefined) out.advance = adv;
   if (out.mode === 'groups_ko' && out.groupCount === 1) out.advance = 2; // 只分 1 组：前 2 名打决赛
   if (s.fillByes === true && E.canFillByes(out)) out.fillByes = true; // 淘汰赛空位由最佳第 N 名补上（见 E.koLines）
-  if (out.mode === 'rotation') { out.size = E.ROTATION_SIZE; delete out.groupCount; delete out.advance; } // 四人轮换：固定 4 人
+  if (redblue) { delete out.size; delete out.groupCount; delete out.advance; }
   // 组别（按性别限制报名）和报名上限（小组赛用；淘汰赛的上限就是签数）
-  if (s.category === 'm' || s.category === 'f' || (s.category === 'mixed' && out.type === 'double' && out.mode !== 'rotation')) out.category = s.category;
+  if (s.category === 'm' || s.category === 'f' || (s.category === 'mixed' && out.type === 'double')) out.category = s.category;
   const lim = intOr(s.limit, 2, 128);
-  if (lim !== undefined && out.mode !== 'bracket' && out.mode !== 'rotation') out.limit = lim;
+  if (lim !== undefined && out.mode !== 'bracket') out.limit = redblue ? Math.max(E.REDBLUE_MIN, lim) : lim;
   const r = plainObj(s.rules) ? s.rules : {};
   const legacy = E.normRule(s);
   const ko = E.normRule(r.ko, legacy);
@@ -1320,10 +1321,10 @@ function cleanSettings(s) {
 }
 
 // 签表结构：参赛者、搭档、种子、签位 / 分组、照片、参赛名 → 用户 ID
-async function cleanStructure(drawId, settings, p, uid, priorUids = {}, priorPoolTiers = null) {
+async function cleanStructure(drawId, settings, p, uid, priorUids = {}, priorPoolTiers = null, prior = null) {
   p = p || {};
   const ents = Array.isArray(p.entrants) ? p.entrants : [];
-  if (settings.mode === 'rotation') return cleanRotation(drawId, ents, p, uid);
+  if (settings.mode === 'redblue') return cleanRedblue(drawId, ents, p, uid, priorUids, prior);
   if (ents.length < 2 || ents.length > 128 || ents.some((e) => typeof e !== 'string' || !e || e.length > 70)) deny('参加名单不对');
   if (new Set(ents).size !== ents.length) deny('参加名单里有重复的名字');
   const isEnt = (n) => ents.indexOf(n) >= 0;
@@ -1474,7 +1475,6 @@ async function createDraw({ draw }, uid) {
   const [title, pl] = await Promise.all([checkedTitle(p.title, uid), checkedPlace(p.place, doc.location, uid)]);
   doc.title = title;
   doc.place = pl.place;
-  if (Array.isArray(p.entrants) && settings.mode === 'rotation') deny('四人轮转双打要先公开报名，满 4 人后再生成对阵');
   if (Array.isArray(p.entrants)) {
     const s = await cleanStructure('', settings, p, uid);
     Object.assign(doc, s, packDrawMaps(s, false), { status: 'drawn' });
@@ -1483,14 +1483,66 @@ async function createDraw({ draw }, uid) {
   return { id: r._id, placeDropped: !!pl.placeDropped };
 }
 
-// 四人轮换双打：正好 4 位不同的球员（单人，不带搭档），每位都要能对应到一个不同的成员账号（报名记录或本人资料证明）；
-// 三轮的搭档组合由 E.rotationPairs 按名单顺序固定算出，不接受前端传的分队 / 签位
-async function cleanRotation(drawId, ents, p, uid) {
-  if (ents.length !== E.ROTATION_SIZE || ents.some((e) => typeof e !== 'string' || !e || e.length > 20)) deny('四人轮转双打要正好 4 位球员');
-  if (new Set(ents).size !== ents.length) deny('参加名单里有重复的名字');
-  const s = await cleanStructure(drawId, { type: 'single', mode: 'groups' }, { entrants: ents, groups: [{ members: ents.map((name) => ({ name })) }], uidOf: p.uidOf, avatars: p.avatars }, uid);
-  if (ents.some((n) => !s.uidOf[n])) deny('四人轮转双打要 4 位不同的成员，名单里有人没有对应的成员账号');
-  return { entrants: ents.slice(), seeds: [], teams: E.rotationTeams(ents), results: {}, avatars: s.avatars, uidOf: s.uidOf };
+// 红蓝对抗：名单分成红蓝两队 + 逐场安排（E.redblueError 前后端同一套）。名单、账号绑定、内容检测照小组赛那套。
+// 场次编号（key）由云端发：重新分队 / 调整时带着原来 key 的沿用（单场安排跟着留下），新加的往后排，不复用用过的编号
+async function cleanRedblue(drawId, ents, p, uid, priorUids, prior) {
+  const sides = E.sidesOf(p);
+  const list = (Array.isArray(p.bouts) ? p.bouts : []).map((x) => (plainObj(x) ? x : {}));
+  const err = E.redblueError(ents, sides, list);
+  if (err) deny(err);
+  const s = await cleanStructure(drawId, { type: 'single', mode: 'groups' }, { entrants: ents, groups: [{ members: ents.map((name) => ({ name })) }], uidOf: p.uidOf, avatars: p.avatars }, uid, priorUids);
+  const known = new Set(E.boutsOf(prior).map((x) => x.key));
+  let seq = (prior && prior.boutSeq) || 0;
+  const bouts = list.map((x) => {
+    const key = known.delete(x.key) ? x.key : `rb${++seq}`;
+    return { key, a: x.a.slice(), b: x.b.slice() };
+  });
+  return { entrants: ents.slice(), seeds: [], teams: {}, results: {}, avatars: s.avatars, uidOf: s.uidOf, sides, bouts, boutSeq: seq };
+}
+
+// 红蓝对抗加一场 / 改一场 / 删一场（发起人或管理员，活动没提前结束时随时可以；只能动没录分的场次，至少留 1 场）。
+//   改了上场的人或删掉场次才递增 drawVersion（开着的旧录分页要重新打开）；加场不影响正在录分的人
+async function setBout({ drawId, key, bout, remove, drawVersion }, uid) {
+  const { d, asAdmin } = await manageDraw(drawId, uid);
+  if (!E.isRedblue(d)) deny('只有红蓝对抗可以单独加场、改场');
+  if (d.status === 'signup') deny('分好红蓝队之后才能安排场次');
+  const isNew = key === undefined || key === null || key === '';
+  if (!isNew && !E.isBoutKey(key)) deny('找不到这场比赛');
+  if (isNew && remove) deny('找不到这场比赛');
+  const raw = plainObj(bout) ? bout : {};
+  const next = { a: Array.isArray(raw.a) ? raw.a.slice() : [], b: Array.isArray(raw.b) ? raw.b.slice() : [] };
+  return db.runTransaction(async (tx) => {
+    const ref = tx.collection('draws').doc(drawId);
+    const cur = await readOptionalDoc(ref);
+    if (!cur || cur.deleted) deny('活动不存在，可能已被删除');
+    if (cur.endedAt) deny('这个活动已提前结束，如需继续请先恢复活动');
+    if (cur.status === 'signup') deny('分好红蓝队之后才能安排场次');
+    if (!isNew && drawVersion !== undefined && drawVersion !== (cur.drawVersion || 0)) deny('对阵已有更新，请刷新后再试');
+    const list = E.boutsOf(cur), at = isNew ? -1 : list.findIndex((x) => x.key === key), old = list[at] || null;
+    if (!isNew) {
+      if (!old) deny('这场已经被删除，请刷新后查看');
+      if (await readOptionalDoc(tx.collection('matches').doc(evId(drawId, key)))) deny('这场已经录了比分，不能再改；要改先撤销赛果');
+    }
+    if (remove === true) {
+      if (list.length < 2) deny('至少留 1 场');
+      list.splice(at, 1);
+    } else {
+      const err = E.boutError(E.sidesOf(cur), next);
+      if (err) deny(err);
+      if (isNew && list.length >= E.BOUT_MAX) deny(`最多排 ${E.BOUT_MAX} 场`);
+      if (isNew) list.push(Object.assign({ key: `rb${(cur.boutSeq || 0) + 1}` }, next));
+      else list[at] = Object.assign({ key }, next);
+    }
+    const now = remove === true ? null : isNew ? list[list.length - 1] : list[at];
+    const moved = !isNew && (!now || E.teamLabel(now.a) !== E.teamLabel(old.a) || E.teamLabel(now.b) !== E.teamLabel(old.b));
+    const data = { bouts: _.set(list) };
+    if (isNew) data.boutSeq = (cur.boutSeq || 0) + 1;
+    if (moved) data.drawVersion = (cur.drawVersion || 0) + 1;
+    if (remove === true && plainObj(cur.slots) && cur.slots[key]) data['slots.' + key] = _.remove();
+    await ref.update({ data });
+    await logAction({ type: 'setBout', drawId, drawKey: now ? now.key : key, by: uid, byAdmin: asAdmin, before: old, after: now }, tx);
+    return { key: now ? now.key : key, removed: remove === true };
+  });
 }
 
 // 报名截止后生成签表；已经开始录分、登记过退赛的活动不能重新生成（会让已有比分对不上）
@@ -1503,7 +1555,7 @@ async function generateDraw({ drawId, draw, manual }, uid) {
   const rosterVersion = d.rosterVersion || 0;
   if (p.rosterVersion !== undefined && p.rosterVersion !== rosterVersion) deny('名单已有更新，请重新打开页面再排对阵');
   if (manualDraw && (p.drawVersion || 0) !== (d.drawVersion || 0)) deny('对阵已有更新，请重新打开页面再排对阵');
-  if (manualDraw && E.isRotation(d)) deny('四人轮转双打使用固定对阵');
+  if (E.isRedblue(d) && d.status !== 'signup' && (p.boutSeq || 0) !== (d.boutSeq || 0)) deny('对阵已有更新，请重新打开页面再排对阵'); // 期间有人加了场
   if (d.status === 'signup' && (p.settingsVersion || 0) !== version) deny('活动规则已有更新，请重新打开页面再排对阵');
   if (d.status !== 'signup') {
     if ((d.withdrawals || []).length) deny('已经登记过退赛，不能重新生成对阵表');
@@ -1514,7 +1566,7 @@ async function generateDraw({ drawId, draw, manual }, uid) {
   let layoutChanged = false;
   // 已生成对阵、未开打前（0 录分、0 退赛、未结算积分）：允许管理员改组数 / 签数 / 每组进入人数 / 淘汰赛空位并重新分组或排对阵（2026-12-14 方案 A）；
   // 活动形式、单双打、搭档方式、组别、计分规则、LULU 积分设置保持不变
-  if (d.status !== 'signup' && !E.isRotation(d)) {
+  if (d.status !== 'signup') {
     if (E.hasGroups(d)) {
       if (p.groupCount !== undefined) {
         const gc = intOr(p.groupCount, 1, 16);
@@ -1543,12 +1595,12 @@ async function generateDraw({ drawId, draw, manual }, uid) {
     }
   }
   const wasDrawn = d.status !== 'signup';
-  const s = await cleanStructure(drawId, settings, p, uid, (manualDraw || wasDrawn) ? E.mergeSafeMap(d.uidOf, d.uidEntries) : {}, d.poolTiers);
+  const s = await cleanStructure(drawId, settings, p, uid, (manualDraw || wasDrawn) ? E.mergeSafeMap(d.uidOf, d.uidEntries) : {}, d.poolTiers, d);
   const nextVer = (d.drawVersion || 0) + 1;
   const data = Object.assign({}, s, packDrawMaps(s, true, d), { status: 'drawn', thirdPlace: false, results: _.set({}), drawVersion: nextVer, groupVersion: nextVer });
   if (s.poolTiers) data.poolTiers = _.set(s.poolTiers);
   let nextFill = d.fillByes === true;
-  if (d.status !== 'signup' && !E.isRotation(d)) {
+  if (d.status !== 'signup') {
     if (E.hasGroups(d)) {
       if (settings.groupCount !== baseSettings.groupCount) data.groupCount = settings.groupCount;
       if (d.mode === 'groups_ko' && settings.advance !== baseSettings.advance) data.advance = settings.advance;
@@ -1572,19 +1624,26 @@ async function generateDraw({ drawId, draw, manual }, uid) {
       : Array.isArray(d.lines) && Array.isArray(s.lines) && d.lines.length === s.lines.length
   );
   if (!manualDraw || d.status === 'signup' || !sameShape) { data.slots = _.set({}); data.slotCfg = _.remove(); } // 安排清空，排场设置一起清
-  if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); } // 四人轮换：没有签位和分组
+  if (s.groups) { data.groups = _.set(s.groups); data.lines = _.remove(); } else if (s.lines) { data.lines = _.set(s.lines); data.groups = _.remove(); } else { data.lines = _.remove(); data.groups = _.remove(); }
+  if (s.bouts) { data.sides = _.set(s.sides); data.bouts = _.set(s.bouts); } // 红蓝对抗：没有签位和分组
   await db.runTransaction(async (tx) => {
     const ref = tx.collection('draws').doc(drawId);
     const current = await readOptionalDoc(ref);
     if (!current || current.deleted || current.status !== d.status || (current.settingsVersion || 0) !== version ||
         (current.rosterVersion || 0) !== rosterVersion || (current.drawVersion || 0) !== (d.drawVersion || 0) ||
-        (current.fixtureVersion || 0) !== (d.fixtureVersion || 0) || (current.withdrawals || []).length) {
+        (current.fixtureVersion || 0) !== (d.fixtureVersion || 0) || (current.boutSeq || 0) !== (d.boutSeq || 0) || (current.withdrawals || []).length) {
       deny('活动已有更新，请重新打开页面再排对阵');
     }
     if (current.endedAt) deny('这个活动已提前结束，如需继续请先恢复活动'); // 读完活动之后刚被提前结束（提前结束不改上面这些版本）
     if (d.status !== 'signup' && CUP.drawCupOf(current) &&
         await readOptionalDoc(tx.collection(CUP_STOPS).doc(cupKeyOfDraw(drawId)))) deny('已有关联的积分结算，不能调整对阵');
     const writeData = Object.assign({}, data);
+    if (s.bouts && d.status !== 'signup') { // 红蓝对抗：沿用原编号的场次，排好的时间场地也留着
+      const kept = {};
+      s.bouts.forEach((x) => { if (plainObj(current.slots) && current.slots[x.key]) kept[x.key] = current.slots[x.key]; });
+      writeData.slots = _.set(kept);
+      if (Object.keys(kept).length) delete writeData.slotCfg;
+    }
     // 遭遇赛重新排对阵：按事务内最新快照清理已公布的阵容（不依赖事务外快照 d.lineups，防与 revealLineups 竞态残留旧阵容）
     if (current.lineups !== undefined) writeData.lineups = _.remove();
     if (current.koVersion !== undefined) writeData.koVersion = _.remove();
@@ -1615,7 +1674,7 @@ async function updateDrawSettings({ drawId, settings, settingsVersion }, uid) {
     if (d.endedAt) deny('这个活动已提前结束，不能修改规则');
     const version = d.settingsVersion || 0;
     if (settingsVersion !== version) deny('活动规则已有更新，请重新打开页面后修改');
-    if (E.isRotation(d) !== (input.mode === 'rotation')) deny('四人轮转双打的报名方式固定，不能与其他形式互换');
+    if (E.isRedblue(d) !== (input.mode === 'redblue')) deny('红蓝对抗建好后不能和其他形式互换');
     const next = cleanSettings(Object.assign({}, input, { type: d.type, category: d.category, pairing: d.pairing })); // 单双打、遭遇赛、搭档方式建好就固定
     // 旧版小程序不带 fillByes：保留原来的选择（新版总会带 true / false）
     if (input.fillByes === undefined && d.fillByes === true && E.canFillByes(next)) next.fillByes = true;
@@ -1976,7 +2035,7 @@ function fixtureDoc(draw, f, map, data) {
   return Object.assign({
     type: E.ruleFor(draw, f.key).type, a: f.aMembers, b: f.bMembers,
     aIds: f.aMembers.map((n) => map[n] || ''), bIds: f.bMembers.map((n) => map[n] || ''),
-    drawId: draw._id, drawKey: f.key, ea: f.a, eb: f.b, drawTitle: E.titleOf(draw), stage: f.stage,
+    drawId: draw._id, drawKey: f.key, ea: f.a, eb: f.b, drawTitle: E.titleOf(draw), stage: E.isRedblue(draw) ? E.MODES.redblue : f.stage, // 红蓝对抗的「第 N 场」会随删场变，不存
   }, data);
 }
 
@@ -2112,7 +2171,7 @@ async function recordEventMatchOnce({ drawId, key, date, sets, confirmImpact, re
   if (draw.endedAt && !f.done) deny(ended);
   const map = await drawUidMap(drawId, {});
   const owner = draw._openid === uid;
-  const adminEntry = !f.done && !E.isRotation(draw) && isAdmin(uid);
+  const adminEntry = !f.done && isAdmin(uid);
   if (!owner && !adminEntry && f.aMembers.concat(f.bMembers).map((n) => map[n] || '').indexOf(uid) < 0) deny('只有这场的球员或活动发起人可以录分');
   // 淘汰赛对手退赛自动判的弃权胜（没有比赛记录）：球员不能录成正常比分，不然退赛的人又晋级了
   if (f.virtual && !owner) deny('这场有人退赛，已自动判胜，如有异议请联系发起人');
@@ -2399,11 +2458,13 @@ async function entrantsOf(draw, uid) {
   return (draw.entrants || []).filter((e) => E.membersOf(draw, e).some((n) => map[n] === uid));
 }
 const wdReqId = (drawId, entrant) => 'wd_' + md5(`${drawId}#${entrant}`); // 同一位参加者同时只有一条退赛申请
-const TEAM_WD = '遭遇赛不登记整队退赛，有人来不了请发起人在那一场判弃权';
+// 遭遇赛、红蓝对抗不登记退赛：有人来不了，只在 TA 要打的那场判弃权
+const noWithdraw = (d) => (E.isTeam(d) ? '遭遇赛不登记整队退赛，有人来不了请发起人在那一场判弃权'
+  : E.isRedblue(d) ? '红蓝对抗不登记退赛，有人来不了请发起人在那一场判弃权，还没打的也可以换人' : '');
 async function requestWithdraw({ drawId, reason }, uid) {
   const draw = await loadDraw(drawId);
   if (draw.status === 'signup') deny('还在报名阶段，直接「取消报名」即可');
-  if (E.isTeam(draw)) deny(TEAM_WD);
+  if (noWithdraw(draw)) deny(noWithdraw(draw));
   if (draw.endedAt) deny('这个活动已提前结束');
   const ents = await entrantsOf(draw, uid);
   if (!ents.length) deny('你不在这个活动的参加名单里');
@@ -2423,7 +2484,7 @@ async function requestWithdraw({ drawId, reason }, uid) {
 async function handleWithdraw({ drawId, entrant, requestId, approve, policy, reason, confirmImpact }, uid) {
   const draw = await loadDraw(drawId);
   if (draw._openid !== uid) deny('只有活动发起人可以处理退赛');
-  if (E.isTeam(draw)) deny(TEAM_WD);
+  if (noWithdraw(draw)) deny(noWithdraw(draw));
   if (draw.endedAt) deny('这个活动已提前结束');
   const why = cleanReason(reason, true);
   let req = null;
@@ -2451,7 +2512,7 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
     const list = await officialEventMatches(drawId);
     // 在哪个阶段退赛：还没进淘汰赛对阵 → 小组赛退赛（必须选处理方式），进了的按淘汰赛处理（对阵和已录比分不动）
     const sched = E.scheduleOf(draw, list);
-    const stage = E.withdrawStage(draw, sched, entrant); // 四人轮换（rotation）：已打的轮次保留，没打的轮次判 TA 这一方弃权负（每轮都有 TA）
+    const stage = E.withdrawStage(draw, sched, entrant);
     if (stage === 'group' && policy !== 'walkover' && policy !== 'void') deny('小组赛阶段退赛请选择处理方式：未赛场次判对手弃权胜，或取消该球员全部小组成绩');
     const entry = { entrant, stage, policy: stage === 'group' ? policy : 'walkover', reason: why, by: uid, at: Date.now(), requestId: requestId || '' };
     if (stage === 'ko') entry.keepSeat = true;
@@ -2463,9 +2524,6 @@ async function handleWithdraw({ drawId, entrant, requestId, approve, policy, rea
         const loser = x.a === entrant ? 'a' : 'b';
         woRecords.push({ x, loser });
       });
-    }
-    if (stage === 'rotation') {
-      sched.filter((x) => E.isRotationKey(x.key) && !x.done).forEach((x) => woRecords.push({ x, loser: x.aMembers.indexOf(entrant) >= 0 ? 'a' : 'b' }));
     }
     const fake = woRecords.map(({ x, loser }) => ({ _id: evId(drawId, x.key), drawId, drawKey: x.key, ea: x.a, eb: x.b, a: x.aMembers, b: x.bMembers, winner: loser === 'a' ? 'b' : 'a', sets: [], outcome: 'walkover', createdAt: Date.now() }));
     const impact = E.impactOf(draw, list, draw2, list.concat(fake));
@@ -4011,7 +4069,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, bannerList, bannerAdd, bannerSet, bannerMove, bannerRemove, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, applyMember, acceptInvite, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, ping, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, setBout, removeDraw, restoreDraw, pinDraw, closeDraw, auditSignups, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, bannerList, bannerAdd, bannerSet, bannerMove, bannerRemove, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove, racketClear };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

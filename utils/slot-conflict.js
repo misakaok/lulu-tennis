@@ -91,7 +91,7 @@ function slotConflicts(d, matches, uidOf, key, slot, opts) {
 
   const mine = people(self);
   const selfMins = AS.toMins(time);
-  const checkB2B = hasOpts && opts.checkBackToBack !== false && waveStep > 0 && d.mode !== 'rotation'; // 四人轮转每轮都是同样 4 个人，不查连打
+  const checkB2B = hasOpts && opts.checkBackToBack !== false && waveStep > 0;
 
   list.forEach((x) => {
     if (x.key === key) return;

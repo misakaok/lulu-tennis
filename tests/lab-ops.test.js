@@ -291,7 +291,7 @@ test('管理员提效：运营统计（时段/水平成局率、30/90天活跃�
     // 周六上午 3.0-3.5 已成局
     { _id: 'd1', date: '2026-11-14', startTime: '09:00', status: 'drawn', mode: 'bracket', entrants: ['小安', '阿博', '小陈', '大东'], level: { min: 3.0, max: 3.5 } },
     // 周三晚场 3.0-3.5 未成局（已过日期仍 signup）
-    { _id: 'd2', date: '2026-11-18', startTime: '19:30', status: 'signup', mode: 'rotation', entrants: [], level: { min: 3.0, max: 3.5 } },
+    { _id: 'd2', date: '2026-11-18', startTime: '19:30', status: 'signup', mode: 'redblue', entrants: [], level: { min: 3.0, max: 3.5 } },
     // 未来活动（仍在报名中，不应拉低成局率）
     { _id: 'd3', date: '2026-12-05', startTime: '10:00', status: 'signup', mode: 'bracket', entrants: [] },
   ];

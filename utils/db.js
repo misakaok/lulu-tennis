@@ -691,6 +691,8 @@ function withoutRemoved(list) {
 }
 // 单场 / 批量安排（发起人）：这一场的日期、时间、场地；三项都空 = 清除。返回 { slot } / { slots, count }
 // drawVersion：页面上这张对阵表的版本，对阵已经调整过的云端会拒绝
+// 红蓝对抗：加一场（不带 key）/ 改一场 / 删一场（remove）
+function setBout(id, data) { return cloudCall('setBout', Object.assign({ drawId: id }, data)); }
 function setFixtureSlot(id, key, slot, drawVersion) {
   const body = { drawId: id, key, slot };
   if (drawVersion !== undefined) body.drawVersion = drawVersion;
@@ -759,7 +761,7 @@ module.exports = {
   fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, removeMatch, getMatch,
   fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
-  cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots,
+  cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, forget, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots, setBout,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,
   _setCachePartBytes,
 };

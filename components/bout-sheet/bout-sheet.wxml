@@ -1,0 +1,26 @@
+<view class="bs-mask" bindtap="close" catchtouchmove="noop"></view>
+<view class="bs">
+  <view class="bs-t">{{bout ? '修改这一场' : '加一场'}}</view>
+  <view class="bs-row">
+    <view class="bs-modes">
+      <view class="bs-mode {{size === 1 ? 'on' : ''}}" data-v="1" bindtap="setSize">单打</view>
+      <view class="bs-mode {{size === 2 ? 'on' : ''}}" data-v="2" bindtap="setSize">双打</view>
+    </view>
+  </view>
+  <scroll-view scroll-y class="bs-list">
+    <view class="bs-side red">红队</view>
+    <view class="bs-chips">
+      <view wx:for="{{red}}" wx:key="name" class="bs-chip red {{redOn[item.name] ? 'on' : ''}}" data-side="a" data-n="{{item.name}}" bindtap="tap"><text class="bs-n">{{item.name}}</text><text wx:if="{{item.lv}}" class="bs-lv num">{{item.lv}}</text></view>
+    </view>
+    <view class="bs-side blue">蓝队</view>
+    <view class="bs-chips">
+      <view wx:for="{{blue}}" wx:key="name" class="bs-chip blue {{blueOn[item.name] ? 'on' : ''}}" data-side="b" data-n="{{item.name}}" bindtap="tap"><text class="bs-n">{{item.name}}</text><text wx:if="{{item.lv}}" class="bs-lv num">{{item.lv}}</text></view>
+    </view>
+  </scroll-view>
+  <view wx:if="{{slot}}" class="bs-slot" hover-class="tap-row-on" bindtap="openSlot"><text class="bs-sl">时间场地</text><text class="bs-sv">{{slot}} ›</text></view>
+  <view class="bs-acts">
+    <view wx:if="{{bout && removable}}" class="btn-danger bs-a {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="remove">删除</view>
+    <view class="btn-line bs-a" hover-class="tap-on" bindtap="close">取消</view>
+    <view class="btn-primary bs-a {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="save">{{bout ? '保存' : '加上'}}</view>
+  </view>
+</view>

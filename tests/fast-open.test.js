@@ -58,7 +58,7 @@ test('活动详情：先用活动列表的本机缓存画出标题、规则、�
   const xml = read('pages/draw-view/draw-view.wxml');
   assert.ok(/wx:if="\{\{!ready && !signupsKnown && !signups.length\}\}" class="muted muted-ph"><\/view>/.test(xml), '没名单缓存时先空着并预留行高');
   assert.ok(/wx:elif="\{\{\(ready \|\| signupsKnown\) && !signups.length\}\}" class="muted">还没有人报名/.test(xml), '有缓存或读完后立即显示空名单提示');
-  ['(ready || btnReady) && joined', '(ready || btnReady) && signing && !joined', 'canEdit && (ready || btnReady)', '(ready || btnReady) && canEdit && (!isRot || canPublish)', '(ready || btnReady) && canManage', '(ready || btnReady) && canEditMatchups']
+  ['(ready || btnReady) && joined', '(ready || btnReady) && signing && !joined', 'canEdit && (ready || btnReady)', '(ready || btnReady) && canEdit', '(ready || btnReady) && canManage', '(ready || btnReady) && canEditMatchups']
     .forEach((c) => assert.ok(xml.indexOf(`wx:if="{{${c}}}"`) >= 0, c));
 });
 

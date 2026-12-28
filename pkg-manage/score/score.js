@@ -97,7 +97,7 @@ Page({
     const myName = me && me.name;
     // 对手退赛自动判的弃权胜（没有比赛记录）或发起人已判弃权 / 退赛：只有发起人能改，球员不显示「修改比分」（云端同样会拒绝）
     const nonNormalPlayer = !owner && f.done && !f.virtual && !!f.outcome && f.outcome !== 'normal';
-    const canEdit = !endedUnplayed && !nonNormalPlayer && (owner || (inMatch && !f.virtual) || (!f.done && !E.isRotation(d) && require('../../utils/member').isAdminLocal()));
+    const canEdit = !endedUnplayed && !nonNormalPlayer && (owner || (inMatch && !f.virtual) || (!f.done && require('../../utils/member').isAdminLocal()));
     const cfg = E.ruleFor(d, this.key); // 这一场所在阶段 / 轮次的规则（如决赛单独用 6 局制）
     const rec0 = f.done && f.recordId ? matches.find((m) => m._id === f.recordId) : null;
     const ps = players || [];

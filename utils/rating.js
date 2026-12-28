@@ -148,8 +148,8 @@ function drawStageOrder(key) {
   if (!key) return 0;
   const base = String(key).replace(/[sd]$/, ''); // 遭遇赛单/双打子场次后缀
   if (/^g\d+-\d+-\d+$/.test(base)) return 10;
-  const rot = /^t(\d+)$/.exec(base);
-  if (rot) return 10 + Number(rot[1]);
+  const bout = /^rb(\d+)$/.exec(base); // 红蓝对抗：按场次编号
+  if (bout) return 10 + Number(bout[1]);
   const ko = /^(\d+)-\d+$/.exec(base);
   if (ko) return 100 + Number(ko[1]);
   const gko = /^k(\d+)-\d+$/.exec(base);

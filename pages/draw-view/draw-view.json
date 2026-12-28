@@ -2,6 +2,7 @@
   "navigationBarTitleText": "活动",
   "enablePullDownRefresh": true,
   "usingComponents": {
+    "bout-sheet": "/components/bout-sheet/bout-sheet",
     "draw-board": "/components/draw-board/draw-board",
     "member-sheet": "/components/member-sheet/member-sheet"
   }

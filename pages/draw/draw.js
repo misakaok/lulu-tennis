@@ -28,7 +28,7 @@ function toView(d, matches, myId, signed, now) {
   const cfg = E.cfgOf(d);
   // 2026-12-02 用户要求精简：不再写「提前结束 · 已完赛 10/15 场」「全部 N 场已完赛」这一行，提前结束写在右上角状态里，
   //   进行中只留细进度条；冠军也不显示（只用来判断是否已结束）
-  let champion = '', finished = ended, early = signing && ended, progressPct = 0, progressShort = '', upcoming = false, flipAt = '';
+  let champion = '', rbText = '', finished = ended, early = signing && ended, progressPct = 0, progressShort = '', upcoming = false, flipAt = '';
   if (!signing) {
     const p = E.progressOf(d, matches);
     // 对阵出了但还没到开始时间、一场都没录：写「未开始」，不写「进行中」（2026-12-03 用户要求：到活动开始时间才算进行中；
@@ -36,6 +36,7 @@ function toView(d, matches, myId, signed, now) {
     flipAt = !ended && p.done === 0 && now ? startKey(d) : '';
     if (flipAt && flipAt > now) upcoming = true; else flipAt = '';
     champion = p.champion;
+    if (E.isRedblue(d)) rbText = E.redblueText(E.redblueFor(d, matches)); // 红蓝对抗打完（或提前结束）：红队胜 / 蓝队胜 / 红蓝打平
     finished = ended || (!!champion && !p.thirdPending) || (p.total > 0 && p.done === p.total);
     early = ended && !champion && p.done < p.total;
     // 卡片底部的细进度条：已完成场数 / 总场数（没有场次、已出冠军、已提前结束的不画；
@@ -50,9 +51,9 @@ function toView(d, matches, myId, signed, now) {
     if (signing && !ended && role.signed) roleTags.push('已报名');
     if (!signing && role.entrant) roleTags.push(finished ? '参加过' : '参加中');
   }
-  const modeText = E.isRotation(d) ? E.MODES.rotation : d.mode === 'groups_ko' ? E.MODES.groups_ko : isG ? E.MODES.groups : E.MODES.bracket;
+  const modeText = E.MODES[d.mode] || E.MODES.bracket;
   const typeText = (E.categoryText(d) && E.categoryOf(d) !== 'mixed' ? E.categoryText(d) : '') + (E.categoryOf(d) === 'mixed' ? '混双' : cfg.type === 'team' ? '遭遇赛' : cfg.type === 'double' ? '双打' : '单打');
-  const first = E.isRotation(d) ? E.categoryText(d) : typeText; // 四人轮换名字里已经有「双打」
+  const first = E.isRedblue(d) ? E.categoryText(d) : typeText; // 红蓝对抗单双打混着打，不写单双打
   // 卡片标签（2026-12-01 改版，用户看过设计图后定的「简化版」）：组别单双打 · 积分活动写「LULU 积分 · 周赛」、
   //   普通活动写活动形式（积分活动的形式在详情页看）；建议水平、种子数只在详情页看
   const cupTag = C.drawCupText(d);
@@ -92,6 +93,7 @@ function toView(d, matches, myId, signed, now) {
     // 遭遇赛不计积分也显示（2026-12-27 用户要求）：同一行最右边，三个人名写全（字小一号、斜杠收紧），
     //   位置要留给人名，这种卡片不再写「参加过」
     if (champion && (cupTag || cfg.type === 'team')) sign.champ = champion;
+    if (rbText) { sign.rb = rbText; sign.rbDraw = rbText === '红蓝打平'; }
     if (sign.champ && cfg.type === 'team') { sign.champTeam = split(champion); sign.mine = ''; }
     roleTags.length = 0;
   }

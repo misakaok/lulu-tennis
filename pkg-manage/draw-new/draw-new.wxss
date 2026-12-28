@@ -95,13 +95,33 @@
 .cup-n { margin-top: 10rpx; padding: 8rpx; font-size: 22rpx; }
 .cup-n.bad { color: #b34d4d; font-weight: 600; }
 
-/* 四人轮换双打：三轮预览 */
-.rot-pv { margin-top: 12rpx; }
-.rot-pv-r { display: flex; align-items: center; padding: 18rpx 0; }
-.rot-pv-r + .rot-pv-r { border-top: 1rpx solid #E9E9F4; }
-.rot-pv-r:last-child { padding-bottom: 0; }
-.rot-pv-n { flex: none; width: 120rpx; font-size: 26rpx; font-weight: 700; color: #6E6EA3; }
-.rot-pv-t { flex: 1; font-size: 28rpx; color: #2E2E4A; }
+/* 红蓝对抗：分队两栏 + 场次列表（队色见 app.wxss 色板「红蓝对抗」） */
+.rb-sides { display: flex; margin-top: 16rpx; }
+.rb-side { flex: 1; min-width: 0; padding: 16rpx; border-radius: 20rpx; }
+.rb-side + .rb-side { margin-left: 16rpx; }
+.rb-side.red { background: #FBF2F2; }
+.rb-side.blue { background: #EFEFF6; }
+.rb-sh { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4rpx; }
+.rb-sn { font-size: 26rpx; font-weight: 700; }
+.rb-sa { font-size: 22rpx; color: #5C5C76; }
+.rb-side.red .rb-sn, .rb-bp.red { color: #A64848; }
+.rb-side.blue .rb-sn, .rb-bp.blue { color: #5E5E96; }
+.rb-p { display: flex; align-items: center; height: 68rpx; margin-top: 10rpx; padding: 0 16rpx; border-radius: 14rpx; background: #fff; }
+.rb-pn { flex: 1; min-width: 0; font-size: 26rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-pl { margin-right: 0; }
+.rb-times { display: flex; align-items: center; justify-content: space-between; margin-top: 18rpx; }
+.rb-tl { font-size: 26rpx; color: #5C5C76; }
+.rb-bouts { margin-top: 10rpx; }
+.rb-b { display: flex; align-items: center; padding: 16rpx 0; }
+.rb-b + .rb-b { border-top: 1rpx solid #EFEFF6; }
+.rb-b:last-child { padding-bottom: 0; }
+.rb-b.bad { background: #FBF2F2; }
+.rb-bi { flex: none; width: 118rpx; }
+.rb-bn { display: block; font-size: 24rpx; font-weight: 600; color: #2E2E4A; }
+.rb-bt { display: block; margin-top: 2rpx; font-size: 22rpx; color: #70708C; }
+.rb-bm { flex: 1; min-width: 0; margin-right: 12rpx; }
+.rb-bp { font-size: 26rpx; font-weight: 600; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-bx { flex: none; margin-left: 14rpx; font-size: 24rpx; font-weight: 600; color: #6E6EA3; }
 .cup-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* 开放报名时先加入的球友（选填）：标题和表单项一样大小，说明一行，右边小按钮 */
 .pre-card { padding-top: 26rpx; padding-bottom: 26rpx; }

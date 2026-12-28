@@ -1466,14 +1466,14 @@ test('只记参加保底：不录冠军、亚军、四强，每人 2 分，不�
   assert.strictEqual(env.coll('cup_stops').floorDay1.floorOnly, false);
 });
 
-test('只记参加保底的积分活动：分组循环也能建（四人轮转双打不行）；提前结束也能结算，打过球的人都进参加保底', async () => {
+test('只记参加保底的积分活动：分组循环也能建（红蓝对抗不行）；提前结束也能结算，打过球的人都进参加保底', async () => {
   const env = setup();
   const mk = (draw) => asAdmin(env, 'createDraw', { draw: Object.assign({ title: '周末内部赛', date: YESTERDAY }, draw) });
   no(await mk({ mode: 'groups', groupCount: 2, cup: { kind: 'weekly' } }), /要有决赛/);
   const gid = ok(await mk({ mode: 'groups', groupCount: 2, cup: { kind: 'weekly', floorOnly: true } })).id;
   assert.deepStrictEqual(env.coll('draws')[gid].cup, { kind: 'weekly', pointGroup: 'open', scoreVersion: C.SCORE_VERSION, floorOnly: true });
   assert.strictEqual(C.drawCupText(env.coll('draws')[gid]), 'LULU 积分 · 周赛', '活动标签不写「只记保底」，和别的积分活动一样');
-  no(await mk({ mode: 'rotation', cup: { kind: 'weekly', floorOnly: true } }), /四人轮转双打不计 LULU 积分/);
+  no(await mk({ mode: 'redblue', cup: { kind: 'weekly', floorOnly: true } }), /红蓝对抗不计 LULU 积分/);
   assert.match(C.drawCupNote('weekly', true), /只记参加保底：不排名次/);
   // 8 人单淘汰只打了第一轮的 2 场就提前结束：没打满也能结算，打过球的 4 人每人 2 分
   cupDraw(env, 'flo1', { cup: { kind: 'quarterly', floorOnly: true, scoreVersion: C.SCORE_VERSION } });
@@ -1565,19 +1565,19 @@ test('建活动时忘了选积分：管理员在活动详情补选计入 LULU �
   assert.deepStrictEqual(Object.values(env.coll('requests')).filter((x) => x.type === 'addDrawCup').map((x) => x.cup.kind), ['weekly'], '留档');
   const fd = await fromDrawOf(env, 'late1');
   assert.strictEqual(fd.manual && fd.manual.id, 'manLate1', '已手动补录的认出来，活动详情不再提示结算');
-  // 撤下过积分的活动、四人轮转双打不能补
+  // 撤下过积分的活动、红蓝对抗不能补
   cupDraw(env, 'late2', { cup: null });
   delete env.coll('draws').late2.cup;
   env.put('cup_stops', { _id: require('crypto').createHash('md5').update('draw:late2').digest('hex').slice(0, 24).replace(/^/, 'd'), deleted: true });
   no(await asAdmin(env, 'setDrawCup', { drawId: 'late2', cup: { kind: 'weekly', floorOnly: true } }), /撤下过/);
   cupDraw(env, 'late3', { cup: null });
-  Object.assign(env.coll('draws').late3, { mode: 'rotation' });
+  Object.assign(env.coll('draws').late3, { mode: 'redblue' });
   delete env.coll('draws').late3.cup;
-  no(await asAdmin(env, 'setDrawCup', { drawId: 'late3', cup: { kind: 'weekly', floorOnly: true } }), /四人轮转双打不计/);
+  no(await asAdmin(env, 'setDrawCup', { drawId: 'late3', cup: { kind: 'weekly', floorOnly: true } }), /红蓝对抗不计/);
   // 页面：只给管理员、没有积分标签时显示入口
   const w = read('pages/draw-view/draw-view.wxml');
   assert.match(w, /wx:if="{{!cupTag && canAddCup && ready}}"[\s\S]*?bindtap="addCup"><text>计入 LULU 积分<\/text>/);
-  assert.match(read('pages/draw-view/draw-view.js'), /const canAddCup = isAdmin && !C\.drawCupOf\(d\) && !E\.isRotation\(d\) && !E\.isTeam\(d\);/);
+  assert.match(read('pages/draw-view/draw-view.js'), /const canAddCup = isAdmin && !C\.drawCupOf\(d\) && !E\.isRedblue\(d\) && !E\.isTeam\(d\);/);
   assert.match(read('utils/cloud.js'), /setDrawCup: \['draws', 'requests'\]/);
 });
 

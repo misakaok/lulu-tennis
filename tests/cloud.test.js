@@ -1994,20 +1994,21 @@ test('提前结束和登记退赛同时发生（2026-12-04）：登记之前被�
   const env = setup();
   const E = require('../utils/event');
   const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
-  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '周末四人轮换', mode: 'rotation', date: '2026-11-22', rules: { group: { setGames: 4, noAd: true, bestOf: 1 } } } })).id;
+  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '周末小组赛', mode: 'groups', groupCount: 1, type: 'single', date: '2026-11-22', rules: { group: { setGames: 4, noAd: true, bestOf: 1 } } } })).id;
   for (const n of ents) ok(await env.call(n.toLowerCase(), 'signUp', { drawId: id }));
   const uidOf = {};
   ents.forEach((n) => { uidOf[n] = n.toLowerCase(); });
-  ok(await adminCall(env, 'owner', 'generateDraw', { drawId: id, draw: { entrants: ents, uidOf } }));
-  ok(await env.call('alice', 'recordEventMatch', { drawId: id, key: 't0', sets: [{ a: 4, b: 2 }] })); // 第 1 轮打完了，Eve 每轮都在
+  ok(await adminCall(env, 'owner', 'generateDraw', { drawId: id, draw: { entrants: ents, uidOf, groups: [{ members: ents.map((name) => ({ name })) }] } }));
   const recs = () => Object.values(env.coll('matches')).filter((m) => m.drawId === id);
+  const eves = () => E.scheduleOf(Object.assign({ _id: id }, env.coll('draws')[id]), recs()).filter((x) => x.a === 'Eve' || x.b === 'Eve');
+  ok(await env.call('eve', 'recordEventMatch', { drawId: id, key: eves()[0].key, sets: [{ a: 4, b: 2 }] })); // Eve 的 3 场打了 1 场
   const state = () => JSON.stringify([env.coll('draws')[id].withdrawals || [], recs()]);
   const reopen = async () => { env.afterDocGet = env.beforeQuery = null; ok(await env.call('owner', 'closeDraw', { drawId: id, closed: false })); };
 
   // 1) 发起人直接登记 Eve 退赛，读完活动之后被提前结束：不登记、不写弃权、不留档
   let before = state();
   closeRightAfterRead(env, id);
-  no(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Eve', approve: true, reason: '受伤' }), /已提前结束/);
+  no(await env.call('owner', 'handleWithdraw', { drawId: id, entrant: 'Eve', approve: true, policy: 'walkover', reason: '受伤' }), /已提前结束/);
   assert.ok(env.coll('draws')[id].endedAt > 0, '确实是在中途结束的');
   assert.strictEqual(state(), before);
   assert.ok(!Object.values(env.coll('requests')).some((x) => x.type === 'withdraw'));
@@ -2017,7 +2018,7 @@ test('提前结束和登记退赛同时发生（2026-12-04）：登记之前被�
   const { requestId } = ok(await env.call('eve', 'requestWithdraw', { drawId: id, reason: '受伤' }));
   before = state();
   closeOn(env, id, 'beforeQuery', (c) => c === 'matches'); // 第 1 次读比赛：领取申请之后、登记之前
-  no(await env.call('owner', 'handleWithdraw', { drawId: id, requestId, approve: true, reason: '受伤' }), /已提前结束/);
+  no(await env.call('owner', 'handleWithdraw', { drawId: id, requestId, approve: true, policy: 'walkover', reason: '受伤' }), /已提前结束/);
   assert.ok(env.coll('draws')[id].endedAt > 0);
   assert.strictEqual(state(), before);
   const req = () => env.coll('requests')[requestId];
@@ -2028,12 +2029,11 @@ test('提前结束和登记退赛同时发生（2026-12-04）：登记之前被�
   // 3) 登记写进去之后才被提前结束：弃权照常写完，申请记为已同意
   let n = 0;
   closeOn(env, id, 'beforeQuery', (c) => c === 'matches' && ++n === 2); // 第 2 次读比赛：登记退赛（连同弃权）写进去之后
-  const r = ok(await env.call('owner', 'handleWithdraw', { drawId: id, requestId, approve: true, reason: '受伤' }));
+  const r = ok(await env.call('owner', 'handleWithdraw', { drawId: id, requestId, approve: true, policy: 'walkover', reason: '受伤' }));
   env.beforeQuery = null;
   assert.ok(env.coll('draws')[id].endedAt > 0, '确实是在中途结束的');
   assert.deepStrictEqual([r.walkovers, env.coll('draws')[id].withdrawals.map((w) => w.entrant), req().status], [2, ['Eve'], 'accepted']);
-  const sch = E.scheduleOf(Object.assign({ _id: id }, env.coll('draws')[id]), recs());
-  assert.deepStrictEqual(sch.map((x) => [x.key, x.outcome]), [['t0', 'normal'], ['t1', 'walkover'], ['t2', 'walkover']]);
+  assert.deepStrictEqual(eves().map((x) => x.outcome), ['normal', 'walkover', 'walkover']);
 });
 
 // 4 人单淘汰 d5（Alice / Bob / Carl / Eve 都报了名）。f、g 是第一轮两场，ua / ub 是 f 的双方

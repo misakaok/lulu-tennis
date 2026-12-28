@@ -546,18 +546,18 @@ test('我报名的活动（signedDraws）：排序（按日期、开始时间，
   assert.deepStrictEqual(few.map((x) => x.drawId), ['d0-early', 'd3', 'nodate']);
 });
 
-test('我报名的活动（signedDraws）：候补标记（true / false / 无）与双打搭档（自己报 / 被带上 / 找搭档中 / 四人轮换）', () => {
+test('我报名的活动（signedDraws）：候补标记（true / false / 无）与双打搭档（自己报 / 被带上 / 找搭档中 / 红蓝对抗）', () => {
   const draws = [
     signupDraw('w-true', { date: TODAY, startTime: '09:00', type: 'double' }),
     signupDraw('w-false', { date: TODAY, startTime: '10:00', type: 'double' }),
     signupDraw('w-none', { date: TODAY, startTime: '11:00', type: 'double' }),
-    signupDraw('rot', { date: TODAY, startTime: '12:00', mode: 'rotation' }),
+    signupDraw('rb', { date: TODAY, startTime: '12:00', mode: 'redblue' }),
   ];
   const signups = [
     { _id: 's1', drawId: 'w-true', _openid: 'me', name: '小明', partner: '阿杰', partnerId: 'jie', waiting: true },
     { _id: 's2', drawId: 'w-false', _openid: 'lin', name: '小林', partner: '小明', partnerId: 'me', waiting: false },
     { _id: 's3', drawId: 'w-none', _openid: 'me', name: '小明', partner: '' }, // 旧版云函数没有 waiting，双打单人报名无搭档
-    { _id: 's4', drawId: 'rot', _openid: 'me', name: '小明' },
+    { _id: 's4', drawId: 'rb', _openid: 'me', name: '小明' },
   ];
   const list = NX.signedDraws(draws, signups, 'me', TODAY);
   assert.strictEqual(list[0].waiting, true);
@@ -572,7 +572,7 @@ test('我报名的活动（signedDraws）：候补标记（true / false / 无）
   assert.strictEqual(list[2].double, true);
   assert.strictEqual(list[2].partner, '');
 
-  assert.strictEqual(list[3].double, true);
+  assert.strictEqual(list[3].double, false, '红蓝对抗每人单独报名，不提示找搭档');
   assert.strictEqual(list[3].partner, '');
 });
 
