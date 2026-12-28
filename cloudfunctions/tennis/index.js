@@ -4055,7 +4055,8 @@ async function cupSave({ key, stop, publish, drawId }, uid) {
     catch (e) { deny('这一站刚刚没读到，请返回积分页刷新后再试'); }
   }
   // 两位管理员同时新建同一天同类别的两站（两边都补录，或一边补录、一边从活动结算）：写进去之后再查一次，查到就撤掉自己这站。
-  //   都是先写后查，至少有一方查得到；不能只让编号靠后的撤，另一方可能早就查完了，两站都留下
+  //   都是先写后查，至少有一方查得到；不能只让编号靠后的撤，另一方可能早就查完了，两站都留下。
+  //   已知边界：两人同时把两份已有的站改到同一天同类别，这里不拦（旧内容不能删）；之后再保存或发布其中一站，上面的 sameDayStop 会拦下
   if (!old && await sameDayStop(rec, key)) {
     await db.collection(CUP_STOPS).doc(key).remove();
     deny(`这一天刚刚有另一位管理员也录了一站${CUP.kindText(rec.kind)} · ${CUP.formatText(rec.format)}的积分，请刷新后查看，没有的话再录一次`);

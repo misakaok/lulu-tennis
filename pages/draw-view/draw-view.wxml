@@ -532,7 +532,7 @@
     <view class="acts">
     <view class="act-row">
       <block wx:if="{{!ended}}"><block wx:if="{{(ready || btnReady) && signing && !joined}}">
-        <picker wx:if="{{isDouble && !solo && myName}}" class="act-cell" range="{{partnerOpts}}" bindtap="openPartner" bindcancel="closePartner" bindchange="joinDouble">
+        <picker wx:if="{{isDouble && !solo && myName}}" class="act-cell" range="{{partnerOpts}}" disabled="{{busy}}" bindtap="openPartner" bindcancel="closePartner" bindchange="joinDouble">
           <view class="btn-primary act-btn {{busy ? 'disabled' : ''}}">{{full ? '排队候补' : '我要报名'}}</view>
         </picker>
         <view wx:else class="act-cell"><view class="btn-primary act-btn {{busy ? 'disabled' : ''}}" hover-class="tap-on" bindtap="join">{{full ? '排队候补' : '我要报名'}}</view></view>

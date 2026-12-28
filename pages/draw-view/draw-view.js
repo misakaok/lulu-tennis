@@ -918,7 +918,10 @@ Page({
     this.partnerPool = pool;
     return [NO_PARTNER].concat(pool.map((p) => p.name));
   },
-  openPartner() { this.picking = true; },
+  // 正在提交时选单打不开（disabled），但点击照样会到这里：不能上锁。
+  // 切后台时选单被系统收起、没回 cancel 的：锁留到下次打开选单、选完或取消时解开。不要在 onShow 里解锁：
+  //   有的手机回来时选单还开着，这时换名单会选错人；名单旧一点没关系，提交前会再核对
+  openPartner() { if (!this.data.busy) this.picking = true; },
   closePartner() {
     this.picking = false;
     const pool = this.nextPool;

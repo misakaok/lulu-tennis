@@ -281,11 +281,12 @@ test('活动详情 · 选搭档：选单开着时名单不换，选完按当时�
   assert.strictEqual(v.partnerOptsOf(pool('乙', '丙')), v.data.partnerOpts, '开着：选项不变');
   v.joinDouble({ detail: { value: '2' } });
   assert.deepStrictEqual([joined, plain(v.data.partnerOpts).slice(1)], [['乙'], ['乙', '丙']]);
+  v.data.busy = true; v.openPartner(); assert.ok(!v.picking, '提交中选单打不开：不上锁'); v.data.busy = false;
   v.openPartner(); v.partnerOptsOf(pool('丙')); v.closePartner();
   v.joinDouble({ detail: { value: '1' } });
   v.joinDouble({ detail: { value: '0' } });
   assert.deepStrictEqual(joined, ['乙', '丙', null]);
-  assert.ok(/bindtap="openPartner" bindcancel="closePartner" bindchange="joinDouble"/.test(read('pages/draw-view/draw-view.wxml')));
+  assert.ok(/disabled="\{\{busy\}\}" bindtap="openPartner" bindcancel="closePartner" bindchange="joinDouble"/.test(read('pages/draw-view/draw-view.wxml')));
 });
 
 test('内存缓存 peek / put：有效期内同步取到，过期、正在读、作废后取不到', async () => {
