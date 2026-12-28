@@ -366,7 +366,7 @@ test('活动详情 · 遭遇赛：分组循环本队阵容合并为 1 行锁定�
   const d = E.publicDraw(drawOf(env, id));
   const view = async (who, manage) => {
     const lineup = ok(await env.call(who, 'drawDetail', { drawId: id })).lineup;
-    const p = { id, d, lineup, uidOf: Object.assign({}, d.uidOf), data: { myId: who, isOwner: manage, canManage: manage, onlyMine: false, myName: '', matches: recsOf(env, id) }, setData(o) { Object.assign(this.data, plain(o)); }, focusFixture() {}, revealView: def.revealView, myLineupsOf: def.myLineupsOf };
+    const p = { id, d, lineup, uidOf: Object.assign({}, d.uidOf), data: { myId: who, isOwner: manage, canManage: manage, onlyMine: false, myName: '', matches: recsOf(env, id) }, setData(o) { Object.assign(this.data, plain(o)); }, focusFixture() {}, revealView: def.revealView, myLineupsOf: def.myLineupsOf, loadSlotKit: async () => {} };
     def.renderSchedule.call(p);
     return p.data;
   };
@@ -517,7 +517,7 @@ test('P0-3 · 遭遇赛决出冠军后，生涯成就与排行榜冠军榜按整
 
 test('P1-11 · 遭遇赛周边全链路：未公布阵容时的下一场 / 排期冲突 / 改期提醒 / 场地表，退赛筛选结论，中途退赛补局防反抢，长图与冠军卡，撤销清旧阵容', async () => {
   const NX = require('../utils/next-match');
-  const SC = require('../utils/slot-conflict');
+  const SC = require('../pkg-manage/utils/slot-conflict');
   const CP = require('../utils/court-plan');
   const WV = require('../utils/withdraw-view');
   const DP = require('../pkg-tools/utils/draw-poster');

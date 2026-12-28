@@ -3939,7 +3939,7 @@ test('排场和重新分组撞在一起：读完活动后对阵刚重排、提�
 });
 
 test('一键智能排场：32 人分 2 组循环加淘汰有两百多场，一次全部保存', async () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const env = setup();
   const names = Array.from({ length: 32 }, (_, i) => 'P' + i);
   const draw = { _id: 'big', _openid: 'owner', title: '大组循环', status: 'drawn', type: 'single', mode: 'groups_ko', groupCount: 2, advance: 2, size: 4, setGames: 4, date: '2026-12-20', startTime: '08:00', entrants: names, uidOf: {}, slots: {}, drawVersion: 1,

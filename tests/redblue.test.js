@@ -5,12 +5,13 @@ const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
 const { createRequire } = require('module');
+const { slotKitOn } = require('./async-require');
 const createEnv = require('./mock-cloud');
 const E = require('../utils/event');
 const C = require('../utils/cup');
 const R = require('../utils/rating');
-const AS = require('../utils/auto-slot');
-const SC = require('../utils/slot-conflict');
+const AS = require('../pkg-manage/utils/auto-slot');
+const SC = require('../pkg-manage/utils/slot-conflict');
 const DP = require('../pkg-tools/utils/draw-poster');
 const TPL = require('../pkg-manage/utils/templates');
 
@@ -365,7 +366,7 @@ test('活动详情：总比分卡（比分条、名单里本人高亮）；没�
   const calls = [];
   const def = load('pages/draw-view/draw-view.js', { '../../utils/db': { setBout: async (id, x) => { calls.push([id, x]); } }, '../../utils/cloud': {}, '../../utils/pick': {}, '../../utils/share-card': {} }, { showToast() {}, showModal: (o) => { if (o.success) o.success({ confirm: true }); } });
   const p = Object.assign({}, def, { data: Object.assign(plain(def.data), { myId: 'alice', matches: RECS.slice(0, 2), ready: true, canAddBout: true, genders: {} }), setData(o) { Object.assign(this.data, plain(o)); }, focusFixture() {}, load: async () => {} });
-  Object.assign(p, { id: 'rb', d: doneDraw(), uidOf: uidMap(NAMES), gPlayers: [], allMatches: [] });
+  Object.assign(slotKitOn(p, {}), { id: 'rb', d: doneDraw(), uidOf: uidMap(NAMES), gPlayers: [], allMatches: [] });
   p.renderSchedule();
   const rb = p.data.rb;
   assert.deepStrictEqual([rb.a, rb.b, rb.aw, rb.bw, rb.text], [1, 1, 33.3, 33.3, '还有 1 场']);
@@ -434,7 +435,7 @@ test('加场、换人、删场只作废活动缓存，战绩和球员不用重�
 });
 
 test('四人轮转已删除：代码里没有残留', () => {
-  ['utils/event.js', 'utils/auto-slot.js', 'pages/draw/draw.js', 'pages/draw-view/draw-view.js', 'pages/draw-view/draw-view.wxml', 'pages/draw-view/draw-view.wxss', 'pkg-manage/draw-new/draw-new.js', 'pkg-manage/draw-new/draw-new.wxml',
+  ['utils/event.js', 'pkg-manage/utils/auto-slot.js', 'pages/draw/draw.js', 'pages/draw-view/draw-view.js', 'pages/draw-view/draw-view.wxml', 'pages/draw-view/draw-view.wxss', 'pkg-manage/draw-new/draw-new.js', 'pkg-manage/draw-new/draw-new.wxml',
     'pkg-manage/draw-new/draw-new.wxss', 'pkg-manage/utils/templates.js', 'pkg-tools/utils/draw-poster.js', 'cloudfunctions/tennis/index.js']
     .forEach((f) => assert.ok(!/isRot|rotation|\.rot-|四人轮换/.test(read(f)), f));
   assert.deepStrictEqual(Object.values(E.MODES), ['淘汰赛', '小组赛', '小组赛＋淘汰赛', '红蓝对抗']);

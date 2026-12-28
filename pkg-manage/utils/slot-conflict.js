@@ -7,8 +7,8 @@
 //   · 时间窗重叠（同场 / 同人开打间隔小于单场时长 + 场次间隔）
 //   · 选手 / 队伍不连打（同一人 / 队在相邻波次已有场次，中间不足间隔一场，刚打完的也算；对手没定的看上一轮对应的场次）
 //   · 前后轮次不倒序（要等的那几场还没打完就开打，或后面轮次开打时这场还没打完；跨天也查，跨天的没填时间也算，只列最要紧的一场）
-const E = require('./event');
-const ID = require('./ident');
+const E = require('../../utils/event');
+const ID = require('../../utils/ident');
 const AS = require('./auto-slot');
 
 // d：活动；matches：这个活动的比赛记录；uidOf：参加名 → 用户 ID（ID.drawUids）；key：正在编辑的场次；slot：要保存的 { date, time, court }

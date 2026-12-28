@@ -53,7 +53,11 @@ test('页面和组件里调用的 this 方法都有定义（没有删功能时�
       const full = path.join(root, f);
       delete require.cache[require.resolve(full)];
       require(full);
-      const src = fs.readFileSync(full, 'utf8');
+      let src = fs.readFileSync(full, 'utf8');
+      if (f === 'pages/draw-view/draw-view.js') { // 排场模块在分包，取到后并进这一页：两边互相调用的一起查
+        def = Object.assign({}, def, require('../pkg-manage/utils/slot-kit').sheet);
+        src += fs.readFileSync(path.join(root, 'pkg-manage/utils/slot-kit.js'), 'utf8');
+      }
       const set = new Set([...src.matchAll(/\bthis\.([A-Za-z_$][\w$]*)\s*=[^=]/g)].map((m) => m[1])); // 运行时挂上去的
       new Set([...src.matchAll(/\bthis\.([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1])).forEach((n) => {
         if (typeof def[n] !== 'function' && !BUILTIN.has(n) && !set.has(n)) bad.push(`${f}: this.${n}()`);

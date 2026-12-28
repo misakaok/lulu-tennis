@@ -3,6 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const CP = require('../utils/court-plan');
+const { withAsync, slotKitOn } = require('./async-require');
 
 const T = [];
 const test = (name, fn) => T.push({ name, fn });
@@ -75,9 +76,9 @@ test('活动详情页：有能排进来的场次才多一个「场地」标签�
   assert.ok(!/require\('\.\/(db|cloud)'\)/.test(cp), '不另外读写');
 });
 
-test('一键智能排场（utils/auto-slot.js）：零场地冲突、零同人同时出场、阶段轮次不倒挂、遭遇赛同对抗可并行、保留已排场次与重排全部', () => {
-  const AS = require('../utils/auto-slot');
-  const SC = require('../utils/slot-conflict');
+test('一键智能排场（pkg-manage/utils/auto-slot.js）：零场地冲突、零同人同时出场、阶段轮次不倒挂、遭遇赛同对抗可并行、保留已排场次与重排全部', () => {
+  const AS = require('../pkg-manage/utils/auto-slot');
+  const SC = require('../pkg-manage/utils/slot-conflict');
   const E = require('../utils/event');
 
   // 1. 4 人循环＋淘汰：A/B 两组各 3 人 + 4 强 + 最后一轮，2 片场地
@@ -204,7 +205,7 @@ function eight(type, mode) {
 const C4 = ['1 号场', '2 号场', '3 号场', '4 号场'];
 
 test('一键智能排场 · 分区固定场地：上半区 1、2 号场，下半区 3、4 号场，决赛不分区；小组也能各用各的场地；分法能自己改', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const run = (d, o) => AS.autoSchedule(d, [], {}, Object.assign({ startTime: '09:00', stepMins: 30, courts: C4 }, o));
   const courtsOf = (r, re) => Array.from(new Set(r.list.filter((x) => re.test(x.key)).map((x) => x.court))).sort();
   ['single', 'double', 'team'].forEach((type) => {
@@ -237,7 +238,7 @@ test('一键智能排场 · 分区固定场地：上半区 1、2 号场，下半
 });
 
 test('一键智能排场 · 遭遇赛：同一次对抗的单打、双打同时打、场地挨着；场地是单数时前后脚接着打，不拆开', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const d = eight('team', 'bracket');
   const ties = (r) => {
     const out = {};
@@ -255,7 +256,7 @@ test('一键智能排场 · 遭遇赛：同一次对抗的单打、双打同时�
 });
 
 test('一键智能排场 · 后面轮次已经固定了时间：前面的轮次必须在那之前打完，来不及的不排、说明原因，不排到决赛同时或之后', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const names = ['甲', '乙', '丙', '丁'];
   const run = (finalTime, o) => AS.autoSchedule({
     _id: 'cap', mode: 'bracket', type: 'single', size: 4, status: 'drawn', date: '2026-12-26', startTime: '09:30',
@@ -290,12 +291,13 @@ test('一键智能排场 · 弹层：连续选场地；换可用场地时分区�
   const file = path.resolve(__dirname, '..', 'pages/draw-view/draw-view.js');
   let def; const saved = [], toasts = [];
   const db = { setFixtureSlots: async (id, slots, ver) => { saved.push([slots, ver]); return { slots }; } };
+  const wx = { showToast: (o) => toasts.push(o.title), showModal: (o) => { throw new Error(o.content); } };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    require: (id) => (id === '../../utils/db' ? db : createRequire(file)(id)), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
-    wx: { showToast: (o) => toasts.push(o.title), showModal: (o) => { throw new Error(o.content); } },
+    require: withAsync((id) => (id === '../../utils/db' ? db : createRequire(file)(id))), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
+    wx,
   });
   const plain = (v) => JSON.parse(JSON.stringify(v));
-  const v = Object.assign({}, def, { data: Object.assign(plain(def.data), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} });
+  const v = slotKitOn(Object.assign({}, def, { data: Object.assign(plain(def.data), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} }), wx);
   v.id = 'e8'; v.d = Object.assign(eight('team', 'bracket'), { drawVersion: 3 }); v.uidOf = {}; v.items = [];
   const tap = (dataset) => ({ currentTarget: { dataset } });
   const rows = () => plain(v.data.autoSlot.zoneRows).map((z) => [z.name, z.chips.filter((c) => c.on).map((c) => parseInt(c.name, 10))]);
@@ -342,7 +344,7 @@ test('一键智能排场 · 弹层：连续选场地；换可用场地时分区�
 });
 
 test('一键智能排场 · 硬约束（不连打 + 固定单打/双打场地）+ 偏好（同半区相邻 + 场地负载均衡）+ 场次间隔', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
 
   // 1. 遭遇赛 2 组 × 4 队、4 片场地：固定 1、2 单打 + 3、4 双打；严格不连打、零空场、各场地均衡
   const d = eight('team', 'groups_ko');
@@ -405,12 +407,13 @@ test('一键智能排场 · 硬约束（不连打 + 固定单打/双打场地）
   const file = path.resolve(__dirname, '..', 'pages/draw-view/draw-view.js');
   let def;
   const db = { setFixtureSlots: async (id, slots) => ({ slots }) };
+  const wx = { showToast() {}, showModal() {} };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    require: (id) => (id === '../../utils/db' ? db : createRequire(file)(id)), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
-    wx: { showToast() {}, showModal() {} },
+    require: withAsync((id) => (id === '../../utils/db' ? db : createRequire(file)(id))), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
+    wx,
   });
   const plain = (v) => JSON.parse(JSON.stringify(v));
-  const v = Object.assign({}, def, { data: Object.assign(plain(def.data), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} });
+  const v = slotKitOn(Object.assign({}, def, { data: Object.assign(plain(def.data), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} }), wx);
   v.id = 'tm8'; v.d = Object.assign(eight('team', 'groups_ko'), { drawVersion: 1 }); v.uidOf = {}; v.items = [];
   const tap = (dataset) => ({ currentTarget: { dataset } });
   v.openAutoSlot();
@@ -443,8 +446,8 @@ test('一键智能排场 · 硬约束（不连打 + 固定单打/双打场地）
 });
 
 test('一键智能排场 · 对手没定的淘汰赛也不连打：晋级的人至少歇一波；不用歇的不空等；允许紧凑时预览不说「不连打」；手动改也提醒', () => {
-  const AS = require('../utils/auto-slot');
-  const SC = require('../utils/slot-conflict');
+  const AS = require('../pkg-manage/utils/auto-slot');
+  const SC = require('../pkg-manage/utils/slot-conflict');
   const run = (d, o) => AS.autoSchedule(d, [], {}, Object.assign({ startTime: '14:00', stepMins: 30, courts: C4.slice(0, 2) }, o));
   const d8 = eight('single', 'bracket');
   const times = (r) => r.waves.map((w) => w.time);
@@ -482,13 +485,14 @@ test('一键智能排场 · 时长、间隔、场地类型跟活动一起存：�
   const file = path.resolve(__dirname, '..', 'pages/draw-view/draw-view.js');
   let def; const sent = [];
   const db = { setFixtureSlots: async (id, slots, ver, cfg) => { sent.push(JSON.parse(JSON.stringify(cfg))); return { slots, cfg }; } };
+  const wx = { showToast() {}, showModal(o) { throw new Error(o.content); } };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    require: (id) => (id === '../../utils/db' ? db : createRequire(file)(id)), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
-    wx: { showToast() {}, showModal(o) { throw new Error(o.content); } },
+    require: withAsync((id) => (id === '../../utils/db' ? db : createRequire(file)(id))), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
+    wx,
   });
   const plain = (v) => JSON.parse(JSON.stringify(v));
   const open = (d) => {
-    const v = Object.assign({}, def, { data: Object.assign(plain(def.data), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} });
+    const v = slotKitOn(Object.assign({}, def, { data: Object.assign(plain(def.data), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} }), wx);
     v.id = 'tm8'; v.d = d; v.uidOf = {}; v.items = [{ key: 'g0-0-1d', stage: 'A 组', aText: '甲', bText: '乙', slot: null }];
     return v;
   };
@@ -520,11 +524,12 @@ function slotPage(d, db) {
   const { createRequire } = require('module');
   const file = path.resolve(__dirname, '..', 'pages/draw-view/draw-view.js');
   let def;
+  const wx = { showToast() {}, showModal(o) { throw new Error(o.content); } };
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
-    require: (id) => (id === '../../utils/db' ? db || {} : createRequire(file)(id)), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
-    wx: { showToast() {}, showModal(o) { throw new Error(o.content); } },
+    require: withAsync((id) => (id === '../../utils/db' ? db || {} : createRequire(file)(id))), Page: (x) => { def = x; }, setTimeout, clearTimeout, console,
+    wx,
   });
-  const v = Object.assign({}, def, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} });
+  const v = slotKitOn(Object.assign({}, def, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { isOwner: true, matches: [] }), setData(p) { Object.assign(this.data, p); }, renderSchedule() {} }), wx);
   v.id = d._id; v.d = d; v.uidOf = {};
   v.items = require('../utils/event').scheduleOf(d, []).map((x) => Object.assign({ aText: x.a, bText: x.b }, x));
   return v;
@@ -532,7 +537,7 @@ function slotPage(d, db) {
 const tapOn = (dataset) => ({ currentTarget: { dataset } });
 
 test('一键智能排场 · 前面的阶段没排完，后面的阶段先不排：淘汰赛不会排到小组赛前面，说明原因；重排全部时清掉后面阶段的旧安排', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const d = Object.assign(eight('single', 'groups_ko'), { slots: { 'k0-0': { date: '', time: '10:00', court: '1 号场' } } });
   const o = { startTime: '09:00', stepMins: 30, courts: C4.slice(0, 2) };
   // 一场半决赛固定在 10:00：12 场小组赛只排得下 2 场，另一场半决赛和决赛不排
@@ -553,7 +558,7 @@ test('一键智能排场 · 前面的阶段没排完，后面的阶段先不排�
 });
 
 test('一键智能排场 · 「仅排未安排」不改手动填的时间：只填了时间的，在那个时间补一片空场地，别的场次给它让开；没有空场地就原样留着', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const at = (time, court, date) => ({ date: date || '', time, court: court || '' });
   const o = { startTime: '09:00', stepMins: 30, courts: C4.slice(0, 2) };
   const run = (slots, extra, dExtra) => AS.autoSchedule(Object.assign(eight('single', 'bracket'), { slots }, dExtra), [], {}, Object.assign({}, o, extra));
@@ -593,7 +598,7 @@ test('一键智能排场 · 「仅排未安排」不改手动填的时间：只�
 });
 
 test('一键智能排场 · 「仅排未安排」保留手动选的场地：只选了场地的在那片场地上补时间，不在可用场地里也照用；重排全部才会换', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const at = (court) => ({ date: '', time: '', court });
   const o = { startTime: '09:00', stepMins: 30, courts: C4.slice(0, 2) };
   const run = (slots, extra, d) => AS.autoSchedule(Object.assign(d || eight('single', 'bracket'), { slots }), [], {}, Object.assign({}, o, extra));
@@ -675,7 +680,7 @@ test('一键智能排场 · 分区场地自己调过的，点固单 / 固双不�
 });
 
 test('一键智能排场 · 跨天不倒序、不改手动填的日期：前面轮次排在更晚的日子，后面的先不排；只填了别的日期的跳过、原样留着，给那天排场时再排', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const at = (date, time, court) => ({ date, time: time || '', court: court || '' });
   const D26 = '2026-12-26', D27 = '2026-12-27';
   const run = (slots, extra) => AS.autoSchedule(Object.assign(eight('single', 'groups_ko'), { slots }), [], {}, Object.assign({ date: D26, startTime: '09:00', stepMins: 30, courts: C4 }, extra));
@@ -707,7 +712,7 @@ test('一键智能排场 · 跨天不倒序、不改手动填的日期：前面�
 });
 
 test('一键智能排场 · 打到一半再排：打完的场次照占当时的场地，刚打完的人歇一波；提前打完的只占场地不挡人，弃权的不占', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const at = (time, court) => ({ date: '', time, court });
   const rec = (key, a, b, extra) => Object.assign({ _id: 'e8' + key, drawId: 'e8', drawKey: key, ea: a, eb: b, winner: 'a', sets: [{ a: 6, b: 3 }], createdAt: 1 }, extra);
   const run = (slots, ms, extra) => AS.autoSchedule(Object.assign(eight('single', 'bracket'), { slots }), ms, {}, Object.assign({ startTime: '09:00', stepMins: 30, courts: C4.slice(0, 1) }, extra));
@@ -757,7 +762,7 @@ test('一键智能排场 · 排不进去说准原因：整个可用场地没有�
 });
 
 test('改单场 · 小组第一首轮轮空、直接进第二轮的，紧跟着自己小组的比赛也提醒连打；别的小组不提醒', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const names = Array.from({ length: 9 }, (_, i) => '球友' + i);
   const d = { _id: 'g9', mode: 'groups_ko', type: 'single', size: 8, groupCount: 3, advance: 2, status: 'drawn', date: '2026-12-26', entrants: names, slots: {},
     groups: ['A 组', 'B 组', 'C 组'].map((name, g) => ({ name, members: names.slice(g * 3, g * 3 + 3).map((n) => ({ name: n })) })) };
@@ -774,7 +779,7 @@ test('改单场 · 小组第一首轮轮空、直接进第二轮的，紧跟着�
 test('一键智能排场 · 两天的活动都排好了：再打开不自动切「重排全部」，不会一点确定就把第二天挪回第一天；自己点了重排会写明', () => {
   const E = require('../utils/event');
   const d = eight('single', 'groups_ko');
-  E.scheduleOf(d, []).forEach((x, i) => { d.slots[x.key] = { date: /^k/.test(x.key) ? '2026-12-27' : '', time: require('../utils/auto-slot').fmtMins(540 + (/^k/.test(x.key) ? i - 11 : i) * 45), court: '1 号场' }; });
+  E.scheduleOf(d, []).forEach((x, i) => { d.slots[x.key] = { date: /^k/.test(x.key) ? '2026-12-27' : '', time: require('../pkg-manage/utils/auto-slot').fmtMins(540 + (/^k/.test(x.key) ? i - 11 : i) * 45), court: '1 号场' }; });
   const v = slotPage(d);
   v.openAutoSlot();
   assert.deepStrictEqual([v.data.autoSlot.overwrite, v.data.autoSlot.preview.count, v.data.autoSlot.preview.summary], [false, 0, '未完赛场次都已排好，可切换「重排全部」']);
@@ -788,7 +793,7 @@ test('一键智能排场 · 两天的活动都排好了：再打开不自动切�
 });
 
 test('一键智能排场 · 默认分区：不管怎么标固单 / 固双，只要可用场地里两种都打得了，每个小组都有单打、双打场地', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const zones = (n) => Array.from({ length: n }, (_, i) => ({ id: 'g' + i }));
   assert.deepStrictEqual(AS.splitCourts({ type: 'team' }, zones(3), C4.concat('5 号场'), { '1 号场': 's', '2 号场': 's', '3 号场': 's' }),
     { g0: ['1 号场', '3 号场', '4 号场'], g1: ['2 号场', '5 号场'], g2: ['1 号场', '3 号场', '4 号场'] });
@@ -842,7 +847,7 @@ test('一键智能排场 · 预览的提醒和改单场一致：手动排的前�
 });
 
 test('一键智能排场 · 小组赛全部打完、歇一波再排淘汰赛：不因为最后一波只剩别的小组就提前开（改单场才只看会打进这一场的小组）', () => {
-  const AS = require('../utils/auto-slot');
+  const AS = require('../pkg-manage/utils/auto-slot');
   const names = Array.from({ length: 12 }, (_, i) => '球友' + i);
   const d = { _id: 'g4', mode: 'groups_ko', type: 'single', size: 8, groupCount: 4, advance: 2, status: 'drawn', date: '2026-12-26', startTime: '09:00', entrants: names, slots: {},
     groups: Array.from({ length: 4 }, (_, g) => ({ name: 'ABCD'[g] + ' 组', members: names.slice(g * 3, g * 3 + 3).map((name) => ({ name })) })) };
@@ -871,6 +876,78 @@ test('一键智能排场 · 设过固单 / 固双的场地，取消勾选再勾�
   assert.strictEqual(v.data.autoSlot.preview.overflow, 0);
   await v.autoSlotApply();
   assert.deepStrictEqual(sent, [{}]);
+});
+
+test('一键智能排场 · 排场模块在分包、按需取：没取好时点了等取到再开，连点只开最后一次；取不到轻提示、再点重新取；离开页面不再开；取好后点了马上开', async () => {
+  const vm = require('vm');
+  const { createRequire } = require('module');
+  const file = path.resolve(__dirname, '..', 'pages/draw-view/draw-view.js');
+  const toasts = [], asked = [], sent = [];
+  const page = (load) => {
+    let def;
+    const req = (id) => (id === '../../utils/db' ? { setFixtureSlots: async (id2, slots, ver, cfg) => { sent.push(ver); return { slots, cfg }; } } : createRequire(file)(id));
+    req.async = (id) => { asked.push(id); return load(() => req(id)); };
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: req, Page: (x) => { def = x; }, setTimeout, clearTimeout, console, wx: { showToast: (o) => toasts.push(o.title), showModal(o) { throw new Error(o.content); } } });
+    const v = Object.assign({}, def, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { isOwner: true, matches: [] }), sets: 0, setData(p) { if (p.autoSlot || p.slotEdit) this.sets++; Object.assign(this.data, p); }, renderSchedule() {} });
+    v.id = 'e8'; v.d = Object.assign(eight('team', 'bracket'), { drawVersion: 3 }); v.uidOf = {};
+    v.items = require('../utils/event').scheduleOf(v.d, []).map((x) => Object.assign({ aText: x.a, bText: x.b }, x));
+    return v;
+  };
+  let done;
+  const v = page((get) => new Promise((r) => { done = () => r(get()); }));
+  const key = v.items[0].key;
+  const first = v.openAutoSlot(), again = v.openAutoSlot();
+  const slot = v.planSlot({ currentTarget: { dataset: { key } } });
+  assert.deepStrictEqual([v.data.autoSlot, v.data.slotEdit, asked], [null, null, ['../../pkg-manage/utils/slot-kit.js']], '只取一次');
+  done();
+  await Promise.all([first, again, slot]);
+  assert.deepStrictEqual([v.data.autoSlot, v.data.slotEdit.key, v.sets], [null, key, 1], '只开最后点的那个');
+  v.slotCancel();
+  v.openAutoSlot();
+  assert.ok(v.data.autoSlot, '取好后点了马上开，不隔一拍');
+  // 弹层组件的事件交给同名的方法；不认识的不理
+  const act = (name, dataset, value) => v.autoSlotAct({ detail: { name, dataset, value } });
+  act('autoSlotRange', {}, [0, 1]); act('autoSlotStep', { m: 40 }); act('autoSlotGap', { g: 0 });
+  assert.deepStrictEqual([Array.from(v.data.autoSlot.courts), v.data.autoSlot.stepMins, v.data.autoSlot.gapMins], [['1 号场', '2 号场'], 40, 0]);
+  act('onUnload', {}); assert.ok(!v.gone);
+  act('autoSlotApply', {});
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepStrictEqual([sent, v.data.autoSlot], [[3], null], '带 drawVersion 保存，存好收起');
+  // 取不到：轻提示；再点重新取
+  let ok = false;
+  const w = page((get) => (ok ? Promise.resolve(get()) : Promise.reject(new Error('timeout'))));
+  toasts.length = 0;
+  await w.openAutoSlot();
+  assert.deepStrictEqual([toasts, w.data.autoSlot], [['网络不稳定，请再点一次'], null]);
+  ok = true;
+  await w.openAutoSlot();
+  assert.ok(w.data.autoSlot);
+  // 等的时候离开了这一页
+  const g = page((get) => Promise.resolve().then(get)), p = g.openAutoSlot();
+  g.gone = true; await p;
+  assert.strictEqual(g.data.autoSlot, null);
+});
+
+test('一键智能排场 · 弹层组件：每个点击都交给页面同名的方法；分包没到时占位是空的 view；进页面先取好', () => {
+  const xml = read('pkg-manage/components/auto-slot/auto-slot.wxml'), view = read('pages/draw-view/draw-view.wxml'), js = read('pages/draw-view/draw-view.js');
+  const kit = require('../pkg-manage/utils/slot-kit');
+  const saved = global.Component; let def = null;
+  global.Component = (x) => { def = x; };
+  const file = require.resolve('../pkg-manage/components/auto-slot/auto-slot'); delete require.cache[file];
+  try { require(file); } finally { global.Component = saved; }
+  const used = [...new Set([...xml.matchAll(/bind(?:tap|change)="(\w+)"/g)].map((m) => m[1]))];
+  used.forEach((n) => { assert.strictEqual(typeof kit.sheet[n], 'function', n); assert.strictEqual(typeof def.methods[n], 'function', n); });
+  let got = null;
+  def.methods.autoSlotGap.call({ triggerEvent: (n, d) => { got = [n, d]; } }, { currentTarget: { dataset: { g: 5 } }, detail: {} });
+  assert.deepStrictEqual(got, ['act', { name: 'autoSlotGap', dataset: { g: 5 }, value: undefined }]);
+  assert.strictEqual(def.data.courtRangeOpts[1][0], '到 1 号场');
+  assert.ok(/<auto-slot wx:if="\{\{canAutoSlot \|\| autoSlot\}\}" auto-slot="\{\{autoSlot\}\}" busy="\{\{busy\}\}" bind:act="autoSlotAct" \/>/.test(view));
+  assert.ok(/^<block wx:if="\{\{autoSlot\}\}">/.test(xml), '没打开时什么都不画');
+  assert.strictEqual(JSON.parse(read('pages/draw-view/draw-view.json')).componentPlaceholder['auto-slot'], 'view');
+  assert.ok(/this\.data\.isOwner && !ended && d\.status !== 'signup'\) this\.loadSlotKit\(\)/.test(js));
+  // 两个弹层共用的外框样式一样
+  const css = read('pages/draw-view/draw-view.wxss'), own = read('pkg-manage/components/auto-slot/auto-slot.wxss');
+  own.split('\n').filter((l) => /^\.(sheet|btn-primary\.sheet)/.test(l)).forEach((l) => assert.ok(css.includes(l), l));
 });
 
 module.exports = T;

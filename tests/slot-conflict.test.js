@@ -6,7 +6,8 @@ const vm = require('vm');
 const { createRequire } = require('module');
 const E = require('../utils/event');
 const ID = require('../utils/ident');
-const SC = require('../utils/slot-conflict');
+const SC = require('../pkg-manage/utils/slot-conflict');
+const { slotKitOn } = require('./async-require');
 const T = [];
 const test = (name, fn) => T.push({ name, fn });
 const plain = (v) => JSON.parse(JSON.stringify(v));
@@ -128,18 +129,20 @@ test('活动详情：有冲突时先提示涉及的场次和原因，「返回�
   const saved = [];
   const filename = path.resolve(__dirname, '../pages/draw-view/draw-view.js');
   let def;
+  const wx = {
+    showModal(o) { modal = o; o.success({ confirm: answer, cancel: !answer }); },
+    showToast() {},
+  };
   vm.runInNewContext(fs.readFileSync(filename, 'utf8'), {
     require: (id) => (id === '../../utils/db'
       ? { setFixtureSlot: async (drawId, key, slot) => { saved.push({ drawId, key, slot: plain(slot) }); return { slot }; }, cachedPlayersFull: () => [] }
       : createRequire(filename)(id)),
-    wx: {
-      showModal(o) { modal = o; o.success({ confirm: answer, cancel: !answer }); },
-      showToast() {},
-    },
+    wx,
     Page: (x) => { def = x; }, console, setTimeout, clearTimeout,
   });
   const v = Object.assign({}, def, { data: plain(def.data), setData(p) { Object.keys(p).forEach((k) => { this.data[k] = p[k]; }); } });
   v.id = 'g1'; v.d = d; v.uidOf = d.uidOf; v.items = []; v.renderSchedule = () => {};
+  slotKitOn(v, wx);
   v.data.isOwner = true; v.data.matches = [];
   const edit = (key, s) => { v.data.slotEdit = Object.assign({ key, title: '', date: '', time: '', court: '', courtIndex: 0 }, s); };
 
@@ -195,7 +198,7 @@ test('手动调场重校验（传 opts）：前后轮次倒序提醒，跨天也
   assert.deepStrictEqual(run({ '1-0': at('', '', '2026-12-27') }, '2-0', at('10:00', '1 号场')), [['1-0', '前面的轮次排在 12月27日 周日，这时还没打完']]);
   assert.deepStrictEqual(run({ '2-0': at('10:00', '1 号场') }, '1-0', at('', '', '2026-12-27')), [['2-0', '后面的轮次 12月26日 周六 10:00 就开打，来不及先打完这场']]);
   assert.deepStrictEqual(run({ '1-0': at('', '', '2026-12-26') }, '2-0', at('10:00', '1 号场')), []);
-  assert.strictEqual(require('../utils/auto-slot').mustPrecede({ mode: 'redblue' }, { key: 'rb1' }, { key: 'rb2' }), false, '红蓝对抗不分先后');
+  assert.strictEqual(require('../pkg-manage/utils/auto-slot').mustPrecede({ mode: 'redblue' }, { key: 'rb1' }, { key: 'rb2' }), false, '红蓝对抗不分先后');
 });
 
 test('手动调场重校验（传 opts）：小组赛＋淘汰赛只看真正会打进这一场的小组；开了空位补人的要等全部小组', () => {

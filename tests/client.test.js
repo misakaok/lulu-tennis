@@ -414,7 +414,7 @@ test('共享数据只读：各页面用到的统计、等级、亮点、生涯�
   PV.h2hView(m, 'alice', 'Alice', 'bob', 'Bob', v.tagsOf);
   d.forEach((x) => { E.progressOf(x, m); E.scheduleOf(x, m); });
   // 活动详情、活动录分页（2026-11-24 起用共享版）：对阵、场次冲突、退赛／弃权、找某一场
-  const SC = require(path.join(ROOT, 'utils/slot-conflict.js')), WV = require(path.join(ROOT, 'utils/withdraw-view.js'));
+  const SC = require(path.join(ROOT, 'pkg-manage/utils/slot-conflict.js')), WV = require(path.join(ROOT, 'utils/withdraw-view.js'));
   d.forEach((x) => {
     const items = E.scheduleOf(x, m);
     WV.withdrawView(x, items, () => true);
