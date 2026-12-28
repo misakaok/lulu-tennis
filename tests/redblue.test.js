@@ -410,6 +410,27 @@ test('战果长图：大比分、两队名单、各场比分；没同意公开�
   assert.ok(['红队', '蓝队', '蓝队胜', '第 1 场 · 双打'].every((t) => a.texts.includes(t)), a.texts.join('|'));
   assert.ok(b.texts.includes('蓝队胜') && !b.texts.includes('第 1 场 · 双打'));
   assert.ok(a.h > b.h - 400 && a.h === DP.measureHeight(full));
+  // 总分一样时写的是两队各赢了几局，叫「局数」，不叫「净胜局」
+  Object.assign(full.rb, { byGames: true });
+  assert.ok(draw(full).texts.includes(`蓝队胜 · 局数 ${full.rb.red.games}:${full.rb.blue.games}`));
+  assert.ok(/`局数 \$\{r\.red\.games\}/.test(read('pages/draw-view/draw-view.js')));
+});
+
+test('加场、换人、删场只作废活动缓存，战绩和球员不用重新拉', async () => {
+  const saved = global.wx, keep = {};
+  const files = ['cloud', 'memo'].map((n) => require.resolve(path.join(__dirname, '../utils', n + '.js')));
+  files.forEach((f) => { keep[f] = require.cache[f]; delete require.cache[f]; });
+  global.wx = { cloud: { callFunction: async () => ({ result: { ok: true } }) } };
+  try {
+    const memo = require('../utils/memo'), cloud = require('../utils/cloud');
+    memo.put('m', 'matches', [1], memo.epoch()); memo.put('d', 'draws', [2], memo.epoch());
+    assert.deepStrictEqual([memo.peek('m'), memo.peek('d')], [[1], [2]]);
+    await cloud.call('setBout', { drawId: 'd1' });
+    assert.deepStrictEqual([memo.peek('m'), memo.peek('d')], [[1], undefined]);
+  } finally {
+    files.forEach((f) => { if (keep[f]) require.cache[f] = keep[f]; else delete require.cache[f]; });
+    if (saved === undefined) delete global.wx; else global.wx = saved;
+  }
 });
 
 test('四人轮转已删除：代码里没有残留', () => {

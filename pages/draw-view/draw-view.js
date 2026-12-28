@@ -1123,7 +1123,7 @@ Page({
       a: r.red.score, b: r.blue.score,
       aw: all ? Math.round((r.red.score / all) * 1000) / 10 : 0, bw: all ? Math.round((r.blue.score / all) * 1000) / 10 : 0,
       win: r.winner, text: E.redblueText(r) || (r.done ? `还有 ${left} 场` : `共 ${r.total} 场`),
-      games: r.over && r.red.score === r.blue.score ? `净胜局 ${r.red.games}:${r.blue.games}` : '',
+      games: r.over && r.red.score === r.blue.score ? `局数 ${r.red.games}:${r.blue.games}` : '',
       red: people(r.red.members), blue: people(r.blue.members),
     };
   },

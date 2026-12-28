@@ -40,6 +40,7 @@ const WRITES = {
   submitLineup: ['draws'], // 遭遇赛交阵容：只改 lineups（活动详情重新读）
   revealLineups: ['draws'], // 遭遇赛公布阵容：只改活动的 lineups
   bannerAdd: ['banners'], bannerSet: ['banners'], bannerMove: ['banners'], bannerRemove: ['banners'], // 首页轮播图：和活动、战绩无关
+  setBout: ['draws'], // 红蓝对抗加场、换人、删没录分的场：只改活动的 bouts
   setPoolTier: ['draws'], // 遭遇赛管理员调 ABC 选手池档位：只改活动的 poolTiers
 };
 function invalidateAfter(action) {

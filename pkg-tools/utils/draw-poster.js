@@ -529,7 +529,7 @@ function drawRedblue(ctx, rb, y) {
   ctx.font = `bold 52px ${NUM_FONT}`;
   ctx.fillText(':', mid, y + 60);
   if (rb.text) {
-    const text = rb.text + (rb.byGames ? ` · 净胜局 ${rb.red.games}:${rb.blue.games}` : ''), lime = rb.winner !== 'draw';
+    const text = rb.text + (rb.byGames ? ` · 局数 ${rb.red.games}:${rb.blue.games}` : ''), lime = rb.winner !== 'draw';
     ctx.font = `bold 21px ${FONT}`;
     const tw = ctx.measureText(text).width + 32;
     roundRect(ctx, mid - tw / 2, y + 112, tw, 34, 17);
