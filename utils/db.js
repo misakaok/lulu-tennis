@@ -32,7 +32,7 @@ const tagOf = (hash) => (hash && BUILD ? hash + '|' + BUILD : '');
 const isTagged = (k, tag) => !!tag && cacheGet(k + '#of', '') === tag;
 const untag = (k) => { try { wx.removeStorageSync(k + '#of'); } catch (e) {} };
 const setTag = (k, tag) => { if (tag) { try { wx.setStorageSync(k + '#of', tag); } catch (e) {} } };
-// 大块缓存（比赛、球员、活动列表）：异步写，不卡界面；只在内容变了、重新整理时才写。
+// 大块缓存（球员、报名等；比赛和活动列表会超过 1MB，走下面分段的 bigSetLater）：异步写，不卡界面；只在内容变了、重新整理时才写。
 // 写完时缓存已经被清空过（成员资格被取消，见 forget），就把刚写进去的删掉。tag：来源标记（见上，不传就不动标记）
 function cacheSetLater(k, v, tag) {
   if (tag !== undefined) untag(k);
@@ -49,7 +49,7 @@ function cacheSetLater(k, v, tag) {
 }
 
 // 大数组本机缓存（2026-11-29）：微信本机存储单个 key 上限 1MB、总量 10MB，全部战绩约 1400 场就会超过 1MB
-// 导致整份写入失败、缓存被清掉。超过约 900KB 时按条目顺序拆成多段存（k@1…k@(n-1) 和头 k）：
+// 导致整份写入失败、缓存被清掉；活动列表带着完整对阵，一百多个活动也可能超过（2026-12-28 起同样分段）。超过约 900KB 时按条目顺序拆成多段存（k@1…k@(n-1) 和头 k）：
 // - 先写第 1～n-1 段，第 0 段（头）最后写，写完前不会暴露半截新数据
 // - 头和各段带同一个 stamp，防正在覆盖或中途失败时读到半新半旧的数据（缺一段或 stamp 不一致就当没缓存）
 // - 超过 6 段（约 5.4MB，给其他缓存留足 10MB 总量空间）或单条本身超上限就不缓存，删掉头和全部分段
@@ -551,10 +551,10 @@ const drawsShared = () => memo.raw('d:draws', 'draws', async () => {
   if (drawsKept && drawsKept.sig === sig) return drawsKept.value;
   const value = raw.map(publicDraw);
   drawsKept = { sig, value };
-  cacheSetLater('cache_draws', value);
+  bigSetLater('cache_draws', value);
   return value;
 }, [keyOf('draws', ORD_DRAWS)]);
-const cachedDraws = () => cacheGet('cache_draws', []).map(publicDraw);
+const cachedDraws = () => bigGet('cache_draws', []).map(publicDraw);
 const firstDraws = () => (drawsKept ? withoutRemoved(drawsKept.value) : cachedDraws()); // 先画页面用：同 firstMatchesOrNull（刚删除的去掉）
 
 async function getMatch(id) {
@@ -664,7 +664,7 @@ async function removeDraw(id, reason, title) {
   await cloudCall('removeDraw', { drawId: id, reason: reason || '' });
   removedDraws[id] = 1;
   lastRemoved = { id, title: title || '', at: Date.now() };
-  cacheSetLater('cache_draws', cachedDraws().filter((d) => d._id !== id));
+  bigSetLater('cache_draws', cachedDraws().filter((d) => d._id !== id));
 }
 // 刚删除的活动（UNDO_MS 内、还没撤回 / 关掉）：活动首页顶部显示「已删除 · 撤回」
 const UNDO_MS = 5 * 60 * 1000;

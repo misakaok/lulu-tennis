@@ -775,6 +775,35 @@ test('draw-view：报名中和已出签表的 bundle / 旧路径渲染一致（�
     if (status === 'signup') assert.strictEqual(bundle.joined, true);
   }
 });
+test('活动列表本机缓存分段：超上限拆段、冷启动拼回一致；删除活动后分段里也去掉；老格式照样能读', async () => {
+  const flush = async () => { await tick(); await tick(); await tick(); };
+  const env = createEnv(); env.load(); seed(env);
+  for (let i = 0; i < 12; i++) env.put('draws', { _id: 'x' + i, _openid: 'alice', title: '内部赛' + i, status: 'drawn', type: 'single', mode: 'bracket', size: 2, entrants: ['网球小艾', '网球大博'], lines: [{ name: '网球小艾' }, { name: '网球大博' }], createdAt: i });
+  const keys = (st) => Object.keys(st).filter((k) => /^cache_draws(@|$)/.test(k));
+  const oldAdmin = process.env.ADMIN_OPENIDS;
+  process.env.ADMIN_OPENIDS = 'alice';
+  const LIMIT = 1500;
+  let c = client(env, 'alice');
+  try {
+    c.db._setCachePartBytes(LIMIT);
+    const list = await c.db.drawsShared();
+    await flush();
+    assert.ok(c.storage.cache_draws.parts > 1 && keys(c.storage).length === c.storage.cache_draws.parts, '拆成多段');
+    keys(c.storage).forEach((k) => assert.ok(Buffer.byteLength(JSON.stringify(c.storage[k])) <= LIMIT, k + ' 不超过上限'));
+    assert.deepStrictEqual(c.db.cachedDraws(), JSON.parse(JSON.stringify(list)), '内容和顺序都一样');
+    c = client(env, 'alice', { storage: c.storage }); // 冷启动：第一帧就能用
+    c.db._setCachePartBytes(LIMIT);
+    assert.strictEqual(c.db.firstDraws().length, 13);
+    await c.db.removeDraw('x3', '活动取消');
+    await flush();
+    assert.deepStrictEqual(c.db.cachedDraws().map((d) => d._id), list.map((d) => d._id).filter((id) => id !== 'x3'));
+    c.storage.cache_draws = [env.coll('draws').d1]; // 以前版本存的普通数组
+    assert.deepStrictEqual(c.db.cachedDraws().map((d) => d._id), ['d1']);
+  } finally {
+    c.db._setCachePartBytes();
+    if (oldAdmin === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = oldAdmin;
+  }
+});
 test('删除活动：返回列表先去掉刚删的活动；活动、报名和战绩重新读（删掉的活动不再计入战绩）', async () => {
   const env = createEnv(); env.load(); seed(env);
   const oldAdmin = process.env.ADMIN_OPENIDS;
