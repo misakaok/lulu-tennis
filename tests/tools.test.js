@@ -411,7 +411,12 @@ test('个人全部比赛页（pages/history）：单双打、胜负、日期多�
   for (const f of ['pkg-manage/history/history.wxml', 'components/player-home/player-home.wxml']) {
     const x = read(f), n = f.indexOf('history') >= 0 ? 1 : 2;
     assert.strictEqual((x.match(/<view wx:if="\{\{item\.head\}\}" class="mr-hd">/g) || []).length, n, f);
-    assert.strictEqual((x.match(/<text class="mr-st">\{\{item\.sub\}\}<\/text>\s*<text wx:for="\{\{item\.tags\}\}"[^>]*class="ui-tag \{\{t\.cls\}\} mr-tag"/g) || []).length, n, f);
+    assert.strictEqual((x.match(/<text wx:if="\{\{item\.sub\}\}" class="mr-st">\{\{item\.sub\}\}<\/text>\s*<text wx:for="\{\{item\.tags\}\}"[^>]*class="mr-tag"/g) || []).length, n, f);
+    // 2026-12-28 改版：活动名放浅底条，不写「vs」，比分大数字靠右
+    assert.ok(!/mr-vs|>vs</.test(x), f);
+    assert.strictEqual((x.match(/class="mr-sc num /g) || []).length, n, f);
+    const css = read(f.replace('.wxml', '.wxss'));
+    assert.ok(/\.mr-hd \{[^}]*background: #F6F6FB/.test(css) && /\.mr-sc \{[^}]*text-align: right/.test(css), f);
   }
   const mk = (id, drawId, stage, mate) => PV.matchRow({ _id: id, date: '2026-12-26', drawId, drawTitle: '圣诞赛', stage, a: mate ? ['我', mate] : ['我'], b: ['甲'], winner: 'a', sets: [{ a: 4, b: 1 }] }, 'x', '我', {});
   const heads = PV.inlineTags([mk('1', 'd1', '单淘汰 · 最后一轮 · 双打', '乙'), mk('2', 'd1', '单淘汰 · 4 强 · 单打'), mk('3', 'd2', 'A 组 · 第 2 轮')]);
@@ -419,6 +424,12 @@ test('个人全部比赛页（pages/history）：单双打、胜负、日期多�
   const five = [{ tags: [1, 2, 3, 4, 5] }, { tags: [1] }];
   assert.deepStrictEqual(PV.inlineTags(five).map((r) => r.tags.length), [2, 1]);
   assert.strictEqual(five[0].tags.length, 5, '不改共享数据');
+  // 只打一盘的抢七：小分挪进「抢七」标签，标签多了也留着；没有标签的、打几盘的照旧写在比分里
+  const T = (k, t) => ({ k, t, cls: '' }), tb = T('tb', '抢七');
+  const tbRows = [{ score: '7-6(7-5)', tags: [tb] }, { score: '6-7(5-7)', tags: [T('upset', '爆冷'), T('stop', '终结 4 连胜'), tb] }, { score: '3-4(1-7)', tags: [] }, { score: '7-6(7-5) 4-2', tags: [tb] }, { score: '', tags: [] }];
+  assert.deepStrictEqual(PV.inlineTags(tbRows).map((r) => [r.score, r.tags.map((t) => t.t).join()]),
+    [['7-6', '抢七 7-5'], ['6-7', '爆冷,抢七 5-7'], ['3-4(1-7)', ''], ['7-6(7-5) 4-2', '抢七'], ['', '']]);
+  assert.strictEqual(tb.t, '抢七', '标签是共享数据，不能改');
   assert.ok(/共 \{\{totalCount\}\} 条记录/.test(wxml) && !/\{\{totalCount\}\} 场/.test(wxml));
 });
 

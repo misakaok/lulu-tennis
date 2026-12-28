@@ -114,18 +114,18 @@
     </view>
     <view wx:if="{{!h2h.total}}" class="muted">{{h2h.partner && h2h.partner.played ? '还没有隔网交手过' : '还没有交手过'}}</view>
     <block wx:for="{{h2h.rows}}" wx:key="id">
-      <view wx:if="{{item.head}}" class="mr-hd"><text class="mr-ev">{{item.event}}</text><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.md}}</text></view>
+      <view wx:if="{{item.head}}" class="mr-hd"><text class="mr-ev">{{item.event}}</text><text wx:if="{{!item.dupDate}}" class="mr-date num">{{item.md}}</text></view>
       <view class="mr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
         <text wx:if="{{item.outcomeTag}}" class="mr-res wo" style="width:{{h2h.cols.tag}}rpx">{{item.outcomeTag}}</text>
         <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}" style="width:{{h2h.cols.tag}}rpx">{{item.win ? '我胜' : '我负'}}</text>
         <view class="mr-l">
-          <view class="mr-opp"><text class="mr-vs">vs</text>{{item.opp}}</view>
+          <view class="mr-opp">{{item.opp}}</view>
           <view wx:if="{{item.sub || item.tags.length}}" class="mr-sub">
-            <text class="mr-st">{{item.sub}}</text>
-            <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text>
+            <text wx:if="{{item.sub}}" class="mr-st">{{item.sub}}</text>
+            <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="mr-tag">{{t.t}}</text>
           </view>
         </view>
-        <text class="mr-sc" style="min-width:{{h2h.cols.sc}}rpx">{{item.score}}</text>
+        <text class="mr-sc num {{item.win ? '' : 'l'}}">{{item.score}}</text>
       </view>
     </block>
     <view wx:if="{{h2h.total > h2h.rows.length}}" class="h2h-more">只显示最近 {{h2h.rows.length}} 场，共 {{h2h.total}} 场</view>
@@ -185,18 +185,18 @@
     <view class="card-title row-t"><text>近期比赛</text><text wx:if="{{total}}" class="more" bindtap="allHistory">全部 {{total}} 场 ›</text></view>
     <view wx:if="{{!recent.length}}" class="muted">还没有正式比赛记录</view>
     <block wx:for="{{recent}}" wx:key="id">
-      <view wx:if="{{item.head}}" class="mr-hd"><text class="mr-ev">{{item.event}}</text><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.md}}</text></view>
+      <view wx:if="{{item.head}}" class="mr-hd"><text class="mr-ev">{{item.event}}</text><text wx:if="{{!item.dupDate}}" class="mr-date num">{{item.md}}</text></view>
       <view class="mr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
         <text wx:if="{{item.outcomeTag}}" class="mr-res wo" style="width:{{cols.tag}}rpx">{{item.outcomeTag}}</text>
         <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}" style="width:{{cols.tag}}rpx">{{item.win ? '胜' : '负'}}</text>
         <view class="mr-l">
-          <view class="mr-opp"><text class="mr-vs">vs</text>{{item.opp}}</view>
+          <view class="mr-opp">{{item.opp}}</view>
           <view wx:if="{{item.sub || item.tags.length}}" class="mr-sub">
-            <text class="mr-st">{{item.sub}}</text>
-            <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text>
+            <text wx:if="{{item.sub}}" class="mr-st">{{item.sub}}</text>
+            <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="mr-tag">{{t.t}}</text>
           </view>
         </view>
-        <text class="mr-sc" style="min-width:{{cols.sc}}rpx">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
+        <text class="mr-sc num {{item.win ? '' : 'l'}}">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
       </view>
     </block>
   </view>

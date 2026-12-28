@@ -8,7 +8,7 @@ const RT = require('../../utils/rating');
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const RECENT = 5;
-// 交手记录的行和近期比赛一样：亮点标签和对手同一行，最多 2 个（h2hView 每次返回新对象，可以直接改）
+// 交手记录的行和近期比赛一样排（h2hView 每次返回新对象，可以直接改）
 const h2hOf = (h) => { if (h) h.rows = PV.inlineTags(h.rows); return h; };
 
 Component({
@@ -144,12 +144,12 @@ Component({
       // 克星 · 苦主：本人的写「你」，别人的写昵称（和球风数据页同一个口径）；「我的」页不放（12-28 用户要求）
       const cv = v.profile ? v.career : null;
       const rivals = cv && !mine ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : v.profile.name) : null;
-      const recentSlice = mine ? [] : v.rows.slice(0, RECENT);
+      const recent = mine ? [] : PV.inlineTags(v.rows.slice(0, RECENT));
       const patch = Object.assign({
         rivals,
         h2h: me && v.profile ? h2hOf(PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf)) : null,
         view: shown, report: mine ? null : report, isSelf, statsKnown: !!known,
-        recent: mine ? [] : PV.inlineTags(recentSlice), cols: mine ? { tag: 56, sc: 0 } : PV.rowCols(recentSlice), form, total: v.rows.length,
+        recent, cols: PV.rowCols(recent), form, total: v.rows.length,
       }, simPatch);
       if (mine && this.data.badgeSheet) patch.sheetBadges = this.careerBadges;
       setChanged(this, patch);

@@ -595,27 +595,30 @@ function annualView(view, matches, key, name, yearStr, racketStats) {
 }
 
 // 比赛列表右边三列对齐（2026-11-30 用户要求）：胜负标签统一用这一屏最宽的那个的宽度（「弃权胜」「对手退赛」比「胜」宽），
-//   比分列宽按这一屏最长的比分估（28rpx 粗体：数字和横线约 16rpx、括号约 10rpx、空格约 8rpx），短比分靠左写，箭头留固定宽度。
+//   比分靠右、贴着箭头写（2026-12-28），有多长占多宽，箭头留固定宽度。
 // 全部比赛、近期比赛、交手记录的行（2026-12-27 改版）：同一天同一个活动连着的几场，只在第一场上面写一次活动名和日期（head）；
-//   亮点标签在对手下面那行小字后面，最多留 2 个，多的不显示
+//   亮点标签在对手下面那行小字后面，最多留 2 个，多的不显示；
+//   只打一盘的抢七，小分写进标签（「抢七 7-5」），比分只写 7-6，免得比分那列忽宽忽窄（2026-12-28）；这种「抢七」一定留着，不会被挤掉
 const INLINE_TAGS = 2;
+const ONE_TB = /^(\d+-\d+)\((\d+-\d+)\)$/;
 function inlineTags(rows) {
   return (rows || []).map((r, i) => {
-    const p = rows[i - 1];
-    return Object.assign({}, r, { tags: (r.tags || []).slice(0, INLINE_TAGS), head: !p || p.date !== r.date || p.drawId !== r.drawId || p.event !== r.event });
+    const p = rows[i - 1], all = r.tags || [];
+    let tags = all.slice(0, INLINE_TAGS), score = r.score;
+    const one = ONE_TB.exec(score || ''), tb = one && all.find((t) => t.k === 'tb');
+    if (tb) { // 没有「抢七」标签的（中途退赛等）小分照旧写在比分里
+      const pts = Object.assign({}, tb, { t: `${tb.t} ${one[2]}` }); // 标签是共享数据，复制了再改
+      tags = tags.indexOf(tb) >= 0 ? tags.map((t) => (t === tb ? pts : t)) : tags.slice(0, INLINE_TAGS - 1).concat(pts);
+      score = one[1];
+    }
+    return Object.assign({}, r, { tags, score, head: !p || p.date !== r.date || p.drawId !== r.drawId || p.event !== r.event });
   });
 }
 
 function rowCols(rows, winText) {
-  let tag = 56, sc = 0; // 标签 22rpx 字：每字 22 + 左右内边距 20，最少 56
-  (rows || []).forEach((r) => {
-    const t = r.outcomeTag || winText || '胜';
-    tag = Math.max(tag, t.length * 22 + 20);
-    let w = 0;
-    for (const ch of String(r.score || '')) w += /[()\[\]]/.test(ch) ? 10 : ch === ' ' ? 8 : 16;
-    sc = Math.max(sc, w);
-  });
-  return { tag, sc: sc ? sc + 4 : 0 };
+  let tag = 56; // 标签 22rpx 字：每字 22 + 左右内边距 20，最少 56
+  (rows || []).forEach((r) => { tag = Math.max(tag, (r.outcomeTag || winText || '胜').length * 22 + 20); });
+  return { tag };
 }
 
 module.exports = { radarSvgUri, rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, rivalsView, NONE };

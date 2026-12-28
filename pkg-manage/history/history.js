@@ -96,7 +96,7 @@ Page({
     const page = Math.min(Math.max(1, this.page || 1), totalPages);
     this.page = page;
     const start = (page - 1) * PAGE;
-    const shown = PV.inlineTags(list.slice(start, start + PAGE)); // 亮点标签和对手同一行，最多 2 个
+    const shown = PV.inlineTags(list.slice(start, start + PAGE)); // 亮点标签最多 2 个，抢七小分写进标签
     const pageOpts = [];
     for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
     const hasFilter = typeFilter !== 'all' || resFilter !== 'all' || !!pickDate;

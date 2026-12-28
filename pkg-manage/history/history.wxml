@@ -30,18 +30,18 @@
   <view wx:if="{{!shown.length && !loading}}" class="muted">{{hasFilter ? '没有符合条件的比赛记录' : '没有比赛记录'}}</view>
   <view class="card list">
     <block wx:for="{{shown}}" wx:key="id">
-      <view wx:if="{{item.head}}" class="mr-hd"><text class="mr-ev">{{item.event}}</text><text wx:if="{{!item.dupDate}}" class="mr-date">{{item.date}}</text></view>
+      <view wx:if="{{item.head}}" class="mr-hd"><text class="mr-ev">{{item.event}}</text><text wx:if="{{!item.dupDate}}" class="mr-date num">{{item.date}}</text></view>
       <view class="mr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="openMatch">
         <text wx:if="{{item.outcomeTag}}" class="mr-res wo" style="width:{{cols.tag}}rpx">{{item.outcomeTag}}</text>
         <text wx:else class="mr-res {{item.win ? 'w' : 'l'}}" style="width:{{cols.tag}}rpx">{{item.win ? '胜' : '负'}}</text>
         <view class="mr-l">
-          <view class="mr-opp"><text class="mr-vs">vs</text>{{item.opp}}</view>
+          <view class="mr-opp">{{item.opp}}</view>
           <view wx:if="{{item.sub || item.tags.length}}" class="mr-sub">
-            <text class="mr-st">{{item.sub}}</text>
-            <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="ui-tag {{t.cls}} mr-tag">{{t.t}}</text>
+            <text wx:if="{{item.sub}}" class="mr-st">{{item.sub}}</text>
+            <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="mr-tag">{{t.t}}</text>
           </view>
         </view>
-        <text class="mr-sc" style="min-width:{{cols.sc}}rpx">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
+        <text class="mr-sc num {{item.win ? '' : 'l'}}">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
       </view>
     </block>
   </view>

@@ -535,15 +535,14 @@ test('排行页分页：默认显示前 10 人，上拉触底（onReachBottom）
   assert.ok(/\.load-dots view \{[^}]*\}/.test(read('app.wxss')) && !/ani-dot/.test(read('app.wxss')), '小点静止不跳（2026-12-06 只留三处动画）');
 });
 
-test('比赛列表右边三列对齐：胜负标签同宽、比分列按最长的比分留宽、箭头没有也占位（2026-11-30）', () => {
+test('比赛列表右边三列对齐：胜负标签同宽、比分靠右不留宽、箭头没有也占位（2026-11-30，12-28 改靠右）', () => {
   const c = PV.rowCols([{ win: false, score: '0-4' }, { outcomeTag: '弃权胜', score: '' }, { win: true, score: '3-4(1-7)' }]);
   assert.ok(c.tag >= 80, '有「弃权胜」时所有标签都按它的宽度');
-  assert.ok(c.sc > PV.rowCols([{ win: true, score: '4-0' }]).sc, '比分列按这一屏最长的比分留宽');
-  assert.deepStrictEqual(PV.rowCols([]), { tag: 56, sc: 0 });
+  assert.deepStrictEqual(PV.rowCols([]), { tag: 56 });
   for (const f of ['components/player-home/player-home.wxml', 'pkg-manage/history/history.wxml']) {
     const s = read(f);
     assert.ok(!/class="mr-res[^"]*">/.test(s), `${f}：胜负标签要带统一宽度`);
-    assert.ok(!/<text class="mr-sc">/.test(s), `${f}：比分要带列宽`);
+    assert.ok(!/class="mr-sc[^>]*style=/.test(s), `${f}：比分不留宽，免得一场长比分把别的行的名字截断`);
     assert.ok(!/wx:if="\{\{item\.delta\}\}" class="mr-d/.test(s), `${f}：涨跌箭头没有也要占位`);
   }
 });
