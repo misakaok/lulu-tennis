@@ -45,7 +45,7 @@
       </view>
     </view>
     <view wx:if="{{eggNone && !loading}}" class="empty">
-      <image class="empty-art" src="/images/badges/champ.png" mode="aspectFit" />
+      <image class="empty-art" src="/images/art-cup.png" mode="aspectFit" />
       <view>{{eggNoneText}}</view>
     </view>
     <block wx:else>
@@ -86,7 +86,7 @@
   </block>
   <block wx:else>
   <view wx:if="{{none && !loading}}" class="empty">
-    <image class="empty-art" src="/images/badges/champ.png" mode="aspectFit" />
+    <image class="empty-art" src="/images/art-cup.png" mode="aspectFit" />
     <view>{{emptyText}}</view>
   </view>
 

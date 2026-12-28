@@ -161,7 +161,7 @@
   <view wx:if="{{rivals}}" class="card rv-card">
     <view class="card-title">克星 · 苦主</view>
     <view class="rv-row">
-      <view wx:for="{{rivals}}" wx:key="k" class="rv {{item.k}}" hover-class="{{item.uid ? 'tap-on' : 'none'}}" data-uid="{{item.uid}}" bindtap="openRival">
+      <view wx:for="{{rivals}}" wx:key="k" class="rv {{item.k}}" data-uid="{{item.uid}}" bindtap="openRival">
         <text class="ui-tag rv-l">{{item.l}}</text>
         <pl-av class="avatar sm rv-av" uid="{{item.uid}}" name="{{item.name}}" />
         <view class="rv-who"><view class="rv-n">{{item.name}}</view><view class="rv-line">{{item.line}}</view></view>

@@ -56,20 +56,22 @@ test('冠军卡：双打冠军两个头像，对手写队名', () => {
   assert.strictEqual(data.isDouble, true);
 });
 
-test('冠军路线：冠军赢下的每一场标 cp、冠军那一行标 cw，下一轮冠军所在格子标 cpIn；没决出冠军不标', () => {
+test('冠军路线：冠军赢下的每一场标 cp、冠军那一行标 cw；没决出冠军不标', () => {
   const run = board();
-  const flags = (data) => data.rounds.map((rd) => rd.matches.map((m) => [!!m.cp, !!m.cpIn, !!m.a.cw, !!m.b.cw]));
-  assert.deepStrictEqual(flags(run(d4, semis)), [[[false, false, false, false], [false, false, false, false]], [[false, false, false, false]]]);
+  const flags = (data) => data.rounds.map((rd) => rd.matches.map((m) => [!!m.cp, !!m.a.cw, !!m.b.cw]));
+  assert.deepStrictEqual(flags(run(d4, semis)), [[[false, false, false], [false, false, false]], [[false, false, false]]]);
   const data = run(d4, semis.concat(fin({ winner: 'b', sets: [{ a: 3, b: 6 }] })));
-  assert.deepStrictEqual(flags(data), [[[false, false, false, false], [true, false, true, false]], [[true, true, false, true]]], '林晨：4 强 a 边、最后一轮 b 边');
+  assert.deepStrictEqual(flags(data), [[[false, false, false], [true, true, false]], [[true, false, true]]], '林晨：4 强 a 边、最后一轮 b 边');
   const xml = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxss'), 'utf8');
-  assert.ok(/\{\{m\.cp \? 'cp' : ''\}\}/.test(xml) && /\{\{m\.cpIn \? 'cp-in' : ''\}\}/.test(xml) && /\{\{m\.a\.cw \? 'cw' : ''\}\}/.test(xml) && /\{\{m\.b\.cw \? 'cw' : ''\}\}/.test(xml));
-  assert.ok(/\.link\.cp \{[^}]*#A4C41B/.test(css) && /\.cell\.has-in\.cp-in::before \{[^}]*#A4C41B/.test(css) && /\.pl\.win\.cw::before \{[^}]*#A4C41B/.test(css), '冠军路线用黄绿');
-  // 冠军连线交点严丝合缝：4rpx 线居中在 36rpx 列距的中轴（16..20rpx），上下支路和进线在交点完全重叠 4×4rpx 且 z-index 叠在普通线上方
-  assert.ok(/\.link\.cp \{[^}]*z-index: 2;[^}]*right: -20rpx;[^}]*width: 20rpx;/.test(css), '冠军竖线居中对齐中轴并置顶');
-  assert.ok(/\.link\.down\.cp \{[^}]*bottom: -2rpx;/.test(css) && /\.link\.up\.cp \{[^}]*top: -2rpx;/.test(css), '上下支路延伸过交点');
-  assert.ok(/\.cell\.has-in\.cp-in::before \{[^}]*z-index: 2;[^}]*left: -20rpx;[^}]*width: 20rpx;/.test(css), '右侧进线水平重叠交点');
+  assert.ok(/\{\{m\.cp \? 'cp' : ''\}\}/.test(xml) && /\{\{m\.a\.cw \? 'cw' : ''\}\}/.test(xml) && /\{\{m\.b\.cw \? 'cw' : ''\}\}/.test(xml));
+  assert.ok(/\.link\.cp \{[^}]*z-index: 1;[^}]*#A4C41B/.test(css) && /\.pl\.win\.cw::before \{[^}]*#A4C41B/.test(css), '冠军路线用黄绿，叠在最上面');
+  // 每一场自己画完整的一条弯线接到下一场，粗细一样、只换颜色：交点不会看着断开；滚动区铺到屏幕边，线不在半路被裁掉
+  assert.ok(!/has-in|cp-in/.test(xml + css) && /\.link \{[^}]*width: 36rpx;/.test(css) && /\.link\.down::after \{[^}]*border-bottom-left-radius/.test(css) && /\.link\.up::after \{[^}]*border-top-left-radius/.test(css));
+  // rpx 各自取整：两半的竖线都按 20rpx − 4rpx 定位，任何屏宽都对齐（12-28 从右边量时错开过 1 像素）
+  assert.ok(/\.link::before \{ left: 0; width: 20rpx; border-right-width: 4rpx; \}/.test(css) && /\.link::after \{ left: 20rpx; margin-left: -4rpx; right: 0; border-left-width: 4rpx; \}/.test(css));
+  assert.ok(!/\.link\.cp \{[^}]*width/.test(css) && !/\.link\.done/.test(css), '冠军路线不单独加粗，其他线一律淡灰紫');
+  assert.ok(/\.scroller \{[^}]*margin: 0 -28rpx;/.test(css) && /id="\{\{rd\.id\}\}" class="col-at"/.test(xml));
 });
 
 test('冠军卡：遭遇赛三人各自头像 + 名字并排，决赛结果单独占一行、不省略；单打双打照旧', () => {

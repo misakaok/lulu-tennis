@@ -328,7 +328,7 @@
           <view wx:elif="{{item.tieHead.lockedNote}}" class="tie-lock">{{item.tieHead.lockedNote}}</view>
         </view>
         <view wx:elif="{{item.tieHead}}" class="tie-gap"></view>
-        <view id="sch-{{item.key}}" class="sch {{item.status}} {{item.mine ? 'mine' : ''}} {{focus === item.key ? 'focus' : ''}}" hover-class="tap-on" data-key="{{item.key}}" bindtap="tapItem">
+        <view id="sch-{{item.key}}" class="sch {{item.status}} {{item.mine ? 'mine' : ''}} {{focus === item.key ? 'focus' : ''}}" data-key="{{item.key}}" bindtap="tapItem">
           <view class="sch-top">
             <text class="sch-stage">{{item.stage}}</text>
             <text class="sch-st">{{item.status === 'done' ? '已完赛' : ended ? '未进行' : item.status === 'ready' ? (item.mine ? '待录分 ›' : '待赛') : '待定'}}</text>

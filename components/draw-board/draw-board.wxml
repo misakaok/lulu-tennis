@@ -55,7 +55,7 @@
         <text class="champ-mn">{{av.name}}</text>
       </view>
     </view>
-    <image class="champ-cup" src="/images/badges/champ.png" mode="aspectFit" />
+    <image class="champ-cup" src="/images/art-cup.png" mode="aspectFit" />
     <view class="champ-foot">
       <text class="champ-lbl">冠军</text><text wx:if="{{champion.seed}}" class="g-seed num">{{champion.seed}}</text>
       <view wx:if="{{champion.finalOpp}}" class="champ-final">决赛 <text wx:if="{{champion.finalScore}}" class="champ-score num">{{champion.finalScore}}</text> 胜 {{champion.finalOpp}}<text wx:if="{{champion.finalTag}}">（{{champion.finalTag}}）</text></view>
@@ -69,7 +69,7 @@
       <view class="champ-line"><text class="champ-name">{{champion.name}}</text><text class="champ-lbl">冠军</text><text wx:if="{{champion.seed}}" class="g-seed num">{{champion.seed}}</text></view>
       <view wx:if="{{champion.finalOpp}}" class="champ-final">决赛 <text wx:if="{{champion.finalScore}}" class="champ-score num">{{champion.finalScore}}</text> 胜 {{champion.finalOpp}}<text wx:if="{{champion.finalTag}}">（{{champion.finalTag}}）</text></view>
     </view>
-    <image class="champ-cup" src="/images/badges/champ.png" mode="aspectFit" />
+    <image class="champ-cup" src="/images/art-cup.png" mode="aspectFit" />
   </view>
 
   <scroll-view wx:if="{{rounds.length > 2 || isDouble}}" scroll-x class="rd-nav" enhanced show-scrollbar="{{false}}">
@@ -80,11 +80,12 @@
 
   <scroll-view scroll-x scroll-into-view="{{scrollInto}}" class="scroller" enhanced show-scrollbar="{{false}}">
     <view class="bracket">
-      <view wx:for="{{rounds}}" wx:key="id" wx:for-item="rd" wx:for-index="r" id="{{rd.id}}" class="col {{isDouble ? 'dbl' : ''}} {{isTeam ? 'team' : ''}}">
+      <view wx:for="{{rounds}}" wx:key="id" wx:for-item="rd" wx:for-index="r" class="col {{isDouble ? 'dbl' : ''}} {{isTeam ? 'team' : ''}}">
+        <view id="{{rd.id}}" class="col-at"></view>
         <view wx:if="{{!(rounds.length > 2 || isDouble)}}" class="col-title">{{rd.name}}</view>
         <view class="col-body" style="height:{{colH}}rpx">
-          <view wx:for="{{rd.matches}}" wx:key="key" wx:for-item="m" class="cell {{r > 0 ? 'has-in' : ''}} {{r > 0 && m.lit ? 'lit' : ''}} {{m.cpIn ? 'cp-in' : ''}}">
-            <view class="match {{!m.auto && !m.hasBye && editable ? 'tappable' : ''}} {{m.ready && !m.done ? 'pending' : ''}}" hover-class="{{!m.auto && !m.hasBye && editable ? 'tap-row-on' : ''}}" data-r="{{r}}" data-i="{{index}}" bindtap="tapMatch">
+          <view wx:for="{{rd.matches}}" wx:key="key" wx:for-item="m" class="cell">
+            <view class="match {{!m.auto && !m.hasBye && editable ? 'tappable' : ''}} {{m.ready && !m.done ? 'pending' : ''}}" data-r="{{r}}" data-i="{{index}}" bindtap="tapMatch">
               <view class="pl {{isTeam && m.a.mems.length ? 'tm' : ''}} {{m.a.win ? 'win' : ''}} {{m.a.lose ? 'lose' : ''}} {{m.a.mine ? 'mine' : ''}} {{m.a.cw ? 'cw' : ''}}">
                 <!-- 遭遇赛：一队三人各占一行（不叠头像），阵容定了标「单打 / 双打」，和积分榜一样 -->
                 <view wx:if="{{isTeam && m.a.mems.length}}" class="pl-mems" style="grid-template-columns: auto {{pmemW}}rpx auto">
@@ -130,7 +131,7 @@
                 <text wx:elif="{{m.b.win && !m.b.tag}}" class="tick">✓</text>
               </view>
             </view>
-            <view wx:if="{{rounds.length - 1 > r}}" class="link {{index % 2 === 0 ? 'down' : 'up'}} {{m.done ? 'done' : ''}} {{m.cp ? 'cp' : ''}}"></view>
+            <view wx:if="{{rounds.length - 1 > r}}" class="link {{index % 2 === 0 ? 'down' : 'up'}} {{m.cp ? 'cp' : ''}}"></view>
           </view>
         </view>
       </view>
@@ -143,7 +144,7 @@
       <text wx:if="{{third.done}}" class="third-sub">已决出</text>
       <text wx:elif="{{third.ready}}" class="third-sub">待赛</text>
     </view>
-    <view class="match {{editable ? 'tappable' : ''}} {{third.ready && !third.done ? 'pending' : ''}}" hover-class="{{editable ? 'tap-row-on' : ''}}" bindtap="tapThird">
+    <view class="match {{editable ? 'tappable' : ''}} {{third.ready && !third.done ? 'pending' : ''}}" bindtap="tapThird">
       <view class="pl {{third.a.win ? 'win' : ''}} {{third.a.lose ? 'lose' : ''}} {{third.a.mine ? 'mine' : ''}}">
         <view wx:if="{{third.a.avs.length}}" class="pl-avs">
           <pl-av wx:for="{{third.a.avs}}" wx:key="name" wx:for-item="av" wx:for-index="ai" class="pl-av {{ai ? 'ov' : ''}}" uid="{{av.uid}}" name="{{av.name}}" gender="{{av.gender}}" />

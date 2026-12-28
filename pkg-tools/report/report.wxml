@@ -95,7 +95,7 @@
       <block wx:if="{{view.relations}}">
         <view class="card-title row-t"><text>对手与拍档</text></view>
         <view class="rl-row">
-          <view wx:for="{{view.relations}}" wx:key="l" class="rl" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="openPlayer">
+          <view wx:for="{{view.relations}}" wx:key="l" class="rl" data-uid="{{item.uid}}" bindtap="openPlayer">
             <text class="rl-l">{{item.l}}</text>
             <view wx:if="{{item.none}}" class="rl-av none">?</view><pl-av wx:else class="rl-av" uid="{{item.uid}}" name="{{item.name}}" />
             <text class="rl-n {{item.none ? 'none' : ''}}">{{item.none ? '暂无' : item.name}}</text>

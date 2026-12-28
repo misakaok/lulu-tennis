@@ -114,7 +114,6 @@ function decorateMatch(d, m, isMe, picks, idx) {
   });
   m.hasSets = hasSets;
   m.done = !!(m.a.win || m.b.win);
-  m.lit = !!((m.a && m.a.name) || (m.b && m.b.name));
   if (E.isTeam(d)) ['a', 'b'].forEach((k) => { m[k].mems = tieMembers(d, m, k, picks); });
   return m;
 }
@@ -203,15 +202,13 @@ Component({
           third.b.rankTag = third.done ? (third.b.win ? '第 3 名' : '第 4 名') : '';
         }
         rounds = v.rounds; champion = championOf(d, v.champion, rounds);
-        // 冠军路线（2026-12-09 用户选的黄绿版）：决出冠军后，冠军赢下的每一场标 cp（连线加粗变黄绿）、冠军那一行标 cw（左竖条变黄绿），
-        // 下一轮冠军所在的格子标 cpIn（进来的横线也变黄绿）；冠军没决出时不画
+        // 冠军路线（2026-12-09 用户选的黄绿版）：决出冠军后，冠军赢下的每一场标 cp（到下一场的连线变黄绿）、冠军那一行标 cw（左竖条变黄绿）；冠军没决出时不画
         if (champion) {
           const cn = champion.name;
-          rounds.forEach((rd, rIdx) => rd.matches.forEach((m) => {
+          rounds.forEach((rd) => rd.matches.forEach((m) => {
             const s = m.a.win && m.a.name === cn ? 'a' : m.b.win && m.b.name === cn ? 'b' : '';
             m.cp = !!s;
             if (s) m[s].cw = true;
-            m.cpIn = rIdx > 0 && (m.a.name === cn || m.b.name === cn);
           }));
         }
         colH = (rounds.length ? rounds[0].matches.length : 0) * (isTeam ? 404 : 176); // 遭遇赛一队三行，格子高一些

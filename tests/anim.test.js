@@ -50,6 +50,24 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   // 点球员进主页不加按下反馈（2026-12-13 用户说点头像闪一下白：行按下变淡到一半，跳转时还没恢复）：播报台（冠军 / 亚季军）、榜单行、蛋榜名字
   assert.ok(!/class="(?:tr|c-hero|c-lead|c-run|eg-p)[^"]*"[^>]*hover-class/.test(rkw) && (rkw.match(/bindtap="tapPlayer"/g) || []).length === 4, '排行页点球员不加按下反馈');
   assert.ok(/class="su-row" data-uid="\{\{p\.uid\}\}" bindtap="openPlayer"/.test(read('pages/draw-view/draw-view.wxml')), '活动详情报名名单点球员也不加按下反馈');
+  // 带头像的整行按下变淡，照片会闪一下白（12-28 LULU 积分榜又遇到）：除了选人弹层的小格子，头像外面都不能有 hover-class
+  const bad = [];
+  const walk = (dir) => fs.readdirSync(path.join(__dirname, '..', dir), { withFileTypes: true }).forEach((f) => {
+    const p = `${dir}/${f.name}`;
+    if (f.isDirectory()) { walk(p); return; }
+    if (!/\.wxml$/.test(f.name) || /member-sheet/.test(p)) return;
+    const open = [];
+    const re = /<(\/?)([\w-]+)((?:"[^"]*"|'[^']*'|[^>"'])*?)(\/?)>/g;
+    const s = read(p).replace(/<!--[\s\S]*?-->/g, '');
+    for (let m = re.exec(s); m; m = re.exec(s)) {
+      if (m[1]) { while (open.length && open.pop().t !== m[2]); continue; }
+      const hover = /hover-class="(?!none")/.test(m[3]);
+      if (m[2] === 'pl-av' && (hover || open.some((x) => x.hover))) bad.push(p);
+      if (!m[4]) open.push({ t: m[2], hover });
+    }
+  });
+  ['pages', 'components', 'pkg-tools', 'pkg-manage'].forEach(walk);
+  assert.deepStrictEqual(bad, [], '带头像的行不加按下变淡');
   assert.ok(/class="rate-fill" style/.test(rkw), '胜率条不要生长动画');
   assert.ok(!/\.rate-fill \{[^}]*transition/.test(fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxss'), 'utf8')), '胜率条不要宽度过渡');
   // 战绩页 onHide 保留 Anim.covered / Anim.LEAVE_MS（不漏消息判定是否切走 tab，和动画无关）
