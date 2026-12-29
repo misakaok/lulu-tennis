@@ -758,6 +758,19 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
     assert.strictEqual(dp.data.ready, true);
     assert.strictEqual(dp.data.hasGroups, true);
     assert.strictEqual(dp.data.canSave, true);
+    // 画不出来：按钮变灰（手上没有图了），再点一下同一个就重画
+    const realImg = mockWx.canvasToTempFilePath, realErr = console.error;
+    mockWx.canvasToTempFilePath = (o) => o.fail({ errMsg: 'fail' });
+    console.error = () => {};
+    dp.setMode({ currentTarget: { dataset: { v: 'compact' } } });
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    assert.deepStrictEqual([dp.data.busy, dp.data.canSave], [false, false]);
+    mockWx.canvasToTempFilePath = realImg; console.error = realErr;
+    dp.setMode({ currentTarget: { dataset: { v: 'compact' } } });
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    assert.strictEqual(dp.data.canSave, true);
+    dp.setMode({ currentTarget: { dataset: { v: 'full' } } });
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
     const fullCvH = dp.data.cvH;
     const front0 = dp.data.front;
     assert.strictEqual(dp.data.cvHs[front0], fullCvH, '卡片高度跟着显示着的那块画布');

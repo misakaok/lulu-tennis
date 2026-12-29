@@ -120,7 +120,7 @@ Page({
     if (this.skipShow) { this.skipShow = false; return; }
     this.load();
   },
-  onUnload() { this.gone = true; clearTimeout(this.focusTimer); }, // 关闭后不再画分享封面
+  onUnload() { this.gone = true; clearTimeout(this.focusTimer); clearTimeout(this.scrollTimer); }, // 关闭后不再画分享封面
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     this.load().then(() => wx.stopPullDownRefresh()); },
 
@@ -1299,7 +1299,8 @@ Page({
     this.focusKey = '';
     if (!found) return;
     this.setData({ focus: key });
-    setTimeout(() => { if (!this.gone) wx.pageScrollTo({ selector: '#sch-' + key, offsetTop: -24, duration: 0, fail() {} }); }, 50); // 等这次渲染完再滚
+    clearTimeout(this.scrollTimer); clearTimeout(this.focusTimer);
+    this.scrollTimer = setTimeout(() => { if (!this.gone) wx.pageScrollTo({ selector: '#sch-' + key, offsetTop: -24, duration: 0, fail() {} }); }, 50); // 等这次渲染完再滚
     this.focusTimer = setTimeout(() => { if (!this.gone) this.setData({ focus: '' }); }, 2400); // 高亮一会儿就恢复
   },
 
@@ -1379,6 +1380,7 @@ Page({
   slotClear() { this.saveSlot({ date: '', time: '', court: '' }); },
   slotSave() {
     const s = this.data.slotEdit;
+    if (!s || this.data.busy) return;
     const slot = { date: s.date, time: s.time, court: E.courtOf(s.court) };
     if (!slot.date && !slot.time && !slot.court) { wx.showToast({ title: '请至少填一项', icon: 'none' }); return; }
     // 同一天重校验：撞场（同场地 / 同人时间重叠）、选手不连打、固定单/双打场地类型 → 只提示不拦截，可返回修改或仍然保存
@@ -1392,11 +1394,12 @@ Page({
     });
   },
   async saveSlot(slot) {
-    if (this.data.busy) return;
+    if (this.data.busy || !this.data.slotEdit) return;
     const key = this.data.slotEdit.key;
     this.setData({ busy: true });
     try {
       const r = await db.setFixtureSlot(this.id, key, slot, this.d.drawVersion || 0);
+      if (this.gone) return;
       const slots = Object.assign({}, this.d.slots || {});
       if (r.slot) slots[key] = r.slot; else delete slots[key];
       this.d = Object.assign({}, this.d, { slots });
@@ -1564,7 +1567,7 @@ Page({
       await db.removeDraw(this.id, reason, E.titleOf(this.d));
       wx.hideLoading();
       wx.showToast({ title: '已删除' });
-      wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/draw/draw' }) });
+      if (nav.stillHere(this)) wx.navigateBack({ fail: () => wx.switchTab({ url: '/pages/draw/draw' }) });
     } catch (e) {
       wx.hideLoading();
       wx.showModal({ title: '删除失败', content: e.message || '请稍后再试', showCancel: false });
@@ -1604,10 +1607,11 @@ Page({
   },
   // 画布平时不放在页面上（安卓上一块画布也要单独占一层），要画时才放上去
   shareCanvas() {
+    if (this.gone) return Promise.reject(new Error('页面已关闭'));
     if (this.cv) return Promise.resolve(this.cv);
     return new Promise((ok, bad) => {
       const query = () => wx.createSelectorQuery().in(this).select('#share-cv').fields({ node: true }).exec((r) => {
-        const node = r && r[0] && r[0].node;
+        const node = !this.gone && r && r[0] && r[0].node;
         if (!node) return bad(new Error('取不到画布'));
         this.cv = node;
         ok(node);

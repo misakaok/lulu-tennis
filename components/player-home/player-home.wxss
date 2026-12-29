@@ -96,7 +96,7 @@
 .sd-w { margin-right: 6rpx; font-size: 40rpx; font-weight: 700; color: #4F4F7D; }
 .sd-w.l { margin-left: 14rpx; color: #70708C; }
 .sd-m { display: flex; align-items: center; min-height: 48rpx; margin-top: 22rpx; }
-.sd-m .sd-k { width: 104rpx; margin-right: 24rpx; } /* 「常搭档」「最佳胜场」同宽，后面的头像和名字对齐 */
+.sd-m .sd-k { width: 112rpx; margin-right: 16rpx; white-space: nowrap; } /* 「常搭档」「最佳胜场」同宽，后面的头像和名字对齐；四个字正好 104rpx，留一点免得取整后折行 */
 .sd-av { flex: none; margin-right: 14rpx; }
 .sd-n { flex: 1; min-width: 0; font-size: 30rpx; font-weight: 600; color: #4F4F7D; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sd-m .sd-v, .sd-b { margin-left: 16rpx; }

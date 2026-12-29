@@ -9,8 +9,8 @@
   <block wx:elif="{{tab === 'active'}}">
     <!-- 没填性别的球友：提示人数，可以只看他们，逐个点「设置性别」（2026-11-24 用户要求入口明显一点）。
          说明只留一行（2026-12-04）；替还没资料的人建资料，在点「设置性别」时的弹窗里说明 -->
-    <view wx:if="{{noGender}}" class="card m-gd-tip">
-      <view class="m-main"><view class="m-n">还有 {{noGender}} 位球友没填性别</view></view>
+    <view wx:if="{{noGender || onlyNoGender}}" class="card m-gd-tip">
+      <view class="m-main"><view class="m-n">{{noGender ? '还有 ' + noGender + ' 位球友没填性别' : '性别都填好了'}}</view></view>
       <text class="m-a {{onlyNoGender ? '' : 'main'}}" hover-class="tap-on" bindtap="toggleNoGender">{{onlyNoGender ? '看全部' : '只看他们'}}</text>
     </view>
     <view class="card">

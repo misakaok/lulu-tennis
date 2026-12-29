@@ -241,7 +241,7 @@ Page({
   goBackOrStay() { wx.navigateBack({ fail: () => { this.leaving = false; } }); },
 
   async submit() {
-    if (this.data.submitting || this.leaving) return;
+    if (this.data.submitting || this.data.busy || this.leaving) return; // busy：正在判弃权 / 记退赛
     const r = this.res, f = this.f;
     if (!r || !r.ok) { wx.showToast({ title: this.data.check.msg || '请完善比分', icon: 'none' }); return; }
     if (!this.data.canEdit) { wx.showToast({ title: this.data.reason, icon: 'none' }); return; }
@@ -334,7 +334,7 @@ Page({
     let r = await cloud.call(action, data);
     if (r.needConfirm) {
       const list = r.impact.map((x) => `${x.stage}：${x.a} vs ${x.b} ${x.score}`).join('\n');
-      const ok = await new Promise((res) => wx.showModal({ title: '会影响后续比赛', content: `下面已录分的比赛对阵会变化，比分将作废并留档：\n${list}`, confirmText: '继续', confirmColor: '#e5484d', success: (x) => res(x.confirm) }));
+      const ok = await new Promise((res) => wx.showModal({ title: '会影响后续比赛', content: `下面已录分的比赛对阵会变化，比分将作废并留档：\n${list}`, confirmText: '继续', confirmColor: '#e5484d', success: (x) => res(x.confirm), fail: () => res(false) }));
       if (!ok) return null;
       const reason = data.reason || (await pick.reason('fix', '处理原因（会留档）'));
       if (!reason) return null;
@@ -348,11 +348,11 @@ Page({
     return new Promise((resolve) => wx.showActionSheet({ itemList: [`${this.data.aLabel}`, `${this.data.bLabel}`], success: (r) => resolve(r.tapIndex === 0 ? 'a' : 'b'), fail: () => resolve(null) }));
   },
   async walkover() {
-    if (this.data.busy || this.leaving) return;
+    if (this.data.busy || this.data.submitting || this.leaving) return;
     const side = await this.pickSide(); // 谁弃权
     if (!side) return;
     const reason = await pick.reason('withdraw', '弃权原因');
-    if (!reason) return;
+    if (!reason || this.data.busy || this.data.submitting || this.leaving) return; // 选的时候可能已经点了别的
     this.setData({ busy: true });
     try {
       const r = await this.withImpact('resolveFixture', { drawId: this.drawId, key: this.key, kind: 'walkover', loser: side, reason, seen: this.seenOf() });
@@ -374,8 +374,9 @@ Page({
   retireReason(e) { this.setData({ 'retire.reason': e.currentTarget.dataset.v }); },
   retireCancel() { this.setData({ retire: null }); },
   async retireSubmit() {
-    if (this.data.busy || this.leaving) return;
+    if (this.data.busy || this.data.submitting || this.leaving) return;
     const rt = this.data.retire;
+    if (!rt) return;
     const num = (v) => (/^\d{1,2}$/.test(v) ? Number(v) : NaN);
     const filled = rt.sets.map((s, i) => ({ i, a: num(s.a), b: num(s.b), blank: s.a === '' && s.b === '' })).filter((s) => !s.blank);
     if (!filled.length) { wx.showToast({ title: '请填写实际已打的局分', icon: 'none' }); return; }

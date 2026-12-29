@@ -37,13 +37,21 @@ Page({
     const sig = JSON.stringify([title, value, owner]);
     if (sig === this.shownSig) return; // 和已经填好的一样：不重填
     this.shownSig = sig;
+    const ed = this.edited || {}, keep = ed.info && !!this.data.value;
     wx.setNavigationBarTitle({ title: owner ? '编辑活动信息' : '编辑活动（管理员）' });
-    this.info = null;
-    this.setData({ loading: false, error: '', title, value });
+    // 云端晚到、用户已经动过的部分不覆盖，没动过的按最新的填
+    if (!keep) { this.info = null; this.baseInfo = ''; }
+    this.setData(Object.assign({ loading: false, error: '' }, ed.title ? {} : { title }, keep ? {} : { value }));
   },
 
-  onTitle(e) { this.setData({ title: e.detail.value }); },
-  onInfo(e) { this.info = e.detail; },
+  touch(k) { (this.edited = this.edited || {})[k] = true; },
+  onTitle(e) { this.touch('title'); this.setData({ title: e.detail.value }); },
+  // 表单填好时会先报一次原样的内容（baseInfo），之后和它不一样才算用户改过
+  onInfo(e) {
+    this.info = e.detail;
+    const sig = JSON.stringify(e.detail);
+    if (!this.baseInfo) this.baseInfo = sig; else if (sig !== this.baseInfo) this.touch('info');
+  },
 
   async save() {
     if (this.data.saving || this.leaving || !this.info) return; // 保存成功、等着返回：再点不重复保存

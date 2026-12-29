@@ -37,7 +37,7 @@ function boot(store, cloud) {
   req(path.join(ROOT, 'pages/draw/draw.js'));
   const sets = [];
   const p = Object.assign({}, page, { data: plain(page.data), setData(o, cb) { sets.push(o); Object.assign(this.data, o); if (cb) cb(); } });
-  return { p, reads, sets, calls, toasts, loaded, db: req(path.join(ROOT, 'utils/db.js')), photo: req(path.join(ROOT, 'utils/photo.js')) };
+  return { p, reads, sets, calls, toasts, loaded, db: req(path.join(ROOT, 'utils/db.js')), photo: req(path.join(ROOT, 'utils/photo.js')), cloud: req(path.join(ROOT, 'utils/cloud.js')), wx };
 }
 boot.version = '2.2';
 
@@ -180,6 +180,82 @@ test('分包预下载：首页只在 Wi-Fi 下预下载；活动详情、排行�
   const rule = JSON.parse(read('app.json')).preloadRule;
   assert.strictEqual(rule['pages/draw/draw'].network, 'wifi');
   ['pages/draw-view/draw-view', 'pages/rank/rank'].forEach((p) => assert.ok(rule[p].network === 'all' && rule[p].packages.includes('pkg-manage'), p));
+});
+
+test('首屏快照：报名、录分这些写操作之后都不再用旧的；只读操作不影响；写之前发出、写之后才回来的旧结果也不存', async () => {
+  const store = fresh();
+  const a = await opened(store);
+  await a.cloud.call('cupList');
+  assert.ok(store.cache_draw_home, '只读操作不影响');
+  await a.db.signUp('d1');
+  assert.ok(!store.cache_draw_home);
+  await a.p.load();
+  assert.ok(store.cache_draw_home, '回首页读完再存');
+  // 首页还在读的时候写了东西：这次读到的可能是旧的
+  a.cloud.call('bannerSet');
+  await tick();
+  const reading = a.p.load();
+  await a.cloud.call('recordEventMatch');
+  await reading;
+  assert.ok(!store.cache_draw_home);
+  a.p.keepSnap();
+  assert.ok(!store.cache_draw_home, '轮播照片晚到时也不拿旧列表存');
+});
+
+test('首屏快照：异步写还没写完就作废了，写完再删掉', async () => {
+  const store = fresh();
+  const a = await opened(store);
+  const wait = [];
+  a.wx.setStorage = (o) => wait.push(o);
+  a.db.dropHome();
+  a.p.keepSnap();
+  a.db.dropHome();
+  wait.filter((o) => o.key === 'cache_draw_home').forEach((o) => { store[o.key] = o.data; o.success(); });
+  assert.ok(wait.length && !store.cache_draw_home);
+});
+
+test('撤回删除：期间首页没重新读过，读到的活动和删除前一样，本机缓存也要把它写回去', async () => {
+  const store = fresh();
+  const a = await opened(store);
+  await a.db.removeDraw('d1', '', '周赛 1');
+  assert.ok(!store.cache_draws.some((d) => d._id === 'd1'));
+  await a.db.restoreDraw('d1');
+  await a.p.load();
+  assert.ok(store.cache_draws.some((d) => d._id === 'd1'));
+});
+
+test('读球员、战绩、活动的过程中删了照片：晚到的旧结果不写进本机，也不把旧照片换回来', async () => {
+  const store = fresh();
+  let hold = null;
+  const cloud = async (d) => { const r = await server(DRAWS)(d); if (d.action === 'dataset' && hold) await hold; return r; };
+  const a = boot(store, cloud);
+  await a.db.playersShared();
+  assert.strictEqual(a.photo.fileOf('me', '小明'), PLAYERS[0].photo);
+  let go;
+  hold = new Promise((r) => { go = r; });
+  a.cloud.call('bannerSet');
+  await tick();
+  await a.cloud.call('saveX'); // 作废缓存，下面重新读
+  delete store.cache_matches_all;
+  const reading = a.db.matchesShared();
+  await tick();
+  await a.cloud.call('setPhoto');
+  a.photo.clearOwn('me');
+  go();
+  await reading;
+  assert.strictEqual(a.photo.fileOf('me', '小明'), '');
+  assert.ok(!store.cache_matches_all);
+});
+
+test('首屏快照：没有账号的参赛人也记上，第一帧画首字不用读整份球员缓存', async () => {
+  const store = fresh();
+  const draws = [mk(1, { uidOf: { 小明: 'me' } })];
+  await opened(store, draws);
+  const b = boot(store, server(draws));
+  b.p.onLoad();
+  assert.ok(b.p.snap);
+  assert.strictEqual(b.photo.fileOf('', '阿杰'), '');
+  assert.deepStrictEqual(b.reads.filter((k) => BIG.test(k)), []);
 });
 
 module.exports = T;

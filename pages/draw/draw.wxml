@@ -69,12 +69,12 @@
       <view class="nx-people">
         <view wx:if="{{next.double && next.partner}}" class="nx-row">
           <text class="nx-k">搭档</text>
-          <pl-av wx:for="{{next.partnerP}}" wx:key="name" wx:for-item="p" class="nx-av" uid="{{p.uid}}" name="{{p.name}}" />
+          <pl-av wx:for="{{next.partnerP}}" wx:key="index" wx:for-item="p" class="nx-av" uid="{{p.uid}}" name="{{p.name}}" />
           <text class="nx-v">{{next.partner}}</text>
         </view>
         <view class="nx-row">
           <text class="nx-k">对手</text>
-          <pl-av wx:for="{{next.oppP}}" wx:key="name" wx:for-item="p" class="nx-av" uid="{{p.uid}}" name="{{p.name}}" />
+          <pl-av wx:for="{{next.oppP}}" wx:key="index" wx:for-item="p" class="nx-av" uid="{{p.uid}}" name="{{p.name}}" />
           <text class="nx-v {{next.oppTbd ? 'tbd' : ''}}">{{next.opponent}}</text>
           <view wx:if="{{next.cal}}" class="btn-line mini nx-cal" hover-class="tap-on" data-from="next" catchtap="addCalendar">加到手机日历</view>
         </view>

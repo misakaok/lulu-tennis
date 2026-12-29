@@ -170,7 +170,7 @@ const sheet = {
   autoSlotMode(e) { this.autoSlotSet({ overwrite: e.currentTarget.dataset.v === '1' }); },
   autoSlotApply() {
     const a = this.data.autoSlot;
-    if (!a || this.data.busy) return undefined;
+    if (!a || this.data.busy || this.gone) return undefined;
     return this.once('slotLock', async () => {
       const res = AS.autoSchedule(this.d, this.data.matches, this.uidOf, a);
       if (!res.count) { wx.showToast({ title: res.overflow ? '排不进去，请调整时间或场地' : '没有需要安排的场次', icon: 'none' }); return; }
@@ -184,13 +184,14 @@ const sheet = {
           success: (r) => done(!!r.confirm),
           fail: () => done(false),
         }));
-        if (!go) return;
+        if (!go || this.gone) return;
       }
       const payload = Object.assign({}, res.clearSlots || {}, res.slots);
       this.setData({ busy: true });
       try {
         const cfg = { stepMins: a.stepMins, gapMins: a.gapMins || 0, courtTypes: AS.normalizeCourtTypes(a.courts, a.courtTypes), strictNoBackToBack: a.strictNoBackToBack !== false };
         const r = await this.saveSlots(payload, cfg);
+        if (this.gone) return;
         const slots = Object.assign({}, this.d.slots || {});
         const saved = r.slots || payload;
         Object.keys(saved).forEach((k) => {
@@ -212,8 +213,8 @@ const sheet = {
         // 排好之后直接切到「场地」网格，方便发起人一览全场
         if (this.data.plan && this.data.plan.count) this.setData({ tab: 'courts', tabSeg: 'courts' });
         wx.showToast({ title: `已排好 ${res.count} 场比赛`, icon: 'none' });
-      } catch (e) { wx.showModal({ title: '排场失败', content: e.message || '请稍后再试', showCancel: false }); }
-      finally { this.setData({ busy: false }); }
+      } catch (e) { if (!this.gone) wx.showModal({ title: '排场失败', content: e.message || '请稍后再试', showCancel: false }); }
+      finally { if (!this.gone) this.setData({ busy: false }); }
     });
   },
 };

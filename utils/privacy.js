@@ -42,8 +42,11 @@ function dismiss(target) {
 function answer(ok) {
   const list = pending;
   pending = [];
+  // 先关掉这个弹窗再回给微信：回调里可能马上又要一次授权、打开新弹窗，后关会把新的也关掉
+  const p = pop;
+  pop = null;
+  if (p) { try { p.close(); } catch (e) {} try { require('./member').showTabs(); } catch (e) {} }
   list.forEach((r) => { try { r(ok ? { buttonId: AGREE_ID, event: 'agree' } : { event: 'disagree' }); } catch (e) {} });
-  if (pop) { pop.close(); pop = null; try { require('./member').showTabs(); } catch (e) {} }
 }
 // 启动时调用一次（app.js onLaunch，朋友圈单页模式不调）
 let inited = false;

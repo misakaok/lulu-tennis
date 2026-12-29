@@ -1236,12 +1236,13 @@ Page({
       },
     });
   },
+  onUnload() { this.gone = true; clearTimeout(this.preTimer); },
   async openPre() {
     if (this.data.saving || this.preBusy) return;
     if (!this.prePool) {
       this.preBusy = true;
       let shown = false; // 预读还没回来：过 0.3 秒还没好才提示（提示要在 toast 之前关掉，不然会把 toast 一起关掉）
-      const slow = setTimeout(() => { shown = true; wx.showLoading({ title: '读取成员' }); }, 300);
+      const slow = this.preTimer = setTimeout(() => { shown = true; wx.showLoading({ title: '读取成员' }); }, 300);
       const done = () => { clearTimeout(slow); if (shown) wx.hideLoading(); this.preBusy = false; };
       try {
         const { active } = await cloud.cached('listMembers'); // 进页面时预读过
@@ -1249,7 +1250,8 @@ Page({
         this.prePool = (active || []).filter((m) => m.uid && m.nickname)
           .map((m) => ({ uid: m.uid, name: m.nickname, g: G[m.gender] || '' }));
         done();
-      } catch (e) { done(); wx.showToast({ title: e.message || '读取成员失败', icon: 'none' }); return; }
+        if (this.gone) return;
+      } catch (e) { done(); if (!this.gone) wx.showToast({ title: e.message || '读取成员失败', icon: 'none' }); return; }
     }
     if (!this.prePool.length) { wx.showToast({ title: '没有可添加的球友', icon: 'none' }); return; }
     this.prePool = SP.markFree(this.prePool, this.freeWho, this.freeSlot());
@@ -1315,7 +1317,7 @@ Page({
       await db.updateDrawSettings(this.drawId, this.settings(), this.settingsVersion);
       this.leaving = true;
       wx.showToast({ title: '规则已更新', icon: 'success' });
-      wx.navigateBack({ fail: () => { this.leaving = false; } }); // 退不回去就解开，照旧能用
+      if (nav.stillHere(this)) wx.navigateBack({ fail: () => { this.leaving = false; } }); // 退不回去就解开，照旧能用
     } catch (e) {
       wx.showModal({ title: '保存失败', content: e.message || '请稍后再试', showCancel: false });
     } finally {
@@ -1344,7 +1346,7 @@ Page({
       }
       this.leaving = true;
       wx.showToast(dropped ? PLACE_DROPPED : { title: this.data.editingMatchups ? '对阵已更新' : '已生成', icon: 'success' });
-      if (this.data.manualOnly || this.data.editingMatchups) wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }) });
+      if (this.data.manualOnly || this.data.editingMatchups) { if (nav.stillHere(this)) wx.navigateBack({ fail: () => wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }) }); }
       else setTimeout(() => { if (nav.stillHere(this)) wx.redirectTo({ url: '/pages/draw-view/draw-view?id=' + id }); }, 600);
     } catch (e) {
       console.error(e);

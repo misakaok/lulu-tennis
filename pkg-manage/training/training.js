@@ -80,7 +80,7 @@ Page({
     this.setData({ 'trForm.weakTags': cur, trWeakMap: map });
   },
   saveTrain() {
-    if (this.data.saving) return;
+    if (this.data.saving || this.removing) return;
     const t = today();
     const log = Object.assign({ date: t }, this.data.trForm);
     this.setData({ saving: true });
@@ -98,18 +98,20 @@ Page({
   },
   removeTrain(e) {
     const id = e.currentTarget.dataset.id;
-    if (!id) return;
+    if (!id || this.removing || this.data.saving) return;
     wx.showModal({
       title: '删除这条训练打卡？',
       content: '删除后本月训练时长和短板统计会自动更新。',
       confirmText: '删除', confirmColor: '#b34d4d',
       success: (r) => {
-        if (!r.confirm) return;
+        if (!r.confirm || this.removing) return;
+        this.removing = true;
         wx.showLoading({ title: '删除中', mask: true });
         A.removeTraining(id)
           .then(() => A.training())
           .then((td) => { wx.hideLoading(); this.apply(td); this.refresh(); })
-          .catch((err) => { wx.hideLoading(); wx.showToast({ title: (err && err.message) || '删除失败', icon: 'none' }); });
+          .catch((err) => { wx.hideLoading(); wx.showToast({ title: (err && err.message) || '删除失败', icon: 'none' }); })
+          .then(() => { this.removing = false; });
       },
     });
   },

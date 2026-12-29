@@ -326,7 +326,7 @@ Page({
       confirmText: this.data.published ? '撤下' : '删除', confirmColor: '#C0392B',
       success: async (r) => {
         if (!r.confirm) return;
-        if (this.leaving) return;
+        if (this.leaving || this.data.busy) return;
         this.setData({ busy: true });
         try {
           await cloud.call('cupRemove', { id: this.key, reason });

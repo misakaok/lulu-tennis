@@ -38,12 +38,18 @@ Page({
     const p = db.cachedProfile();
     if (p) this.fill(p);
     if (this.fromSignup) this.setData({ tip: '报名前请先填写昵称和性别' });
-    db.getMyProfile().then((x) => { if (x) this.fill(x); else this.prefill(); }).catch((e) => console.error(e));
+    this.readProfile();
     this.quickPhoto();
     this.loadPhoto();
     P.subs.add(this); // utils/photo.js 查到检测结果后会调 refresh()
   },
   onUnload() { P.subs.delete(this); },
+  // 读云端资料。读到之前不知道是不是第一次设置（本机没缓存时先当第一次）：写云端之前要等它（known），免得盖掉已有的授权和水平
+  readProfile() {
+    this.profileTask = db.getMyProfile().then((x) => { if (x) this.fill(x); else this.prefill(); return true; }).catch((e) => { console.error(e); return false; });
+    return this.profileTask;
+  },
+  async known() { return !this.profileTask || (await this.profileTask) || this.readProfile(); }, // 上次没读到就再读一次
   // 停在这一页时检测出了结果：重新读一次，换上新照片或没通过的说明
   refresh() {
     if (this.data.photoState !== 'checking' || this.photoLoading || P.checking()) return;
@@ -128,7 +134,12 @@ Page({
     }
     if (!path) return;
     this.photoTemp = path;
-    if (this.data.isNew) this.setData({ photoNew: true }); else this.uploadNow();
+    if (!(await this.known()) || this.data.isNew) { this.setData({ photoNew: true }); return; } // 第一次设置，或资料没读到：点「完成」时一起传
+    if (this.shownPending) { // 资料读完之前点的同意还没存到云端：先存，不然照片会被拒绝
+      if (!(await this.applyShown(true))) { this.setData({ photoNew: true }); return; }
+      this.shownPending = false;
+    }
+    this.uploadNow();
   },
   async uploadNow() {
     if (this.data.saving) return;
@@ -278,6 +289,7 @@ Page({
         if (yes) { this.shownPending = true; this.setData({ shown: true }); } // 即使弹窗期间云端资料晚到把 isNew 改成 false，点保存仍要带上这次开启
       }
       wx.showLoading({ title: '保存中', mask: true });
+      if (!(await this.known())) throw new Error('网络异常，请稍后再试'); // 不知道云端有没有资料就不存
       // 先保存资料（第一次设置时要先有资料才能传照片），再上传照片提交检测
       const sendShown = this.data.isNew || !!this.shownPending;
       await db.saveMyProfile({ name, avatar: this.avatar, level: this.data.level, gender: this.data.gender, shown: sendShown ? !!this.data.shown : undefined, freeAt: this.edited && this.edited.free ? this.data.frees.filter((x) => x.on).map((x) => x.v) : undefined }); // 第一次设置资料（或进页还没读完时就点了勾选）：带上勾选结果（不勾就是不同意，不强制）；已有资料的授权在勾选时已经单独保存，这里不带，免得旧缓存覆盖

@@ -31,7 +31,7 @@ Page({
     sideB: Object.assign({}, DEFAULT_SIDES.sideB),
     headOpts: Lab.HEAD_OPTS,
     patternOpts: Lab.PATTERN_OPTS,
-    cmp: null,
+    cmp: null, pickA: { head: 0, pattern: 0 }, pickB: { head: 0, pattern: 0 },
     // 磅数参考
     tempOpts: Lab.TEMP_OPTS.map((t) => { const p = t.label.split(' '); return { id: t.id, name: p[0], range: p[1] }; }), // 名称和温度分两行写
     matOpts: Lab.MAT_OPTS,
@@ -125,7 +125,9 @@ Page({
   },
 
   recalcCompare() {
-    this.setData({ cmp: Lab.compareRackets(this.data.sideA, this.data.sideB) });
+    const { sideA, sideB, headOpts, patternOpts } = this.data;
+    const at = (s) => ({ head: Math.max(0, headOpts.indexOf(s.head)), pattern: Math.max(0, patternOpts.indexOf(s.pattern)) }); // 选择器打开时停在现在的这一项
+    this.setData({ cmp: Lab.compareRackets(sideA, sideB), pickA: at(sideA), pickB: at(sideB) });
   },
 
   pickMyRacket(e) {

@@ -338,7 +338,7 @@ Page({
     clearTimeout(this.searchTimer);
     this.searchTimer = setTimeout(() => { this.page = 1; this.setData({ who: this.who }); this.render(); }, SEARCH_MS);
   },
-  onUnload() { clearTimeout(this.searchTimer); A.viewMatches(false); }, // 只能有一个 onUnload（原来有两个，后面的把前面的盖掉了）
+  onUnload() { clearTimeout(this.searchTimer); clearTimeout(this.unreadTimer); A.viewMatches(false); }, // 只能有一个 onUnload（原来有两个，后面的把前面的盖掉了）
   // 点击比赛：详情页里可以确认赛果；活动比赛可以从详情页进入活动
   openMatch(e) { // 先发出比赛状态请求，利用页面切换动画的时间（比赛详情第一次读取接过去）
     const id = e.currentTarget.dataset.id;

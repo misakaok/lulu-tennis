@@ -300,4 +300,20 @@ test('自绘隐私弹窗（12-17 用户要求）：启动和用到隐私接口�
   assert.ok(/detached\(\)\s*\{\s*if\s*\(this\.data\.show\)\s*require\('\.\.\/\.\.\/utils\/privacy'\)\.dismiss\(this\);\s*\}/.test(js));
 });
 
+test('隐私弹窗：回给微信时马上又要一次授权，新开的弹窗不会被上一次的收尾关掉', () => {
+  const file = path.join(root, 'utils/privacy.js');
+  const log = [];
+  let need;
+  const pop = { open: () => log.push('open'), close: () => log.push('close') };
+  const m = { exports: {} };
+  vm.runInNewContext(`(function (require, module, exports) {${fs.readFileSync(file, 'utf8')}\n})`, {
+    wx: { onNeedPrivacyAuthorization: (fn) => { need = fn; } }, getCurrentPages: () => [{ selectComponent: () => pop }], setTimeout, clearTimeout,
+  })(() => ({ hideTabs: () => log.push('hide'), showTabs: () => log.push('show') }), m, m.exports);
+  m.exports.init();
+  need(() => { log.push('answered'); need(() => {}); });
+  m.exports.answer(true);
+  assert.deepStrictEqual(log, ['hide', 'open', 'close', 'show', 'answered', 'hide', 'open']);
+  assert.strictEqual(m.exports.isOpen(), true);
+});
+
 module.exports = T;

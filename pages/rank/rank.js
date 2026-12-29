@@ -91,6 +91,7 @@ Page({
     if (this.data.view === 'cup') this.setData({ cupTick: this.data.cupTick + 1 }); // 从补录页回来：积分马上更新
     this.load();
   },
+  onUnload() { this.loadSeq = (this.loadSeq || 0) + 1; clearTimeout(this.moreTimer); this.moreTimer = null; },
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     // LULU 积分：只刷新积分，等积分组件读完（onCupLoaded）才停下拉
     if (this.data.view === 'cup') { this.cupPulling = true; this.setData({ cupTick: this.data.cupTick + 1 }); return; }
@@ -201,9 +202,8 @@ Page({
 
   // 性别读个人资料：有账号按用户 ID 找，没有账号的按名字；没填（不公开）就不显示
   genderOf() {
-    const gUid = {}, gName = {};
-    (this.players || []).forEach((x) => { if (x.uid) gUid[x.uid] = x.gender; if (!(x.name in gName)) gName[x.name] = x.gender; });
-    return (p) => S.GENDER[String(p.key).indexOf('n:') === 0 ? gName[p.name] : gUid[p.key]] || '';
+    const gOf = S.genderFinder(this.players);
+    return (p) => gOf(p.name, String(p.key).indexOf(ID.NAME_KEY) === 0 ? '' : p.key);
   },
   // 只显示同意公开展示的球员（players.shown，本人授权；没有账号的旧名字没法授权，也不显示）
   shownOf() {

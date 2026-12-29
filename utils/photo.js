@@ -51,7 +51,7 @@ function setPlayers(players, profiles, cached) {
   if (changed) refreshAll();
   syncMine(); // 启动后第一次拿到球员资料时，顺便看看本人有没有照片在检测（只查一次）
 }
-// 首页首屏快照带来的几个人的照片（{ 用户 ID: fileID }，没照片的记 ''）：第一帧画这几个头像不用读整份球员缓存；
+// 首页首屏快照带来的几个人的照片（{ 用户 ID 或 n:名字: fileID }，没照片的记 ''）：第一帧画这几个头像不用读整份球员缓存；
 //   读到球员资料（本机或云端）后就不再用它
 let primed = null;
 function prime(map) { if (!byUid) primed = map || null; }
@@ -63,10 +63,11 @@ function seed() {
 
 /* ---------- 本人检测中的照片（只记编号，不显示） ---------- */
 let mine = null;     // { uid, name, fileID }
-let synced = false;
+let synced = false, syncing = false; // synced：这次启动已经查到过结果；没查成的，下次拿到球员资料再查
 // 上传后查检测结果：通过就换上新照片。先查得勤；微信也可能几分钟才出结果，后面慢查的不要去掉
 const POLL_MS = [3, 8, 20, 60, 180, 600].map((s) => s * 1000);
 let polls = [];
+const mineFlag = () => { try { return wx.getStorageSync(MINE_KEY) || null; } catch (e) { return null; } };
 const store = (v) => { try { if (v) wx.setStorageSync(MINE_KEY, v); else wx.removeStorageSync(MINE_KEY); } catch (e) {} };
 function setMine(v) {
   const before = mine && mine.fileID;
@@ -93,28 +94,36 @@ function clearOwn(uid) {
 }
 // 启动后第一次显示头像时：本机记着有照片在检测，就查一次 myPhoto
 async function syncMine(force) {
-  if (synced && !force) return;
-  synced = true;
-  let flag = null;
-  try { flag = wx.getStorageSync(MINE_KEY) || null; } catch (e) {}
-  if (!flag || !flag.uid || Date.now() - (flag.at || 0) > MINE_DAYS * 86400000) { if (flag) store(null); return; }
+  if (!force && (synced || syncing)) return;
+  const flag = mineFlag();
+  if (!flag || !flag.uid || Date.now() - (flag.at || 0) > MINE_DAYS * 86400000) { synced = true; if (flag) store(null); return; }
   const had = mine;
+  syncing = true;
   try {
     const r = await require('./cloud').call('myPhoto');
-    if (mine !== had) return; // 等结果期间已经删掉 / 换了新照片：以新的为准
+    synced = true;
+    const cur = mineFlag();
+    if (mine !== had || !cur || cur.fileID !== flag.fileID) return; // 等结果期间已经删掉 / 换了新照片：以新的为准
     applyMine(flag.uid, flag.name, r);
   } catch (e) { console.warn('[照片] 查询检测状态失败', e && e.message); }
+  finally { syncing = false; }
 }
 // 按 myPhoto 的结果更新：还在检测就接着等；通过了马上换成新照片，没通过、删除了就不再等
 function applyMine(uid, name, r) {
   if (r && r.state === 'checking' && r.pending) {
     if (!mine || mine.fileID !== r.pending) setMine({ uid, name, fileID: r.pending });
-  } else if (mine) {
+    return;
+  }
+  // 冷启动后第一次查就已经通过了：内存里还没有 mine，按本机记着的那张认
+  const was = mine || mineFlag();
+  if (was && was.fileID) {
     // 刚通过检测：先把正式照片记上（不等下一次读球员资料），免得还显示旧照片
-    if (r && r.photo && r.photo === mine.fileID) {
+    if (r && r.photo && r.photo === was.fileID && was.uid === uid) {
+      synced = true; // 已经有结果：下面 seed 不用再查一次
       seed();
       byUid[uid] = r.photo;
-      if (mine.name) byName[mine.name] = r.photo;
+      if (was.name) byName[was.name] = r.photo;
+      try { require('./db').dropHome(); } catch (e) {} // 首屏快照里还是旧照片
       if (r.url) urls[r.photo] = { url: r.url, exp: Date.now() + SAFE_MS };
     }
     setMine(null);
@@ -123,7 +132,8 @@ function applyMine(uid, name, r) {
 // 有用户 ID 按 ID 找；只有名字时按名字找（同名的不算）
 function fileOf(uid, name) {
   if (anon(uid, name)) return '';
-  if (!byUid && primed && uid && uid in primed) return primed[uid] || '';
+  const pk = uid || 'n:' + name; // 没有账号的按名字记，键带 n:
+  if (!byUid && primed && pk in primed) return primed[pk] || '';
   seed();
   return (uid ? byUid[uid] : byName[name]) || '';
 }

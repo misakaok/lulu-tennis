@@ -99,7 +99,7 @@ function partnersView(matches, key, name) {
       if (ks ? ks[i] === key : n === name) return; // 自己
       const k = (ks && ks[i]) || n;
       const r = map[k] || (map[k] = { key: k, name: n, played: 0, win: 0 });
-      r.name = n; r.played++;
+      r.played++; // 比赛新的在前：名字留第一次遇到的（最近用的昵称）
       if (m.winner === side) r.win++;
     });
   });
@@ -117,7 +117,8 @@ function bestWinOf(mine, key, name, rated) {
   mine.forEach((m) => {
     const side = sideOf(m, key, name);
     if (!side || !isNormal(m) || m.winner !== side) return;
-    const lv = (m[(side === 'a' ? 'b' : 'a') + 'Keys'] || []).map((k) => rated[k] && rated[k].level).filter((x) => typeof x === 'number');
+    const o = side === 'a' ? 'b' : 'a', ks = m[o + 'Keys'] || []; // 没有统计身份的旧记录按名字找
+    const lv = (m[o] || []).map((n, i) => rated[ks[i] || n]).map((x) => x && x.level).filter((x) => typeof x === 'number');
     if (!lv.length) return;
     const avg = lv.reduce((x, y) => x + y, 0) / lv.length;
     if (!top || avg > topLv + 1e-9) { top = m; topLv = avg; }

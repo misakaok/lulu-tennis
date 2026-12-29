@@ -28,8 +28,8 @@ Component({
   },
   data: { url: '', initial: '', color: '#C9C9DE', g: '', wait: false },
   lifetimes: {
-    attached() { this._ready = true; P.subs.add(this); this.refresh(); },
-    detached() { this._ready = false; P.subs.delete(this); },
+    attached() { this._ready = true; this.gone = false; P.subs.add(this); this.refresh(); },
+    detached() { this._ready = false; this.gone = true; P.subs.delete(this); },
   },
   methods: {
     refresh() {
@@ -47,7 +47,7 @@ Component({
       if (d.url !== this.data.url || d.initial !== this.data.initial || d.color !== this.data.color || d.wait !== this.data.wait || d.g !== this.data.g) this.setData(d);
       if (fileID && !d.url) {
         P.resolve(fileID).then((url) => {
-          if (this.fileID !== fileID) return;
+          if (this.gone || this.fileID !== fileID) return;
           if (url && url !== this.data.url) this.setData({ url, wait: false });
           else if (!url && this.data.wait) this.setData({ wait: false }); // 拿不到链接：显示首字
         });
@@ -60,7 +60,7 @@ Component({
       if (!fileID || this.retried) return;
       this.retried = true; // 链接可能过期了：重新取一次
       P.invalidate(fileID);
-      P.resolve(fileID).then((url) => { if (this.fileID === fileID && url) this.setData({ url }); });
+      P.resolve(fileID).then((url) => { if (!this.gone && this.fileID === fileID && url) this.setData({ url }); });
     },
     // 点开看大图：列表里显示的是缩略图，这里取原图（取不到就用现在这张）
     // 只在「preview 且有照片」时绑定（catchtap，见 wxml），点击不会再触发外面卡片的跳转

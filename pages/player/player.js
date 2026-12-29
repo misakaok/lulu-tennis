@@ -14,7 +14,10 @@ Page({
     if (uid && cachedMe && uid === cachedMe) { wx.switchTab({ url: '/pages/me/me' }); return; }
     this.setData({ uid });
     const p = (db.cachedProfiles ? db.cachedProfiles() : {})[uid];
-    if (p) wx.setNavigationBarTitle({ title: p.name + ' 的主页' });
+    const title = (x) => { if (x && x.name && x.name !== this.shownName) { this.shownName = x.name; wx.setNavigationBarTitle({ title: x.name + ' 的主页' }); } };
+    title(p);
+    // 本机没有这个人、或昵称改过：云端资料读到后补上（和 player-home 是同一次请求）
+    if (uid && db.playersShared) db.playersShared().then((ps) => { if (nav.stillHere(this)) title(db.profilesOf(ps)[uid]); }).catch(() => {});
     if (!cachedMe && uid && db.myOpenid) {
       db.myOpenid().then((me) => { if (me && me === uid && nav.stillHere(this)) wx.switchTab({ url: '/pages/me/me' }); }).catch(() => {});
     }

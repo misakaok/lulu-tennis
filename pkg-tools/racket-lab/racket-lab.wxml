@@ -167,8 +167,8 @@
           <view class="ed-f"><text class="ed-l">空重(g)</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideA.weight}}" data-side="a" data-k="weight" bindinput="onSideNum" /></view>
           <view class="ed-f"><text class="ed-l">平衡(mm)</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideA.balance}}" data-side="a" data-k="balance" bindinput="onSideNum" /></view>
           <view class="ed-f"><text class="ed-l">挥重</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideA.sw}}" placeholder="实测" data-side="a" data-k="sw" bindinput="onSideNum" /></view>
-          <view class="ed-f"><text class="ed-l">拍面</text><picker range="{{headOpts}}" data-side="a" bindchange="pickSideHead"><text class="ed-pk">{{sideA.head}} in² ›</text></picker></view>
-          <view class="ed-f"><text class="ed-l">线床</text><picker range="{{patternOpts}}" data-side="a" bindchange="pickSidePattern"><text class="ed-pk">{{sideA.pattern}} ›</text></picker></view>
+          <view class="ed-f"><text class="ed-l">拍面</text><picker range="{{headOpts}}" value="{{pickA.head}}" data-side="a" bindchange="pickSideHead"><text class="ed-pk">{{sideA.head}} in² ›</text></picker></view>
+          <view class="ed-f"><text class="ed-l">线床</text><picker range="{{patternOpts}}" value="{{pickA.pattern}}" data-side="a" bindchange="pickSidePattern"><text class="ed-pk">{{sideA.pattern}} ›</text></picker></view>
           <view class="ed-lead">
             <text class="ed-l">12点铅</text>
             <view class="ld-c"><text class="ld-b" hover-class="tap-on" data-side="a" data-k="top" data-d="-1" bindtap="stepSideLead">−</text><text class="ld-v num">{{sideA.top}}g</text><text class="ld-b" hover-class="tap-on" data-side="a" data-k="top" data-d="1" bindtap="stepSideLead">+</text></view>
@@ -187,8 +187,8 @@
           <view class="ed-f"><text class="ed-l">空重(g)</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideB.weight}}" data-side="b" data-k="weight" bindinput="onSideNum" /></view>
           <view class="ed-f"><text class="ed-l">平衡(mm)</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideB.balance}}" data-side="b" data-k="balance" bindinput="onSideNum" /></view>
           <view class="ed-f"><text class="ed-l">挥重</text><input class="ed-in num" type="digit" maxlength="5" value="{{sideB.sw}}" placeholder="实测" data-side="b" data-k="sw" bindinput="onSideNum" /></view>
-          <view class="ed-f"><text class="ed-l">拍面</text><picker range="{{headOpts}}" data-side="b" bindchange="pickSideHead"><text class="ed-pk">{{sideB.head}} in² ›</text></picker></view>
-          <view class="ed-f"><text class="ed-l">线床</text><picker range="{{patternOpts}}" data-side="b" bindchange="pickSidePattern"><text class="ed-pk">{{sideB.pattern}} ›</text></picker></view>
+          <view class="ed-f"><text class="ed-l">拍面</text><picker range="{{headOpts}}" value="{{pickB.head}}" data-side="b" bindchange="pickSideHead"><text class="ed-pk">{{sideB.head}} in² ›</text></picker></view>
+          <view class="ed-f"><text class="ed-l">线床</text><picker range="{{patternOpts}}" value="{{pickB.pattern}}" data-side="b" bindchange="pickSidePattern"><text class="ed-pk">{{sideB.pattern}} ›</text></picker></view>
           <view class="ed-lead">
             <text class="ed-l">12点铅</text>
             <view class="ld-c"><text class="ld-b" hover-class="tap-on" data-side="b" data-k="top" data-d="-1" bindtap="stepSideLead">−</text><text class="ld-v num">{{sideB.top}}g</text><text class="ld-b" hover-class="tap-on" data-side="b" data-k="top" data-d="1" bindtap="stepSideLead">+</text></view>

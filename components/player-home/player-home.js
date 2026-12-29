@@ -11,7 +11,7 @@ const RECENT = 5;
 Component({
   options: { addGlobalClass: true },
   properties: {
-    uid: { type: String, value: '', observer: 'load' },
+    uid: { type: String, value: '', observer: 'onUid' },
     joined: { type: Number, value: 0, observer: 'setJoin' }, // 「我的」页：本人加入 LULU 的时间（memberStatus 的 joinedAt），头卡写「加入 LULU 第 N 天」
     mine: { type: Boolean, value: false }, // 「我的」页：不显示近期比赛（生涯成就里留一个「全部比赛」入口）；球风与年度数据的入口交给页面的入口列表（summary 事件）
   },
@@ -22,13 +22,17 @@ Component({
     statsKnown: false, // 比赛数据真的读到了（本机有缓存或云端读完）：才能断定「没打过正式比赛」，收起球员卡的数据框
     report: null, // 看别人时头卡上的球风标签 { tag }；没解锁是 null
   },
-  lifetimes: { attached() { if (this.data.uid) this.load(); } },
+  lifetimes: {
+    attached() { this.on = true; if (this.data.uid) this.load(); },
+    detached() { this.on = false; this.loadSeq = (this.loadSeq || 0) + 1; }, // 还在读的不再画
+  },
   pageLifetimes: {
     show() { this.setJoin(); if (this.loadedOnce) this.load(); }, // 编辑资料后回来刷新；过了零点切回来天数跟着变
     hide() { if (this.data.badgeSheet) this.setData({ badgeSheet: false }); }, // 切走 tab 时收起弹层
   },
 
   methods: {
+    onUid() { if (this.on) this.load(); }, // 挂载前就给了 uid 的由 attached 读，不重复读一遍
     // 加入第几天：按北京时间的日期算，加入当天是第 1 天
     setJoin() {
       const t = this.data.joined, day = (ms) => Math.floor((ms + 8 * 3600 * 1000) / 86400000);

@@ -76,7 +76,7 @@ Page({
       if (this.unloaded) return;
       this.render(db.profilesOf(players), players, matches);
     } catch (e) { console.error(e); }
-    if (this.data.loading) this.setData({ loading: false });
+    if (this.data.loading && !this.unloaded) this.setData({ loading: false });
   },
 
   render(profiles, players, matches) {
@@ -243,7 +243,7 @@ Page({
   },
 
   /* ---------- 纯本机 Canvas 生成年度战报长图并保存到相册 ---------- */
-  onUnload() { this.unloaded = true; this.stopPosterTimer(); clearTimeout(this.hmTimer); },
+  onUnload() { this.unloaded = true; this.posterSeq = (this.posterSeq || 0) + 1; this.stopPosterTimer(); clearTimeout(this.hmTimer); this.hmCv = null; }, // 还在画的战报图、热力图都不再往下走
   stopPosterTimer() { if (this.posterTimer) { clearTimeout(this.posterTimer); this.posterTimer = null; } },
 
   // 战报图会存进相册、转发出去：只画通过检测、正在公开的照片，检测中的新照片不画。
@@ -331,12 +331,16 @@ Page({
 
   savePoster() {
     if (!this.posterPath) { wx.showToast({ title: '战报图还在生成中', icon: 'none' }); return; }
+    if (this.savingPic) return; // 连点两下只存一张
+    this.savingPic = true;
     wx.saveImageToPhotosAlbum({
       filePath: this.posterPath,
       success: () => {
+        this.savingPic = false;
         wx.showToast({ title: '已保存到相册', icon: 'success' });
       },
       fail: (err) => {
+        this.savingPic = false;
         if (PRV.isDenied(err)) { PRV.stopped(); return; }
         const msg = String((err && err.errMsg) || '');
         if (/cancel/i.test(msg)) return;

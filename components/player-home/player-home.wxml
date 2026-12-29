@@ -142,7 +142,7 @@
       <text class="cr-title">生涯成就</text>
       <view class="cr-cnt"><text class="l">徽章</text><text class="b">{{view.career.got}}</text><text class="t">/ {{view.career.total}}</text></view>
     </view>
-    <view class="cr-prog"><view class="cr-prog-in" style="width:{{view.career.pct}}%"></view></view>
+    <view class="cr-prog"><view class="cr-prog-in {{view.career.pct === 100 ? 'full' : ''}}" style="width:{{view.career.pct}}%"></view></view>
 
     <!-- 一行小字（2026-11-29：原来的三格和上面球员卡的三格长得一样，像重复了一遍）；有冠军时「冠军 N」是黄绿小胶囊 -->
     <view class="cr-sum">

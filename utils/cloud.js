@@ -45,9 +45,10 @@ const WRITES = {
 };
 function invalidateAfter(action) {
   const memo = require('./memo');
-  if (action === 'data') return; // 网关只读（12-08 起没有写入了），读取不作废缓存
+  if (action === 'data' || READ_ONLY[action]) return; // 网关只读（12-08 起没有写入了），读取不作废缓存
+  try { require('./db').dropHome(); } catch (e) {} // 首屏快照里有活动、报名、比分和照片：写过就不用旧的，回首页读完再存
   if (WRITES[action]) { memo.invalidate(WRITES[action]); return; }
-  if (!READ_ONLY[action]) memo.invalidate();
+  memo.invalidate();
 }
 
 // 只读操作的结果在内存里缓存 60 秒（utils/memo.js）：切换 tab、从子页面返回时不重复调用。

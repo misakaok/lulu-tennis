@@ -5,6 +5,7 @@
 const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
 const pick = require('../../utils/pick');
+const nav = require('../../utils/nav');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { copyFail } = require('../../utils/privacy'); // 剪切板是隐私接口：没同意隐私指引就停止这次复制
 const Ops = require('../utils/ops');
@@ -71,7 +72,7 @@ Page({
       // 已经显示着成员名单（之前读到的、或内存里的）：刷新失败（比如审核、移除后重新读取时网络不好）只轻提示、保留名单，
       //   不再整页退出；从来没读到过（不是管理员、网络不通）才提示打不开并返回
       if (this.d) { wx.showToast({ title: e.message || '刷新失败，请下拉重试', icon: 'none' }); return; }
-      wx.showModal({ title: '无法打开', content: e.message, showCancel: false, success: () => wx.navigateBack() });
+      wx.showModal({ title: '无法打开', content: e.message, showCancel: false, success: () => { if (nav.stillHere(this)) wx.navigateBack(); } });
     }
   },
   setTab(e) {

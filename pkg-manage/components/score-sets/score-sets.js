@@ -103,7 +103,7 @@ Component({
       this.refresh();
     },
 
-    addSet() { this.sets.push(emptySet()); this.refresh(); },
+    addSet() { if (this.sets.length >= this.data.bestOf) return; this.sets.push(emptySet()); this.refresh(); }, // 连点两下不会多出一盘
     removeSet(e) { this.sets.splice(Number(e.currentTarget.dataset.i), 1); this.refresh(); },
   },
 });

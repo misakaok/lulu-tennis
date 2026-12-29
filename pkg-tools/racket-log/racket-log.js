@@ -138,7 +138,7 @@ Page({
   },
 
   async save() {
-    if (this.data.saving) return;
+    if (this.data.saving || this.data.removing) return; // 正在删除：不能再存回去
     const c = this.build();
     if (!c.ok) { wx.showToast({ title: c.msg, icon: 'none' }); return; }
     this.setData({ saving: true });
@@ -153,11 +153,11 @@ Page({
   },
 
   remove() {
-    if (!this.data.id || this.data.removing) return;
+    if (!this.data.id || this.data.removing || this.data.saving) return;
     wx.showModal({
       title: '删除这条记录？', content: '删除后无法恢复，统计和提醒会同步更新。', confirmText: '删除', confirmColor: '#b34d4d',
       success: (r) => {
-        if (!r.confirm) return;
+        if (!r.confirm || this.data.removing || this.data.saving) return;
         this.setData({ removing: true });
         API.removeLog(this.data.id).then(() => {
           wx.showToast({ title: '已删除', icon: 'success' });

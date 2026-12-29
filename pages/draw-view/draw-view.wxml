@@ -123,7 +123,7 @@
             </view>
             <view wx:if="{{!pg.list.length}}" class="pool-empty">暂无</view>
             <view wx:for="{{pg.list}}" wx:key="_id" class="su-team">
-              <view wx:for="{{item.members}}" wx:key="name" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
+              <view wx:for="{{item.members}}" wx:key="index" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
                 <text class="su-no">{{item.poolNo}}</text>
                 <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
                 <view class="su-main">
@@ -138,7 +138,7 @@
           </view>
           <view wx:for="{{waitSignups}}" wx:key="_id" class="su-team {{item.waitHead ? 'su-whead' : ''}}">
             <view wx:if="{{item.waitHead}}" class="su-wline">候补</view>
-            <view wx:for="{{item.members}}" wx:key="name" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
+            <view wx:for="{{item.members}}" wx:key="index" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
               <text class="su-no">{{index === 0 ? item.no : ''}}</text>
               <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
               <view class="su-main">
@@ -154,7 +154,7 @@
         <block wx:else>
         <view wx:for="{{signups}}" wx:key="_id" class="su-team {{item.waitHead ? 'su-whead' : ''}}">
           <view wx:if="{{item.waitHead}}" class="su-wline">候补</view>
-          <view wx:for="{{item.members}}" wx:key="name" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
+          <view wx:for="{{item.members}}" wx:key="index" wx:for-item="p" class="su-row" data-uid="{{p.uid}}" bindtap="openPlayer">
             <text class="su-no">{{index === 0 ? item.no : ''}}</text>
             <pl-av class="su-av2 init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
             <view class="su-main">
@@ -200,10 +200,10 @@
           <view class="rb-st"><text class="ui-tag {{rb.win === 'red' || rb.win === 'blue' ? 'lime' : ''}}">{{rb.text}}</text><text wx:if="{{rb.games}}" class="rb-g">{{rb.games}}</text></view>
           <view class="rb-mems">
             <view class="rb-col red">
-              <view wx:for="{{rb.red}}" wx:key="name" class="rb-m {{item.me ? 'me' : ''}}" data-uid="{{item.uid}}" bindtap="openPlayer"><pl-av class="rb-av" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" /><text class="rb-mn">{{item.name}}</text></view>
+              <view wx:for="{{rb.red}}" wx:key="index" class="rb-m {{item.me ? 'me' : ''}}" data-uid="{{item.uid}}" bindtap="openPlayer"><pl-av class="rb-av" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" /><text class="rb-mn">{{item.name}}</text></view>
             </view>
             <view class="rb-col blue">
-              <view wx:for="{{rb.blue}}" wx:key="name" class="rb-m {{item.me ? 'me' : ''}}" data-uid="{{item.uid}}" bindtap="openPlayer"><pl-av class="rb-av" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" /><text class="rb-mn">{{item.name}}</text></view>
+              <view wx:for="{{rb.blue}}" wx:key="index" class="rb-m {{item.me ? 'me' : ''}}" data-uid="{{item.uid}}" bindtap="openPlayer"><pl-av class="rb-av" uid="{{item.uid}}" name="{{item.name}}" gender="{{item.gender}}" /><text class="rb-mn">{{item.name}}</text></view>
             </view>
           </view>
         </view>
@@ -341,11 +341,11 @@
           </view>
           <view class="sch-row {{isRb ? 'red' : ''}} {{item.winner === 'a' ? 'w' : item.done ? 'l' : ''}}">
             <view class="sch-avs {{item.aP.length > 1 || item.bP.length > 1 ? 'duo' : ''}}">
-              <block wx:for="{{item.aP}}" wx:key="name" wx:for-item="p">
+              <block wx:for="{{item.aP}}" wx:key="index" wx:for-item="p">
                 <pl-av class="sch-av init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
               </block>
             </view>
-            <text wx:if="{{item.aG}}" class="sch-name"><block wx:for="{{item.aP}}" wx:key="name" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}</block></text>
+            <text wx:if="{{item.aG}}" class="sch-name"><block wx:for="{{item.aP}}" wx:key="index" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}</block></text>
             <text wx:else class="sch-name">{{item.aText}}</text>
             <view wx:if="{{item.hasSets}}" class="sch-gms">
               <view wx:for="{{item.aSets}}" wx:key="index" wx:for-item="sc" class="sch-gm num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="sch-tb">{{sc.tb}}</text></view>
@@ -355,11 +355,11 @@
           </view>
           <view class="sch-row {{isRb ? 'blue' : ''}} {{item.winner === 'b' ? 'w' : item.done ? 'l' : ''}}">
             <view class="sch-avs {{item.aP.length > 1 || item.bP.length > 1 ? 'duo' : ''}}">
-              <block wx:for="{{item.bP}}" wx:key="name" wx:for-item="p">
+              <block wx:for="{{item.bP}}" wx:key="index" wx:for-item="p">
                 <pl-av class="sch-av init" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" />
               </block>
             </view>
-            <text wx:if="{{item.bG}}" class="sch-name"><block wx:for="{{item.bP}}" wx:key="name" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}</block></text>
+            <text wx:if="{{item.bG}}" class="sch-name"><block wx:for="{{item.bP}}" wx:key="index" wx:for-item="p" wx:for-index="pi">{{pi ? ' / ' : ''}}{{p.name}}</block></text>
             <text wx:else class="sch-name">{{item.bText}}</text>
             <view wx:if="{{item.hasSets}}" class="sch-gms">
               <view wx:for="{{item.bSets}}" wx:key="index" wx:for-item="sc" class="sch-gm num {{sc.w ? 'w' : ''}}"><text>{{sc.v}}</text><text wx:if="{{sc.tb}}" class="sch-tb">{{sc.tb}}</text></view>

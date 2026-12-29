@@ -413,6 +413,72 @@ test('资料页：无缓存打开已有资料时，云端返回前提前勾选�
   assert.strictEqual(r.data.saving, false);
 });
 
+test('资料页：本机没缓存、云端还没回来就点「完成」：等读到已有资料再存，不盖掉已有的公开展示和水平；读不到就不存', async () => {
+  const got = deferred(), saved = [];
+  const p = profilePage({ getMyProfile: () => got.p, saveMyProfile: async (x) => { saved.push(x); } });
+  p.onLoad({});
+  p.onName({ detail: { value: '老球友' } });
+  p.pickGender({ currentTarget: { dataset: { v: 'm' } } });
+  const saving = p.save(); // 问「是否开启公开展示」选了「暂不开启」
+  await flush();
+  assert.strictEqual(saved.length, 0);
+  got.resolve({ name: '老球友', gender: 'm', level: 4, shown: true });
+  await saving;
+  assert.deepStrictEqual([saved.length, saved[0].shown, saved[0].level], [1, undefined, 4]);
+  // 一直读不到：不存
+  let reads = 0;
+  const q = profilePage({ getMyProfile: async () => { reads++; throw new Error('网络异常'); }, saveMyProfile: async (x) => { saved.push(x); } });
+  q.onLoad({}); await flush();
+  q.onName({ detail: { value: '老球友' } });
+  q.pickGender({ currentTarget: { dataset: { v: 'm' } } });
+  await q.save();
+  assert.deepStrictEqual([reads, saved.length, q.data.saving], [2, 1, false], '再读一次还不行就不存');
+});
+test('资料页：云端还没回来就同意公开展示并选了照片：资料到了先存同意再传照片', async () => {
+  const got = deferred(), log = [];
+  const p = profilePage({ getMyProfile: () => got.p, setShown: async (on) => { log.push('shown:' + on); } });
+  const P = { pick: async () => '/tmp/x.jpg' };
+  const real = loadDef('pkg-manage/profile/profile.js', {
+    '../../utils/db': { cachedProfile: () => null, myOpenid: async () => 'me', getMyProfile: () => got.p, setShown: async (on) => { log.push('shown:' + on); }, fetchPlayersFull: async () => [] },
+    '../../utils/cloud': { call: async () => ({ url: '', state: '' }) },
+    '../../utils/photo': Object.assign({ peek: () => '', fileOf: () => '', applyMine() {}, setMine() {}, subs: new Set() }, P),
+    '../../utils/member': { statusCached: async () => ({ name: '' }) },
+  }, { hideShareMenu() {}, showToast() {}, showLoading() {}, hideLoading() {}, showModal: (o) => o.success({ confirm: true }) });
+  const q = page(real);
+  q.uploadPhoto = async () => { log.push('upload'); };
+  q.onLoad({});
+  const picking = q.pick('album');
+  await flush();
+  assert.deepStrictEqual(log, []);
+  got.resolve({ name: '老球友', gender: 'm', level: 3, shown: false });
+  await picking; await flush();
+  assert.deepStrictEqual(log, ['shown:true', 'upload']);
+  assert.ok(p);
+});
+test('编辑活动：用户已经动过的不被晚到的云端内容盖掉，没动过的照常按最新的填', async () => {
+  const got = deferred();
+  const draw = { _id: 'd1', title: '周六约球', date: '2026-12-30', venue: '1 号', _openid: 'boss' };
+  const e = page(loadDef('pkg-manage/event-edit/event-edit.js', {
+    '../../utils/db': { peekDrawDetail: () => ({ draw }), cachedOpenid: () => 'boss', getDraw: () => got.p },
+    '../../utils/member': { knownActive: () => true, isAdminLocal: () => true, status: async () => ({ status: 'active', isAdmin: true, uid: 'boss' }) },
+  }, { setNavigationBarTitle() {}, hideShareMenu() {} }));
+  e.onLoad({ id: 'd1' });
+  e.onInfo({ detail: { date: '2026-12-30' } }); // 表单填好先报一次原样的
+  e.onInfo({ detail: { date: '2026-12-31' } }); // 用户改了日期
+  got.resolve(Object.assign({}, draw, { title: '别人改的名称', date: '2027-01-01' }));
+  await flush();
+  assert.deepStrictEqual([e.data.title, e.data.value.date, e.info.date], ['别人改的名称', '2026-12-30', '2026-12-31']);
+});
+test('分段切换：同一页两个分段各记各的序号，先后点两个分段内容都换；同一个连点只换最后一次', () => {
+  const { segSwitch } = require('../utils/seg');
+  const cbs = [], done = [], ctx = { setData: (_o, cb) => cbs.push(cb) };
+  segSwitch(ctx, { viewSeg: 'a' }, () => done.push('view'));
+  segSwitch(ctx, { filterSeg: 'x' }, () => done.push('x'));
+  segSwitch(ctx, { filterSeg: 'y' }, () => done.push('y'));
+  cbs.forEach((f) => f());
+  assert.deepStrictEqual(done, ['view', 'y']);
+});
+
 /* ---------- 防乱序 + 刷新失败保留画面（2026-11-25） ---------- */
 test('球拍详情 / 成长档案：onShow 和下拉刷新同时读时只认最后一次；画过以后刷新失败保留画面只轻提示，从没画过才整页报错', async () => {
   const toasts = [];

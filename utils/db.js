@@ -34,15 +34,15 @@ const isTagged = (k, tag) => !!tag && cacheGet(k + '#of', '') === tag;
 const untag = (k) => { try { wx.removeStorageSync(k + '#of'); } catch (e) {} };
 const setTag = (k, tag) => { if (tag) { try { wx.setStorageSync(k + '#of', tag); } catch (e) {} } };
 // 大块缓存（球员、报名等；比赛和活动列表会超过 1MB，走下面分段的 bigSetLater）：异步写，不卡界面；只在内容变了、重新整理时才写。
-// tag：来源标记（见上，不传就不动标记）
-function cacheSetLater(k, v, tag) {
+// tag：来源标记（见上，不传就不动标记）；after：写好之后调用
+function cacheSetLater(k, v, tag, after) {
   if (tag !== undefined) untag(k);
   if (typeof wx.setStorage !== 'function') { if (cacheSet(k, v)) setTag(k, tag); return; }
   const drop = () => { try { wx.removeStorageSync(k); } catch (e) {} };
   try {
     wx.setStorage({
       key: k, data: v,
-      success: () => setTag(k, tag),
+      success: () => { setTag(k, tag); if (after) after(); },
       fail: (e) => { console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e); drop(); },
     });
   } catch (e) { drop(); }
@@ -360,7 +360,9 @@ function datasetRaw() {
     const call = require('./cloud').call;
     try {
       for (let i = 0; i <= DS_RETRY; i++) {
+        const since = memo.epoch();
         const got = await datasetOnce(call);
+        if (got.ds && since !== memo.epoch()) return got.ds; // 读的过程中写过东西：可能是旧的，只给这次用，不留下
         if (got.tooLarge) { lastDs = null; dsDrop(); return null; }
         if (got.changed) continue;
         lastDs = got.ds.hash ? got.ds : null;
@@ -384,10 +386,13 @@ const kept = {}; // 名称 → { hash, value }
 const latest = {}; // 名称 → 这次启动最近一次整理好的结果（共享版，只读）：先画页面用（见 firstMatchesOrNull）
 function derived(name, load, compute, noCopy) {
   return memo[noCopy ? 'raw' : 'get']('d:' + name, DS_COLLS, async () => {
+    const since = memo.epoch();
     const src = await load();
+    const old = since !== memo.epoch(); // 读的过程中写过东西（录分、删照片…）：这份可能是旧的，只给这次用，不写进 kept / latest / 本机
     const k = kept[name];
-    if (src.hash && k && k.hash === src.hash) { latest[name] = k.value; return k.value; }
-    const value = compute(src);
+    if (src.hash && k && k.hash === src.hash) { if (!old) latest[name] = k.value; return k.value; }
+    const value = compute(src, old);
+    if (old) return value;
     kept[name] = src.hash ? { hash: src.hash, value } : null;
     latest[name] = value;
     return value;
@@ -411,12 +416,12 @@ async function loadMatches() {
 //   official 正式战绩：战绩统计、排名、水平分、签表晋级都只用这些
 //   all      战绩列表用：正式战绩 + 待对手确认的日常比赛（标 pending，不计入任何统计），按日期从新到旧
 // 本机只缓存 all 一份（cachedMatches 从里面去掉待确认的），内容变了才异步写
-const matchLists = () => derived('matches', loadMatches, ({ hash, tagged, players }) => {
+const matchLists = () => derived('matches', loadMatches, ({ hash, tagged, players }, old) => {
   const official = newestFirst(ID.normalizeMatches(dedupe(tagged.filter((m) => m.status === 'official')).map(publicMatch), players)); // 也排好：近 5 场这类直接取前几条
   const pending = ID.normalizeMatches(tagged.filter((m) => m.status === 'pending').map(publicMatch), players);
   const all = newestFirst(official.concat(pending));
   const tag = tagOf(hash);
-  if (!isTagged('cache_matches_all', tag)) bigSetLater('cache_matches_all', all, tag); // 同一份数据、同一个发布版整理过的本机已经有了：不重写
+  if (!old && !isTagged('cache_matches_all', tag)) bigSetLater('cache_matches_all', all, tag); // 同一份数据、同一个发布版整理过的本机已经有了：不重写
   try { wx.removeStorageSync('cache_matches'); } catch (e) {} // 以前单独存的正式战绩（和 all 重复）
   return { official, all };
 }, true);
@@ -451,13 +456,13 @@ async function playerDocs() {
   const ds = await datasetRaw().catch(datasetFallback);
   return { hash: ds ? ds.hash : '', docs: ds ? ds.players : await fetchAll('players', ORD_PLAYERS) };
 }
-const fetchPlayersFull = () => derived('players', playerDocs, (src) => buildPlayers(src.docs, src.hash));
-const playersBuilt = () => derived('players', playerDocs, (src) => buildPlayers(src.docs, src.hash), true); // 不复制，不能修改
+const fetchPlayersFull = () => derived('players', playerDocs, (src, old) => buildPlayers(src.docs, src.hash, old));
+const playersBuilt = () => derived('players', playerDocs, (src, old) => buildPlayers(src.docs, src.hash, old), true); // 不复制，不能修改
 const playersShared = playersBuilt; // 只读的页面用：数据没变时是同一个数组（同 matchesShared）
 // 按用户 ID 的本人资料（和 cachedProfiles 同样内容）：跟着 buildPlayers 的结果走，不用再读本机存储
 const profilesByList = new WeakMap();
 const profilesOf = (players) => profilesByList.get(players) || cachedProfiles();
-function buildPlayers(list, hash) {
+function buildPlayers(list, hash, old) { // old：可能是旧数据（见 derived），不写本机、不更新头像
   const tag = tagOf(hash); // 本机缓存的来源标记：同一份数据、同一个发布版整理过的不重写（见 cacheSetLater）
   // 按用户 ID 的本人资料（每个账号取最早那条）：球员主页按 ID 找人，不受同名影响
   const byUid = {};
@@ -465,7 +470,7 @@ function buildPlayers(list, hash) {
     if (!p.self || !p._openid || !p.name || byUid[p._openid]) return;
     byUid[p._openid] = { uid: p._openid, name: p.name, gender: p.gender || '', photo: p.photo || '', level: typeof p.level === 'number' ? p.level : null, formerNames: p.formerNames || [], shown: p.shown === true, shownVer: p.shown === true ? (p.shownVer || 1) : 0 };
   });
-  if (!isTagged('cache_profiles', tag)) cacheSetLater('cache_profiles', byUid, tag);
+  if (!old && !isTagged('cache_profiles', tag)) cacheSetLater('cache_profiles', byUid, tag);
   const map = {}, order = [];
   list.forEach((p) => {
     if (!p.name) return;
@@ -482,9 +487,9 @@ function buildPlayers(list, hash) {
     else if (item.self && !cur.self) map[p.name] = item;
   });
   const arr = order.map((n) => map[n]);
-  if (!isTagged('cache_players_full', tag)) cacheSetLater('cache_players_full', arr, tag);
+  if (!old && !isTagged('cache_players_full', tag)) cacheSetLater('cache_players_full', arr, tag);
   profilesByList.set(arr, byUid);
-  require('./photo').setPlayers(arr, byUid); // 头像组件按用户 ID / 名字找照片
+  if (!old) require('./photo').setPlayers(arr, byUid); // 头像组件按用户 ID / 名字找照片
   return arr;
 }
 const cachedPlayersFull = () => cacheGet('cache_players_full', []);
@@ -527,10 +532,12 @@ async function setShown(on) {
 const ORD_DRAWS = [['createdAt', 'desc']];
 let drawsKept = null; // { sig, value }
 const drawsShared = () => memo.raw('d:draws', 'draws', async () => {
+  const since = memo.epoch();
   const raw = await memo.raw(keyOf('draws', ORD_DRAWS), 'draws', () => fetchAllRaw('draws', ORD_DRAWS));
   const sig = JSON.stringify(raw);
   if (drawsKept && drawsKept.sig === sig) return drawsKept.value;
   const value = raw.map(publicDraw);
+  if (since !== memo.epoch()) return value; // 读的过程中写过东西：可能是旧的，不留下
   drawsKept = { sig, value };
   bigSetLater('cache_draws', value);
   return value;
@@ -546,6 +553,7 @@ const HOME_VER = 1;
 const HOME_MS = 24 * 3600 * 1000;
 const HOME_RENEW_MS = 3600 * 1000; // 内容没变也隔一小时重存一次，续上时间
 let homeKept = { json: '', at: 0 };
+let homeDropped = false;
 function cachedHome() {
   if (drawsKept || latest.matches) return null;
   const c = cacheGet(HOME_KEY, null);
@@ -557,9 +565,11 @@ function keepHome(uid, home) {
   const json = JSON.stringify([uid, home]), at = Date.now();
   if (json === homeKept.json && at - homeKept.at < HOME_RENEW_MS) return;
   homeKept = { json, at };
-  cacheSetLater(HOME_KEY, { v: HOME_VER, build: BUILD, uid, at, home });
+  homeDropped = false;
+  cacheSetLater(HOME_KEY, { v: HOME_VER, build: BUILD, uid, at, home }, undefined, () => { if (homeDropped) dropHome(); }); // 异步写完时已经作废了：再删一次
 }
 function dropHome() {
+  homeDropped = true;
   homeKept = { json: '', at: 0 };
   try { wx.removeStorageSync(HOME_KEY); } catch (e) {}
 }
@@ -671,6 +681,7 @@ async function removeDraw(id, reason, title) {
   removedDraws[id] = 1;
   lastRemoved = { id, title: title || '', at: Date.now() };
   bigSetLater('cache_draws', cachedDraws().filter((d) => d._id !== id));
+  if (drawsKept) drawsKept = { sig: '', value: withoutRemoved(drawsKept.value) }; // 本机那份已经去掉它：撤回后重新读到一样的内容也要再写一次
   dropHome();
 }
 // 刚删除的活动（UNDO_MS 内、还没撤回 / 关掉）：活动首页顶部显示「已删除 · 撤回」

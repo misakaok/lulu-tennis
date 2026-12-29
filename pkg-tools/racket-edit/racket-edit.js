@@ -84,7 +84,7 @@ Page({
   onHours(e) { this.setData({ hi: Number(e.detail.value) }); },
 
   async save() {
-    if (this.data.saving) return;
+    if (this.data.saving || this.data.removing) return; // 正在删除：不能再存回去
     const d = this.data, b = K.RACKET_BRANDS[d.bi];
     const remind = {};
     Object.keys(this.remind).forEach((k) => { if (this.remind[k]) remind[k] = this.remind[k]; });
@@ -106,12 +106,12 @@ Page({
   },
 
   remove() {
-    if (!this.data.id || this.data.removing) return;
+    if (!this.data.id || this.data.removing || this.data.saving) return;
     wx.showModal({
       title: '删除这支球拍？', content: '它的穿线和维护记录也会一起删除，无法恢复。如果只是不用了，可以把状态改成「已退役」。',
       confirmText: '删除', confirmColor: '#b34d4d',
       success: (r) => {
-        if (!r.confirm) return;
+        if (!r.confirm || this.data.removing || this.data.saving) return;
         this.setData({ removing: true });
         API.removeRacket(this.data.id).then(() => {
           wx.showToast({ title: '已删除', icon: 'success' });

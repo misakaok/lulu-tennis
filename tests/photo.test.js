@@ -109,6 +109,24 @@ test('照片检测：认的是服务端复制的那份；启动后第一次拿�
     assert.deepStrictEqual([P.checking(), P.fileOf('alice')], [false, 'snap1'], '正式照片就是这份：不再等');
   } finally { restore(); delete global.wx; }
 });
+test('照片检测：冷启动第一次查就已经通过了，马上换上新照片；没查成的，下次拿到球员资料再查', async () => {
+  const mem = { photo_pending: { uid: 'alice', name: 'Alice', fileID: 'snap1', at: Date.now() } };
+  global.wx = { getStorageSync: (k) => mem[k], setStorageSync: (k, v) => { mem[k] = v; }, removeStorageSync: (k) => { delete mem[k]; } };
+  let calls = 0;
+  const { P, restore } = client(async () => { calls++; if (calls === 1) throw new Error('网络异常'); return { state: '', photo: 'snap1', url: 'https://ok/snap1' }; });
+  const olds = [{ name: 'Alice', uid: 'alice', photo: 'old' }];
+  try {
+    P.setPlayers(olds, { alice: { photo: 'old' } });
+    P.setPlayers(olds, { alice: { photo: 'old' } });
+    await tick();
+    assert.deepStrictEqual([calls, P.fileOf('alice')], [1, 'old'], '在途的不重复查');
+    P.setPlayers(olds, { alice: { photo: 'old' } });
+    await tick();
+    assert.deepStrictEqual([calls, P.fileOf('alice'), P.fileOf('', 'Alice'), P.peek('snap1')], [2, 'snap1', 'snap1', 'https://ok/snap1']);
+    assert.ok(!mem.photo_pending);
+  } finally { restore(); delete global.wx; }
+});
+
 /* ---------- 缩略图本机缓存 ---------- */
 // 模拟小程序的本机存储、下载和文件系统；restart() 模拟重新打开小程序（本机存储和文件还在，内存里的都没了）
 function fakeWx() {

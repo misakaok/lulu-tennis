@@ -7,6 +7,7 @@ const M = require('../../utils/member');
 const A = require('../../utils/alerts');
 const PV = require('../../utils/privacy');
 const BN = require('../../utils/banner');
+const memo = require('../../utils/memo');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 const PAGE = 5; // 活动列表每页显示 5 场（和战绩页统一翻页节奏）
@@ -179,10 +180,10 @@ Page({
   },
   // 云端读完、画好之后存一份快照：第 1 页的卡片、数量和这几张卡片上的头像。「新活动」这类标签每次都等云端算，不存
   keepSnap() {
-    if (!db.keepHome) return;
+    if (!db.keepHome || this.freshAt !== memo.epoch()) return; // 读完之后又写过东西：手上的可能是旧的，等下次读完再存
     const P = require('../../utils/photo'), photos = {}, champs = {};
     const list = this.list.slice(0, PAGE).map((x) => Object.assign({}, x, { alert: null }));
-    list.forEach((x) => ((x.sign && x.sign.avs) || []).forEach((p) => { if (p.uid) photos[p.uid] = P.fileOf(p.uid, p.name); }));
+    list.forEach((x) => ((x.sign && x.sign.avs) || []).forEach((p) => { photos[p.uid || 'n:' + p.name] = P.fileOf(p.uid, p.name); })); // 没有账号的也记上：第一帧画首字，不用为它读整份球员缓存
     this.data.banners.forEach((b) => { if (b.champ || b.title) champs[b.id] = { champ: b.champ, title: b.title }; });
     db.keepHome(this.myId, { list, total: this.list.length, mine: this.list.filter((x) => x.mine).length, flipAt: this.flipAt, champs, photos });
   },
@@ -235,7 +236,7 @@ Page({
     } finally { this.restoring = false; }
   },
   onHide() { this.hidden = true; this.heroStop(); this.cdStop(); },
-  onUnload() { BN.subs.delete(this.onBanners); this.gone = true; this.hidden = true; this.heroStop(); this.cdStop(); },
+  onUnload() { BN.subs.delete(this.onBanners); this.gone = true; this.hidden = true; clearTimeout(this.warmTimer); this.heroStop(); this.cdStop(); },
   // 「我的下一场」卡片顶上的倒计时（12-28 用户选的）：只在看着这一栏时走，字变了才更新；切走就停
   cdStart() {
     this.cdStop();
@@ -288,6 +289,7 @@ Page({
     if (sig(next) === sig(this.bannerSrc)) return;
     this.bannerSrc = next;
     this.render();
+    this.keepSnap(); // 轮播照片比活动晚读到：快照里的冠军字样补上
   },
   // 照片显示不出来（链接过期、本机文件坏了）：重新取一次地址，还不行就不放这张
   async bannerFail(e) {
@@ -367,7 +369,7 @@ Page({
   },
 
   async load() {
-    const seq = this.loadSeq = (this.loadSeq || 0) + 1;
+    const seq = this.loadSeq = (this.loadSeq || 0) + 1, since = memo.epoch();
     // 「我的下一场」要靠最新的战绩、我的身份和我的报名算：其中任何一项没读到（用了缓存或空值），算出来的就可能不对，
     // 这时在「我的下一场」里提示网络异常，不直接说「暂无下一场」
     let stale = false;
@@ -394,7 +396,7 @@ Page({
         this.draws = list; this.matches = matches; this.myId = myId; this.signups = signups;
         this.render();
       }
-      if (!stale) this.keepSnap();
+      if (!stale) { this.freshAt = since; this.keepSnap(); }
       if (!stale) this.warmLater(matches); // 趁空闲先算好水平分和亮点（见 warmLater）
     } catch (e) {
       if (seq !== this.loadSeq) return;

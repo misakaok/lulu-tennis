@@ -171,7 +171,7 @@ Page({
   setMode(e) {
     const m = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.v;
     const next = m === 'summary' ? 'summary' : m === 'compact' ? 'compact' : 'full';
-    if (next === this.data.mode) return;
+    if (next === this.data.mode && (this.posterPath || this.data.busy)) return; // 上次没画出来：再点一下同一个就重画
     // 旧版留在上面照常显示，新版在下面那块画好再换上来（drawNow）
     this.setData({ mode: next }, () => this.drawNow(true));
   },
@@ -208,7 +208,7 @@ Page({
         if (!node) {
           if (tries < 4) { this.drawTimer = setTimeout(() => paintCanvas(tries + 1), 60); return; }
           this.renderedSig = '';
-          this.setData({ busy: false });
+          this.setData({ busy: false, canSave: false });
           wx.showToast({ title: '当前微信版本暂不支持画布导出', icon: 'none' });
           return;
         }
@@ -237,7 +237,7 @@ Page({
           console.error(err);
           if (seq !== this.drawSeq || this.gone) return;
           this.renderedSig = '';
-          this.setData({ busy: false });
+          this.setData({ busy: false, canSave: false }); // 手上没有图了：按钮不能还亮着
           wx.showToast({ title: '长图生成失败，请重试', icon: 'none' });
         }
       });
@@ -275,12 +275,16 @@ Page({
   savePoster() {
     if (!this.posterPath) { wx.showToast({ title: '长图还在生成中', icon: 'none' }); return; }
     if (this.notChecked()) return;
+    if (this.savingPic) return; // 连点两下只存一张
+    this.savingPic = true;
     wx.saveImageToPhotosAlbum({
       filePath: this.posterPath,
       success: () => {
+        this.savingPic = false;
         wx.showToast({ title: '已保存到相册', icon: 'success' });
       },
       fail: (err) => {
+        this.savingPic = false;
         if (PRV.isDenied(err)) { PRV.stopped(); return; }
         const msg = String((err && err.errMsg) || '');
         if (/cancel/i.test(msg)) return;

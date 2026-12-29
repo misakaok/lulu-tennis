@@ -28,7 +28,7 @@ Page({
     ready: false, error: '', has: false, sum: null, rows: [], markers: [], center: null, scale: 12,
     focus: '', sheet: null, // 点开的球场：{ key, name, address, visits }
     add: null, // 点亮前确认：{ name, address, date, near }
-    today: today(), saving: false,
+    today: '', saving: false, // today：日期选择器最晚能选到哪天，onShow 里按当天填
   },
 
   onLoad() {
@@ -37,6 +37,7 @@ Page({
     this.early();
     this.load();
   },
+  onShow() { const t = today(); if (t !== this.data.today) this.setData({ today: t }); }, // 过了零点切回来跟着变
   onPullDownRefresh() {
     require('../../utils/memo').invalidate();
     this.load().then(() => wx.stopPullDownRefresh());

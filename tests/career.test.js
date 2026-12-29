@@ -203,6 +203,9 @@ test('最佳胜场：赢过的对手里现在等级最高的那场，双打取�
   assert.strictEqual(PV.bestWinOf([lost, wo, b2, b1], 'ua', 'A', rated).id, b2._id, '一样高取最近的');
   assert.strictEqual(PV.bestWinOf([lost, wo], 'ua', 'A', rated), null);
   assert.deepStrictEqual(PV.bestWinOf([lost], 'ue', 'E', { ua: { level: 2 } }), { id: lost._id, opp: 'A', score: '4-1' }, '在 b 方时比分按自己这边写');
+  const bare = mk('2026-05-03', 'a', { a: ['A'], b: ['旧人'] });
+  delete bare.aKeys; delete bare.bKeys;
+  assert.strictEqual(PV.bestWinOf([bare], 'ua', 'A', { 旧人: { level: 3 } }).opp, '旧人', '没有统计身份的旧记录按名字找');
   const v = PV.playerView({ ua: { name: 'A' }, ub: { name: 'B' } }, [], [b1], 'ua');
   assert.strictEqual(v.bestWin.id, b1._id);
   const xml = require('fs').readFileSync(require('path').join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
