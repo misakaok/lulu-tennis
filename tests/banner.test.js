@@ -117,6 +117,7 @@ test('轮播照片：本机存文件，下次启动第一帧就用；撤下的�
   assert.strictEqual(B.champOf(d, []), '');
   const f = require('../utils/event').scheduleOf(d, [])[0];
   assert.strictEqual(B.champOf(d, [{ _id: 'm', drawId: 'd', drawKey: f.key, ea: '甲', eb: '乙', a: ['甲'], b: ['乙'], winner: 'a', sets: [{ a: 4, b: 1 }] }]), '甲 / 丙');
+  assert.deepStrictEqual([B.isTeam('甲 / 丙'), B.isTeam('甲'), B.isTeam('')], [true, false, false]);
 });
 
 test('轮播照片：首页有照片就换掉内置图，切换记住上一张垫底；只有一张不转；冠军跟着对阵走，活动没了就不写', async () => {
@@ -133,6 +134,10 @@ test('轮播照片：首页有照片就换掉内置图，切换记住上一张�
   pg.drawBanners(won);
   assert.deepStrictEqual(pg.data.banners.map((b) => [b.champ, b.title]), [['乙', '圣诞赛'], ['', '']]);
   assert.deepStrictEqual(pg.data.dots, [0, 1]);
+  assert.deepStrictEqual(pg.data.banners.map((b) => b.many), [false, false], '单打冠军还是大字');
+  pg.draws[0].teams = { 乙: ['乙', '丁', '戊'] }; pg.drawBanners(won);
+  assert.deepStrictEqual([pg.data.banners[0].champ, pg.data.banners[0].many], ['乙 / 丁 / 戊', true], '两个人以上写小一号');
+  delete pg.draws[0].teams; pg.drawBanners(won);
   pg.pickSlide({ currentTarget: { dataset: { i: 1 } } }); pg.heroStop();
   assert.deepStrictEqual([pg.data.slide, pg.data.prev], [1, 0]);
   pg.bannerSrc = [pg.bannerSrc[0]];
@@ -304,13 +309,23 @@ test('首页轮播管理页：中途退出就停，不在别的页面弹窗、�
   });
 });
 
-test('轮播照片上不盖渐变（发朦看不清），白字靠阴影；首页大图底边是直的', () => {
+test('轮播照片底边过渡到标题栏的淡紫，只占最下面一点（盖高了发朦），首页和管理页预览同一套；底边是直的，高度不是整数像素时也不露照片的线', () => {
   const read = (f) => require('fs').readFileSync(path.join(ROOT, f), 'utf8');
-  for (const [d, cap] of [['pages/draw/draw', 'hero-cap'], ['pkg-manage/banners/banners', 'bn-cap']]) {
-    assert.ok(!/(hero|bn)-fade/.test(read(d + '.wxml') + read(d + '.wxss')), d);
-    assert.ok(new RegExp(`\\.${cap} \\{[^}]*text-shadow`).test(read(d + '.wxss')), cap);
-  }
-  assert.ok(!/border-radius/.test(read('pages/draw/draw.wxss').match(/\.hero \{[^}]*\}/)[0]));
+  const nav = JSON.parse(read('app.json')).window.navigationBarBackgroundColor;
+  const rgb = [1, 3, 5].map((i) => parseInt(nav.slice(i, i + 2), 16)).join(', ');
+  const css = { home: read('pages/draw/draw.wxss'), mg: read('pkg-manage/banners/banners.wxss') };
+  const rule = (s, k) => s.match(new RegExp(`\\.${k} \\{[^}]*\\}`))[0];
+  const bg = (r) => r.match(/background: .*;/)[0];
+  assert.ok(read('pages/draw/draw.wxml').includes('class="hero-fade"') && read('pkg-manage/banners/banners.wxml').includes('class="bn-fade"'));
+  const fade = bg(rule(css.home, 'hero-fade'));
+  assert.strictEqual(fade, bg(rule(css.mg, 'bn-fade')));
+  assert.deepStrictEqual([...new Set(fade.match(/rgba\((\d+, \d+, \d+)/g))], ['rgba(' + rgb]);
+  // 不露线：渐变不平铺、最底下全盖住，外框是同一个淡紫，照片停在全盖住的那段里
+  assert.ok(fade.startsWith(`background: no-repeat linear-gradient(to top, rgba(${rgb}, 1) 0%, rgba(${rgb}, 1) 8%`));
+  [rule(css.home, 'hero-fade'), rule(css.mg, 'bn-fade')].forEach((r) => assert.ok(Number(r.match(/height: (\d+)%/)[1]) <= 30));
+  assert.ok(rule(css.home, 'hero\\.photo').includes('background: ' + nav) && rule(css.mg, 'bn-pic').includes('background: ' + nav));
+  assert.ok(css.home.includes('.hero.photo .bg-img, .hero.photo .hero-slide { height: calc(100% - 6rpx); }') && rule(css.mg, 'bn-img').includes('height: calc(100% - 6rpx)'));
+  assert.ok(!/border-radius/.test(rule(css.home, 'hero')));
 });
 
 test('轮播照片：管理页换完照片，后台的首页马上换好（刚传的用本机文件），切回去不闪旧照片；之前没回来的旧读取不用；离开首页后不再更新', async () => {

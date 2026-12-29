@@ -220,7 +220,8 @@ Page({
   drawBanners(byDraw) {
     const list = (this.bannerSrc || []).map((b) => {
       const d = b.drawId ? (this.draws || []).find((x) => x._id === b.drawId) : null;
-      return { id: b.id, src: b.src, champ: d ? BN.champOf(d, byDraw[d._id] || []) : '', title: d ? d.title : '' };
+      const champ = d ? BN.champOf(d, byDraw[d._id] || []) : '';
+      return { id: b.id, src: b.src, champ, many: BN.isTeam(champ), title: d ? d.title : '' };
     });
     const ids = (l) => l.map((x) => x.id).join();
     const patch = { banners: list };

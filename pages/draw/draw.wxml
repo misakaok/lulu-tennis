@@ -13,11 +13,12 @@
 <!-- 顶部：球场图只作背景，标题和说明是页面组件，叠在左边一块纯色场地上。
      背景是 3 张轮播（2026-11-23 用户要求，「每页最多一张背景图」的唯一例外）：底下固定 hero-court.jpg，
      hero-2 / hero-3 叠在上面按 slide 淡入淡出（只动 opacity）；文字不动。三张图都是左边 60% 干净场地。
-     管理员传了照片（pkg-manage/banners，2026-12-27 用户要求）就换成照片轮播：照片上不盖颜色，左下角写冠军和活动名 -->
+     管理员传了照片（pkg-manage/banners，2026-12-27 用户要求）就换成照片轮播：底边过渡到淡紫，左下角写冠军和活动名 -->
 <view class="hero bg-host {{banners.length ? 'photo' : ''}}">
   <image class="bg-img" src="/images/hero-court.jpg" mode="aspectFill" />
   <view wx:if="{{banners.length}}" class="hero-slides">
     <image wx:for="{{banners}}" wx:key="id" class="hero-slide {{index === slide ? 'on' : index === prev ? 'hold' : 'gone'}}" src="{{item.src}}" mode="aspectFill" data-id="{{item.id}}" binderror="bannerFail" />
+    <view class="hero-fade"></view>
   </view>
   <view wx:else class="hero-slides">
     <image class="hero-slide {{slide === 1 ? 'on' : slide === 2 ? 'hold' : 'gone'}}" src="/images/hero-2.jpg" mode="aspectFill" />
@@ -27,7 +28,7 @@
     <view wx:for="{{dots}}" wx:key="*this" class="hero-dot" data-i="{{item}}" catchtap="pickSlide"><view class="hero-dot-i {{slide === item ? 'on' : ''}}"></view></view>
   </view>
   <block wx:if="{{banners.length}}">
-    <view wx:if="{{banners[slide].champ}}" class="hero-cap"><view class="hero-champ"><text class="ui-tag lime hero-ct">冠军</text><text class="hero-cn">{{banners[slide].champ}}</text></view><view class="hero-ce">{{banners[slide].title}}</view></view>
+    <view wx:if="{{banners[slide].champ}}" class="hero-cap"><view class="hero-champ {{banners[slide].many ? 'many' : ''}}"><text class="ui-tag lime hero-ct">冠军</text><text class="hero-cn">{{banners[slide].champ}}</text></view><view class="hero-ce">{{banners[slide].title}}</view></view>
   </block>
   <view wx:else class="hero-in">
     <view class="hero-title">活动</view>

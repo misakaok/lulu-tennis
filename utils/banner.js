@@ -103,6 +103,8 @@ function champOf(d, matches) {
   const c = E.progressOf(d, matches).champion;
   return c ? ((d.teams && d.teams[c]) || [c]).join(' / ') : '';
 }
+// 两个人以上的冠军：名字长，照片上写小一号
+const isTeam = (champ) => champ.includes(' / ');
 
 // 管理员上传：先传到本人目录，云函数复制一份再检测；返回照片编号
 async function upload(filePath, uid) {
@@ -114,4 +116,4 @@ async function upload(filePath, uid) {
   return (await require('./cloud').call('bannerAdd', { fileID })).id;
 }
 
-module.exports = { first, load, adopt, subs, drop, champOf, upload };
+module.exports = { first, load, adopt, subs, drop, champOf, isTeam, upload };

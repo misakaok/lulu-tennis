@@ -34,7 +34,7 @@ Page({
       const list = r.list.map((b) => {
         const w = won.find((x) => x.id === b.drawId) || {}, st = STATE[b.status] || ['', ''];
         const src = !b.url ? '' : this.temp[b.id] = this.temp[b.id] || b.url; // 同一张不换地址，免得闪
-        return { id: b.id, src, state: st[0], cls: st[1], champ: w.champ || '', title: w.champ ? w.title : '', opt: Math.max(0, opts.findIndex((o) => o.id === b.drawId)) };
+        return { id: b.id, src, state: st[0], cls: st[1], champ: w.champ || '', many: BN.isTeam(w.champ || ''), title: w.champ ? w.title : '', opt: Math.max(0, opts.findIndex((o) => o.id === b.drawId)) };
       });
       const live = r.list.filter((b) => b.status === 'pass' || b.status === 'checking').length;
       setChanged(this, { ready: true, list, opts, max: r.max, live, full: live >= r.max });
