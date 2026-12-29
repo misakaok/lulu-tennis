@@ -100,7 +100,7 @@ Page({
     cupTag: '', cupBox: null, canEditCup: false, cupKindBusy: false, isRb: false, rb: null, boutEdit: null, canAddBout: false,
     ready: false, btnReady: false, signupsKnown: false, signing: false, ended: false, endReason: '', canClose: false, canReopen: false, closeBusy: false, posterBtnText: '生成对阵图', editMatchupsText: '调整对阵',
     isDouble: false, signups: [], waitSignups: [], poolGroups: [], poolSummary: '', poolPlan: '', rkW: 1, wdW: 0, signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
-    partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（components/member-sheet）
+    partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（pkg-manage/components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
     matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, autoSlot: null, canAutoSlot: false, myLineups: [], reveal: null, lineupPicks: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权

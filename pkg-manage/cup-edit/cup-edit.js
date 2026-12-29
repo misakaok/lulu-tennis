@@ -24,7 +24,7 @@ Page({
     date: '', today: '', kind: 'weekly', format: 'single', kinds: C.KINDS, formats: [],
     pointGroup: 'open', pointGroups: C.POINT_GROUPS, showPointGroup: false,
     slots: [], preview: null,
-    sheet: null, // 选球员弹层（components/member-sheet）：{ title, sub, multi, list }
+    sheet: null, // 选球员弹层（pkg-manage/components/member-sheet）：{ title, sub, multi, list }
     from: null, // 从活动结算：{ title, notes, stale, ok? }；ok = 已发布、名次和对阵一致、没有别的要留意
     floorOnly: false, // 只记参加保底（2026-12-06）：不排名次，参加的人每人 2 分，不加活动加分
   },

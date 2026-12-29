@@ -9,7 +9,7 @@ const Module = require('module');
 const T = [];
 const test = (name, fn) => T.push({ name, fn });
 const root = path.resolve(__dirname, '..');
-const file = path.join(root, 'components/draw-board/draw-board.js');
+const file = path.join(root, 'pkg-manage/components/draw-board/draw-board.js');
 
 function board() {
   let def;
@@ -62,8 +62,8 @@ test('冠军路线：冠军赢下的每一场标 cp、冠军那一行标 cw；�
   assert.deepStrictEqual(flags(run(d4, semis)), [[[false, false, false], [false, false, false]], [[false, false, false]]]);
   const data = run(d4, semis.concat(fin({ winner: 'b', sets: [{ a: 3, b: 6 }] })));
   assert.deepStrictEqual(flags(data), [[[false, false, false], [true, true, false]], [[true, false, true]]], '林晨：4 强 a 边、最后一轮 b 边');
-  const xml = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxml'), 'utf8');
-  const css = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxss'), 'utf8');
+  const xml = fs.readFileSync(path.join(root, 'pkg-manage/components/draw-board/draw-board.wxml'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'pkg-manage/components/draw-board/draw-board.wxss'), 'utf8');
   assert.ok(/\{\{m\.cp \? 'cp' : ''\}\}/.test(xml) && /\{\{m\.a\.cw \? 'cw' : ''\}\}/.test(xml) && /\{\{m\.b\.cw \? 'cw' : ''\}\}/.test(xml));
   assert.ok(/\.link\.cp \{[^}]*z-index: 1;[^}]*#A4C41B/.test(css) && /\.pl\.win\.cw::before \{[^}]*#A4C41B/.test(css), '冠军路线用黄绿，叠在最上面');
   // 每一场自己画完整的一条弯线接到下一场，粗细一样、只换颜色：交点不会看着断开；滚动区铺到屏幕边，线不在半路被裁掉
@@ -75,14 +75,14 @@ test('冠军路线：冠军赢下的每一场标 cp、冠军那一行标 cw；�
 });
 
 test('冠军卡：遭遇赛三人各自头像 + 名字并排，决赛结果单独占一行、不省略；单打双打照旧', () => {
-  const xml = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxml'), 'utf8');
-  const css = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxss'), 'utf8');
+  const xml = fs.readFileSync(path.join(root, 'pkg-manage/components/draw-board/draw-board.wxml'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'pkg-manage/components/draw-board/draw-board.wxss'), 'utf8');
   assert.ok(/wx:if="\{\{champion && isTeam\}\}" class="champ tm"/.test(xml) && /wx:elif="\{\{champion\}\}" class="champ"/.test(xml) && /class="champ-mn">\{\{av\.name\}\}/.test(xml));
   assert.ok(/\.champ-foot \.champ-final \{[^}]*white-space: normal;/.test(css));
 });
 
 test('轮次胶囊：三轮以上或双打才显示（单打两列一屏放得下）', () => {
-  const xml = fs.readFileSync(path.join(root, 'components/draw-board/draw-board.wxml'), 'utf8');
+  const xml = fs.readFileSync(path.join(root, 'pkg-manage/components/draw-board/draw-board.wxml'), 'utf8');
   assert.ok(/<scroll-view wx:if="\{\{rounds\.length > 2 \|\| isDouble\}\}" scroll-x class="rd-nav"/.test(xml));
 });
 

@@ -749,7 +749,7 @@ test('活动首页：真的读不到提示「网络异常」；12-17 起云函�
   };
   assert.deepStrictEqual(await run(new Error('网络异常，请稍后再试')), ['网络异常，显示的是缓存数据'], '真的读不到：照常提示');
   ['utils/cloud.js', 'pages/draw/draw.js', 'pages/index/index.js', 'pages/rank/rank.js', 'pages/racket/racket.js', 'pkg-tools/racket-view/racket-view.js',
-    'pkg-manage/court-map/court-map.js', 'pkg-manage/growth/growth.js', 'pkg-manage/match/match.js', 'components/cup-board/cup-board.js'].forEach((f) => {
+    'pkg-manage/court-map/court-map.js', 'pkg-manage/growth/growth.js', 'pkg-manage/match/match.js', 'pkg-manage/components/cup-board/cup-board.js'].forEach((f) => {
     assert.ok(!/notMember|NOT_MEMBER/.test(fs.readFileSync(path.resolve(__dirname, '..', f), 'utf8')), f);
   });
 });

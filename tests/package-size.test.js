@@ -91,7 +91,7 @@ test('主包和分包的引用：主包不同步 require 分包、两个分包�
     }
   });
   assert.deepStrictEqual(bad, []);
-  assert.deepStrictEqual([asyncIds, cross], [['pkg-manage/utils/slot-kit.js'], ['auto-slot']]);
+  assert.deepStrictEqual([asyncIds, cross], [['pkg-manage/utils/slot-kit.js'], ['auto-slot', 'bout-sheet', 'draw-board', 'member-sheet', 'cup-board']]);
 });
 
 module.exports = T;

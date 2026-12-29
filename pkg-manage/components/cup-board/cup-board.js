@@ -3,13 +3,13 @@
 //   公开展示授权（2026-11-23 用户要求统一）：年度榜、各站明细、双打搭档里，没同意公开展示的人（players.shown 不是 true）名字一律显示「球友」，
 //   不显示性别和照片，名次照常（不从榜上去掉）；本人看自己照常显示。普通成员的 cupList 里这些人已经是匿名编号（云函数 cupMask），这里再按资料兜底。
 //   管理员入口：「补录一站」、每站「更正」（进 pages/cup-edit），权限由云函数判断，这里只决定显示哪些按钮
-const cloud = require('../../utils/cloud');
-const db = require('../../utils/db');
-const C = require('../../utils/cup');
-const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
-const member = require('../../utils/member');
-const S = require('../../utils/stats');
-const memo = require('../../utils/memo');
+const cloud = require('../../../utils/cloud');
+const db = require('../../../utils/db');
+const C = require('../../../utils/cup');
+const { segSwitch } = require('../../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
+const member = require('../../../utils/member');
+const S = require('../../../utils/stats');
+const memo = require('../../../utils/memo');
 
 // 先显示、后更正（2026-11-25 用户要求，切到「LULU 积分」不再先空一块）：每次读到 cupList，本机存一份上次的结果
 //   { uid, r }（只认同一账号；普通成员拿到的本来就是匿名过的，管理员的带草稿）。打开先用它画，云端读完再更正。

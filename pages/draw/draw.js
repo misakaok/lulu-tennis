@@ -1,7 +1,7 @@
 const db = require('../../utils/db');
 const E = require('../../utils/event');
-const C = require('../../utils/cup');
-const NX = require('../../utils/next-match');
+const NX = () => require('../../utils/next-match'); // 第一帧用不到的：用到时才加载（C 同）
+const C = () => require('../../utils/cup');
 const TL = require('../../utils/timeline');
 const M = require('../../utils/member');
 const A = require('../../utils/alerts');
@@ -55,7 +55,7 @@ function toView(d, matches, myId, signed, now) {
   const first = E.isRedblue(d) ? E.categoryText(d) : typeText; // 红蓝对抗单双打混着打，不写单双打
   // 卡片标签（2026-12-01 改版，用户看过设计图后定的「简化版」）：组别单双打 · 积分活动写「LULU 积分 · 周赛」、
   //   普通活动写活动形式（积分活动的形式在详情页看）；建议水平、种子数只在详情页看
-  const cupTag = C.drawCupText(d);
+  const cupTag = C().drawCupText(d);
   const tags = [];
   if (first) tags.push(first);
   tags.push(cupTag || modeText);
@@ -130,14 +130,21 @@ function dayOf(date) {
   return { d: String(dd), m: `${mo}月`, w: '周' + WEEK[new Date(y, mo - 1, dd).getDay()] };
 }
 
+// 翻页条的几项：一共 total 场时第 page 页
+function pagerOf(total, page) {
+  const totalPages = Math.max(1, Math.ceil(total / PAGE)), pageOpts = [];
+  for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
+  return { page: Math.min(Math.max(1, page || 1), totalPages), totalPages, totalCount: total, pageOpts };
+}
+
 const HERO_SLIDES = 3; // 没有照片时顶部背景轮播张数（hero-court + hero-2 + hero-3）
 const HERO_MS = 3000; // 每张停 3 秒（2026-11-23 用户嫌 4 秒慢）
 const CD_MS = 10000; // 倒计时每 10 秒看一次，分钟变了才更新
 // 各张卡片的倒计时：{ next: 下一场, 活动 ID: 报名的活动 }
 function cdOf(next, signed) {
   const cd = {}, now = Date.now();
-  if (next) cd.next = NX.leftOf(next.at, now);
-  (signed || []).forEach((x) => { cd[x.drawId] = NX.leftOf(x.at, now); });
+  if (next) cd.next = NX().leftOf(next.at, now);
+  (signed || []).forEach((x) => { cd[x.drawId] = NX().leftOf(x.at, now); });
   return cd;
 }
 Page({
@@ -152,15 +159,42 @@ Page({
     BN.subs.add(this.onBanners = (list) => this.useBanners(list)); // 管理页换了照片：在后台就先换好
     this.bannerSrc = BN.first(); // 本机存着的轮播照片（24 小时内确认过的）：第一帧就画
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
+    // 「创建活动」按钮先按本机记得的身份显示（24 小时内确认过的管理员），不等云端；load 里拿到身份后再更正
+    const canPublish = !!(M.knownActive() && M.isAdminLocal && M.isAdminLocal());
+    if (this.drawSnap(canPublish)) return;
+    this.readLocal();
+    this.render();
+    if (canPublish) this.setData({ canPublish });
+  },
+  // 冷启动第一帧：只用上次存的首屏快照（几 KB，见 keepSnap 和 db.cachedHome），一次 setData 画完；全部活动、战绩和「我的下一场」等
+  //   云端读完再算。有「未开始」的活动到点了，快照里的状态就不对，不用它
+  drawSnap(canPublish) {
+    const s = db.cachedHome ? db.cachedHome() : null;
+    if (!s || (s.flipAt && nowKey() >= s.flipAt)) return false;
+    this.snap = s;
+    this.page = 1;
+    require('../../utils/photo').prime(s.photos);
+    this.setData(Object.assign(this.bannerPatch((b) => s.champs[b.id]), pagerOf(s.total, 1), { shown: s.list, mineCount: s.mine, canPublish }));
+    return true;
+  },
+  // 云端读完、画好之后存一份快照：第 1 页的卡片、数量和这几张卡片上的头像。「新活动」这类标签每次都等云端算，不存
+  keepSnap() {
+    if (!db.keepHome) return;
+    const P = require('../../utils/photo'), photos = {}, champs = {};
+    const list = this.list.slice(0, PAGE).map((x) => Object.assign({}, x, { alert: null }));
+    list.forEach((x) => ((x.sign && x.sign.avs) || []).forEach((p) => { if (p.uid) photos[p.uid] = P.fileOf(p.uid, p.name); }));
+    this.data.banners.forEach((b) => { if (b.champ || b.title) champs[b.id] = { champ: b.champ, title: b.title }; });
+    db.keepHome(this.myId, { list, total: this.list.length, mine: this.list.filter((x) => x.mine).length, flipAt: this.flipAt, champs, photos });
+  },
+  // 读本机存着的全部活动和战绩。手上只有快照时，切分段、翻页、云端没读到才走到这里
+  readLocal() {
+    this.snap = null;
     this.signups = (db.cachedMySignups && db.cachedMySignups()) || [];
     // 这次启动已经读到过（比如从分享的活动详情进来再点「活动」）：用内存里的共享数据（和 load 拿到的同一批数组，没变就不再重画），
     //   还没读到过才读本机缓存（2026-12-08 提速）
     const now = db.sharedNow ? db.sharedNow() : null;
     this.draws = db.firstDraws ? db.firstDraws() : (db.cachedDraws ? db.cachedDraws() : []);
     this.matches = now ? now.official : (db.cachedMatches ? db.cachedMatches() : []);
-    this.render();
-    // 「创建活动」按钮先按本机记得的身份显示（24 小时内确认过的管理员），不等云端；load 里拿到身份后再更正
-    if (M.knownActive() && M.isAdminLocal && M.isAdminLocal()) this.setData({ canPublish: true });
   },
   onShow() {
     this.hidden = false;
@@ -171,6 +205,7 @@ Page({
     A.applyBadges(true); // 从非 tab 页回来时补设角标（在非 tab 页设会失败）
     // 刚删除了活动：先从手上的列表里去掉马上显示，再在后台重新读取；
     // 从活动详情回来（已经算看过）：马上去掉那张卡片的标签，不等云端（读不到也不卡着）
+    if (this.snap && db.withoutRemoved(this.snap.list) !== this.snap.list) this.render();
     const kept = db.withoutRemoved(this.draws);
     if (kept !== this.draws || (this.draws && A.version() !== this.alertVer)) { this.draws = kept; this.render(); }
     this.showUndo();
@@ -218,10 +253,18 @@ Page({
   },
   // 管理员传的轮播照片（没有就照旧转内置的 3 张）；冠军按活动现在的对阵算，改了比分、删了活动跟着变
   drawBanners(byDraw) {
-    const list = (this.bannerSrc || []).map((b) => {
+    const patch = this.bannerPatch((b) => {
       const d = b.drawId ? (this.draws || []).find((x) => x._id === b.drawId) : null;
-      const champ = d ? BN.champOf(d, byDraw[d._id] || []) : '';
-      return { id: b.id, src: b.src, champ, many: BN.isTeam(champ), title: d ? d.title : '' };
+      return d ? { champ: BN.champOf(d, byDraw[d._id] || []), title: d.title } : null;
+    });
+    setChanged(this, patch);
+    if (patch.dots && !this.hidden) this.heroStart();
+  },
+  // capOf(b)：照片上写的 { champ, title }，没有就不写
+  bannerPatch(capOf) {
+    const list = (this.bannerSrc || []).map((b) => {
+      const c = capOf(b) || {}, champ = c.champ || '';
+      return { id: b.id, src: b.src, champ, many: BN.isTeam(champ), title: c.title || '' };
     });
     const ids = (l) => l.map((x) => x.id).join();
     const patch = { banners: list };
@@ -230,8 +273,7 @@ Page({
     } else {
       list.forEach((x, i) => { x.src = this.data.banners[i].src; }); // 同一张照片不换地址，免得闪一下
     }
-    setChanged(this, patch);
-    if (patch.dots && !this.hidden) this.heroStart();
+    return patch;
   },
   // 失败过两次的照片不再放（重新取地址时别的照片会把它带回来）
   okBanners(list) { return list.filter((b) => !(this.bannerBad && this.bannerBad[b.id] > 1)); },
@@ -270,6 +312,7 @@ Page({
     require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     this.load().then(() => wx.stopPullDownRefresh()); },
   render() {
+    if (this.snap) this.readLocal();
     const signed = {};
     (this.signups || []).forEach((s) => { signed[s.drawId] = s.waiting ? 'wait' : 1; }); // waiting 来自云端 mySignups（旧版云函数没有就按已报名）
     // 先按活动把比赛分好组，每个活动只看自己的比赛（不用每个活动都扫一遍全部战绩）
@@ -284,26 +327,23 @@ Page({
     // 最早一个「未开始」到点的时刻：切回首页时过了这个点就重画（页面一直开着不会自己跳）
     this.flipAt = list.reduce((a, x) => (x.flipAt && (!a || x.flipAt < a) ? x.flipAt : a), '');
     // 我的下一场：录分、改时间场地之后活动 / 战绩会重新读到新数组，这里跟着重算
-    this.today = NX.todayOf();
+    this.today = NX().todayOf();
     this.alertVer = A.version();
-    const next = NX.nextMatch(this.draws, this.matches, this.myId, this.signups, this.today);
+    const next = NX().nextMatch(this.draws, this.matches, this.myId, this.signups, this.today);
     if (next) next.moved = A.nextMoved(next.drawId, next.key); // 这一场的时间、场地刚变过（同一活动别的场次变了不算）
-    const signedList = NX.signedDraws(this.draws, this.signups, this.myId, this.today);
+    const signedList = NX().signedDraws(this.draws, this.signups, this.myId, this.today);
     setChanged(this, { mineCount: list.filter((x) => x.mine).length, next, signed: signedList, cd: cdOf(next, signedList) }); // 倒计时一起给，免得卡片先矮后高
     this.apply();
   },
   // 按页切片交给渲染层（每页 PAGE 场）：数据刷新（录分、报名后回来）保持当前页并防越界，切换选项卡回到第 1 页
   apply() {
+    if (this.snap) { this.render(); return; }
     const tab = this.data.tab;
     const all = tab === 'all' ? this.list : tab === 'mine' ? this.list.filter((x) => x.mine) : [];
-    const totalCount = all.length;
-    const totalPages = Math.max(1, Math.ceil(totalCount / PAGE));
-    const page = Math.min(Math.max(1, this.page || 1), totalPages);
-    this.page = page;
-    const start = (page - 1) * PAGE;
-    const pageOpts = [];
-    for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
-    setChanged(this, { shown: all.slice(start, start + PAGE), page, totalPages, totalCount, pageOpts });
+    const pg = pagerOf(all.length, this.page);
+    this.page = pg.page;
+    const start = (pg.page - 1) * PAGE;
+    setChanged(this, Object.assign({ shown: all.slice(start, start + PAGE) }, pg));
   },
   setTab(e) {
     const v = e.currentTarget.dataset.v;
@@ -348,16 +388,19 @@ Page({
       // 数据和上次一样（切换 tab、从子页面返回、缓存命中）就不重算、不重新渲染：活动、比赛比较引用，我的报名（很少）比较内容
       const sig = JSON.stringify([myId, signups]);
       // 隔天再打开也要重算「我的下一场」（昨天的场次不再显示）；看过某个活动后标签变了也要重画
-      if (list !== this.draws || matches !== this.matches || sig !== this.sig || NX.todayOf() !== this.today || (this.flipAt && nowKey() >= this.flipAt) || A.version() !== this.alertVer) {
+      if (list !== this.draws || matches !== this.matches || sig !== this.sig || NX().todayOf() !== this.today || (this.flipAt && nowKey() >= this.flipAt) || A.version() !== this.alertVer) {
         this.sig = sig;
+        this.snap = null;
         this.draws = list; this.matches = matches; this.myId = myId; this.signups = signups;
         this.render();
       }
+      if (!stale) this.keepSnap();
       if (!stale) this.warmLater(matches); // 趁空闲先算好水平分和亮点（见 warmLater）
     } catch (e) {
       if (seq !== this.loadSeq) return;
       stale = true;
       console.error(e);
+      if (this.snap) this.render(); // 只画过快照：改用本机全部缓存
       wx.showToast({ title: '网络异常，显示的是缓存数据', icon: 'none' });
     }
     if (seq !== this.loadSeq) return;

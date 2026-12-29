@@ -298,7 +298,7 @@ function loadScript(relPath, mocks, wxMock, hook) {
 
 test('对阵表组件：分组循环与单淘汰标题都不加副标题提示，补上的第 3 名在积分榜上标进入下一轮', () => {
   let def;
-  loadScript('components/draw-board/draw-board.js', {}, null, { Component: (x) => { def = x; } });
+  loadScript('pkg-manage/components/draw-board/draw-board.js', {}, null, { Component: (x) => { def = x; } });
   const comp = Object.assign({ data: plain(def.data), setData(o) { Object.assign(this.data, o); } }, def.methods);
   const obs = def.observers['draw, matches, me, genders, picks'];
   const d = base({ fillByes: true });
@@ -307,7 +307,7 @@ test('对阵表组件：分组循环与单淘汰标题都不加副标题提示�
   comp.data.groups.forEach((g) => g.table.forEach((r) => { if (r.q) q[r.name] = 1; }));
   assert.deepStrictEqual(Object.keys(q).sort(), ['a1', 'a2', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3']);
   obs.call(comp, base(), groupMatches(d), '');
-  const wxml = read('components/draw-board/draw-board.wxml');
+  const wxml = read('pkg-manage/components/draw-board/draw-board.wxml');
   assert.ok(wxml.indexOf('entryText') < 0 && wxml.indexOf('koSub') < 0 && wxml.indexOf('stage-sub') < 0);
 });
 

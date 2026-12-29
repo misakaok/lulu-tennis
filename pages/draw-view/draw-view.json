@@ -3,11 +3,14 @@
   "enablePullDownRefresh": true,
   "usingComponents": {
     "auto-slot": "/pkg-manage/components/auto-slot/auto-slot",
-    "bout-sheet": "/components/bout-sheet/bout-sheet",
-    "draw-board": "/components/draw-board/draw-board",
-    "member-sheet": "/components/member-sheet/member-sheet"
+    "bout-sheet": "/pkg-manage/components/bout-sheet/bout-sheet",
+    "draw-board": "/pkg-manage/components/draw-board/draw-board",
+    "member-sheet": "/pkg-manage/components/member-sheet/member-sheet"
   },
   "componentPlaceholder": {
-    "auto-slot": "view"
+    "auto-slot": "view",
+    "bout-sheet": "view",
+    "draw-board": "view",
+    "member-sheet": "view"
   }
 }

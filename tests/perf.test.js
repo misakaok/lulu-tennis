@@ -424,7 +424,7 @@ test('分段切换（utils/seg.js）：先只改滑块和选中的字，这一�
   assert.strictEqual(page.sets.filter((o) => 'tab' in o).length, 1);
   // 分段的滑块和选中的字只看分段专用的字段，不看内容字段
   [['pages/index/index.wxml', 'filterSeg'], ['pages/draw/draw.wxml', 'tabSeg'], ['pages/rank/rank.wxml', 'viewSeg'],
-    ['pages/draw-view/draw-view.wxml', 'tabSeg'], ['pages/draw-view/draw-view.wxml', 'schSeg'], ['components/cup-board/cup-board.wxml', 'whichIdx'],
+    ['pages/draw-view/draw-view.wxml', 'tabSeg'], ['pages/draw-view/draw-view.wxml', 'schSeg'], ['pkg-manage/components/cup-board/cup-board.wxml', 'whichIdx'],
     ['pkg-manage/members/members.wxml', 'tabIdx'], ['pkg-manage/members/members.wxml', 'opsTabIdx']].forEach(([f, k]) => {
     assert.ok(new RegExp('class="seg-item[^"]*\\{\\{' + k + ' ===').test(read(f)), f + ' ' + k);
   });
@@ -595,7 +595,7 @@ test('高频组件合并 observers 与单次 setData（pl-av / rk-art / member-s
   assert.ok(/^data:image\/svg\+xml;base64,/.test(rk.data.uri));
 
   // 3. <member-sheet>：搜索输入与换场景清搜索均合并为单次 setData
-  const msDef = loadDef('components/member-sheet/member-sheet.js');
+  const msDef = loadDef('pkg-manage/components/member-sheet/member-sheet.js');
   assert.ok(msDef.observers && msDef.observers['title, list']);
   const sh = host(msDef, { title: '添加报名', list: [{ uid: 'a', name: 'Alice' }, { uid: 'b', name: 'Bob' }] }, msDef.methods);
   msDef.lifetimes.attached.call(sh);

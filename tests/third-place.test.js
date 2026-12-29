@@ -427,7 +427,7 @@ test('循环＋淘汰关键路径：2 组各前 2 名不再生成 kp3（2026-12-
 test('对阵表组件与长图导出：旧活动第 3、4 名没打不显示，打过的显示第 3/4 名标签、授权换名、高度计算准确且不含「季军」', () => {
   // 1. draw-board 组件
   let compDef;
-  loadScript('components/draw-board/draw-board.js', {}, null, { Component: (def) => { compDef = def; } });
+  loadScript('pkg-manage/components/draw-board/draw-board.js', {}, null, { Component: (def) => { compDef = def; } });
   const events = [];
   const comp = Object.assign({
     data: Object.assign(plain(compDef.data), { editable: true }),
@@ -491,7 +491,7 @@ test('对阵表组件与长图导出：旧活动第 3、4 名没打不显示，�
   assert.ok(!texts.some((t) => /季军|三四名/.test(t)), '海报无禁词');
 
   // 界面代码检查：不得出现「季军」
-  for (const f of ['utils/draw.js', 'utils/event.js', 'utils/withdraw-view.js', 'components/draw-board/draw-board.js', 'components/draw-board/draw-board.wxml', 'pkg-tools/utils/draw-poster.js', 'pages/draw/draw.js', 'pages/draw-view/draw-view.js']) {
+  for (const f of ['utils/draw.js', 'utils/event.js', 'utils/withdraw-view.js', 'pkg-manage/components/draw-board/draw-board.js', 'pkg-manage/components/draw-board/draw-board.wxml', 'pkg-tools/utils/draw-poster.js', 'pages/draw/draw.js', 'pages/draw-view/draw-view.js']) {
     assert.ok(!/季军/.test(read(f)), f + ' 不能出现「季军」');
   }
 });
@@ -517,7 +517,7 @@ test('界面写「第 3、4 名」不写「三四名」（2026-12-03 用户要�
   assert.strictEqual(E.stageText('淘汰赛 · 三四名'), '淘汰赛 · 第 3、4 名');
   const fs = require('fs'), path = require('path');
   const strip = (s) => s.replace(/<!--[\s\S]*?-->/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-  ['components/draw-board/draw-board.wxml', 'pages/draw-view/draw-view.js', 'pkg-tools/utils/draw-poster.js', 'utils/draw.js'].forEach((f) => {
+  ['pkg-manage/components/draw-board/draw-board.wxml', 'pages/draw-view/draw-view.js', 'pkg-tools/utils/draw-poster.js', 'utils/draw.js'].forEach((f) => {
     assert.ok(!/三四名/.test(strip(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'))), f);
   });
   const ev = strip(fs.readFileSync(path.join(__dirname, '..', 'utils/event.js'), 'utf8'));

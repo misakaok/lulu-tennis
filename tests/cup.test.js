@@ -353,10 +353,10 @@ test('代码审查修复：读取出错不会把已有的站整条覆盖；数�
 test('代码审查修复：积分组件连续刷新只认最后一次的结果；点来源场次在组件里查位置再滚动；积分页下拉刷新等积分读完才停', async () => {
   const resolvers = [];
   const scrolls = [];
-  const def = loadDef('components/cup-board/cup-board.js', {
-    '../../utils/cloud': { cached: () => new Promise((r) => resolvers.push(r)) },
-    '../../utils/db': { playersShared: async () => [], profilesOf: () => ({}), myOpenid: async () => 'me' },
-    '../../utils/member': { isAdminLocal: () => false },
+  const def = loadDef('pkg-manage/components/cup-board/cup-board.js', {
+    '../../../utils/cloud': { cached: () => new Promise((r) => resolvers.push(r)) },
+    '../../../utils/db': { playersShared: async () => [], profilesOf: () => ({}), myOpenid: async () => 'me' },
+    '../../../utils/member': { isAdminLocal: () => false },
   }, { pageScrollTo: (o) => scrolls.push(o) });
   const events = [];
   const c = Object.assign({}, def.methods, {
@@ -388,7 +388,7 @@ test('界面：排行页顶部「水平排行 / LULU 积分」；补录页只给
   assert.ok(allAppPages.indexOf('pkg-manage/cup-edit/cup-edit') >= 0);
   assert.ok(/ms\.status !== 'active' \|\| !ms\.isAdmin/.test(read('pkg-manage/cup-edit/cup-edit.js')));
   assert.ok(/cupList: 1/.test(read('utils/cloud.js')));
-  const board = read('components/cup-board/cup-board.js');
+  const board = read('pkg-manage/components/cup-board/cup-board.js');
   assert.ok(/cloud\.cached\('cupList'\)/.test(board) && !/cupSave/.test(board), '积分组件只读');
   assert.ok(/shown === true/.test(board), '榜单只显示同意公开展示的球员');
   assert.ok(/cupSave: 1, cupRemove: 1/.test(read('cloudfunctions/tennis/index.js')), 'cupSave、cupRemove 在 ADMIN_ONLY 里');
@@ -409,11 +409,11 @@ test('LULU 积分榜先显示、后更正：本机记着上次的积分（只认
       getStorageSync: (k) => (k in store ? store[k] : ''), removeStorageSync: (k) => { delete store[k]; },
       setStorage: (o) => { store[o.key] = P(o.data); if (o.success) o.success(); }, showToast: (t) => toasts.push(t.title),
     };
-    const def = loadDef('components/cup-board/cup-board.js', {
-      '../../utils/cloud': { cached: async () => { if (st.onCall) st.onCall(); if (st.fail) throw st.fail; return P(reply()); }, peek: () => undefined },
-      '../../utils/db': { playersShared: async () => [], cachedPlayersFull: () => [], profilesOf: () => ({}), myOpenid: async () => 'me', cachedOpenid: () => store.my_openid || '' },
-      '../../utils/member': { isAdminLocal: () => false, knownActive: () => true },
-      '../../utils/memo': { epoch: () => st.epoch },
+    const def = loadDef('pkg-manage/components/cup-board/cup-board.js', {
+      '../../../utils/cloud': { cached: async () => { if (st.onCall) st.onCall(); if (st.fail) throw st.fail; return P(reply()); }, peek: () => undefined },
+      '../../../utils/db': { playersShared: async () => [], cachedPlayersFull: () => [], profilesOf: () => ({}), myOpenid: async () => 'me', cachedOpenid: () => store.my_openid || '' },
+      '../../../utils/member': { isAdminLocal: () => false, knownActive: () => true },
+      '../../../utils/memo': { epoch: () => st.epoch },
     }, wx);
     const c = Object.assign({}, def.methods, { data: P(def.data), setData(o) { Object.assign(this.data, o); }, triggerEvent() {} });
     c.attach = () => def.lifetimes.attached.call(c);
@@ -485,7 +485,7 @@ test('补录页：只从正式成员里选，预览每条记录的基础分、�
   open('champion', 0, 0);
   assert.deepStrictEqual(p.data.sheet.list.map((x) => x.name + ' · ' + x.g), ['Alice · 女', 'Bob · 男', 'Carl · 男'], '没设置资料的不能选');
   // 弹层组件：搜索只在本机按名字筛（不分大小写），清空恢复全部；点名字发 pick
-  const sheetDef = loadDef('components/member-sheet/member-sheet.js', {}, wx);
+  const sheetDef = loadDef('pkg-manage/components/member-sheet/member-sheet.js', {}, wx);
   const events = [];
   const sh = Object.assign({}, sheetDef.methods, { data: Object.assign(plain(sheetDef.data), { list: p.data.sheet.list }), setData(o) { Object.assign(this.data, o); }, triggerEvent: (n, d) => events.push([n, d]) });
   sheetDef.lifetimes.attached.call(sh);
@@ -645,10 +645,10 @@ test('公开展示授权：普通成员的 cupList 里没同意的人换成匿�
   const prof = {};
   Object.values(env.coll('players')).forEach((x) => { prof[x._openid] = { name: x.name, gender: x.gender || '', shown: x.shown === true }; });
   const board = async (me, list) => {
-    const def = loadDef('components/cup-board/cup-board.js', {
-      '../../utils/cloud': { cached: async () => ({ list, admin: false }) },
-      '../../utils/db': { playersShared: async () => [], profilesOf: () => prof, myOpenid: async () => me },
-      '../../utils/member': { isAdminLocal: () => false },
+    const def = loadDef('pkg-manage/components/cup-board/cup-board.js', {
+      '../../../utils/cloud': { cached: async () => ({ list, admin: false }) },
+      '../../../utils/db': { playersShared: async () => [], profilesOf: () => prof, myOpenid: async () => me },
+      '../../../utils/member': { isAdminLocal: () => false },
     }, { pageScrollTo() {}, navigateTo() {} });
     const c = Object.assign({}, def.methods, { data: plain(def.data), setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); } });
     await c.load();

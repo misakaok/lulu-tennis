@@ -321,7 +321,7 @@ test('重新分队：带出原来的分队、场次和编号；名单多了人�
 
 test('加一场弹层：选满人数再点别人换掉最早选的；换成单打只留 1 位；人数不够不保存；换了人没保存不去排时间', () => {
   const toasts = [], sent = [];
-  const def = load('components/bout-sheet/bout-sheet.js', {}, { showToast: (o) => toasts.push(o.title) });
+  const def = load('pkg-manage/components/bout-sheet/bout-sheet.js', {}, { showToast: (o) => toasts.push(o.title) });
   const side = (l) => l.map((name) => ({ name, lv: '' }));
   const c = Object.assign({ data: Object.assign(plain(def.data), { red: side(['Alice', 'Bob', 'Eve']), blue: side(BLUE), bout: null, busy: false }), setData(o) { Object.assign(this.data, plain(o)); }, triggerEvent: (n, d) => sent.push([n, d]) }, def.methods);
   def.lifetimes.attached.call(c);

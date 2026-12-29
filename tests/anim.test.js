@@ -155,7 +155,7 @@ test('分段胶囊：活动首页、排行、积分榜、战绩筛选都用同�
     // 滑块只看分段专用的字段（tabSeg / viewSeg / filterSeg / whichIdx）：点了先动，这一帧画完再换内容（utils/seg.js，2026-12-05 安卓卡顿）
     ['pages/draw/draw.wxml', "width:33.3333%;transform:translateX({{(tabSeg === 'all' ? 0 : tabSeg === 'mine' ? 1 : 2) * 100}}%)"],
     ['pages/rank/rank.wxml', "width:33.3333%;transform:translateX({{(viewSeg === 'egg' ? 1 : viewSeg === 'cup' ? 2 : 0) * 100}}%)"],
-    ['components/cup-board/cup-board.wxml', 'width:{{100 / boards.length}}%;transform:translateX({{whichIdx * 100}}%)'],
+    ['pkg-manage/components/cup-board/cup-board.wxml', 'width:{{100 / boards.length}}%;transform:translateX({{whichIdx * 100}}%)'],
     ['pages/index/index.wxml', "width:33.3333%;transform:translateX({{(filterSeg === 'single' ? 1 : filterSeg === 'double' ? 2 : 0) * 100}}%)"],
   ];
   want.forEach(([f, style]) => {
@@ -166,7 +166,7 @@ test('分段胶囊：活动首页、排行、积分榜、战绩筛选都用同�
   const Module = require('module');
   const vm = require('vm');
   let def;
-  const file = path.join(__dirname, '..', 'components/cup-board/cup-board.js');
+  const file = path.join(__dirname, '..', 'pkg-manage/components/cup-board/cup-board.js');
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (/utils\/(cloud|db)$/.test(id) ? {} : Module.createRequire(file)(id)), Component: (d) => { def = d; }, console, setTimeout: () => 0, wx: {} });
   const c = Object.assign({}, def.methods, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); }, render() {} });
   c.setWhich({ currentTarget: { dataset: { v: 'double' } } });
@@ -257,7 +257,7 @@ test('战绩页背景与记分牌（2026-11-25）：我的战绩卡对角柔光�
   // 比赛卡：背后的淡球场线已去掉（2026-11-29 用户看真机像没对齐的表格边框）；卡片不加入场动画
   assert.ok(!/mc-court|mc-mid|mc-arc/.test(xml + css), '战绩卡不再有球场暗纹');
   // 积分榜下的「组内对阵」整块去掉了（2026-12-02 用户觉得和「场次」重复）：积分榜只放积分表，每一场在「场次」里看、录分
-  const board = ['wxml', 'wxss', 'js'].map((x) => fs.readFileSync(path.join(__dirname, '..', 'components', 'draw-board', 'draw-board.' + x), 'utf8')).join('\n');
+  const board = ['wxml', 'wxss', 'js'].map((x) => fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/components/draw-board', 'draw-board.' + x), 'utf8')).join('\n');
   assert.ok(!/fx-card|g-fix|roundGroups|tapFixture/.test(board), '积分榜不再放组内对阵');
   // 2026-12-01 用户要求去掉胜方竖条（右边胜时像滚动条）和侧边微光：胜方只靠加粗、深色比分和黄绿小圆点
   assert.ok(!/\.mc\.win-[ab]/.test(css), '战绩卡不再有胜方竖条和侧边微光');
@@ -377,7 +377,7 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   assert.ok(/\.ce-slot \{[^}]*min-height:\s*88rpx;/.test(ceCss));
   assert.ok(/\.ce-slot \+ \.ce-slot \{[^}]*border-top:\s*1rpx solid/.test(ceCss) && /\.ce-slot:last-child \{[^}]*padding-bottom:\s*0;/.test(ceCss));
   // 3. draw-board 小组积分表图例（hasQ 仅循环＋淘汰有出线名额时显示，hasSeed 仅该组有种子时显示）
-  const dbFile = path.join(root, 'components/draw-board/draw-board.js');
+  const dbFile = path.join(root, 'pkg-manage/components/draw-board/draw-board.js');
   let dbDef;
   vm.runInNewContext(fs.readFileSync(dbFile, 'utf8'), { require: Module.createRequire(dbFile), Component: (d) => { dbDef = d; }, console });
   const runBoard = (draw) => {
@@ -395,8 +395,8 @@ test('活动卡片 meta 三项精简与管理页排版 / 积分表图例（2026-
   assert.deepStrictEqual(comboGroups.map((g) => [g.hasQ, g.hasSeed]), [[true, true], [true, false]]);
   const pureGroups = runBoard({ mode: 'groups', groups: [{ name: 'A 组', members: [{ name: 'A' }, { name: 'B' }, { name: 'C' }] }] });
   assert.deepStrictEqual(pureGroups.map((g) => [g.hasQ, g.hasSeed]), [[false, false]]);
-  const dbXml = read('components/draw-board/draw-board.wxml');
-  const dbCss = read('components/draw-board/draw-board.wxss');
+  const dbXml = read('pkg-manage/components/draw-board/draw-board.wxml');
+  const dbCss = read('pkg-manage/components/draw-board/draw-board.wxss');
   assert.ok(/wx:if="\{\{g\.hasQ \|\| g\.hasSeed \|\| isTeam\}\}" class="g-legend"/.test(dbXml));
   assert.ok(/class="g-leg-bar"><\/view><text>晋级<\/text>/.test(dbXml) && /class="g-seed g-leg-seed num">1<\/text><text>种子号<\/text>/.test(dbXml));
   assert.ok(/\.g-legend \{[^}]*font-size:\s*22rpx;[^}]*color:\s*#70708C;/.test(dbCss));
@@ -417,5 +417,5 @@ test('安卓卡顿（2026-12-05）：轮播图常驻成层；按下变淡的大�
     ['pages/draw-view/draw-view.wxss', '.rot-r']].forEach(([f, sel]) => {
     assert.ok(!/will-change/.test(rule(f, sel)), f + ' ' + sel);
   });
-  ['components/draw-board/draw-board.wxss', 'pages/racket/racket.wxss'].forEach((f) => assert.ok(!/(tap-on|dock-tap) \{[^}]*scale/.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f));
+  ['pkg-manage/components/draw-board/draw-board.wxss', 'pages/racket/racket.wxss'].forEach((f) => assert.ok(!/(tap-on|dock-tap) \{[^}]*scale/.test(fs.readFileSync(path.join(__dirname, '..', f), 'utf8')), f));
 });

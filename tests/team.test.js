@@ -189,12 +189,12 @@ test('遭遇赛 · 统一公布：只有发起人或管理员；两队都交了�
   // 页面：对抗头、选单打、统一公布；积分榜表头为「净胜局 / 双净局」
   const w = read('pages/draw-view/draw-view.wxml');
   assert.ok(/bindtap="pickLineup"/.test(w) && /bindtap="revealLineups"/.test(w) && /item\.tieHead/.test(w));
-  assert.ok(/isTeam \? '净胜局' : '净胜盘'/.test(read('components/draw-board/draw-board.wxml')) && /isTeam \? '双净局' : '净胜局'/.test(read('components/draw-board/draw-board.wxml')));
+  assert.ok(/isTeam \? '净胜局' : '净胜盘'/.test(read('pkg-manage/components/draw-board/draw-board.wxml')) && /isTeam \? '双净局' : '净胜局'/.test(read('pkg-manage/components/draw-board/draw-board.wxml')));
 });
 
 // 对阵表组件（积分榜、单淘汰对阵卡）
 function boardOf() {
-  const file = path.join(__dirname, '../components/draw-board/draw-board.js');
+  const file = path.join(__dirname, '../pkg-manage/components/draw-board/draw-board.js');
   let def;
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: Module.createRequire(file), Component: (x) => { def = x; }, console });
   const inst = Object.assign({ data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } }, def.methods);
@@ -222,7 +222,7 @@ test('积分榜 · 遭遇赛：三人各占一行；正在打的这次对抗公�
   assert.deepStrictEqual([shown[T1], shown[T2], shown[T3]], [['Bob:单打:s on', 'Alice:双打:d on', 'Carl:双打:d on'], ['Finn:单打:s on', 'Dora:双打:d on', 'Eve:双打:d on'], ['Gus', 'Hana', 'Ivy']], '公布后大家都看得到');
   for (const x of schOf(env, id).filter((y) => y.tie.key === t.key)) ok(await asAdmin(env, 'recordEventMatch', { drawId: id, key: x.key, sets: [{ a: 4, b: 1 }] }));
   assert.deepStrictEqual(rows(null)[T1], ['Alice', 'Bob', 'Carl'], '打完收起');
-  const xml = read('components/draw-board/draw-board.wxml'), css = read('components/draw-board/draw-board.wxss');
+  const xml = read('pkg-manage/components/draw-board/draw-board.wxml'), css = read('pkg-manage/components/draw-board/draw-board.wxss');
   assert.ok(/wx:if="\{\{isTeam\}\}" class="t-name t-mems"/.test(xml) && /\.t-row\.team \{ height: auto/.test(css) && /\.lu-chip\.own \{[^}]*dashed/.test(css));
   assert.ok(/picks="\{\{lineupPicks\}\}"/.test(read('pages/draw-view/draw-view.wxml')));
   // 三行的「单打 / 双打」上下对齐（12-13 用户要求）：名字占满剩下的宽度，种子号在标签前面
@@ -271,7 +271,7 @@ test('淘汰赛对阵卡 · 遭遇赛（2026-12-28）：写单打、双打两场
   assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', outcome: 'walkover', sets: [] })), ['4* 弃', '1 胜*', 'b']);
   assert.deepStrictEqual(cols(S1, rec('d', { winner: 'b', outcome: 'retired', sets: [{ a: 2, b: 1 }] })), ['4* 2退', '1 1*', 'a'], '退赛：写停下时的局分，退赛那方加「退」，底色给胜方');
   assert.deepStrictEqual(cols(S1), ['', '', ''], '还差一场：先不写');
-  assert.ok(!/background/.test(read('components/draw-board/draw-board.wxss').match(/\n\.gm-c \{[\s\S]*?\}/)[0]), '没赢下的格子不加底色');
+  assert.ok(!/background/.test(read('pkg-manage/components/draw-board/draw-board.wxss').match(/\n\.gm-c \{[\s\S]*?\}/)[0]), '没赢下的格子不加底色');
 });
 
 function loadDef(file, deps, wx) {
@@ -461,7 +461,7 @@ test('遭遇赛 · 换了对手要重新交：单淘汰前面改了比分、这�
   assert.deepStrictEqual(ok(await env.call('gus', 'drawDetail', { drawId: id })).lineup.sent, {});
   assert.ok(Object.values(env.coll('lineups')).some((x) => x.key === E.GROUP_LINEUP_KEY), '小组赛固定方案照留');
   env.coll('draws')[id] = shown; // 后面接着看公布时的样子
-  assert.ok(boardOf()(drawOf(env, id), recsOf(env, id)).colH === 404 && /class="pl-mems"/.test(read('components/draw-board/draw-board.wxml')), '格子变高、不叠头像');
+  assert.ok(boardOf()(drawOf(env, id), recsOf(env, id)).colH === 404 && /class="pl-mems"/.test(read('pkg-manage/components/draw-board/draw-board.wxml')), '格子变高、不叠头像');
   assert.ok(/fixtureVersion/.test(read('cloudfunctions/tennis/index.js').split('async function revealLineups')[1].split('async function drawDetail')[0]), '公布时核对期间没人改过比分');
 });
 

@@ -7,6 +7,8 @@ const T = [];
 const allPages = (app) => (app.pages || []).concat((app.subpackages || []).flatMap((s) => (s.pages || []).map((p) => `${s.root}/${p}`)));
 const PAGE_ROOTS = ['pages', 'pkg-tools', 'pkg-manage'];
 const UI_ROOTS = PAGE_ROOTS.concat(['components', 'custom-tab-bar']);
+// 主包和分包里的全部组件：components/x/x、pkg-manage/components/x/x
+const allComps = () => ['components', 'pkg-manage/components'].flatMap((d) => fs.readdirSync(path.join(root, d)).map((c) => `${d}/${c}/${c}`)).filter((c) => fs.existsSync(path.join(root, c + '.wxml')));
 
 T.push({ name: '所有注册页面和组件：没有相册、评价、简介、关注、联系人入口；照片只能在资料页（球员照片）上传，只经头像组件显示；球拍只有画的示意图', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
@@ -55,7 +57,7 @@ T.push({ name: '所有注册页面和组件：没有相册、评价、简介、�
 T.push({ name: '事件绑定不写空字符串、绑的函数都存在：弹层内容用 catchtap="noop" 拦住点击（catchtap="" 拦不住，点选项会冒泡到遮罩把弹层关掉）', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   const bases = allPages(app).map((p) => path.join(root, p));
-  ['components'].forEach((dir) => fs.readdirSync(path.join(root, dir)).forEach((c) => {
+  ['components', 'pkg-manage/components'].forEach((dir) => fs.readdirSync(path.join(root, dir)).forEach((c) => {
     const b = path.join(root, dir, c, c);
     if (fs.existsSync(b + '.wxml')) bases.push(b);
   }));
@@ -96,7 +98,7 @@ T.push({ name: '界面配图：背景图只用包里的静态图片（.bg-host �
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   const pages = allPages(app);
   const used = {};
-  const comps = fs.readdirSync(path.join(root, 'components')).filter((c) => fs.existsSync(path.join(root, 'components', c, c + '.wxml'))).map((c) => 'components/' + c + '/' + c);
+  const comps = allComps();
   pages.concat(comps).forEach((page) => {
     const xml = fs.readFileSync(path.join(root, page + '.wxml'), 'utf8');
     (xml.match(/<image\b[^>]*class="bg-img"[^>]*>/g) || []).forEach((tag) => {
@@ -136,8 +138,8 @@ T.push({ name: '界面配图：背景图只用包里的静态图片（.bg-host �
 T.push({ name: '所有注册页面和组件：文字输入只有比赛名称、昵称、称呼和搜索；没有手写新球员，不调用新增球员', fn() {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   // 仍然允许文字输入的页面：比赛名称（创建 / 编辑活动，各 1 个）、昵称（资料页）、准入页、搜索球员（首页；选人弹层 member-sheet，只在本机筛选，不保存）
-  const allowed = { 'pkg-manage/profile/profile': 9, 'pages/gate/gate': 9, 'pages/index/index': 9, 'pkg-manage/draw-new/draw-new': 1, 'pkg-manage/event-edit/event-edit': 1, 'components/member-sheet/member-sheet': 1 };
-  const comps = fs.readdirSync(path.join(root, 'components')).map((c) => `components/${c}/${c}`).filter((c) => fs.existsSync(path.join(root, c + '.wxml')));
+  const allowed = { 'pkg-manage/profile/profile': 9, 'pages/gate/gate': 9, 'pages/index/index': 9, 'pkg-manage/draw-new/draw-new': 1, 'pkg-manage/event-edit/event-edit': 1, 'pkg-manage/components/member-sheet/member-sheet': 1 };
+  const comps = allComps();
   allPages(app).concat(comps).forEach((page) => {
     const xml = fs.readFileSync(path.join(root, page + '.wxml'), 'utf8');
     const code = fs.readFileSync(path.join(root, page + '.js'), 'utf8');
@@ -217,7 +219,7 @@ T.push({ name: '所有注册页面、组件、自绘标签栏与工具模块：�
   // 「种子」只用在种子设置相关的界面（2026-11-22 用户要求把「分开排位」改成看得懂的种子设置；
   // 2026-11-29 活动列表卡片精简不再显示种子数，小组积分表下方增加「种子号」图例）：
   // 创建 / 生成对阵页的种子区块、活动详情的种子名单、小组积分表图例，且只用下面几种固定说法
-  const SEED_PAGES = ['pkg-manage/draw-new/draw-new', 'pages/draw-view/draw-view', 'components/draw-board/draw-board'].map((p) => path.join(root, p));
+  const SEED_PAGES = ['pkg-manage/draw-new/draw-new', 'pages/draw-view/draw-view', 'pkg-manage/components/draw-board/draw-board'].map((p) => path.join(root, p));
   const seedOk = /种子(选手|队伍|优先轮空|号)|号种子/g;
   const seedUsed = new Set();
   const seen = new Set();

@@ -33,7 +33,7 @@ function whenReady() {
   });
 }
 // 这张照片现在还公开吗（按最新的照片名单）
-const isPublic = (fileID) => !!fileID && !!byUid && (Object.keys(byUid).some((k) => byUid[k] === fileID) || Object.keys(byName).some((k) => byName[k] === fileID));
+const isPublic = (fileID) => { if (!byUid) seed(); return !!fileID && (Object.keys(byUid).some((k) => byUid[k] === fileID) || Object.keys(byName).some((k) => byName[k] === fileID)); };
 
 // utils/db.js 整理球员资料（buildPlayers，数据来自云端）后调用；cached 为 true 表示是本机缓存的旧资料（seed）
 const refreshAll = () => subs.forEach((c) => { try { c.refresh(); } catch (e) {} });
@@ -51,6 +51,10 @@ function setPlayers(players, profiles, cached) {
   if (changed) refreshAll();
   syncMine(); // 启动后第一次拿到球员资料时，顺便看看本人有没有照片在检测（只查一次）
 }
+// 首页首屏快照带来的几个人的照片（{ 用户 ID: fileID }，没照片的记 ''）：第一帧画这几个头像不用读整份球员缓存；
+//   读到球员资料（本机或云端）后就不再用它
+let primed = null;
+function prime(map) { if (!byUid) primed = map || null; }
 function seed() {
   if (byUid) return;
   try { const db = require('./db'); setPlayers(db.cachedPlayersFull(), db.cachedProfiles(), true); } catch (e) { byUid = {}; byName = {}; }
@@ -78,7 +82,8 @@ const anon = (uid, name) => !uid && name === '球友';
 const checking = () => !!mine; // 本人有照片在检测（资料页用来判断出没出结果）
 // 本人在资料页删除照片后立即清掉内存里自己的公开照片（不等最新球员资料回来），头像马上换回首字；检测中的新照片也一起作废
 function clearOwn(uid) {
-  if (uid && byUid) {
+  if (uid) {
+    seed();
     const old = byUid[uid];
     delete byUid[uid];
     if (old) Object.keys(byName).forEach((n) => { if (byName[n] === old) delete byName[n]; });
@@ -117,6 +122,7 @@ function applyMine(uid, name, r) {
 // 有用户 ID 按 ID 找；只有名字时按名字找（同名的不算）
 function fileOf(uid, name) {
   if (anon(uid, name)) return '';
+  if (!byUid && primed && uid && uid in primed) return primed[uid] || '';
   seed();
   return (uid ? byUid[uid] : byName[name]) || '';
 }
@@ -355,4 +361,4 @@ async function upload(filePath, uid) {
   return Object.assign({}, r, { fileID: r.pending || fileID });
 }
 
-module.exports = { SIZE, warm, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, pickMany, toSquare, toSize, upload, setMine, checking, syncMine, applyMine };
+module.exports = { prime, SIZE, warm, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, pickMany, toSquare, toSize, upload, setMine, checking, syncMine, applyMine };

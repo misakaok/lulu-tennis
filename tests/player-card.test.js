@@ -325,15 +325,15 @@ test('按水平只看水平高低（2026-11-25 用户选的）：定级中的也
 
 
 test('性别角标：有头像的地方性别显示在头像右下角（男蓝 ♂、女粉 ♀），名字旁边不再另写「男 / 女」', () => {
-  const files = ['pages/draw-view/draw-view.wxml', 'components/member-sheet/member-sheet.wxml', 'pages/rank/rank.wxml', 'components/cup-board/cup-board.wxml',
-    'pages/index/index.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml', 'components/draw-board/draw-board.wxml', 'pkg-manage/score/score.wxml'];
+  const files = ['pages/draw-view/draw-view.wxml', 'pkg-manage/components/member-sheet/member-sheet.wxml', 'pages/rank/rank.wxml', 'pkg-manage/components/cup-board/cup-board.wxml',
+    'pages/index/index.wxml', 'pkg-manage/match/match.wxml', 'components/player-home/player-home.wxml', 'pkg-manage/components/draw-board/draw-board.wxml', 'pkg-manage/score/score.wxml'];
   for (const f of files) {
     const s = read(f);
     assert.ok(/<pl-av [^\n]*gender="\{\{/.test(s), `${f}：头像要带 gender`); // 属性里可能有「length > 1」，按整行找
     assert.ok(!/class="gd/.test(s) && !/\b(su-g|g-tag|ms-g)\b/.test(s), `${f}：名字旁边不再写性别`);
   }
   // 积分榜 / 对阵表（draw-board）：每个头像都带（2026-12-02 用户发现漏了）
-  const board = read('components/draw-board/draw-board.wxml');
+  const board = read('pkg-manage/components/draw-board/draw-board.wxml');
   assert.strictEqual((board.match(/<pl-av /g) || []).length, (board.match(/<pl-av [^\n]*gender="\{\{av\.gender\}\}"/g) || []).length);
   const js = read('components/pl-av/pl-av.js'), wxml = read('components/pl-av/pl-av.wxml'), css = read('components/pl-av/pl-av.wxss');
   assert.ok(/'男' \? 'm'/.test(js) && /'女' \? 'f'/.test(js), '认 m / f / 男 / 女');
@@ -567,7 +567,7 @@ test('活动详情的性别角标（场次列表、积分榜 / 对阵表）：�
   const run = (file, hook) => {
     const filename = path.resolve(__dirname, '..', file);
     vm.runInNewContext(read(file), Object.assign({
-      require: (id) => (id === '../../utils/db' ? fakeDb : id === '../../utils/member' ? { isAdminLocal: () => false } : createRequire(filename)(id)),
+      require: (id) => (/^(\.\.\/)+utils\/db$/.test(id) ? fakeDb : id === '../../utils/member' ? { isAdminLocal: () => false } : createRequire(filename)(id)),
       wx: { setNavigationBarTitle() {} }, console, Date, setTimeout, clearTimeout,
     }, hook));
   };
@@ -585,7 +585,7 @@ test('活动详情的性别角标（场次列表、积分榜 / 对阵表）：�
   assert.ok(/<draw-board [^>]*genders="\{\{genders\}\}"/.test(read('pages/draw-view/draw-view.wxml')), '积分榜 / 对阵表拿同一份');
 
   let comp;
-  run('components/draw-board/draw-board.js', { Component: (c) => { comp = c; } });
+  run('pkg-manage/components/draw-board/draw-board.js', { Component: (c) => { comp = c; } });
   const board = Object.assign({ data: JSON.parse(JSON.stringify(comp.data)), setData(p) { Object.assign(this.data, p); } }, comp.methods);
   const avs = () => { const o = {}; board.data.rounds.forEach((r) => r.matches.forEach((m) => ['a', 'b'].forEach((k) => m[k].avs.forEach((p) => { o[p.name] = p.gender; })))); return o; };
   const obs = comp.observers['draw, matches, me, genders, picks'];

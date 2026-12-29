@@ -52,10 +52,10 @@ function client(handler) {
 /* ---------- 积分组件：管理员按钮以云端为准 ---------- */
 test('积分组件：云端明确返回 admin 时以云端为准（撤销管理员后按钮收起）；旧版云函数没带 admin 才看本机', async () => {
   const run = async (admin, local) => {
-    const def = loadDef('components/cup-board/cup-board.js', {
-      '../../utils/cloud': { cached: async () => Object.assign({ list: [] }, admin === undefined ? {} : { admin }) },
-      '../../utils/db': { playersShared: async () => [], profilesOf: () => ({}), myOpenid: async () => 'me' },
-      '../../utils/member': { isAdminLocal: () => local, knownActive: () => true },
+    const def = loadDef('pkg-manage/components/cup-board/cup-board.js', {
+      '../../../utils/cloud': { cached: async () => Object.assign({ list: [] }, admin === undefined ? {} : { admin }) },
+      '../../../utils/db': { playersShared: async () => [], profilesOf: () => ({}), myOpenid: async () => 'me' },
+      '../../../utils/member': { isAdminLocal: () => local, knownActive: () => true },
     }, { pageScrollTo() {} });
     const c = comp(def, { admin: local });
     await c.load();
@@ -69,7 +69,7 @@ test('积分组件：云端明确返回 admin 时以云端为准（撤销管理�
 
 /* ---------- 选人弹层：换场景清空搜索词 ---------- */
 test('选人弹层：代报名选完第一位接着选搭档（同一个弹层换了一批人）、标题变了，都清空搜索词；多选只是勾选变了不清空', () => {
-  const def = loadDef('components/member-sheet/member-sheet.js', {}, {});
+  const def = loadDef('pkg-manage/components/member-sheet/member-sheet.js', {}, {});
   const people = [{ uid: 'a', name: 'Alice' }, { uid: 'b', name: 'Bob' }, { uid: 'c', name: 'Carl' }];
   const sh = comp(def, { title: '添加报名', list: people });
   const set = (k, v) => { sh.data[k] = v; sh.filter(); }; // 属性变化时组件的 observer 调 filter
@@ -88,7 +88,7 @@ test('选人弹层：代报名选完第一位接着选搭档（同一个弹层�
   sh.onQ({ detail: { value: 'a' } });
   set('title', '先加入的球友');
   assert.strictEqual(sh.data.q, '');
-  assert.match(read('components/member-sheet/member-sheet.js'), /'title, list': function \(\) \{ if \(this\._ready\) this\.filter\(\); \}/);
+  assert.match(read('pkg-manage/components/member-sheet/member-sheet.js'), /'title, list': function \(\) \{ if \(this\._ready\) this\.filter\(\); \}/);
 });
 
 /* ---------- dataset 退回分页的条件 ---------- */

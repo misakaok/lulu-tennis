@@ -49,6 +49,7 @@
 - `matchesShared` / `playersShared` / `drawsShared` / `profilesOf` 返回共享数组，**不能修改**，要改用 `fetchMatches` 等复制版。
 - 新的只读云函数操作要加进 `READ_ONLY`；要用新的球员字段加进 `DATASET_PLAYER_FIELDS`。
 - `dataset` 照旧全量读库，不改成版本号（漏一处写入就会下发过期的授权和照片）。
+- 首页第一帧只读首屏快照（`db.cachedHome`），不要在 `onLoad` 里读全部活动和战绩；改了首页卡片字段，`HOME_VER` 加一。
 - 本机有数据就先画，按钮等云端读完；不放「加载中」占位文字。延时返回 / 跳转用 `nav.stillHere`。
 - 提醒只用 tab 小红点和卡片小标签，不做待办页、消息中心和数字角标；增删 tab 时下标常量和 `custom-tab-bar` 一起改。
 

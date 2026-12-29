@@ -3,7 +3,7 @@
 //   red / blue：[{ name, lv }]（lv 是水平小字，可以没有）；bout：{ a, b, size（几对几，缺人时要带） } 是要改的那一场，null 是新加
 //   slot：时间场地那一行的文字（活动详情里改已有场次时才有，不传不显示）
 //   触发 save（{ a, b }）、remove、slot、close
-const E = require('../../utils/event');
+const E = require('../../../utils/event');
 
 Component({
   options: { addGlobalClass: true }, // 用 app.wxss 的按钮、分段

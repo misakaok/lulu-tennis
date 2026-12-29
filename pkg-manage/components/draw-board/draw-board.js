@@ -1,7 +1,7 @@
-const E = require('../../utils/event');
-const R = require('../../utils/rating');
-const S = require('../../utils/stats');
-const db = require('../../utils/db');
+const E = require('../../../utils/event');
+const R = require('../../../utils/rating');
+const S = require('../../../utils/stats');
+const db = require('../../../utils/db');
 
 // 把每盘局分拆成逐盘等宽列（含抢七上标、是否赢下该盘），用于 TNNS Live 风格对齐排版
 function setColsOf(sets, side) {

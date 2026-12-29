@@ -61,7 +61,7 @@ const RACKET_TAB = 3;
 const pad = (n) => (n < 10 ? '0' + n : '' + n);
 function applyBadge(rackets, logs) {
   const d = new Date();
-  const n = require('./racket').dueTotal(rackets, logs, `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+  const n = !(rackets || []).length ? 0 : require('./racket').dueTotal(rackets, logs, `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
   require('./tabbar').dot(RACKET_TAB, n > 0); // 自绘标签栏（12-13）
   return n;
 }

@@ -3,6 +3,6 @@
   "enableShareAppMessage": false,
   "enableShareTimeline": false,
   "usingComponents": {
-    "member-sheet": "/components/member-sheet/member-sheet"
+    "member-sheet": "/pkg-manage/components/member-sheet/member-sheet"
   }
 }

@@ -46,7 +46,7 @@
   ],
   "preloadRule": {
     "pages/draw/draw": {
-      "network": "all",
+      "network": "wifi",
       "packages": [
         "pkg-tools",
         "pkg-manage"
@@ -55,7 +55,6 @@
     "pages/draw-view/draw-view": {
       "network": "all",
       "packages": [
-        "pkg-tools",
         "pkg-manage"
       ]
     },

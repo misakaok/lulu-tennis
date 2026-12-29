@@ -5,7 +5,7 @@
 const { dedupe, tsOf, publicDraw, publicMatch } = require('./event');
 const ID = require('./ident');
 const OF = require('./official');
-const { newestFirst } = require('./rating');
+const { newestFirst } = require('./match-order');
 const GW = require('./gateway');
 const db = () => GW;
 // 本机缓存：只有最近 24 小时内查到过本人状态才读
@@ -536,6 +536,32 @@ const drawsShared = () => memo.raw('d:draws', 'draws', async () => {
 const cachedDraws = () => bigGet('cache_draws', []).map(publicDraw);
 const firstDraws = () => (drawsKept ? withoutRemoved(drawsKept.value) : cachedDraws()); // 先画页面用：同 firstMatchesOrNull（刚删除的去掉）
 
+// 活动首页的首屏快照：第 1 页那几张卡片算好的样子，只有几 KB。冷启动第一帧只读它，不读全部活动和战绩（12-29 冷启动提速）。
+//   只认同一账号、同一发布版、24 小时内存的；这次启动已经从云端读到过数据就不用它（内存里的更新）。
+//   内容由 pages/draw 定；改了卡片字段把 HOME_VER 加一（开发版、体验版没有版本号，靠它区分）
+const HOME_KEY = 'cache_draw_home';
+const HOME_VER = 1;
+const HOME_MS = 24 * 3600 * 1000;
+const HOME_RENEW_MS = 3600 * 1000; // 内容没变也隔一小时重存一次，续上时间
+let homeKept = { json: '', at: 0 };
+function cachedHome() {
+  if (drawsKept || latest.matches) return null;
+  const c = cacheGet(HOME_KEY, null);
+  if (!c || c.v !== HOME_VER || c.build !== BUILD || !c.uid || c.uid !== cachedOpenid() || !(Date.now() - c.at <= HOME_MS)) return null;
+  return c.home && Array.isArray(c.home.list) ? c.home : null;
+}
+function keepHome(uid, home) {
+  if (!uid) return;
+  const json = JSON.stringify([uid, home]), at = Date.now();
+  if (json === homeKept.json && at - homeKept.at < HOME_RENEW_MS) return;
+  homeKept = { json, at };
+  cacheSetLater(HOME_KEY, { v: HOME_VER, build: BUILD, uid, at, home });
+}
+function dropHome() {
+  homeKept = { json: '', at: 0 };
+  try { wx.removeStorageSync(HOME_KEY); } catch (e) {}
+}
+
 async function getMatch(id) {
   try { return publicMatch((await db().collection('matches').doc(id).get()).data) || null; } catch (e) { return null; }
 }
@@ -643,6 +669,7 @@ async function removeDraw(id, reason, title) {
   removedDraws[id] = 1;
   lastRemoved = { id, title: title || '', at: Date.now() };
   bigSetLater('cache_draws', cachedDraws().filter((d) => d._id !== id));
+  dropHome();
 }
 // 刚删除的活动（UNDO_MS 内、还没撤回 / 关掉）：活动首页顶部显示「已删除 · 撤回」
 const UNDO_MS = 5 * 60 * 1000;
@@ -736,7 +763,7 @@ async function cancelSignup(drawId) {
 module.exports = {
   myOpenid,
   fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, removeMatch, getMatch,
-  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws,
+  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws, cachedHome, keepHome,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
   cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots, setBout,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,

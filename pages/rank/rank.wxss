@@ -110,7 +110,7 @@
 .flt-k { flex: none; color: #70708C; margin-right: 12rpx; }
 .flt-v { min-width: 0; color: #2E2E4A; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 选项多时写不下就省略，不挤掉左边 */
 .flt-ar { flex: none; margin-left: 10rpx; color: #A5A5BA; }
-/* 筛选弹层：和 components/member-sheet 同一套底部弹层样式；面板也拦住滑动，背后的榜单不跟着滚 */
+/* 筛选弹层：和 pkg-manage/components/member-sheet 同一套底部弹层样式；面板也拦住滑动，背后的榜单不跟着滚 */
 .fs-mask { position: fixed; left: 0; right: 0; top: 0; bottom: 0; background: rgba(30, 30, 50, 0.45); z-index: 20; }
 .fs { position: fixed; left: 0; right: 0; bottom: calc(100rpx + env(safe-area-inset-bottom)); z-index: 21; background: #fff; border-radius: 32rpx 32rpx 0 0; padding: 32rpx 32rpx 40rpx; } /* 贴在自绘标签栏上面（和原生标签栏时一样），不被它挡住；安全区在标签栏里，不再加留白 */
 .fs-t { font-size: 32rpx; font-weight: 700; color: #2E2E4A; }

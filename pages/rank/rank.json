@@ -3,5 +3,6 @@
   "enablePullDownRefresh": true,
   "enableShareAppMessage": false,
   "enableShareTimeline": false,
-  "usingComponents": { "cup-board": "/components/cup-board/cup-board" }
+  "usingComponents": { "cup-board": "/pkg-manage/components/cup-board/cup-board" },
+  "componentPlaceholder": { "cup-board": "view" }
 }
