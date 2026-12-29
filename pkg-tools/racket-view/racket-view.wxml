@@ -78,9 +78,8 @@
         <view class="tl-b">
           <view class="tl-top"><text>{{item.date}}</text><text class="tl-k">{{item.kind === 'string' ? '穿线' : '维护'}}</text><text wx:if="{{item.cost}}" class="tl-cost">{{item.cost}}</text></view>
           <view class="tl-t">{{item.title}}</view>
-          <view wx:if="{{item.sub || item.feel}}" class="tl-s">{{item.sub}}<text wx:if="{{item.feel}}" class="tl-feel">{{item.feel}}</text></view>
+          <view wx:if="{{item.sub}}" class="tl-s">{{item.sub}}</view>
           <view wx:if="{{item.battle}}" class="tl-battle {{item.battle.good ? 'good' : ''}}">{{item.battle.text}}</view>
-          <view wx:if="{{item.tags.length}}" class="tl-tags"><text wx:for="{{item.tags}}" wx:key="*this" wx:for-item="t" class="tl-tag">{{t}}</text></view>
         </view>
       </view>
     </view>

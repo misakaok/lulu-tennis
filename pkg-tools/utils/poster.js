@@ -131,7 +131,7 @@ function text(ctx, s, x, y, font, color, align) {
 
 // 2026-12-03 改版（三个方向里用户选的「一整块球场」）：整张图就是项目自己的淡紫硬地纹理（images/bg-card.jpg），
 //   白字、白线像场地上的漆线；全图不套白卡片，只有一条烟熏紫玻璃数据条（和球风数据页紫色头卡同一套）。
-//   纹理没读到就用品牌渐变 #A3A3CB → #8484B6 兜底。CLAUDE.md「界面配图」里写了战报图是整张铺图的例外
+//   纹理没读到就用品牌渐变 #A3A3CB → #8484B6 兜底
 function paint(ctx, annual, genDate, avatarImg, courtImg, netImg) {
   const a = annual || {};
   const year = a.year || String(new Date().getFullYear());

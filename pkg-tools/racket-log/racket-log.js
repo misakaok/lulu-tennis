@@ -1,5 +1,5 @@
 // 记录 / 编辑一次穿线或维护（只有本人可见）。球线、维护项目、颜色都从固定选项里选；磅数用选择器，费用只能填数字。
-//   手感星级和标签 2026-12-29 用户要求删除：以前记过的，编辑保存时原样带回。
+//   手感星级和标签 2026-12-29 用户要求删除：这里不读也不传，云端没收到就保留原值。
 //   新记穿线时，默认带上这支拍上一次的球线、磅数和颜色；新记手胶 / 底胶带上上一次的颜色。
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
@@ -68,7 +68,6 @@ Page({
       // 从球拍页的到期提醒点进来：先选好那一项（手胶、底胶连上次的颜色一起带上）
       if (!log && kind === 'maint' && K.MAINT_PICK.indexOf(q.item) >= 0) this.setItem({ currentTarget: { dataset: { k: q.item } } });
       if (log) {
-        this.old = { feel: log.feel || 0, tags: log.tags || [] };
         this.setData({ date: log.date, cost: typeof log.cost === 'number' ? String(log.cost) : '', mitem: log.item || '' });
         if (log.kind === 'maint') {
           this.setData({ gcolor: K.GRIP_COLORS[log.color] ? log.color : '' });
@@ -124,9 +123,8 @@ Page({
     if (!main) return { ok: false, msg: '请选择球线' };
     const cross = d.hybrid ? pickOf(d.cross) : null;
     if (d.hybrid && !cross) return { ok: false, msg: '请选择横线的球线' };
-    const old = this.old || { feel: 0, tags: [] };
     return K.cleanLog(Object.assign(base, {
-      main, cross, mains: TENSIONS[d.ti], crosses: TENSIONS[d.ci], feel: old.feel, tags: old.tags,
+      main, cross, mains: TENSIONS[d.ti], crosses: TENSIONS[d.ci],
       color: d.scolor || null, crossColor: d.hybrid ? d.ccolor || null : null,
     }), d.today);
   },

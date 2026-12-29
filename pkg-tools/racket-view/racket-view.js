@@ -16,11 +16,10 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.g
 const money = (n) => (typeof n === 'number' ? '¥' + (Math.round(n * 100) / 100) : '');
 
 function rowOf(l, battleById) {
-  if (l.kind === 'maint') return { id: l.id, date: l.date, kind: 'maint', title: K.MAINT_ITEMS[l.item] || '维护', sub: K.colorText(l), cost: money(l.cost), tags: [], battle: null };
+  if (l.kind === 'maint') return { id: l.id, date: l.date, kind: 'maint', title: K.MAINT_ITEMS[l.item] || '维护', sub: K.colorText(l), cost: money(l.cost), battle: null };
   const b = (battleById && l.id && battleById[l.id]) || null;
   return {
     id: l.id, date: l.date, kind: 'string', title: K.stringText(l), sub: [K.tensionText(l), K.colorText(l)].filter(Boolean).join(' · '), cost: money(l.cost),
-    feel: l.feel ? '★★★★★'.slice(0, l.feel) + '☆☆☆☆☆'.slice(0, 5 - l.feel) : '', tags: l.tags || [],
     battle: b ? { text: b.text, good: b.good } : null,
   };
 }

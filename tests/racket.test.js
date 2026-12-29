@@ -112,6 +112,14 @@ test('云函数：球拍和记录只属于本人；客户端传的 owner 无效�
   ok(await env.call('alice', 'racketSave', { id: a1.id, racket: racket({ remind: { grip: 180 } }) }));
   assert.deepStrictEqual(env.coll('rackets')[a1.id].remind, { grip: 180 });
   assert.strictEqual(env.coll('rackets')[a1.id].no, 1, '编号不变');
+  // 新版不再传标签和手感：编辑时云端原来的值不动；旧版（2.0.1）照样能存（12-30）
+  ok(await env.call('alice', 'racketSave', { id: a1.id, racket: racket({ tags: ['新拍'] }) }));
+  ok(await env.call('alice', 'racketLogSave', { id: l1, log: str({ feel: 5, tags: ['耐打'] }) }));
+  const bare = (o) => { const x = Object.assign({}, o); delete x.feel; delete x.tags; return x; };
+  ok(await env.call('alice', 'racketSave', { id: a1.id, racket: bare(racket({ status: 'spare' })) }));
+  ok(await env.call('alice', 'racketLogSave', { id: l1, log: bare(str({ mains: 54 })) }));
+  const rk1 = env.coll('rackets')[a1.id], lg1 = env.coll('racket_logs')[l1];
+  assert.deepStrictEqual([rk1.status, rk1.tags, lg1.mains, lg1.feel, lg1.tags], ['spare', ['新拍'], 54, 5, ['耐打']]);
   no(await env.call('alice', 'racketSave', { racket: racket({ note: 'x', tags: ['自由文字'] }) }), /选项/);
   no(await env.call('alice', 'racketLogSave', { racketId: a1.id, log: str({ date: '2999-01-01' }) }), /晚于今天/);
 });
@@ -182,7 +190,9 @@ test('球拍示意图 SVG（2026-12-05）：每个系列都画得出、涂装方
   ['a', 'ab', 'abc', 'abcd'].forEach((x) => assert.strictEqual(S.b64(x), Buffer.from(x).toString('base64')));
   // 每种外形都有光影图和影子图，画布同是 1:2；影子只给展台（12-18 用户嫌竖放的影子像重影）
   const xml = fs.readFileSync(path.join(__dirname, '../components/rk-art/rk-art.wxml'), 'utf8');
-  assert.ok(/<image wx:if="\{\{laid\}\}" class="rka-img" src="\/images\/rk-\{\{shape\}\}-s\.png" \/>\s*<view class="rka-img" style="background-image:url\(\{\{uri\}\}\)"><\/view>\s*<image class="rka-img" src="\/images\/rk-\{\{light\}\}\.png" \/>/.test(xml), '从下到上：影子、颜色、光影');
+  assert.ok(/<image wx:if="\{\{laid\}\}" class="rka-img" src="\/images\/rk-\{\{shape\}\}-s\.png" mode="aspectFit" \/>\s*<view class="rka-img" style="background-image:url\(\{\{uri\}\}\)"><\/view>\s*<image class="rka-img" src="\/images\/rk-\{\{light\}\}\.png" mode="aspectFit" \/>/.test(xml), '从下到上：影子、颜色、光影');
+  const artCss = fs.readFileSync(path.join(__dirname, '../components/rk-art/rk-art.wxss'), 'utf8'), stageCss = fs.readFileSync(path.join(__dirname, '../pages/racket/racket.wxss'), 'utf8');
+  assert.ok(/background-size: contain; background-position: center;/.test(artCss) && !/aspect-ratio\s*:/.test(artCss + stageCss), '方框不是正方形也按比例画，不靠 aspect-ratio（iOS 14 和旧安卓不认，球拍会变形、颜色和光影错开）');
   let kb = 0;
   Object.keys(require('../utils/racket-shape')).forEach((n) => ['', '-t', '-s'].forEach((x) => {
     const png = fs.readFileSync(path.join(__dirname, `../images/rk-${n}${x}.png`));
@@ -412,7 +422,7 @@ test('页面：记录穿线 / 维护可以选颜色（固定选项，再点一�
   assert.ok(/sub: K\.colorText\(l\)/.test(v) && /\[K\.tensionText\(l\), K\.colorText\(l\)\]\.filter\(Boolean\)\.join\(' · '\)/.test(v));
 });
 
-test('记录穿线没有手感和标签，维护只有手胶 / 底胶 / 其他维护，提醒只有穿线 / 手胶，球拍没有备注标签（12-29 用户要求）；编辑旧记录时以前填的原样保留', async () => {
+test('记录穿线没有手感和标签，维护只有手胶 / 底胶 / 其他维护，提醒只有穿线 / 手胶，球拍没有备注标签（12-29 用户要求）；时间线也不显示旧的手感和标签（12-30）', async () => {
   const fs = require('fs'), path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert.ok(!/手感|class="star|tagOpts/.test(read('pkg-tools/racket-log/racket-log.wxml')));
@@ -436,9 +446,10 @@ test('记录穿线没有手感和标签，维护只有手胶 / 底胶 / 其他�
   try {
     const names = (p) => p.data.items.map((x) => x.n);
     const s = open({ id: 's1' }).build();
-    assert.deepStrictEqual([s.ok, s.rec.feel, s.rec.tags], [true, 4, ['耐打', '断线了']], '改旧的穿线：手感、标签还在');
+    assert.deepStrictEqual([s.ok, 'feel' in s.rec, 'tags' in s.rec], [true, false, false], '改旧的穿线：不带手感和标签，云端保留原值');
+    assert.ok(!/feel|tags|★/.test(['racket-view/racket-view.js', 'racket-view/racket-view.wxml', 'racket-view/racket-view.wxss', 'racket-edit/racket-edit.js'].map((f) => read('pkg-tools/' + f)).join('')), '页面上的代码删干净');
     const n = open({ racket: 'r1', kind: 'string' }).build();
-    assert.deepStrictEqual([n.ok, n.rec.feel, n.rec.tags], [true, 0, []], '新记的不带上一次的手感');
+    assert.deepStrictEqual([n.ok, 'feel' in n.rec, 'tags' in n.rec], [true, false, false], '新记的也不带');
     const m = open({ id: 'm1' }), mr = m.build();
     assert.deepStrictEqual([names(m), m.data.mitem, mr.ok, mr.rec.item], [['手胶', '底胶', '其他维护', '避震器'], 'damper', true, 'damper'], '改旧的避震器：照样列出来');
     assert.deepStrictEqual(names(open({ racket: 'r1', kind: 'maint' })), ['手胶', '底胶', '其他维护']);
@@ -464,7 +475,7 @@ test('记录穿线没有手感和标签，维护只有手胶 / 底胶 / 其他�
     ep.onLoad({ id: 'r1' });
     assert.deepStrictEqual(ep.data.reminds.map((x) => x.label), ['穿线', '手胶']);
     await ep.save();
-    assert.deepStrictEqual([sent.tags, sent.remind], [['新拍', '训练用'], { string: 90, grip: 180 }]);
+    assert.deepStrictEqual(['tags' in sent, sent.remind], [false, { string: 90, grip: 180 }]);
     await new Promise((done) => setTimeout(done, 520)); // 等保存后返回的定时器跑完，再还原 wx
   } finally { API.peekList = peek; API.saveRacket = saveR; global.wx = saved; delete global.Page; delete require.cache[ef]; }
 });

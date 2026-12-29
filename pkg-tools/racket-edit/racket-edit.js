@@ -25,7 +25,7 @@ Page({
     wx.hideShareMenu();
     const id = decodeURIComponent((o && o.id) || '');
     this.setData({ id, today: today() });
-    if (!id) { this.fill({ brand: '', model: '', bought: '', status: 'active', tags: [], remind: { string: 90, overgrip: 21 }, hours: 0 }); return; } // 按打球时长换线默认关闭
+    if (!id) { this.fill({ brand: '', model: '', bought: '', status: 'active', remind: { string: 90, overgrip: 21 }, hours: 0 }); return; } // 按打球时长换线默认关闭
     wx.setNavigationBarTitle({ title: '编辑球拍' });
     const open = ({ rackets, logs }) => {
       const r = rackets.find((x) => x.id === id);
@@ -45,7 +45,6 @@ Page({
     this.remind = Object.assign({}, r.remind || {});
     const mi = models.indexOf(r.model);
     const hi = Math.max(0, K.REMIND_HOURS.indexOf(r.hours || 0)); // 以前的球拍没有 hours：关闭
-    this.tags = r.tags || [];
     this.setData({ hi, bi, models, mi, pickName: this.nameOf(bi, models, mi), bought: r.bought || '', status: r.status || 'active', ready: true });
     this.refresh();
   },
@@ -80,7 +79,7 @@ Page({
     const d = this.data, b = K.RACKET_BRANDS[d.bi];
     const remind = {};
     Object.keys(this.remind).forEach((k) => { if (this.remind[k]) remind[k] = this.remind[k]; });
-    const c = K.cleanRacket({ brand: b && b.k, model: d.models[d.mi], bought: d.bought, status: d.status, tags: this.tags || [], remind, hours: K.REMIND_HOURS[d.hi] || 0 }, d.today);
+    const c = K.cleanRacket({ brand: b && b.k, model: d.models[d.mi], bought: d.bought, status: d.status, remind, hours: K.REMIND_HOURS[d.hi] || 0 }, d.today);
     if (!c.ok) { wx.showToast({ title: c.msg, icon: 'none' }); return; }
     this.setData({ saving: true });
     try {

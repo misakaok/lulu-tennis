@@ -50,7 +50,7 @@ const REMIND_PICK = ['string', 'overgrip']; // 现在只提醒这几项；以前
 const REMIND_DAYS = [0, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365]; // 0 = 不提醒
 // 球拍备注 12-29 起不能再选、也不显示，只给以前的记录和旧版小程序用
 const RACKET_TAGS = ['新拍', '二手', '比赛用', '训练用', '加了配重', '拍框有磕碰', '手感好', '偏重', '偏轻'];
-// 手感星级和下面的标签 12-29 起不能再选，只给以前的记录和旧版小程序用
+// 球拍标签、手感星级和穿线标签的界面 12-30 全删了，只给线上旧版（2.0.1）保存时校验；没带就不写，云端编辑时保留原值。没人用旧版后一起删
 const STRING_TAGS = ['弹性好', '控制好', '旋转好', '耐打', '手感硬', '手感软', '掉磅快', '断线了'];
 const TENSION_MIN = 30, TENSION_MAX = 70; // 磅
 const COST_MAX = 9999;
@@ -113,7 +113,8 @@ function cleanRacket(input, today) {
     if (!REMIND_ITEMS[k] || REMIND_DAYS.indexOf(r[k]) < 0) return { ok: false, msg: '提醒间隔不对' };
     if (r[k]) remind[k] = r[k];
   }
-  const rec = { brand: pick.brand, model: pick.model, bought, status: x.status, tags: t.tags, remind };
+  const rec = { brand: pick.brand, model: pick.model, bought, status: x.status, remind };
+  if (x.tags !== undefined) rec.tags = t.tags;
   // 换线时长提醒：没带这个字段（旧版小程序）就不写，云端编辑时保留原值；0 = 关闭
   if (x.hours !== undefined) {
     if (REMIND_HOURS.indexOf(x.hours) < 0) return { ok: false, msg: '换线时长提醒不对' };
@@ -171,7 +172,9 @@ function cleanLog(input, today) {
   if (!Number.isInteger(feel) || feel < 0 || feel > 5) return { ok: false, msg: '手感评分是 1～5 分' };
   const t = cleanTags(x.tags, STRING_TAGS);
   if (t.msg) return { ok: false, msg: t.msg };
-  const rec = { kind: 'string', date: x.date, main, cross, mains: x.mains, crosses: x.crosses, cost: c.cost, feel, tags: t.tags };
+  const rec = { kind: 'string', date: x.date, main, cross, mains: x.mains, crosses: x.crosses, cost: c.cost };
+  if (x.feel !== undefined) rec.feel = feel;
+  if (x.tags !== undefined) rec.tags = t.tags;
   for (const f of ['color', 'crossColor']) { // 竖线颜色；横线颜色只在混穿时记（不混穿时横线和竖线同色）
     if (f === 'crossColor' && !cross) { rec[f] = null; continue; } // 不混穿一律清掉（旧版小程序改成不混穿时不带这个字段）
     if (x[f] === undefined) continue;
