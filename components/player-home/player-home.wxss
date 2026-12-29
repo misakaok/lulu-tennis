@@ -62,7 +62,7 @@
 .pm-main .pc-name { margin-right: 0; }
 .pm-join { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 24rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); } /* 天数和两边的字一样大、只加粗（12-28，原来放大一圈和名字抢眼）；在句子里，不用 .num 窄体 */
 .pm-join-n { margin: 0 6rpx; font-weight: 700; color: #fff; }
-.pm-body { margin-top: 30rpx; }
+.pm-body { position: relative; margin-top: 30rpx; } /* relative：叠在 .pcard::before 上面，不然字被蒙暗一层 */
 .pm-mid { margin-top: 14rpx; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; } /* 大数字 + 近 5 场一行放不下（窄屏）时，近 5 场换到下一行；上边距 14rpx：安卓数字字形顶得高，太贴「比赛等级」 */
 .pm-lv { font-size: 128rpx; font-weight: 800; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.18); }
 .pm-lv.none { font-size: 60rpx; line-height: 1.1; margin-top: 10rpx; opacity: 0.9; }

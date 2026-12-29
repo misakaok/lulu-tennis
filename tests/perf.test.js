@@ -406,6 +406,28 @@ test('排行页：云端结果和本机缓存画的一样就不再 setData，变
   assert.strictEqual(tops(), 3, '切筛选马上画');
 });
 
+test('排行页：上拉加载过，再点当前的筛选回到前 10 名，之后照常能继续加载', () => {
+  const people = Array.from({ length: 28 }, (_, i) => ({ uid: 'u' + i, name: '球友' + i, self: true, shown: true, gender: 'm', level: 3 }));
+  const matches = ID.normalizeMatches(people.map((p, i) => { const q = people[(i + 1) % 28]; return { _id: 'm' + i, type: 'single', a: [p.name], b: [q.name], aIds: [p.uid], bIds: [q.uid], winner: 'a', sets: [{ a: 6, b: i % 5 }], date: '2026-05-01', createdAt: i }; }), people);
+  const profiles = profilesOf(people), filename = path.join(ROOT, 'pages/rank/rank.js');
+  let def, timer = null;
+  vm.runInNewContext(read('pages/rank/rank.js'), {
+    require: (id) => (id === '../../utils/db' ? { profilesOf: () => profiles } : createRequire(filename)(id)), wx: {}, console,
+    setTimeout: (f) => { timer = f; return 1; }, clearTimeout() {}, Date, Page: (d) => { def = d; }, getCurrentPages: () => [],
+  });
+  const rank = host(def);
+  rank.setData = function (o) { Object.keys(o).forEach((k) => { const m = /^ranked\[(\d+)\]$/.exec(k); if (m) this.data.ranked[m[1]] = o[k]; else this.data[k] = o[k]; }); };
+  rank.setSource(matches, people, 'u0'); rank.limit = 10; rank.render();
+  assert.strictEqual(rank.rest.length, 25);
+  const more = () => { rank.loadMore(); timer(); };
+  more();
+  assert.strictEqual(rank.data.ranked.length, 20);
+  rank.pick('sort', { currentTarget: { dataset: { v: rank.data.sort } } });
+  assert.deepStrictEqual([rank.data.ranked.length, rank.data.more], [10, true]);
+  more();
+  assert.strictEqual(rank.data.ranked.length, 20);
+});
+
 test('setChanged：只把和页面上不一样的字段交给 setData；路径字段、同一个对象照传；全一样不调 setData 但照样回调（2026-12-05 安卓卡顿）', async () => {
   const { setChanged } = require('../utils/set-changed');
   const page = { data: { a: 1, list: [{ x: 1 }], o: { k: 'v' }, s: 'x' }, sets: [], setData(o, cb) { this.sets.push(o); Object.assign(this.data, o); if (cb) cb(); } };

@@ -117,7 +117,7 @@ function prune(keep) {
     const fs = fsm();
     let files = [];
     if (fs) try { files = fs.readdirSync(dir()); } catch (e) {}
-    const known = new Set(Object.keys(idx).map((k) => idx[k].f));
+    const known = new Set(Object.keys(idx).map((k) => idx[k].f).concat(Array.from(busy, nameOf))); // 正在存的（写好了、还没记进索引）不算多余
     files.forEach((f) => { if (!known.has(f)) unlink(f); });
   }
   mark(Object.keys(idx));

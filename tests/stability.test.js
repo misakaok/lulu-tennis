@@ -142,6 +142,45 @@ test('缓存代际：读的过程中有写操作，晚到的 drawDetail、cloud.
   assert.strictEqual(c.memo.put('k', c.memo.ANY, 1, c.memo.epoch()), true);
 });
 
+test('读战绩、球员的时候换了轮播图 / 置顶活动：不相关，读到的照常留下、头像照常更新；录了分才算旧的', async () => {
+  let gate = null, n = 0;
+  const player = { _id: 'p1', _openid: 'u1', self: true, name: '小明', photo: 'cloud://a/1.jpg', shown: true };
+  const c = client(async (d) => {
+    if (d.action === 'dataset') { if (gate) await gate.p; return { ok: true, hash: 'h' + (++n), matches: [], players: [player] }; }
+    return { ok: true };
+  });
+  const photo = require(path.join(ROOT, 'utils', 'photo.js')), got = [];
+  photo.setPlayers = (arr) => got.push(arr.length);
+  const during = async (colls) => {
+    c.memo.invalidate(); gate = deferred(); got.length = 0;
+    const task = c.db.playersShared();
+    await flush(); c.memo.invalidate(colls); gate.resolve();
+    await task; return got.length;
+  };
+  assert.strictEqual(await during(['banners']), 1);
+  assert.strictEqual(await during(['draws', 'requests']), 1);
+  assert.strictEqual(await during(['players']), 0, '球员改过：这份不用来更新头像');
+  assert.strictEqual(await during(), 0, '全部作废：也不用');
+  const [a, b] = [c.memo.epoch('draws'), c.memo.epoch(['matches', 'players'])];
+  c.memo.invalidate(['draws']);
+  assert.deepStrictEqual([c.memo.epoch('draws') - a, c.memo.epoch(['matches', 'players']) - b], [1, 0]);
+});
+
+/* ---------- 活动详情：身份晚到 ---------- */
+test('从分享卡片直接进活动详情：本机还没记过管理员，云端查到是就再读一次、管理入口出来；身份没变不多读', async () => {
+  const run = async (before, after) => {
+    let admin = before, reads = 0;
+    const v = Object.assign({ data: { draw: { _id: 'd1' }, canEdit: before }, load: async () => { reads++; } });
+    const def = loadDef('pages/draw-view/draw-view.js', {
+      '../../utils/db': {}, '../../utils/member': { statusCached: async () => { admin = after; }, isAdminLocal: () => admin },
+    }, {});
+    await def.checkAdmin.call(v, Promise.resolve());
+    return reads;
+  };
+  assert.deepStrictEqual([await run(false, true), await run(false, false), await run(true, true), await run(true, false)], [1, 0, 0, 1]);
+  assert.ok(/this\.checkAdmin\(this\.load\(\)\)/.test(require('fs').readFileSync(path.join(ROOT, 'pages/draw-view/draw-view.js'), 'utf8')));
+});
+
 /* ---------- 活动详情：乱序和连点 ---------- */
 function drawView(over) {
   const db = Object.assign({ matchesShared: async () => [], cachedMatches: () => [], cachedMatchesOrNull: () => [], playersShared: async () => [], cachedPlayersFull: () => [], profilesOf: () => ({}), myOpenid: async () => 'me', cachedProfile: () => ({ name: 'Me' }), getMyProfile: async () => ({ name: 'Me' }) }, over.db || {});
@@ -934,6 +973,219 @@ test('P1-2 & P1-12 · 删除按钮仅管理员可见，发起人/管理员删除
   assert.strictEqual(heldModals.length, 2);
   heldModals[1].success({ confirm: false });
   await rm2;
+});
+
+/* ---------- 晚到的旧数据、写盘先后、切页面时的小毛病 ---------- */
+test('资料页：云端资料还没读完就点「完成」，自己没改昵称的存云端最新的，改过的存自己改的', async () => {
+  const run = async (typed) => {
+    const wait = deferred(), saved = [];
+    const p = page(loadDef('pkg-manage/profile/profile.js', {
+      '../../utils/db': { cachedProfile: () => ({ name: '旧名', gender: 'm', level: 3 }), getMyProfile: () => wait.p, myOpenid: async () => 'me', saveMyProfile: async (x) => { saved.push(plain(x)); } },
+      '../../utils/cloud': { call: async () => ({}) },
+      '../../utils/photo': { peek: () => '', fileOf: () => '', applyMine() {}, subs: new Set() },
+    }, { hideShareMenu() {}, showLoading() {}, hideLoading() {}, showToast() {}, showModal() {}, setNavigationBarTitle() {} }));
+    p.onLoad({});
+    if (typed) p.onName({ detail: { value: typed } });
+    const job = p.save();
+    await flush();
+    wait.resolve({ name: '新名', gender: 'm', level: 3, shown: true });
+    await job;
+    return saved.map((x) => x.name);
+  };
+  assert.deepStrictEqual(await run(''), ['新名']);
+  assert.deepStrictEqual(await run('自己改'), ['自己改']);
+});
+
+test('本机资料：改资料、开关公开展示之前发出的读取晚到了，不把旧资料写回本机', async () => {
+  const waits = [];
+  const c = client(async (d) => {
+    if (d.action === 'data') { const w = deferred(); waits.push(w); return w.p; }
+    return { ok: true, shown: true, shownVer: 2 };
+  });
+  const doc = (name, shown) => ({ ok: true, data: [{ _id: 'p', _openid: 'me', self: true, name, shown }] });
+  const old = c.db.getMyProfile();
+  await flush();
+  const now = c.db.saveMyProfile({ name: '新名', level: 3, gender: 'm' });
+  await flush();
+  assert.strictEqual(waits.length, 2);
+  waits[1].resolve(doc('新名', false)); await now;
+  waits[0].resolve(doc('旧名', false)); await old;
+  assert.strictEqual(c.storage.my_profile.name, '新名');
+  const late = c.db.getMyProfile();
+  await flush();
+  await c.db.setShown(true);
+  waits[2].resolve(doc('新名', false)); await late;
+  assert.strictEqual(c.storage.my_profile.shown, true, '刚打开的公开展示没被旧结果关掉');
+});
+
+test('我的报名：读的期间刚报名 / 取消过，这份旧名单不存进本机', async () => {
+  const wait = deferred();
+  const c = client(async (d) => (d.action === 'mySignups' ? wait.p : { ok: true }));
+  const job = c.db.fetchMySignups();
+  await flush();
+  c.memo.invalidate(['signups']);
+  wait.resolve({ ok: true, list: [{ _id: 's1' }] });
+  assert.strictEqual((await job).length, 1, '照常返回');
+  assert.strictEqual(c.storage.cache_my_signups, undefined);
+});
+
+test('球拍本机缓存：写不进去就删掉上次的，不留着旧列表；先写的失败不删后写的', async () => {
+  let n = 0;
+  const c = client(async () => ({ ok: true, rackets: [{ id: 'r' + n++ }], logs: [] }));
+  const RK = require(path.join(ROOT, 'utils/rackets.js')), jobs = [];
+  global.wx.setStorage = (o) => jobs.push(o);
+  c.storage[RK.KEY] = { uid: 'me', rackets: [{ id: 'old' }], logs: [] };
+  await RK.load();
+  jobs[0].fail({ errMsg: 'exceed' });
+  assert.strictEqual(c.storage[RK.KEY], undefined);
+  c.memo.invalidate(); await RK.load();
+  c.memo.invalidate(); await RK.load();
+  c.storage[RK.KEY] = plain(jobs[2].data); jobs[2].success();
+  jobs[1].fail({ errMsg: 'exceed' });
+  assert.strictEqual(c.storage[RK.KEY].rackets[0].id, 'r2');
+});
+
+test('照片缩略图：正在存的那张（写好了、还没记进索引）不会被启动时的清理误删', () => {
+  const old = global.wx, files = {}, store = {};
+  let saving;
+  global.wx = {
+    env: { USER_DATA_PATH: '/u' }, getStorageSync: (k) => store[k], setStorageSync: (k, v) => { store[k] = v; },
+    downloadFile: (o) => o.success({ statusCode: 200, tempFilePath: 't' }),
+    getFileSystemManager: () => ({
+      mkdirSync() {}, statSync: () => ({ size: 1 }), unlinkSync: (f) => { delete files[f]; }, readdirSync: () => Object.keys(files).map((f) => f.split('/').pop()),
+      saveFile: (o) => { files[o.filePath] = 1; saving = o; },
+    }),
+  };
+  const file = path.join(ROOT, 'utils/photo-cache.js');
+  delete require.cache[file];
+  try {
+    const L = require(file), id = 'cloud://e/player-photos/u1/a.jpg';
+    files['/u/pl/stray.jpg'] = 1;
+    L.save(id, 'https://x', () => true);
+    L.prune(new Set([id]));
+    assert.deepStrictEqual(Object.keys(files), ['/u/pl/u1_a.jpg'], '多余的照样清掉，正在存的留着');
+    saving.success();
+    assert.strictEqual(L.get(id), '/u/pl/u1_a.jpg');
+    L._restart();
+  } finally { delete require.cache[file]; global.wx = old; }
+});
+
+test('战绩页：选日期时日期和当日摘要一次传；过了零点回来重算「今天 / 昨天」', () => {
+  const RealDate = Date;
+  let now = new RealDate(2026, 10, 25, 23, 50).getTime();
+  class FakeDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } }
+  const p = page(loadDef('pages/index/index.js', {
+    '../../utils/db': { profilesOf: () => ({}) }, '../../utils/tabbar': { sync() {} },
+    '../../utils/alerts': { applyBadges() {}, viewMatches() {}, uid: () => '' },
+  }, {}, { Date: FakeDate }));
+  p.load = () => {};
+  const m = { _id: 'm1', date: '2026-11-25', type: 'single', a: ['甲'], b: ['乙'], aKeys: ['u1'], bKeys: ['u2'], winner: 'a', sets: [{ a: 4, b: 1 }] };
+  p.setSource([m], [], '', [m]); p.render(); p.onShow();
+  assert.strictEqual(p.data.groups[0].label, '今天');
+  now += 20 * 60000;
+  p.onShow();
+  assert.strictEqual(p.data.groups[0].label, '昨天');
+  const sets = [];
+  p.setData = function (o) { sets.push(Object.keys(o)); setPath.call(this, o); };
+  p.onPickDate({ detail: { value: '2026-11-20' } });
+  assert.ok(sets.length === 1 && sets[0].includes('pickDate') && sets[0].includes('daySummary'), JSON.stringify(sets));
+  p.clearDate();
+  assert.deepStrictEqual([p.data.pickDate, p.data.daySummary], ['', null]);
+});
+
+test('成长档案：赛季目标没读到时点格子有提示并重新读一次', () => {
+  const toasts = [];
+  let loads = 0;
+  const p = page(loadDef('pkg-manage/growth/growth.js', { '../../utils/db': {} }, { showToast: (o) => toasts.push(o.title) }));
+  p.load = () => { loads++; };
+  p.openGoals();
+  p.tdFailed = true; p.openGoals();
+  assert.deepStrictEqual([toasts.length, loads, p.data.goalSheet], [2, 1, false], '还在读只提示；读失败过才重读；都不打开空表单');
+});
+
+test('发活动：已删掉的赛制不出现在模板和「复用上次」里；切换积分组别不清掉排好的对阵', () => {
+  const old = global.wx;
+  global.wx = { getStorageSync: () => [{ id: 'a', mode: 'ladder', name: '旧' }, { id: 'b', mode: 'groups', name: '新', rules: {} }] };
+  try { assert.deepStrictEqual(require('../pkg-manage/utils/templates').listTemplates().saved.map((x) => x.id), ['b']); } finally { global.wx = old; }
+  const p = page(loadDef('pkg-manage/draw-new/draw-new.js', { '../../utils/db': {}, '../../utils/cloud': {} }, { getStorageSync: () => '', setStorageSync() {} }));
+  p.refresh = () => {};
+  assert.strictEqual(p.pickLastDraw([{ _id: 'd', mode: 'round4', title: '旧', date: '2026-01-01' }]), null);
+  p.data.preview = { groups: [] }; p.data.cupKind = 'weekly';
+  p.setCupPointGroup({ currentTarget: { dataset: { v: '3.5' } } });
+  assert.deepStrictEqual([p.data.cupPointGroup, p.data.preview], ['3.5', { groups: [] }]);
+});
+
+test('排行页：开着筛选切到别的 tab，回来是收起的；提前结束的报名活动，分享封面不写「报名中」', () => {
+  const p = page(loadDef('pages/rank/rank.js', { '../../utils/db': {} }, {}));
+  p.openFlt(); p.onHide();
+  assert.strictEqual(p.data.fltOpen, false);
+  const { cardInfo } = require('../utils/share-card');
+  assert.strictEqual(cardInfo({ status: 'signup' }, {}).tag, '报名中');
+  assert.strictEqual(cardInfo({ status: 'signup', endedAt: 1 }, {}).tag, '');
+});
+
+/* ---------- 少做白工 ---------- */
+test('私人记录（球拍、成长档案、球场、目标）写过之后：活动、战绩的内存缓存和首屏快照都留着，私人列表照样重读；报名这类照旧作废', async () => {
+  const c = client(async () => ({ ok: true, list: [] }));
+  let reads = 0;
+  const draws = () => c.memo.raw('d', 'draws', async () => ++reads);
+  await draws();
+  c.storage.cache_draw_home = { v: 1 };
+  for (const a of ['racketSave', 'racketRemove', 'racketLogSave', 'racketLogRemove', 'growthSave', 'growthRemove', 'growthClear', 'courtSave', 'courtRemove', 'goalSave', 'trainingImport']) {
+    await c.cloud.cached('racketList');
+    const n = c.calls.length;
+    await c.cloud.call(a, {});
+    await draws(); await c.cloud.cached('racketList');
+    assert.deepStrictEqual([reads, c.calls.length - n, !!c.storage.cache_draw_home], [1, 2, true], a);
+  }
+  await c.cloud.call('signUp', {});
+  await draws();
+  assert.deepStrictEqual([reads, c.storage.cache_draw_home], [2, undefined]);
+});
+
+test('保存资料：云端已经带回存好的资料，不再多读一次；旧版云函数没带就照旧读', async () => {
+  const run = async (back) => {
+    const c = client(async (d) => (d.action === 'saveProfile' ? Object.assign({ ok: true }, back) : { ok: true, data: [{ _id: 'p', _openid: 'me', self: true, name: '读到的' }] }));
+    await c.db.saveMyProfile({ name: '新名', level: 3, gender: 'm' });
+    return [c.calls, c.storage.my_profile.name];
+  };
+  assert.deepStrictEqual(await run({ profile: { _id: 'p', _openid: 'me', self: true, name: '新名' } }), [['saveProfile'], '新名']);
+  assert.deepStrictEqual(await run({}), [['saveProfile', 'data'], '读到的']);
+});
+
+test('运营统计：出勤明细和三份导出不整包传给页面，复制、筛选照常；看 LULU 积分时不在后台算水平榜', () => {
+  const copied = [];
+  const p = page(loadDef('pkg-manage/members/members.js', { '../../utils/db': {}, '../../utils/cloud': {} }, { setClipboardData: (o) => copied.push(o.data), showToast() {} }));
+  p.fillScreen = () => {};
+  p.opsRaw = { draws: [], matches: [], players: [], stops: [], dropped: [] };
+  p.d = { active: [{ uid: 'u1', name: '甲', nickname: '甲' }] };
+  p.computeOps(2026);
+  assert.deepStrictEqual(Object.keys(p.data.opsReport).sort(), ['overview', 'years']);
+  assert.strictEqual(p.data.opsMembers.length, 1);
+  p.setOpsExpKind({ currentTarget: { dataset: { v: 'members' } } }); p.copyOpsExport();
+  assert.ok(copied[0] && copied[0] === p.opsReport.exports.membersCsv && p.data.opsExpText === copied[0]);
+  p.setOpsFilter({ currentTarget: { dataset: { v: 'active30' } } });
+  assert.strictEqual(p.data.opsMembers.length, 0);
+
+  const r = page(loadDef('pages/rank/rank.js', { '../../utils/db': { profilesOf: () => ({}) } }, {}));
+  let applied = 0; r.apply = () => { applied++; };
+  r.setSource([], [], ''); r.data.view = 'cup'; r.render();
+  assert.strictEqual(applied, 0);
+  r.data.view = 'level'; r.render();
+  assert.strictEqual(applied, 1);
+});
+
+test('比赛详情：回到页面时由页面重读、经 preset 传给「比分状态」，它不再自己调一次；没拿到状态时照旧自己读', async () => {
+  let n = 0;
+  const def = loadDef('pkg-manage/components/match-social/match-social.js', { '../../../utils/cloud': { call: async () => { n++; return {}; } } }, {});
+  const c = comp(def, { matchId: 'm1', pageLoads: true, preset: { matchId: 'm1' }, board: null, revocable: false });
+  await c.load(true);
+  def.pageLifetimes.show.call(c); await flush();
+  assert.strictEqual(n, 0);
+  c.data.preset = null;
+  def.pageLifetimes.show.call(c); await flush();
+  assert.strictEqual(n, 1);
+  assert.ok(/<match-social[^>]* page-loads /.test(read('pkg-manage/match/match.wxml')));
 });
 
 module.exports = T;

@@ -132,7 +132,7 @@ Page({
       content: '只删除这一次自己点亮的记录；参加活动自动点亮的不受影响。',
       confirmText: '删除', confirmColor: '#b34d4d',
       success: (r) => {
-        if (!r.confirm) return;
+        if (!r.confirm || this.data.saving) return;
         this.setData({ saving: true });
         A.removeCourt(id)
           .then(() => { wx.showToast({ title: '已删除', icon: 'none' }); return this.load(); })

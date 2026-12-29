@@ -24,7 +24,7 @@ test('轮播照片：只有管理员能传、改、删；检测通过才给别�
   assert.ok(env.deletedFiles.includes(pf('alice', 'a')), '客户端传的那份用完就删');
   no(await env.call('bob', 'bannerList', { manage: true }), /只有管理员/);
   assert.deepStrictEqual(ok(await env.call('bob', 'bannerList')).list, [], '检测中别人看不到');
-  assert.strictEqual(ok(await asAdmin(env, 'bannerList', { manage: true })).list[0].status, 'checking');
+  assert.deepStrictEqual(ok(await asAdmin(env, 'bannerList', { manage: true })).list.map((b) => [b.status, b.url]), [['checking', '']], '检测中管理员也拿不到照片链接');
   await pass(env, 1);
   const seen = ok(await env.call('bob', 'bannerList')).list;
   assert.deepStrictEqual(Object.keys(seen[0]).sort(), ['drawId', 'id', 'url']);
@@ -357,6 +357,7 @@ test('轮播照片：管理页换完照片，后台的首页马上换好（刚�
     await mg.load();
     const now = [['n1', 'tmp/n1.jpg'], ['n3', 'https://t/n3']];
     assert.deepStrictEqual(ids(), now, '检测中的不给首页');
+    assert.deepStrictEqual(mg.data.list.map((b) => [b.src, b.live, b.state]), [['tmp/n1.jpg', true, ''], ['', true, '检测中'], ['https://t/n3', true, '']], '检测中的只写状态，照样能选冠军、上移');
     assert.deepStrictEqual(downloads, ['https://t/n1', 'https://t/n3'], '照常存到本机');
     release({ list: [{ id: 'old', drawId: '', url: 'https://t/old' }] }); await late;
     assert.deepStrictEqual(ids(), now, '晚回来的旧名单不用');

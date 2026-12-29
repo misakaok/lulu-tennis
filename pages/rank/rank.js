@@ -91,6 +91,7 @@ Page({
     if (this.data.view === 'cup') this.setData({ cupTick: this.data.cupTick + 1 }); // 从补录页回来：积分马上更新
     this.load();
   },
+  onHide() { if (this.data.fltOpen) this.closeFlt(); }, // 开着筛选切到别的 tab：回来是收起的
   onUnload() { this.loadSeq = (this.loadSeq || 0) + 1; clearTimeout(this.moreTimer); this.moreTimer = null; },
   onPullDownRefresh() { require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     // LULU 积分：只刷新积分，等积分组件读完（onCupLoaded）才停下拉
@@ -130,6 +131,7 @@ Page({
         cur.slice(from, this.limit).forEach((row, k) => { patch['ranked[' + (from + k) + ']'] = row; });
       } else patch.ranked = cur.slice(0, this.limit);
       this.setData(patch);
+      this.appliedSig = ''; // 画着的已经不是上次整份画的样子：再点当前的筛选要能回到前 10 名
     }, MORE_MS);
   },
   // 切筛选、下拉刷新回到前 10 名：还没出来的那一批不要了
@@ -333,6 +335,7 @@ Page({
   },
 
   render() {
+    if (this.data.view === 'cup') return; // 看积分时榜单没显示：切回来时再算（setView）
     if (this.data.view === 'egg') { this.renderEgg(); return; }
     if (this.data.filter === 'pair') { this.renderPairs(); return; }
     const genderOf = this.genderOf();

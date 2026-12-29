@@ -4482,4 +4482,20 @@ test('dataset 分段：球员资料已经快占满第 0 段时，比赛放到下
   } finally { if (old === undefined) delete process.env.DATASET_MAX_BYTES_TEST; else process.env.DATASET_MAX_BYTES_TEST = old; }
 });
 
+test('冷启动：和比赛无关的只读操作不先查旧记录迁移；读指定活动的比分、报名只查那一个活动删没删，删掉的照样不下发', async () => {
+  const env = setup();
+  env.load(); // 新实例：还没确认过迁移
+  const cols = [];
+  env.beforeQuery = async (n, w) => { cols.push([n, w]); };
+  let docs = 0; env.afterDocGet = async (n) => { if (n === 'verified') docs++; };
+  ok(await env.call('alice', 'racketList'));
+  assert.deepStrictEqual([docs, cols.some(([n]) => n === 'verified')], [0, false]);
+  env.put('draws', { _id: 'on', status: 'drawn' }); env.put('draws', { _id: 'off', status: 'drawn', deleted: true });
+  ['on', 'off'].forEach((d) => { env.put('signups', { _id: 's_' + d, drawId: d, name: 'Alice', _openid: 'alice' }); });
+  const read = async (drawId) => ok(await env.call('alice', 'data', { op: 'get', coll: 'signups', where: drawId ? { drawId } : {} })).data.map((x) => x._id);
+  cols.length = 0;
+  assert.deepStrictEqual([await read('on'), await read('off'), await read('')], [['s_on'], [], ['s_on']]);
+  assert.deepStrictEqual(cols.filter(([n]) => n === 'draws').map(([, w]) => w._id), ['on', 'off', undefined]);
+});
+
 module.exports = T;

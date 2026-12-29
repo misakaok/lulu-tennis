@@ -62,7 +62,7 @@
       </view>
 
       <!-- 记录列表（按月） -->
-      <view wx:for="{{groups}}" wx:key="ym" wx:for-item="g" wx:for-index="gi" class="card">
+      <view wx:for="{{groups}}" wx:key="ym" wx:for-item="g" class="card">
         <view class="g-head"><text class="g-t">{{g.label}}</text><text class="g-s">{{g.sum}}</text></view>
         <view wx:for="{{g.rows}}" wx:key="id" class="gr" hover-class="tap-row-on" data-id="{{item.id}}" bindtap="open">
           <text class="gr-date">{{item.md}}</text>

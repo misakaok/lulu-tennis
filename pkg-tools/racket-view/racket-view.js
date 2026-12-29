@@ -145,7 +145,7 @@ Page({
     wx.showModal({
       title: '删除这条打球记录？', content: '删除后无法恢复，已打时长和提醒会同步更新。', confirmText: '删除', confirmColor: '#b34d4d',
       success: (m) => {
-        if (!m.confirm) return;
+        if (!m.confirm || this.data.playBusy) return;
         this.setData({ playBusy: true });
         API.removeLog(pe.id).then(() => {
           this.setData({ pe: null, playBusy: false });

@@ -48,6 +48,7 @@ Component({
   properties: {
     matchId: { type: String, value: '' },
     preset: { type: Object, value: null }, // 页面已经取到的 matchState 结果：第一次直接用，不再调云函数
+    pageLoads: { type: Boolean, value: false }, // 页面每次显示都会重读并更新 preset（比赛详情页）
     revocable: { type: Boolean, value: false }, // 前端提示用：活动比赛的录入人（云函数会再校验）
     inScore: { type: Boolean, value: false }, // 放在录分页里：页面自己有「修改比分」，这里不再放一个（点了会再压一层同样的录分页）
     board: { type: Object, value: null }, // 比赛详情页的记分牌数据：确认弹窗里写比分用（不传只写锁定说明）
@@ -55,8 +56,8 @@ Component({
   // 多字段监听器在同批属性更新后执行，不依赖 Promise 微任务的调度时机。
   observers: { 'matchId, preset'() { this.load(true); } },
   data: { st: null, loading: false, busy: false, err: '' },
-  // 从改分页 / 活动录分页回来刷新
-  pageLifetimes: { show() { if (this.loaded) this.load(); } },
+  // 从改分页 / 活动录分页回来刷新；页面自己会重读的（pageLoads）等它经 preset 传过来，不再调一次
+  pageLifetimes: { show() { if (this.loaded && !(this.data.pageLoads && this.data.preset)) this.load(); } },
   methods: {
     async load(usePreset) {
       const id = this.data.matchId;

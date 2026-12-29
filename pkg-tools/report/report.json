@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "球风数据",
   "enableShareAppMessage": false,
-  "enableShareTimeline": false,
-  "usingComponents": {
-    "pl-av": "/components/pl-av/pl-av"
-  }
+  "enableShareTimeline": false
 }

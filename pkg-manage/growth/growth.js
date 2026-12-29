@@ -74,7 +74,7 @@ function readTiles(uid, ym) {
 // 正式战绩摘要（只读，和球员主页一致）
 // 用这次读到的内存结果（共享版，只读）：本机缓存是异步写的，读完马上同步读 cachedProfiles / cachedPlayersFull / cachedMatches 可能还是空的
 function officialOf(myId, t, players, matches) {
-  const v = PV.playerView(db.profilesOf(players), players, matches, myId);
+  const v = PV.playerView(db.profilesOf(players), players, matches, myId, true);
   if (!v.profile) return null;
   const c = v.career, ym = t.slice(0, 7);
   const month = v.rows.filter((r) => r.outcome === 'normal' && r.date.slice(0, 7) === ym).length;
@@ -254,9 +254,10 @@ Page({
       .then((td) => {
         if (seq !== this.loadSeq || ts !== this.trSeq) return;
         this.td = td;
+        this.tdFailed = false;
         this.refreshLab(t);
       })
-      .catch((e) => console.warn('赛季目标读取失败', e.message));
+      .catch((e) => { if (seq === this.loadSeq) this.tdFailed = true; console.warn('赛季目标读取失败', e.message); });
     try {
       const list = await A.list();
       if (seq !== this.loadSeq) return;
@@ -277,7 +278,12 @@ Page({
 
   // 个人赛季目标交互（纯数字档位点选）：点格子先看进度，没设过直接设定
   openGoals() {
-    if (!this.td) return; // 云端的目标还没读到：先不让设，免得拿空表单盖掉已经设过的
+    if (!this.td) { // 云端的目标还没读到：先不让设，免得拿空表单盖掉已经设过的；上次没读到就再读一次
+      const failed = this.tdFailed;
+      if (failed) { this.tdFailed = false; this.load(); }
+      wx.showToast({ title: failed ? '网络异常，正在重新读取' : '正在读取，请稍后再点', icon: 'none' });
+      return;
+    }
     if (this.data.goalView && this.data.goalView.has) this.setData({ goalPanel: true });
     else this.openGoalSheet();
   },

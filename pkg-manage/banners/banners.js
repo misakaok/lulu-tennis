@@ -33,8 +33,11 @@ Page({
       const opts = [{ id: '', label: '不写冠军' }].concat(won.slice(0, OPTS).map((x) => ({ id: x.id, label: `${x.title} · ${x.champ}` })));
       const list = r.list.map((b) => {
         const w = won.find((x) => x.id === b.drawId) || {}, st = STATE[b.status] || ['', ''];
-        const src = !b.url ? '' : this.temp[b.id] = this.temp[b.id] || b.url; // 同一张不换地址，免得闪
-        return { id: b.id, src, state: st[0], cls: st[1], champ: w.champ || '', many: BN.isTeam(w.champ || ''), title: w.champ ? w.title : '', opt: Math.max(0, opts.findIndex((o) => o.id === b.drawId)) };
+        const live = b.status === 'pass' || b.status === 'checking';
+        // 同一张不换地址，免得闪。检测中的云端不给链接：只有刚传的这台手机用自己的本机文件显示，别的管理员只看到「检测中」
+        if (b.status === 'pass' && b.url && !this.temp[b.id]) this.temp[b.id] = b.url;
+        const src = live ? this.temp[b.id] || '' : '';
+        return { id: b.id, src, live, state: st[0], cls: st[1], champ: w.champ || '', many: BN.isTeam(w.champ || ''), title: w.champ ? w.title : '', opt: Math.max(0, opts.findIndex((o) => o.id === b.drawId)) };
       });
       const live = r.list.filter((b) => b.status === 'pass' || b.status === 'checking').length;
       setChanged(this, { ready: true, list, opts, max: r.max, live, full: live >= r.max });

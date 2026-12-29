@@ -43,9 +43,16 @@ const WRITES = {
   setBout: ['draws'], // 红蓝对抗加场、换人、删没录分的场：只改活动的 bouts
   setPoolTier: ['draws'], // 遭遇赛管理员调 ABC 选手池档位：只改活动的 poolTiers
 };
+// 只有本人可见的私人记录（球拍、成长档案、球场、赛季目标）：和活动、战绩、球员无关，那些缓存和首屏快照都留着。
+//   私人列表自己是 ANY（cloud.cached），照样作废
+const PRIVATE = {
+  racketSave: 1, racketRemove: 1, racketLogSave: 1, racketLogRemove: 1,
+  growthSave: 1, growthRemove: 1, growthClear: 1, courtSave: 1, courtRemove: 1, goalSave: 1, trainingImport: 1,
+};
 function invalidateAfter(action) {
   const memo = require('./memo');
   if (action === 'data' || READ_ONLY[action]) return; // 网关只读（12-08 起没有写入了），读取不作废缓存
+  if (PRIVATE[action]) { memo.invalidate(['private']); return; }
   try { require('./db').dropHome(); } catch (e) {} // 首屏快照里有活动、报名、比分和照片：写过就不用旧的，回首页读完再存
   if (WRITES[action]) { memo.invalidate(WRITES[action]); return; }
   memo.invalidate();

@@ -343,6 +343,11 @@ test('性别角标：有头像的地方性别显示在头像右下角（男蓝 �
   assert.ok(/\.pa-m \{ background-color: #6FA3E8/.test(css) && /\.pa-f \{ background-color: #EE8DB3/.test(css));
 });
 
+test('「我的」页头卡：等级大字和近 5 场叠在卡面暗角上面，不被蒙暗', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../components/player-home/player-home.wxss'), 'utf8');
+  ['pm-top', 'pm-body', 'pc-top', 'pc-level', 'pc-stats', 'pc-cta'].forEach((c) => assert.ok(new RegExp(`\\.${c} \\{[^}]*position: relative`).test(css), c));
+});
+
 module.exports = T;
 
 test('头像照片晚到（冷启动等最新球员资料）：先显示不带字的淡色圆，照片到了淡入；拿不到才显示首字；马上就有的照片不淡入（2026-12-04 用户选方案 B）', async () => {

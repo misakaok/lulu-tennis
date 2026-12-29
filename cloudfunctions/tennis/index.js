@@ -1189,7 +1189,7 @@ async function bannerRemove({ id }, uid) {
   return {};
 }
 const bannerOrder = (a, b) => (b.order || 0) - (a.order || 0) || (a._id < b._id ? -1 : 1);
-// 所有人：检测通过的；管理员带 manage: true：连检测中、没通过的一起（检测超过 1 小时没结果的判为出错）
+// 所有人：检测通过的；管理员带 manage: true：连检测中、没通过的一起，但没通过检测的只给状态、不给照片链接（检测超过 1 小时没结果的判为出错）
 async function bannerList({ manage }, uid) {
   if (manage === true && !isAdmin(uid)) deny('只有管理员可以操作');
   const all = manage === true;
@@ -1199,7 +1199,7 @@ async function bannerList({ manage }, uid) {
     for (const b of late) await settleBanner(b.trace, 'error', 0);
     if (late.length) list = (await allDocs(BANNERS, {})).sort(bannerOrder);
   }
-  const urls = await tempUrls(list.map((b) => b.fileID).filter(Boolean));
+  const urls = await tempUrls(list.filter((b) => b.status === 'pass').map((b) => b.fileID).filter(Boolean));
   return { list: list.filter((b) => all || urls[b.fileID]).map((b) => Object.assign({ id: b._id, drawId: b.drawId || '', url: urls[b.fileID] || '' }, all ? { status: b.status } : {})), max: BANNER_MAX };
 }
 
@@ -3000,7 +3000,7 @@ async function dataset({ have, chunked, part, hash: want }) {
     if (part >= kept.cuts.length) deny('参数不对');
     return { hash: kept.hash, part, parts: kept.cuts.length, matches: kept.cuts[part] };
   }
-  const [matches, players, verified, members, gone] = await Promise.all([allDocs('matches'), allDocs('players'), allDocs('verified').catch((e) => { if (isNotFoundErr(e)) return null; throw e; }), allDocs('members'), allDocs('draws', { deleted: true })]);
+  const [matches, players, verified, members, gone] = await Promise.all([allDocs('matches'), allDocs('players'), allDocs('verified').catch((e) => { if (isNotFoundErr(e)) return null; throw e; }), allDocs('members'), allDocs('draws', { deleted: true }, { _id: true })]);
   const active = await activeSet(players.map((p) => p._openid).filter(Boolean), members);
   const vmap = {};
   (verified || []).forEach((v) => { if (v._id !== OF.META_ID) vmap[v._id] = v; });
@@ -3232,14 +3232,18 @@ async function clearMemberHistory(_d, uid) {
 //   剩下的不止一页时先取每页最后一条的 _id 当分界，各页按「上一个分界 < _id <= 这个分界」读：不直接用 skip 翻，
 //   因为几页同时读的时候有人写入或删除，skip 的位置会错开，可能漏掉或重复；按 _id 分段就不受影响
 const PAGE_MAX = 1000;
-async function allDocs(col, where) {
+// field：只取这几个字段（要带 _id）
+async function allDocs(col, where, field) {
   const own = where && Object.keys(where).length ? [where] : [];
   // from 之后、到 to 为止（没有 to 就到最后）；原来的条件里可能已经有 _id，用 _.and 合并，不能覆盖
   const query = (from, to) => {
     const c = own.concat(from ? [{ _id: _.gt(from) }] : [], to ? [{ _id: _.lte(to) }] : []);
     return c.length ? db.collection(col).where(c.length > 1 ? _.and(c) : c[0]) : db.collection(col);
   };
-  const page = async (from, to) => (await query(from, to).orderBy('_id', 'asc').limit(PAGE_MAX).get()).data;
+  const page = async (from, to) => {
+    const q = query(from, to).orderBy('_id', 'asc').limit(PAGE_MAX);
+    return (await (field ? q.field(field) : q).get()).data;
+  };
   const first = await page();
   if (first.length < PAGE_MAX) return first;
   const start = first[first.length - 1]._id;
@@ -3340,7 +3344,7 @@ async function dataGateway({ op, coll, where, orders, skip, limit, id }, uid) {
     let memGoneSet = null;
     if (coll === 'matches' || coll === 'signups') {
       // 已软删除活动的比赛和报名不下发（和 dataset 一致，分页回退时也不能让已删战绩复活）
-      const gone = await allDocs('draws', { deleted: true });
+      const gone = await allDocs('draws', typeof w.drawId === 'string' ? { _id: w.drawId, deleted: true } : { deleted: true }, { _id: true }); // 指定了活动的只看那一个
       if (gone.length) {
         const goneIds = gone.map((d) => d._id);
         const goneSet = new Set(goneIds);
@@ -3637,7 +3641,7 @@ const cupView = (d) => ({
 // 活动结算的那一站：编号由活动 ID 固定算出（重复点、几位管理员同时结算都落到同一条，数据库按编号只能新增一次）
 const cupKeyOfDraw = (drawId) => 'd' + md5('draw:' + drawId).slice(0, 24);
 // 从活动结算的站跟着活动走：活动删除了就不进榜、不占这一天的名额，撤回删除自动恢复（不另存状态，只看活动的 deleted）
-const deletedDrawIds = async () => new Set((await allDocs('draws', { deleted: true })).map((d) => d._id));
+const deletedDrawIds = async () => new Set((await allDocs('draws', { deleted: true }, { _id: true })).map((d) => d._id));
 // 同一天、同类别、同形式、同组别已经有的另一站（一天只能有一站；历史无组别按不分组）
 async function sameDayStop(rec, key) {
   const rows = (await db.collection(CUP_STOPS).where({ date: rec.date, kind: rec.kind, format: rec.format }).get()).data
@@ -3957,6 +3961,8 @@ async function cupList(_d, uid) {
 }
 
 const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, listMembers, opsDroppedDraws, freeCounts, reviewMember, removeMember, clearMemberHistory, setMemberGender, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, setBout, removeDraw, restoreDraw, pinDraw, closeDraw, dataset, drawDetail, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, bannerList, bannerAdd, bannerSet, bannerMove, bannerRemove, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove };
+// 和比赛记录无关的只读操作：冷启动时不用先查一遍旧记录迁移
+const NO_MIGRATE = { memberStatus: 1, myPhoto: 1, photoUrls: 1, bannerList: 1, racketList: 1, growthList: 1, courtList: 1, trainingList: 1 };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；
@@ -3981,7 +3987,7 @@ exports.main = async (event) => {
   try {
     // 不看成员记录、不拦人（12-17）：谁打开都直接用；只有管理员操作看环境变量 ADMIN_OPENIDS
     if (ADMIN_ONLY[event.action] && !isAdmin(OPENID)) return { ok: false, error: '只有管理员可以操作' };
-    if (event.action !== 'memberStatus') { try { await ensureMigrated(); } catch (e) { console.error('旧记录迁移失败（请确认已建 verified 集合）', e); } }
+    if (!NO_MIGRATE[event.action]) { try { await ensureMigrated(); } catch (e) { console.error('旧记录迁移失败（请确认已建 verified 集合）', e); } }
     const data = await fn(event, OPENID);
     return Object.assign({ ok: true }, data);
   } catch (e) {

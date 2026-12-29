@@ -138,11 +138,12 @@ Page({
     if (!this.opsRaw) return;
     const members = (this.d && this.d.active) || [];
     const report = Ops.opsReport(Object.assign({ today: todayStr(), year, members }, this.opsRaw));
+    this.opsReport = report; // 全部明细和三份导出只留在这里；页面上只用总览和年份
     const opsExpText = this.pickOpsExport(report, this.data.opsExpKind);
-    this.setData(Object.assign({ opsReport: report, opsYear: report.year, opsExpText, opsSlots: peopleRows(report.bySlot), opsLevels: peopleRows(report.byLevel) }, this.opsView(report.memberRows)), () => this.fillScreen());
+    this.setData(Object.assign({ opsReport: { overview: report.overview, years: report.years }, opsYear: report.year, opsExpText, opsSlots: peopleRows(report.bySlot), opsLevels: peopleRows(report.byLevel) }, this.opsView(report.memberRows)), () => this.fillScreen());
   },
   // 出勤明细：和成员列表一样先显示前 opsLimit 人（默认 10），上拉触底再加载（2026-12-04）；刷新保持已展开的人数，切筛选回到前 10 人
-  opsView(rows = this.data.opsReport ? this.data.opsReport.memberRows : [], flt = this.data.opsFilter) {
+  opsView(rows = this.opsReport ? this.opsReport.memberRows : [], flt = this.data.opsFilter) {
     const list = this.filterOpsMembers(rows, flt), limit = this.opsLimit || ACTIVE_PAGE;
     return { opsMembers: list.slice(0, limit), opsMore: list.length > limit, opsCount: list.length };
   },
@@ -181,11 +182,11 @@ Page({
   setOpsExpKind(e) {
     const k = e.currentTarget.dataset.v || 'summary';
     if (k === this.data.opsExpKind) return;
-    this.setData({ opsExpKind: k, opsExpText: this.pickOpsExport(this.data.opsReport, k) });
+    this.setData({ opsExpKind: k, opsExpText: this.pickOpsExport(this.opsReport, k) });
   },
   copyOpsExport() {
     const k = this.data.opsExpKind;
-    const text = this.pickOpsExport(this.data.opsReport, k);
+    const text = this.pickOpsExport(this.opsReport, k);
     if (!text) { wx.showToast({ title: '暂无可复制数据', icon: 'none' }); return; }
     const label = k === 'members' ? '出勤表' : k === 'cup' ? '积分表' : '年度汇总'; // 带对勾的提示最多显示 7 个字
     wx.setClipboardData({ data: text, fail: copyFail, success: () => { wx.showToast({ title: `已复制${label}`, icon: 'success' }); } });
@@ -236,10 +237,10 @@ Page({
   // 页面滚不动就触发不了上拉：大屏手机上 10 人可能不满一屏，这时直接再加载，直到能滚动或全部显示完
   fillScreen() {
     const k = this.pager();
-    if (!k || !this.data[k + 'More'] || typeof wx.createSelectorQuery !== 'function') return;
+    if (this.gone || !k || !this.data[k + 'More'] || typeof wx.createSelectorQuery !== 'function') return;
     wx.createSelectorQuery().select('.page').boundingClientRect((r) => {
       const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
-      if (r && win && r.height <= win.windowHeight + 40 && this.pager() === k) this.loadMore(k, true);
+      if (!this.gone && r && win && r.height <= win.windowHeight + 40 && this.pager() === k) this.loadMore(k, true);
     }).exec();
   },
   // 点名字一栏：菜单里「复制用户 ID」（openid）：设置管理员时粘贴到云函数环境变量 ADMIN_OPENIDS，避免手抄出错。

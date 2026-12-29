@@ -372,4 +372,4 @@ async function upload(filePath, uid) {
   return Object.assign({}, r, { fileID: r.pending || fileID });
 }
 
-module.exports = { prime, SIZE, warm, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, pickMany, toSquare, toSize, upload, setMine, checking, syncMine, applyMine };
+module.exports = { prime, warm, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, pickMany, toSquare, toSize, upload, setMine, checking, syncMine, applyMine };

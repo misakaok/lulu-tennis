@@ -35,15 +35,19 @@ const untag = (k) => { try { wx.removeStorageSync(k + '#of'); } catch (e) {} };
 const setTag = (k, tag) => { if (tag) { try { wx.setStorageSync(k + '#of', tag); } catch (e) {} } };
 // 大块缓存（球员、报名等；比赛和活动列表会超过 1MB，走下面分段的 bigSetLater）：异步写，不卡界面；只在内容变了、重新整理时才写。
 // tag：来源标记（见上，不传就不动标记）；after：写好之后调用
+// 连着写两次时只认最后一次：先写的失败不删后写的；先写的反而后写完时去掉来源标记，下次冷启动重写
+const laterSeq = {};
 function cacheSetLater(k, v, tag, after) {
+  const seq = laterSeq[k] = (laterSeq[k] || 0) + 1;
+  const last = () => laterSeq[k] === seq;
   if (tag !== undefined) untag(k);
   if (typeof wx.setStorage !== 'function') { if (cacheSet(k, v)) setTag(k, tag); return; }
   const drop = () => { try { wx.removeStorageSync(k); } catch (e) {} };
   try {
     wx.setStorage({
       key: k, data: v,
-      success: () => { setTag(k, tag); if (after) after(); },
-      fail: (e) => { console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e); drop(); },
+      success: () => { if (last()) setTag(k, tag); else if (tag) untag(k); if (after) after(); },
+      fail: (e) => { console.warn('[缓存] 写入本机缓存失败，已清除这一项：', k, (e && (e.errMsg || e.message)) || e); if (last()) drop(); },
     });
   } catch (e) { drop(); }
 }
@@ -293,6 +297,7 @@ function dsLoad(head) {
   return { hash: head.hash, matches, players };
 }
 function dsDrop() {
+  dsSeq++; // 还在写的那份作废，不然写完又把头记上
   try { wx.removeStorageSync(DS_KEY); } catch (e) {}
   for (let i = 0; i < DS_MAX_PARTS; i++) { try { wx.removeStorageSync(DS_KEY + '@' + i); } catch (e) {} }
 }
@@ -360,9 +365,9 @@ function datasetRaw() {
     const call = require('./cloud').call;
     try {
       for (let i = 0; i <= DS_RETRY; i++) {
-        const since = memo.epoch();
+        const since = memo.epoch(DS_COLLS);
         const got = await datasetOnce(call);
-        if (got.ds && since !== memo.epoch()) return got.ds; // 读的过程中写过东西：可能是旧的，只给这次用，不留下
+        if (got.ds && since !== memo.epoch(DS_COLLS)) return got.ds; // 读的过程中写过东西：可能是旧的，只给这次用，不留下
         if (got.tooLarge) { lastDs = null; dsDrop(); return null; }
         if (got.changed) continue;
         lastDs = got.ds.hash ? got.ds : null;
@@ -386,9 +391,9 @@ const kept = {}; // 名称 → { hash, value }
 const latest = {}; // 名称 → 这次启动最近一次整理好的结果（共享版，只读）：先画页面用（见 firstMatchesOrNull）
 function derived(name, load, compute, noCopy) {
   return memo[noCopy ? 'raw' : 'get']('d:' + name, DS_COLLS, async () => {
-    const since = memo.epoch();
+    const since = memo.epoch(DS_COLLS);
     const src = await load();
-    const old = since !== memo.epoch(); // 读的过程中写过东西（录分、删照片…）：这份可能是旧的，只给这次用，不写进 kept / latest / 本机
+    const old = since !== memo.epoch(DS_COLLS); // 读的过程中写过东西（录分、删照片…）：这份可能是旧的，只给这次用，不写进 kept / latest / 本机
     const k = kept[name];
     if (src.hash && k && k.hash === src.hash) { if (!old) latest[name] = k.value; return k.value; }
     const value = compute(src, old);
@@ -496,9 +501,11 @@ async function myProfileDocs() {
   return res.data.sort((a, b) => tsOf(a) - tsOf(b));
 }
 
+let mySeq = 0; // 只让最后一次读的写进本机：改完资料后，改之前发出的读取晚到了也不盖回旧的
 async function getMyProfile() {
+  const seq = ++mySeq;
   const p = (await myProfileDocs())[0] || null;
-  cacheSet('my_profile', p || '');
+  if (seq === mySeq) cacheSet('my_profile', p || '');
   return p;
 }
 const cachedProfile = () => cacheGet('my_profile', null) || null;
@@ -509,13 +516,17 @@ const cachedProfile = () => cacheGet('my_profile', null) || null;
 async function saveMyProfile({ name, avatar, level, gender, shown, freeAt }) {
   dropHome(); // 首屏快照里有本人的昵称和照片
   // shownVer：同意时用户看到的是第几版授权说明（资料页、弹窗用的都是 utils/consent.js 的最新说明）
-  await require('./cloud').call('saveProfile', { name, avatar: /^cloud:\/\//.test(avatar || '') ? avatar : '', level, gender, shown, shownVer: shown === true ? require('./consent').VER : undefined, freeAt });
-  return getMyProfile();
+  const r = await require('./cloud').call('saveProfile', { name, avatar: /^cloud:\/\//.test(avatar || '') ? avatar : '', level, gender, shown, shownVer: shown === true ? require('./consent').VER : undefined, freeAt });
+  if (!r.profile) return getMyProfile();
+  mySeq++; // 保存之前发出的读取不再写进本机
+  cacheSet('my_profile', r.profile); // 云端回的就是存好的资料，不用再读一次
+  return r.profile;
 }
 // 公开展示授权：开启 / 关闭（启动时的授权弹窗、资料页上传照片前）
 async function setShown(on) {
   dropHome();
   const r = await require('./cloud').call('setShown', { on: !!on, ver: require('./consent').VER });
+  mySeq++; // 开关之前发出的读取不再写进本机
   const p = cachedProfile();
   if (p) cacheSet('my_profile', Object.assign({}, p, { shown: r.shown, shownVer: r.shownVer !== undefined ? r.shownVer : (r.shown ? (p.shownVer || 1) : 0) }));
   return r.shown;
@@ -526,12 +537,12 @@ async function setShown(on) {
 const ORD_DRAWS = [['createdAt', 'desc']];
 let drawsKept = null; // { sig, value }
 const drawsShared = () => memo.raw('d:draws', 'draws', async () => {
-  const since = memo.epoch();
+  const since = memo.epoch('draws');
   const raw = await memo.raw(keyOf('draws', ORD_DRAWS), 'draws', () => fetchAllRaw('draws', ORD_DRAWS));
   const sig = JSON.stringify(raw);
   if (drawsKept && drawsKept.sig === sig) return drawsKept.value;
   const value = raw.map(publicDraw);
-  if (since !== memo.epoch()) return value; // 读的过程中写过东西：可能是旧的，不留下
+  if (since !== memo.epoch('draws')) return value; // 读的过程中写过东西：可能是旧的，不留下
   drawsKept = { sig, value };
   bigSetLater('cache_draws', value);
   return value;
@@ -742,13 +753,14 @@ const MY_SIGNUPS_KEY = 'cache_my_signups';
 async function fetchMySignups() {
   const me = await myOpenid();
   return memo.get('mySignups:' + me, 'signups', async () => {
+    const since = memo.epoch('signups');
     let list;
     try { list = (await require('./cloud').call('mySignups')).list || []; } catch (e) {
       if (!/未知操作/.test((e && e.message) || '')) throw e;
       const [own, asPartner] = await Promise.all([fetchAll('signups', [], { _openid: me }), fetchAll('signups', [], { partnerId: me })]);
       list = own.concat(asPartner);
     }
-    cacheSetLater(MY_SIGNUPS_KEY, { uid: me, list });
+    if (since === memo.epoch('signups')) cacheSetLater(MY_SIGNUPS_KEY, { uid: me, list }); // 读的期间刚报名 / 取消过：这份是旧的，不存
     return list;
   });
 }
@@ -779,7 +791,7 @@ async function cancelSignup(drawId) {
 
 module.exports = {
   myOpenid,
-  fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, getMatch,
+  fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, getVerified, getMatch,
   fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws, cachedHome, keepHome, dropHome,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
   cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots, setBout,

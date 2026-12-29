@@ -17,12 +17,12 @@
 <view class="hero bg-host {{banners.length ? 'photo' : ''}}">
   <image class="bg-img" src="/images/hero-court.jpg" mode="aspectFill" />
   <view wx:if="{{banners.length}}" class="hero-slides">
-    <image wx:for="{{banners}}" wx:key="id" class="hero-slide {{index === slide ? 'on' : index === prev ? 'hold' : 'gone'}}" src="{{item.src}}" mode="aspectFill" data-id="{{item.id}}" binderror="bannerFail" />
+    <image wx:for="{{banners}}" wx:key="id" class="hero-slide {{index === slide ? 'on' : index === prev ? 'hold' : ''}}" src="{{item.src}}" mode="aspectFill" data-id="{{item.id}}" binderror="bannerFail" />
     <view class="hero-fade"></view>
   </view>
   <view wx:else class="hero-slides">
-    <image class="hero-slide {{slide === 1 ? 'on' : slide === 2 ? 'hold' : 'gone'}}" src="/images/hero-2.jpg" mode="aspectFill" />
-    <image class="hero-slide {{slide === 2 ? 'on' : slide === 0 ? 'off' : 'gone'}}" src="/images/hero-3.jpg" mode="aspectFill" />
+    <image class="hero-slide {{slide === 1 ? 'on' : slide === 2 ? 'hold' : ''}}" src="/images/hero-2.jpg" mode="aspectFill" />
+    <image class="hero-slide {{slide === 2 ? 'on' : slide === 0 ? 'off' : ''}}" src="/images/hero-3.jpg" mode="aspectFill" />
   </view>
   <view wx:if="{{dots.length > 1}}" class="hero-dots">
     <view wx:for="{{dots}}" wx:key="*this" class="hero-dot" data-i="{{item}}" catchtap="pickSlide"><view class="hero-dot-i {{slide === item ? 'on' : ''}}"></view></view>

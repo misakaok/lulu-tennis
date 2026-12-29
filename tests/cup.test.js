@@ -419,6 +419,7 @@ test('LULU 积分榜先显示、后更正：本机记着上次的积分（只认
     }, wx);
     const c = Object.assign({}, def.methods, { data: P(def.data), setData(o) { Object.assign(this.data, o); }, triggerEvent() {} });
     c.attach = () => def.lifetimes.attached.call(c);
+    c.leave = () => def.lifetimes.detached.call(c);
     return { c, st, toasts };
   };
   const year = new Date().getFullYear();
@@ -446,6 +447,12 @@ test('LULU 积分榜先显示、后更正：本机记着上次的积分（只认
   await new Promise((r) => setImmediate(r));
   assert.deepStrictEqual([b.c.data.error, b.c.data.stops.length], ['', 1]);
   assert.deepStrictEqual(b.toasts, ['网络异常，显示的是上次的积分']);
+  // 云端读到过、再刷新时失败：也只轻提示，不在旧榜单上面叠一块报错；切走后才回来的不画、不提示
+  a.st.fail = new Error('网络异常');
+  await a.c.load();
+  assert.deepStrictEqual([a.c.data.error, a.c.data.stops.length, a.toasts], ['', 1, ['网络异常，显示的是上次的积分']]);
+  const gone = a.c.load(); a.c.leave(); await gone;
+  assert.strictEqual(a.toasts.length, 1);
   // 换了账号：不用别人的；没有可显示的照旧等云端，失败写读取失败
   const other = { my_openid: 'bob', cache_cup_board: store.cache_cup_board };
   const d = kit(other, () => reply);

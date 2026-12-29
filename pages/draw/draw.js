@@ -254,10 +254,13 @@ Page({
   },
   // 管理员传的轮播照片（没有就照旧转内置的 3 张）；冠军按活动现在的对阵算，改了比分、删了活动跟着变
   drawBanners(byDraw) {
-    const patch = this.bannerPatch((b) => {
+    this.showBanners((b) => {
       const d = b.drawId ? (this.draws || []).find((x) => x._id === b.drawId) : null;
       return d ? { champ: BN.champOf(d, byDraw[d._id] || []), title: d.title } : null;
     });
+  },
+  showBanners(capOf) {
+    const patch = this.bannerPatch(capOf);
     setChanged(this, patch);
     if (patch.dots && !this.hidden) this.heroStart();
   },
@@ -288,7 +291,8 @@ Page({
     const sig = (l) => JSON.stringify((l || []).map((b) => [b.id, b.drawId]));
     if (sig(next) === sig(this.bannerSrc)) return;
     this.bannerSrc = next;
-    this.render();
+    // 只换照片，不把全部活动重算一遍；手上只有首屏快照时先用快照里的冠军，云端读完 render 再更正
+    if (this.snap) this.showBanners((b) => this.snap.champs[b.id]); else this.drawBanners(this.byDraw());
     this.keepSnap(); // 轮播照片比活动晚读到：快照里的冠军字样补上
   },
   // 照片显示不出来（链接过期、本机文件坏了）：重新取一次地址，还不行就不放这张
@@ -313,13 +317,17 @@ Page({
   onPullDownRefresh() { if (this.timeline) { wx.stopPullDownRefresh(); return; }
     require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存
     this.load().then(() => wx.stopPullDownRefresh()); },
+  // 先按活动把比赛分好组，每个活动只看自己的比赛（不用每个活动都扫一遍全部战绩）
+  byDraw() {
+    const out = {};
+    (this.matches || []).forEach((m) => { if (m.drawId) (out[m.drawId] = out[m.drawId] || []).push(m); });
+    return out;
+  },
   render() {
     if (this.snap) this.readLocal();
     const signed = {};
     (this.signups || []).forEach((s) => { signed[s.drawId] = s.waiting ? 'wait' : 1; }); // waiting 来自云端 mySignups（旧版云函数没有就按已报名）
-    // 先按活动把比赛分好组，每个活动只看自己的比赛（不用每个活动都扫一遍全部战绩）
-    const byDraw = {};
-    (this.matches || []).forEach((m) => { if (m.drawId) (byDraw[m.drawId] = byDraw[m.drawId] || []).push(m); });
+    const byDraw = this.byDraw();
     this.drawBanners(byDraw);
     const now = nowKey();
     const list = (this.draws || []).map((d) => Object.assign(toView(d, byDraw[d._id] || [], this.myId, signed, now), { alert: A.drawTagOf(d._id) })); // 有新变化：已递补、对阵已出…（utils/alerts.js）

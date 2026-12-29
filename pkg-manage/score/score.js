@@ -115,12 +115,18 @@ Page({
     const sig = JSON.stringify([d.drawVersion || 0, d.title, f, cfg, owner, inMatch, canEdit, !!(me && me.name), rec0 && [rec0.date, rec0._openid, rec0.recordedBy], (matches || []).length, ps.length]);
     if (fresh && sig === this.shownSig) return; // 本机预览画的就是最新的：不重画
     this.shownSig = sig;
+    // 还没打的这一场已经打开着填局分：后台读完重画时，填好的比分和日期留着（局分组件不会跟着清空，这里也不能清）；
+    //   双方换了人的不能沿用，要重新动一下比分才能交
+    const filling = !!this.data.editing && !f.done && canEdit && !!this.f && !this.f.done;
+    const samePair = filling && this.f.a === f.a && this.f.b === f.b;
     this.d = d; this.f = f; this.cfg = cfg;
     this.drawVersion = d.drawVersion || 0;
-    this.res = { ok: false, msg: '' };
+    if (!samePair) this.res = { ok: false, msg: '' };
+    if (filling && !samePair) this.setData({ check: { ok: false, msg: '对阵有变化，请重新核对比分' } });
     let revocable = false;
     const scheduled = (f.slot && f.slot.date) || d.date;
     let date = scheduled && scheduled <= this.data.today ? scheduled : this.data.date;
+    if (filling && this.dateSet) date = this.data.date;
     if (f.done && f.recordId) {
       const rec = rec0;
       if (rec && rec.date) date = rec.date;
@@ -206,7 +212,7 @@ Page({
     this.setData({ simIdx: idx, simSideLabel: label, simRes: res });
   },
 
-  onDate(e) { this.setData({ date: e.detail.value }); },
+  onDate(e) { this.dateSet = true; this.setData({ date: e.detail.value }); },
 
   startEdit() {
     if (this.data.editLocked) return;

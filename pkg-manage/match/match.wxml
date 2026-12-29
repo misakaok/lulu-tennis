@@ -2,7 +2,7 @@
   <view wx:if="{{loading}}" class="muted"></view>
   <view wx:elif="{{error}}" class="empty"><image class="empty-art" src="/images/art-ball.png" mode="aspectFit" /><view>{{error}}</view></view>
   <block wx:else>
-    <view wx:if="{{status === 'invalid'}}" class="st-tip bad">这条活动比分不是从活动对阵表录入的，不计入战绩</view>
+    <view wx:if="{{status === 'invalid'}}" class="st-tip">这条活动比分不是从活动对阵表录入的，不计入战绩</view>
 
     <!-- 记分牌 -->
     <!-- 背景：俯拍球网竖在正中间，左右两个半场对应两方（pkg-manage/images/bg-score.jpg） -->
@@ -83,7 +83,7 @@
 
     <!-- 「比分状态」等云端读完再出来（preset 是云端 matchState 的结果），免得组件自己再调一次 matchState；
          出来时直接显示、不淡入（2026-12-06 安卓上淡入会卡一下）；读的期间不放占位文字（2026-11-25 用户要求） -->
-    <view wx:if="{{ready || preset}}"><match-social match-id="{{m._id}}" preset="{{preset}}" board="{{m}}" revocable="{{revocable}}" bind:changed="onChanged" bind:revoked="onRevoked" /></view>
+    <view wx:if="{{ready || preset}}"><match-social match-id="{{m._id}}" preset="{{preset}}" page-loads board="{{m}}" revocable="{{revocable}}" bind:changed="onChanged" bind:revoked="onRevoked" /></view>
 
     <view wx:if="{{changes.length}}" class="card">
       <view class="card-title">比分修改记录<text class="sub">{{changes.length}} 次</text></view>

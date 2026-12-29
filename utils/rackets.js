@@ -9,6 +9,7 @@ const memo = require('./memo');
 const KEY = 'cache_rackets';
 const myId = () => { try { return wx.getStorageSync('my_openid') || ''; } catch (e) { return ''; } };
 let savedJson = ''; // 上次写进本机的内容：没变就不再写
+let keepSeq = 0;    // 连着写两次时只认最后一次
 function keep(r, since) {
   const uid = myId();
   if (!uid || since !== memo.epoch()) return; // 不知道是谁，或读的期间有过作废（写操作、下拉刷新）：不写
@@ -16,11 +17,12 @@ function keep(r, since) {
   const json = JSON.stringify(data);
   if (json === savedJson) return;
   savedJson = json;
+  const seq = ++keepSeq;
   const drop = () => { savedJson = ''; try { wx.removeStorageSync(KEY); } catch (e) {} };
   try {
-    if (typeof wx.setStorage === 'function') wx.setStorage({ key: KEY, data, success: () => { if (since !== memo.epoch()) drop(); }, fail: () => { savedJson = ''; } });
+    if (typeof wx.setStorage === 'function') wx.setStorage({ key: KEY, data, success: () => { if (seq !== keepSeq) savedJson = ''; else if (since !== memo.epoch()) drop(); }, fail: () => { if (seq === keepSeq) drop(); } }); // 写不进去就删掉上次的，不留着旧列表
     else wx.setStorageSync(KEY, data);
-  } catch (e) { savedJson = ''; }
+  } catch (e) { drop(); }
 }
 // 先显示用（同步）：60 秒内读过的内存结果最新，先用它；没有就用本机存的上次结果（只认同一账号）；都没有返回 null
 function cachedList() {
@@ -67,4 +69,4 @@ function applyBadge(rackets, logs) {
 }
 const refreshBadge = () => load().then(({ rackets, logs }) => applyBadge(rackets, logs)).catch(() => 0);
 
-module.exports = { load, cachedList, peekList, KEY, saveRacket, removeRacket, saveLog, removeLog, applyBadge, refreshBadge, RACKET_TAB };
+module.exports = { load, cachedList, peekList, KEY, saveRacket, removeRacket, saveLog, removeLog, applyBadge, refreshBadge };

@@ -246,6 +246,25 @@ test('活动录分页：从活动详情点进来先用刚读到的活动显示�
   assert.strictEqual(s.data.error, ''); assert.strictEqual(s.data.loading, true);
 });
 
+test('活动录分页：云端读完前已经点好比分，读完要重画也不清掉、还能提交；双方换了人要重新核对', async () => {
+  const key = E.scheduleOf(drawnDraw(), [])[0].key;
+  const run = async (next) => {
+    const fresh = later(), p = scorePage({ draw: drawnDraw(), profile: { name: '小明' }, signups: [] }, fresh);
+    p.onLoad({ drawId: 'd2', key });
+    p.onSets({ detail: { ok: true, winner: 'a', won: { a: 1, b: 0 }, sets: [{ a: 4, b: 1 }] } });
+    p.onDate({ detail: { value: '2026-11-20' } });
+    fresh.ok({ draw: next, profile: { name: '小明' }, signups: [] });
+    await tick(); await tick();
+    return p;
+  };
+  const p = await run(Object.assign(drawnDraw(), { drawVersion: 2 }));
+  assert.deepStrictEqual([p.drawVersion, p.res.ok, p.data.check.ok, p.data.date], [2, true, true, '2026-11-20']);
+  const d = JSON.parse(JSON.stringify(drawnDraw()).replace(/阿杰/g, '老王'));
+  const q = await run(d);
+  assert.deepStrictEqual([q.data.bLabel, q.res.ok, q.data.check.ok], ['老王', false, false]);
+  assert.match(q.data.check.msg, /重新核对/);
+});
+
 test('活动录分页：从管理员更正页回来重读比分；正在改分时不重读；网络不好保留画面只提示', async () => {
   const key = E.scheduleOf(drawnDraw(), [])[0].key;
   const recOf = (b) => ({ _id: 'm1', drawId: 'd2', drawKey: key, ea: '小明', eb: '阿杰', a: ['小明'], b: ['阿杰'], winner: 'a', sets: [{ a: 4, b }], date: '2026-11-29', createdAt: 1 });
@@ -413,7 +432,7 @@ function viewPage(dbOver, opt) {
     cachedProfile: () => ({ name: '小明' }), cachedOpenid: () => 'me', profilesOf: () => ({}),
     matchesShared: async () => [], playersShared: async () => [], myOpenid: async () => 'me',
   }, dbOver);
-  const v = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {}, pageScrollTo() {} }, {
+  const v = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {}, pageScrollTo() {}, showToast() {}, showActionSheet: (o) => o.success({ tapIndex: 0 }), showModal: (o) => o.success && o.success({ confirm: true }) }, {
     '../../utils/db': db,
     '../../utils/member': { isAdminLocal: () => opt.admin !== false },
     '../../utils/cloud': { call: (a, d) => { calls.push(a); return opt.call ? opt.call(a, d) : Promise.resolve({}); }, cached: async () => ({ active: [] }) },
@@ -468,6 +487,20 @@ test('积分标签不闪：报名中的积分活动第一帧（本机缓存）�
   assert.strictEqual(w.data.canEditCup, false, '已经结算过：按云端收起');
   const css = read('pages/draw-view/draw-view.wxss');
   assert.ok(/\.h-cup \.ui-tag \{[^}]*min-height: 48rpx/.test(css), '能点、不能点的标签一样高');
+});
+
+test('报名中补选计入 LULU 积分：只开「更正类别」，不查结算、不画结算卡；已生成对阵的照常查', async () => {
+  const run = async (signing) => {
+    const v = viewPage({}, { call: (a) => Promise.resolve(a === 'setDrawCup' ? { cup: { kind: 'weekly', pointGroup: 'open', floorOnly: true, scoreVersion: 2 } } : { stop: null }) });
+    const d = signing ? signupDraw() : drawnDraw();
+    v.id = d._id; v.d = d; v.items = []; v.once = (k, fn) => fn();
+    Object.assign(v.data, { ready: true, canAddCup: true, signing });
+    await v.addCup();
+    for (let i = 0; i < 4; i++) await tick();
+    return [v.calls.filter((a) => a === 'cupFromDraw').length, v.data.canEditCup, !!v.data.cupBox];
+  };
+  assert.deepStrictEqual(await run(true), [0, true, false]);
+  assert.deepStrictEqual(await run(false), [1, true, true]);
 });
 
 test('报名名单与报名按钮秒出：有本机名单、60 秒详情或我的报名缓存时首帧同步画出按钮（btnReady），无延迟跳动；云端读完再更正', async () => {

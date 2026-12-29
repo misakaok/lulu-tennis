@@ -43,7 +43,7 @@ const BUILTINS = [
 function readAll() {
   try {
     const raw = typeof wx !== 'undefined' && wx.getStorageSync ? wx.getStorageSync(STORAGE_KEY) : null;
-    return Array.isArray(raw) ? raw.filter((x) => x && x.id && x.mode) : [];
+    return Array.isArray(raw) ? raw.filter((x) => x && x.id && E.MODES[x.mode]) : [];
   } catch (e) { return []; }
 }
 

@@ -134,6 +134,7 @@ Page({
       if (st && st.match !== undefined) {
         raw = st.match; status = st.status || '';
         preset = Object.assign({}, st); delete preset.match;
+        preset.seq = seq; // 每次读到都交给 match-social（它回到页面时不自己再读），内容没变也要更正它自己刷新过的状态
       } else { // 云函数还是旧版本，或这次调用失败：分开读
         const [r, ver] = await Promise.all([db.getMatch(this.id), db.getVerified(this.id)]);
         if (seq !== this.loadSeq) return;

@@ -20,7 +20,7 @@ function cardInfo(d, counts) {
   if (d && d.status === 'signup') {
     const people = c.people || 0, wait = c.wait || 0;
     return {
-      date, sub, tag: '报名中', label: '已报名',
+      date, sub, tag: d.endedAt ? '' : '报名中', label: '已报名',
       num: String(people - wait), unit: c.cap ? `/ ${c.cap} 人` : '人',
       extra: wait ? `候补 ${wait} 人` : '',
     };

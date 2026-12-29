@@ -90,7 +90,13 @@ Page({
     this.preview();
     // 进页面马上开始读（活动首页点卡片时已经预先发出，这里直接接过来），不等 onShow；紧接着的第一次 onShow 不再重复读
     this.skipShow = true;
-    this.load();
+    this.checkAdmin(this.load());
+  },
+  // 从分享卡片直接进来：本机可能还没记过管理员身份，云端查到和画的时候不一样就再读一次（平时一样，不多读）
+  async checkAdmin(loading) {
+    const M = require('../../utils/member');
+    try { await Promise.all([M.statusCached(), loading]); } catch (e) { return; }
+    if (!this.gone && this.data.draw && M.isAdminLocal() !== !!this.data.canEdit) this.load();
   },
   onShow() { // 从录分页 / 资料页 / 抽签页回来时刷新
     if (this.skipShow) { this.skipShow = false; return; }
@@ -368,7 +374,8 @@ Page({
         this.d = Object.assign({}, this.d, { cup: r.cup });
         this.setData({ draw: this.d, cupTag: C.drawCupText(this.d), canAddCup: false });
         wx.showToast({ title: '已计入积分', icon: 'success' });
-        this.loadCupBox(true);
+        if (this.data.signing) this.setData({ canEditCup: true }); // 报名中还没有结算，只开「更正类别」（同 show）
+        else this.loadCupBox(true);
       } catch (e) {
         wx.showModal({ title: '没有计入', content: e.message || '请刷新后重试', showCancel: false });
       } finally {

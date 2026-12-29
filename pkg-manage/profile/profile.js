@@ -271,7 +271,7 @@ Page({
   },
 
   async save() {
-    const name = (this.data.name || '').trim();
+    let name = (this.data.name || '').trim();
     if (!name) { wx.showToast({ title: '请填写昵称', icon: 'none' }); return; }
     if (name.length > 10) { wx.showToast({ title: '昵称最多 10 个字', icon: 'none' }); return; }
     const nickErr = (this.data.isNew || (this.edited && this.edited.name)) ? E.nickError(name) : '';
@@ -286,6 +286,7 @@ Page({
         wx.showLoading({ title: '保存中', mask: true });
         if (!(await this.known())) throw new Error('网络异常，请稍后再试');
         wx.hideLoading();
+        name = (this.data.name || '').trim() || name; // 自己没改昵称时，读完已经换成云端最新的：别拿本机旧昵称存回去
       }
       // 第一次建资料、完全没碰过公开展示勾选项：温和问一次（2026-11-25 用户要求，免得漏勾后在排行榜、LULU 积分里看不到自己）。
       // 仍然不默认勾选、不强制：选「暂不开启」或关掉弹窗照常保存（shown: false）；自己点过勾选（哪怕又取消）、老成员改资料都不问

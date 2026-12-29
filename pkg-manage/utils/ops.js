@@ -296,11 +296,4 @@ function opsReport(input) {
   };
 }
 
-module.exports = {
-  SLOTS,
-  LEVEL_BUCKETS,
-  shiftDays,
-  slotOfDraw,
-  levelBucketOfDraw,
-  opsReport,
-};
+module.exports = { opsReport };

@@ -48,7 +48,7 @@ Page({
     const src = this.srcRef; // 和上次画的是同一批数据（共享数据没变时是同一批数组）：不再算一遍
     if (src && src.pf === profiles && src.p === players && src.m === matches) return;
     this.srcRef = { pf: profiles, p: players, m: matches };
-    const v = PV.playerView(profiles, players, matches, this.data.uid);
+    const v = PV.playerView(profiles, players, matches, this.data.uid, true);
     if (v.profile) wx.setNavigationBarTitle({ title: v.profile.name + ' 的战绩' });
     this.rows = v.rows;
     setChanged(this, {

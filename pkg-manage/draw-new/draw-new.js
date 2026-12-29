@@ -146,7 +146,7 @@ Page({
 
   // 最近使用的地点 + 最近一次活动（用于「复刻上次活动」一键复用设置，不带 LULU 积分和旧日期）
   pickLastDraw(list) {
-    const arr = (list || []).filter((d) => d && !d.deleted && d.mode);
+    const arr = (list || []).filter((d) => d && !d.deleted && E.MODES[d.mode]); // 已经删掉的赛制不能复用
     if (!arr.length) return null;
     const latest = arr.slice().sort((a, b) => E.tsOf(b) - E.tsOf(a) || String(b.date || '').localeCompare(String(a.date || '')))[0];
     this.lastDrawRaw = latest;
@@ -740,7 +740,9 @@ Page({
   setCupFloor(e) { this.setData({ cupFloor: e.currentTarget.dataset.v === '1' }); this.refresh(); },
   setCupPointGroup(e) {
     const group = C.pointGroupOf(this.data.cupKind, e.currentTarget.dataset.v);
-    if (group) this.changed({ cupPointGroup: group });
+    if (!group || this.data.fromSignup) return;
+    this.setData({ cupPointGroup: group }); // 只影响积分：已经排好的对阵不清掉
+    this.refresh();
   },
   checkCup() {
     const { cupOn, cupKind } = this.data;

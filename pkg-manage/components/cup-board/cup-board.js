@@ -10,6 +10,7 @@ const { segSwitch } = require('../../../utils/seg'); // 分段切换：先移滑
 const member = require('../../../utils/member');
 const S = require('../../../utils/stats');
 const memo = require('../../../utils/memo');
+const { setChanged } = require('../../../utils/set-changed'); // 切回来、下拉刷新时内容多半没变：只传变了的
 
 // 先显示、后更正（2026-11-25 用户要求，切到「LULU 积分」不再先空一块）：每次读到 cupList，本机存一份上次的结果
 //   { uid, r }（只认同一账号；普通成员拿到的本来就是匿名过的，管理员的带草稿）。打开先用它画，云端读完再更正。
@@ -54,9 +55,10 @@ Component({
       // 先显示上次的积分榜（本机 / 内存），不再先空着；下面照常读云端再更正
       const myId = db.cachedOpenid();
       const c = cachedBoard(myId);
-      if (c) { this.fromCache = true; this.use(c, db.cachedPlayersFull(), myId); this.setData({ loading: false }); }
+      if (c) { this.use(c, db.cachedPlayersFull(), myId); this.setData({ loading: false }); }
       this.load();
     },
+    detached() { this.seq = (this.seq || 0) + 1; }, // 切走分段：还没回来的结果不要了，也不弹提示
   },
   methods: {
     async load() {
@@ -65,14 +67,13 @@ Component({
       try {
         const [r, players, myId] = await Promise.all([cloud.cached('cupList'), db.playersShared(), db.myOpenid().catch(() => '')]);
         if (seq !== this.seq) return;
-        this.fromCache = false;
         this.use(r, players, myId);
         keepBoard(myId, r, since);
       } catch (e) {
         if (seq !== this.seq) return;
         console.warn(e.message);
-        // 已经画了上次的积分榜：保留着，只轻提示；没有可显示的才写读取失败
-        if (this.fromCache) wx.showToast({ title: '网络异常，显示的是上次的积分', icon: 'none' });
+        // 已经画着积分榜（本机上次的，或刚才读到的）：保留着，只轻提示；没有可显示的才写读取失败
+        if (this.drawn) wx.showToast({ title: '网络异常，显示的是上次的积分', icon: 'none' });
         else this.setData({ error: '积分没有读取成功，下拉刷新再试一次' });
       }
       if (this.data.loading) this.setData({ loading: false });
@@ -86,8 +87,9 @@ Component({
       const y = years.indexOf(this.data.year) >= 0 ? this.data.year : years[0] || C.thisYear();
       // 云端明确给了 admin（true / false）就以云端为准：管理员被撤销后按钮马上收起；旧版云函数没带这个字段才看本机记的身份
       const admin = r && typeof r.admin === 'boolean' ? r.admin : member.isAdminLocal();
-      this.setData({ admin, years, year: y, error: '' });
+      setChanged(this, { admin, years, year: y, error: '' });
       this.render();
+      this.drawn = true;
     },
     // 能不能显示这个人：同意了公开展示，或者是自己
     open(id) { return id === this.myId || (!!this.prof[id] && this.prof[id].shown === true); },
@@ -120,7 +122,7 @@ Component({
       const drafts = this.data.admin ? list.filter((s) => s.status !== 'published').map(stopView) : [];
       const meIn = list.some((s) => (s.results || []).some((x) => x.ids.indexOf(this.myId) >= 0));
       const me = this.prof[this.myId];
-      this.setData({ rows, stops, drafts, meHidden: meIn && !!me && me.shown !== true });
+      setChanged(this, { rows, stops, drafts, meHidden: meIn && !!me && me.shown !== true });
     },
     setWhich(e) {
       const v = e.currentTarget.dataset.v;

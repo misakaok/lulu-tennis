@@ -38,4 +38,4 @@ function masker(entries, profiles, myId) {
   return (id) => (id in map ? map[id] : FRIEND);
 }
 
-module.exports = { FRIEND, shownBy, labelsOf, masker };
+module.exports = { shownBy, masker };

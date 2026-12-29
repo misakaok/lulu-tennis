@@ -27,6 +27,9 @@ const pickOf = (v) => (v.bi >= 0 && v.mi >= 0 ? { brand: K.STRING_BRANDS[v.bi].k
 
 const itemsOf = (keys) => keys.map((k) => ({ k, n: K.MAINT_ITEMS[k] }));
 
+// 最近一次在前；同一天记了几条的，后记的在前
+const newest = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
+
 Page({
   data: {
     id: '', racketId: '', kind: 'string', ready: false, error: '', today: '', title: '',
@@ -56,7 +59,7 @@ Page({
       this.setData({ racketId: rid, kind, title: `${K.racketTitle(r)} · ${K.racketName(r)}` });
       this.logs = logs; // 选手胶 / 底胶时带上这支拍上一次记的颜色
       // 新记穿线：沿用这支拍上一次的球线和磅数
-      const prev = log || (kind === 'string' ? logs.filter((l) => l.racketId === rid && l.kind === 'string').sort((a, b) => b.date.localeCompare(a.date))[0] : null);
+      const prev = log || (kind === 'string' ? logs.filter((l) => l.racketId === rid && l.kind === 'string').sort(newest)[0] : null);
       if (prev && prev.kind === 'string') {
         const hybrid = !!prev.cross && (prev.cross.brand !== prev.main.brand || prev.cross.model !== prev.main.model);
         this.setData({
@@ -103,7 +106,7 @@ Page({
     const patch = { mitem: k };
     // 新记手胶 / 底胶：带上这支拍上一次同一项记的颜色（大多数人一直用同一种）
     if (!this.data.id && K.COLOR_ITEMS[k] && k !== this.data.mitem) {
-      const prev = (this.logs || []).filter((l) => l.racketId === this.data.racketId && l.kind === 'maint' && l.item === k).sort((a, b) => b.date.localeCompare(a.date))[0];
+      const prev = (this.logs || []).filter((l) => l.racketId === this.data.racketId && l.kind === 'maint' && l.item === k).sort(newest)[0];
       patch.gcolor = prev && K.GRIP_COLORS[prev.color] ? prev.color : '';
     }
     this.setData(patch);

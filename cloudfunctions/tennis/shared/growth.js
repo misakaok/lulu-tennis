@@ -252,8 +252,6 @@ const DRILLS = [
   { id: 'volley', label: '网前截击', short: '截击' },
   { id: 'footwork', label: '步法体能', short: '步法' },
 ];
-const DURATIONS = [15, 30, 45, 60, 90, 120];
-const RATINGS = [1, 2, 3, 4, 5];
 // 固定复盘短板标签（含成长档案比赛里的负向备注标签，方便跨记录统一按月统计 Top3）
 const WEAK_TAGS = [
   { tag: '一发掉速', drill: '发球专项' },
@@ -297,4 +295,4 @@ function cleanGoals(year, input, today) {
 module.exports = { TYPES, KINDS, NOTE_TAGS, MAX_TAGS, MAX_RECORDS, clean, summary, scoreText, lastMonths, validDate,
   RACE_TO, DECIDERS, FINISHES, REC_VER, needsNewClient, raceOf, raceState, checkRace, scoreOf, modeText, finishText,
   MAX_COURT_VISITS, NEAR_M, distM, cleanCourt,
-  DRILLS, DURATIONS, RATINGS, WEAK_TAGS, GOAL_MATCH_OPTS, GOAL_HOUR_OPTS, GOAL_LEVEL_OPTS, MAX_TRAINING, cleanTraining, cleanGoals };
+  DRILLS, WEAK_TAGS, GOAL_MATCH_OPTS, GOAL_HOUR_OPTS, GOAL_LEVEL_OPTS, MAX_TRAINING, cleanTraining, cleanGoals };

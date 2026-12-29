@@ -157,8 +157,9 @@ Page({
     A.applyBadges(true);
     A.viewMatches(true);
     const nowYmd = ymd(new Date());
-    if (nowYmd !== this.data.today) this.setData({ today: nowYmd });
-    if (JSON.stringify(this.unread || {}) !== (this.unreadShown || '{}')) this.render(); // 看过的标签马上去掉，不等云端
+    const turned = nowYmd !== this.data.today; // 过了零点：「今天 / 昨天」和本月场次都要重算
+    if (turned) { this.srcRef = null; this.setData({ today: nowYmd }); }
+    if (turned || JSON.stringify(this.unread || {}) !== (this.unreadShown || '{}')) this.render(); // 看过的标签马上去掉，不等云端
     this.load();
   },
   onHide() {
@@ -238,11 +239,12 @@ Page({
   },
 
   // 列表显示正式战绩 + 待对手确认的日常比赛；按筛选条件过滤后按页切片展示（每页 PAGE 场）
-  render() {
+  // patch：换日期时一起传（日期和当日摘要分两次传，中间会闪一下空的摘要）
+  render(patch) {
     const { shown, deltas, stat, me, dates } = this.src || { shown: [], deltas: {}, stat: this.data.stat, me: null, dates: [] };
     const who = (this.who !== undefined ? this.who : this.data.who).trim();
     const filter = this.data.filter;
-    const pickDate = this.data.pickDate || '';
+    const pickDate = (patch ? patch.pickDate : this.data.pickDate) || '';
     const list = shown.filter((m) =>
       (!pickDate || m.date === pickDate) &&
       (filter === 'all' || m.type === filter) &&
@@ -263,10 +265,10 @@ Page({
     for (let i = 1; i <= totalPages; i++) pageOpts.push(`第 ${i} 页`);
     const daySummary = pickDate ? buildDaySummary(shown, dates, pickDate, this.myId, totalCount) : null;
     // 顶部卡片的数字直接显示，不再从 0 滚上去（2026-12-06 安卓卡顿：滚动每 28ms setData 一次）
-    setChanged(this, {
+    setChanged(this, Object.assign({
       groups, daySummary, page, totalPages, totalCount, pageOpts,
       stat: Object.assign({}, stat), me: me && Object.assign({}, me),
-    });
+    }, patch));
   },
 
   // 我的战绩卡：水平分、名次、场次、胜负、胜率、最近 5 场（只算正式战绩里正常完赛的）
@@ -296,25 +298,19 @@ Page({
     const v = e.currentTarget.dataset.v;
     segSwitch(this, { filterSeg: v }, () => { this.page = 1; this.setData({ filter: v }); this.render(); });
   },
-  onPickDate(e) {
-    const d = e && e.detail && e.detail.value;
-    if (!d) return;
-    this.page = 1;
-    this.setData({ pickDate: d, pickShort: shortDate(d) });
-    this.render();
-  },
+  onPickDate(e) { this.showDate(e && e.detail && e.detail.value); },
   jumpDate(e) {
-    const d = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.d;
+    this.showDate(e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.d);
+  },
+  showDate(d) {
     if (!d) return;
     this.page = 1;
-    this.setData({ pickDate: d, pickShort: shortDate(d) });
-    this.render();
+    this.render({ pickDate: d, pickShort: shortDate(d) });
   },
   clearDate() {
     if (!this.data.pickDate) return;
     this.page = 1;
-    this.setData({ pickDate: '', pickShort: '', daySummary: null });
-    this.render();
+    this.render({ pickDate: '', pickShort: '' });
   },
   goPage(next) {
     const tp = this.data.totalPages || 1;

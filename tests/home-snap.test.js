@@ -86,6 +86,23 @@ test('冷启动第一帧：只读首屏快照，一次 setData 画出第 1 页�
   assert.strictEqual(b.p.list.length, 7);
 });
 
+test('冷启动时轮播照片先到：只换照片，不为它去读全部活动和战绩；冠军字样先用快照里的', async () => {
+  const store = fresh();
+  await opened(store);
+  store.cache_draw_home.home.champs = { b1: { champ: '小明', title: '周赛 1' } };
+  const b = boot(store, server(DRAWS));
+  b.p.onLoad();
+  b.p.useBanners([{ id: 'b1', drawId: 'd1', src: 'x' }]);
+  assert.deepStrictEqual(b.reads.filter((k) => BIG.test(k)), []);
+  assert.deepStrictEqual([b.p.data.banners[0].champ, b.p.data.shown.length], ['小明', 5]);
+  // 云端读完之后换照片：冠军按活动现在的对阵算，活动列表不重算
+  b.p.onShow();
+  for (let i = 0; i < 20; i++) await tick();
+  const list = b.p.list;
+  b.p.useBanners([{ id: 'b2', drawId: 'd2', src: 'y' }]);
+  assert.deepStrictEqual([b.p.data.banners[0].title, b.p.list === list], ['周赛 2', true]);
+});
+
 test('首屏快照：换了账号、换了发布版、超过 24 小时、有活动到点开始了，都不用它，照旧读本机全部缓存', async () => {
   const store = fresh();
   await opened(store);

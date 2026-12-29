@@ -97,4 +97,4 @@ function uriOf(c) {
   return cache[key];
 }
 
-module.exports = { svgOf, uriOf, b64, shapeOf, bedOf: (c) => SHAPES[shapeOf(c)].bed };
+module.exports = { svgOf, uriOf, b64, shapeOf };

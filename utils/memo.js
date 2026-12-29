@@ -7,8 +7,11 @@ const TTL_MS = 60 * 1000;
 const store = {}; // key → { at, value, task, coll }
 // 代际：每次作废（写操作、下拉刷新）加一。请求发出前记下 epoch()，结果回来时代际变了就说明
 // 期间有过写入 / 刷新，这份结果可能是旧的，put 不再放进缓存（避免晚到的读请求把旧数据写回去）
+// epoch(colls)：只看这几个集合有没有作废过。换轮播图、置顶活动这类和战绩、球员无关的写入，不该让正在读的战绩和球员也算旧的
 let epochNo = 0;
-const epoch = () => epochNo;
+let allNo = 0; // 全部作废的次数
+const collNo = {}; // 集合 → 单独作废的次数
+const epoch = (colls) => (colls ? [].concat(colls).reduce((n, c) => n + (collNo[c] || 0), allNo) : epochNo);
 
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v))); // 调用方改了数据也不会污染缓存
 
@@ -43,6 +46,7 @@ const ANY = '*'; // coll 传 ANY：任何集合变了都作废（云函数只读
 function invalidate(colls) {
   epochNo++;
   const set = colls ? [].concat(colls) : null;
+  if (set) set.forEach((c) => { collNo[c] = (collNo[c] || 0) + 1; }); else allNo++;
   Object.keys(store).forEach((k) => {
     if (!set || [].concat(store[k].coll).some((c) => c === ANY || set.indexOf(c) >= 0)) delete store[k];
   });
