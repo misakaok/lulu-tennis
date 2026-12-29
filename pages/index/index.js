@@ -7,7 +7,7 @@ const A = require('../../utils/alerts');
 const { segSwitch } = require('../../utils/seg'); // 分段切换：先移滑块，这一帧画完再换内容（安卓上不顿）
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
-const PAGE = 5;         // 每页显示 5 场
+const PAGE = 10;        // 每页显示 10 场
 const SEARCH_MS = 300;  // 搜索防抖
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 const pad = (n) => (n < 10 ? '0' + n : '' + n);

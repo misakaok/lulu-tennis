@@ -6,24 +6,24 @@
 
 /* 总览：重点淡紫渐变 */
 .hero { border-radius: 36rpx; padding: 32rpx 32rpx 26rpx; margin-bottom: 24rpx; color: #fff; background: #9A9AC6; box-shadow: 0 6rpx 18rpx rgba(110, 110, 163, 0.2); }
-.hero-k { font-size: 24rpx; opacity: 0.9; }
+.hero-k { font-size: 24rpx; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .hero-main { display: flex; align-items: flex-end; margin-top: 6rpx; }
 .hero-big { display: flex; align-items: baseline; }
 .hb-n { font-size: 96rpx; font-weight: 800; line-height: 1; }
-.hb-u { font-size: 28rpx; margin-left: 8rpx; opacity: 0.9; }
-.hero-wl { margin-left: auto; text-align: right; font-size: 24rpx; }
+.hb-u { font-size: 28rpx; margin-left: 8rpx; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
+.hero-wl { margin-left: auto; text-align: right; font-size: 24rpx; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 /* 数字和「胜 / 负」之间用 margin 留空（真机上文字里的空格会被挤得很窄） */
 .hw { display: flex; align-items: baseline; justify-content: flex-end; }
 .hw-n { font-size: 36rpx; font-weight: 700; }
 .hw-u { margin-left: 8rpx; }
 .hw-gap { margin-left: 24rpx; }
 .hero-rate { margin-top: 10rpx; }
-.hr-n { display: inline-block; font-size: 32rpx; font-weight: 700; color: #2E3600; background: #C9E33A; border-radius: 14rpx; padding: 0 12rpx; margin-left: 12rpx; }
+.hr-n { display: inline-block; font-size: 32rpx; font-weight: 700; color: #2E3600; background: #C9E33A; border-radius: 14rpx; padding: 0 12rpx; margin-left: 12rpx; text-shadow: none; }
 .hr-n.none { color: #fff; background: rgba(255, 255, 255, 0.2); } /* 还没有比赛：不用黄绿（黄绿只给正向状态） */
 .hero-row { display: flex; margin-top: 26rpx; padding-top: 20rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.3); }
 .hc { flex: 1; text-align: center; }
 .hc-n { font-size: 36rpx; font-weight: 700; }
-.hc-l { font-size: 22rpx; opacity: 0.88; margin-top: 2rpx; }
+.hc-l { font-size: 22rpx; margin-top: 2rpx; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 
 .empty-card { text-align: center; padding: 50rpx 30rpx; }
 .ec-t { font-size: 30rpx; font-weight: 700; color: #4F4F7D; }

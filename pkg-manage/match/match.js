@@ -40,7 +40,7 @@ function boardOf(m, players) {
   }));
   const oc = outcomeOf(m), hasTb = sets.some((s) => s.tbA !== '' || s.tbB !== '');
   let big = ['-', '-'], bigLbl = oc === 'walkover' ? '弃权' : '';
-  if (sets.length === 1) { big = [sets[0].a, sets[0].b]; bigLbl = oc === 'retired' ? '中途退赛' : '局分'; }
+  if (sets.length === 1) { big = [sets[0].a, sets[0].b]; bigLbl = oc === 'retired' ? '中途退赛' : hasTb || sets[0].mtb ? '局分' : ''; } // 普通一盘不写「局分」，上面已经写了一盘、几局制
   else if (sets.length) { big = [sets.filter((s) => s.aw).length, sets.filter((s) => s.bw).length]; bigLbl = oc === 'retired' ? '中途退赛' : '盘分'; }
   // 只打一盘、这盘打了抢七：大比分已经是局分，下面不再放只有一格的「第 1 盘」，抢七分数写进大比分下面那行（2026-12-07）
   //   抢七只录了一边的旧记录照旧显示那一格（写不出完整的抢七比分）

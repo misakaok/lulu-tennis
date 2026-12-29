@@ -195,7 +195,7 @@
             <text wx:for="{{item.tags}}" wx:key="k" wx:for-item="t" class="mr-tag">{{t.t}}</text>
           </view>
         </view>
-        <text class="mr-sc num {{item.win ? '' : 'l'}} {{item.score.length > 5 ? 'long' : ''}}">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down ? 'down' : ''}}">{{item.delta}}</text>
+        <text class="mr-sc num {{item.win ? '' : 'l'}} {{item.score.length > 5 ? 'long' : ''}}">{{item.score}}</text><text class="mr-d {{item.up ? 'up' : ''}} {{item.down && !item.win ? 'down' : ''}}">{{item.delta}}</text>
       </view>
     </block>
   </view>

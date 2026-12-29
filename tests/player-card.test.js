@@ -548,6 +548,16 @@ test('比赛列表右边三列对齐：胜负标签同宽、比分靠右不留�
   }
 });
 
+test('涨跌箭头：赢球时等级下降用灰紫，只有输球下降才用红（战绩页、球员主页、全部比赛）', () => {
+  for (const f of ['components/player-home/player-home', 'pkg-manage/history/history']) {
+    assert.ok(read(f + '.wxml').includes("{{item.down && !item.win ? 'down' : ''}}\">{{item.delta}}"), f);
+    assert.ok(/\.mr-d \{[^}]*color: #70708C;/.test(read(f + '.wxss')), f + ' 默认灰紫');
+  }
+  const xml = read('pages/index/index.wxml');
+  for (const k of ['a', 'b']) assert.ok(xml.includes(`class="dl {{item.${k}Up ? 'up' : item.winner === '${k}' ? '' : 'down'}}"`), k);
+  assert.ok(/\.dl \{[^}]*color: #70708C; background: #EFEFF6;/.test(read('pages/index/index.wxss')));
+});
+
 test('活动详情的性别角标（场次列表、积分榜 / 对阵表）：按这次读到的球员算，本机球员缓存读不到时照样有（超过 24 小时没校验成员资格、第一次打开）', async () => {
   const cloudPlayers = [
     { name: '小明', uid: 'me', self: true, gender: 'm' }, { name: '阿杰', uid: 'jie', self: true, gender: 'm' },

@@ -31,7 +31,7 @@
 .hero-dot-i.on { opacity: 1; }
 .hero.photo .hero-dot-i { box-shadow: 0 0 6rpx rgba(30, 30, 50, 0.6); }
 .hero-title { font-size: 48rpx; font-weight: 700; text-shadow: 0 1rpx 4rpx rgba(40, 40, 80, 0.18); }
-.hero-sub { font-size: 26rpx; line-height: 1.6; opacity: 0.9; margin-top: 8rpx; }
+.hero-sub { font-size: 26rpx; line-height: 1.6; margin-top: 8rpx; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 /* 新建活动（只有管理员看得到）：悬浮在标签栏上面 24rpx；加号用两条线画，不受字体影响 */
 .fab {
   position: fixed; right: 28rpx; bottom: calc(124rpx + env(safe-area-inset-bottom)); z-index: 20;
@@ -164,8 +164,8 @@
   background: radial-gradient(closest-side, rgba(55, 55, 105, 0.32), rgba(55, 55, 105, 0.22) 50%, rgba(55, 55, 105, 0.07) 80%, rgba(55, 55, 105, 0));
 }
 .tl-title { margin-top: 20rpx; font-size: 48rpx; font-weight: 700; }
-.tl-sub { margin-top: 6rpx; font-size: 26rpx; opacity: 0.95; }
-.tl-desc { margin-top: 18rpx; font-size: 26rpx; line-height: 1.6; opacity: 0.95; }
+.tl-sub { margin-top: 6rpx; font-size: 26rpx; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
+.tl-desc { margin-top: 18rpx; font-size: 26rpx; line-height: 1.6; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 /* 访客公开网球工具箱 */
 
 /* 置顶标签（标签行最前面）：普通浅底标签，不描边（描边看着像按钮） */

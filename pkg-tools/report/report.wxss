@@ -19,7 +19,7 @@
 .h-av-none { background: #C5C5DA; } /* 本人还没设资料：和球员卡一样的灰色空头像 */
 .h-m { flex: 1; min-width: 0; margin: 0 16rpx 0 20rpx; }
 .h-n { font-size: 32rpx; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.h-s { display: flex; align-items: baseline; margin-top: 14rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.88); white-space: nowrap; overflow: hidden; }
+.h-s { display: flex; align-items: baseline; margin-top: 14rpx; font-size: 22rpx; color: #fff; white-space: nowrap; overflow: hidden; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .h-sn { font-size: 24rpx; font-weight: 600; color: #fff; }
 .h-lv { margin-left: 8rpx; }
 .h-su { margin: 0 12rpx 0 6rpx; }
@@ -38,7 +38,7 @@
   margin-top: 22rpx; padding-top: 18rpx; border-top: 1rpx solid rgba(255, 255, 255, 0.16);
 }
 .h-rad-t { font-size: 26rpx; font-weight: 700; color: #fff; letter-spacing: 0.5rpx; }
-.h-rad-s { font-size: 22rpx; color: rgba(255, 255, 255, 0.80); font-weight: 600; }
+.h-rad-s { font-size: 22rpx; color: #fff; font-weight: 600; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 
 /* 雷达 400rpx（2026-12-28 从 320 放大），标签贴着顶点，分数居中写在标签下面。
    解锁后标签下面多一行分数，没解锁（.lock）时没有，所以两种状态高度不同。
@@ -48,7 +48,7 @@
 .rad-svg { position: absolute; left: 50%; top: 24rpx; width: 400rpx; height: 400rpx; margin-left: -200rpx; background-size: 100% 100%; background-repeat: no-repeat; }
 .rad-stage.lock .rad-svg { top: -7rpx; }
 .rad-lbl { position: absolute; display: flex; flex-direction: column; align-items: center; }
-.rl-k { font-size: 22rpx; font-weight: 600; color: rgba(255, 255, 255, 0.90); white-space: nowrap; }
+.rl-k { font-size: 22rpx; font-weight: 600; color: #fff; white-space: nowrap; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .rl-v { font-size: 26rpx; font-weight: 700; color: #fff; line-height: 1.1; margin-top: 2rpx; }
 .rl-v.top { color: #E2F86A; }
 .rad-lbl.p0 { left: 50%; top: 0; transform: translateX(-50%); }
@@ -69,7 +69,7 @@
 .hs { flex: 1; display: flex; flex-direction: column; align-items: center; }
 .hs-n { font-size: 36rpx; font-weight: 700; line-height: 1.15; color: #fff; }
 .hs-n.hs-hi { color: #E2F86A; }
-.hs-l { margin-top: 4rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.86); }
+.hs-l { margin-top: 4rpx; font-size: 22rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 
 /* 下方紧凑数据卡 */
 .card.compact { padding: 24rpx 26rpx 22rpx; margin-bottom: 20rpx; border-radius: 32rpx; }

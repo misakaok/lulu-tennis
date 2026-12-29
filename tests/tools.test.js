@@ -245,28 +245,28 @@ test('战绩页按日期筛选（pages/index）：选择日期查看当日比赛
   assert.strictEqual(p.data.daySummary, null);
   assert.strictEqual(p.data.groups.length, 3);
 
-  // 翻页：12 场分成 3 页（每页 5 场），支持上一页 / 下一页 / 指定页直达，切换筛选后自动回第 1 页
+  // 翻页：23 场分成 3 页（每页 10 场），支持上一页 / 下一页 / 指定页直达，切换筛选后自动回第 1 页
   const many = [];
-  for (let i = 1; i <= 12; i++) {
+  for (let i = 1; i <= 23; i++) {
     many.push({ _id: 'p' + i, date: `2026-11-${String(26 - Math.ceil(i / 2)).padStart(2, '0')}`, type: i % 2 ? 'single' : 'double', a: ['小雨'], b: ['阿哲'], aIds: ['u1'], bIds: ['u2'], winner: 'a', sets: [{ a: 6, b: 4 }] });
   }
   const normMany = ID.normalizeMatches(many, players);
   const countItems = () => p.data.groups.reduce((s, g) => s + g.items.length, 0);
   p.setSource(normMany, players, 'u1', normMany);
   p.render();
-  assert.deepStrictEqual([p.data.page, p.data.totalPages, p.data.totalCount, countItems()], [1, 3, 12, 5]);
+  assert.deepStrictEqual([p.data.page, p.data.totalPages, p.data.totalCount, countItems()], [1, 3, 23, 10]);
   p.nextPage();
-  assert.deepStrictEqual([p.data.page, countItems()], [2, 5]);
+  assert.deepStrictEqual([p.data.page, countItems()], [2, 10]);
   p.nextPage();
-  assert.deepStrictEqual([p.data.page, countItems()], [3, 2]);
+  assert.deepStrictEqual([p.data.page, countItems()], [3, 3]);
   p.nextPage(); // 尾页不动
   assert.strictEqual(p.data.page, 3);
   p.prevPage();
-  assert.deepStrictEqual([p.data.page, countItems()], [2, 5]);
+  assert.deepStrictEqual([p.data.page, countItems()], [2, 10]);
   p.pickPage({ detail: { value: 2 } }); // 下标 2 → 第 3 页
   assert.strictEqual(p.data.page, 3);
-  p.setFilter({ currentTarget: { dataset: { v: 'single' } } }); // 切筛选回到第 1 页（6 场单打 → 2 页）
-  assert.deepStrictEqual([p.data.page, p.data.totalPages, p.data.totalCount, countItems()], [1, 2, 6, 5]);
+  p.setFilter({ currentTarget: { dataset: { v: 'single' } } }); // 切筛选回到第 1 页（12 场单打 → 2 页）
+  assert.deepStrictEqual([p.data.page, p.data.totalPages, p.data.totalCount, countItems()], [1, 2, 12, 10]);
 
   // 比赛卡标题行（2026-12-14）：去掉「单打 / 双打」胶囊与「单淘汰 · 」前缀；右边不放亮点标签，只放未读提醒
   p.setFilter({ currentTarget: { dataset: { v: 'all' } } });

@@ -114,9 +114,9 @@ page {
 .ui-tag.warn { color: #6B5200; background: #FBF0C8; font-weight: 600; }
 .ui-tag.bad { color: #b34d4d; background: #F7E9E9; font-weight: 600; }
 
-/* 大数字下面 / 上面的小说明标签：字距拉开、克制清晰；紫色头卡上叠加 .on-dark */
+/* 大数字下面 / 上面的小说明标签：字距拉开、克制清晰；紫色头卡上叠加 .on-dark（紫底小字一律纯白 + 这层淡阴影，不用半透明白，户外看不清） */
 .cap { font-size: 22rpx; letter-spacing: 0.08em; font-weight: 600; color: #70708C; }
-.cap.on-dark { color: rgba(255, 255, 255, 0.74); }
+.cap.on-dark { color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 
 .empty { text-align: center; color: #70708C; padding: 100rpx 0; font-size: 28rpx; }
 /* 空状态插画：<image class="empty-art" src="/images/art-xxx.png" mode="aspectFit" />

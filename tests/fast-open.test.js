@@ -153,7 +153,8 @@ test('比赛详情：只打一盘且打了抢七，不放只有一格的「第 1
   assert.deepStrictEqual([dup('淘汰赛 · 决赛 · 双打'), dup('决赛')], [true, false]);
   assert.deepStrictEqual([one.bigA, one.bigB, one.bigLbl, one.showSets], [3, 4, '局分 · 抢七 4-7', false]);
   const plain = board([{ a: 6, b: 3 }]);
-  assert.deepStrictEqual([plain.bigLbl, plain.showSets], ['局分', false]);
+  assert.deepStrictEqual([plain.bigLbl, plain.showSets], ['', false], '普通一盘不写「局分」');
+  assert.strictEqual(board([{ a: 6, b: 3 }], { outcome: 'retired' }).bigLbl, '中途退赛', '退赛照旧写明');
   const half = board([{ a: 3, b: 4, tbA: 4 }]);
   assert.deepStrictEqual([half.bigLbl, half.showSets], ['局分', true], '抢七只录了一边：照旧显示那一格');
   const two = board([{ a: 6, b: 7, tbA: 4, tbB: 7 }, { a: 3, b: 6 }]);
@@ -176,7 +177,7 @@ test('比赛详情：先用本机战绩里的这一场画记分牌；确认 / �
     p.onLoad({ id: 'm1' });
     assert.strictEqual(p.data.loading, false, '不显示「加载中…」');
     assert.strictEqual(p.data.ready, false);
-    assert.deepStrictEqual([p.data.m.bigA, p.data.m.bigB, p.data.m.bigLbl, p.data.m.a[0].name], [6, 3, '局分', '我']);
+    assert.deepStrictEqual([p.data.m.bigA, p.data.m.bigB, p.data.m.bigLbl, p.data.m.a[0].name], [6, 3, '', '我']);
     assert.strictEqual(p.data.m.dupType, false);
     // 「这场的水平分」也先用本机战绩算好，云端读完不再插进一张卡片（不闪）
     assert.ok(p.data.why && !p.data.why.none, '水平分说明先显示');

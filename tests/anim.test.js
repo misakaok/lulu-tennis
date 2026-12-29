@@ -318,7 +318,7 @@ test('全局质感与对比度（2026-11-29）：.card 28rpx 单层淡阴影、.
   // .cap 全局小说明标签 + .cap.on-dark
   const capRule = css.match(/\n\.cap \{([^}]*)\}/)[1];
   assert.ok(/font-size:\s*22rpx;/.test(capRule) && /letter-spacing:\s*0\.08em;/.test(capRule) && /font-weight:\s*600;/.test(capRule) && /color:\s*#70708C;/.test(capRule));
-  assert.ok(/\.cap\.on-dark \{[^}]*color:\s*rgba\(255, 255, 255, 0\.74\);/.test(css));
+  assert.ok(/\.cap\.on-dark \{[^}]*color: #fff; text-shadow: 0 1rpx 4rpx rgba\(54, 52, 104, 0\.3\);/.test(css), '紫底小字用纯白加淡阴影，不用半透明白');
   // 四处数据块说明文字均已应用 .cap
   assert.ok(/class="pc-lv-lbl cap on-dark"/.test(read('components/player-home/player-home.wxml')));
   assert.ok(/class="l cap on-dark"/.test(read('components/player-home/player-home.wxml')));

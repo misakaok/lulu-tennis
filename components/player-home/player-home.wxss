@@ -24,7 +24,7 @@
 .pc-name { flex: 1; min-width: 0; margin-right: 16rpx; font-size: 40rpx; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pc-tags { margin-top: 10rpx; display: flex; flex-wrap: wrap; }
 /* 性别、自评、定级中同一种半透明白标签（原来「定级中」是实心白，三个标签两种样子），重点的只加粗 */
-.pc-tag { font-size: 22rpx; background: rgba(255,255,255,0.2); border-radius: 12rpx; padding: 4rpx 14rpx; margin: 0 10rpx 8rpx 0; }
+.pc-tag { font-size: 22rpx; background: rgba(255,255,255,0.2); border-radius: 12rpx; padding: 4rpx 14rpx; margin: 0 10rpx 8rpx 0; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .pc-tag.hl { font-weight: 600; }
 /* 半透明白底小胶囊，不用毛玻璃：背景图加载完、页面重画时模糊层会重算，「编辑资料」几个字看着会跳一下 */
 .pc-edit, .pc-style {
@@ -36,7 +36,7 @@
 }
 /* 头像右侧下半截：近 5 场胜负圆点（与战绩页 .mf 同款视觉语言） */
 .pc-form { display: flex; align-items: center; margin-top: auto; padding-top: 10rpx; }
-.pc-fl { margin-right: 12rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.84); flex: none; }
+.pc-fl { margin-right: 12rpx; font-size: 22rpx; color: #fff; flex: none; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .pc-fd {
   width: 40rpx; height: 40rpx; margin-right: 8rpx; border-radius: 50%; flex: none;
   display: flex; align-items: center; justify-content: center;
@@ -63,14 +63,14 @@
 .pm-photo.init { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 44rpx; font-weight: 700; }
 .pm-main { flex: 1; min-width: 0; margin: 0 16rpx 0 22rpx; }
 .pm-main .pc-name { margin-right: 0; }
-.pm-join { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.86); } /* 天数和两边的字一样大、只加粗（12-28，原来放大一圈和名字抢眼）；在句子里，不用 .num 窄体 */
+.pm-join { display: flex; align-items: baseline; margin-top: 6rpx; font-size: 24rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); } /* 天数和两边的字一样大、只加粗（12-28，原来放大一圈和名字抢眼）；在句子里，不用 .num 窄体 */
 .pm-join-n { margin: 0 6rpx; font-weight: 700; color: #fff; }
 .pm-body { margin-top: 30rpx; }
 .pm-mid { margin-top: 14rpx; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; } /* 大数字 + 近 5 场一行放不下（窄屏）时，近 5 场换到下一行；上边距 14rpx：安卓数字字形顶得高，太贴「比赛等级」 */
 .pm-lv { font-size: 128rpx; font-weight: 800; line-height: 1; letter-spacing: -0.03em; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.18); }
 .pm-lv.none { font-size: 60rpx; line-height: 1.1; margin-top: 10rpx; opacity: 0.9; }
 .pm-fwrap { flex: none; display: flex; flex-direction: column; align-items: flex-end; margin: 0 0 12rpx 16rpx; }
-.pm-fl { margin-bottom: 10rpx; font-size: 22rpx; color: rgba(255, 255, 255, 0.84); }
+.pm-fl { margin-bottom: 10rpx; font-size: 22rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .pm-form { display: flex; }
 .pm-form .pc-fd { width: 36rpx; height: 36rpx; margin-right: 6rpx; }
 .pm-form .pc-fd:last-child { margin-right: 0; }
@@ -79,11 +79,11 @@
 .pm-s + .pm-s { border-left: 1rpx solid rgba(255, 255, 255, 0.24); }
 .pm-s .n { margin: 0 8rpx; font-size: 40rpx; font-weight: 800; font-variant-numeric: tabular-nums; }
 .pm-s .n.none { font-size: 26rpx; font-weight: 600; opacity: 0.85; }
-.pm-s .l { font-size: 22rpx; color: rgba(255, 255, 255, 0.84); }
+.pm-s .l { font-size: 22rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .pc-cta { position: relative; margin-top: 30rpx; height: 84rpx; line-height: 84rpx; text-align: center; border-radius: 42rpx; background: #fff; color: #6E6EA3; font-weight: 700; font-size: 30rpx; }
 
 .pc-lv.none { font-size: 56rpx; opacity: 0.85; margin-top: 16rpx; line-height: 1.1; }
-.pc-self { font-size: 22rpx; opacity: 0.95; }
+.pc-self { font-size: 22rpx; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .pc-self .b { font-size: 30rpx; font-weight: 700; margin-left: 6rpx; }
 .pc-self .b.none { font-size: 24rpx; font-weight: 600; opacity: 0.85; }
 .foot-note { text-align: center; font-size: 22rpx; color: #70708C; margin: -12rpx 0 20rpx; }
@@ -113,7 +113,7 @@
 .mr-sc.l { color: #70708C; }
 .mr-sc.long { font-size: 28rpx; } /* 打几盘的、带抢七小分的比分小一档，给对手名字留地方 */
 .mr-d { flex: none; width: 28rpx; margin-left: 8rpx; text-align: center; font-size: 24rpx; line-height: 40rpx; color: #70708C; font-weight: 600; }
-.mr-d.up { color: #6E6EA3; } /* 涨淡紫、跌淡砖红，不用红绿 */
+.mr-d.up { color: #6E6EA3; } /* 涨淡紫；输球跌淡砖红；赢球跌用默认灰紫（胜旁边写红箭头像算错） */
 .mr-d.down { color: #b34d4d; }
 .mr-res.wo { background: #fff8e6; color: #9a6a00; }
 

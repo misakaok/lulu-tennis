@@ -165,7 +165,7 @@
 }
 .g-head::after { content: ''; position: absolute; top: 0; bottom: 0; right: 30%; width: 3rpx; background: rgba(255, 255, 255, 0.25); }
 .g-name { position: relative; z-index: 1; font-size: 32rpx; font-weight: 700; color: #fff; }
-.g-count { position: relative; z-index: 1; font-size: 24rpx; color: rgba(255, 255, 255, 0.9); }
+.g-count { position: relative; z-index: 1; font-size: 24rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 
 .t-row { position: relative; display: flex; align-items: center; height: 80rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; }
 .t-row.t-head { height: 48rpx; border-top: 0; font-size: 22rpx; color: #70708C; }

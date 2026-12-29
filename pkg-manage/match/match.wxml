@@ -19,8 +19,8 @@
           <view class="hs-badge {{m.winner === 'a' ? 'win' : ''}}">{{m.winner === 'a' ? '胜' : m.loseText}}</view>
         </view>
         <view class="hero-mid">
-          <view class="hero-big num"><text class="{{m.winner === 'a' ? '' : 'dim'}}">{{m.bigA}}</text><text class="colon">:</text><text class="{{m.winner === 'b' ? '' : 'dim'}}">{{m.bigB}}</text></view>
-          <view class="hero-sub">{{m.bigLbl}}</view>
+          <view class="hero-big num"><text class="hb-a {{m.winner === 'a' ? '' : 'dim'}}">{{m.bigA}}</text><view class="hero-gap"></view><text class="hb-b {{m.winner === 'b' ? '' : 'dim'}}">{{m.bigB}}</text></view>
+          <view wx:if="{{m.bigLbl}}" class="hero-sub">{{m.bigLbl}}</view>
         </view>
         <view class="hs {{m.winner === 'b' ? 'w' : 'l'}}">
           <view class="hs-avs"><view wx:for="{{m.b}}" wx:key="name" wx:for-item="p" class="hs-av-w" data-uid="{{p.uid}}" bindtap="openPlayer"><pl-av class="hs-av" uid="{{p.uid}}" name="{{p.name}}" gender="{{p.gender}}" /></view></view>
