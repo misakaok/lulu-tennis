@@ -31,13 +31,15 @@ for (let i = 0; i < 6; i++) {
 raw.push(m('d0', ['Dan'], ['Cat'], ['dan'], ['cat'], 'a', '2026-10-20'));
 const ms = ID.normalizeMatches(raw, players);
 
-test('「我的」球员卡（12-13 方案 A）与球友主页：都不显示上一场涨跌；「我的」卡不放自评等级和「定级中」标签，近 5 场上面写「近 5 场」；球友主页保留自评等级', () => {
+test('「我的」球员卡（12-13 方案 A）与球友主页：都不显示上一场涨跌；「我的」卡不放自评等级和「定级中」标签，近 5 场上面写「近 5 场」；球友主页有比赛等级就不显示自评等级', () => {
   const xml = read('components/player-home/player-home.wxml');
   const mine = xml.slice(xml.indexOf('<block wx:if="{{mine}}">'), xml.indexOf('<block wx:elif="{{view.profile}}">'));
   const other = xml.slice(xml.indexOf('<block wx:elif="{{view.profile}}">'));
   assert.ok(!/自评等级|上一场|定级中|view\.level\.self|view\.level\.last|provisional/.test(mine), '「我的」卡不放自评等级、上一场、定级中');
   assert.ok(/<text class="pm-fl">近 \{\{form\.length\}\} 场<\/text>/.test(mine));
-  assert.ok(/自评等级/.test(other) && !/上一场|view\.level\.last|pc-last/.test(other), '球友主页保留自评等级、不显示上一场');
+  assert.ok(!/上一场|view\.level\.last|pc-last/.test(other), '球友主页不显示上一场');
+  assert.ok(other.includes(`<view wx:if="{{statsKnown && view.level.match === '待定级'}}" class="pc-self">自评等级`), '球友主页：确认没有比赛等级的才显示自评等级，数据没读到时先不显示');
+  assert.strictEqual(other.split('view.level.self}}').length, 2, '自评等级只有这一处');
 });
 
 test('「我的」头卡写「加入 LULU 第 N 天」：只给本人、按北京时间的日期算（加入当天是第 1 天）；第一帧用本机记着的，退出成员身份时一起清掉', () => {
@@ -391,6 +393,24 @@ test('「我的」生涯成就空卡：本机有比赛缓存时马上显示（ca
   };
   assert.deepStrictEqual(await run([]), [{ cached: true, loaded: false, statsKnown: true }, true, true], '有缓存（没有比赛）：云端还没回来就显示，可以断定没打过比赛');
   assert.deepStrictEqual(await run(null), [{ cached: false, loaded: false, statsKnown: false }, true, true], '没有缓存：等云端，读完才断定（之前数据框照画、格子空着）');
+});
+
+test('球星卡没有可显示的照片时收矮：和头像组件用同一个判断（P.fileOf）；有照片照旧；「我的」页不受影响', () => {
+  const file = path.resolve(__dirname, '../components/player-home/player-home.js');
+  const noPic = (uid, photo, mine) => {
+    let def;
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (id === '../../utils/db' ? {} : id === '../../utils/photo' ? { fileOf: (u) => (u === uid ? photo : 'other') } : createRequire(file)(id)), Component: (d) => { def = d; }, console, wx: {} });
+    const c = Object.assign({}, def.methods, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { uid, mine }), setData(o) { Object.assign(this.data, o); } });
+    c.render(profiles, players, ms, uid, true);
+    return c.data.noPic;
+  };
+  assert.deepStrictEqual([noPic('ann', '', false), noPic('ann', 'cloud://a.jpg', false), noPic('ann', '', true), noPic('nobody', '', false)], [true, false, false, false]);
+  const xml = read('components/player-home/player-home.wxml'), css = read('components/player-home/player-home.wxss');
+  assert.ok(xml.includes("{{noPic ? 'sc-low' : ''}}"));
+  const rpx = (sel, k) => Number(new RegExp(sel.replace(/\./g, '\\.') + ' \\{[^}]*' + k + ': (\\d+)rpx').exec(css)[1]);
+  const cut = rpx('\n.sc-tx', 'margin-top') - rpx('.sc-low .sc-tx', 'margin-top');
+  assert.ok(cut > 0);
+  for (const [sel, k] of [['.sc-sh', 'top'], ['.sc-tx.sc-self', 'margin-top']]) assert.strictEqual(rpx('\n' + sel, k) - rpx('.sc-low ' + sel, k), cut, sel + '：和文字上移一样多');
 });
 
 test('比赛详情页：点双方头像或名字进入球员主页（点自己跳「我的」，没绑定账号轻提示）', () => {

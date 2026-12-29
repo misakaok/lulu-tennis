@@ -53,7 +53,13 @@
 .sc-bug-y { padding: 0 16rpx; background: #6E6EA3; color: #fff; font-size: 28rpx; font-weight: 700; }
 .sc-ch { height: 46rpx; line-height: 46rpx; padding: 0 18rpx; border-radius: 10rpx; font-size: 24rpx; font-weight: 600; background: #C9E33A; color: #2E3600; }
 .sc-ch-n { margin-left: 8rpx; font-size: 28rpx; font-weight: 700; }
-.sc-tx { position: relative; display: flex; align-items: flex-end; justify-content: space-between; margin-top: 556rpx; padding: 0 30rpx; pointer-events: none; }
+.sc-tx { position: relative; display: flex; align-items: flex-end; justify-content: space-between; margin-top: 596rpx; padding: 0 30rpx; pointer-events: none; }
+.sc-tx.sc-self { margin-top: 556rpx; } /* 多一行自评等级：往上让出这一行 */
+.sc-low .sc-ph-w { height: 460rpx; } /* 没有照片：上半截整体收矮 240rpx */
+.sc-low .sc-ph.init { font-size: 300rpx; }
+.sc-low .sc-sh { top: 250rpx; }
+.sc-low .sc-tx { margin-top: 356rpx; }
+.sc-low .sc-tx.sc-self { margin-top: 316rpx; }
 .sc-l { flex: 1; min-width: 0; margin-right: 20rpx; }
 .sc-nm { font-size: 60rpx; line-height: 1.25; font-weight: 700; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.25); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-all; }
 .sc-nm.sm { font-size: 48rpx; }
