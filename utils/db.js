@@ -553,7 +553,7 @@ const HOME_VER = 1;
 const HOME_MS = 24 * 3600 * 1000;
 const HOME_RENEW_MS = 3600 * 1000; // 内容没变也隔一小时重存一次，续上时间
 let homeKept = { json: '', at: 0 };
-let homeDropped = false;
+let homeGen = 0, homeNow = null; // 存一次、作废一次都加一；现在该存着的那份（作废了是 null）
 function cachedHome() {
   if (drawsKept || latest.matches) return null;
   const c = cacheGet(HOME_KEY, null);
@@ -565,11 +565,21 @@ function keepHome(uid, home) {
   const json = JSON.stringify([uid, home]), at = Date.now();
   if (json === homeKept.json && at - homeKept.at < HOME_RENEW_MS) return;
   homeKept = { json, at };
-  homeDropped = false;
-  cacheSetLater(HOME_KEY, { v: HOME_VER, build: BUILD, uid, at, home }, undefined, () => { if (homeDropped) dropHome(); }); // 异步写完时已经作废了：再删一次
+  homeGen++;
+  homeNow = { v: HOME_VER, build: BUILD, uid, at, home };
+  writeHome();
+}
+// 异步写完时已经不是最新的了（期间作废过，或又存了新的一份）：按现在该有的样子再写一次 / 删掉，不管几次写盘谁先完成
+function writeHome() {
+  const gen = homeGen;
+  cacheSetLater(HOME_KEY, homeNow, undefined, () => {
+    if (gen === homeGen) return;
+    if (homeNow) writeHome(); else dropHome();
+  });
 }
 function dropHome() {
-  homeDropped = true;
+  homeGen++;
+  homeNow = null;
   homeKept = { json: '', at: 0 };
   try { wx.removeStorageSync(HOME_KEY); } catch (e) {}
 }

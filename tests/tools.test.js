@@ -878,12 +878,12 @@ test('外传名字（pkg-tools/utils/mask.js）：存相册的图、复制的文
     annual: { name: '我自己', bestMate: { key: 'u2', name: '阿哲', rate: 60, played: 5 }, mostOpp: { key: 'n:老名字', name: '老名字', count: 3, win: 1, lose: 2 } },
   });
   const pa = ctxp.posterAnnual();
-  assert.deepStrictEqual([pa.name, pa.bestMate.name, pa.mostOpp.name, pa.bestMate.rate], ['我自己', '球友1', '球友2', 60]);
+  assert.deepStrictEqual([pa.name, pa.bestMate.name, pa.mostOpp, pa.bestMate.rate], ['我自己', '球友', null, 60], '图上只画拍档一位：写「球友」不编号，对手不带');
   assert.strictEqual(ctxp.annual.bestMate.name, '阿哲', '不改页面上显示用的原数据');
   ctxp.freshProfiles = { u2: { shown: true, shownVer: 2 } };
   assert.strictEqual(ctxp.posterAnnual().bestMate.name, '阿哲', '同意了就照常显示');
   ctxp.freshProfiles = null;
-  assert.strictEqual(ctxp.posterAnnual().bestMate.name, '球友1', '还没拿到这次云端的最新资料：不信本机记着的授权');
+  assert.strictEqual(ctxp.posterAnnual().bestMate.name, '球友', '还没拿到这次云端的最新资料：不信本机记着的授权');
   assert.ok(!/posterAnnual[\s\S]{0,600}this\.profiles\b/.test(repJs), '战报图换名不用本机缓存的资料');
 
   // 5. 对阵长图：拿到这次云端的最新授权之前不让存、不让全屏预览（全屏预览能长按保存）；读不到按谁都没同意
@@ -901,11 +901,13 @@ test('外传名字（pkg-tools/utils/mask.js）：存相册的图、复制的文
   ];
   const mine = PV.annualView({ partners: PV.partnersView(ms, 'me', '我自己') }, ms, 'me', '我自己', '2026', null);
   assert.deepStrictEqual([mine.mostOpp && mine.mostOpp.key, mine.bestMate && mine.bestMate.key], ['u2', 'u3']);
-  // 更早的记录没有统计身份（key 就是名字）：拍档、对手是同一位旧名字时只算一个人
+  // 更早的记录没有统计身份（key 就是名字）也照样换；没有拍档时画对手
   ctxp.annual = { name: '我自己', bestMate: { key: '老王', name: '老王', rate: 60, played: 3 }, mostOpp: { key: 'n:老王', name: '老王', count: 3, win: 1, lose: 2 } };
   ctxp.freshProfiles = profiles;
   const old = ctxp.posterAnnual();
-  assert.deepStrictEqual([old.bestMate.name, old.mostOpp.name], ['球友', '球友']);
+  assert.deepStrictEqual([old.bestMate.name, old.mostOpp], ['球友', null]);
+  ctxp.annual = Object.assign({}, ctxp.annual, { bestMate: null });
+  assert.deepStrictEqual([ctxp.posterAnnual().bestMate, ctxp.posterAnnual().mostOpp.name], [null, '球友']);
   ctxp.annual = null;
   assert.strictEqual(ctxp.posterAnnual(), null, '年度摘要没了不报错');
 });

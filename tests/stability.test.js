@@ -384,7 +384,8 @@ test('资料页：无缓存打开已有资料时，云端返回前提前勾选�
   await flush();
   assert.strictEqual(q.data.name, '', '用户改过又清空的昵称不被 prefill 填回去');
 
-  // 弹窗询问「是否开启公开展示？」期间云端资料晚到（把 isNew 改成 false），点「开启展示」仍带上 shown: true
+  // 云端资料还没到就点保存：先等它，不问「是否开启公开展示？」；原来就有资料的不问、不带授权，确实是第一次设置的才问，点「开启展示」带上 shown: true
+  for (const had of [true, false]) {
   const late = deferred(), saved2 = [];
   let modalDone = null;
   const wx2 = {
@@ -402,15 +403,17 @@ test('资料页：无缓存打开已有资料时，云端返回前提前勾选�
   r.onName({ detail: { value: '老球友' } });
   r.pickGender({ currentTarget: { dataset: { v: 'm' } } });
   const saving = r.save();
-  assert.strictEqual(typeof modalDone, 'function', '弹出询问框');
-  late.resolve({ name: '老球友', gender: 'm', level: 3, shown: false });
   await flush();
-  assert.strictEqual(r.data.isNew, false, '弹窗期间云端资料返回把 isNew 改成 false');
-  modalDone(true);
+  assert.deepStrictEqual([modalDone, saved2.length], [null, 0], '资料没读到：不问也不存');
+  late.resolve(had ? { name: '老球友', gender: 'm', level: 3, shown: true } : null);
+  await flush();
+  assert.strictEqual(typeof modalDone === 'function', !had, '老成员不问，第一次设置的才问');
+  if (modalDone) modalDone(true);
   await saving;
   assert.strictEqual(saved2.length, 1);
-  assert.strictEqual(saved2[0].shown, true, '点「开启展示」的授权不能因为 isNew 变 false 而丢失');
+  assert.deepStrictEqual([saved2[0].shown, r.data.shown], [had ? undefined : true, true], '老成员的勾选和云端一致；点「开启展示」的授权不能丢');
   assert.strictEqual(r.data.saving, false);
+  }
 });
 
 test('资料页：本机没缓存、云端还没回来就点「完成」：等读到已有资料再存，不盖掉已有的公开展示和水平；读不到就不存', async () => {
@@ -419,7 +422,7 @@ test('资料页：本机没缓存、云端还没回来就点「完成」：等�
   p.onLoad({});
   p.onName({ detail: { value: '老球友' } });
   p.pickGender({ currentTarget: { dataset: { v: 'm' } } });
-  const saving = p.save(); // 问「是否开启公开展示」选了「暂不开启」
+  const saving = p.save();
   await flush();
   assert.strictEqual(saved.length, 0);
   got.resolve({ name: '老球友', gender: 'm', level: 4, shown: true });

@@ -46,10 +46,10 @@ Page({
   onUnload() { P.subs.delete(this); },
   // 读云端资料。读到之前不知道是不是第一次设置（本机没缓存时先当第一次）：写云端之前要等它（known），免得盖掉已有的授权和水平
   readProfile() {
-    this.profileTask = db.getMyProfile().then((x) => { if (x) this.fill(x); else this.prefill(); return true; }).catch((e) => { console.error(e); return false; });
+    this.profileTask = db.getMyProfile().then((x) => { if (x) this.fill(x); else this.prefill(); this.profileRead = true; return true; }).catch((e) => { console.error(e); return false; });
     return this.profileTask;
   },
-  async known() { return !this.profileTask || (await this.profileTask) || this.readProfile(); }, // 上次没读到就再读一次
+  async known() { return this.profileRead || !this.profileTask || (await this.profileTask) || this.readProfile(); }, // 上次没读到就再读一次
   // 停在这一页时检测出了结果：重新读一次，换上新照片或没通过的说明
   refresh() {
     if (this.data.photoState !== 'checking' || this.photoLoading || P.checking()) return;
@@ -281,15 +281,20 @@ Page({
     this.setData({ saving: true }); // 先上锁：连点「完成」不会弹两个询问框
     let step = '资料';
     try {
+      // 先等云端资料读完，才知道是不是第一次设置：老成员不该被问「是否开启公开展示」；读不到就不存
+      if (!this.profileRead) {
+        wx.showLoading({ title: '保存中', mask: true });
+        if (!(await this.known())) throw new Error('网络异常，请稍后再试');
+        wx.hideLoading();
+      }
       // 第一次建资料、完全没碰过公开展示勾选项：温和问一次（2026-11-25 用户要求，免得漏勾后在排行榜、LULU 积分里看不到自己）。
       // 仍然不默认勾选、不强制：选「暂不开启」或关掉弹窗照常保存（shown: false）；自己点过勾选（哪怕又取消）、老成员改资料都不问
       if (this.data.isNew && !this.data.shown && !(this.edited && this.edited.shown)) {
         const yes = await new Promise((done) => wx.showModal({ title: '是否开启公开展示？', content: C.TEXT, confirmText: '开启展示', cancelText: '暂不开启', success: (x) => done(!!(x && x.confirm)), fail: () => done(false) }));
         this.touch('shown');
-        if (yes) { this.shownPending = true; this.setData({ shown: true }); } // 即使弹窗期间云端资料晚到把 isNew 改成 false，点保存仍要带上这次开启
+        if (yes) this.setData({ shown: true });
       }
       wx.showLoading({ title: '保存中', mask: true });
-      if (!(await this.known())) throw new Error('网络异常，请稍后再试'); // 不知道云端有没有资料就不存
       // 先保存资料（第一次设置时要先有资料才能传照片），再上传照片提交检测
       const sendShown = this.data.isNew || !!this.shownPending;
       await db.saveMyProfile({ name, avatar: this.avatar, level: this.data.level, gender: this.data.gender, shown: sendShown ? !!this.data.shown : undefined, freeAt: this.edited && this.edited.free ? this.data.frees.filter((x) => x.on).map((x) => x.v) : undefined }); // 第一次设置资料（或进页还没读完时就点了勾选）：带上勾选结果（不勾就是不同意，不强制）；已有资料的授权在勾选时已经单独保存，这里不带，免得旧缓存覆盖

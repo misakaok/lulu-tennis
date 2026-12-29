@@ -257,20 +257,22 @@ Page({
     return { src, fileID };
   },
 
-  // 战报图里的「最佳拍档」「常打对手」：没同意公开展示的写「球友」（本人照常，pkg-tools/utils/mask.js）
+  // 战报图里的「最佳拍档」「常打对手」：没同意公开展示的写「球友」（本人照常，pkg-tools/utils/mask.js）。
+  //   图上只画一位（有拍档画拍档，没有才画对手），另一位不带，免得只有一个人却写成「球友1」
   posterAnnual() {
     const a = this.annual;
     if (!a) return null;
     // 统计身份：有账号是用户 ID，旧名字是「n:名字」；更早的记录没有统计身份时 key 就是名字本身，也按旧名字算
     const idOf = (x) => (!x.key || x.key === x.name ? 'n:' + x.name : x.key);
-    const people = [a.bestMate, a.mostOpp].filter(Boolean).map((x) => {
+    const mostOpp = a.bestMate ? null : a.mostOpp;
+    const people = [a.bestMate, mostOpp].filter(Boolean).map((x) => {
       const id = idOf(x);
       return { id, uid: id.indexOf('n:') === 0 ? '' : id, name: x.name };
     });
     // 本机记着的授权可能是旧的：没拿到这次云端的最新资料时，拍档、对手一律写「球友」
     const nameOf = Mask.masker(people, this.freshProfiles || {}, this.myId || '');
     const swap = (x) => (x ? Object.assign({}, x, { name: nameOf(idOf(x)) }) : x);
-    return Object.assign({}, a, { bestMate: swap(a.bestMate), mostOpp: swap(a.mostOpp) });
+    return Object.assign({}, a, { bestMate: swap(a.bestMate), mostOpp: swap(mostOpp) });
   },
 
   openPoster() {

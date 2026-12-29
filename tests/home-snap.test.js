@@ -214,6 +214,21 @@ test('首屏快照：异步写还没写完就作废了，写完再删掉', async
   assert.ok(wait.length && !store.cache_draw_home);
 });
 
+test('首屏快照：旧的一份比新的更晚写完，最后留下的还是新的', async () => {
+  const a = await opened(fresh());
+  const store = {}, wait = [];
+  a.wx.setStorage = (o) => wait.push(o);
+  const write = (o) => { store[o.key] = o.data; o.success(); };
+  a.db.dropHome();
+  a.db.keepHome('alice', { list: ['旧'] });
+  a.db.dropHome();
+  a.db.keepHome('alice', { list: ['新'] });
+  const [old, now] = wait.splice(0);
+  write(now); write(old);
+  while (wait.length) write(wait.shift());
+  assert.deepStrictEqual(Array.from(store.cache_draw_home.home.list), ['新']);
+});
+
 test('撤回删除：期间首页没重新读过，读到的活动和删除前一样，本机缓存也要把它写回去', async () => {
   const store = fresh();
   const a = await opened(store);
