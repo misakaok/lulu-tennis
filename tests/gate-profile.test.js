@@ -114,6 +114,42 @@ test('资料页：第一次建资料没碰过公开展示勾选项，点「完�
   assert.ok(C.TEXT.length > 20);
 });
 
+test('资料页：点《展示说明》只弹完整说明，不改勾选、不保存；没勾选的人点勾选框先弹说明，取消就不勾', async () => {
+  const saved = [], modal = { titles: [], cancel: ['公开展示授权'] };
+  const p = profile({}, [], saved, modal);
+  p.onLoad({});
+  await tick();
+  p.readShown();
+  assert.deepStrictEqual([modal.titles, p.data.shown, saved.length], [['公开展示授权'], false, 0]);
+  await p.toggleShown();
+  assert.deepStrictEqual([modal.titles.length, p.data.shown], [2, false]);
+  modal.cancel = [];
+  p.readShown();
+  assert.strictEqual(p.data.shown, false, '「知道了」不算同意');
+  await p.toggleShown();
+  assert.strictEqual(p.data.shown, true);
+});
+
+test('资料页「常打时间」：可多选、再点取消；没碰过不带；云端资料晚到不盖掉刚选的；放在自评等级上面', async () => {
+  const mk = (saved) => { const p = profile({}, [], saved, null, { name: '小林', gender: 'm', shown: false, freeAt: ['sat'] }); p.onLoad({}); return p; };
+  const pick = (p, v) => p.pickFree({ currentTarget: { dataset: { v } } });
+  const on = (p) => plain(p.data.frees.filter((x) => x.on).map((x) => x.v));
+  const s1 = [], a = mk(s1);
+  await tick();
+  assert.deepStrictEqual(on(a), ['sat']);
+  await a.save();
+  assert.strictEqual(s1[0].freeAt, undefined);
+  const s2 = [], b = mk(s2);
+  pick(b, 'wd'); pick(b, 'sun'); pick(b, 'sun'); // 云端还没读完就点了
+  await tick();
+  assert.deepStrictEqual(on(b), ['wd']);
+  await b.save();
+  assert.deepStrictEqual(s2[0].freeAt, ['wd']);
+  const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.wxml'), 'utf8');
+  assert.ok(/常打时间<text class="sub">仅管理员可见</.test(xml), '管理员看得到是谁，要写明');
+  assert.ok(xml.indexOf('bindtap="pickFree"') < xml.indexOf('bindtap="pickLevel"'));
+});
+
 test('资料页：自己点勾过又取消、已有资料的老成员保存，都不再问；连点「完成」只问一次', async () => {
   // 第一次建资料，自己点勾（弹授权说明，同意）又点掉
   const saved = [], modal = { titles: [], consent: true };
@@ -207,12 +243,13 @@ test('资料页：只同意过旧版说明的老成员显示「说明已更新 �
   assert.ok(/wx:if="\{\{shown && shownOld\}\}" class="cs-new"/.test(xml) && /bindtap="confirmNew">查看并确认</.test(xml));
 });
 
-test('资料页：未勾选公开展示时卡片和勾选框有淡紫描边提示，勾上后去掉', () => {
+test('资料页：公开展示授权在保存按钮上面，跟着底栏一直看得到（12-29 从卡片移下来）；没勾时勾选框是淡紫描边', () => {
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.wxss'), 'utf8');
   assert.ok(/\.name-in \{ width: 100%;/.test(css) && /\.nm-pen \{ position: absolute;[^}]*pointer-events: none/.test(css), '昵称右边的笔叠在输入框上：点笔也能改名字');
-  assert.ok(xml.indexOf(`<view class="card consent {{shown ? '' : 'cs-off'}}">`) >= 0);
-  assert.ok(/\.consent\.cs-off \{[^}]*border/.test(css) && /\.cs-off \.cbox \{[^}]*border-color/.test(css));
+  const bar = xml.slice(xml.indexOf('class="pf-bar"'));
+  assert.ok(/bindtap="toggleShown"/.test(bar) && bar.indexOf('同意向其他成员展示昵称和照片') < bar.indexOf('bindtap="save"'));
+  assert.ok(/\.cbox \{[^}]*border: 3rpx solid #A3A3CB/.test(css));
 });
 
 test('资料页：保存后不再问要不要加照片；报名成功后不再弹加照片提示（催传照片已删除）', async () => {

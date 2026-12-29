@@ -1133,6 +1133,62 @@ test('旧活动的种子名单：活动详情按「N 号种子」显示，单打
 });
 
 /* ---------- 成员内约球：建议水平、剩余名额、四人双打 ---------- */
+test('活动表单：选了日期显示那天几个人方便（常打时间）；工作日白天、没人选、以前的日期不显示', () => {
+  const E = require('../utils/event');
+  assert.deepStrictEqual([['2027-01-09'], ['2027-01-10', '09:00'], ['2027-01-08'], ['2027-01-08', '19:00'], ['2027-01-08', '09:00'], ['']].map((a) => (E.freeSlotOf(...a) || {}).v),
+    ['sat', 'sun', 'wd', 'wd', undefined, undefined]);
+  const c = load('pkg-manage/components/event-form/event-form.js', {}, 'Component');
+  c.triggerEvent = () => {};
+  c.free = { wd: 3, sat: 12, sun: 0 };
+  const at = (date, startTime) => { c.init({ date, startTime }); return c.data.freeText; };
+  assert.deepStrictEqual([at('2099-01-03'), at('2099-01-04'), at('2099-01-05', '19:00'), at('2099-01-05', '09:00'), at('2020-01-04')], ['周六 12 人方便', '', '工作日晚上 3 人方便', '', '']);
+  c.free = null; // 旧版云函数读不到
+  assert.strictEqual(at('2099-01-03'), '');
+});
+test('挑人时那天方便的（常打时间）单独分一组、排前面，名字后面不加标签；三处入口都有；换日期跟着换，旧版云函数读不到就照旧', async () => {
+  const E = require('../utils/event'), SP = require('../utils/sign-picks');
+  const pool = [{ uid: 'a', name: 'Ann' }, { uid: 'b', name: 'Bob' }, { uid: 'c', name: 'Cat' }], who = { wd: [], sat: ['c'], sun: ['b', 'c'] };
+  const tags = (l) => plain(l.map((m) => [m.name, m.free]));
+  const sat = E.freeSlotOf('2099-01-03'), marked = SP.markFree(pool, who, sat);
+  assert.deepStrictEqual(tags(marked), [['Cat', '周六方便'], ['Ann', ''], ['Bob', '']]);
+  assert.deepStrictEqual(tags(SP.markFree(marked, who, E.freeSlotOf('2099-01-04'))), [['Bob', '周日方便'], ['Cat', '周日方便'], ['Ann', '']], '换了日期重新标');
+  assert.deepStrictEqual(tags(SP.markFree(marked, null, sat)), [['Ann', ''], ['Bob', ''], ['Cat', '']]);
+  const heads = (l) => plain(l.map((m) => (m.head ? `${m.head.t} ${m.head.n}` : '')));
+  const picked = SP.grouped(SP.listOf(marked, [SP.row(pool[2], null)], false));
+  assert.deepStrictEqual([heads(picked), picked.map((m) => m.tag)], [['周六方便 1', '其他球友 2', ''], ['1', '', '']], '选中的顺序号照旧');
+  assert.deepStrictEqual(heads(SP.grouped(SP.markFree(pool, null, sat))), ['', '', ''], '没有人方便就不分组');
+  const ms = load('pkg-manage/components/member-sheet/member-sheet.js', {}, 'Component');
+  ms.data.list = SP.listOf(marked, [], false); ms.data.title = 'T';
+  ms.filter();
+  assert.deepStrictEqual(heads(ms.data.shown), ['周六方便 1', '其他球友 2', '']);
+  ms.filter('an');
+  assert.deepStrictEqual(heads(ms.data.shown), [''], '搜索后只剩其他人：不写组名');
+  const active = pool.map((m) => ({ uid: m.uid, nickname: m.name, gender: 'm' }));
+  const cloud = (old) => viaCall({ call: async (a) => { if (a === 'listMembers') return { active }; if (old) throw new Error('未知操作'); return { counts: {}, who }; } });
+  // 活动详情「＋ 添加报名」
+  for (const [old, want] of [[false, ['Cat', 'Ann', 'Bob']], [true, ['Ann', 'Bob', 'Cat']]]) {
+    const v = load('pages/draw-view/draw-view.js', { showToast() {} }, 'Page', { '../../utils/cloud': cloud(old) });
+    Object.assign(v, { id: 'd1', signupRows: [], d: { date: '2099-01-03' } });
+    v.setData({ canEdit: true, signing: true, isDouble: false });
+    await v.openAdminSignup();
+    assert.deepStrictEqual(plain(v.data.adminSheet.list.map((m) => m.name)), want);
+  }
+  // 新建活动：「邀请球友」的名单、「先加入的球友」
+  const p = load('pkg-manage/draw-new/draw-new.js', { showToast() {}, setStorageSync() {}, showLoading() {}, hideLoading() {} }, 'Page', { '../../utils/cloud': cloud(false) }, { setTimeout: () => 0, clearTimeout() {}, console });
+  p.selected = []; p.seeds = []; p.players = ['Ann', 'Bob', 'Cat']; p.nameUid = { Ann: 'a', Bob: 'b', Cat: 'c' }; p.date = '2098-12-01'; p.tiers = {}; p.poolTiers = {};
+  p.setData({ canPublish: true, title: 'T', entry: 'pick', type: 'single', mode: 'bracket' });
+  p.onInfo({ detail: { date: '2099-01-03' } });
+  await p.loadFree();
+  const chips = () => plain(p.data.chips.map((x) => [x.name, x.free]));
+  assert.deepStrictEqual(chips(), [['Cat', '周六方便'], ['Ann', ''], ['Bob', '']]);
+  p.onInfo({ detail: { date: '2099-01-04' } });
+  assert.deepStrictEqual(chips(), [['Bob', '周日方便'], ['Cat', '周日方便'], ['Ann', '']]);
+  assert.deepStrictEqual(heads(p.data.chips), ['周日方便 2', '', '其他球友 1']);
+  assert.deepStrictEqual(p.players, ['Ann', 'Bob', 'Cat'], '只改显示顺序');
+  await p.openPre();
+  assert.deepStrictEqual(tags(p.data.preSheet.list), [['Bob', '周日方便'], ['Cat', '周日方便'], ['Ann', '']]);
+});
+
 test('建议水平表单：选项沿用自评等级；只选一头时另一头取同一档，始终最低 ≤ 最高；可以清除；旧活动按没设置', () => {
   const R = require('../utils/rating');
   const c = load('pkg-manage/components/event-form/event-form.js', {}, 'Component');

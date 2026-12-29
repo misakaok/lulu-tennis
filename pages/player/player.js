@@ -6,7 +6,7 @@ const nav = require('../../utils/nav');
 Page({
   data: { uid: '' },
   onLoad(o) {
-    wx.hideShareMenu(); // 过审：球员主页不能分享
+    wx.hideShareMenu(); // 球员主页默认不能转发；用户要开放时，名字和照片照样要按公开展示授权来
     const uid = decodeURIComponent(o.uid || '');
     // 第一帧就把 uid 交给 player-home（2026-11-25 用户嫌点球友主页先白一下）：本机记得自己的用户 ID 就同步判断是不是自己，
     // 不等 myOpenid；本机不记得的先照常显示，后台确认是自己再跳「我的」

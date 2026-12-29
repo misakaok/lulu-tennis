@@ -35,25 +35,29 @@
 .g-item.on { background: #fff; color: #4F4F7D; font-weight: 700; }
 
 .lv { display: flex; align-items: center; padding: 20rpx 16rpx; border-radius: 16rpx; font-size: 28rpx; color: #4F4F7D; }
-.lv + .lv { margin-top: 6rpx; }
+.lv-n { flex: none; width: 68rpx; font-size: 30rpx; font-weight: 700; }
 .lv.on { background: #EFEFF6; color: #4f4f7d; font-weight: 600; }
 .radio { width: 34rpx; height: 34rpx; border-radius: 50%; border: 3rpx solid #c5c5da; margin-right: 18rpx; display: flex; align-items: center; justify-content: center; flex: none; }
 .lv.on .radio { border-color: #8484B6; }
 .dot { width: 18rpx; height: 18rpx; border-radius: 50%; background: #8484B6; }
-.consent { padding-top: 28rpx; }
-.cs-row { display: flex; align-items: center; padding: 8rpx 0 14rpx; border-radius: 12rpx; }
-.cbox { width: 38rpx; height: 38rpx; border-radius: 10rpx; border: 3rpx solid #c5c5da; margin-right: 18rpx; display: flex; align-items: center; justify-content: center; flex: none; }
+/* 常打时间：一行三个等宽按钮 */
+.free-card { padding-top: 26rpx; padding-bottom: 28rpx; }
+.free-card .card-title { margin-bottom: 18rpx; }
+.free-row { display: flex; }
+.free-op { flex: 1; height: 68rpx; line-height: 68rpx; text-align: center; border-radius: 34rpx; font-size: 28rpx; color: #4F4F7D; background: #EFEFF6; }
+.free-op + .free-op { margin-left: 16rpx; }
+.free-op.on { color: #fff; background: #8484B6; font-weight: 600; }
+/* 公开展示授权：保存按钮上面一行，不套卡片 */
+.consent { display: flex; align-items: center; justify-content: center; }
+.cs-row { display: flex; align-items: center; height: 80rpx; }
+.cbox { width: 36rpx; height: 36rpx; box-sizing: border-box; border-radius: 10rpx; border: 3rpx solid #A3A3CB; background: #fff; margin-right: 14rpx; display: flex; align-items: center; justify-content: center; flex: none; }
 .cbox.on { background: #8484B6; border-color: #8484B6; }
-/* 未勾选时卡片和勾选框加一圈淡紫描边（2026-11-25 用户要求，新球友填资料时别直接划过去）；仍然不默认勾选 */
-.consent.cs-off { border: 2rpx solid rgba(163, 163, 203, 0.55); box-shadow: 0 4rpx 12rpx rgba(84, 84, 146, 0.06), 0 16rpx 36rpx rgba(84, 84, 146, 0.09); }
-.cs-off .cbox { border-color: #A3A3CB; background: #F6F6FB; }
-.ck { color: #fff; font-size: 24rpx; font-weight: 600; line-height: 1; }
-.cs-t { font-size: 28rpx; font-weight: 600; color: #2E2E4A; }
-.cs-d { font-size: 22rpx; color: #70708C; line-height: 1.6; margin-top: 6rpx; }
-.cs-new { display: flex; align-items: center; justify-content: space-between; margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #EFEFF6; }
+.ck { color: #fff; font-size: 22rpx; font-weight: 600; line-height: 1; }
+.cs-t { font-size: 26rpx; color: #5C5C76; }
+.cs-link { height: 80rpx; line-height: 80rpx; font-size: 26rpx; color: #5E5E96; }
+.cs-new { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24rpx; padding: 20rpx 30rpx; border-radius: 28rpx; background: #fff; }
 .cs-nt { font-size: 24rpx; color: #6E6EA3; flex: 1; min-width: 0; margin-right: 16rpx; }
 /* 底部固定的保存栏：页面留出栏的高度，最后一张卡不被挡住 */
-.page.pf-page { padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
-.pf-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; padding: 16rpx 28rpx calc(16rpx + env(safe-area-inset-bottom)); background: #F0F0F7; box-shadow: 0 -2rpx 12rpx rgba(84, 84, 146, 0.06); }
-.pf-save { flex: 1; }
+.page.pf-page { padding-bottom: calc(226rpx + env(safe-area-inset-bottom)); }
+.pf-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 4rpx 28rpx calc(16rpx + env(safe-area-inset-bottom)); background: #F0F0F7; box-shadow: 0 -2rpx 12rpx rgba(84, 84, 146, 0.06); }
 

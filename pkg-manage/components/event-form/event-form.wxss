@@ -2,6 +2,8 @@
 .ef-row .label { width: 150rpx; flex: none; font-size: 26rpx; color: #70708C; }
 .ef-pick { font-size: 28rpx; font-weight: 600; color: #4F4F7D; }
 .ef-pick.ph { color: #B5B5CA; font-weight: 400; }
+/* 那天有几个人方便：靠右 */
+.ef-free { flex: none; margin-left: auto; }
 .ef-arrow { color: #B5B5CA; margin-left: 6rpx; }
 /* 地点名称：最多两行，再长省略；箭头和「清除」固定在右边不被挤压（min-width: 0 才能让长文字在 flex 里收缩） */
 .ef-loc { flex: 1; min-width: 0; display: flex; align-items: center; padding: 16rpx 0; }

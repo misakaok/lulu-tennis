@@ -314,7 +314,7 @@ Page({
       await this.loadSignups(d, all, fresh.bundle ? signups : null, fresh.players, { ready: true, btnReady: true, signupsKnown: true });
       if (stale && stale()) return;
       // 管理员：顺手预读成员列表（内存里 60 秒），点「＋ 添加报名」时选人弹层马上出来
-      if (isAdmin && !this.membersAsked) { this.membersAsked = true; cloud.cached('listMembers').catch(() => {}); }
+      if (isAdmin && !this.membersAsked) { this.membersAsked = true; cloud.cached('listMembers').catch(() => {}); cloud.cached('freeCounts').catch(() => {}); }
     } else {
       this.signupSeq = (this.signupSeq || 0) + 1; // 已出签表：取消此前还在路上的报名名单刷新
       this.shareCounts = { entrants: n, unit };
@@ -709,11 +709,11 @@ Page({
     if (!this.data.canEdit || !this.data.signing) return;
     this.setData({ adminBusy: true });
     try {
-      const { active } = await cloud.cached('listMembers'); // 进页面时预读过；60 秒内的就直接用（报名照样由云端按规则校验）
+      const [{ active }, fr] = await Promise.all([cloud.cached('listMembers'), cloud.cached('freeCounts').catch(() => null)]); // 进页面时预读过；60 秒内的就直接用（报名照样由云端按规则校验）
       const taken = new Set((this.signupRows || []).flatMap((s) => [s._openid, s.partnerId]).filter(Boolean));
-      this.adminPool = (active || []).filter((m) => m.uid && m.nickname && !taken.has(m.uid))
-        .map((m) => ({ uid: m.uid, name: m.nickname, g: S.GENDER[m.gender] || '' }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
+      const dw = this.d || {}; // 活动那天方便的（资料页「常打时间」）单独分一组、排前面
+      this.adminPool = SP.markFree((active || []).filter((m) => m.uid && m.nickname && !taken.has(m.uid))
+        .map((m) => ({ uid: m.uid, name: m.nickname, g: S.GENDER[m.gender] || '' })), fr && fr.who, E.freeSlotOf(dw.date, dw.startTime));
       if (!this.adminPool.length) { wx.showToast({ title: '没有可添加的球友', icon: 'none' }); return; }
       this.adminDraft = []; // 每次打开都是空选择
       this.showAdminSheet();

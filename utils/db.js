@@ -506,11 +506,11 @@ const cachedProfile = () => cacheGet('my_profile', null) || null;
 
 // 保存个人资料：经云函数 saveProfile（服务端检查昵称不和别人重复）。
 // 照片另走 utils/photo.js → 云函数 setPhoto（要过图片检测）；以前传过的旧照片 avatar（没经过检测、不再显示）原样带回去，不清掉数据库里的旧值
-// shown：公开展示授权（第一次设置资料必须为 true；不传就不改）
-async function saveMyProfile({ name, avatar, level, gender, shown }) {
+// shown：公开展示授权（第一次设置资料必须为 true；不传就不改）；freeAt：常打时间（没改过就不传）
+async function saveMyProfile({ name, avatar, level, gender, shown, freeAt }) {
   dropHome(); // 首屏快照里有本人的昵称和照片
   // shownVer：同意时用户看到的是第几版授权说明（资料页、弹窗用的都是 utils/consent.js 的最新说明）
-  await require('./cloud').call('saveProfile', { name, avatar: /^cloud:\/\//.test(avatar || '') ? avatar : '', level, gender, shown, shownVer: shown === true ? require('./consent').VER : undefined });
+  await require('./cloud').call('saveProfile', { name, avatar: /^cloud:\/\//.test(avatar || '') ? avatar : '', level, gender, shown, shownVer: shown === true ? require('./consent').VER : undefined, freeAt });
   return getMyProfile();
 }
 // 公开展示授权：开启 / 关闭（启动时的授权弹窗、资料页上传照片前）

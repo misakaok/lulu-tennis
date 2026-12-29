@@ -94,6 +94,7 @@ Page({
       this.loadTemplates();
       this.loadPlayers();
       this.loadRecentPlaces();
+      this.loadFree();
       cloud.cached('listMembers').catch(() => {}); // 预读成员列表（内存里 60 秒）：点「先加入的球友」时选人弹层马上出来
     }
     this.refresh();
@@ -633,12 +634,14 @@ Page({
     });
 
     const flatPre = this.syncPre();
+    const slot = this.freeSlot(), freeIds = (slot && this.freeWho && this.freeWho[slot.v]) || [];
+    this.freeKey = slot ? slot.v : '';
     const keepSwap = this.data.swapPick && this.selected.indexOf(this.data.swapPick) >= 0 && isTeamPool && !this.tierDirty ? this.data.swapPick : '';
     this.setData(Object.assign({
-      chips: this.players.map((p) => {
+      chips: SP.grouped(this.players.map((p) => {
         const i = this.selected.indexOf(p);
-        return { name: p, level: this.levelTextOf(p), on: i >= 0, team: dbl && i >= 0 && !(tiered && this.tierDirty) ? Math.floor(i / per) + 1 : 0 };
-      }),
+        return { name: p, free: freeIds.indexOf((this.nameUid || {})[p]) >= 0 ? SP.freeName(slot) : '', level: this.levelTextOf(p), on: i >= 0, team: dbl && i >= 0 && !(tiered && this.tierDirty) ? Math.floor(i / per) + 1 : 0 };
+      })),
       tierOn: tiered, isTeamPool, tierOpts: isTeamPool ? POOL_TIER_OPTS : TIER_OPTS, tierList, tierSum, poolPlan, poolErr, swapPick: keepSwap,
       teamList, rb,
       seedChips: this.isRb() ? [] : ents.map((p) => Object.assign(chip(p), { seed: this.seeds.indexOf(p) + 1 })),
@@ -695,7 +698,14 @@ Page({
   },
 
   onTitle(e) { if (!this.data.fromSignup) this.setData({ title: e.detail.value }); },
-  onInfo(e) { this.info = e.detail; this.setHero(); },
+  onInfo(e) {
+    this.info = e.detail;
+    const s = this.freeSlot(), k = s ? s.v : '';
+    if (this.freeWho && k !== this.freeKey) this.refresh(); else this.setHero(); // 换了日期：名单里那天方便的跟着换
+  },
+  // 那天方便的球友（资料页「常打时间」）：挑人时单独分一组、排前面；从报名名单生成对阵时人已经定了，不分
+  loadFree() { return cloud.cached('freeCounts').then((r) => { this.freeWho = r.who || null; if (this.freeWho) this.refresh(); }).catch(() => {}); }, // 旧版云函数没有
+  freeSlot() { const i = this.info || {}; return this.data.fromSignup ? null : E.freeSlotOf(i.date || this.date, i.startTime, this.date); },
 
   inputTitle() {
     const title = this.data.title.trim();
@@ -1240,12 +1250,12 @@ Page({
         const { active } = await cloud.cached('listMembers'); // 进页面时预读过
         const G = require('../../utils/stats').GENDER;
         this.prePool = (active || []).filter((m) => m.uid && m.nickname)
-          .map((m) => ({ uid: m.uid, name: m.nickname, g: G[m.gender] || '' }))
-          .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
+          .map((m) => ({ uid: m.uid, name: m.nickname, g: G[m.gender] || '' }));
         done();
       } catch (e) { done(); wx.showToast({ title: e.message || '读取成员失败', icon: 'none' }); return; }
     }
     if (!this.prePool.length) { wx.showToast({ title: '没有可添加的球友', icon: 'none' }); return; }
+    this.prePool = SP.markFree(this.prePool, this.freeWho, this.freeSlot());
     this.preDraft = this.data.pre.slice(); // 在草稿里改，点「确定」才写回 pre
     this.showPreSheet();
   },

@@ -15,6 +15,21 @@ function row(a, b) {
   };
 }
 
+// 那天方便的（资料页「常打时间」）排前面，free 写组名（如「周六方便」），其余照旧按名字排；slot 是 E.freeSlotOf，who 是云端 freeCounts 的 who（没有就都不标）
+function markFree(pool, who, slot) {
+  const ids = (slot && who && who[slot.v]) || [];
+  return (pool || []).map((m) => Object.assign({}, m, { free: ids.indexOf(m.uid) >= 0 ? freeName(slot) : '' }))
+    .sort((a, b) => (b.free ? 1 : 0) - (a.free ? 1 : 0) || a.name.localeCompare(b.name, 'zh'));
+}
+const freeName = (slot) => slot.t + '方便';
+// 分成「周六方便 8」「其他球友 14」两组（12-29 用户选的，不在名字后面加标签）：组名挂在每组第一个人的 head 上；没有人方便就不分组
+function grouped(list) {
+  const a = (list || []).filter((x) => x.free), b = (list || []).filter((x) => !x.free);
+  if (!a.length) return list || [];
+  const lead = (l, t) => l.map((x, i) => (i ? x : Object.assign({}, x, { head: { t, n: l.length } })));
+  return lead(a, a[0].free).concat(lead(b, '其他球友'));
+}
+
 // 给主界面生成 member-sheet 的 list（保持 pool 顺序；同一条目的两人共享同一顺序号）
 function listOf(pool, rows, pair) {
   const order = {};
@@ -27,6 +42,7 @@ function listOf(pool, rows, pair) {
       g: m.g || '',
       on: !!n,
       tag: n ? (pair ? `第 ${n} 队` : String(n)) : '',
+      free: m.free || '',
     };
   });
 }
@@ -50,4 +66,4 @@ function subOf(rows, pair, hint) {
   return pair ? `已选 ${n} 队` : `已选 ${n} 人`;
 }
 
-module.exports = { row, listOf, without, free, subOf };
+module.exports = { row, freeName, markFree, grouped, listOf, without, free, subOf };

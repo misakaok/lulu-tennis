@@ -2,7 +2,7 @@
 //   只有 pkg-manage 分包用，放在分包里不占主包；引用的主包共享文件（rules、event）同步进云函数时路径改成同目录。
 //   私人记录和正式战绩（utils/official.js）是两回事：不进排行、等级分、球员主页，也不和正式战绩相加。
 //   比分用 utils/rules.js 的 checkMatch 校验，胜负由比分算出，不能单独填。
-//   「备注」只能从 NOTE_TAGS 里选（个人主体不放自由文字），没有对手、地点之类的文字字段。
+//   「备注」只能从 NOTE_TAGS 里选（不用过文字检测），没有对手、地点之类的文字字段。
 const R = require('./rules');
 
 const TYPES = { single: '单打', double: '双打' };

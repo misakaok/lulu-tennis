@@ -3,6 +3,7 @@
   <picker mode="date" value="{{v.date}}" start="{{allowPast ? '2000-01-01' : today}}" bindchange="onDate">
     <view class="ef-pick">{{v.date}} <text class="ef-arrow">›</text></view>
   </picker>
+  <text wx:if="{{freeText}}" class="ui-tag ef-free">{{freeText}}</text>
 </view>
 <view class="ef-row">
   <text class="label">开始时间</text>

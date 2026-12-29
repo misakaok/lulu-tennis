@@ -18,8 +18,8 @@ Component({
     // 最近使用的地点（新建活动页传入，utils/places.js 的 recentPlaces）：点选直接填回位置和地点名称，不打开地图
     recent: { type: Array, value: [] },
   },
-  data: { v: EMPTY, today: '', locText: '', locKey: '', courts: E.COURTS.map((c) => c || '待定'), courtIndex: 0, levelOpts: LEVEL_OPTS, levelView: null },
-  lifetimes: { attached() { if (!this.inited) this.init(this.data.value); } },
+  data: { v: EMPTY, today: '', locText: '', locKey: '', courts: E.COURTS.map((c) => c || '待定'), courtIndex: 0, levelOpts: LEVEL_OPTS, levelView: null, freeText: '' },
+  lifetimes: { attached() { if (!this.inited) this.init(this.data.value); this.loadFree(); } },
   methods: {
     init(val) {
       this.inited = true;
@@ -33,7 +33,17 @@ Component({
       this.emit();
     },
     locText(l, p) { return l ? (p && (p.name || p.address)) || '已选择地图位置' : ''; },
-    emit() { this.triggerEvent('change', JSON.parse(JSON.stringify(this.data.v))); },
+    emit() { this.triggerEvent('change', JSON.parse(JSON.stringify(this.data.v))); this.showFree(); },
+    // 选的那天有几个人方便（资料页「常打时间」，云端 freeCounts）：补记以前的活动、没人选、读不到时不显示
+    async loadFree() {
+      try { this.free = (await require('../../../utils/cloud').cached('freeCounts')).counts; } catch (e) { return; } // 旧版云函数没有这个操作
+      this.showFree();
+    },
+    showFree() {
+      const v = this.data.v, slot = this.free ? E.freeSlotOf(v.date, v.startTime, today()) : null;
+      const n = slot ? this.free[slot.v] : 0, freeText = n ? `${slot.t} ${n} 人方便` : '';
+      if (freeText !== this.data.freeText) this.setData({ freeText });
+    },
     set(path, value) { this.setData({ ['v.' + path]: value }); this.emit(); },
 
     onDate(e) { this.set('date', e.detail.value); },

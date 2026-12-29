@@ -72,6 +72,10 @@
 
 .seg.locked { opacity: 0.6; }
 .chip-lv { font-size: 22rpx; margin-left: 8rpx; opacity: 0.75; }
+/* 分组名：「周六方便 8」「其他球友 14」，占满一行 */
+.pick-h { width: 100%; box-sizing: border-box; padding: 8rpx 8rpx 6rpx; font-size: 26rpx; font-weight: 600; color: #5E5E96; }
+.pick-h.rest { margin-top: 20rpx; padding-top: 24rpx; border-top: 1rpx solid #EFEFF6; color: #70708C; }
+.pick-n { margin-left: 10rpx; }
 .muted.top { margin: -8rpx 0 8rpx; padding: 0; }
 .seed-lv { font-size: 22rpx; color: #6E6EA3; font-weight: 600; margin-right: 12rpx; }
 .pills.locked { opacity: 0.6; }

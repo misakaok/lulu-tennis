@@ -37,18 +37,17 @@
   </view>
   <canvas type="2d" id="photo-cv" class="photo-cv"></canvas>
 
-  <!-- 公开展示授权（审核要求：展示昵称和照片前本人知情并同意）：不强制，不同意也能保存资料；之后随时可以开关 -->
-  <view class="card consent {{shown ? '' : 'cs-off'}}">
-    <view class="cs-row" hover-class="tap-row-on" bindtap="toggleShown">
-      <view class="cbox {{shown ? 'on' : ''}}"><text wx:if="{{shown}}" class="ck">✓</text></view>
-      <text class="cs-t">同意向其他成员展示昵称和照片</text>
-    </view>
-    <!-- 说明一行（12-17 审核整改：不写「转发到小程序以外」）；完整说明在授权弹窗里（utils/consent.js）。标题里「同意、其他成员、昵称和照片」和这里的「仍显示昵称」不能删：审核要求事先知情。12-28 只改短、意思没变，说明版本不加 -->
-    <view class="cs-d">不开启也能报名、录分，照片仅自己可见，不进排行榜，积分和对阵图写「球友」；名单、对阵表和比赛记录仍显示昵称。</view>
-    <!-- 只同意过旧版说明的老成员（2026-11-26 说明更新）：点开看新说明再确认；确认后这一行消失，新成员看不到 -->
-    <view wx:if="{{shown && shownOld}}" class="cs-new">
-      <text class="cs-nt">说明已更新：对阵图里也会显示你的昵称和照片</text>
-      <view class="btn-line mini" hover-class="tap-on" bindtap="confirmNew">查看并确认</view>
+  <!-- 只同意过旧版说明的老成员（2026-11-26 说明更新）：点开看新说明再确认；确认后这一行消失，新成员看不到 -->
+  <view wx:if="{{shown && shownOld}}" class="cs-new">
+    <text class="cs-nt">说明已更新：对阵图里也会显示你的昵称和照片</text>
+    <view class="btn-line mini" hover-class="tap-on" bindtap="confirmNew">查看并确认</view>
+  </view>
+
+  <!-- 常打时间（12-29）：选填、可多选；只有本人和管理员看得到（发活动、挑人时用），标题旁那句是告知，不能删 -->
+  <view class="card free-card">
+    <view class="card-title">常打时间<text class="sub">仅管理员可见</text></view>
+    <view class="free-row">
+      <view wx:for="{{frees}}" wx:key="v" class="free-op {{item.on ? 'on' : ''}}" data-v="{{item.v}}" bindtap="pickFree">{{item.t}}</view>
     </view>
   </view>
 
@@ -58,12 +57,22 @@
     
     <view wx:for="{{levels}}" wx:key="v" class="lv {{level === item.v ? 'on' : ''}}" data-v="{{item.v}}" bindtap="pickLevel">
       <view class="radio"><view wx:if="{{level === item.v}}" class="dot"></view></view>
-      <text>{{item.t}}</text>
+      <text class="lv-n num">{{item.n}}</text>
+      <text>{{item.d}}</text>
     </view>
   </view>
 
   <!-- 保存按钮固定在屏幕底部，不用滑到底（2026-12-04） -->
   <view class="pf-bar">
+    <!-- 公开展示授权（审核要求：展示昵称和照片前本人知情并同意）：不强制，不同意也能保存资料；之后随时可以开关。12-29 从卡片移到按钮上面。
+         说明都在弹窗里（utils/consent.js）：勾选时先弹一次、点「同意」才勾上，点《展示说明》随时能看。「同意、其他成员、昵称和照片」不能删：审核要求事先知情 -->
+    <view class="consent">
+      <view class="cs-row" hover-class="tap-row-on" bindtap="toggleShown">
+        <view class="cbox {{shown ? 'on' : ''}}"><text wx:if="{{shown}}" class="ck">✓</text></view>
+        <text class="cs-t">同意向其他成员展示昵称和照片</text>
+      </view>
+      <view class="cs-link" hover-class="tap-on" bindtap="readShown">《展示说明》</view>
+    </view>
     <view class="btn-primary pf-save {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="save">{{isNew ? '完成' : '保存修改'}}</view>
   </view>
 </view>

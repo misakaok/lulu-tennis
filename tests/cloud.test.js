@@ -2442,6 +2442,27 @@ test('照片：小程序端不能冒充检测推送，网关不能写照片字�
   await env.push({ trace_id: 'trace1', result: { suggest: 'pass' } });
   assert.ok(ok(await env.call('stranger', 'photoUrls', { fileIDs: [pf('alice', 'a')] })).files, '新用户也能看公开的照片（12-17 起不看成员记录）');
 });
+test('常打时间（players.freeAt）：只收固定选项，不带就不动、空的能清掉；只有本人读得到；管理员看得到人数和是谁，不算已移除的', async () => {
+  const env = setup();
+  const save = async (who, freeAt) => ok(await env.call(who, 'saveProfile', Object.assign({ name: env.coll('players')['p_' + who].name, gender: 'f' }, freeAt === undefined ? {} : { freeAt })));
+  const kept = () => env.coll('players').p_alice.freeAt;
+  await save('alice', ['sun', '<b>', 'wd', 'wd']);
+  assert.deepStrictEqual(kept(), ['wd', 'sun']);
+  await save('alice', undefined); await save('alice', '乱传');
+  assert.deepStrictEqual(kept(), ['wd', 'sun']);
+  ok(await env.call('alice', 'setShown', { on: true })); // 同意公开展示也不给别人看
+  const seen = async (who) => ok(await env.call(who, 'data', { op: 'get', coll: 'players', where: { _openid: 'alice', self: true } })).data[0].freeAt;
+  assert.deepStrictEqual([await seen('alice'), await seen('bob')], [['wd', 'sun'], undefined]);
+  assert.ok(!/freeAt/.test(JSON.stringify(ok(await env.call('alice', 'dataset')))));
+  await save('bob', ['sun', 'sat']);
+  no(await env.call('alice', 'freeCounts'), /管理员/);
+  const counts = async () => ok(await adminCall(env, 'boss', 'freeCounts'));
+  assert.deepStrictEqual(await counts(), { ok: true, counts: { wd: 1, sat: 1, sun: 2 }, who: { wd: ['alice'], sat: ['bob'], sun: ['alice', 'bob'] } });
+  env.coll('members').bob.status = 'removed';
+  assert.deepStrictEqual((await counts()).counts, { wd: 1, sat: 0, sun: 1 });
+  await save('alice', []);
+  assert.deepStrictEqual([kept(), (await counts()).counts], [[], { wd: 0, sat: 0, sun: 0 }]);
+});
 test('运营统计：因「报名人数不够」删除的活动只给管理员、只回日期时间水平；别的原因和撤回的不算', async () => {
   const env = setup();
   env.coll('draws').d1.date = '2026-11-20';

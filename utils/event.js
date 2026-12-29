@@ -1287,7 +1287,21 @@ function weatherPlan(d, now) {
   return { kind: 'daily', date: d.date, night: !!hm && hm[0] >= 18 };
 }
 
+// 常打时间（12-29 用户要求，资料页选填、可多选，存 players.freeAt）：发活动选日期时显示那天有几个人方便，挑人时单独分一组、排在前面。
+//   只有本人和管理员看得到（云函数 freeCounts），资料页标题旁写明「仅管理员可见」。前端和云函数同一套
+const FREE_TIMES = [{ v: 'wd', t: '工作日晚上' }, { v: 'sat', t: '周六' }, { v: 'sun', t: '周日' }];
+const freeTimesOf = (list) => FREE_TIMES.map((x) => x.v).filter((v) => Array.isArray(list) && list.indexOf(v) >= 0);
+// 活动日期算哪一段；工作日选了 17 点以前开始的不算晚上、比 today 早的（补记以前的活动），返回 null
+function freeSlotOf(date, startTime, today) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || '');
+  if (!m || (today && date < today)) return null;
+  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay();
+  const v = day === 6 ? 'sat' : day === 0 ? 'sun' : startTime && startTime < '17:00' ? '' : 'wd';
+  return FREE_TIMES.find((x) => x.v === v) || null;
+}
+
 module.exports = {
+  FREE_TIMES, freeTimesOf, freeSlotOf,
   weatherPlan, WEATHER_DAYS,
   TITLE_MAX, REASONS, reasonOf, COURTS, courtOf, locationOf, placeOf, titleOf, publicDraw, publicMatch,
   CATEGORIES, categoryOf, categoryText, capacityOf, waitingOf, signupStatus, LEVELS, levelRangeOf, levelRangeText, levelError,

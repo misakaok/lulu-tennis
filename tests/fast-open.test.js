@@ -348,11 +348,11 @@ test('活动详情：管理员打开报名中的活动顺手预读成员列表�
   const v = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {} }, { '../../utils/db': db, '../../utils/cloud': cloud, '../../utils/member': { isAdminLocal: () => true } });
   v.makeCover = () => {}; v.id = 'd1';
   await v.load(); await v.load();
-  assert.deepStrictEqual(asked, ['listMembers'], '只预读一次');
+  assert.deepStrictEqual(asked, ['listMembers', 'freeCounts'], '成员、那天方便的人各只预读一次');
   const u = load('pages/draw-view/draw-view.js', { setNavigationBarTitle() {} }, { '../../utils/db': db, '../../utils/cloud': cloud, '../../utils/member': { isAdminLocal: () => false } });
   u.makeCover = () => {}; u.id = 'd1';
   await u.load();
-  assert.strictEqual(asked.length, 1, '不是管理员不预读');
+  assert.strictEqual(asked.length, 2, '不是管理员不预读');
   assert.ok(read('pages/draw-view/draw-view.wxml').indexOf("{{adminBusy ? '读取成员…' : '＋ 添加报名'}}") >= 0);
   assert.ok(/cloud\.cached\('listMembers'\)/.test(read('pkg-manage/draw-new/draw-new.js')), '创建页也预读');
 });

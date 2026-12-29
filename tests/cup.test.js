@@ -1299,10 +1299,10 @@ test('积分活动页面：创建页默认不计、开启 / 换类别不改已�
 test('授权说明：写明 LULU 积分会展示，没同意时显示「球友」', () => {
   const text = require('../utils/consent').TEXT;
   assert.ok(/LULU 积分/.test(text.split('\n')[0]), '同意的展示位置里有 LULU 积分');
-  assert.ok(/照片仅自己可见，名单和比赛记录仍显示昵称/.test(text));
+  assert.ok(/照片仅自己可见，不进排行榜，积分和对阵图写「球友」，名单和比赛记录仍显示昵称/.test(text));
   assert.ok(text.length <= 90, '弹窗说明保持简短（12-28 用户嫌字太多）');
   const pf = read('pkg-manage/profile/profile.wxml');
-  assert.ok(/同意向其他成员展示昵称和照片/.test(pf) && /照片仅自己可见，不进排行榜，积分和对阵图写「球友」/.test(pf) && /仍显示昵称/.test(pf), '资料页的勾选说明（精简成一行）同步');
+  assert.ok(/同意向其他成员展示昵称和照片/.test(pf) && /bindtap="readShown">《展示说明》</.test(pf), '资料页只留一行，说明点《展示说明》看（12-29 用户要求）');
   assert.ok(!/小程序以外/.test(pf.replace(/<!--[\s\S]*?-->/g, '')), '授权卡不写「转发到小程序以外」（12-17 审核整改）');
 });
 

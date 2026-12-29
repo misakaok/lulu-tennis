@@ -250,7 +250,7 @@ async function loadMatch(matchId, uid, cache) {
 }
 
 // 这场比赛的比分修改记录（比赛详情页显示）：直接改 / 重新录、申请通过、发起人裁定、管理员更正。
-// 只返回谁、什么时候、从多少改成多少；申请和裁定里填的原因是自由文字，不下发（个人主体不展示用户写的文字）
+// 只返回谁、什么时候、从多少改成多少；申请和裁定里填的原因不下发（原因只给相关的人）
 async function changeLog(m) {
   const rows = (await db.collection('requests').where({ matchId: m._id }).limit(100).get()).data;
   const names = {}, out = [];
@@ -769,7 +769,7 @@ async function hasRatedMatch(uid, names) {
   return cand.some((m) => (!m.drawId || !del.has(m.drawId)) && OF.statusOf(m, vmap) === 'official');
 }
 
-async function saveProfile({ name, avatar, level, gender, shown, shownVer }, uid) {
+async function saveProfile({ name, avatar, level, gender, shown, shownVer, freeAt }, uid) {
   const nm = typeof name === 'string' ? name.trim() : '';
   if (!nm) deny('请填写昵称');
   if (nm.length > NAME_MAX) deny(`昵称最多 ${NAME_MAX} 个字`);
@@ -801,6 +801,7 @@ async function saveProfile({ name, avatar, level, gender, shown, shownVer }, uid
     data.startLevel = typeof mine.level === 'number' ? mine.level : DEFAULT_RATING_START;
   }
   if (typeof shown === 'boolean') Object.assign(data, shownPatch(mine, shown, shownVer) || {});
+  if (Array.isArray(freeAt)) data.freeAt = E.freeTimesOf(freeAt); // 常打时间：旧版小程序、没改过的不带，不动
   let savedDoc = mine;
   if (mine) {
     // 改名：旧昵称记进 formerNames，留给本人（历史记录按用户 ID 跟着走，昵称只是展示）
@@ -2945,7 +2946,7 @@ async function drawDetail({ drawId }, uid) {
   ]);
   return {
     draw: E.publicDraw(draw), signups: signups.map(publicSignup),
-    profile: (profs.sort((a, b) => tsOf(a) - tsOf(b)).map(publicPlayer))[0] || null, // 和前端一样：取最早的那条本人资料
+    profile: (profs.sort((a, b) => tsOf(a) - tsOf(b)).map((p) => publicPlayer(p, uid)))[0] || null, // 和前端一样：取最早的那条本人资料
     requests: (requests && requests.v) || null,
     cup: (cup && cup.v) || null,
     lineup: (lineup && lineup.v) || null, // 遭遇赛：哪些队交了阵容、本队交的单打
@@ -3302,7 +3303,7 @@ async function createMemberProfile(target, gender, uid) {
   return { ok: true, created: true };
 }
 
-const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, removeDraw: 1, restoreDraw: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, listMembers: 1, opsDroppedDraws: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, setDrawCup: 1, pinDraw: 1, setFillByes: 1, setPoolTier: 1, bannerAdd: 1, bannerSet: 1, bannerMove: 1, bannerRemove: 1 };
+const ADMIN_ONLY = { createDraw: 1, generateDraw: 1, adminAddSignup: 1, adminRemoveSignup: 1, updateDrawInfo: 1, updateDrawSettings: 1, removeDraw: 1, restoreDraw: 1, setMemberGender: 1, adminClearPhoto: 1, adminFixScore: 1, listMembers: 1, opsDroppedDraws: 1, freeCounts: 1, reviewMember: 1, removeMember: 1, clearMemberHistory: 1, cupSave: 1, cupRemove: 1, cupFromDraw: 1, updateDrawCupKind: 1, setDrawCup: 1, pinDraw: 1, setFillByes: 1, setPoolTier: 1, bannerAdd: 1, bannerSet: 1, bannerMove: 1, bannerRemove: 1 };
 
 // 本人状态：谁都能用，status 一律回 active（旧版小程序据此不进准入页）；顺手登记进成员名单（register）
 async function memberStatus(_d, uid) {
@@ -3323,6 +3324,18 @@ async function memberStatus(_d, uid) {
 async function opsDroppedDraws() {
   const rows = await allDocs('draws', { deleted: true, deleteReason: '报名人数不够' });
   return { list: rows.map((d) => ({ date: d.date || '', startTime: d.startTime || '', level: d.level || null })) };
+}
+
+// 常打时间各有几个人（发活动选日期时看）、分别是谁（挑人时标出来，只回用户 ID）：只给管理员；已移除的成员不算
+async function freeCounts() {
+  const rows = await allDocs('players', { self: true });
+  const free = {};
+  rows.sort((a, b) => tsOf(a) - tsOf(b)).forEach((p) => { if (p._openid && !free[p._openid]) free[p._openid] = E.freeTimesOf(p.freeAt); }); // 多条资料取最早的，和 profileOf 一样
+  const ids = Object.keys(free).filter((id) => free[id].length);
+  const active = ids.length ? await activeSet(ids) : {};
+  const counts = {}, who = {};
+  E.FREE_TIMES.forEach(({ v }) => { who[v] = ids.filter((id) => active[id] && free[id].indexOf(v) >= 0); counts[v] = who[v].length; });
+  return { counts, who };
 }
 
 async function listMembers() {
@@ -3434,11 +3447,13 @@ const GW_ORDER = {
   verified: { _id: 1 },
 };
 const isPlain = (v) => v === null || ['string', 'number', 'boolean'].indexOf(typeof v) >= 0;
-function publicPlayer(d) {
+// uid：正在看的人。常打时间（freeAt）这里只给本人，管理员走 freeCounts
+function publicPlayer(d, uid) {
   if (!d) return d;
   const out = {};
   DATASET_PLAYER_FIELDS.forEach((k) => { if (d[k] !== undefined) out[k] = d[k]; });
   if (!isShown(d)) delete out.photo; // 没同意公开展示：照片不下发（和 dataset 一致）
+  if (uid && d._openid === uid && d.freeAt !== undefined) out.freeAt = d.freeAt;
   return out;
 }
 function publicSignup(s) {
@@ -3469,10 +3484,10 @@ async function attachSignBrief(rows) {
     d.signBrief = { used: st.used, cap: st.cap, waiting: st.waiting, people };
   });
 }
-async function dataGateway({ op, coll, where, orders, skip, limit, id }) {
+async function dataGateway({ op, coll, where, orders, skip, limit, id }, uid) {
   if (typeof coll !== 'string' || !own(GW_READ, coll)) deny('没有权限查看这些内容');
   const col = db.collection(coll);
-  const visible = coll === 'draws' ? E.publicDraw : coll === 'matches' ? publicMatch : coll === 'players' ? publicPlayer : coll === 'signups' ? publicSignup : (d) => d;
+  const visible = coll === 'draws' ? E.publicDraw : coll === 'matches' ? publicMatch : coll === 'players' ? (d) => publicPlayer(d, uid) : coll === 'signups' ? publicSignup : (d) => d;
   if (op === 'get' || op === 'count') {
     if (where !== undefined && !plainObj(where)) deny('查询条件不支持');
     if (skip !== undefined && (!Number.isInteger(skip) || skip < 0)) deny('查询条件不支持');
@@ -4106,7 +4121,7 @@ async function cupList(_d, uid) {
   return { list: admin ? out : await cupMask(out, uid), admin };
 }
 
-const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, listMembers, opsDroppedDraws, reviewMember, removeMember, clearMemberHistory, setMemberGender, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, setBout, removeDraw, restoreDraw, pinDraw, closeDraw, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, bannerList, bannerAdd, bannerSet, bannerMove, bannerRemove, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove };
+const ACTIONS = { data: dataGateway, cupSave, cupRemove, cupList, cupFromDraw, updateDrawCupKind, setDrawCup, memberStatus, listMembers, opsDroppedDraws, freeCounts, reviewMember, removeMember, clearMemberHistory, setMemberGender, resolveFixture, adminFixScore, requestScoreChange, respondScoreChange, ruleScoreChange, cancelScoreChange, requestWithdraw, handleWithdraw, drawRequests, submitLineup, revealLineups, setPoolTier, recordEventMatch, matchState, signUp, adminAddSignup, adminRemoveSignup, cancelSignup, saveProfile, setShown, createDraw, generateDraw, updateDrawInfo, updateDrawSettings, setFillByes, setBout, removeDraw, restoreDraw, pinDraw, closeDraw, dataset, drawDetail, drawWeather, mySignups, setFixtureSlot, confirmResult, revokeMatch, setPhoto, myPhoto, photoUrls, adminClearPhoto, bannerList, bannerAdd, bannerSet, bannerMove, bannerRemove, growthList, growthSave, growthRemove, growthClear, courtList, courtSave, courtRemove, trainingList, trainingSave, trainingRemove, goalSave, trainingImport, racketList, racketSave, racketRemove, racketLogSave, racketLogRemove };
 
 exports.main = async (event) => {
   // 微信消息推送（图片检测结果）：只认平台标记的来源 SOURCE = wx_callback（客户端改不了）；

@@ -1,4 +1,4 @@
-// 编辑球员资料：照片、昵称、性别、网球等级（自评）
+// 编辑球员资料：照片、昵称、性别、常打时间（选填）、网球等级（自评）
 //   照片：相册 / 拍照 → 1:1 裁剪 → 缩放成 1080×1080 → 上传 → 微信图片检测通过后才显示（utils/photo.js、云函数 setPhoto）；
 //   先审后显：选好、上传、检测期间头像框都保持原来的照片或首字，不显示新照片，只用文字说明
 // 比赛场数、胜率、排名由比赛记录自动计算，这里不能改。
@@ -18,9 +18,12 @@ const STATE_TEXT = {
   error: '最近上传的照片没有通过检测，请换一张',
 };
 
+// 常打时间的三个按钮，选中的带 on
+const freeView = (list) => E.FREE_TIMES.map((x) => ({ v: x.v, t: x.t, on: E.freeTimesOf(list).indexOf(x.v) >= 0 }));
+
 Page({
   data: {
-    name: '', gender: '', level: R.DEFAULT_LEVEL, levels: R.SELF_LEVELS, isNew: true, saving: false, tip: '',
+    name: '', gender: '', level: R.DEFAULT_LEVEL, levels: R.SELF_LEVELS.map((x) => ({ v: x.v, n: x.t.slice(0, 3), d: x.t.slice(4) })), frees: freeView([]), isNew: true, saving: false, tip: '',
     photoShow: '', photoNew: false, // photoNew：选好了还没上传（第一次设置资料 / 上次没传成功）
     photoBase: '', photoReady: false, // 进页面先显示的本人头像（本机缩略图），原图（photoShow）加载完再盖上，不闪
     hasPhoto: false, stateText: '', initial: '', color: '#C9C9DE',
@@ -72,6 +75,7 @@ Page({
     if (!ed.name) d.name = p.name || '';
     if (!ed.gender) d.gender = p.gender || '';
     if (!ed.level) d.level = typeof p.level === 'number' ? p.level : R.DEFAULT_LEVEL;
+    if (!ed.free) d.frees = freeView(p.freeAt);
     if (!ed.shown) {
       d.shown = p.shown === true;
       d.shownOld = d.shown && !C.latest(p); // 只同意过旧版说明：显示「说明已更新」那一行
@@ -202,6 +206,8 @@ Page({
     this.setData({ shown: true, shownOld: false });
     return true;
   },
+  // 点《展示说明》：只看，不改勾选
+  readShown() { wx.showModal({ title: C.TITLE, content: C.TEXT, showCancel: false, confirmText: '知道了' }); },
   // 只同意过旧版说明的老成员：看新说明，点同意就记成新版（取消什么都不改，小程序里照常展示）
   confirmNew() {
     if (this.data.saving) return Promise.resolve(false);
@@ -247,6 +253,12 @@ Page({
   pickGender(e) { this.touch('gender'); this.setData({ gender: e.currentTarget.dataset.v }); },
   pickLevel(e) { this.touch('level'); this.setData({ level: Number(e.currentTarget.dataset.v) }); },
 
+  // 常打时间：可多选，再点一下取消；改过才跟着保存
+  pickFree(e) {
+    this.touch('free');
+    this.setData({ frees: this.data.frees.map((x) => (x.v === e.currentTarget.dataset.v ? Object.assign({}, x, { on: !x.on }) : x)) });
+  },
+
   async save() {
     const name = (this.data.name || '').trim();
     if (!name) { wx.showToast({ title: '请填写昵称', icon: 'none' }); return; }
@@ -268,7 +280,7 @@ Page({
       wx.showLoading({ title: '保存中', mask: true });
       // 先保存资料（第一次设置时要先有资料才能传照片），再上传照片提交检测
       const sendShown = this.data.isNew || !!this.shownPending;
-      await db.saveMyProfile({ name, avatar: this.avatar, level: this.data.level, gender: this.data.gender, shown: sendShown ? !!this.data.shown : undefined }); // 第一次设置资料（或进页还没读完时就点了勾选）：带上勾选结果（不勾就是不同意，不强制）；已有资料的授权在勾选时已经单独保存，这里不带，免得旧缓存覆盖
+      await db.saveMyProfile({ name, avatar: this.avatar, level: this.data.level, gender: this.data.gender, shown: sendShown ? !!this.data.shown : undefined, freeAt: this.edited && this.edited.free ? this.data.frees.filter((x) => x.on).map((x) => x.v) : undefined }); // 第一次设置资料（或进页还没读完时就点了勾选）：带上勾选结果（不勾就是不同意，不强制）；已有资料的授权在勾选时已经单独保存，这里不带，免得旧缓存覆盖
       // 资料已经建好：之后（例如照片没传上去再点保存重试、单独换照片）都按「已有资料」处理，不再当第一次设置
       this.shownPending = false;
       if (this.data.isNew) this.setData({ isNew: false });

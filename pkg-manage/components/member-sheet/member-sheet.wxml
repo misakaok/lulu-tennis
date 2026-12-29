@@ -4,11 +4,14 @@
   <input class="ms-q" placeholder="搜索球员" placeholder-class="ms-ph" value="{{q}}" bindinput="onQ" confirm-type="search" />
   <scroll-view scroll-y class="ms-list">
     <view class="ms-chips">
-      <view wx:for="{{shown}}" wx:key="uid" class="ms-chip {{item.on ? 'on' : ''}} {{item.off ? 'off' : ''}}" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="tap">
-        <pl-av class="avatar sm ms-av" uid="{{item.av || item.uid}}" name="{{item.name}}" gender="{{item.g}}" />
-        <text class="ms-n">{{item.name}}</text>
-        <text wx:if="{{item.tag}}" class="ms-tag">{{item.tag}}</text>
-      </view>
+      <block wx:for="{{shown}}" wx:key="uid">
+        <view wx:if="{{item.head}}" class="pick-h {{index ? 'rest' : ''}}">{{item.head.t}}<text class="pick-n num">{{item.head.n}}</text></view>
+        <view class="ms-chip {{item.on ? 'on' : ''}} {{item.off ? 'off' : ''}}" hover-class="tap-on" data-uid="{{item.uid}}" bindtap="tap">
+          <pl-av class="avatar sm ms-av" uid="{{item.av || item.uid}}" name="{{item.name}}" gender="{{item.g}}" />
+          <text class="ms-n">{{item.name}}</text>
+          <text wx:if="{{item.tag}}" class="ms-tag">{{item.tag}}</text>
+        </view>
+      </block>
     </view>
     <view wx:if="{{!shown.length}}" class="ms-none">{{q ? '没有找到「' + q + '」' : empty}}</view>
   </scroll-view>
