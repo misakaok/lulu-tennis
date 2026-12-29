@@ -1,6 +1,7 @@
 // 活动首页的轮播照片（管理员在 pkg-manage/banners 上传，云端检测通过才下发）
 //   本机存照片文件（USER_DATA_PATH/bn/）和清单（banner_files），不存临时链接；24 小时内云端确认过的，启动第一帧直接用，
-//   后台照样再问一次，撤下的马上删。没读到云端时保留手上的
+//   后台照样再问一次，撤下的马上删。没读到云端时保留手上的。
+//   管理页改完照片拿到新名单就 adopt()：停在后台的首页（subs）马上换好，切回去不会先闪一下旧照片
 const E = require('./event');
 const KEY = 'banner_files';
 const FRESH_MS = 24 * 3600 * 1000;
@@ -27,13 +28,31 @@ function first() {
   return r.list.map((b) => ({ id: b.id, drawId: b.drawId, src: localOf(b.id) }));
 }
 
+const subs = new Set(); // 活动首页：名单换了就调 fn(新名单)
+let ver = 0;            // 管理页给过更新的名单：之前发出去、还没回来的读取不用
+let stale = false;      // 管理页给过名单：60 秒缓存里的可能更旧，下次直接问云端
+
 // 读云端：返回 [{ id, drawId, src }]；读不到返回 null。force：不用 60 秒缓存（链接过期时）
 async function load(force) {
   let list;
+  const v = ver;
   try {
     const cloud = require('./cloud');
-    list = (await (force ? cloud.fresh('bannerList') : cloud.cached('bannerList'))).list || [];
+    list = (await (force || stale ? cloud.fresh('bannerList') : cloud.cached('bannerList'))).list || [];
   } catch (e) { console.warn('[轮播图] 读取失败', e && e.message); return null; }
+  if (v !== ver) return null;
+  stale = false;
+  return take(list);
+}
+// 管理页刚读到的名单（只传检测通过的）；local：{ id: 本机文件 }，刚传的那几张直接用，不等下载
+function adopt(list, local) {
+  ver++;
+  stale = true;
+  const out = take(list, local);
+  subs.forEach((fn) => { try { fn(out); } catch (e) { console.error(e); } });
+}
+// 换成这份名单：记到本机、删掉撤下的文件、下载新的
+function take(list, local) {
   const old = {};
   read().list.forEach((b) => { old[b.id] = b; });
   const next = list.map((b) => ({ id: b.id, drawId: b.drawId || '', ok: !!(old[b.id] && old[b.id].ok) }));
@@ -41,8 +60,8 @@ async function load(force) {
   Object.keys(old).forEach((id) => { if (!keep.has(id)) unlink(id); });
   rec = { at: Date.now(), list: next };
   write();
-  const out = list.map((b, i) => ({ id: b.id, drawId: next[i].drawId, src: next[i].ok ? localOf(b.id) : b.url }));
-  out.forEach((b, i) => { if (!next[i].ok) save(b.id, b.src); });
+  const out = list.map((b, i) => ({ id: b.id, drawId: next[i].drawId, src: next[i].ok ? localOf(b.id) : (local && local[b.id]) || b.url }));
+  list.forEach((b, i) => { if (!next[i].ok) save(b.id, b.url); });
   return out;
 }
 
@@ -95,4 +114,4 @@ async function upload(filePath, uid) {
   return (await require('./cloud').call('bannerAdd', { fileID })).id;
 }
 
-module.exports = { first, load, drop, champOf, upload };
+module.exports = { first, load, adopt, subs, drop, champOf, upload };

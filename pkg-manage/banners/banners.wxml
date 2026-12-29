@@ -1,9 +1,8 @@
 <view class="page">
-  <!-- 每张照片按首页的样子预览：底部淡紫晕染 + 冠军 -->
+  <!-- 每张照片按首页的样子预览：照片 + 左下角冠军 -->
   <view wx:for="{{list}}" wx:key="id" class="card bn">
     <view class="bn-pic {{item.src ? '' : 'none'}}">
       <image wx:if="{{item.src}}" class="bn-img" src="{{item.src}}" mode="aspectFill" />
-      <view wx:if="{{item.src}}" class="bn-fade"></view>
       <text wx:if="{{item.state}}" class="ui-tag {{item.cls}} bn-st">{{item.state}}</text>
       <view wx:if="{{item.champ}}" class="bn-cap"><view class="bn-champ"><text class="ui-tag lime bn-ct">冠军</text><text class="bn-cn">{{item.champ}}</text></view><view class="bn-ce">{{item.title}}</view></view>
     </view>

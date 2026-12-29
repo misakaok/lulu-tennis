@@ -304,4 +304,58 @@ test('首页轮播管理页：中途退出就停，不在别的页面弹窗、�
   });
 });
 
+test('轮播照片上不盖渐变（发朦看不清），白字靠阴影；首页大图底边是直的', () => {
+  const read = (f) => require('fs').readFileSync(path.join(ROOT, f), 'utf8');
+  for (const [d, cap] of [['pages/draw/draw', 'hero-cap'], ['pkg-manage/banners/banners', 'bn-cap']]) {
+    assert.ok(!/(hero|bn)-fade/.test(read(d + '.wxml') + read(d + '.wxss')), d);
+    assert.ok(new RegExp(`\\.${cap} \\{[^}]*text-shadow`).test(read(d + '.wxss')), cap);
+  }
+  assert.ok(!/border-radius/.test(read('pages/draw/draw.wxss').match(/\.hero \{[^}]*\}/)[0]));
+});
+
+test('轮播照片：管理页换完照片，后台的首页马上换好（刚传的用本机文件），切回去不闪旧照片；之前没回来的旧读取不用；离开首页后不再更新', async () => {
+  const B = require('../utils/banner'), cloud = require('../utils/cloud'), db = require('../utils/db');
+  const downloads = [];
+  global.wx = {
+    env: { USER_DATA_PATH: 'u' }, getStorageSync() {}, setStorageSync() {}, setStorage() {}, hideShareMenu() {}, showToast() {},
+    getFileSystemManager: () => ({ mkdirSync() {}, unlinkSync() {}, saveFile() {} }), downloadFile: (o) => downloads.push(o.url),
+  };
+  const pages = {};
+  const mk = (name, extra) => {
+    let def; global.Page = (o) => { def = o; };
+    const f = require.resolve('../' + name); delete require.cache[f]; require(f);
+    return pages[name] = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(p) { Object.assign(this.data, p); } }, extra);
+  };
+  const old = [cloud.cached, cloud.fresh, db.drawsShared, db.matchesShared];
+  const ids = () => home.data.banners.map((b) => [b.id, b.src]);
+  const home = mk('pages/draw/draw', { hidden: true, bannerSrc: [{ id: 'old', drawId: '', src: 'u/bn/old.jpg' }] });
+  try {
+    B.subs.add(home.onBanners = (l) => home.useBanners(l));
+    home.render();
+    assert.deepStrictEqual(ids(), [['old', 'u/bn/old.jpg']]);
+    let release; cloud.cached = () => new Promise((r) => { release = r; });
+    const late = home.loadBanners();
+    [db.drawsShared, db.matchesShared] = [async () => [], async () => []];
+    cloud.fresh = async () => ({ max: 6, list: [
+      { id: 'n1', drawId: '', url: 'https://t/n1', status: 'pass' }, { id: 'n2', drawId: '', url: 'https://t/n2', status: 'checking' }, { id: 'n3', drawId: '', url: 'https://t/n3', status: 'pass' }] });
+    const mg = mk('pkg-manage/banners/banners', { temp: { n1: 'tmp/n1.jpg' } });
+    await mg.load();
+    const now = [['n1', 'tmp/n1.jpg'], ['n3', 'https://t/n3']];
+    assert.deepStrictEqual(ids(), now, '检测中的不给首页');
+    assert.deepStrictEqual(downloads, ['https://t/n1', 'https://t/n3'], '照常存到本机');
+    release({ list: [{ id: 'old', drawId: '', url: 'https://t/old' }] }); await late;
+    assert.deepStrictEqual(ids(), now, '晚回来的旧名单不用');
+    cloud.cached = async () => ({ list: [{ id: 'old', drawId: '', url: 'https://t/old' }] }); // 60 秒缓存里还是旧的
+    cloud.fresh = async () => ({ list: [{ id: 'n1', drawId: '', url: 'https://t/x1' }, { id: 'n3', drawId: '', url: 'https://t/x3' }] });
+    await home.loadBanners();
+    assert.deepStrictEqual(ids(), now, '切回首页直接问云端，不用旧缓存；同一张照片不换地址');
+    mg.gone = true; cloud.fresh = async () => ({ max: 6, list: [] });
+    await mg.load();
+    assert.deepStrictEqual([ids(), home.data.dots.length], [[], 3], '全删了：回到自带的 3 张');
+    home.onUnload();
+    assert.strictEqual(B.subs.has(home.onBanners), false);
+  } finally { [cloud.cached, cloud.fresh, db.drawsShared, db.matchesShared] = old; B.subs.clear(); }
+  assert.ok(/BN\.subs\.add\(this\.onBanners/.test(require('fs').readFileSync(path.join(ROOT, 'pages/draw/draw.js'), 'utf8')));
+});
+
 module.exports = T;

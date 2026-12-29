@@ -149,6 +149,7 @@ Page({
     this.initMemberCache();
   },
   initMemberCache() {
+    BN.subs.add(this.onBanners = (list) => this.useBanners(list)); // 管理页换了照片：在后台就先换好
     this.bannerSrc = BN.first(); // 本机存着的轮播照片（24 小时内确认过的）：第一帧就画
     this.myId = db.cachedOpenid ? db.cachedOpenid() : '';
     this.signups = (db.cachedMySignups && db.cachedMySignups()) || [];
@@ -199,7 +200,7 @@ Page({
     } finally { this.restoring = false; }
   },
   onHide() { this.hidden = true; this.heroStop(); this.cdStop(); },
-  onUnload() { this.gone = true; this.hidden = true; this.heroStop(); this.cdStop(); },
+  onUnload() { BN.subs.delete(this.onBanners); this.gone = true; this.hidden = true; this.heroStop(); this.cdStop(); },
   // 「我的下一场」卡片顶上的倒计时（12-28 用户选的）：只在看着这一栏时走，字变了才更新；切走就停
   cdStart() {
     this.cdStop();
@@ -235,7 +236,10 @@ Page({
   okBanners(list) { return list.filter((b) => !(this.bannerBad && this.bannerBad[b.id] > 1)); },
   async loadBanners() {
     const list = await BN.load();
-    if (!list || this.gone) return; // 没读到：照旧显示手上的
+    if (list) this.useBanners(list); // 没读到：照旧显示手上的
+  },
+  useBanners(list) {
+    if (this.gone) return;
     const next = this.okBanners(list);
     const sig = (l) => JSON.stringify((l || []).map((b) => [b.id, b.drawId]));
     if (sig(next) === sig(this.bannerSrc)) return;

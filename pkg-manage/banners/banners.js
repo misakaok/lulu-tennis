@@ -23,7 +23,9 @@ Page({
     const seq = this.loadSeq = (this.loadSeq || 0) + 1;
     try {
       const [r, draws, matches] = await Promise.all([cloud.fresh('bannerList', { manage: true }), db.drawsShared(), db.matchesShared()]);
-      if (seq !== this.loadSeq || this.gone) return;
+      if (seq !== this.loadSeq) return;
+      BN.adopt(r.list.filter((b) => b.status === 'pass'), this.temp); // 后台的活动首页马上换好（离开这一页了也要）
+      if (this.gone) return;
       const by = {};
       matches.forEach((m) => { if (m.drawId) (by[m.drawId] = by[m.drawId] || []).push(m); });
       const won = draws.map((d) => ({ id: d._id, date: d.date || '', title: d.title, champ: BN.champOf(d, by[d._id] || []) })).filter((x) => x.champ)
