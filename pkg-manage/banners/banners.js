@@ -59,7 +59,7 @@ Page({
   },
   // 一次只做一件事；失败弹窗说明
   async run(title, fn) {
-    if (this.data.busy) return;
+    if (this.data.busy || this.picking) return; // 裁剪间隙误点了卡片按钮也不做，不然裁好的照片传不了
     this.setData({ busy: true });
     wx.showLoading({ title, mask: true });
     let err = null;
@@ -78,14 +78,14 @@ Page({
       return;
     } finally { this.picking = false; }
     const { paths, failed } = got, n = paths.length;
-    if (!n && !failed) return;
+    if (this.gone || (!n && !failed)) return;
     let done = 0;
     await this.run('上传照片', async () => {
       let why = failed ? '裁剪失败，请重试' : '';
       if (n) {
         const canvas = await this.canvas(), uid = await db.myOpenid();
         // 新传的排在最前面：从最后选的开始传，传完先选的在前
-        for (let i = 0; i < n; i++) {
+        for (let i = 0; i < n && !this.gone; i++) { // 中途退出页面：剩下的不传
           if (n > 1) wx.showLoading({ title: `上传 ${i + 1} / ${n}`, mask: true });
           try {
             const file = await P.toSize(canvas, paths[n - 1 - i], W, H);
@@ -94,11 +94,13 @@ Page({
           } catch (e) { console.error(e); why = e.message || '请稍后再试'; } // 一张没成功，其他照样传
         }
       }
+      if (this.gone) return; // 已经在别的页面了，不弹窗
       const bad = n + failed - done;
       if (!bad) return;
       if (done) await this.load();
       throw new Error(n + failed > 1 ? `传好 ${done} 张，${bad} 张没成功：${why}` : why);
     });
+    if (this.gone) return;
     if (done) wx.pageScrollTo({ scrollTop: 0, duration: 0 }); // 新照片排在最前面，上传框在最下面
     if (this.checking) this.poll(0);
   },

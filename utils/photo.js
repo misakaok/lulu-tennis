@@ -304,6 +304,7 @@ async function crop(src, scale) {
   if (!wx.cropImage) return src; // 基础库低于 2.26.0 没有裁剪：缩放时居中取正方形
   try { return (await p(wx.cropImage, { src, cropScale: scale })).tempFilePath; } catch (e) {
     if (/cancel/.test((e && e.errMsg) || '')) return '';
+    console.error('[照片] 裁剪失败', e && e.errMsg);
     throw new Error('裁剪失败，请重试');
   }
 }
@@ -314,11 +315,16 @@ async function pick(source, scale = '1:1') {
   return src ? crop(src, scale) : '';
 }
 // 一次选多张，再一张一张裁：裁剪时点取消的那张跳过，裁剪失败的计入 failed，都不影响其他张
+//   失败的隔一会儿再试一次：上一张的裁剪页可能还没完全退出
+const CROP_RETRY_MS = 350;
 async function pickMany(source, scale, count) {
   const paths = [];
   let failed = 0;
   for (const src of await choose(source, count)) {
-    try { const x = await crop(src, scale); if (x) paths.push(x); } catch (e) { failed++; }
+    try {
+      const x = await crop(src, scale).catch(() => new Promise((r) => setTimeout(r, CROP_RETRY_MS)).then(() => crop(src, scale)));
+      if (x) paths.push(x);
+    } catch (e) { failed++; }
   }
   return { paths, failed };
 }

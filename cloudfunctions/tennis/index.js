@@ -1131,7 +1131,7 @@ async function bannerOf(id) {
 }
 async function bannerAdd({ fileID, drawId }, uid) {
   if (!photoPathOk(fileID, uid)) deny('照片位置不对，请重新选择');
-  let snapshot = '', id = '';
+  let snapshot = '', id = '', saved = false;
   try {
     const link = await bannerDraw(drawId);
     const live = (await allDocs(BANNERS, {})).filter((b) => b.status === 'pass' || b.status === 'checking');
@@ -1148,14 +1148,17 @@ async function bannerAdd({ fileID, drawId }, uid) {
     // 两位管理员同时传：写进去之后再数一次，超了就撤掉自己这张（都先写后数，至少有一方数得到）
     if ((await allDocs(BANNERS, {})).filter((b) => b.status === 'pass' || b.status === 'checking').length > BANNER_MAX) deny(`最多放 ${BANNER_MAX} 张，请先删掉一张`);
     await db.collection('avatar_checks').doc(trace).set({ data: { kind: 'banner', bannerId: id, uid, fileID: snapshot, status: 'checking', at: now, createdAt: db.serverDate() } });
-    // 检测结果已经先到了：现在补处理
-    const early = await getPhotoCheck(EARLY + trace);
+    saved = true;
+    // 检测结果已经先到了：现在补处理（读出错再读一次）
+    const early = await getPhotoCheck(EARLY + trace).catch(() => getPhotoCheck(EARLY + trace));
     if (early) {
       await settleBanner(trace, early.result, early.label);
       try { await db.collection('avatar_checks').doc(EARLY + trace).remove(); } catch (e) {}
     }
     return { id };
   } catch (e) {
+    // 照片和检测记录都写好了才出错的：照常等推送，不撤（和 setPhoto 一样；一直等不到的 1 小时后判为出错）
+    if (saved) { console.error('[轮播图] 查提前到的结果出错', e && (e.errMsg || e.message)); return { id }; }
     await removeFiles([snapshot]);
     if (snapshot) { try { await db.collection(BANNERS).doc(id).remove(); } catch (x) {} }
     if (e instanceof Deny) throw e;

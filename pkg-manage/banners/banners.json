@@ -1,5 +1,6 @@
 {
   "navigationBarTitleText": "首页轮播",
+  "enablePullDownRefresh": true,
   "enableShareAppMessage": false,
   "enableShareTimeline": false
 }

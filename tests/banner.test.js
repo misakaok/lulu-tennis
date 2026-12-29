@@ -221,4 +221,87 @@ test('首页轮播管理页：一次选多张，只能选到放满；取消裁�
   } finally { [P.toSize, B.upload, db.myOpenid, console.error] = old; }
 });
 
+test('轮播照片：检测记录写好后查提前到的结果超时，照片不撤、推送到了照常公开；只超时一次就重读', async () => {
+  const env = setup();
+  let hits = 0, max = 2;
+  env.beforeDocGet = (c, id) => { if (c === 'avatar_checks' && String(id).indexOf('early-') === 0 && hits < max) { hits++; throw Object.assign(new Error('database timeout'), { errCode: -501001 }); } };
+  const { id } = ok(await asAdmin(env, 'bannerAdd', { fileID: pf('alice', 'a') }));
+  assert.strictEqual(hits, 2);
+  const file = env.coll('banners')[id].fileID;
+  assert.ok(file && !env.deletedFiles.includes(file));
+  await pass(env, 1);
+  assert.deepStrictEqual(ok(await env.call('bob', 'bannerList')).list.map((b) => b.id), [id]);
+  hits = 0; max = 1;
+  env.checkMedia = () => ({ errCode: 0, traceId: 'fast' });
+  env.put('avatar_checks', { _id: 'early-fast', status: 'early', result: 'pass', label: 100, at: Date.now() });
+  const b = ok(await asAdmin(env, 'bannerAdd', { fileID: pf('alice', 'b') }));
+  assert.deepStrictEqual([hits, env.coll('banners')[b.id].status], [1, 'pass']);
+});
+
+test('下拉刷新：写了 onPullDownRefresh 的页面，json 里都要打开', () => {
+  const fs = require('fs'), app = require('../app.json');
+  const pages = app.pages.concat(...(app.subpackages || app.subPackages || []).map((s) => s.pages.map((x) => s.root.replace(/\/$/, '') + '/' + x)));
+  const has = pages.filter((x) => /onPullDownRefresh/.test(fs.readFileSync(path.join(ROOT, x + '.js'), 'utf8')));
+  assert.ok(has.includes('pkg-manage/banners/banners'));
+  assert.deepStrictEqual(has.filter((x) => JSON.parse(fs.readFileSync(path.join(ROOT, x + '.json'), 'utf8')).enablePullDownRefresh !== true), []);
+});
+
+// 管理页 + 假的选图、裁剪、上传；hook 里可以改
+async function withPage(files, fn) {
+  const P = require('../utils/photo'), B = require('../utils/banner'), db = require('../utils/db'), cloud = require('../utils/cloud');
+  const old = [P.toSize, B.upload, db.myOpenid, console.error, cloud.call, global.setTimeout];
+  const h = { sent: [], modals: [], calls: [], waits: [], scrolls: 0, loading: 0, crop: (o) => o.success({ tempFilePath: o.src + '1' }), upload: async () => {} };
+  let def; global.Page = (o) => { def = o; };
+  global.wx = {
+    getStorageSync() {}, setStorageSync() {}, setStorage() {}, showLoading() { h.loading = 1; }, hideLoading() { h.loading = 0; }, pageScrollTo() { h.scrolls++; }, showModal: (o) => h.modals.push(o.content),
+    chooseMedia: (o) => o.success({ tempFiles: files.map((x) => ({ tempFilePath: x })) }), cropImage: (o) => h.crop(o),
+  };
+  const f = require.resolve('../pkg-manage/banners/banners'); delete require.cache[f]; require(f);
+  h.pg = Object.assign({}, def, { temp: {}, data: Object.assign({}, def.data, { ready: true, live: 0, max: 6, opts: [{ id: '' }] }), setData(p) { Object.assign(this.data, p); }, canvas: async () => ({}), load: async () => {} });
+  try {
+    console.error = () => {};
+    P.toSize = async (c, src) => src;
+    db.myOpenid = async () => 'alice';
+    cloud.call = async (a) => { h.calls.push(a); return {}; };
+    B.upload = async (x) => { await h.upload(x); h.sent.push(x); return 'id-' + x; };
+    global.setTimeout = (cb, ms) => { h.waits.push(ms); return old[5](cb, 0); };
+    await fn(h);
+  } finally { [P.toSize, B.upload, db.myOpenid, console.error, cloud.call, global.setTimeout] = old; }
+}
+
+test('首页轮播管理页：裁剪失败的隔一会儿再试一次，还不行才算没成功；取消的不重试', () => withPage(['a', 'b', 'c'], async (h) => {
+  const tried = [];
+  h.crop = (o) => {
+    tried.push(o.src);
+    if (o.src === 'a') return o.fail({ errMsg: 'cropImage:fail cancel' });
+    if (o.src === 'c' || tried.filter((x) => x === 'b').length === 1) return o.fail({ errMsg: 'cropImage:fail' });
+    o.success({ tempFilePath: o.src + '1' });
+  };
+  await h.pg.add();
+  assert.deepStrictEqual([tried, h.waits, h.sent], [['a', 'b', 'b', 'c', 'c'], [350, 350], ['b1']]);
+  assert.deepStrictEqual(h.modals, ['传好 1 张，1 张没成功：裁剪失败，请重试']);
+}));
+
+test('首页轮播管理页：裁剪间隙误点卡片按钮不起作用，裁好的照片照样上传', () => withPage(['a', 'b'], async (h) => {
+  const ev = { currentTarget: { dataset: { id: 'x' } }, detail: { value: 0 } };
+  h.crop = (o) => { h.pg.moveUp(ev); h.pg.setChamp(ev); o.success({ tempFilePath: o.src + '1' }); };
+  await h.pg.add();
+  assert.deepStrictEqual([h.calls, h.sent, h.modals], [[], ['b1', 'a1'], []]);
+  await h.pg.run('保存中', async () => { h.calls.push('after'); });
+  assert.deepStrictEqual(h.calls, ['after'], '传完按钮照常能用');
+}));
+
+test('首页轮播管理页：中途退出就停，不在别的页面弹窗、滚动，「上传中」要收掉', async () => {
+  await withPage(['a', 'b'], async (h) => {
+    h.crop = (o) => { h.pg.onUnload(); o.success({ tempFilePath: o.src + '1' }); };
+    await h.pg.add();
+    assert.deepStrictEqual([h.sent, h.modals, h.scrolls, h.loading], [[], [], 0, 0]);
+  });
+  for (const bad of [false, true]) await withPage(['a', 'b', 'c'], async (h) => {
+    h.upload = async () => { h.pg.onUnload(); if (bad) throw new Error('网络不好'); };
+    await h.pg.add();
+    assert.deepStrictEqual([h.sent, h.modals, h.scrolls, h.loading], [bad ? [] : ['c1'], [], 0, 0]);
+  });
+});
+
 module.exports = T;
