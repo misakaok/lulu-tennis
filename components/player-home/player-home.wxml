@@ -90,16 +90,21 @@
 
 <block wx:if="{{view.profile}}">
 
-  <!-- 单打 · 双打（「我的」页不显示）：各几胜几负并排，下面一行是一起打得最多的搭档（满 3 场才有） -->
+  <!-- 单打 · 双打（「我的」页不显示）：各几胜几负并排，下面是一起打得最多的搭档（满 3 场才有）和最佳胜场（赢过的对手里等级最高的那场，没赢过就没有） -->
   <view wx:if="{{sd}}" class="card sd">
-    <view class="sd-g">
+    <view class="sd-g {{sd.rows.length === 1 ? 'sd-one' : ''}}">
       <view wx:for="{{sd.rows}}" wx:key="k" class="sd-t"><text class="sd-k">{{item.k}}</text><view class="sd-v"><text class="sd-w num">{{item.win}}</text><text>胜</text><text class="sd-w l num">{{item.lose}}</text><text>负</text></view></view>
     </view>
     <view wx:if="{{sd.mate}}" class="sd-m" bindtap="openMate">
       <text class="sd-k">常搭档</text>
       <pl-av class="avatar sm sd-av" uid="{{sd.mate.uid}}" name="{{sd.mate.name}}" />
       <text class="sd-n">{{sd.mate.name}}</text>
-      <view class="sd-c"><text>一起</text><text class="sd-cn num">{{sd.mate.played}}</text><text>场</text></view>
+      <view class="sd-v"><text class="sd-w num">{{sd.mate.win}}</text><text>胜</text><text class="sd-w l num">{{sd.mate.lose}}</text><text>负</text></view>
+    </view>
+    <view wx:if="{{sd.best}}" class="sd-m" data-id="{{sd.best.id}}" bindtap="openMatch">
+      <text class="sd-k">最佳胜场</text>
+      <text class="sd-n">{{sd.best.opp}}</text>
+      <text class="sd-b num {{sd.best.score.length > 5 ? 'long' : ''}}">{{sd.best.score}}</text>
     </view>
   </view>
 

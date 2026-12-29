@@ -110,15 +110,32 @@ function partnersView(matches, key, name) {
   return { list: all.slice(0, PARTNER_ROWS), total: all.length, best, min: PARTNER_MIN };
 }
 
-// 球友主页「单打 · 双打」卡：各几胜几负（没打过的那项不给）+ 一起打得最多的搭档（满 PARTNER_MIN 场才算「常搭档」，有账号才带 uid、能点）。
+// 最佳胜场：正常完赛赢下的比赛里，对手现在的比赛等级最高的那场（双打取两人平均；一样高取最近的）。用现在的等级、不用赛前的：和排行榜看到的一致，
+//   刚来时自评填高的人也不会一直占着。mine: 这位球员的比赛，新的在前；rated: computeRatings().players。没赢过返回 null
+function bestWinOf(mine, key, name, rated) {
+  let top = null, topLv = 0;
+  mine.forEach((m) => {
+    const side = sideOf(m, key, name);
+    if (!side || !isNormal(m) || m.winner !== side) return;
+    const lv = (m[(side === 'a' ? 'b' : 'a') + 'Keys'] || []).map((k) => rated[k] && rated[k].level).filter((x) => typeof x === 'number');
+    if (!lv.length) return;
+    const avg = lv.reduce((x, y) => x + y, 0) / lv.length;
+    if (!top || avg > topLv + 1e-9) { top = m; topLv = avg; }
+  });
+  if (!top) return null;
+  const r = matchRow(top, key, name, {});
+  return { id: r.id, opp: r.opp, score: r.score };
+}
+
+// 球友主页「单打 · 双打」卡：各几胜几负（没打过的那项不给）+ 一起打得最多的搭档（满 PARTNER_MIN 场才算「常搭档」，有账号才带 uid、能点）+ 最佳胜场。
 //   只算正常完赛，和球星卡上的场数、胜率同一个口径；一场都没打过返回 null，整张卡不显示
-function sdView(career, partners, profiles) {
+function sdView(career, partners, profiles, best) {
   const rows = [['单打', career && career.single], ['双打', career && career.double]]
     .filter((x) => x[1] && x[1].played > 0).map(([k, t]) => ({ k, win: t.win, lose: t.played - t.win }));
   if (!rows.length) return null;
   const top = partners && partners.list[0];
-  const mate = top && top.played >= PARTNER_MIN ? { name: top.name, uid: profiles && profiles[top.key] ? top.key : '', played: top.played } : null;
-  return { rows, mate };
+  const mate = top && top.played >= PARTNER_MIN ? { name: top.name, uid: profiles && profiles[top.key] ? top.key : '', win: top.win, lose: top.played - top.win } : null;
+  return { rows, mate, best: best || null };
 }
 
 /**
@@ -455,6 +472,7 @@ function playerView(profiles, players, matches, uid) {
     clutch: cl,
     style: stv,
     partners: pv,
+    bestWin: bestWinOf(mine, uid, p.name, stats.ratings.players),
     relations: relationsView(cv.nemesis, cv.prey, pv && pv.best, profiles),
   };
 }
@@ -556,4 +574,4 @@ function rowCols(rows) {
   return { tag };
 }
 
-module.exports = { radarSvgUri, rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, partnersView, sdView, relationsView, NONE };
+module.exports = { radarSvgUri, rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, partnersView, bestWinOf, sdView, relationsView, NONE };

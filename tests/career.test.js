@@ -179,17 +179,34 @@ test('球友主页「单打 · 双打」卡（2026-12-29 用户选的方案 B）
   const pt = (n) => ({ list: [{ key: 'ub', name: 'B', played: n, win: 1 }, { key: 'uc', name: 'C', played: 1, win: 1 }] });
   const cr = (s, d) => ({ single: { played: s[0], win: s[1] }, double: { played: d[0], win: d[1] } });
   assert.deepStrictEqual(PV.sdView(cr([6, 4], [7, 5]), pt(3), { ub: { name: 'B' } }),
-    { rows: [{ k: '单打', win: 4, lose: 2 }, { k: '双打', win: 5, lose: 2 }], mate: { name: 'B', uid: 'ub', played: 3 } });
-  assert.deepStrictEqual(PV.sdView(cr([0, 0], [2, 0]), pt(2), {}), { rows: [{ k: '双打', win: 0, lose: 2 }], mate: null }, '只搭过 2 场不算常搭档');
+    { rows: [{ k: '单打', win: 4, lose: 2 }, { k: '双打', win: 5, lose: 2 }], mate: { name: 'B', uid: 'ub', win: 1, lose: 2 }, best: null });
+  assert.deepStrictEqual(PV.sdView(cr([0, 0], [2, 0]), pt(2), {}), { rows: [{ k: '双打', win: 0, lose: 2 }], mate: null, best: null }, '只搭过 2 场不算常搭档');
   assert.strictEqual(PV.sdView(cr([0, 0], [3, 1]), pt(3), {}).mate.uid, '', '没有账号不能点');
-  assert.deepStrictEqual(PV.sdView(cr([1, 1], [0, 0]), null, {}), { rows: [{ k: '单打', win: 1, lose: 0 }], mate: null });
+  assert.deepStrictEqual(PV.sdView(cr([1, 1], [0, 0]), null, {}), { rows: [{ k: '单打', win: 1, lose: 0 }], mate: null, best: null });
   assert.strictEqual(PV.sdView(cr([0, 0], [0, 0]), null, {}), null);
   assert.strictEqual(PV.sdView(null, null, {}), null);
   const fs = require('fs'), path = require('path');
   const rd = (x) => fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.' + x), 'utf8');
   assert.ok(/sd: !mine && v\.profile \? PV\.sdView\(/.test(rd('js')), '「我的」页不放');
   const xml = rd('wxml');
+  assert.ok(/sd\.rows\.length === 1 \? 'sd-one'/.test(xml) && /\.sd-one \.sd-t \{[^}]*padding: 0;[^}]*background: none;/.test(rd('wxss')), '只打过一种：不带灰底的一行，和常搭档左右对齐');
   assert.ok(xml.indexOf('class="card sd"') > 0 && xml.indexOf('class="card sd"') < xml.indexOf('<text>近期比赛</text>'), '在近期比赛上面');
+});
+
+test('最佳胜场：赢过的对手里现在等级最高的那场，双打取两人平均，一样高取最近的；输的、弃权的不算，没赢过没有', () => {
+  const rated = { ub: { level: 2.5 }, uc: { level: 3.5 }, ud: { level: 2.7 }, ue: { level: 4 } };
+  const one = (date, w, k, extra) => mk(date, w, Object.assign({ b: [k.toUpperCase()], bKeys: ['u' + k] }, extra));
+  const lost = one('2026-05-09', 'b', 'e'), wo = one('2026-05-08', 'a', 'e', { outcome: 'walkover', sets: [] });
+  const b2 = one('2026-05-07', 'a', 'b'), b1 = one('2026-05-01', 'a', 'b');
+  const dbl = mk('2026-05-06', 'a', { type: 'double', a: ['A', 'X'], aKeys: ['ua', 'ux'], b: ['C', 'D'], bKeys: ['uc', 'ud'] });
+  assert.deepStrictEqual(PV.bestWinOf([lost, wo, b2, dbl, b1], 'ua', 'A', rated), { id: dbl._id, opp: 'C / D', score: '4-2' });
+  assert.strictEqual(PV.bestWinOf([lost, wo, b2, b1], 'ua', 'A', rated).id, b2._id, '一样高取最近的');
+  assert.strictEqual(PV.bestWinOf([lost, wo], 'ua', 'A', rated), null);
+  assert.deepStrictEqual(PV.bestWinOf([lost], 'ue', 'E', { ua: { level: 2 } }), { id: lost._id, opp: 'A', score: '4-1' }, '在 b 方时比分按自己这边写');
+  const v = PV.playerView({ ua: { name: 'A' }, ub: { name: 'B' } }, [], [b1], 'ua');
+  assert.strictEqual(v.bestWin.id, b1._id);
+  const xml = require('fs').readFileSync(require('path').join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
+  assert.ok(/data-id="\{\{sd\.best\.id\}\}" bindtap="openMatch"/.test(xml), '点了看那场比赛');
 });
 
 test('比赛亮点标签：爆冷、逆转、终结连胜、抢七、送蛋；弃权没有标签；和生涯徽章同一组判断', () => {

@@ -84,7 +84,7 @@ Component({
       // 渲染层只要真正展示的字段：全部比赛与深度图表（含等级走势）放在二级页 pages/report，减轻主页渲染体积；
       // 「我的」页不展示近期比赛与组件内球风卡，21 枚徽章留到点开弹层时再下发（this.careerBadges）
       const shown = Object.assign({}, v);
-      delete shown.rows; delete shown.trend; delete shown.heatmap; delete shown.clutch; delete shown.relations; delete shown.partners; delete shown.style;
+      delete shown.rows; delete shown.trend; delete shown.heatmap; delete shown.clutch; delete shown.relations; delete shown.partners; delete shown.bestWin; delete shown.style;
       // 「我的」页还没设资料：生涯成就照样准备空数据（徽章都没达成），和设了资料还没打比赛一样（2026-12-05 用户选的）
       const fullCareer = this.data.mine && !v.profile ? PV.careerView([], uid, '', [], {}) : shown.career;
       this.careerBadges = fullCareer ? (fullCareer.badges || []) : [];
@@ -129,7 +129,7 @@ Component({
       const patch = {
         view: shown, report: !mine && report && report.unlocked ? { tag: report.tag } : null, isSelf, statsKnown: !!known,
         year: String(new Date().getFullYear()), champ: !mine && v.career && v.career.titles ? v.career.titles.length : 0, nameCls: nameClsOf(v.profile && v.profile.name), endOne: !mine && /1$/.test((v.level && v.level.match) || ''), noPic: !mine && !!v.profile && !P.fileOf(uid, v.profile.name),
-        sd: !mine && v.profile ? PV.sdView(v.career, v.partners, profiles) : null,
+        sd: !mine && v.profile ? PV.sdView(v.career, v.partners, profiles, v.bestWin) : null,
         recent, cols: PV.rowCols(recent), form, total: v.rows.length,
       };
       if (mine && this.data.badgeSheet) patch.sheetBadges = this.careerBadges;
