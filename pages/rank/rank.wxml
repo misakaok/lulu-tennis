@@ -196,9 +196,7 @@
           <text wx:else class="pr-rate-sub">胜率 {{item.rate}}%</text>
         </view>
       </view>
-      <view class="pr-foot">双人都开启公开展示的组合参与排行</view>
     </view>
-    <view wx:elif="{{lead}}" class="pr-foot solo">搭档满 {{pairMin}} 场、双人都开启公开展示的组合参与排行</view>
 
     <view wx:if="{{more && moreLoading}}" class="load-dots"><view></view><view></view><view></view></view>
     <view wx:elif="{{more}}" class="more-bar" hover-class="tap-on" bindtap="loadMore">上拉加载更多（已显示 {{top.length + ranked.length}} / {{totalCount}} 对）</view>

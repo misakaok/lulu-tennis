@@ -100,6 +100,7 @@ Page({
   setView(e) {
     const v = ['egg', 'cup'].indexOf(e.currentTarget.dataset.v) >= 0 ? e.currentTarget.dataset.v : 'level';
     if (v === this.data.view) return;
+    this.onCupLoaded(); // 积分还在下拉刷新就切走：积分组件卸掉后不会再通知读完，这里先停
     segSwitch(this, { viewSeg: v }, () => {
       const patch = { view: v };
       // LULU 农场按个人吃/送蛋计，不支持「搭档」：若之前在搭档榜切过来，自动切回「全部」

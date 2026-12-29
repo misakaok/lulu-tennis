@@ -331,6 +331,10 @@ test('成员管理：60 秒内读到过成员列表（活动详情 / 创建页�
   const y = load('pkg-manage/members/members.js', wxm, { '../../utils/cloud': { peek: () => undefined, fresh: async () => { throw new Error('只有管理员可以查看'); } } });
   await y.load();
   assert.deepStrictEqual(modals, ['无法打开']);
+  // 没读完就退出：读取失败也不在别的页面上弹框、多退一层
+  const z = load('pkg-manage/members/members.js', wxm, { '../../utils/cloud': { peek: () => undefined, fresh: async () => { throw new Error('网络异常'); } } });
+  const pending = z.load(); z.onUnload(); await pending;
+  assert.deepStrictEqual(modals, ['无法打开']);
 });
 
 test('活动详情：管理员打开报名中的活动顺手预读成员列表（一次），「＋ 添加报名」直接用；读的时候按钮写「读取成员…」', async () => {

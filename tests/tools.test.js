@@ -347,6 +347,8 @@ test('录完比赛顺手记球拍时长（K.estimateMatchMins / K.liveRackets + 
   sSelf.skipRkLog();
   assert.strictEqual(sSelf.data.rkOpen, false);
   assert.strictEqual(backs, 2);
+  sSelf.skipRkLog();
+  assert.strictEqual(backs, 2, '连点两下只返回一次，不会把活动详情也退掉');
 });
 
 test('个人全部比赛页（pages/history）：单双打、胜负、日期多维筛选与每页 15 场翻页（没有「活动 / 日常比赛」分段）；亮点标签在轮次那一行', () => {

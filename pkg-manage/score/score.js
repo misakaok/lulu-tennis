@@ -295,7 +295,7 @@ Page({
   // 弹层内容拦住点击、什么都不做：catchtap 写空字符串拦不住，点里面的选项会冒泡到遮罩把弹层关掉
   noop() {},
   skipRkLog() {
-    if (this.data.rkBusy) return;
+    if (this.data.rkBusy || !this.data.rkOpen) return; // 连点两下只返回一次
     this.setData({ rkOpen: false });
     this.goBackOrStay();
   },

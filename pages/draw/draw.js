@@ -380,7 +380,7 @@ Page({
       .then((v) => { if (seq === this.loadSeq && v !== this.data.canPublish) this.setData({ canPublish: v }); });
     try {
       const [list, matches, myId, signups] = await Promise.all([
-        db.drawsShared(), soft(db.matchesShared(), () => db.cachedMatches()), soft(db.myOpenid(), () => ''), soft(db.fetchMySignups(), () => []), // 活动、比赛用共享数据（只读）
+        db.drawsShared(), soft(db.matchesShared(), () => db.cachedMatches()), soft(db.myOpenid(), () => ''), soft(db.fetchMySignups(), () => (db.cachedMySignups && db.cachedMySignups()) || []), // 活动、比赛用共享数据（只读）；我的报名没读到就用本机存的，不把「已报名」抹掉
       ]);
       // 不漏消息（utils/alerts.js）：只用这次云端读到的算，有一项没读到就不更新（保留上次的标签和角标）
       if (seq !== this.loadSeq) return;

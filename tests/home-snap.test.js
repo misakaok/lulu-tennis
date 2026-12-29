@@ -121,6 +121,27 @@ test('只画过快照时：翻页、切分段、云端读不到，都改读本�
   assert.deepStrictEqual([d.toasts, d.p.list.length, d.p.data.shown.length, d.p.data.loading], [['网络异常，显示的是缓存数据'], 7, 5, false]);
 });
 
+test('网络差、只有「我的报名」没读到：用本机存的，「已报名」和「我的活动」不消失，照旧提示网络异常', async () => {
+  const day = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+  const draws = [mk(1, { status: 'signup', date: day, time: '14:00', limit: 8, entrants: [], lines: [], uidOf: {}, _openid: 'boss' })].concat(DRAWS.slice(1));
+  let down = false;
+  const cloud = async (d) => {
+    if (d.action !== 'mySignups') return server(draws)(d);
+    if (down) throw new Error('timeout');
+    return { ok: true, list: [{ _id: 's1', drawId: 'd1', _openid: 'me', name: '小明' }] };
+  };
+  const store = fresh();
+  const open = async () => {
+    const x = boot(store, cloud);
+    x.p.onLoad(); x.p.onShow();
+    for (let i = 0; i < 20; i++) await tick();
+    return [x.p.data.mineCount, x.p.data.signed.length, x.p.data.nextStale];
+  };
+  assert.deepStrictEqual(await open(), [7, 1, false]);
+  down = true;
+  assert.deepStrictEqual(await open(), [7, 1, true]);
+});
+
 test('首屏快照：不存「新活动」这类标签；删除活动时一起去掉，回到首页那张卡片马上没了', async () => {
   const store = fresh();
   const a = await opened(store);

@@ -129,7 +129,7 @@
 .egg-none { margin-top: 18rpx; padding: 26rpx 8rpx 22rpx; border-top: 1rpx solid #EFEFF6; font-size: 26rpx; color: #70708C; }
 /* 称号图鉴：三张脸 + 门槛；还没人拿到的脸淡着、字用「未达成」的淡灰 */
 .eg-legend { display: flex; margin: 24rpx 0; padding: 20rpx 8rpx 16rpx; border-radius: 24rpx; background: #F6F6FB; }
-.lg { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.eg-legend .lg { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
 .lg-face { width: 60rpx; height: 92rpx; background-size: contain; background-repeat: no-repeat; background-position: center; opacity: 0.42; }
 .lg-t { margin-top: 6rpx; font-size: 24rpx; font-weight: 700; color: #A5A5BA; }
 .lg-r { font-size: 22rpx; color: #A5A5BA; white-space: nowrap; }
@@ -219,5 +219,3 @@
 .pr-val { font-size: 30rpx; font-weight: 700; color: #4F4F7D; line-height: 1.1; }
 .pr-bar { width: 88rpx; margin-top: 8rpx; }
 .pr-rate-sub { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
-.pr-foot { padding: 18rpx 0 6rpx; text-align: center; font-size: 22rpx; color: #70708C; }
-.pr-foot.solo { padding: 4rpx 0 18rpx; }

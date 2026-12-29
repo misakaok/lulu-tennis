@@ -61,10 +61,12 @@ Page({
     if (pre) { this.d = pre; this.setData(Object.assign({ d: pre, loading: false }, this.activeView()), () => this.fillScreen()); }
     try {
       const d = await cloud.fresh('listMembers');
+      if (this.gone) return;
       this.d = d;
       this.setData(Object.assign({ d, loading: false }, this.activeView()), () => this.fillScreen());
       if (this.opsRaw) this.computeOps(this.data.opsYear);
     } catch (e) {
+      if (this.gone) return; // 没读完就退出了：不在别的页面上弹「无法打开」、多退一层
       this.setData({ loading: false });
       // 已经显示着成员名单（之前读到的、或内存里的）：刷新失败（比如审核、移除后重新读取时网络不好）只轻提示、保留名单，
       //   不再整页退出；从来没读到过（不是管理员、网络不通）才提示打不开并返回
@@ -219,7 +221,7 @@ Page({
     if (this.moreTimer) { clearTimeout(this.moreTimer); this.moreTimer = null; }
     if (this.data.activeLoading || this.data.opsLoading) this.setData({ activeLoading: false, opsLoading: false });
   },
-  onUnload() { if (this.moreTimer) clearTimeout(this.moreTimer); },
+  onUnload() { this.gone = true; if (this.moreTimer) clearTimeout(this.moreTimer); },
   // 页面滚不动就触发不了上拉：大屏手机上 10 人可能不满一屏，这时直接再加载，直到能滚动或全部显示完
   fillScreen() {
     const k = this.pager();

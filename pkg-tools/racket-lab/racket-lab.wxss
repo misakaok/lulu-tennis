@@ -84,7 +84,7 @@
 .tb-grid { display: flex; margin: 0 -6rpx; }
 .tb-box { flex: 1; min-width: 0; margin: 0 6rpx; padding: 18rpx 10rpx; border-radius: 20rpx; text-align: center; background: #F6F6FB; }
 .tb-box.best { background: #F4F9E3; }
-.tb-box.empty { opacity: 0.56; }
+.tb-box.tb-none { opacity: 0.56; }
 .tb-lbl { font-size: 22rpx; font-weight: 600; color: #5C5C76; }
 .tb-box.best .tb-lbl { color: #587400; }
 .tb-rate { margin-top: 6rpx; font-size: 36rpx; font-weight: 800; color: #4F4F7D; line-height: 1.1; }

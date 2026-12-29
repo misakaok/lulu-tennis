@@ -93,7 +93,7 @@
         <text class="sub-t">按穿线均值分档</text>
       </view>
       <view class="tb-grid">
-        <view wx:for="{{cross.tensionBands}}" wx:key="k" class="tb-box {{item.best ? 'best' : ''}} {{!item.played ? 'empty' : ''}}">
+        <view wx:for="{{cross.tensionBands}}" wx:key="k" class="tb-box {{item.best ? 'best' : ''}} {{!item.played ? 'tb-none' : ''}}">
           <view class="tb-lbl">{{item.label}}</view>
           <view class="tb-rate num">{{item.rateText}}</view>
           <view class="tb-sub">{{item.played ? item.win + ' 胜 ' + item.lose + ' 负' : '暂无记录'}}</view>

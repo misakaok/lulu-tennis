@@ -377,6 +377,8 @@ test('代码审查修复：积分组件连续刷新只认最后一次的结果�
   const rank = read('pages/rank/rank.js');
   assert.ok(/view === 'cup'\) \{ this\.cupPulling = true;[^\n]*return; \}/.test(rank) && /onCupLoaded\(\) \{ if \(this\.cupPulling\)/.test(rank));
   assert.ok(/bind:loaded="onCupLoaded"/.test(read('pages/rank/rank.wxml')));
+  assert.ok(/if \(v === this\.data\.view\) return;\n\s*this\.onCupLoaded\(\);/.test(rank), '积分下拉刷新途中切栏：先停下拉，不会一直转');
+  assert.ok(!/^\.lg \{/m.test(read('pages/rank/rank.wxss')), '农场图鉴的 .lg 只在图鉴里生效，不能影响搭档榜第一名的头像（pr-avs lg）');
 });
 
 test('界面：排行页顶部「水平排行 / LULU 积分」；补录页只给管理员；积分组件只读 cupList；cupList 是只读操作', () => {
