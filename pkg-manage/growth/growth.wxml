@@ -128,7 +128,7 @@
           <view wx:for="{{goalLevelOpts}}" wx:key="v" class="sh-pill {{goalForm.level === item.v ? 'on' : ''}}" hover-class="tap-on" data-k="level" data-v="{{item.v}}" bindtap="setGoalField">{{item.t}}</view>
         </view>
       </view>
-      <view class="btn-primary sh-ok" hover-class="tap-on" bindtap="saveGoal">保存目标</view>
+      <view class="btn-primary sh-ok {{savingGoal ? 'disabled' : ''}}" hover-class="tap-on" bindtap="saveGoal">保存目标</view>
     </view>
   </view>
 </view>

@@ -102,7 +102,7 @@ Page({
     isDouble: false, signups: [], waitSignups: [], poolGroups: [], poolSummary: '', poolPlan: '', rkW: 1, wdW: 0, signText: '', signNote: '', joined: false, isOwner: false, full: false, metaHide: true, busy: false, genders: null,
     partnerOpts: [], info: null, weather: null, adminSheet: null, rmSheet: null, adminBusy: false, // adminSheet：管理员代报名的选人弹层（pkg-manage/components/member-sheet）
     // tabSeg / schSeg 只给分段的滑块和选中的字用（点了先动，这一帧画完再换内容，见 utils/seg.js）
-    matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, courtDay: '', onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, autoSlot: null, canAutoSlot: false, myLineups: [], reveal: null, lineupPicks: null,
+    matches: [], tab: 'board', tabSeg: 'board', schSeg: 'all', schedule: [], plan: null, onlyMine: false, focus: '', progress: '', todo: 0, slotEdit: null, autoSlot: null, canAutoSlot: false, myLineups: [], reveal: null, lineupPicks: null,
     schFilter: 'all', wdView: { entrants: [], rows: [] }, wdCount: 0, // 场次：全部 / 退赛／弃权
     courts: E.COURTS.map((c) => c || '沿用活动场地'),
   },
@@ -466,7 +466,7 @@ Page({
       this.setData({
         wdPending, wdW: wdNameWidth((r.withdrawals || []).concat(wdPending).map((x) => x.entrant)),
         myWd: r.list.find((x) => x.type === 'withdraw' && !r.owner) || null,
-        canWithdraw: noWd ? false : !r.owner || r.myEntrants.length ? r.myEntrants.some((e) => !wd[e]) : false,
+        canWithdraw: !noWd && r.myEntrants.some((e) => !wd[e]),
         withdrawn: (r.withdrawals || []).map((w) => ({ entrant: w.entrant, text: wdText(w) })),
         wdOwner: r.owner,
         wdCandidates: noWd ? [] : (this.d.entrants || []).filter((e) => !wd[e]),
@@ -1105,12 +1105,13 @@ Page({
     const only = this.data.onlyMine;
     const ended = !!d.endedAt;
     // 场地：没有一场同时有开打时间和场地时不显示这个标签（停在这个标签上就退回场次）
-    const plan = CP.courtPlan(d, items, this.data.courtDay, require('../../utils/next-match').todayOf());
+    const plan = CP.courtPlan(d, items, this.courtDay || '', require('../../utils/next-match').todayOf());
+    this.courtDay = plan.day; // 正在看哪天的场地
     //   红蓝对抗没有对阵表标签：总比分卡一直在上面，下面就是场次
     const tab = (this.data.tab === 'courts' && !plan.count) || (this.data.tab === 'board' && E.isRedblue(d)) ? 'schedule' : this.data.tab;
     setChanged(this, {
       rb: E.isRedblue(d) ? this.redblueView() : null,
-      plan, courtDay: plan.day, tab, tabSeg: tab === this.data.tab ? this.data.tabSeg : tab, // 场地标签没了退回场次：滑块跟着
+      plan, tab, tabSeg: tab === this.data.tab ? this.data.tabSeg : tab, // 场地标签没了退回场次：滑块跟着
       canAutoSlot: !!(this.data.isOwner && !ended && d.status !== 'signup' && items.some((x) => !x.done)),
       wdView: { entrants: only ? wv.entrants.filter((x) => x.mine) : wv.entrants, rows: only ? wv.rows.filter((x) => x.mine) : wv.rows },
       wdCount: wv.count,
@@ -1426,8 +1427,8 @@ Page({
   // 场地：活动跨几天时切换日期
   setCourtDay(e) {
     const day = e.currentTarget.dataset.d;
-    if (day === this.data.courtDay) return;
-    this.setData({ courtDay: day });
+    if (day === this.courtDay) return;
+    this.courtDay = day;
     this.renderSchedule();
   },
   toggleMine() { this.setData({ onlyMine: !this.data.onlyMine }); this.renderSchedule(); },

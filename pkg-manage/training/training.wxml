@@ -74,7 +74,7 @@
           <view wx:for="{{weakTagOpts}}" wx:key="tag" class="sh-pill {{trWeakMap[item.tag] ? 'on' : ''}}" hover-class="tap-on" data-t="{{item.tag}}" bindtap="toggleWeakTag">{{item.tag}}</view>
         </view>
       </view>
-      <view class="btn-primary sh-ok" hover-class="tap-on" bindtap="saveTrain">保存打卡</view>
+      <view class="btn-primary sh-ok {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="saveTrain">保存打卡</view>
     </view>
   </view>
 </view>

@@ -37,7 +37,6 @@
 .c-score-v { font-size: 72rpx; font-weight: 800; line-height: 0.95; color: #fff; }
 .c-score-v.sm { font-size: 50rpx; line-height: 1.05; }
 .c-score-l { margin-top: 8rpx; }
-.c-score-l.on-dark { color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 
 /* 第 2、3 名并排毛玻璃双格（与战绩页 .ms、球员卡 .pc-stats 同款 0.16 烟熏冷紫底） */
 .c-runners { display: flex; }
@@ -212,6 +211,7 @@
 .pr-tr { display: flex; align-items: center; min-height: 104rpx; }
 .pr-tr + .pr-tr { border-top: 1rpx solid #EFEFF6; }
 .pr-tr.me { background: #F6F6FB; margin: 0 -26rpx; padding: 0 26rpx; }
+.pr-tr.me:last-child { min-height: 116rpx; margin-bottom: -12rpx; padding-bottom: 12rpx; box-sizing: border-box; } /* 底色铺到卡片底边 */
 .pr-who { flex: 1; min-width: 0; margin-right: 12rpx; }
 .pr-nm { font-size: 28rpx; font-weight: 600; color: #2E2E4A; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr-sub { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }

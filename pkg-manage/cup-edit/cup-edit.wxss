@@ -37,6 +37,7 @@
 .ce-pv-v.b { font-weight: 700; }
 .ce-acts { display: flex; margin: 24rpx 0 40rpx; }
 .ce-a { flex: 1; }
+.btn-line.ce-a { height: 96rpx; line-height: 96rpx; border-radius: 48rpx; } /* 和旁边的「确认发布」一样高 */
 .ce-a + .ce-a { margin-left: 20rpx; }
 .ce-del { margin: 0 0 48rpx; }
 .seg.locked { opacity: 0.6; } /* 从活动结算：类别、单打 / 双打跟活动走 */

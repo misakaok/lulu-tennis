@@ -73,7 +73,7 @@
       </view>
       <view class="cs-link" hover-class="tap-on" bindtap="readShown">《展示说明》</view>
     </view>
-    <view class="btn-primary pf-save {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="save">{{isNew ? '完成' : '保存修改'}}</view>
+    <view class="btn-primary {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="save">{{isNew ? '完成' : '保存修改'}}</view>
   </view>
 </view>
 <!-- 微信隐私保护指引的自绘弹窗（utils/privacy.js 找最上面那页的这个组件打开） -->

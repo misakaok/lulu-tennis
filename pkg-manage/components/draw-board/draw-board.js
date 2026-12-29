@@ -98,7 +98,7 @@ function memWidth(teams, font, seedW, cap) {
 function refreshGender(map) { gOf = map ? (name) => map[name] || '' : S.genderFinder(db.cachedPlayersFull()); }
 
 // 补齐淘汰赛对阵卡展示数据（轮次和三四名共用）
-function decorateMatch(d, m, isMe, picks, idx) {
+function decorateMatch(d, m, isMe, idx) {
   const tie = m.tie && idx ? tieColsOf(d, idx, m) : null;
   const hasSets = !!(m.sets && m.sets.length);
   ['a', 'b'].forEach((k) => {
@@ -114,7 +114,6 @@ function decorateMatch(d, m, isMe, picks, idx) {
   });
   m.hasSets = hasSets;
   m.done = !!(m.a.win || m.b.win);
-  if (E.isTeam(d)) ['a', 'b'].forEach((k) => { m[k].mems = tieMembers(d, m, k, picks); });
   return m;
 }
 
@@ -159,7 +158,7 @@ Component({
       const isMe = (ent) => !!me && E.membersOf(d, ent).indexOf(me) >= 0;
       const isDouble = E.cfgOf(d).type !== 'single'; // 双打、遭遇赛：对阵格子放得下两三个头像
       const isTeam = E.isTeam(d);
-      let groups = [], rounds = [], champion = null, third = null, colH = 0, koPending = false, memW = 0, pmemW = 0;
+      let groups = [], rounds = [], champion = null, third = null, colH = 0, memW = 0, pmemW = 0;
       const raw = E.hasGroups(d) ? E.groupsFor(d, matches || []) : [];
       // 小组赛＋淘汰赛：先排出淘汰赛，补空位的最佳第 N 名在积分榜上也标「晋级」
       const v = E.hasKo(d) ? (d.mode === 'groups_ko' ? E.knockoutFor(d, matches || [], raw) : E.bracketFor(d, matches || [])) : null;
@@ -190,14 +189,16 @@ Component({
         memW = memWidth(rows, 26, 48, 170);
       }
       if (v) {
-        koPending = d.mode === 'groups_ko' && !v.complete;
         const idx = isTeam ? E.indexFor(matches || [], d._id) : null;
         v.rounds.forEach((rd, rIdx) => {
           rd.id = `rd-${rIdx}`;
-          rd.matches.forEach((m) => decorateMatch(d, m, isMe, picks, idx));
+          rd.matches.forEach((m) => {
+            decorateMatch(d, m, isMe, idx);
+            if (isTeam) ['a', 'b'].forEach((k) => { m[k].mems = tieMembers(d, m, k, picks); });
+          });
         });
         if (v.third) {
-          third = decorateMatch(d, v.third, isMe, picks, idx);
+          third = decorateMatch(d, v.third, isMe, idx);
           third.a.rankTag = third.done ? (third.a.win ? '第 3 名' : '第 4 名') : '';
           third.b.rankTag = third.done ? (third.b.win ? '第 3 名' : '第 4 名') : '';
         }
@@ -214,14 +215,14 @@ Component({
         colH = (rounds.length ? rounds[0].matches.length : 0) * (isTeam ? 404 : 176); // 遭遇赛一队三行，格子高一些
         if (isTeam) {
           const sides = [];
-          rounds.concat(third ? [{ matches: [third] }] : []).forEach((rd) => rd.matches.forEach((m) => sides.push(m.a, m.b)));
+          rounds.forEach((rd) => rd.matches.forEach((m) => sides.push(m.a, m.b)));
           pmemW = memWidth(sides, 22, 44, 160);
         }
       }
       const activeRound = this.data.activeRound < rounds.length ? this.data.activeRound : 0;
       const next = {
         groups, rounds, champion, third, colH, isDouble, isTeam, activeRound, memW, pmemW,
-        both: d.mode === 'groups_ko', koPending,
+        both: d.mode === 'groups_ko',
       };
       const sig = JSON.stringify(next);
       if (sig === this._boardSig) return;

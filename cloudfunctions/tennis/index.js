@@ -50,12 +50,6 @@ async function byIds(col, values, field) {
   const parts = await Promise.all(chunks.map((chunk) => allDocs(col, { [f]: _.in(chunk) })));
   return [].concat(...parts);
 }
-// 先查缓存里已有的文档（null 表示确认过不存在），没有再查数据库
-async function cget(cache, col, id) {
-  const d = cache && cache.docs && cache.docs[col];
-  if (d && Object.prototype.hasOwnProperty.call(d, id)) return d[id];
-  return getDoc(col, id);
-}
 const tsOf = (d) => { const t = d && d.createdAt; if (!t) return 0; const v = typeof t === 'number' ? t : new Date(t).getTime(); return isNaN(v) ? 0 : v; };
 
 // 用户 ID → 本人资料（只用来显示当前昵称）
@@ -82,7 +76,6 @@ const publicMatch = (m) => { const o = E.publicMatch(m); if (o) { delete o.rev; 
 // 一场活动比分现在的样子（比分、双方、正常 / 弃权 / 退赛、裁定锁定）；还没录分是 ''。录分时用来核对期间有没有别人录过、改过、确认过
 const resultSig = (m) => (m ? [sigOf(m), m.outcome || 'normal', m.rulingSig || ''].join('|') : '');
 const fixtureSig = (m) => (m ? resultSig(m) + '|' + revOf(m) : '');
-// 一次「交手」：活动里同一场改过比分仍算同一次；普通比赛就是这条记录
 
 // 活动里「参赛名 → 用户 ID」：签表快照，再用报名记录覆盖（和前端 utils/ident.js 规则相同）
 async function drawUidMap(drawId, cache) {
@@ -111,7 +104,7 @@ const sideOf = (ids, uid) => (!uid ? '' : ids.a.indexOf(uid) >= 0 ? 'a' : ids.b.
 // 比赛已结束：有胜者、双方都有人、至少一盘合法局分，且不是弃权 / 取消
 function finishedReason(m) {
   if (!m) return '比赛记录不存在（可能已被撤销）';
-  if (m.cancelled || m.walkover || (m.outcome && m.outcome !== 'normal')) return '弃权、中途退赛或取消的比赛不开放确认';
+  if (m.walkover || (m.outcome && m.outcome !== 'normal')) return '弃权、中途退赛或取消的比赛不开放确认';
   if (!(m.a || []).length || !(m.b || []).length) return '比赛双方不完整';
   if (m.winner !== 'a' && m.winner !== 'b') return '比赛还没有结果';
   const sets = m.sets || [];
@@ -127,32 +120,24 @@ async function verifiedMap(ids) {
   parts.forEach((r) => r.data.forEach((v) => { out[v._id] = v; }));
   return out;
 }
-async function statusOfMatch(m, cache) {
-  const d = cache && cache.docs && cache.docs.verified;
-  if (d && Object.prototype.hasOwnProperty.call(d, m._id)) return OF.statusOf(m, d[m._id] ? { [m._id]: d[m._id] } : {});
+async function statusOfMatch(m) {
   return OF.statusOf(m, m.drawId && m._openid ? await verifiedMap([m._id]) : {}); // 只有小程序端写的活动旧记录才看快照
 }
 
 // 活动的正式比分（云函数写入的，或升级前的旧记录），同一场只取最新
-// 传 cache 时同一次请求里每个活动只查一次（只给只读的列表接口用；写入流程不传，保证读到最新）
-async function officialEventMatches(drawId, cache) {
-  const key = 'oem:' + drawId;
-  if (cache && cache[key]) return cache[key];
+async function officialEventMatches(drawId) {
   const rows = await allDocs('matches', { drawId });
   const v = await verifiedMap(rows.filter((m) => m._openid).map((m) => m._id)); // 云函数写的记录（没有 _openid）不看快照
-  const out = E.dedupe(rows.filter((m) => OF.statusOf(m, v) === 'official'));
-  if (cache) cache[key] = out;
-  return out;
+  return E.dedupe(rows.filter((m) => OF.statusOf(m, v) === 'official'));
 }
 
 // 日常比赛双方确认后：写比分快照，从此计入正式战绩（已有且一致就不重复写）
-async function markVerified(m, cache) {
+async function markVerified(m) {
   if (m.drawId) return;
   const snap = OF.snapOf(m);
-  const v = await cget(cache, 'verified', m._id);
+  const v = await getDoc('verified', m._id);
   if (v && v.snap === snap) return;
   await db.collection('verified').doc(m._id).set({ data: { snap, at: db.serverDate() } });
-  if (cache && cache.docs && cache.docs.verified) cache.docs.verified[m._id] = { _id: m._id, snap };
 }
 
 // 录入人：云函数写入的记录看 recordedBy（服务端填的）；小程序端写入的记录只认系统写的 _openid
@@ -181,9 +166,9 @@ async function ensureMigrated() {
 }
 
 // 活动里同一场被重新录过：只看正式记录，只有最新那条有效
-async function supersededBy(m, cache) {
+async function supersededBy(m) {
   if (!m.drawId || !m.drawKey) return null;
-  const latest = (await officialEventMatches(m.drawId, cache)).find((x) => x.drawKey === m.drawKey);
+  const latest = (await officialEventMatches(m.drawId)).find((x) => x.drawKey === m.drawKey);
   return latest && latest._id !== m._id ? latest._id : null;
 }
 
@@ -194,12 +179,11 @@ const AUTO_LOCK_MS = 3 * 24 * 3600 * 1000;
 const recordedAtOf = (m) => (typeof m.recordedAt === 'number' ? m.recordedAt : m.createdAt && typeof m.createdAt !== 'number' ? tsOf(m) : 0);
 
 // 确认状态：每一方至少有一人「录入或确认」了当前比分，才算双方确认（都按用户 ID）
-async function confirmState(m, ids, cache) {
+async function confirmState(m, ids) {
   const sig = sigOf(m);
   const recorder = recorderOf(m);
   const recorderSide = sideOf(ids, recorder);
-  const pre = cache && cache.confirms && cache.confirms[m._id];
-  const rows = pre || (await db.collection('confirms').where({ matchId: m._id, sig }).get()).data;
+  const rows = (await db.collection('confirms').where({ matchId: m._id, sig }).get()).data;
   const valid = rows.filter((c) => c.sig === sig && sideOf(ids, c.openid) === c.side);
   const sides = {};
   if (recorderSide) sides[recorderSide] = { by: 'recorder', uid: recorder };
@@ -210,7 +194,7 @@ async function confirmState(m, ids, cache) {
   }
   // 管理员更正过的日常比分：双方都算确认。只认 verified 里云函数写的 adminSig（比赛记录里的 lastChange 只用来决定要不要查）
   if (!m.drawId && m.lastChange && m.lastChange.how === 'admin') {
-    const v = await cget(cache, 'verified', m._id);
+    const v = await getDoc('verified', m._id);
     if (v && v.adminSig === sig) { sides.a = sides.a || { by: 'admin', uid: '' }; sides.b = sides.b || { by: 'admin', uid: '' }; }
   }
   // 先读球员确认（包括发起人代录后经双方球员申请改分并同意的新比分），避免 organizer 锁覆盖双方球员确认锁
@@ -222,7 +206,7 @@ async function confirmState(m, ids, cache) {
   //   这种锁只挡球员，活动发起人自己还能直接改（recordEventMatch）
   let organizer = '';
   if (!recorderSide && recorder && m.drawId && !m._openid && !sides.a && !sides.b) {
-    const dr = await cget(cache, 'draws', m.drawId);
+    const dr = await getDoc('draws', m.drawId);
     organizer = dr && dr._openid === recorder ? 'owner' : m.adminEntry === true || isAdmin(recorder) ? 'adminEntry' : '';
     if (organizer) { sides.a = { by: organizer, uid: recorder }; sides.b = { by: organizer, uid: recorder }; }
   }
@@ -238,16 +222,16 @@ async function confirmState(m, ids, cache) {
 // 加载一场比赛并做所有通用校验；返回调用者在这场里的身份
 async function loadMatch(matchId, uid, cache) {
   if (!matchId || typeof matchId !== 'string') deny('缺少比赛');
-  const m = await cget(cache, 'matches', matchId);
-  let fin = finishedReason(m), gone = false;
+  const m = await getDoc('matches', matchId);
+  let fin = finishedReason(m), gone = false, dr = null;
   if (m && m.drawId) {
-    const dr = await cget(cache, 'draws', m.drawId);
+    dr = await getDoc('draws', m.drawId);
     gone = !!(dr && dr.deleted);
     if (gone && !fin) fin = '所属活动已删除';
   }
-  if (!fin && (await statusOfMatch(m, cache)) === 'invalid') fin = '这条活动比分不是从活动录分写入的，不予认可';
+  if (!fin && (await statusOfMatch(m)) === 'invalid') fin = '这条活动比分不是从活动录分写入的，不予认可';
   const ids = m ? await sidesOf(m, cache) : { a: [], b: [] };
-  return { m, fin, gone, ids, side: sideOf(ids, uid) };
+  return { m, fin, gone, ids, draw: dr, side: sideOf(ids, uid) };
 }
 
 // 这场比赛的比分修改记录（比赛详情页显示）：直接改 / 重新录、申请通过、发起人裁定、管理员更正。
@@ -277,20 +261,19 @@ async function changeLog(m) {
 // detail: true（比赛详情页用）时顺带返回比赛记录和它的状态（official / pending / invalid），页面不用再分开读
 async function matchState({ matchId, detail }, uid, cache) {
   cache = cache || {};
-  const { m, fin, gone, ids, side } = await loadMatch(matchId, uid, cache);
+  const { m, fin, gone, ids, side, draw: dr } = await loadMatch(matchId, uid, cache);
   if (gone) return Object.assign({ matchId, mySide: '', finished: false, reason: fin }, detail === true ? { match: null, status: '', changes: [] } : {}); // 活动已删除：比分和修改记录都不下发（和 dataset、网关一致）
   const base = { matchId, mySide: side, finished: !fin, reason: fin, drawId: (m && m.drawId) || '', drawKey: (m && m.drawKey) || '', outcome: (m && (m.outcome || (m.walkover ? 'walkover' : 'normal'))) || '' };
-  // 拿到比赛之后，互不依赖的只读查询一起发（2026-11-25 提速）：活动、记录状态和修改记录（detail）、
+  // 拿到比赛之后，互不依赖的只读查询一起发（2026-11-25 提速）：记录状态和修改记录（detail）、
   // 是否被新记录取代、确认情况、改分申请。只有确认后的 markVerified 会写，放在这些读完之后，顺序和原来一样。
   // 原来在「已取代」时不查的确认情况 / 改分申请这里也一起查了，但出错只在真正用到时才抛（和原来一样）
   const kept = (p) => p.then((v) => ({ v }), (e) => ({ e }));
   const use = (r) => { if (r.e) throw r.e; return r.v; };
-  const [dr, status, changes, sup, stR, reqR] = await Promise.all([
-    m && m.drawId ? cget(cache, 'draws', m.drawId) : null,
-    detail === true && m ? statusOfMatch(m, cache) : '',
+  const [status, changes, sup, stR, reqR] = await Promise.all([
+    detail === true && m ? statusOfMatch(m) : '',
     detail === true && m ? changeLog(m) : [],
-    fin ? null : supersededBy(m, cache),
-    fin ? null : kept(confirmState(m, ids, cache)),
+    fin ? null : supersededBy(m),
+    fin ? null : kept(confirmState(m, ids)),
     fin ? null : kept(requestView(m, ids, uid, cache)),
   ]);
   if (m && m.drawId) base.isOwner = !!dr && dr._openid === uid;
@@ -300,7 +283,7 @@ async function matchState({ matchId, detail }, uid, cache) {
   if (sup) return Object.assign(base, { finished: false, reason: '这条比分已被新的记录取代', supersededBy: sup });
   const st = use(stR);
   if (st.confirmed) {
-    await markVerified(m, cache); // 日常比赛：双方确认后计入正式战绩
+    await markVerified(m); // 日常比赛：双方确认后计入正式战绩
     if (detail === true && !m.drawId) base.status = 'official'; // 返回本次补齐快照后的状态
   }
   const names = cache.names = cache.names || {};
@@ -2502,10 +2485,10 @@ async function cancelScoreChange({ requestId }, uid) {
 
 // 比赛详情里显示的申请状态
 async function requestView(m, ids, uid, cache) {
-  const req = await cget(cache, 'requests', 'sc_' + m._id);
+  const req = await getDoc('requests', 'sc_' + m._id);
   if (!req || (req.status !== 'pending' && req.status !== 'processing')) return null;
   if (req.baseSig && req.baseSig !== sigOf(m)) return null;
-  const draw = m.drawId ? await cget(cache, 'draws', m.drawId) : null;
+  const draw = m.drawId ? await getDoc('draws', m.drawId) : null;
   const my = sideOf(ids, uid);
   const canSeeReason = req.requesterId === uid || !!my || (!!draw && draw._openid === uid);
   return {
@@ -3244,8 +3227,7 @@ async function dataset({ have, chunked, part, hash: want }) {
 // 管理员：云函数环境变量 ADMIN_OPENIDS（逗号分隔的 openid），只能在云开发控制台配置，前端改不了；
 //   管理员默认是成员。活动权限：管理员可以编辑任何活动的信息（名称、时间、场地、联系人）和删除活动（必须填原因），都会留档；生成签表、录分、裁定改分、处理退赛仍然只有发起人能做（manageDraw）。
 // 分隔符兼容英文 / 中文逗号、分号、空格和换行，去掉误加的引号
-const adminTokens = () => String(process.env.ADMIN_OPENIDS || '').split(/[,，;；、\s]+/).map((x) => x.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')).filter(Boolean);
-const ADMINS = () => adminTokens();
+const ADMINS = () => String(process.env.ADMIN_OPENIDS || '').split(/[,，;；、\s]+/).map((x) => x.replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')).filter(Boolean);
 const isAdmin = (uid) => ADMINS().indexOf(uid) >= 0;
 // 确认没有成员记录才算没加入（status: 'none'）。读取超时 / 出错直接抛出（回「服务器出错」），不能当成没加入（2026-12-04）。
 //   按 _id 查列表而不是 doc().get()：文档不存在时 doc().get() 也是抛错，只能靠错误文字区分，对不上就会把所有新人挡在门外

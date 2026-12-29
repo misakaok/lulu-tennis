@@ -17,12 +17,10 @@
       </view>
       <view class="h-meta">{{meta}}{{metaHide ? '' : metaSign}}</view>
       <view wx:if="{{cupTag}}" class="h-cup">
-        <block wx:if="{{cupTag}}">
-          <view wx:if="{{canEditCup}}" class="ui-tag solid h-cup-action" hover-class="tap-on" bindtap="editCupKind">
-            <text>{{cupTag}}</text><text class="h-cup-edit">›</text>
-          </view>
-          <text wx:else class="ui-tag solid">{{cupTag}}</text>
-        </block>
+        <view wx:if="{{canEditCup}}" class="ui-tag solid h-cup-action" hover-class="tap-on" bindtap="editCupKind">
+          <text>{{cupTag}}</text><text class="h-cup-edit">›</text>
+        </view>
+        <text wx:else class="ui-tag solid">{{cupTag}}</text>
         <view wx:if="{{canEdit}}" class="h-pin {{draw.pinnedAt ? 'on' : ''}} {{pinBusy ? 'busy' : ''}}" hover-class="tap-on" bindtap="togglePin">{{draw.pinnedAt ? '已置顶' : '置顶'}}</view>
       </view>
       <view wx:if="{{!cupTag && canAddCup && ready}}" class="h-cup">
@@ -45,7 +43,7 @@
 
     <!-- LULU 积分结算（只有管理员看到） -->
     <!-- 已发布、等完赛这类不用动手的：状态在左、小按钮在右，只占一行；要管理员处理的（结算、重新核对）在下面放整行主按钮 -->
-    <view wx:if="{{cupBox}}" class="card cb">
+    <view wx:if="{{cupBox}}" class="card">
       <view class="cb-row">
         <view class="cb-main">
           <view class="cb-t">LULU 积分<text class="ui-tag cb-tag">仅管理员</text></view>
@@ -57,7 +55,7 @@
     </view>
 
     <!-- 时间地点 -->
-    <view class="card info">
+    <view class="card">
       <view class="card-title row">
         <text>时间地点</text>
         <view class="in-acts">
@@ -188,7 +186,7 @@
     <block wx:else>
       <!-- 红蓝对抗：总比分 + 两队名单，一直在最上面；没有对阵表标签，下面就是场次 -->
       <block wx:if="{{isRb && rb}}">
-        <view class="card rb">
+        <view class="card">
           <view class="rb-top">
             <text class="rb-n red">红队</text>
             <text class="rb-s num red {{rb.win === 'blue' ? 'l' : ''}}">{{rb.a}}</text>

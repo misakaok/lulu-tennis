@@ -208,7 +208,8 @@ const sheet = {
             layout: a.layout, zoneCourts: a.zoneCourts,
           },
         };
-        this.setData({ autoSlot: null, courtDay: a.date || this.data.courtDay });
+        if (a.date) this.courtDay = a.date;
+        this.setData({ autoSlot: null });
         this.renderSchedule();
         // 排好之后直接切到「场地」网格，方便发起人一览全场
         if (this.data.plan && this.data.plan.count) this.setData({ tab: 'courts', tabSeg: 'courts' });

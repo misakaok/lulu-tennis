@@ -16,7 +16,7 @@ Page({
   data: {
     id: '', ready: false, error: '', today: '', look: null,
     brandNames: BRAND_NAMES, brandKeys: BRAND_KEYS, bi: -1, models: [], mi: -1, pickName: '',
-    bought: '', status: 'active', STATUS: K.STATUS, tagOpts: [], tags: [], maxTags: K.MAX_TAGS,
+    bought: '', status: 'active', STATUS: K.STATUS, tagOpts: [], maxTags: K.MAX_TAGS,
     dayNames: DAY_NAMES, reminds: [], hourNames: HOUR_NAMES, hi: 0, saving: false, removing: false,
   },
 
@@ -44,11 +44,12 @@ Page({
     this.remind = Object.assign({}, r.remind || {});
     const mi = models.indexOf(r.model);
     const hi = Math.max(0, K.REMIND_HOURS.indexOf(r.hours || 0)); // 以前的球拍没有 hours：关闭
-    this.setData({ hi, bi, models, mi, pickName: this.nameOf(bi, models, mi), bought: r.bought || '', status: r.status || 'active', tags: r.tags || [], ready: true });
+    this.tags = r.tags || [];
+    this.setData({ hi, bi, models, mi, pickName: this.nameOf(bi, models, mi), bought: r.bought || '', status: r.status || 'active', ready: true });
     this.refresh();
   },
   refresh() {
-    const on = this.data.tags;
+    const on = this.tags || [];
     this.setData({
       tagOpts: K.RACKET_TAGS.map((t) => ({ t, on: on.indexOf(t) >= 0 })),
       reminds: Object.keys(K.REMIND_ITEMS).map((k) => {
@@ -70,11 +71,11 @@ Page({
   clearBought() { this.setData({ bought: '' }); },
   setStatus(e) { this.setData({ status: e.currentTarget.dataset.v }); },
   toggleTag(e) {
-    const t = e.currentTarget.dataset.t, tags = this.data.tags.slice(), i = tags.indexOf(t);
+    const t = e.currentTarget.dataset.t, tags = (this.tags || []).slice(), i = tags.indexOf(t);
     if (i >= 0) tags.splice(i, 1);
     else if (tags.length >= K.MAX_TAGS) { wx.showToast({ title: `最多选 ${K.MAX_TAGS} 个`, icon: 'none' }); return; }
     else tags.push(t);
-    this.setData({ tags });
+    this.tags = tags;
     this.refresh();
   },
   onRemind(e) {
@@ -88,7 +89,7 @@ Page({
     const d = this.data, b = K.RACKET_BRANDS[d.bi];
     const remind = {};
     Object.keys(this.remind).forEach((k) => { if (this.remind[k]) remind[k] = this.remind[k]; });
-    const c = K.cleanRacket({ brand: b && b.k, model: d.models[d.mi], bought: d.bought, status: d.status, tags: d.tags, remind, hours: K.REMIND_HOURS[d.hi] || 0 }, d.today);
+    const c = K.cleanRacket({ brand: b && b.k, model: d.models[d.mi], bought: d.bought, status: d.status, tags: this.tags || [], remind, hours: K.REMIND_HOURS[d.hi] || 0 }, d.today);
     if (!c.ok) { wx.showToast({ title: c.msg, icon: 'none' }); return; }
     this.setData({ saving: true });
     try {

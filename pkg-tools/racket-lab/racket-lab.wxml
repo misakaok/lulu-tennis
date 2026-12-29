@@ -1,6 +1,6 @@
 <view class="page">
   <view class="seg top-seg has-thumb">
-    <view class="seg-track"><view class="seg-thumb" style="width:{{tabs.length === 2 ? '50%' : '33.3333%'}};transform:translateX({{tabIdx * 100}}%)"></view></view>
+    <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{tabIdx * 100}}%)"></view></view>
     <view wx:for="{{tabs}}" wx:key="value" class="seg-item {{tab === item.value ? 'on' : ''}}" data-v="{{item.value}}" bindtap="setTab">{{item.label}}</view>
   </view>
 
@@ -30,7 +30,7 @@
           <view class="wb-rate num {{cross.fresh.played ? '' : 'none'}}">{{cross.fresh.rateText}}</view>
           <view class="wb-sub">{{cross.fresh.played ? cross.fresh.win + '胜 ' + cross.fresh.lose + '负 · 得局 ' + cross.fresh.gameShare : '0 场'}}</view>
         </view>
-        <view class="win-box worn">
+        <view class="win-box">
           <view class="wb-tag">旧线 · 超过 {{cross.freshHours}} 小时</view>
           <view class="wb-rate num {{cross.worn.played ? '' : 'none'}}">{{cross.worn.rateText}}</view>
           <view class="wb-sub">{{cross.worn.played ? cross.worn.win + '胜 ' + cross.worn.lose + '负 · 得局 ' + cross.worn.gameShare : '0 场'}}</view>

@@ -436,7 +436,6 @@ test('资料页：本机没缓存、云端还没回来就点「完成」：等�
 });
 test('资料页：云端还没回来就同意公开展示并选了照片：资料到了先存同意再传照片', async () => {
   const got = deferred(), log = [];
-  const p = profilePage({ getMyProfile: () => got.p, setShown: async (on) => { log.push('shown:' + on); } });
   const P = { pick: async () => '/tmp/x.jpg' };
   const real = loadDef('pkg-manage/profile/profile.js', {
     '../../utils/db': { cachedProfile: () => null, myOpenid: async () => 'me', getMyProfile: () => got.p, setShown: async (on) => { log.push('shown:' + on); }, fetchPlayersFull: async () => [] },
@@ -453,7 +452,6 @@ test('资料页：云端还没回来就同意公开展示并选了照片：资�
   got.resolve({ name: '老球友', gender: 'm', level: 3, shown: false });
   await picking; await flush();
   assert.deepStrictEqual(log, ['shown:true', 'upload']);
-  assert.ok(p);
 });
 test('编辑活动：用户已经动过的不被晚到的云端内容盖掉，没动过的照常按最新的填', async () => {
   const got = deferred();

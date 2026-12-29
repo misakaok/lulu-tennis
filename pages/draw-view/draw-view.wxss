@@ -119,7 +119,7 @@ button.share { display: flex !important; align-items: center; justify-content: c
 .rk2 .su-rk { min-width: 98rpx; }
 .rk3 .su-rk { min-width: 112rpx; }
 .rk4 .su-rk { min-width: 128rpx; }
-.none { color: #C5C5DA !important; font-weight: 400 !important; }
+.in-v.none, .su-stats.none, .su-lv2.none { color: #C5C5DA !important; font-weight: 400 !important; }
 .su-lv2 { flex: none; min-width: 110rpx; text-align: right; color: #4F4F7D; }
 .su-lv-n { font-size: 32rpx; font-weight: 700; line-height: 1.2; }
 .su-lv-t { margin-top: 2rpx; font-size: 22rpx; color: #70708C; }

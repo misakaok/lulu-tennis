@@ -426,7 +426,8 @@ function relationsView(nemesis, prey, mate, profiles) {
   return [cell('克星', '输给 TA 最多', nemesis), cell('苦主', '赢 TA 最多', prey), cell('最佳拍档', '搭档胜率最高', mate)];
 }
 
-function playerView(profiles, players, matches, uid) {
+// lite：只给主页用的那几样，不算等级走势、热力图、克星苦主（那些只在球风数据、成长档案里看）
+function playerView(profiles, players, matches, uid, lite) {
   const p = uid && profiles ? profiles[uid] : null;
   if (!p) return { profile: null, rows: [] };
   // 统计按用户 ID：即使有人和 TA 同名，也不会把别人的战绩算进来
@@ -446,7 +447,7 @@ function playerView(profiles, players, matches, uid) {
   const selfLv = typeof p.level === 'number' ? p.level : null;
   const played = st ? st.played : 0;
   const shown = p.shown === true;
-  const hm = heatmapView(matches || [], uid, p.name);
+  const hm = lite ? null : heatmapView(matches || [], uid, p.name);
   const cl = clutchView(matches || [], uid, p.name);
   const stv = styleView(matches || [], uid, p.name, stats.ratings, cl);
   return {
@@ -468,13 +469,13 @@ function playerView(profiles, players, matches, uid) {
     },
     rows,
     career: cv,
-    trend: trendView(r ? r.history : []),
+    trend: lite ? null : trendView(r ? r.history : []),
     heatmap: hm,
     clutch: cl,
     style: stv,
     partners: pv,
     bestWin: bestWinOf(mine, uid, p.name, stats.ratings.players),
-    relations: relationsView(cv.nemesis, cv.prey, pv && pv.best, profiles),
+    relations: lite ? null : relationsView(cv.nemesis, cv.prey, pv && pv.best, profiles),
   };
 }
 

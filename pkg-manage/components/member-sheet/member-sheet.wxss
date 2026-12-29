@@ -17,6 +17,7 @@
 .ms-none { padding: 40rpx 0; text-align: center; font-size: 22rpx; color: #70708C; }
 .ms-acts { display: flex; margin-top: 20rpx; }
 .ms-a { flex: 1; }
+.btn-primary.ms-a { height: 84rpx; line-height: 84rpx; border-radius: 42rpx; font-size: 28rpx; box-shadow: none; } /* 和旁边的「取消」一样高 */
 .ms-a + .ms-a { margin-left: 20rpx; }
 /* 分组名：「周六方便 8」「其他球友 14」，占满一行 */
 .pick-h { width: 100%; box-sizing: border-box; padding: 8rpx 8rpx 6rpx; font-size: 26rpx; font-weight: 600; color: #5E5E96; }

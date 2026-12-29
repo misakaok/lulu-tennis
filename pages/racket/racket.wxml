@@ -26,7 +26,7 @@
           <view class="st-pill">
             <view wx:if="{{!cur.status}}" class="st-dot"></view>
             <text>{{cur.title}}</text>
-            <text wx:if="{{cur.status}}" class="st-st">· {{cur.status}}</text>
+            <text wx:if="{{cur.status}}">· {{cur.status}}</text>
           </view>
           <text class="st-cnt">穿线 {{cur.stringCount}} 次 · 维护 {{cur.maintCount}} 次</text>
         </view>

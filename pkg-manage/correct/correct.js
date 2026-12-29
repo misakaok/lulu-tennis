@@ -62,7 +62,6 @@ Page({
     let rule = { setGames, noAd: m.noAd !== false, bestOf, mtb: m.mtb === true && bestOf === 3 && setGames !== 8 };
     if (rule.mtb && m.mtbTo === 7) rule.mtbTo = 7; // 日常比赛的决胜盘抢七（和云端 ruleOfMatch 一致）
     if (draw) { const d = Object.assign({}, draw, { _id: m.drawId }); rule = E.ruleFor(d, m.drawKey); }
-    this.m = m;
     const view = { aLabel: m.a.join(' / '), bLabel: m.b.join(' / '), current: E.scoreText(m.sets), rule: [rule.setGames, rule.noAd, rule.bestOf, !!rule.mtb, rule.mtbTo || 10], sets: m.sets || [] };
     const sig = JSON.stringify(view);
     if (sig === this.shownSig) { if (this.data.loading || this.data.error) this.setData({ loading: false, error: '' }); return; }

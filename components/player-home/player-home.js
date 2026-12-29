@@ -79,7 +79,7 @@ Component({
         return;
       }
       this.srcRef = { pf: profiles, p: players, m: matches, uid, me: myId };
-      const v = PV.playerView(profiles, players, matches, uid);
+      const v = PV.playerView(profiles, players, matches, uid, true);
       this.view = v; this.viewUid = uid;
       // 球员卡上的比赛等级、场数、胜率直接显示，不再从 0 滚上去（2026-12-06 安卓卡顿）
       // 渲染层只要真正展示的字段：全部比赛与深度图表（含等级走势）放在二级页 pages/report，减轻主页渲染体积；
@@ -96,15 +96,10 @@ Component({
         shown.career = sc;
       }
       let report = null;
-      if (v.profile && (v.rows.length > 0 || v.trend || v.heatmap || v.relations || v.partners)) {
-        report = {
-          tag: v.style && v.style.unlocked && v.style.tags[0] ? v.style.tags[0]
-            : (v.style ? `${v.style.played}/${v.style.need} 场解锁球风` : ''),
-          unlocked: !!(v.style && v.style.unlocked),
-        };
-      } else if (this.data.mine) {
-        // 「我的」页：还没资料、还没比赛也显示球风数据入口，点进去是锁着的雷达（2026-12-05 用户选的）；看别人的主页只在头卡显示球风标签
-        report = { tag: `${v.style ? v.style.played : 0}/${PV.STYLE_MIN} 场解锁球风`, unlocked: false };
+      // 「我的」页：还没资料、还没比赛也显示球风数据入口，点进去是锁着的雷达（2026-12-05 用户选的）；看别人的主页只在头卡显示球风标签
+      if (v.rows.length || this.data.mine) {
+        const s = v.style || { unlocked: false, played: 0, need: PV.STYLE_MIN };
+        report = { tag: s.unlocked && s.tags[0] ? s.tags[0] : `${s.played}/${s.need} 场解锁球风`, unlocked: !!s.unlocked };
       }
       // 「我的」页球风数据卡：小雷达（白底浅色画法；没解锁是虚线）+ 五个维度的分数（没解锁只给名字，分数和条都空着）；
       //   同一次顺带把近 30 场胜负、当前比赛等级与今年场次交给「我的」页 Bento 卡片（零额外请求）

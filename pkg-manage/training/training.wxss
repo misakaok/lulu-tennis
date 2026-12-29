@@ -10,7 +10,7 @@
 .ts-l { margin-top: 4rpx; font-size: 22rpx; color: #70708C; }
 
 .wk-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
-.wk-t { font-size: 24rpx; font-weight: 600; color: #2E2E4A; flex: none; margin-right: 12rpx; }
+.wk-t { color: #2E2E4A; flex: none; margin-right: 12rpx; }
 .wk-yl { font-size: 22rpx; color: #70708C; }
 .wk-ms { flex: 1; white-space: nowrap; text-align: right; }
 .wk-m { display: inline-block; margin-left: 8rpx; padding: 6rpx 16rpx; border-radius: 18rpx; font-size: 22rpx; color: #70708C; background: #EFEFF6; }

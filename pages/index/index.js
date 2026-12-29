@@ -105,7 +105,6 @@ function toView(m, deltas, gOf) {
   const eventStageParts = m.drawId && stage ? stage.split(/\s*·\s*/).filter(Boolean) : []; // 「A 组 · 第 3 轮」拆开画，每个分隔点都用同样的淡灰
   return {
     _id: m._id,
-    drawId: m.drawId || '',
     eventTitle,
     eventStageParts,
     winner: m.winner,

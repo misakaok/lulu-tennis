@@ -23,8 +23,8 @@ Page({
     recordId: '', revocable: false,
     isOwner: false, outcomeText: '', unrated: null, retire: null, busy: false,
     // 未开打场次的赛前交手预览 & 「如果打成 X:Y」水平分模拟
-    pre: null, simOpen: false, simSide: 'a', simSideLabel: '', simIdx: 2, simRes: null, simCanSwitch: false,
-    rkOpen: false, rkBusy: false, rkList: [], rkId: '', rkMin: '60', rkDate: '', // 首次录分完成后顺手记球拍时长
+    pre: null, simOpen: false, simSideLabel: '', simIdx: 2, simRes: null, simCanSwitch: false,
+    rkOpen: false, rkBusy: false, rkList: [], rkId: '', rkMin: '60', // 首次录分完成后顺手记球拍时长
   },
 
   onLoad(options) {
@@ -155,6 +155,7 @@ Page({
         }
       }
     }
+    this.simSide = simSide;
     const nextRecordId = f.done ? f.recordId || '' : '';
     const keepLock = this.lastRecordId === nextRecordId && !!this.data.editLocked;
     this.lastRecordId = nextRecordId;
@@ -176,7 +177,7 @@ Page({
       reason: canEdit || nonNormalPlayer ? '' : (f.virtual ? '这场有人退赛，已自动判胜，如有异议请联系发起人' : endedUnplayed ? '活动已提前结束，未打场次不再录分' : (myName ? '只有这场的球员或活动发起人可以录分' : '设置昵称后，这场的球员才能录分')),
       editing: !f.done && canEdit,
       init: [],
-      pre, simSide, simSideLabel, simIdx, simRes, simCanSwitch,
+      pre, simSideLabel, simIdx, simRes, simCanSwitch,
     });
   },
 
@@ -185,11 +186,11 @@ Page({
   pickSim(e) {
     const i = Number(e.currentTarget.dataset.i);
     if (!this.simCtx || !this.simCtx.presets[i]) return;
-    this.runSim(i, this.data.simSide);
+    this.runSim(i, this.simSide);
   },
   switchSimSide() {
     if (!this.simCtx || !this.data.simCanSwitch) return;
-    this.runSim(this.data.simIdx, this.data.simSide === 'a' ? 'b' : 'a');
+    this.runSim(this.data.simIdx, this.simSide === 'a' ? 'b' : 'a');
   },
   runSim(idx, side) {
     const c = this.simCtx;
@@ -201,7 +202,8 @@ Page({
       setGames: c.setGames, bestOf: c.bestOf,
     });
     const label = c.myKey ? '你' : (side === 'a' ? c.aLabel : c.bLabel);
-    this.setData({ simIdx: idx, simSide: side, simSideLabel: label, simRes: res });
+    this.simSide = side;
+    this.setData({ simIdx: idx, simSideLabel: label, simRes: res });
   },
 
   onDate(e) { this.setData({ date: e.detail.value }); },
@@ -286,7 +288,8 @@ Page({
     }
     if (!list || !list.length) return false;
     const K = require('../../utils/racket');
-    this.setData({ rkOpen: true, rkBusy: false, rkList: list, rkId: list[0].id, rkMin: String(K.estimateMatchMins(sets)), rkDate: date });
+    this.rkDate = date;
+    this.setData({ rkOpen: true, rkBusy: false, rkList: list, rkId: list[0].id, rkMin: String(K.estimateMatchMins(sets)) });
     return true;
   },
   pickRk(e) { this.setData({ rkId: e.currentTarget.dataset.id }); },
@@ -305,7 +308,7 @@ Page({
     if (!/^\d+$/.test(this.data.rkMin)) { wx.showToast({ title: '请填打球分钟数', icon: 'none' }); return; }
     const K = require('../../utils/racket');
     const API = require('../../utils/rackets');
-    const d = this.data.rkDate || today();
+    const d = this.rkDate || today();
     const chk = K.cleanLog({ kind: 'play', date: d, minutes: Number(this.data.rkMin) }, today());
     if (!chk.ok) { wx.showToast({ title: chk.msg, icon: 'none' }); return; }
     this.setData({ rkBusy: true });

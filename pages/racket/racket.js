@@ -88,7 +88,6 @@ function statsView(rackets, logs, t) {
     hoursText: y.yearPlayMin > 0 ? `${y.yearPlayHours}h` : '0h',
     badge: y.brokenYear > 0 ? `今年断线 ${y.brokenYear} 次` : (y.allCost > y.yearCost ? `累计 ¥${y.allCost}` : ''),
     chips,
-    hasData: y.hasData,
   };
 }
 

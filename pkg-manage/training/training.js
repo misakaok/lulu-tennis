@@ -11,7 +11,7 @@ const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.g
 
 Page({
   data: {
-    tr: null, weak: null, weakYm: '', saving: false, error: '',
+    tr: null, weak: null, saving: false, error: '',
     drillOpts: TR.DRILLS, durOpts: TR.DURATIONS, rateOpts: TR.RATINGS, weakTagOpts: TR.WEAK_TAGS,
     trSheet: false, trForm: { drill: 'serve', minutes: 60, score: 4, weakTags: [] }, trWeakMap: {},
   },
@@ -46,14 +46,16 @@ Page({
 
   refresh() {
     const day = today(), logs = TR.sortLogs(this.logs || []);
-    const weak = TR.weaknessTop3(this.growthList || [], logs, this.data.weakYm || day.slice(0, 7));
-    this.setData({ tr: TR.trainingSummary(logs, day), weak, weakYm: weak.ym, error: '' });
+    const weak = TR.weaknessTop3(this.growthList || [], logs, this.weakYm || day.slice(0, 7));
+    this.weakYm = weak.ym; // 短板看哪个月
+    this.setData({ tr: TR.trainingSummary(logs, day), weak, error: '' });
   },
 
   pickWeakMonth(e) {
     const ym = e.currentTarget.dataset.ym;
-    if (!ym || ym === this.data.weakYm) return;
-    this.setData({ weakYm: ym }, () => this.refresh());
+    if (!ym || ym === this.weakYm) return;
+    this.weakYm = ym;
+    this.refresh();
   },
   openTrainSheet() {
     this.setData({ trSheet: true, trForm: { drill: 'serve', minutes: 60, score: 4, weakTags: [] }, trWeakMap: {} });
@@ -90,7 +92,8 @@ Page({
       .then((td) => {
         wx.hideLoading();
         this.apply(td);
-        this.setData({ trSheet: false, weakYm: t.slice(0, 7) }, () => this.refresh());
+        this.weakYm = t.slice(0, 7);
+        this.setData({ trSheet: false }, () => this.refresh());
         wx.showToast({ title: '训练打卡已记录', icon: 'success' });
       })
       .catch((e) => { wx.hideLoading(); wx.showToast({ title: (e && e.message) || '保存失败', icon: 'none' }); })
