@@ -82,6 +82,7 @@ const anon = (uid, name) => !uid && name === '球友';
 const checking = () => !!mine; // 本人有照片在检测（资料页用来判断出没出结果）
 // 本人在资料页删除照片后立即清掉内存里自己的公开照片（不等最新球员资料回来），头像马上换回首字；检测中的新照片也一起作废
 function clearOwn(uid) {
+  try { require('./db').dropHome(); } catch (e) {} // 首屏快照里也记着这张
   if (uid) {
     seed();
     const old = byUid[uid];

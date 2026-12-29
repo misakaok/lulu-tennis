@@ -137,6 +137,19 @@ test('首屏快照：不存「新活动」这类标签；删除活动时一起�
   assert.ok(!b.p.data.shown.some((x) => x._id === 'd1'));
 });
 
+test('首屏快照：本人改资料、开关公开展示、删照片时马上去掉，直接退出后下次打开也不会先画旧头像', async () => {
+  const run = async (fn) => {
+    const store = fresh();
+    const a = await opened(store);
+    assert.strictEqual(store.cache_draw_home.home.photos.me, PLAYERS[0].photo);
+    await fn(a);
+    return !store.cache_draw_home;
+  };
+  assert.ok(await run((a) => a.db.setShown(false)));
+  assert.ok(await run((a) => a.db.saveMyProfile({ name: '小明2', shown: true })));
+  assert.ok(await run((a) => a.photo.clearOwn('me')));
+});
+
 test('水平分以外的地方只要排序：utils/db.js 不再带上 utils/rating.js，排序仍是同一套', () => {
   assert.ok(!/require\('\.\/rating'\)/.test(read('utils/db.js')));
   assert.strictEqual(require('../utils/rating').newestFirst, require('../utils/match-order').newestFirst);

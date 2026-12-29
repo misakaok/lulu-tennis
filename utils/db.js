@@ -508,12 +508,14 @@ const cachedProfile = () => cacheGet('my_profile', null) || null;
 // 照片另走 utils/photo.js → 云函数 setPhoto（要过图片检测）；以前传过的旧照片 avatar（没经过检测、不再显示）原样带回去，不清掉数据库里的旧值
 // shown：公开展示授权（第一次设置资料必须为 true；不传就不改）
 async function saveMyProfile({ name, avatar, level, gender, shown }) {
+  dropHome(); // 首屏快照里有本人的昵称和照片
   // shownVer：同意时用户看到的是第几版授权说明（资料页、弹窗用的都是 utils/consent.js 的最新说明）
   await require('./cloud').call('saveProfile', { name, avatar: /^cloud:\/\//.test(avatar || '') ? avatar : '', level, gender, shown, shownVer: shown === true ? require('./consent').VER : undefined });
   return getMyProfile();
 }
 // 公开展示授权：开启 / 关闭（启动时的授权弹窗、资料页上传照片前）
 async function setShown(on) {
+  dropHome();
   const r = await require('./cloud').call('setShown', { on: !!on, ver: require('./consent').VER });
   const p = cachedProfile();
   if (p) cacheSet('my_profile', Object.assign({}, p, { shown: r.shown, shownVer: r.shownVer !== undefined ? r.shownVer : (r.shown ? (p.shownVer || 1) : 0) }));
@@ -763,7 +765,7 @@ async function cancelSignup(drawId) {
 module.exports = {
   myOpenid,
   fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, removeMatch, getMatch,
-  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws, cachedHome, keepHome,
+  fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws, cachedHome, keepHome, dropHome,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
   cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots, setBout,
   fetchSignups, fetchMySignups, cachedMySignups, mySignup, signUp, cancelSignup,
