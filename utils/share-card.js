@@ -1,6 +1,7 @@
 // 活动分享卡片封面：在页面上隐藏的 2d 画布里画「日期 + 报名人数」，导出临时图片给 onShareAppMessage 用。
-// 只画日期、时间和人数这些固定格式的内容，不画活动名称、昵称（名称已经在卡片标题里）。
+// 只画日期、时间、人数和活动形式这些固定格式的内容，不画活动名称、昵称（名称已经在卡片标题里）。
 // 画不出来（基础库太旧、画布取不到）时，调用方退回固定封面 FALLBACK。
+const E = require('./event');
 const FALLBACK = '/images/share.jpg'; // 固定封面：底图 + 「LULU 网球」（画布画不出来时）
 const BG = '/images/share-bg.jpg'; // 画布底图：俯拍淡紫球场，右上一个网球、一条白线（2026-11-22 界面配图）
 const W = 1000, H = 800; // 5:4，微信分享卡片的比例
@@ -24,7 +25,7 @@ function cardInfo(d, counts) {
       extra: wait ? `候补 ${wait} 人` : '',
     };
   }
-  return { date, sub, tag: '', label: '参加', num: String(c.entrants || 0), unit: c.unit || '人', extra: '' };
+  return { date, sub, tag: '', label: '参加', num: String(c.entrants || 0), unit: c.unit || '人', extra: (d && E.MODES[d.mode]) || '' }; // 右边写活动形式：小组赛＋淘汰赛…
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -104,10 +105,14 @@ function paint(ctx, info, bg) {
   ctx.font = `bold 48px ${FONT}`;
   ctx.fillText(info.unit, x, 645);
   if (info.extra) {
-    ctx.font = `36px ${FONT}`;
-    ctx.fillStyle = '#8E8EB0';
-    const ew = ctx.measureText(info.extra).width;
-    ctx.fillText(info.extra, W - 130 - ew, 643);
+    x += ctx.measureText(info.unit).width + 30;
+    let ew = 0;
+    for (const size of [44, 40, 36]) { // 放得下就用大字，聊天里才看得清
+      ctx.font = `bold ${size}px ${FONT}`;
+      ew = ctx.measureText(info.extra).width;
+      if (ew <= W - 130 - x) break;
+    }
+    ctx.fillText(info.extra, W - 130 - ew, 645);
   }
 }
 

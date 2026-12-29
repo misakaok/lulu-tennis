@@ -463,13 +463,18 @@ test('场地表单：旧的场地文字和 location 里的旧地图文字不回�
   assert.deepStrictEqual(value.place, { name: '已保存的地点', address: '某路 1 号' });
 });
 
-test('分享封面：只画日期、时间和人数（不画活动名称、昵称），报名人数和页面一致', () => {
+test('分享封面：只画日期、时间、人数和活动形式（不画活动名称、昵称），报名人数和页面一致', () => {
   const Card = require('../utils/share-card');
   const d = { status: 'signup', date: '2026-11-21', startTime: '14:00', title: '用户填的名称', entrants: ['张三'] };
   const a = Card.cardInfo(d, { people: 10, cap: 8, wait: 2 });
   assert.deepStrictEqual(plain(a), { date: '11月21日', sub: '周六 14:00', tag: '报名中', label: '已报名', num: '8', unit: '/ 8 人', extra: '候补 2 人' });
   assert.deepStrictEqual(plain(Card.cardInfo({ status: 'signup' }, { people: 3 })), { date: '时间待定', sub: '', tag: '报名中', label: '已报名', num: '3', unit: '人', extra: '' });
   assert.deepStrictEqual(plain(Card.cardInfo({ status: 'playing', date: '2026-1-5' }, { entrants: 4, unit: '队' })), { date: '1月5日', sub: '周一', tag: '', label: '参加', num: '4', unit: '队', extra: '' });
+  // 已出对阵：右边写活动形式（报名中右边留给候补人数）
+  for (const [mode, t] of [['groups_ko', '小组赛＋淘汰赛'], ['groups', '小组赛'], ['bracket', '淘汰赛'], ['redblue', '红蓝对抗']]) {
+    assert.strictEqual(Card.cardInfo({ status: 'drawn', mode }, { entrants: 8, unit: '队' }).extra, t);
+    assert.strictEqual(Card.cardInfo({ status: 'signup', mode }, { people: 3 }).extra, '');
+  }
   // 画的时候只出现这些固定格式的文字
   const texts = [];
   const noop = () => {};
