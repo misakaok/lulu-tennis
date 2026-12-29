@@ -370,7 +370,7 @@ Page({
     const { i, k } = e.currentTarget.dataset;
     this.setData({ [`retire.sets[${i}].${k}`]: e.detail.value });
   },
-  retireAddSet() { if (this.data.retire.sets.length < 3) this.setData({ 'retire.sets': this.data.retire.sets.concat([{ a: '', b: '' }]) }); },
+  retireAddSet() { if (this.data.retire.sets.length < this.data.bestOf) this.setData({ 'retire.sets': this.data.retire.sets.concat([{ a: '', b: '' }]) }); },
   retireReason(e) { this.setData({ 'retire.reason': e.currentTarget.dataset.v }); },
   retireCancel() { this.setData({ retire: null }); },
   async retireSubmit() {

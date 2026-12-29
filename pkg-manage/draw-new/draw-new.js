@@ -1045,11 +1045,10 @@ Page({
     this.refresh();
   },
   rbPayload() {
-    const old = this.originalMatchups;
     return Object.assign(this.settings(), {
       entrants: this.selected.slice(), seeds: [], results: {}, teams: {}, uidOf: this.uidsOf(this.selected),
       sides: this.rbSides, bouts: this.rbBouts,
-    }, old && old.avatars ? { avatars: old.avatars } : {});
+    });
   },
 
   // 参赛名 → 用户 ID 的快照：报名记录优先，其次是球员列表里唯一的昵称；都没有就不绑定
@@ -1095,7 +1094,6 @@ Page({
         const sameList = (arr) => Array.isArray(arr) && arr.length === ents.length && arr.every((name) => ents.includes(name));
         const sameCur = sameList(cur && cur.entrants);
         const sameOld = sameList(old && old.entrants);
-        if (old && old.avatars) base.avatars = old.avatars;
         const slot = (name) => {
           if (!name) return { bye: true };
           const seed = base.seeds.indexOf(name) + 1;
@@ -1148,7 +1146,6 @@ Page({
       const preview = !this.isGroups()
         ? Object.assign(base, { lines: D.makeBracket(ents, this.seeds, this.data.size) })
         : Object.assign(base, { groups: D.makeGroups(ents, this.seeds, this.data.groupCount) });
-      if (this.originalMatchups && this.originalMatchups.avatars) preview.avatars = this.originalMatchups.avatars;
       this.setData({ preview, manualOpts: [], manualIndexes: [], manualLabels: [] });
       setTimeout(() => wx.pageScrollTo({ selector: '#preview', duration: 0 }), 50);
     } catch (err) {

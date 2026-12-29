@@ -2885,7 +2885,7 @@ test('单场安排：只改这一场（slots.<key>），不覆盖别的场次；
 test('中途退赛：抢七小分必须是两边都填的合法整数；没填照常', async () => {
   const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
   const fixedLines = D.makeBracket(ents, [], 4);
-  const mk = () => { const env = setup(); env.put('draws', { _id: 'd5', _openid: 'owner', title: '周末赛', status: 'drawn', type: 'single', mode: 'bracket', size: 4, entrants: ents, lines: plainCopy(fixedLines), rules: { setGames: 6, noAd: true, bestOf: 3 } }); ents.forEach((n) => env.put('signups', { _id: 's_' + n, _openid: n.toLowerCase(), drawId: 'd5', name: n })); return env; };
+  const mk = () => { const env = setup(); env.put('draws', { _id: 'd5', _openid: 'owner', title: '周末赛', status: 'drawn', type: 'single', mode: 'bracket', size: 4, entrants: ents, lines: plainCopy(fixedLines), rules: { ko: { setGames: 6, noAd: true, bestOf: 3 } } }); ents.forEach((n) => env.put('signups', { _id: 's_' + n, _openid: n.toLowerCase(), drawId: 'd5', name: n })); return env; };
   const E2 = require('../utils/event');
   const key = E2.scheduleOf(Object.assign({}, mk().coll('draws').d5), []).find((x) => x.ready).key;
   const go = (env, sets) => env.call('owner', 'resolveFixture', { drawId: 'd5', key, kind: 'retired', loser: 'a', reason: '受伤', sets });
@@ -4309,6 +4309,177 @@ test('allDocs：条件里原来就有 _id 的，翻页后照样只读这些；by
   assert.strictEqual(got.length, 6000);
   assert.strictEqual(new Set(got.map((d) => d._id)).size, 6000);
   assert.ok(ascUnique(got.slice(0, 4000)) && ascUnique(got.slice(4000)), '批次按传入的先后，每批里按 _id');
+});
+
+/* ---------- 全仓检查后补的用例 ---------- */
+test('补缩略图：两个请求同时补同一张，后一个事务失败时不删前一个刚记上的文件；下次照常不重做', async () => {
+  const env = setup();
+  const photo = 'cloud://env1.x/player-photos/alice/old9.jpg', t = 'cloud://env1.x/player-photos/alice/old9-s.jpg';
+  env.fileContents = { [photo]: jpg(400, 400) };
+  Object.assign(env.coll('players').p_alice, { photo });
+  // 事务里读球员资料时：另一个请求已经补好并记上，这一个事务失败
+  env.beforeDocGet = async (c, id) => {
+    if (c !== 'players' || id !== 'p_alice') return;
+    env.beforeDocGet = null;
+    env.fileContents[t] = jpg(320, 320);
+    throw new Error('transaction conflict');
+  };
+  const r = ok(await env.call('bob', 'photoUrls', { fileIDs: [photo] }));
+  env.beforeDocGet = null;
+  assert.deepStrictEqual(urlsOf(r), { files: { [photo]: 'https://tmp/' + photo }, thumbs: {} }, '这一次先发原图');
+  assert.ok(!env.deletedFiles.includes(t), '不删同一路径的缩略图');
+});
+
+test('改写比分后旧确认作废：确认过的比分被改掉、再由发起人录回原样，算发起人录入锁定，不混进以前的确认', async () => {
+  const { make, f, rec, ua, ub } = bracketD5();
+  const env = make();
+  const X = [{ a: 4, b: 1 }];
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: X }));
+  const id = rec(env)._id;
+  assert.ok(ok(await env.call(ub, 'confirmResult', { matchId: id })).confirmed);
+  assert.strictEqual(Object.values(env.coll('confirms')).length, 1);
+  ok(await env.call('owner', 'resolveFixture', { drawId: 'd5', key: f.key, kind: 'retired', loser: 'b', reason: '受伤', sets: [{ a: 2, b: 1 }] }));
+  assert.strictEqual(Object.values(env.coll('confirms')).length, 0, '改写后原来的确认清掉');
+  ok(await env.call('owner', 'recordEventMatch', { drawId: 'd5', key: f.key, sets: X }));
+  const st = ok(await env.call(ua, 'matchState', { matchId: id }));
+  assert.deepStrictEqual([st.confirmed, st.sides.a, st.sides.b], [true, '发起人录入', '发起人录入']);
+  // 改分申请通过：双方的新确认照常写进去
+  ok(await env.call(ua, 'requestScoreChange', { matchId: id, sets: [{ a: 4, b: 2 }], reason: require('../utils/event').REASONS.score[0] }));
+  ok(await env.call(ub, 'respondScoreChange', { requestId: 'sc_' + id, accept: true }));
+  assert.strictEqual(Object.values(env.coll('confirms')).length, 2);
+  assert.ok(ok(await env.call(ua, 'matchState', { matchId: id })).confirmed);
+});
+
+test('中途退赛：局分盘数不能超过这场的赛制', async () => {
+  const { make, f, rec } = bracketD5();
+  const env = make(); // 默认 1 盘
+  const go = (sets) => env.call('owner', 'resolveFixture', { drawId: 'd5', key: f.key, kind: 'retired', loser: 'a', reason: '受伤', sets });
+  no(await go([{ a: 4, b: 1 }, { a: 1, b: 0 }]), /最多打 1 盘/);
+  assert.strictEqual(rec(env), null);
+  ok(await go([{ a: 2, b: 1 }]));
+});
+
+test('撤销：同一场有更新的记录时，不能从旧的重复记录撤销，最新的（已锁定）一条都不删', async () => {
+  const { make, f, rec, ua, ub } = bracketD5();
+  const env = make();
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
+  const id = rec(env)._id;
+  ok(await env.call(ub, 'confirmResult', { matchId: id }));
+  env.put('matches', Object.assign({}, JSON.parse(JSON.stringify(rec(env))), { _id: 'olddup', createdAt: 1, sets: [{ a: 4, b: 3, tbA: 7, tbB: 1 }] }));
+  no(await env.call(ua, 'revokeMatch', { matchId: 'olddup' }), /取代/);
+  no(await env.call('owner', 'revokeMatch', { matchId: 'olddup', reason: '比赛没有打', confirmImpact: true }), /取代/);
+  no(await adminCall(env, 'admin', 'revokeMatch', { matchId: 'olddup' }), /取代/);
+  assert.ok(env.coll('matches')[id] && env.coll('matches').olddup);
+  assert.strictEqual(Object.values(env.coll('confirms')).length, 1);
+  // 从最新那条撤销：连同旧的一起删
+  assert.strictEqual(ok(await adminCall(env, 'admin', 'revokeMatch', { matchId: id })).removed, 2);
+});
+
+test('遭遇赛小组赛首次录分期间，另一组打完并公布了淘汰赛阵容：录分照常成功，刚公布的阵容不被清掉', async () => {
+  const E = require('../utils/event');
+  const env = createEnv();
+  env.load();
+  const names = [], teams = {}, uidOf = {}, entrants = [];
+  for (let i = 0; i < 8; i++) {
+    const trio = [0, 1, 2].map((j) => `P${i}_${j}`);
+    trio.forEach((n) => { names.push(n); uidOf[n] = n.toLowerCase(); });
+    entrants.push(trio.join(' / '));
+    teams[trio.join(' / ')] = trio;
+  }
+  env.members([['owner', 'Owner']].concat(names.map((n) => [n.toLowerCase(), n])));
+  const groups = [0, 1, 2, 3].map((g) => ({ members: entrants.slice(g * 2, g * 2 + 2).map((name) => ({ name })) }));
+  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: { title: '遭遇赛并发录分', mode: 'groups_ko', groupCount: 4, advance: 1, type: 'team', entrants, teams, uidOf, groups } })).id;
+  for (let i = 0; i < 8; i++) ok(await env.call(`p${i}_0`, 'submitLineup', { drawId: id, key: E.GROUP_LINEUP_KEY, single: `P${i}_0` }));
+  ok(await adminCall(env, 'owner', 'revealLineups', { drawId: id }));
+  const args = () => [Object.assign({ _id: id }, env.coll('draws')[id]), Object.values(env.coll('matches')).filter((m) => m.drawId === id)];
+  const rec = (key) => env.call('owner', 'recordEventMatch', { drawId: id, key, sets: [{ a: 4, b: 1 }] });
+  const subs = E.scheduleOf(...args()).filter((x) => /^g/.test(x.key)).map((x) => x.key);
+  // 先试着打完全部小组赛，看第一场淘汰赛对抗是哪两组；再各留一场重来
+  const semi = E.tiesOf(...args()).find((t) => /^k0-/.test(t.key));
+  const all = JSON.stringify(env.store);
+  for (const k of subs) ok(await rec(k));
+  const t0 = E.tiesOf(...args()).find((t) => t.key === semi.key);
+  const gi = [t0.a, t0.b].map((t) => Math.floor(entrants.indexOf(t) / 2));
+  env.store = JSON.parse(all);
+  const last = subs.filter((k) => k.indexOf(`g${gi[0]}-`) === 0).pop();
+  const other = subs.find((k) => gi.indexOf(Number(k[1])) < 0);
+  for (const k of subs) if (k !== last && gi.indexOf(Number(k[1])) >= 0) ok(await rec(k));
+  env.afterQuery = async (c, w) => { // other 这场已经读了比分：这时另一组打完、交了阵容并公布
+    if (c !== 'matches' || !w || w.drawId !== id) return;
+    env.afterQuery = null;
+    ok(await rec(last));
+    for (const t of [t0.a, t0.b]) ok(await env.call(teams[t][0].toLowerCase(), 'submitLineup', { drawId: id, key: semi.key, single: teams[t][0] }));
+    ok(await adminCall(env, 'owner', 'revealLineups', { drawId: id }));
+    env.openid = 'owner';
+  };
+  ok(await rec(other));
+  assert.strictEqual(env.afterQuery, null);
+  assert.deepStrictEqual(env.coll('draws')[id].lineups[semi.key].teams, [t0.a, t0.b], '刚公布的淘汰赛阵容还在');
+  assert.strictEqual(Object.values(env.coll('lineups')).filter((x) => x.key === semi.key).length, 2, '当时交的那两份也还在');
+});
+
+test('活动里以前存的照片（avatars）：新建、排对阵不再收，读取不下发，重新排对阵时清掉', async () => {
+  const env = setup();
+  const ents = ['Alice', 'Bob', 'Carl', 'Eve'], pic = 'cloud://env1.x/avatars/alice/1.jpg';
+  const body = { entrants: ents, seeds: [], teams: {}, lines: D.makeBracket(ents, [], 4), avatars: { Alice: pic } };
+  const id = ok(await adminCall(env, 'owner', 'createDraw', { draw: Object.assign({ title: '照片', mode: 'bracket', size: 4 }, body) })).id;
+  assert.strictEqual(env.coll('draws')[id].avatars, undefined);
+  Object.assign(env.coll('draws')[id], { avatars: { Alice: pic }, avatarEntries: [['a.b', pic]] });
+  for (const r of [ok(await env.call('bob', 'drawDetail', { drawId: id })), ok(await env.call('bob', 'data', { op: 'get', coll: 'draws' }))]) assert.ok(!/avatars/.test(JSON.stringify(r)));
+  ok(await adminCall(env, 'owner', 'generateDraw', { drawId: id, manual: true, draw: Object.assign({ drawVersion: 0 }, body) }));
+  assert.ok(!('avatars' in env.coll('draws')[id]) && !('avatarEntries' in env.coll('draws')[id]));
+});
+
+test('管理员代录的比分：以后不再是管理员了，照样是锁定的；标记不下发', async () => {
+  const { make, f, rec, ua } = bracketD5();
+  const env = make();
+  ok(await adminCall(env, 'admin', 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
+  const id = rec(env)._id;
+  const st = ok(await env.call(ua, 'matchState', { matchId: id, detail: true }));
+  assert.deepStrictEqual([st.confirmed, st.sides.a, st.sides.b], [true, '管理员录入', '管理员录入']);
+  assert.ok(!('adminEntry' in st.match));
+  assert.ok(!/adminEntry/.test(JSON.stringify(ok(await env.call(ua, 'dataset')))));
+  no(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 1, b: 4 }] }), /锁定/);
+});
+
+test('比分修改记录：改过的人名字一次查齐（不逐条查库），按当前昵称写、没有资料的写「球友」', async () => {
+  const { make, f, rec, ua, ub } = bracketD5();
+  const env = make();
+  ok(await env.call(ua, 'recordEventMatch', { drawId: 'd5', key: f.key, sets: [{ a: 4, b: 1 }] }));
+  const id = rec(env)._id;
+  const S = { sets: [{ a: 4, b: 1 }], winner: 'a' }, S2 = { sets: [{ a: 4, b: 2 }], winner: 'a' };
+  [ua, ub, 'nobody', ua].forEach((by, i) => env.put('requests', { _id: 'e' + i, type: 'edit', matchId: id, by, from: S, to: S2, createdAt: i + 1 }));
+  let n = 0;
+  env.beforeQuery = (c) => { if (c === 'players') n++; };
+  const st = ok(await env.call(ua, 'matchState', { matchId: id, detail: true }));
+  env.beforeQuery = null;
+  const nm = (u) => env.coll('players')['p_' + u].name;
+  assert.deepStrictEqual(st.changes.map((x) => x.who), [nm(ua), nm(ub), '球友', nm(ua)]);
+  assert.ok(st.changes.every((x) => !('by' in x)), '不下发用户 ID');
+  assert.ok(n <= 2, '修改记录的名字只查一次：' + n);
+});
+
+test('保存资料返回的本人资料带常打时间', async () => {
+  const env = setup();
+  const v = require('../utils/event').FREE_TIMES[0].v;
+  assert.deepStrictEqual(ok(await env.call('alice', 'saveProfile', { name: 'Alice', gender: 'f', freeAt: [v] })).profile.freeAt, [v]);
+});
+
+test('dataset 分段：球员资料已经快占满第 0 段时，比赛放到下一段，每段都不超过上限', async () => {
+  const env = setup();
+  const old = process.env.DATASET_MAX_BYTES_TEST;
+  for (let i = 0; i < 5; i++) env.put('matches', { _id: 'm' + i, date: '2026-01-' + String(i + 10), type: 'single', a: ['Alice'], b: ['Bob'], aIds: ['alice'], bIds: ['bob'], winner: 'a', sets: [{ a: 4, b: 1 }], pad: 'x'.repeat(2500), createdAt: i });
+  for (let i = 0; i < 30; i++) env.put('players', { _id: 'q' + i, _openid: 'q' + i, self: true, name: '球员' + i, shown: true, createdAt: 100 + i });
+  const whole = ok(await env.call('alice', 'dataset'));
+  const max = Buffer.byteLength(JSON.stringify(whole.players)) + 1024 + 10; // 球员正好放得下，多一场就超
+  process.env.DATASET_MAX_BYTES_TEST = String(max);
+  try {
+    const r0 = ok(await env.call('alice', 'dataset', { chunked: true }));
+    const parts = [r0];
+    for (let i = 1; i < r0.parts; i++) parts.push(ok(await env.call('alice', 'dataset', { chunked: true, part: i, hash: r0.hash })));
+    parts.forEach((x) => assert.ok(Buffer.byteLength(JSON.stringify(x)) <= Number(process.env.DATASET_MAX_BYTES_TEST), '第 ' + x.part + ' 段超过上限'));
+    assert.deepStrictEqual([].concat(...parts.map((x) => x.matches)), whole.matches);
+  } finally { if (old === undefined) delete process.env.DATASET_MAX_BYTES_TEST; else process.env.DATASET_MAX_BYTES_TEST = old; }
 });
 
 module.exports = T;

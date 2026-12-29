@@ -143,7 +143,7 @@
         <text class="rt-c">:</text>
         <input class="rt-in" type="number" maxlength="2" value="{{item.b}}" data-i="{{index}}" data-k="b" bindinput="retireInput" />
       </view>
-      <view wx:if="{{retire.sets.length < 3}}" class="rt-add" bindtap="retireAddSet">＋ 再加一盘</view>
+      <view wx:if="{{retire.sets.length < bestOf}}" class="rt-add" bindtap="retireAddSet">＋ 再加一盘</view>
       <view class="rt-reason-t">退赛原因（必选）</view>
       <view class="rt-reasons">
         <view wx:for="{{withdrawReasons}}" wx:key="*this" class="rt-reason {{retire.reason === item ? 'on' : ''}}" data-v="{{item}}" bindtap="retireReason">{{item}}</view>

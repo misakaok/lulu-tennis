@@ -501,8 +501,8 @@ function publicDraw(d) {
   delete out.address;
   if (Array.isArray(d.teamEntries)) out.teams = mergeSafeMap(d.teams, d.teamEntries);
   if (Array.isArray(d.uidEntries)) out.uidOf = mergeSafeMap(d.uidOf, d.uidEntries);
-  if (Array.isArray(d.avatarEntries)) out.avatars = mergeSafeMap(d.avatars, d.avatarEntries);
-  delete out.teamEntries; delete out.uidEntries; delete out.avatarEntries;
+  delete out.teamEntries; delete out.uidEntries;
+  delete out.avatars; delete out.avatarEntries; // 以前存在活动里的照片：没核对公开展示授权，不下发
   const level = levelRangeOf(d.level); // 建议水平：不合法的旧值按没设置处理
   if (level) out.level = level; else delete out.level;
   // LULU 积分活动（draws.cup，只由管理员创建时设置）：只认三种类别，不合法的按普通活动处理
