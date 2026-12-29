@@ -242,6 +242,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   // 「我的」页生涯成就并入三列 Bento 瓷砖（点开底部弹层看全部 21 枚）；球友主页仍直接展开
   assert.ok(/wx:if="\{\{!mine && view\.career\.has\}\}" class="card cr"/.test(xml), '球友主页直接展开生涯成就');
   assert.ok(/wx:if="\{\{mine && badgeSheet && view && view\.career\}\}"/.test(xml) && /class="cr-sh"/.test(xml), '点击生涯成就瓷砖弹底部弹层看全部徽章');
+  assert.ok(!/自动点亮|看条件/.test(xml) && /wx:if="\{\{view\.career\.got\}\}" class="cr-sec cr-sh-sec"/.test(xml), '弹层不写说明小字；一枚都没有时不写「全部徽章」');
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
   // 「编辑资料」胶囊只用半透明白底，不用毛玻璃（页面重画时模糊层重算，字看着会跳）
   assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
@@ -745,11 +746,10 @@ test('「我的」页 Bento 档案升级版（2026-12-14）：近 30 场胜负�
   await pg.loadGoal();
   assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct], ['年度目标', '14', '/ 50 场', 28]);
 
-  // 2b. 只设了年度训练时长目标
+  // 2b. 以前只设过训练时长目标的（12-29 删了训练打卡）：当没设，显示升档进度
   state.goals = [{ year, level: 0, matches: 0, hours: 20 }];
-  state.logs = [{ date: `${year}-05-01`, minutes: 150 }, { date: `${year}-05-02`, minutes: 90 }];
   await pg.loadGoal();
-  assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct], ['训练目标', '4', '/ 20 小时', 20]);
+  assert.deepStrictEqual([pg.data.goalCard.title, pg.data.goalCard.big, pg.data.goalCard.unit, pg.data.goalCard.pct], ['赛季目标', '4.12', '/ 4.5 档', 24]);
 
   // 3. 未设自定义目标：按下一 0.5 档算升档进度（纯展示，不带跳转箭头）
   state.goals = [];

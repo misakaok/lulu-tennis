@@ -50,14 +50,7 @@
     </view>
   </view>
 
-  <view class="card">
-    <view class="card-title">比赛状态</view>
-    <view class="seg">
-      <view wx:for="{{finishOpts}}" wx:key="k" class="seg-item {{finish === item.k ? 'on' : ''}}" data-v="{{item.k}}" bindtap="setFinish">{{item.t}}</view>
-    </view>
-    <view wx:if="{{finish !== 'normal'}}" class="hint">{{finish === 'unfinished' ? '填打到哪儿的比分' : '填退赛时的比分'}}</view>
-  </view>
-
+  <!-- 比分在比赛状态上面：多数是正常打完，不用往下翻就能填（12-29 用户要求） -->
   <view class="card">
     <view class="card-title">比分<text class="sub">{{race ? raceHint : '左边是我（双打就是我方）'}}</text></view>
     <view hidden="{{race}}">
@@ -74,6 +67,14 @@
       </view>
     </view>
     <view class="result {{check.ok ? check.tone : ''}}">{{check.msg}}</view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">比赛状态</view>
+    <view class="seg">
+      <view wx:for="{{finishOpts}}" wx:key="k" class="seg-item {{finish === item.k ? 'on' : ''}}" data-v="{{item.k}}" bindtap="setFinish">{{item.t}}</view>
+    </view>
+    <view wx:if="{{finish !== 'normal'}}" class="hint">{{finish === 'unfinished' ? '填打到哪儿的比分' : '填退赛时的比分'}}</view>
   </view>
 
   <view class="btn-primary {{check.ok && !saving ? '' : 'disabled'}}" hover-class="tap-on" bindtap="save">{{saving ? '保存中…' : '保存'}}</view>

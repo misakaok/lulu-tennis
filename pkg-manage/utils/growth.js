@@ -206,32 +206,17 @@ function summary(records, today) {
     const win = rows.filter((r) => r.result === 'win').length, lose = rows.filter((r) => r.result === 'lose').length;
     return { played: rows.length, win, lose, unfinished: rows.length - win - lose, decided: win + lose, rate: pct(win, win + lose) };
   };
-  const decided = list.filter((r) => r.result === 'win' || r.result === 'lose');
   const all = tally(list);
   const months = lastMonths(today, 6);
-  const thisYm = months[5], lastYm = months[4];
+  const thisYm = months[5];
   const inMonth = (ym) => list.filter((r) => ymOf(r.date) === ym);
-  // 当前连胜 / 连败（从最近一场往回数）、最长连胜（按时间顺序）
-  let cur = 0, curWin = null;
-  for (const r of decided) {
-    const w = r.result === 'win';
-    if (curWin === null) curWin = w;
-    if (w !== curWin) break;
-    cur++;
-  }
-  let best = 0, run = 0;
-  decided.slice().reverse().forEach((r) => { run = r.result === 'win' ? run + 1 : 0; if (run > best) best = run; });
   const trend = months.map((ym) => Object.assign({ ym, label: Number(ym.slice(5)) + '月' }, tally(inMonth(ym))));
   const peak = Math.max(1, ...trend.map((t) => t.played));
   trend.forEach((t) => { t.h = Math.round((t.played / peak) * 100); });
   return Object.assign(all, {
     single: tally(list.filter((r) => r.type === 'single')),
     double: tally(list.filter((r) => r.type === 'double')),
-    practice: tally(list.filter((r) => r.kind === 'practice')),
-    formal: tally(list.filter((r) => r.kind === 'formal')),
-    thisMonth: tally(inMonth(thisYm)), lastMonth: tally(inMonth(lastYm)),
-    streak: { n: cur, win: !!curWin }, bestStreak: best,
-    recent: decided.slice(0, 10).map((r) => (r.result === 'win' ? 'W' : 'L')),
+    thisMonth: tally(inMonth(thisYm)),
     trend,
   });
 }

@@ -1288,7 +1288,7 @@ function weatherPlan(d, now) {
 }
 
 // 常打时间（12-29 用户要求，资料页选填、可多选，存 players.freeAt）：发活动选日期时显示那天有几个人方便，挑人时单独分一组、排在前面。
-//   只有本人和管理员看得到（云函数 freeCounts），资料页标题旁写明「仅管理员可见」。前端和云函数同一套
+//   只有本人和管理员看得到（云函数 freeCounts）。前端和云函数同一套
 const FREE_TIMES = [{ v: 'wd', t: '工作日晚上' }, { v: 'sat', t: '周六' }, { v: 'sun', t: '周日' }];
 const freeTimesOf = (list) => FREE_TIMES.map((x) => x.v).filter((v) => Array.isArray(list) && list.indexOf(v) >= 0);
 // 活动日期算哪一段；工作日选了 17 点以前开始的不算晚上、比 today 早的（补记以前的活动），返回 null

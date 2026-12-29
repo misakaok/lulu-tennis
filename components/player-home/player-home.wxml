@@ -188,13 +188,13 @@
         <view wx:if="{{view.career.has}}" class="cr-sum">
           <block wx:for="{{view.career.cells}}" wx:key="l"><text wx:if="{{index}}" class="cr-dot">·</text><text>{{item.l}}</text><text class="cr-n num {{item.cls}} {{item.n === '暂无' ? 'none' : ''}}">{{item.n}}</text></block>
         </view>
-        <view wx:else class="cr-sh-note">按 LULU 正式比赛自动点亮，轻点徽章看条件</view>
       </view>
-      <scroll-view scroll-y class="cr-sh-body">
-        <view class="cr-sh-in">
-          <view class="cr-sec cr-sh-sec">
+      <scroll-view scroll-y enhanced show-scrollbar="{{false}}" class="cr-sh-body">
+        <view class="cr-sh-in {{view.career.got ? '' : 'bare'}}">
+          <!-- 一枚都没有时不写「全部徽章」，标题的 0 / 21 已经说了 -->
+          <view wx:if="{{view.career.got}}" class="cr-sec cr-sh-sec">
             <text>{{badgeOnlyGot ? '已达成徽章' : '全部徽章'}}</text>
-            <text wx:if="{{view.career.got > 0 && view.career.got < view.career.total}}" class="more" bindtap="toggleSheetBadges">{{badgeOnlyGot ? '看全部' : '只看已达成'}} ›</text>
+            <text wx:if="{{view.career.got < view.career.total}}" class="more" bindtap="toggleSheetBadges">{{badgeOnlyGot ? '看全部' : '只看已达成'}} ›</text>
           </view>
           <view class="bd-grid">
             <block wx:for="{{sheetBadges}}" wx:key="id">

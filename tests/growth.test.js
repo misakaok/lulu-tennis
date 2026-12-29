@@ -37,7 +37,7 @@ test('校验：胜负由比分算出；日期、类型、局分、备注标签�
   assert.deepStrictEqual(G.clean(rec({ tags: ['失误多', '状态好', '失误多'] }), '2026-11-17').rec.tags, ['状态好', '失误多']);
 });
 
-test('统计：场次、单双打胜率、本月上月、6 个月走势、连胜都由记录实时算出', () => {
+test('统计：场次、单双打胜率、本月、6 个月走势都由记录实时算出', () => {
   const list = [
     { date: '2026-11-10', type: 'single', kind: 'practice', result: 'win' },
     { date: '2026-11-02', type: 'double', kind: 'formal', result: 'win' },
@@ -48,14 +48,12 @@ test('统计：场次、单双打胜率、本月上月、6 个月走势、连胜
   const s = G.summary(list, '2026-11-17');
   assert.strictEqual(s.played, 5); assert.strictEqual(s.win, 4); assert.strictEqual(s.rate, 80);
   assert.deepStrictEqual([s.single.played, s.single.win, s.double.played, s.double.rate], [4, 3, 1, 100]);
-  assert.deepStrictEqual([s.thisMonth.played, s.lastMonth.played], [2, 1]);
+  assert.strictEqual(s.thisMonth.played, 2);
   assert.deepStrictEqual(s.trend.map((t) => t.ym), ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']);
   assert.deepStrictEqual(s.trend.map((t) => t.played), [1, 0, 0, 0, 1, 2]);
-  assert.deepStrictEqual(s.streak, { n: 2, win: true });
-  assert.strictEqual(s.bestStreak, 2);
   assert.deepStrictEqual(G.lastMonths('2026-02-10', 3), ['2025-12', '2026-01', '2026-02']);
   const e = G.summary([], '2026-11-17');
-  assert.deepStrictEqual([e.played, e.rate, e.streak.n], [0, 0, 0]);
+  assert.deepStrictEqual([e.played, e.rate], [0, 0]);
 });
 
 test('云函数：记录只属于本人；别人不能读、改、删，客户端传的 owner 无效；清除只清本人', async () => {
@@ -214,7 +212,7 @@ test('比赛状态：未打完存当前比分、不算胜负；退赛存实际�
   assert.strictEqual(okRec({ finish: 'normal' }).finish, undefined);
 });
 
-test('统计：未打完算进场次，不算胜负、胜率、连胜和最近几场；退赛按胜负算', () => {
+test('统计：未打完算进场次，不算胜负、胜率；退赛按胜负算', () => {
   const list = [
     { date: '2026-11-30', type: 'single', kind: 'practice', result: 'unfinished', finish: 'unfinished' },
     { date: '2026-11-20', type: 'single', kind: 'practice', result: 'win', finish: 'retiredOpp' },
@@ -225,11 +223,10 @@ test('统计：未打完算进场次，不算胜负、胜率、连胜和最近�
   const s = G.summary(list, TODAY);
   assert.deepStrictEqual([s.played, s.win, s.lose, s.unfinished, s.decided, s.rate], [5, 2, 1, 2, 3, 67]);
   assert.deepStrictEqual([s.single.played, s.single.decided, s.single.rate], [4, 2, 50]);
-  assert.deepStrictEqual(s.streak, { n: 2, win: true }, '最近一场未打完，不打断连胜');
-  assert.deepStrictEqual(s.recent, ['W', 'W', 'L']);
-  assert.deepStrictEqual([s.lastMonth.played, s.lastMonth.decided, s.lastMonth.rate], [5, 3, 67]);
+  const nov = s.trend.find((t) => t.ym === '2026-11');
+  assert.deepStrictEqual([nov.played, nov.decided, nov.rate], [5, 3, 67]);
   const only = G.summary([list[0]], TODAY);
-  assert.deepStrictEqual([only.played, only.decided, only.rate, only.streak.n], [1, 0, 0, 0]);
+  assert.deepStrictEqual([only.played, only.decided, only.rate], [1, 0, 0]);
 });
 
 test('云函数：新规则存取；改记成按局正常完赛时清掉旧的抢分、决胜盘、状态标记', async () => {
@@ -269,12 +266,6 @@ test('旧版小程序（不带 v: 2）不能改用了新规则的记录：只改
   assert.ok(new RegExp(`cloud\\.call\\('growthSave', \\{ id: id \\|\\| '', record, v: ${G.REC_VER} \\}\\)`).test(arch));
 });
 
-test('成长档案页：只有未打完的记录时「当前」写「—」，不写「0 连败」', () => {
-  const xml = require('fs').readFileSync(require('path').join(__dirname, '..', 'pkg-manage/growth/growth.wxml'), 'utf8');
-  assert.ok(/<text class="mi-v">\{\{s\.streak\.n \? s\.streak\.n \+ ' 连' \+ \(s\.streak\.win \? '胜' : '败'\) : '—'\}\}<\/text>/.test(xml));
-  assert.deepStrictEqual(G.summary([{ date: '2026-11-30', type: 'single', kind: 'practice', result: 'unfinished' }], '2026-12-04').streak, { n: 0, win: false });
-});
-
 // 编辑页：按选择显示配置、实时提示、保存时交给 G.clean 的字段
 function loadEdit(saved) {
   const vm = require('vm'), fs = require('fs'), path = require('path'), { createRequire } = require('module');
@@ -298,6 +289,7 @@ test('编辑页：计分方式四选一、抢分可选获胜条件；三盘两�
   assert.ok(/wx:if="\{\{kind === 'practice'\}\}"[\s\S]*?按局[\s\S]*?raceOpts/.test(xml), '计分方式只在练习赛出现');
   assert.ok(/wx:if="\{\{race\}\}" class="field">\s*<text class="label">获胜条件/.test(xml), '抢分才有获胜条件');
   assert.ok(/class="card" hidden="\{\{race\}\}">[\s\S]*?<rule-picker[\s\S]*?wx:if="\{\{rule\.bestOf === 3\}\}"[\s\S]*?决胜盘/.test(xml), '抢分藏起局制规则；一盘定胜负藏起决胜盘');
+  assert.ok(xml.indexOf('card-title">比分') < xml.indexOf('card-title">比赛状态') && xml.indexOf('card-title">比赛状态') < xml.indexOf('bindtap="save"'), '先填比分，比赛状态放最后');
   assert.ok(/mtb="\{\{mtb\}\}" mtb-to="\{\{mtbTo\}\}" mtb-by2="\{\{true\}\}"/.test(xml));
   assert.deepStrictEqual(G.RACE_TO, [7, 10, 11]);
   assert.deepStrictEqual(Object.values(G.FINISHES), ['正常完赛', '未打完', '我方退赛', '对方退赛']);
@@ -367,7 +359,7 @@ test('记分组件：决胜盘可以改成抢七、要领先 2 分（成长档�
 
 test('页面：成长档案和编辑页不能分享、没有文字输入，只经 utils/archive.js 读写', () => {
   const fs = require('fs'), path = require('path'), root = path.resolve(__dirname, '..');
-  for (const p of ['pkg-manage/growth/growth', 'pkg-manage/growth-edit/growth-edit', 'pkg-manage/court-map/court-map', 'pkg-manage/training/training']) {
+  for (const p of ['pkg-manage/growth/growth', 'pkg-manage/growth-edit/growth-edit', 'pkg-manage/court-map/court-map']) {
     const js = fs.readFileSync(path.join(root, p + '.js'), 'utf8');
     const xml = fs.readFileSync(path.join(root, p + '.wxml'), 'utf8');
     const cfg = JSON.parse(fs.readFileSync(path.join(root, p + '.json'), 'utf8'));
@@ -562,7 +554,7 @@ test('球场地图 · 页面：先用内存里的打卡和本机战绩画，云�
   assert.strictEqual(pg.data.add, null);
 });
 
-test('成长档案改版（12-03）：三个入口格子；赛季目标设过先看进度、没设直接设定；训练打卡在自己的页面；不再显示正式战绩卡', async () => {
+test('成长档案：两个入口格子；赛季目标设过先看进度、没设直接设定；不再显示正式战绩卡、训练打卡（12-29 用户要求删除，云端旧记录留着）', async () => {
   const fs = require('fs'), path = require('path'), vm = require('vm'), { createRequire } = require('module');
   const root = path.resolve(__dirname, '..');
   const store = {};
@@ -582,12 +574,10 @@ async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
     return Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { Object.keys(o).forEach((k) => { if (k.indexOf('.') > 0) { const [a, b] = k.split('.'); this.data[a][b] = o[k]; } else this.data[k] = o[k]; }); if (cb) cb(); } });
   };
   // 训练打卡和赛季目标存云端（2026-12-04）：这里用内存里的一份代替云函数
-  const cloudTd = { logs: [], goals: [] };
-  let seq = 0;
+  const cloudTd = { logs: [{ id: 't1', date: '2026-11-01', minutes: 60 }], goals: [{ year: String(new Date().getFullYear()), matches: 0, hours: 20, level: 0 }] }; // 以前的打卡和训练时长目标
   const A = {
     peek: () => [], list: async () => [rec({ id: 'g1', result: 'win', tags: ['失误多'] })], peekCourts: () => null, courts: async () => [{ id: 'k1', date: '2026-11-01', location: LOC, place: PLACE }],
     peekTraining: () => null, training: async () => JSON.parse(JSON.stringify(cloudTd)), importTraining: async () => ({}),
-    saveTraining: async (log) => { const c = G.cleanTraining(log, log.date); assert.ok(c.ok, c.msg); cloudTd.logs.push(Object.assign({ id: 't' + (++seq), createdAt: seq }, c.rec)); return {}; },
     saveGoals: async (year, goals) => { const c = G.cleanGoals(year, goals, year + '-12-31'); cloudTd.goals = cloudTd.goals.filter((x) => x.year !== c.rec.year).concat([c.rec]); return c.rec; },
   };
   const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)); };
@@ -595,39 +585,23 @@ async function growthTiles(wx, store, root, fs, path, vm, createRequire) {
   const g = loadPage('pkg-manage/growth/growth.js', { '../../utils/archive': A, '../../utils/db': db });
   g.onLoad(); g.onShow();
   await g.load();
-  assert.deepStrictEqual([g.data.court.courts, g.data.tr.monthCount, g.data.goalTile.l], [1, 0, '未设定']);
+  assert.deepStrictEqual([g.data.court.courts, g.data.goalTile.l, g.data.hasTrain], [1, '未设定', true], '只设过训练时长的当没设；有旧打卡照样能清除');
   g.openGoals();
   assert.deepStrictEqual([g.data.goalPanel, g.data.goalSheet], [false, true], '没设目标：直接设定');
   g.setGoalField({ currentTarget: { dataset: { k: 'matches', v: String(require('../pkg-manage/utils/training').GOAL_MATCH_OPTS.filter(Boolean)[0]) } } });
   g.saveGoal();
   await flush();
-  assert.deepStrictEqual(cloudTd.goals.length, 1, '目标存到云端');
+  assert.deepStrictEqual([cloudTd.goals.length, cloudTd.goals[0].hours, cloudTd.logs.length], [1, 20, 1], '目标存到云端；以前的训练时长目标和打卡不丢');
   assert.deepStrictEqual([g.data.goalView.has, g.data.goalTile.n, g.data.goalTile.l], [true, '0/1', '项已达成']);
   g.openGoals();
   assert.deepStrictEqual([g.data.goalPanel, g.data.goalSheet], [true, false], '设过目标：先看进度');
   g.openGoalSheet();
   assert.deepStrictEqual([g.data.goalPanel, g.data.goalSheet], [false, true], '进度里点「调整目标」');
-  g.goTraining();
-  assert.strictEqual(wx.nav, '/pkg-manage/training/training');
   const xml = fs.readFileSync(path.join(root, 'pkg-manage/growth/growth.wxml'), 'utf8');
-  assert.ok(!/正式战绩|trSheet|weak\./.test(xml), '成长档案不再铺开正式战绩、训练打卡、短板');
-  // 训练打卡页：打卡后统计更新；短板合并私人比赛记录的标签
-  const t = loadPage('pkg-manage/training/training.js', { '../../utils/archive': A, '../../utils/db': db });
-  t.onLoad();
-  await new Promise((r) => setTimeout(r, 0));
-  t.openTrainSheet();
-  t.toggleWeakTag({ currentTarget: { dataset: { t: '失误多' } } });
-  t.saveTrain();
-  await flush();
-  assert.strictEqual(cloudTd.logs.length, 1, '打卡存到云端');
-  assert.deepStrictEqual([t.data.trSheet, t.data.tr.monthCount, t.data.tr.recent.length], [false, 1, 1]);
-  assert.strictEqual(t.data.weak.top3[0].tag, '失误多');
-  // 回到成长档案：格子跟着更新
-  g.onShow(); await g.load();
-  assert.strictEqual(g.data.tr.monthCount, 1);
+  assert.ok(!/正式战绩|训练|小时|mini-grid|连胜/.test(xml) && (xml.match(/class="tile"/g) || []).length === 2, '不再有正式战绩、训练打卡、训练时长、连胜和最近几场');
 }
 
-test('成长档案格子（12-04 用户嫌真机上出来慢）：本机记着上次的三个数，同一账号同一个月第一帧就画；云端读完更正并记下；正式战绩没到时目标格子不先闪 0', async () => {
+test('成长档案格子（12-04 用户嫌真机上出来慢）：本机记着上次的数，同一账号同一个月第一帧就画；云端读完更正并记下；正式战绩没到时目标格子不先闪 0', async () => {
   const fs = require('fs'), path = require('path'), vm = require('vm'), { createRequire } = require('module');
   const file = path.resolve(__dirname, '..', 'pkg-manage/growth/growth.js');
   const ym = new Date().toISOString().slice(0, 7);
@@ -649,21 +623,21 @@ test('成长档案格子（12-04 用户嫌真机上出来慢）：本机记着�
       vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => ({ '../../utils/archive': A, '../../utils/db': db }[id] || createRequire(file)(id)), wx, Page: (d) => { def = d; }, console, setTimeout });
       const g = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); } });
       g.onLoad();
-      const first = JSON.parse(JSON.stringify([g.data.court, g.data.tr, g.data.goalTile]));
+      const first = JSON.parse(JSON.stringify([g.data.court, g.data.goalTile]));
       g.onShow();
       if (opts.mid) await opts.mid(g);
       await g.load();
       return { g, first, saved };
     } finally { global.wx = oldWx; }
   };
-  const tiles = { uid: 'me', ym, court: { courts: 3 }, tr: { monthCount: 5 }, goalTile: { n: '1/1', l: '项已达成' } };
+  const tiles = { uid: 'me', ym, court: { courts: 3 }, goalTile: { n: '1/1', l: '项已达成' } };
   const a = await run(tiles, {});
-  assert.deepStrictEqual(a.first, [{ courts: 3 }, { monthCount: 5 }, { n: '1/1', l: '项已达成' }], '第一帧就有数');
-  assert.deepStrictEqual([a.g.data.court.courts, a.g.data.tr.monthCount, a.g.data.goalTile.n], [1, 0, '0/1'], '云端读完更正');
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.saved.pop())), { uid: 'me', ym, court: { courts: 1 }, tr: { monthCount: 0 }, goalTile: { n: '0/1', l: '项已达成' } }, '只记这几个数');
-  assert.deepStrictEqual((await run(Object.assign({}, tiles, { uid: 'other' }), {})).first, [null, null, null], '别的账号记的不用');
-  assert.deepStrictEqual((await run(Object.assign({}, tiles, { ym: '2000-01' }), {})).first, [null, null, null], '上个月记的不用（「本月」次数不对了）');
-  // 训练打卡先到、正式战绩还没到：目标格子留着记的数，不先闪成 0
+  assert.deepStrictEqual(a.first, [{ courts: 3 }, { n: '1/1', l: '项已达成' }], '第一帧就有数');
+  assert.deepStrictEqual([a.g.data.court.courts, a.g.data.goalTile.n], [1, '0/1'], '云端读完更正');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(a.saved.pop())), { uid: 'me', ym, court: { courts: 1 }, goalTile: { n: '0/1', l: '项已达成' } }, '只记这几个数');
+  assert.deepStrictEqual((await run(Object.assign({}, tiles, { uid: 'other' }), {})).first, [null, null], '别的账号记的不用');
+  assert.deepStrictEqual((await run(Object.assign({}, tiles, { ym: '2000-01' }), {})).first, [null, null], '上个月记的不用');
+  // 目标先到、正式战绩还没到：目标格子留着记的数，不先闪成 0
   let release;
   const slow = new Promise((r) => { release = r; });
   const seen = [];
@@ -747,11 +721,10 @@ test('成长档案：比赛记录没有备注（2026-12-27 用户要求删）：
 
 module.exports = T;
 
-test('成长档案排版（2026-12-03）：训练打卡格子写「N 次 · 本月」；图表没比赛的月份不写「—」（胜率行固定高度，柱子底部对齐）；0 场不带「· —」', () => {
+test('成长档案排版（2026-12-03）：图表没比赛的月份不写「—」（胜率行固定高度，柱子底部对齐）；0 场不带「· —」', () => {
   const fs = require('fs'), path = require('path');
   const xml = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/growth/growth.wxml'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '..', 'pkg-manage/growth/growth.wxss'), 'utf8');
-  assert.ok(/class="tl-u">次 · 本月</.test(xml) && !/本月次数/.test(xml));
   assert.ok(/class="bar-r">\{\{item\.decided \? item\.rate \+ '%' : ''\}\}</.test(xml) && /\.bar-r \{ height: 32rpx;/.test(css));
-  assert.ok(!/ · \{\{s\.\w+\.played \?/.test(xml) && !/: '—'\}\}<\/view><\/view>/.test(xml), '单打 / 双打 / 练习赛 / 正式比赛 0 场时不写「· —」');
+  assert.ok(!/ · \{\{s\.\w+\.played \?/.test(xml) && !/: '—'\}\}<\/view><\/view>/.test(xml), '单打 / 双打 0 场时不写「· —」');
 });

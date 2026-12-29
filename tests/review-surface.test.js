@@ -425,8 +425,8 @@ T.push({ name: '胜负、涨跌不用红绿（2026-12-03）：胜黄绿、负淡
   assert.ok(/\.mr-res\.w \{ background: #C9E33A; color: #2E3600; \}/.test(ph) && /\.mr-res\.l \{ background: #EFEFF6; color: #70708C; \}/.test(ph));
 } });
 
-T.push({ name: '成长档案、训练打卡、球场地图底部弹层的关闭 ✕：可点范围 88rpx（约 44pt），负外边距保持图标位置不变（2026-12-04）', fn() {
-  ['pkg-manage/training/training.wxss', 'pkg-manage/court-map/court-map.wxss', 'pkg-manage/growth/growth.wxss'].forEach((f) => {
+T.push({ name: '成长档案、球场地图底部弹层的关闭 ✕：可点范围 88rpx（约 44pt），负外边距保持图标位置不变（2026-12-04）', fn() {
+  ['pkg-manage/court-map/court-map.wxss', 'pkg-manage/growth/growth.wxss'].forEach((f) => {
     const css = fs.readFileSync(path.join(root, f), 'utf8');
     assert.ok(/\.sh-x \{ width: 88rpx; height: 88rpx; line-height: 88rpx; margin: -16rpx;/.test(css), f);
   });

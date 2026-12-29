@@ -1,6 +1,6 @@
 // 个人涨球与装备实验室 + 管理员提效 测试：
 //   1. 球拍/球线 × 战绩交叉分析 + 双拍对比器 + 气温/拍面磅数参考器（pkg-tools/utils/racket-lab.js）
-//   2. 成长档案 2.0：训练打卡 + 按月高频短板 Top3 + 个人赛季目标进度条（pkg-manage/utils/training.js；记录存云端，手机上的旧记录传上去）
+//   2. 成长档案：个人赛季目标进度条（pkg-manage/utils/training.js；存云端，手机上的旧记录传上去）
 //   3. 常用活动模板库：保存/覆盖/上限/删除/套用（pkg-manage/utils/templates.js）
 //   4. 管理员运营统计与一键导出：时间段/水平成局率、30/90天活跃、年度总结与 CSV（pkg-manage/utils/ops.js）
 const assert = require('assert');
@@ -10,7 +10,7 @@ const C = require('../utils/cup');
 const ID = require('../utils/ident');
 const Lab = require('../pkg-tools/utils/racket-lab');
 const TR = require('../pkg-manage/utils/training');
-const GOAL_ANY = (k) => (k === 'matches' ? TR.GOAL_MATCH_OPTS : TR.GOAL_HOUR_OPTS).filter((x) => x > 0)[0];
+const GOAL_ANY = (k) => (k === 'matches' ? TR.GOAL_MATCH_OPTS : require('../pkg-manage/utils/growth').GOAL_HOUR_OPTS).filter((x) => x > 0)[0];
 const TPL = require('../pkg-manage/utils/templates');
 const Ops = require('../pkg-manage/utils/ops');
 
@@ -180,52 +180,28 @@ test('训练打卡、赛季目标改存云端（2026-12-04）：手机上的旧�
   assert.match(fn, /训练打卡、赛季目标/);
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.wxml'), 'utf8');
   assert.match(xml, /wx:if="\{\{has \|\| hasTrain\}\}" class="danger-zone"/);
-  for (const f of ['pkg-manage/growth/growth.js', 'pkg-manage/training/training.js']) {
+  for (const f of ['pkg-manage/growth/growth.js']) {
     const src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
     assert.ok(/TR\.uploadLocal\(uid\)\)[\s\S]{0,40}A\.training\(\)/.test(src), f + ' 先传旧记录再读云端');
-    // 不再在本机存记录；成长档案页只记三个格子上的数（cache_growth_tiles）
+    // 不再在本机存记录；成长档案页只记格子上的数（cache_growth_tiles）
     const calls = src.match(/(?:[sg]et|remove)Storage(Sync)?\([^)]*\)/g) || [];
     assert.ok(calls.every((c) => /TILE_KEY/.test(c)), f + ' 不再在本机存记录：' + calls.join(' '));
   }
 });
 
-test('成长档案 2.0：训练打卡、按月高频短板 Top3（合并比赛与训练标签）与个人赛季目标进度', () => {
+test('成长档案：个人赛季目标进度（只有场次和等级；以前设的训练时长目标不显示）', () => {
   const G = require('../pkg-manage/utils/growth');
-  const r1 = G.cleanTraining({ date: '2026-11-10', drill: 'serve', minutes: 60, score: 4, weakTags: ['一发掉速', '失误多'] }, '2026-11-26');
-  const r2 = G.cleanTraining({ date: '2026-11-15', drill: 'rally', minutes: 90, score: 5, weakTags: ['反手偏浅', '失误多'] }, '2026-11-26');
-  assert.ok(r1.ok && r2.ok);
-  assert.ok(!G.cleanTraining({ date: '2026-11-20', drill: 'unknown', minutes: 60, score: 4 }, '2026-11-26').ok);
-  const logs = TR.sortLogs([Object.assign({ id: 'a', createdAt: 1 }, r1.rec), Object.assign({ id: 'b', createdAt: 2 }, r2.rec)]);
-  assert.deepStrictEqual(logs.map((l) => l.id), ['b', 'a'], '新的在前');
-  const sum = TR.trainingSummary(logs, '2026-11-26');
-  assert.deepStrictEqual([sum.totalCount, sum.monthCount, sum.monthHours, sum.yearMin], [2, 2, 2.5, 150]);
-
-  // 合并成长档案私人比赛的「失误多 / 体能不足」与训练打卡短板
-  const growthMatches = [
-    { date: '2026-11-12', tags: ['失误多', '体能不足'] },
-    { date: '2026-10-05', tags: ['心态波动'] },
-  ];
-  const wk = TR.weaknessTop3(growthMatches, logs, '2026-11');
-  assert.strictEqual(wk.top3[0].tag, '失误多');
-  assert.strictEqual(wk.top3[0].count, 3, '训练 2 次 + 比赛 1 次 = 3 次');
-  assert.strictEqual(wk.top3.length, 3);
-  // 切到 10 月只算 10 月
-  const wk10 = TR.weaknessTop3(growthMatches, logs, '2026-10');
-  assert.strictEqual(wk10.top3.length, 1);
-  assert.strictEqual(wk10.top3[0].tag, '心态波动');
-
   // 个人赛季目标：云端各年的目标里取今年的，没设过是全 0
   const g = TR.goalsOf([{ year: '2025', matches: 20, hours: 0, level: 0 }, G.cleanGoals('2026', { matches: 50, hours: 20, level: 3.5 }, '2026-11-26').rec], '2026');
   assert.deepStrictEqual(TR.goalsOf([], '2026'), { year: '2026', matches: 0, hours: 0, level: 0 });
-  const prog = TR.goalsProgress(g, { yearMatches: 25, yearTrainingMin: 600, currentLevel: 3.52 });
-  assert.strictEqual(prog.items.length, 3);
+  const prog = TR.goalsProgress(g, { yearMatches: 25, currentLevel: 3.52 });
+  assert.deepStrictEqual(prog.items.map((x) => x.k), ['matches', 'level']);
   assert.strictEqual(prog.items[0].pct, 50);
-  assert.strictEqual(prog.items[1].pct, 50);
-  assert.deepStrictEqual([prog.items[2].done, prog.items[2].valText, prog.items[2].sub], [true, '3.52 → 3.5', '已达到目标 ✓'], '3.52 达成 3.5 目标');
-  const near = TR.goalsProgress(g, { yearMatches: 25, yearTrainingMin: 600, currentLevel: 3.45 }).items[2];
+  assert.deepStrictEqual([prog.items[1].done, prog.items[1].valText, prog.items[1].sub], [true, '3.52 → 3.5', '已达到目标 ✓'], '3.52 达成 3.5 目标');
+  const near = TR.goalsProgress(g, { yearMatches: 25, currentLevel: 3.45 }).items[1];
   assert.deepStrictEqual([near.done, near.valText, near.sub], [false, '3.45 → 3.5', ''], '按实际等级比：3.45 还没达到 3.5（不再按 0.5 档四舍五入）');
   assert.ok(near.pct < 100);
-  assert.strictEqual(TR.goalsProgress(g, { yearMatches: 25, yearTrainingMin: 600, currentLevel: 3.5 }).items[2].done, true, '正好 3.50 算达成');
+  assert.strictEqual(TR.goalsProgress(g, { yearMatches: 25, currentLevel: 3.5 }).items[1].done, true, '正好 3.50 算达成');
   assert.ok(/只算正式战绩/.test(prog.items[0].sub) && /正式比赛/.test(prog.items[0].label));
   // 场次目标只算正式战绩，不加私人记录（分开统计、不相加；私人记录里的「正式比赛」多半也录进了正式战绩）
   const gjs = fs.readFileSync(path.join(__dirname, '../pkg-manage/growth/growth.js'), 'utf8');
@@ -355,9 +331,9 @@ test('新页面与入口合规：禁分享、零俱乐部字样、成员管理�
   assert.ok(/wx\.hideShareMenu\(/.test(js) && !/onShareAppMessage|onShareTimeline/.test(js));
   assert.ok(!/俱乐部/.test(xml + js));
   assert.ok(/openLab/.test(read('pages/racket/racket.wxml')));
-  // 2026-12-03 起训练打卡和短板在自己的页面（成长档案只留入口格子），赛季目标仍在成长档案的弹层里
-  assert.ok(/openTrainSheet/.test(read('pkg-manage/training/training.wxml')) && /goTraining/.test(read('pkg-manage/growth/growth.wxml')) && /openGoalSheet/.test(read('pkg-manage/growth/growth.wxml')));
-  assert.ok(app.subpackages.find((s) => s.root === 'pkg-manage').pages.includes('training/training'));
+  // 训练打卡 2026-12-29 用户要求删除；赛季目标在成长档案的弹层里
+  assert.ok(/openGoalSheet/.test(read('pkg-manage/growth/growth.wxml')));
+  assert.ok(!app.subpackages.find((s) => s.root === 'pkg-manage').pages.includes('training/training') && !fs.existsSync(path.join(root, 'pkg-manage/training')));
   assert.ok(/saveCurrentAsTemplate/.test(read('pkg-manage/draw-new/draw-new.wxml')));
   const memXml = read('pkg-manage/members/members.wxml');
   const memJs = read('pkg-manage/members/members.js');

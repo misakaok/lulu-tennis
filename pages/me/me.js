@@ -15,13 +15,12 @@ const last30View = (l) => ({ dots: dotsOf(l.res) });
 const pad2 = (n) => (n < 10 ? '0' + n : '' + n);
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
 
-// 计算「赛季目标 / 下一档进度」Bento 卡片（覆盖等级 / 场次 / 训练时长三类目标）；只有数字和进度条，不写还差多少、百分比（12-28 用户要求）
-function buildGoalCard(curLevel, yearPlayed, goals, yearTrainMin) {
+// 计算「赛季目标 / 下一档进度」Bento 卡片（覆盖等级 / 场次两类目标）；只有数字和进度条，不写还差多少、百分比（12-28 用户要求）
+function buildGoalCard(curLevel, yearPlayed, goals) {
   const year = String(new Date().getFullYear());
   const g = (Array.isArray(goals) ? goals : []).find((x) => x && String(x.year) === year);
   const lvGoal = g ? Number(g.level) || 0 : 0;
   const mGoal = g ? Number(g.matches) || 0 : 0;
-  const hGoal = g ? Number(g.hours) || 0 : 0;
   // 1. 设了等级目标
   if (lvGoal > 0) {
     if (typeof curLevel === 'number') {
@@ -45,16 +44,7 @@ function buildGoalCard(curLevel, yearPlayed, goals, yearTrainMin) {
       pct,
     };
   }
-  // 3. 设了年度训练时长目标
-  if (hGoal > 0) {
-    const hours = Math.round(((Number(yearTrainMin) || 0) / 60) * 10) / 10;
-    const pct = Math.min(100, Math.round((hours / hGoal) * 100));
-    return {
-      title: '训练目标', big: String(hours), unit: `/ ${hGoal} 小时`,
-      pct,
-    };
-  }
-  // 4. 还没设赛季目标：有比赛等级时展示升入下一 0.5 档进度
+  // 3. 还没设赛季目标：有比赛等级时展示升入下一 0.5 档进度
   if (typeof curLevel === 'number') {
     const floor = Math.floor(curLevel * 2) / 2;
     const next = Math.min(7.0, floor + 0.5);
@@ -114,11 +104,7 @@ Page({
       const A = require('../../utils/archive');
       const pk = A && A.peekTraining && A.peekTraining();
       if (pk && Array.isArray(pk.goals)) this.goals = pk.goals;
-      const yr = String(new Date().getFullYear());
-      if (pk && Array.isArray(pk.logs)) {
-        this.yearTrainMin = pk.logs.reduce((sum, x) => sum + (x && String(x.date || '').slice(0, 4) === yr ? (Number(x.minutes) || 0) : 0), 0);
-      }
-      if (this.goals) patch.goalCard = buildGoalCard(null, 0, this.goals, this.yearTrainMin || 0);
+      if (this.goals) patch.goalCard = buildGoalCard(null, 0, this.goals);
     } catch (e) {}
     this.setData(patch);
   },
@@ -147,7 +133,7 @@ Page({
     ]);
     if (seq !== this.refreshSeq) return;
     // 目标卡等几路都读完再按最新的等级、场次算：等的时候比赛数据可能已经到了（onHomeSummary），先算好的会把它盖回 0 场
-    const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || [], this.yearTrainMin || 0);
+    const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || []);
     if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) patch.goalCard = goalCard;
     if (Object.keys(patch).length) this.setData(patch);
     if (meta.cupSrc) { this.cupSrc = meta.cupSrc; this.cupKey = meta.cupKey; }
@@ -201,11 +187,8 @@ Page({
       const r = await A.training();
       if (seq !== this.goalSeq) return;
       this.goals = (r && r.goals) || [];
-      const yr = String(new Date().getFullYear());
-      const logs = Array.isArray(r && r.logs) ? r.logs : [];
-      this.yearTrainMin = logs.reduce((sum, x) => sum + (x && String(x.date || '').slice(0, 4) === yr ? (Number(x.minutes) || 0) : 0), 0);
       if (sink) return; // refreshAll 几路都读完后统一算
-      const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || [], this.yearTrainMin || 0);
+      const goalCard = buildGoalCard(this.curLevel, this.yearPlayed || 0, this.goals || []);
       if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) this.setData({ goalCard });
     } catch (e) { /* 读不到沿用升档进度 */ }
   },
@@ -259,7 +242,7 @@ Page({
     if (rep && 'curLevel' in rep) {
       this.curLevel = rep.curLevel;
       this.yearPlayed = rep.yearPlayed || 0;
-      const goalCard = buildGoalCard(this.curLevel, this.yearPlayed, this.goals || [], this.yearTrainMin || 0);
+      const goalCard = buildGoalCard(this.curLevel, this.yearPlayed, this.goals || []);
       if (JSON.stringify(goalCard) !== JSON.stringify(this.data.goalCard)) patch.goalCard = goalCard;
     }
     if (Object.keys(patch).length) this.setData(patch);

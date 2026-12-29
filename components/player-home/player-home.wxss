@@ -181,9 +181,9 @@
 .cr-sh-cnt { margin-left: 16rpx; }
 /* 关闭：可点范围 88rpx（约 44pt），负外边距保持图标位置不变 */
 .cr-sh-x { width: 88rpx; height: 88rpx; line-height: 88rpx; margin: -16rpx; text-align: center; font-size: 28rpx; color: #70708C; }
-.cr-sh-note { margin-top: 10rpx; font-size: 24rpx; color: #70708C; }
 .cr-sh-body { max-height: 54vh; }
 .cr-sh-in { padding: 8rpx 30rpx 36rpx; }
+.cr-sh-in.bare { padding-top: 24rpx; }
 .cr-sh-sec { margin-top: 16rpx; }
 .cr-sh-list { margin-bottom: 0; }
 

@@ -146,7 +146,7 @@ test('资料页「常打时间」：可多选、再点取消；没碰过不带�
   await b.save();
   assert.deepStrictEqual(s2[0].freeAt, ['wd']);
   const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.wxml'), 'utf8');
-  assert.ok(/常打时间<text class="sub">仅管理员可见</.test(xml), '管理员看得到是谁，要写明');
+  assert.ok(/<view class="card-title">常打时间<\/view>/.test(xml), '标题旁不写「仅管理员可见」');
   assert.ok(xml.indexOf('bindtap="pickFree"') < xml.indexOf('bindtap="pickLevel"'));
 });
 

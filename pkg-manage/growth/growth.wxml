@@ -27,15 +27,11 @@
       </view>
     </view>
 
-    <!-- 三个入口格子（2026-12-03 收起来，不再整块铺开）：球场地图、训练打卡、赛季目标 -->
+    <!-- 两个入口格子：球场地图、赛季目标 -->
     <view class="tiles">
       <view class="tile" hover-class="tap-on" bindtap="goCourts">
         <view class="tl-k">球场地图</view>
         <view class="tl-v"><text wx:if="{{court}}" class="tl-n num">{{court.courts}}</text><text wx:if="{{court}}" class="tl-u">个球场</text></view>
-      </view>
-      <view class="tile" hover-class="tap-on" bindtap="goTraining">
-        <view class="tl-k">训练打卡</view>
-        <view class="tl-v"><text wx:if="{{tr}}" class="tl-n num">{{tr.monthCount}}</text><text wx:if="{{tr}}" class="tl-u">次 · 本月</text></view>
       </view>
       <view class="tile" hover-class="tap-on" bindtap="openGoals">
         <view class="tl-k">赛季目标</view>
@@ -54,7 +50,7 @@
 
       <!-- 最近 6 个月 -->
       <view class="card">
-        <view class="card-title">最近 6 个月<text class="sub">本月 {{s.thisMonth.played}} 场，{{monthDiff}}</text></view>
+        <view class="card-title">最近 6 个月</view>
         <view class="bars">
           <view wx:for="{{s.trend}}" wx:key="ym" class="bar-col">
             <text class="bar-n">{{item.played || ''}}</text>
@@ -63,13 +59,6 @@
             <text class="bar-r">{{item.decided ? item.rate + '%' : ''}}</text> <!-- 没比赛的月份空着（柱子空着已经说明了），不写「—」 -->
           </view>
         </view>
-        <view class="mini-grid">
-          <view class="mi"><text class="mi-l">练习赛</text><text class="mi-v">{{s.practice.played}} 场{{s.practice.decided ? ' · ' + s.practice.rate + '%' : ''}}</text></view>
-          <view class="mi"><text class="mi-l">正式比赛</text><text class="mi-v">{{s.formal.played}} 场{{s.formal.decided ? ' · ' + s.formal.rate + '%' : ''}}</text></view>
-          <view class="mi"><text class="mi-l">当前</text><text class="mi-v">{{s.streak.n ? s.streak.n + ' 连' + (s.streak.win ? '胜' : '败') : '—'}}</text></view>
-          <view class="mi"><text class="mi-l">最长连胜</text><text class="mi-v">{{s.bestStreak}} 场</text></view>
-        </view>
-        <view wx:if="{{s.recent.length}}" class="recent"><text class="rc-l">最近 {{s.recent.length}} 场</text><text wx:for="{{s.recent}}" wx:key="index" class="rc {{item === 'W' ? 'w' : 'l'}}">{{item === 'W' ? '胜' : '负'}}</text></view>
       </view>
 
       <!-- 记录列表（按月） -->
@@ -114,12 +103,6 @@
         <view class="sh-l">年度正式比赛场次</view>
         <view class="sh-pills">
           <view wx:for="{{goalMatchOpts}}" wx:key="*this" class="sh-pill {{goalForm.matches === item ? 'on' : ''}}" hover-class="tap-on" data-k="matches" data-v="{{item}}" bindtap="setGoalField">{{item ? item + ' 场' : '暂不设'}}</view>
-        </view>
-      </view>
-      <view class="sh-sec">
-        <view class="sh-l">年度训练时长</view>
-        <view class="sh-pills">
-          <view wx:for="{{goalHourOpts}}" wx:key="*this" class="sh-pill {{goalForm.hours === item ? 'on' : ''}}" hover-class="tap-on" data-k="hours" data-v="{{item}}" bindtap="setGoalField">{{item ? item + ' 小时' : '暂不设'}}</view>
         </view>
       </view>
       <view class="sh-sec">

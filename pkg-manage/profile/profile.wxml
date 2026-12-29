@@ -43,9 +43,9 @@
     <view class="btn-line mini" hover-class="tap-on" bindtap="confirmNew">查看并确认</view>
   </view>
 
-  <!-- 常打时间（12-29）：选填、可多选；只有本人和管理员看得到（发活动、挑人时用），标题旁那句是告知，不能删 -->
+  <!-- 常打时间（12-29）：选填、可多选；只有本人和管理员看得到（发活动、挑人时用）；标题旁不写「仅管理员可见」（用户要求删掉） -->
   <view class="card free-card">
-    <view class="card-title">常打时间<text class="sub">仅管理员可见</text></view>
+    <view class="card-title">常打时间</view>
     <view class="free-row">
       <view wx:for="{{frees}}" wx:key="v" class="free-op {{item.on ? 'on' : ''}}" data-v="{{item.v}}" bindtap="pickFree">{{item.t}}</view>
     </view>
