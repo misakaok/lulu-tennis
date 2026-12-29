@@ -131,7 +131,7 @@ test('各组人数不一样按场均比；只取第 1 名时补的是最佳第 2
   assert.deepStrictEqual(firstRound(E.knockoutFor(base({ advance: 1 }), groupMatches(d1))), ['a1 vs 轮空', 'c1 vs b1']);
 });
 
-test('哪组先打完，哪组的名字先出来；两边都定了就能录分；开了补位的等全部小组打完（2026-12-22）', () => {
+test('哪组先打完，哪组的名字先出来；两边都定了就能录分；开了补位的只有最佳第 3 名等全部小组打完', () => {
   const only = (d, gs) => groupMatches(d).filter((m) => gs.indexOf(m.drawKey.slice(0, 2)) >= 0);
   // 2 组：A 组打完先出 A 组的人，B 组还是占位，两场都不能录
   const d2 = base({ groupCount: 2, entrants: NAMES.slice(0, 8), groups: groups3().slice(0, 2) });
@@ -155,12 +155,26 @@ test('哪组先打完，哪组的名字先出来；两边都定了就能录分�
   const after = ready(groupMatches(d4).concat(rec));
   assert.strictEqual(after.filter((x) => /^k0-/.test(x.key)).length, 4);
   assert.deepStrictEqual(after.filter((x) => x.recordId === 'k').map((x) => [x.key, x.a, x.b]), [[f.key, f.a, f.b]]);
-  // 3 组没开补位：A1 轮空，A 组打完就直接进下一轮；开了补位：全是占位
+  // 3 组没开补位：A1 轮空，A 组打完就直接进下一轮；开了补位：小组前 2 名照样先填，只有最佳第 3 名等全部打完
   const three = E.knockoutFor(base(), only(base(), ['g0']));
   assert.deepStrictEqual(firstRound(three), ['a1 vs 轮空', 'B 组第 2 vs C 组第 2', 'C 组第 1 vs a2', '轮空 vs B 组第 1']);
   assert.strictEqual(three.rounds[1].matches[0].a.name, 'a1');
   const fb = base({ fillByes: true });
-  assert.deepStrictEqual(firstRound(E.knockoutFor(fb, only(fb, ['g0', 'g1']))), firstRound(E.knockoutFor(fb, [])));
+  const part = (gs) => firstRound(E.knockoutFor(fb, only(fb, gs)));
+  assert.deepStrictEqual(part(['g0', 'g1']), ['a1 vs 最佳第 3 名（非 A 组）', 'b2 vs C 组第 2', 'C 组第 1 vs a2', '最佳第 3 名（非 B 组） vs b1']);
+  // B、C 组打完：不涉及补位的 b2 vs c2 先能录，A 组打完后位置和比分都不变
+  const bc = only(fb, ['g1', 'g2']);
+  const open = E.scheduleOf(fb, bc).filter((x) => x.key[0] === 'k' && x.ready);
+  assert.deepStrictEqual(open.map((x) => [x.a, x.b]), [['b2', 'c2']]);
+  const kr = { _id: 'k2', drawId: 'x', drawKey: open[0].key, ea: 'b2', eb: 'c2', winner: 'a', sets: [{ a: 6, b: 2 }], outcome: 'normal' };
+  assert.strictEqual(E.findFixture(fb, groupMatches(fb).concat(kr), open[0].key).recordId, 'k2');
+  assert.ok(!E.scheduleOf(fb, groupMatches(fb)).some((x) => x.tbdA && /^k0/.test(x.key)));
+  // 只取第 1 名、补 1 个最佳第 2 名：补上的人可能要和别的小组第一对调，仍然等全部打完
+  const one = base({ fillByes: true, advance: 1 });
+  assert.deepStrictEqual(firstRound(E.knockoutFor(one, only(one, ['g0', 'g1']))), firstRound(E.knockoutFor(one, [])));
+  // 退赛：已经填进对阵的算淘汰赛阶段（名次、对阵不动），还在等补位的第 3 名算小组赛
+  const items = E.scheduleOf(fb, bc);
+  assert.deepStrictEqual(['b1', 'b2', 'b3', 'a1'].map((n) => E.withdrawStage(fb, items, n)), ['ko', 'ko', 'group', 'group']);
 });
 
 test('第 3 名退赛了不能补位：由同组下一名递补', () => {

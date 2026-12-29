@@ -3172,7 +3172,7 @@ test('小组赛＋淘汰赛：进了淘汰赛再退赛，对阵和已录比分�
   const d = Object.assign(t.doc(), { withdrawals: [{ entrant: 'A1', stage: 'ko', policy: 'walkover' }] });
   assert.deepStrictEqual(E.groupsFor(d, t.ms())[0].table.map((x) => x.name), ['A2', 'A3', 'A1']);
 
-  // 5) 开了空位补人：全部小组打完才算进淘汰赛；进了以后退赛不改变补位
+  // 5) 开了空位补人：名字填进对阵才算进淘汰赛，没进的等全部小组打完；进了以后退赛不改变补位
   const f = { mode: 'groups_ko', groupCount: 3, advance: 2, fillByes: true, groups: NM.slice(0, 3).map((g) => ({ members: g.map((name) => ({ name })) })) };
   const left = [{ key: 'g0-0-1', done: true }, { key: 'g1-0-1', done: false }];
   assert.deepStrictEqual([E.withdrawStage(f, left, 'A1'), E.withdrawStage(Object.assign({}, f, { fillByes: false }), left, 'A1')], ['group', 'ko']);

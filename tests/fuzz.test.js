@@ -508,7 +508,7 @@ class Game {
     assert.strictEqual(new Set(names).size, names.length, '晋级名单里有人重复');
     names.forEach((n) => assert.ok(!wd[n] || wd[n].keepSeat, `小组赛退赛的 ${n} 还在晋级名单里`));
     groups.forEach((g) => {
-      if (g.done !== g.fixtures.length || (E.koFill(d) && !complete)) return;
+      if (g.done !== g.fixtures.length || (adv === 1 && E.koFill(d) && !complete)) return;
       const top = g.table.filter((x) => !x.withdrawn).slice(0, adv).map((x) => x.name);
       assert.deepStrictEqual(g.members.map((m) => m.name).filter((n) => names.includes(n) && !wild.includes(n)).sort(), top.slice().sort(), `${g.name} 晋级的人不对`);
     });

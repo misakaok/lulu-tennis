@@ -201,7 +201,7 @@ test('手动调场重校验（传 opts）：前后轮次倒序提醒，跨天也
   assert.strictEqual(require('../pkg-manage/utils/auto-slot').mustPrecede({ mode: 'redblue' }, { key: 'rb1' }, { key: 'rb2' }), false, '红蓝对抗不分先后');
 });
 
-test('手动调场重校验（传 opts）：小组赛＋淘汰赛只看真正会打进这一场的小组；开了空位补人的要等全部小组', () => {
+test('手动调场重校验（传 opts）：小组赛＋淘汰赛只看真正会打进这一场的小组；开了空位补人的，补位的那场要等全部小组', () => {
   const names = Array.from({ length: 12 }, (_, i) => '球友' + i);
   const d = (groupCount, extra) => Object.assign({ _id: 'g4', mode: 'groups_ko', type: 'single', size: 8, groupCount, advance: 2, status: 'drawn', date: '2026-12-26', entrants: names.slice(0, groupCount * 3), slots: {},
     groups: Array.from({ length: groupCount }, (_, g) => ({ name: 'ABCD'[g] + ' 组', members: names.slice(g * 3, g * 3 + 3).map((name) => ({ name })) })) }, extra);
@@ -214,9 +214,11 @@ test('手动调场重校验（传 opts）：小组赛＋淘汰赛只看真正会
   // 半决赛往前追两轮：四个组都要等；紧挨着的不算连打（中间还隔一轮）
   assert.deepStrictEqual([0, 1, 2, 3].map((g) => hit(four, g, '14:00', 'k1-0', '10:00')), [late, late, late, late]);
   assert.deepStrictEqual(hit(four, 0, '09:30', 'k1-0', '10:00'), []);
-  // 3 个组打 8 签：开了空位补人，名字等全部小组打完才一起填，哪一组都要等
-  const some = (x) => [0, 1, 2].map((g) => hit(x, g, '14:00', 'k0-1', '10:00').length);
-  assert.deepStrictEqual([some(d(3)), some(d(3, { fillByes: true }))], [[0, 1, 1], [1, 1, 1]]);
+  // 3 个组打 8 签：开了空位补人，等补位的那场哪一组都要等；小组第二之间的只等那两组
+  const some = (x, key) => [0, 1, 2].map((g) => hit(x, g, '14:00', key, '10:00').length), fill = { fillByes: true };
+  assert.deepStrictEqual([some(d(3), 'k0-1'), some(d(3, fill), 'k0-1'), some(d(3, fill), 'k0-0')], [[0, 1, 1], [0, 1, 1], [1, 1, 1]]);
+  // 只取第 1 名又补位的，名字全部一起填：哪一组都要等
+  assert.deepStrictEqual(some(d(3, { fillByes: true, advance: 1 }), 'k0-1'), [1, 1, 1]);
 });
 
 test('手动调场重校验（传 opts）：刚打完的人接着打也提醒；场地打完就空出来；提前打完的、弃权的不提醒', () => {

@@ -108,7 +108,7 @@ function sameTiePair(d, a, b) {
 }
 
 // 淘汰赛每一场的两方来自哪些小组：direct = 直接从小组出线进来的（首轮，或首轮轮空直接进后面轮次的），any = 往前追到底要等哪些小组打完。
-// 认不出是哪组的（最佳第 N 名），或开了空位补人、名字要等全部小组打完才一起填的，算全部小组。活动对象没换就用算过的
+// 认不出是哪组的（最佳第 N 名），或只取第 1 名又开了空位补人、名字要等全部小组打完才一起填的（见 E.koLines），算全部小组。活动对象没换就用算过的
 const koMemo = new WeakMap();
 function koSources(d) {
   const hit = koMemo.get(d);
@@ -120,7 +120,7 @@ function koSources(d) {
     return i >= 0 ? [i] : every;
   };
   const rounds = d.mode === 'groups_ko' && groups.length ? E.knockoutFor(d, []).rounds : [];
-  const together = !!rounds.length && rounds[0].matches.some((m) => [m.a, m.b].some((x) => /^最佳第/.test(x.label || '')));
+  const together = d.advance === 1 && !!rounds.length && rounds[0].matches.some((m) => [m.a, m.b].some((x) => /^最佳第/.test(x.label || '')));
   rounds.forEach((rd, r) => rd.matches.forEach((m, i) => {
     const side = (s, k) => {
       if (!r) { const own = groupsOf(m[s]); return { direct: own, any: together && own.length ? every : own }; }

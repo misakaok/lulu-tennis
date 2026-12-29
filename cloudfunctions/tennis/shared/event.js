@@ -770,12 +770,15 @@ function groupWithdrawals(d) {
   return out;
 }
 // 现在退赛算哪个阶段（前端要不要问处理方式、云端登记同一套）。items：E.scheduleOf 的场次。
-// 小组赛＋淘汰赛：TA 的名字填进淘汰赛对阵之前算小组赛（和 koLines 一致：本组打完就填，开了空位补人的等全部小组打完）
+// 小组赛＋淘汰赛：TA 的名字填进淘汰赛对阵之前算小组赛（和 koLines 一致：本组打完就填）；
+//   开了空位补人的，名字已经在对阵里的才算进了淘汰赛，第 3 名这些还在等补位的，等全部小组打完
 function withdrawStage(d, items, entrant) {
   if (!hasGroups(d)) return 'ko';
   if (d.mode === 'groups') return 'group';
   const gi = (d.groups || []).findIndex((g) => (g.members || []).some((m) => m && m.name === entrant));
-  const pre = gi < 0 || koFill(d) > 0 ? 'g' : `g${gi}-`;
+  const fill = koFill(d) > 0;
+  if (fill && (items || []).some((x) => x.key[0] === 'k' && (x.a === entrant || x.b === entrant))) return 'ko';
+  const pre = gi < 0 || fill ? 'g' : `g${gi}-`;
   return (items || []).some((x) => x.key.indexOf(pre) === 0 && !x.done) ? 'group' : 'ko';
 }
 // 淘汰赛：一方已退赛且这场还没有记录 → 对手弃权胜（虚拟结果，不是比赛记录）
@@ -996,7 +999,8 @@ function groupsFor(d, matches) {
 // 小组第一按小组顺序当种子（A1 = 1 号、B1 = 2 号…），轮空优先给排名靠前的小组第一；
 // 小组第二交叉对阵（A1 对 B2、B1 对 A2…），同组的两人分在上下半区。
 // 哪组先打完，哪组的名字先填进签表（2026-12-22 用户要求）；没打完的组显示「A 组第 1」这样的占位，一场的两边都定了才能录分。
-// 开了空位补人的要跨组比成绩、位置也可能对调，等全部小组打完再一起填。
+// 开了空位补人：最佳第 N 名要跨组比成绩，等全部小组打完才填。前 2 名出线的，小组第一、第二的位置不受补位影响，照样先打完先填；
+// 只取第 1 名的，补上的人可能要和别的小组第一对调（见 koLines 末尾），等全部打完一起填。
 // 小组赛改了比分导致排名变化，签表跟着变；对不上的淘汰赛旧比分自动不算（和淘汰赛改分规则一致）。
 //
 // 空位补人（draws.fillByes，2026-12-06 用户要求）：各组前 advance 名凑不满签数时（如 3 组 × 2 人 = 6 人打 8 签），
@@ -1041,12 +1045,13 @@ function koLines(d, groups) {
   const complete = G > 0 && groups.every(groupDone);
   const n = koSize(d), order = D.bracketOrder(n), lines = new Array(n).fill(null);
   const B = Math.max(0, n - G * adv), filling = B > 0 && B <= G && koFill(d) > 0; // B：空位数；filling：空位由最佳第 N 名补
+  const early = !filling || adv === 2; // 不等别的组、本组打完就填
   const letter = (gi) => String(groups[gi].name).replace(/\s*组$/, '');
   const rowAt = (gi, rank) => groups[gi].table.filter((r) => !r.withdrawn)[rank - 1]; // 退赛的不能出线，由下一名递补
   const q = (gi, rank) => {
     const row = rowAt(gi, rank);
     if (!row) return { bye: true };
-    return complete || (!filling && groupDone(groups[gi])) ? { name: row.name, from: `${letter(gi)}${rank}` } : { tbd: true, label: `${letter(gi)} 组第 ${rank}` };
+    return complete || (early && groupDone(groups[gi])) ? { name: row.name, from: `${letter(gi)}${rank}` } : { tbd: true, label: `${letter(gi)} 组第 ${rank}` };
   };
   const pos = (seed) => order.indexOf(seed);
   for (let gi = 0; gi < G; gi++) lines[pos(gi + 1)] = q(gi, 1);
