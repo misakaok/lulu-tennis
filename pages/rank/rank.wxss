@@ -29,7 +29,6 @@
 .c-who { flex: 0 1 auto; min-width: 0; }
 .c-tagrow { display: flex; align-items: center; margin-bottom: 6rpx; }
 .c-crown { flex: none; display: inline-block; padding: 2rpx 14rpx; border-radius: 999rpx; background: #C9E33A; color: #2E3600; font-size: 22rpx; font-weight: 700; line-height: 1.4; }
-.c-scope { flex: 0 1 auto; min-width: 0; margin-left: 12rpx; font-size: 22rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-me { flex: none; margin-left: 10rpx; padding: 0 10rpx; border-radius: 10rpx; background: rgba(255, 255, 255, 0.24); color: #fff; font-size: 22rpx; font-weight: 600; line-height: 1.45; }
 .c-hname { font-size: 36rpx; font-weight: 700; color: #fff; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-meta { margin-top: 6rpx; font-size: 24rpx; color: #fff; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }

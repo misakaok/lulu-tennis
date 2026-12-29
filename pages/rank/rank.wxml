@@ -105,7 +105,6 @@
           <view class="c-who">
             <view class="c-tagrow">
               <text class="c-crown num">NO.1</text>
-              <text wx:if="{{stageScope}}" class="c-scope">{{stageScope}}</text>
               <text wx:if="{{lead.hasMe}}" class="c-me">有我</text>
             </view>
             <view class="c-hname">{{lead.label}}</view>
@@ -143,7 +142,6 @@
           <view class="c-who">
             <view class="c-tagrow">
               <text class="c-crown num">NO.1</text>
-              <text wx:if="{{stageScope}}" class="c-scope">{{stageScope}}</text>
               <text wx:if="{{lead.key === myKey}}" class="c-me">我</text>
             </view>
             <view class="c-hname">{{lead.name}}</view>

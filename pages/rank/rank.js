@@ -66,7 +66,7 @@ Page({
     pairGenders: [{ label: '不限', value: 'all' }, { label: '男双', value: 'mm' }, { label: '女双', value: 'ff' }, { label: '混双', value: 'mf' }],
     types: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }, { label: '搭档', value: 'pair' }],
     eggTypes: [{ label: '全部', value: 'all' }, { label: '单打', value: 'single' }, { label: '双打', value: 'double' }],
-    top: [], lead: null, runners: [], stageScope: '生涯 · 全部', ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
+    top: [], lead: null, runners: [], ranked: [], more: false, moreLoading: false, totalCount: 0, loading: true, myKey: '',
     season: SE.ALL, seasons: [{ label: '生涯', value: SE.ALL }],
     view: 'level', viewSeg: 'level', cupTick: 0, // 水平排行 / LULU 农场（吃蛋 · 送蛋）/ LULU 积分；cupTick 加一让积分组件重新读取
     eggBoards: [], eggNone: false, eggNoneText: '', eggFlt: '', eggMe: null, // 吃蛋榜、送蛋榜（中间那一栏，两张名单卡，按净额结算，不用领奖台）；eggMe 我的蛋账
@@ -314,9 +314,7 @@ Page({
     const lead = top[0] || null;
     const runners = top.slice(1);
     const rest = list.slice(3);
-    const seasonLbl = this.data.season === SE.ALL ? '生涯' : this.data.season + ' 赛季';
     const gLbl = pGender === 'all' ? '' : (this.data.pairGenders.find((g) => g.value === pGender) || {}).label || '';
-    const stageScope = [seasonLbl, '黄金搭档', gLbl].filter(Boolean).join(' · ');
     const limit = this.limit || PAGE;
     const scope = this.data.season === SE.ALL ? '' : '这个赛季';
     const emptyText = pGender !== 'all'
@@ -325,7 +323,7 @@ Page({
 
     this.apply(list, rest, {
       isPair: true,
-      top, lead, runners, stageScope,
+      top, lead, runners,
       ranked: rest.slice(0, limit), more: rest.length > limit, totalCount: list.length,
       myKey: myId, none: !list.length, board: pSort !== 'rate', seasonless: false, meHidden,
       fltText: this.fltTextOf(false),
@@ -384,11 +382,6 @@ Page({
     const lead = top[0] || null;
     const runners = top.slice(1);
     const rest = list.slice(3);
-    // 顶部播报卡的范围标签：赛季（多赛季时标出；趣味榜不分赛季）· 全部/单打/双打（· 性别）
-    const typeLbl = (this.data.types.find((x) => x.value === this.data.filter) || {}).label || '全部';
-    const seasonLbl = seasonless ? '' : (this.data.season === SE.ALL ? '生涯' : this.data.season + ' 赛季');
-    const genderLbl = this.data.gender === 'all' ? '' : this.data.gender;
-    const stageScope = [seasonLbl, typeLbl, genderLbl].filter(Boolean).join(' · ');
     // 榜单从第 4 名起排（前三名在上方紧凑播报台展示，零重复）；先显示前 limit 名，滑到底再加载
     const limit = this.limit || PAGE;
     const scope = this.data.season === 'all' ? '' : '这个赛季';
@@ -397,7 +390,7 @@ Page({
       : scope ? '这个赛季还没有比赛' : '还没有比赛数据';
     this.apply(list, rest, {
       isPair: false,
-      top, lead, runners, stageScope,
+      top, lead, runners,
       ranked: rest.slice(0, limit), more: rest.length > limit, totalCount: list.length, myKey: this.myId || '', none: !list.length, board, seasonless, meHidden,
       fltText: this.fltTextOf(seasonless),
       colLbl: sort === 'active' ? '本月' : sort === 'streak' ? '连胜' : sort === 'gain' ? '涨幅' : sort === 'champ' ? '冠军' : '水平',
