@@ -17,8 +17,7 @@
 
 .pc-top { position: relative; display: flex; align-items: flex-start; }
 .pc-photo-wrap { flex: none; padding: 6rpx; border-radius: 34rpx; background: rgba(255,255,255,0.9); }
-.pc-photo { width: 168rpx; height: 168rpx; border-radius: 28rpx; display: block; background: #E9E9F4; }
-.pc-photo.init { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 76rpx; font-weight: 700; }
+.pc-photo { width: 168rpx; height: 168rpx; border-radius: 28rpx; display: block; background: #C5C5DA; }
 .pc-main { flex: 1; min-width: 0; min-height: 180rpx; margin-left: 26rpx; display: flex; flex-direction: column; }
 .pc-head { display: flex; align-items: center; justify-content: space-between; }
 .pc-name { flex: 1; min-width: 0; margin-right: 16rpx; font-size: 40rpx; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -27,16 +26,11 @@
 .pc-tag { font-size: 22rpx; background: rgba(255,255,255,0.2); border-radius: 12rpx; padding: 4rpx 14rpx; margin: 0 10rpx 8rpx 0; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
 .pc-tag.hl { font-weight: 600; }
 /* 半透明白底小胶囊，不用毛玻璃：背景图加载完、页面重画时模糊层会重算，「编辑资料」几个字看着会跳一下 */
-.pc-edit, .pc-style {
+.pc-edit {
   flex: none; padding: 8rpx 22rpx; border-radius: 28rpx; font-size: 24rpx; font-weight: 600; color: #fff;
   background: rgba(255, 255, 255, 0.22);
 }
-.pc-style {
-  background: #C9E33A; color: #2E3600;
-}
-/* 头像右侧下半截：近 5 场胜负圆点（与战绩页 .mf 同款视觉语言） */
-.pc-form { display: flex; align-items: center; margin-top: auto; padding-top: 10rpx; }
-.pc-fl { margin-right: 12rpx; font-size: 22rpx; color: #fff; flex: none; text-shadow: 0 1rpx 4rpx rgba(54, 52, 104, 0.3); }
+/* 近 5 场胜负圆点（与战绩页 .mf 同款视觉语言） */
 .pc-fd {
   width: 40rpx; height: 40rpx; margin-right: 8rpx; border-radius: 50%; flex: none;
   display: flex; align-items: center; justify-content: center;
@@ -44,16 +38,42 @@
 }
 .pc-fd:last-child { margin-right: 0; }
 .pc-fd.w { color: #2E3600; background: #C9E33A; font-weight: 700; }
-.pc-level { position: relative; display: flex; align-items: flex-end; justify-content: space-between; margin-top: 26rpx; }
 .pc-lv-lbl { display: flex; align-items: center; margin-bottom: 4rpx; }
 .pc-lv { font-size: 116rpx; font-weight: 800; line-height: 0.96; letter-spacing: -0.03em; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.18); } /* 正体记分牌数字，和卡上其他数字一致 */
-.pc-lv-side { text-align: right; padding-bottom: 10rpx; }
-.pc-stats { position: relative; display: flex; margin-top: 24rpx; background: rgba(56, 54, 108, 0.16); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0)); border-radius: 22rpx; padding: 18rpx 0; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1rpx solid rgba(255, 255, 255, 0.24); box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.28), 0 8rpx 20rpx rgba(48, 46, 96, 0.16); } /* 烟熏冷紫毛玻璃：不支持模糊的机型只剩半透明冷紫底，白字照样清楚 */
-.pcs { flex: 1; display: flex; flex-direction: column; align-items: center; }
-.pcs + .pcs { border-left: 1rpx solid rgba(255, 255, 255, 0.16); }
-.pcs .n { height: 54rpx; line-height: 54rpx; font-size: 38rpx; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pcs .n.none { font-size: 26rpx; font-weight: 600; opacity: 0.8; }
-.pcs .l { margin-top: 4rpx; }
+
+/* 别人主页的球星卡（前缀 sc-）：照片比卡片宽度略高，左右各裁一点点；渐隐到卡片底色 #9A9AC6 */
+.pcard.pcard-star { border-radius: 28rpx; padding: 0 0 24rpx; background: #9A9AC6; }
+.sc-ph-w { position: absolute; left: 0; top: 0; width: 100%; height: 740rpx; }
+.sc-ph { width: 100%; height: 100%; background: transparent !important; }
+.sc-ph.init { display: flex; align-items: center; justify-content: center; font-size: 400rpx; font-weight: 700; color: rgba(255, 255, 255, 0.2); }
+.sc-sh { position: absolute; left: 0; right: 0; top: 490rpx; bottom: 0; pointer-events: none; background: linear-gradient(180deg, rgba(136, 133, 192, 0) 0, rgba(136, 133, 192, 0.1) 36rpx, rgba(137, 134, 192, 0.36) 76rpx, rgba(141, 139, 194, 0.66) 114rpx, rgba(147, 146, 196, 0.86) 152rpx, rgba(152, 152, 198, 0.96) 194rpx, #9A9AC6 240rpx, #8484B6 100%); } /* 一直画到卡片底边不留接缝；开始得晚、中间用更鲜的紫，深色照片过渡时才不发灰 */
+.sc-top { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 30rpx 30rpx 0; height: 48rpx; pointer-events: none; }
+.sc-bug { display: flex; height: 48rpx; line-height: 48rpx; border-radius: 12rpx; overflow: hidden; font-size: 24rpx; font-weight: 600; box-shadow: 0 2rpx 10rpx rgba(54, 52, 104, 0.22); } /* 左白右紫，不加白边；阴影让白底照片上也分得出边 */
+.sc-bug-n { padding: 0 16rpx; background: #fff; color: #2E2E4A; }
+.sc-bug-y { padding: 0 16rpx; background: #6E6EA3; color: #fff; font-size: 28rpx; font-weight: 700; }
+.sc-ch { height: 46rpx; line-height: 46rpx; padding: 0 18rpx; border-radius: 10rpx; font-size: 24rpx; font-weight: 600; background: #C9E33A; color: #2E3600; }
+.sc-ch-n { margin-left: 8rpx; font-size: 28rpx; font-weight: 700; }
+.sc-tx { position: relative; display: flex; align-items: flex-end; justify-content: space-between; margin-top: 556rpx; padding: 0 30rpx; pointer-events: none; }
+.sc-l { flex: 1; min-width: 0; margin-right: 20rpx; }
+.sc-nm { font-size: 60rpx; line-height: 1.25; font-weight: 700; text-shadow: 0 2rpx 8rpx rgba(54, 52, 104, 0.25); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; word-break: break-all; }
+.sc-nm.sm { font-size: 48rpx; }
+.sc-nm.xs { font-size: 38rpx; }
+.sc-tags { display: flex; flex-wrap: wrap; margin-top: 14rpx; }
+.sc-lime { background: #C9E33A; color: #2E3600; font-weight: 600; text-shadow: none; }
+.sc-r { flex: none; text-align: right; }
+.sc-r .pc-lv-lbl { justify-content: flex-end; }
+.sc-r .pc-lv.e1 { margin-right: -14rpx; } /* 数字「1」右边自带一块空白：以 1 结尾时往右补齐 */
+.sc-r .pc-self { margin-top: 4rpx; padding-bottom: 8rpx; }
+.sc-bar { position: relative; display: flex; align-items: center; margin: 18rpx 30rpx 0; padding: 16rpx 26rpx; border-radius: 24rpx; background: #fff; color: #2E2E4A; }
+.sc-s { display: flex; flex-direction: column; margin-right: 38rpx; }
+.sc-s .n { height: 44rpx; line-height: 44rpx; font-size: 38rpx; font-weight: 700; white-space: nowrap; }
+.sc-s .n.none { font-size: 24rpx; font-weight: 600; color: #70708C; }
+.sc-bar .l { margin-top: 4rpx; letter-spacing: 0; font-weight: 400; }
+.sc-f { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; }
+.sc-fs { display: flex; height: 44rpx; align-items: center; }
+.sc-fs .pc-fd { width: 38rpx; height: 38rpx; margin-right: 6rpx; color: #5E5E96; background: #E9E9F4; }
+.sc-fs .pc-fd:last-child { margin-right: 0; }
+.sc-fs .pc-fd.w { color: #2E3600; background: #C9E33A; }
 
 /* 「我的」页球员卡（2026-12-10 方案 B）：头像小、左右分；不套半透明框，右栏只用一条细竖线隔开 */
 .pcard.pcard-me { padding: 30rpx 30rpx 34rpx; }

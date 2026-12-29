@@ -33,8 +33,8 @@ const ms = ID.normalizeMatches(raw, players);
 
 test('「我的」球员卡（12-13 方案 A）与球友主页：都不显示上一场涨跌；「我的」卡不放自评等级和「定级中」标签，近 5 场上面写「近 5 场」；球友主页保留自评等级', () => {
   const xml = read('components/player-home/player-home.wxml');
-  const mine = xml.slice(xml.indexOf('<block wx:if="{{mine}}">'), xml.indexOf('<block wx:else>'));
-  const other = xml.slice(xml.indexOf('<block wx:else>'));
+  const mine = xml.slice(xml.indexOf('<block wx:if="{{mine}}">'), xml.indexOf('<block wx:elif="{{view.profile}}">'));
+  const other = xml.slice(xml.indexOf('<block wx:elif="{{view.profile}}">'));
   assert.ok(!/自评等级|上一场|定级中|view\.level\.self|view\.level\.last|provisional/.test(mine), '「我的」卡不放自评等级、上一场、定级中');
   assert.ok(/<text class="pm-fl">近 \{\{form\.length\}\} 场<\/text>/.test(mine));
   assert.ok(/自评等级/.test(other) && !/上一场|view\.level\.last|pc-last/.test(other), '球友主页保留自评等级、不显示上一场');
@@ -189,12 +189,12 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
   const xml = read('components/player-home/player-home.wxml');
   const card = xml.slice(xml.indexOf('<view class="pcard'), xml.indexOf('class="foot-note"'));
   assert.ok(!/LULU 球员卡/.test(xml), '卡面不写「LULU 球员卡」标题（用户觉得显得 low）');
-  assert.ok(/<pl-av wx:if="\{\{view\.profile\}\}" class="pc-photo init" uid="\{\{view\.profile\.uid\}\}" name="\{\{view\.profile\.name\}\}"/.test(card), '照片 / 首字圆走 pl-av（按公开展示授权下发）');
+  assert.ok(/<pl-av class="sc-ph init" uid="\{\{view\.profile\.uid\}\}" name="\{\{view\.profile\.name\}\}" preview full \/>/.test(card), '照片 / 首字圆走 pl-av（按公开展示授权下发）');
   assert.ok(/\{\{view\.profile\.name\}\}/.test(card));
   assert.ok(card.indexOf('比赛等级') < card.indexOf('自评等级'));
-  const stats = card.slice(card.indexOf('pc-stats'));
-  assert.deepStrictEqual([...stats.matchAll(/<text class="l cap on-dark">([^<]+)<\/text>/g)].map((x) => x[1]), ['排名', '场数', '胜率']);
-  assert.match(card, /<view wx:if="\{\{!statsKnown \|\| view\.stats\.matches !== '暂无'\}\}" class="pc-stats">/, '确认没打过正式比赛才不画数据框（不显示三格「暂无」）；数据还没读到时照样画框');
+  const stats = card.slice(card.indexOf('sc-bar'));
+  assert.deepStrictEqual([...stats.matchAll(/<text class="l cap">([^<{]+)<\/text>/g)].map((x) => x[1]), ['排名', '场数', '胜率']);
+  assert.match(card, /<view wx:if="\{\{!statsKnown \|\| view\.stats\.matches !== '暂无'\}\}" class="sc-bar">/, '确认没打过正式比赛才不画数据框（不显示三格「暂无」）；数据还没读到时照样画框');
   assert.match(card, /\{\{statsKnown \? view\.stats\.rank : ''\}\}/, '数据还没读到时格子空着，不写「暂无」');
   assert.match(card, /view\.profile && statsKnown && view\.stats\.matches === '暂无' \? 'pcard-new'/, '新人卡的底部留白也要等数据读到');
   assert.ok(!/还没有正式比赛</.test(card), '卡上不再重复写「还没有正式比赛」');
@@ -244,7 +244,7 @@ T.push({ name: '生涯成就徽章：每个徽章都有图标 images/badges/<id>
   assert.ok(/wx:if="\{\{mine && badgeSheet && view && view\.career\}\}"/.test(xml) && /class="cr-sh"/.test(xml), '点击生涯成就瓷砖弹底部弹层看全部徽章');
   assert.strictEqual(C.career([], 'u1', '小林').badges.filter((b) => b.got).length, 0);
   // 「编辑资料」胶囊只用半透明白底，不用毛玻璃（页面重画时模糊层重算，字看着会跳）
-  assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit, \.pc-style \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
+  assert.ok(!/backdrop-filter/.test(css.match(/\n\.pc-edit \{([^}]*)\}/)[1]), '编辑资料胶囊不用毛玻璃');
   // 「我的」入口格子（12-03 / 12-14 改版）：图标是 wxss 里的单色线条图，不用 emoji
   const me = read('pages/me/me.wxml'), meCss = read('pages/me/me.wxss');
   ['style', 'cup', 'growth', 'career', 'members', 'ops'].forEach((k) => assert.ok(new RegExp('class="me-(?:bn-)?ic me-ic-' + k + '(?:\\s|")').test(me) && new RegExp('\\.me-ic-' + k + ' \\{ background-image: url\\("data:image/svg\\+xml').test(meCss), k));
@@ -435,7 +435,7 @@ test('年度打球黄绿热力格（PV.heatmapView）：按当年每天场数着
   assert.strictEqual(PV.heatmapView(norm, 'eve', 'Eve', '2026-11-25'), null, '当年 0 场返回 null');
   const xml = read('components/player-home/player-home.wxml');
   const rpt = read('pkg-tools/report/report.wxml');
-  assert.ok(!/openReport|rp-card/.test(xml) && /class="pc-style">\{\{report\.tag\}\}</.test(xml) && !/我和 TA|如果和 TA 打一场|h2h|sim-/.test(xml), '球友主页不放球风数据入口（头卡只留球风标签，球风数据只在「我的」页看），也不放「我和 TA」交手和试算');
+  assert.ok(!/openReport|rp-card/.test(xml) && /class="pc-tag sc-lime">\{\{report\.tag\}\}</.test(xml) && !/我和 TA|如果和 TA 打一场|h2h|sim-/.test(xml), '球友主页不放球风数据入口（头卡只留球风标签，球风数据只在「我的」页看），也不放「我和 TA」交手和试算');
   assert.ok(/openReport/.test(read('pages/me/me.wxml') + read('pages/me/me.js')), '「我的」页照样能点进球风数据');
   assert.ok(/打球热力图/.test(rpt) && /bindtouchend="hmEnd"/.test(rpt) && !/<scroll-view[^>]*>\s*(<!--[^>]*-->\s*)?<canvas/.test(rpt) && /五维球风/.test(rpt));
 });

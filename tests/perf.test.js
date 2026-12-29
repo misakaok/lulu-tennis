@@ -570,6 +570,28 @@ test('活动首页读完数据后趁空闲先算好水平分和亮点（2026-12-
   assert.strictEqual(calls.length, 2, '期间数据又变了：这次不算，等下次读完');
 });
 
+test('<pl-av full>（球星卡大图）：先用缩略图垫着，原图到了再盖上；不再公开就两张一起撤掉；不加 full 的头像不取原图显示；原图坏了照样看缩略图', async () => {
+  let file = 'f1';
+  const def = loadDef('components/pl-av/pl-av.js', { '../../utils/photo': { fileOf: () => file, peek: (f) => (f ? 'thumb' : ''), full: async () => 'origin', resolve: async () => '', subs: new Set() } });
+  const av = host(def, { uid: 'u1', name: '小明', full: true }, def.methods);
+  def.lifetimes.attached.call(av);
+  assert.deepStrictEqual([av.data.url, av.data.big], ['thumb', '']);
+  await new Promise((r) => setImmediate(r));
+  assert.deepStrictEqual([av.data.url, av.data.big], ['thumb', 'origin']);
+  av.onBigErr();
+  assert.deepStrictEqual([av.data.url, av.data.big], ['thumb', '']);
+  av.refresh();
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(av.data.big, 'origin');
+  file = ''; av.refresh(); // 关了公开展示、删了照片
+  assert.deepStrictEqual([av.data.url, av.data.big, av.data.initial], ['', '', '小']);
+  file = 'f1';
+  const small = host(def, { uid: 'u1', name: '小明', preview: true }, def.methods);
+  def.lifetimes.attached.call(small);
+  await new Promise((r) => setImmediate(r));
+  assert.strictEqual(small.data.big, '');
+});
+
 test('高频组件合并 observers 与单次 setData（pl-av / rk-art / member-sheet）+「我的」页 refreshAll 合流单次 setData', async () => {
   // 1. <pl-av>：复合 observers，attached 一次同时写入 initial / color / url / wait / g
   const plDef = loadDef('components/pl-av/pl-av.js', {

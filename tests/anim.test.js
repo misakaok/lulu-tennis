@@ -110,8 +110,8 @@ test('只留三处动画（2026-12-06 用户要求）：活动首页顶部轮播
   assert.match(css, /\n\.tap-on \{ opacity: 0\.86; \}/, '按下立刻变淡，不渐变');
   assert.match(css, /\.num \{ font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif;/);
   // 毛玻璃块：半透明底不低于 0.16（不支持模糊的老机型照样看得清）。
-  // 底色是半透白（.hero-tag）或烟熏冷紫 rgba(56, 54, 108, …)（球员卡数据条、战绩页 .ms、比赛详情 .hset，2026-11-25 统一）
-  [['pkg-manage/match/match.wxss', ['hset', 'hero-tag']], ['pages/index/index.wxss', ['ms']], ['pages/rank/rank.wxss', ['c-run']], ['components/player-home/player-home.wxss', ['pc-stats']]].forEach(([f, ks]) => {
+  // 底色是半透白（.hero-tag）或烟熏冷紫 rgba(56, 54, 108, …)（战绩页 .ms、比赛详情 .hset，2026-11-25 统一）
+  [['pkg-manage/match/match.wxss', ['hset', 'hero-tag']], ['pages/index/index.wxss', ['ms']], ['pages/rank/rank.wxss', ['c-run']]].forEach(([f, ks]) => {
     const x = fs.readFileSync(path.join(root, f), 'utf8');
     ks.forEach((k) => {
       const rule = x.match(new RegExp('\\n\\.' + k + ' \\{([^}]*)\\}'))[1];
@@ -321,7 +321,7 @@ test('全局质感与对比度（2026-11-29）：.card 28rpx 单层淡阴影、.
   assert.ok(/\.cap\.on-dark \{[^}]*color: #fff; text-shadow: 0 1rpx 4rpx rgba\(54, 52, 104, 0\.3\);/.test(css), '紫底小字用纯白加淡阴影，不用半透明白');
   // 四处数据块说明文字均已应用 .cap
   assert.ok(/class="pc-lv-lbl cap on-dark"/.test(read('components/player-home/player-home.wxml')));
-  assert.ok(/class="l cap on-dark"/.test(read('components/player-home/player-home.wxml')));
+  assert.ok(/class="l cap"/.test(read('components/player-home/player-home.wxml')), '球星卡的数据条是白底，用不带 on-dark 的 .cap');
   assert.ok(/class="ms-l cap on-dark"/.test(read('pages/index/index.wxml')));
   assert.ok(/class="c-score-l cap on-dark"/.test(read('pages/rank/rank.wxml')));
   assert.ok(/class="hset-l cap on-dark"/.test(read('pkg-manage/match/match.wxml')));
