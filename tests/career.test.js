@@ -169,19 +169,27 @@ test('克星 / 苦主 / 最佳拍档（2026-12-08 由苦主 / 福星改名）：
   assert.strictEqual(PV.relationsView(null, null, null, {}), null);
 });
 
-test('球员主页「克星 · 苦主」（2026-12-08）：和球风数据页同一个口径；本人写「你」、别人写「TA」；战绩从主人这边算；对方有账号才能点；大家都看得到', () => {
-  const nem = { key: 'ub', name: 'B', played: 3, win: 1, lose: 2 }, prey = { key: 'n:C', name: 'C', played: 4, win: 3, lose: 1 };
-  const prof = { ub: { name: 'B' } };
-  assert.deepStrictEqual(PV.rivalsView(nem, prey, prof, 'Amy').map((x) => [x.l, x.name, x.uid, x.line]),
-    [['克星', 'B', 'ub', 'Amy 1 胜 2 负 · 一见就头疼'], ['苦主', 'C', '', 'Amy 3 胜 1 负 · 轻松拿捏']]);
-  assert.deepStrictEqual(PV.rivalsView(null, prey, prof, '你').map((x) => [x.l, x.line]), [['苦主', '你 3 胜 1 负 · 轻松拿捏']]);
-  assert.strictEqual(PV.rivalsView(null, null, prof, 'TA'), null);
+test('球员主页不放「克星 · 苦主」卡（2026-12-29 用户去掉）', () => {
   const fs = require('fs'), path = require('path');
-  const js = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.js'), 'utf8');
-  const xml = fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.wxml'), 'utf8');
-  assert.ok(/const rivals = cv && !mine \? PV\.rivalsView\(cv\.nemesis, cv\.prey, profiles, isSelf \? '你' : v\.profile\.name\)/.test(js), '「我的」页不放（2026-12-28）');
-  assert.ok(/<view wx:if="\{\{rivals\}\}" class="card rv-card">/.test(xml) && !/wx:if="\{\{rivals && !isSelf/.test(xml), '球员主页都显示');
-  assert.ok(/openRival\(e\) \{[\s\S]*?nav\.go\('\/pages\/player\/player\?uid='/.test(js), '点了进对方主页走 nav.go（会循环的链接）');
+  const src = ['wxml', 'js', 'wxss'].map((x) => fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.' + x), 'utf8')).join('');
+  assert.ok(!/克星|苦主|rivals|openRival|\brv-/.test(src));
+});
+
+test('球友主页「单打 · 双打」卡（2026-12-29 用户选的方案 B）：没打过的那项不给，一场没打整张不显示；搭档取一起打得最多的、满 3 场才算，有账号才能点', () => {
+  const pt = (n) => ({ list: [{ key: 'ub', name: 'B', played: n, win: 1 }, { key: 'uc', name: 'C', played: 1, win: 1 }] });
+  const cr = (s, d) => ({ single: { played: s[0], win: s[1] }, double: { played: d[0], win: d[1] } });
+  assert.deepStrictEqual(PV.sdView(cr([6, 4], [7, 5]), pt(3), { ub: { name: 'B' } }),
+    { rows: [{ k: '单打', win: 4, lose: 2 }, { k: '双打', win: 5, lose: 2 }], mate: { name: 'B', uid: 'ub', played: 3 } });
+  assert.deepStrictEqual(PV.sdView(cr([0, 0], [2, 0]), pt(2), {}), { rows: [{ k: '双打', win: 0, lose: 2 }], mate: null }, '只搭过 2 场不算常搭档');
+  assert.strictEqual(PV.sdView(cr([0, 0], [3, 1]), pt(3), {}).mate.uid, '', '没有账号不能点');
+  assert.deepStrictEqual(PV.sdView(cr([1, 1], [0, 0]), null, {}), { rows: [{ k: '单打', win: 1, lose: 0 }], mate: null });
+  assert.strictEqual(PV.sdView(cr([0, 0], [0, 0]), null, {}), null);
+  assert.strictEqual(PV.sdView(null, null, {}), null);
+  const fs = require('fs'), path = require('path');
+  const rd = (x) => fs.readFileSync(path.join(__dirname, '../components/player-home/player-home.' + x), 'utf8');
+  assert.ok(/sd: !mine && v\.profile \? PV\.sdView\(/.test(rd('js')), '「我的」页不放');
+  const xml = rd('wxml');
+  assert.ok(xml.indexOf('class="card sd"') > 0 && xml.indexOf('class="card sd"') < xml.indexOf('<text>近期比赛</text>'), '在近期比赛上面');
 });
 
 test('比赛亮点标签：爆冷、逆转、终结连胜、抢七、送蛋；弃权没有标签；和生涯徽章同一组判断', () => {

@@ -111,6 +111,20 @@
 .pc-self .b.none { font-size: 24rpx; font-weight: 600; opacity: 0.85; }
 .foot-note { text-align: center; font-size: 22rpx; color: #70708C; margin: -12rpx 0 20rpx; }
 /* 本人还没有照片：卡片下方一行淡紫小字，点了去资料页 */
+/* 单打 · 双打：两格并排（只打过一种就占满一行），下面一行常搭档 */
+.sd { padding-top: 28rpx; padding-bottom: 28rpx; }
+.sd-g { display: flex; }
+.sd-t { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; height: 92rpx; padding: 0 24rpx; border-radius: 22rpx; background: #F6F6FB; }
+.sd-t + .sd-t { margin-left: 16rpx; }
+.sd-k { flex: none; font-size: 26rpx; color: #70708C; }
+.sd-v, .sd-c { flex: none; display: flex; align-items: baseline; font-size: 24rpx; color: #70708C; white-space: nowrap; }
+.sd-w { margin-right: 6rpx; font-size: 40rpx; font-weight: 700; color: #4F4F7D; }
+.sd-w.l { margin-left: 14rpx; color: #70708C; }
+.sd-m { display: flex; align-items: center; margin-top: 22rpx; }
+.sd-av { flex: none; margin: 0 14rpx 0 24rpx; }
+.sd-n { flex: 1; min-width: 0; font-size: 30rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-c { margin-left: 16rpx; }
+.sd-cn { margin: 0 6rpx; font-size: 30rpx; font-weight: 700; color: #4F4F7D; }
 /* 近期比赛 */
 .row-t { display: flex; justify-content: space-between; align-items: center; }
 .more { font-size: 24rpx; color: #6E6EA3; font-weight: 600; }
@@ -199,16 +213,3 @@
 .mr-tag { flex: none; font-weight: 600; color: #6E6EA3; white-space: nowrap; } /* 亮点只用紫字、不加底色；不缩，放不下先省略轮次和搭档那行字 */
 .mr-st + .mr-tag, .mr-tag + .mr-tag { margin-left: 14rpx; }
 
-/* 克星 · 苦主：两格并排（只有一个时占满一行）；克星淡砖红底（输给 TA），苦主浅黄绿底（赢 TA） */
-.rv-row { display: flex; flex-direction: column; }
-.rv { display: flex; align-items: center; padding: 18rpx 22rpx; border-radius: 22rpx; }
-.rv + .rv { margin-top: 12rpx; }
-.rv.kx { background: #FBF2F2; }
-.rv.kz { background: #F4F9E3; }
-.rv-l { flex: none; font-weight: 600; }
-.kx .rv-l { color: #A64848; background: #F7E9E9; }
-.kz .rv-l { color: #3F5B00; background: #E9F5BE; }
-.rv-av { flex: none; margin: 0 16rpx 0 18rpx; }
-.rv-who { flex: 1; min-width: 0; }
-.rv-n { font-size: 30rpx; font-weight: 600; color: #2E2E4A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rv-line { margin-top: 2rpx; font-size: 24rpx; color: #70708C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

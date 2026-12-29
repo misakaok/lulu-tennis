@@ -18,7 +18,7 @@ Component({
     mine: { type: Boolean, value: false }, // 「我的」页：不显示近期比赛（生涯成就里留一个「全部比赛」入口）；球风与年度数据的入口交给页面的入口列表（summary 事件）
   },
   data: {
-    loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, rivals: null,
+    loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, sd: null,
     badgeSheet: false, badgeOnlyGot: false, sheetBadges: [], // 「我的」页生涯成就底部弹层（按需传 21 枚徽章，平时不占 setData）
     joinDays: 0, // 「我的」页：加入 LULU 第几天
     statsKnown: false, // 比赛数据真的读到了（本机有缓存或云端读完）：才能断定「没打过正式比赛」，收起球员卡的数据框
@@ -125,14 +125,11 @@ Component({
       const form = (v.rows || []).filter((r) => r.outcome === 'normal').slice(0, RECENT).map((r, i) => ({ i, w: r.win }));
       const isSelf = !!this.myId && this.myId === uid;
       const mine = !!this.data.mine;
-      // 克星 · 苦主：本人的写「你」，别人的写昵称（和球风数据页同一个口径）；「我的」页不放（12-28 用户要求）
-      const cv = v.profile ? v.career : null;
-      const rivals = cv && !mine ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : v.profile.name) : null;
       const recent = mine ? [] : PV.inlineTags(v.rows.slice(0, RECENT));
       const patch = {
-        rivals,
         view: shown, report: !mine && report && report.unlocked ? { tag: report.tag } : null, isSelf, statsKnown: !!known,
         year: String(new Date().getFullYear()), champ: !mine && v.career && v.career.titles ? v.career.titles.length : 0, nameCls: nameClsOf(v.profile && v.profile.name), endOne: !mine && /1$/.test((v.level && v.level.match) || ''), noPic: !mine && !!v.profile && !P.fileOf(uid, v.profile.name),
+        sd: !mine && v.profile ? PV.sdView(v.career, v.partners, profiles) : null,
         recent, cols: PV.rowCols(recent), form, total: v.rows.length,
       };
       if (mine && this.data.badgeSheet) patch.sheetBadges = this.careerBadges;
@@ -174,9 +171,9 @@ Component({
       db.prefetchMatchState(id);
       nav.go('/pkg-manage/match/match?id=' + id);
     },
-    // 克星 · 苦主：点了进对方主页（自己就回「我的」）；对方没有账号的不能点
-    openRival(e) {
-      const u = e.currentTarget.dataset.uid;
+    // 常搭档：点了进对方主页（是自己就回「我的」）；对方没有账号的不能点
+    openMate() {
+      const u = this.data.sd && this.data.sd.mate && this.data.sd.mate.uid;
       if (!u) return;
       if (this.myId && u === this.myId) wx.switchTab({ url: '/pages/me/me' });
       else nav.go('/pages/player/player?uid=' + encodeURIComponent(u));

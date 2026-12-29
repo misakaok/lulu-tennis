@@ -110,6 +110,17 @@ function partnersView(matches, key, name) {
   return { list: all.slice(0, PARTNER_ROWS), total: all.length, best, min: PARTNER_MIN };
 }
 
+// 球友主页「单打 · 双打」卡：各几胜几负（没打过的那项不给）+ 一起打得最多的搭档（满 PARTNER_MIN 场才算「常搭档」，有账号才带 uid、能点）。
+//   只算正常完赛，和球星卡上的场数、胜率同一个口径；一场都没打过返回 null，整张卡不显示
+function sdView(career, partners, profiles) {
+  const rows = [['单打', career && career.single], ['双打', career && career.double]]
+    .filter((x) => x[1] && x[1].played > 0).map(([k, t]) => ({ k, win: t.win, lose: t.played - t.win }));
+  if (!rows.length) return null;
+  const top = partners && partners.list[0];
+  const mate = top && top.played >= PARTNER_MIN ? { name: top.name, uid: profiles && profiles[top.key] ? top.key : '', played: top.played } : null;
+  return { rows, mate };
+}
+
 /**
  * profiles: { uid: 本人资料 }（db.cachedProfiles）；players: db.fetchPlayersFull；matches: 正式战绩
  * 返回 { profile, level, stats, rows, career }，没有这个人时 profile 为 null
@@ -388,26 +399,13 @@ function styleView(matches, key, name, ratings, clutch) {
 }
 
 // 克星 / 苦主 / 最佳拍档：三个首字圆。对方有账号时带 uid（可以点进主页）；三个都没有返回 null。
-//   克星是输给 TA 最多的人，苦主是赢 TA 最多的人（2026-12-08 和球员主页的「克星 · 苦主」统一叫法，原来叫苦主 / 福星）
+//   克星是输给 TA 最多的人，苦主是赢 TA 最多的人（原来叫苦主 / 福星）
 function relationsView(nemesis, prey, mate, profiles) {
   if (!nemesis && !prey && !mate) return null;
   const cell = (l, d, r) => (r
     ? { l, d, name: r.name, rec: `${r.win} 胜 ${r.lose} 负`, uid: profiles && profiles[r.key] ? r.key : '' }
     : { l, d, none: true });
   return [cell('克星', '输给 TA 最多', nemesis), cell('苦主', '赢 TA 最多', prey), cell('最佳拍档', '搭档胜率最高', mate)];
-}
-
-// 球员主页「克星 · 苦主」（2026-12-08 用户要的趣味内容，大家都看得到）：和球风数据页同一个口径（utils/career.js 的 nemesis / prey，
-//   单打双打都算、至少 2 场、负多于胜 / 胜多于负）。who 是主页主人的称呼（本人「你」、别人写昵称，不写「TA」：挨着对手名字会读成对手的战绩，2026-12-27），战绩从主人这边算；
-//   每格一句话：主人的战绩 + 固定的调侃。两个都没有返回 null
-function rivalsView(nemesis, prey, profiles, who) {
-  const cell = (k, l, r, line) => ({
-    k, l, name: r.name, uid: profiles && profiles[r.key] ? r.key : '', line: `${who} ${r.win} 胜 ${r.lose} 负 · ${line}`,
-  });
-  const out = [];
-  if (nemesis) out.push(cell('kx', '克星', nemesis, '一见就头疼'));
-  if (prey) out.push(cell('kz', '苦主', prey, '轻松拿捏'));
-  return out.length ? out : null;
 }
 
 function playerView(profiles, players, matches, uid) {
@@ -558,4 +556,4 @@ function rowCols(rows) {
   return { tag };
 }
 
-module.exports = { radarSvgUri, rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, partnersView, relationsView, rivalsView, NONE };
+module.exports = { radarSvgUri, rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, partnersView, sdView, relationsView, NONE };
