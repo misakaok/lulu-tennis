@@ -592,6 +592,27 @@ test('<pl-av full>（球星卡大图）：先用缩略图垫着，原图到了�
   assert.strictEqual(small.data.big, '');
 });
 
+test('<pl-av full>：原图比缩略图先到、或缩略图坏了只剩原图，都算有照片：外层不重建、不露首字，点了照样看大图', async () => {
+  let thumb; const seen = [];
+  let origin = 'origin';
+  const def = loadDef('components/pl-av/pl-av.js', { '../../utils/photo': { fileOf: () => 'f1', peek: () => '', full: async () => origin, resolve: () => new Promise((r) => { thumb = r; }), invalidate() {}, subs: new Set() } }, { previewImage: (o) => seen.push(o.current) });
+  const av = host(def, { uid: 'u1', name: '小明', full: true, preview: true }, def.methods);
+  const tick = () => new Promise((r) => setImmediate(r));
+  const outer = () => !!(av.data.preview && (av.data.url || av.data.big)); // 和 wxml 外层条件一样
+  def.lifetimes.attached.call(av);
+  await tick();
+  assert.deepStrictEqual([av.data.url, av.data.big, outer()], ['', 'origin', true], '原图先到');
+  thumb('thumb'); await tick();
+  assert.deepStrictEqual([av.data.url, av.data.big, outer()], ['thumb', 'origin', true], '缩略图后到：外层还是同一块');
+  av.onErr(); thumb(''); await tick();
+  assert.deepStrictEqual([av.data.url, av.data.big, outer()], ['', 'origin', true]);
+  origin = ''; // 链接一时取不到：用正显示着的原图
+  await av.onTap();
+  assert.deepStrictEqual(seen, ['origin']);
+  const x = fs.readFileSync(path.join(__dirname, '../components/pl-av/pl-av.wxml'), 'utf8');
+  assert.ok(x.includes('wx:if="{{preview && (url || big)}}"') && x.includes('<text wx:if="{{!url && !big && !wait}}">'));
+});
+
 test('高频组件合并 observers 与单次 setData（pl-av / rk-art / member-sheet）+「我的」页 refreshAll 合流单次 setData', async () => {
   // 1. <pl-av>：复合 observers，attached 一次同时写入 initial / color / url / wait / g
   const plDef = loadDef('components/pl-av/pl-av.js', {

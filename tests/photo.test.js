@@ -379,7 +379,7 @@ test('头像组件：能看大图且有照片时用 catchtap（不触发外面�
   const wxml = require('fs').readFileSync(path.join(__dirname, '../components/pl-av/pl-av.wxml'), 'utf8');
   const views = wxml.split('\n').filter((l) => /^<view/.test(l));
   assert.strictEqual(views.length, 2);
-  assert.ok(/wx:if="\{\{preview && url\}\}"/.test(views[0]) && /catchtap="onTap"/.test(views[0]));
+  assert.ok(/wx:if="\{\{preview && \(url \|\| big\)\}\}"/.test(views[0]) && /catchtap="onTap"/.test(views[0]));
   assert.ok(/wx:else/.test(views[1]) && !/bindtap|catchtap/.test(views[1]));
 });
 

@@ -32,26 +32,25 @@
     <view wx:elif="{{isSelf}}" class="pc-cta" hover-class="tap-on" catchtap="edit">完善球员资料 ›</view>
   </block>
 
-  <!-- 别人的主页：球星卡（2026-12-29 用户选的）。正方形照片铺满宽度，下边渐隐进紫底；名字、比赛等级压在渐隐处，底部一条白色数据条。
-       没照片、没同意公开展示的用名字首字做大底字（都由 pl-av 决定），上半截收矮（sc-low），不留一大片空紫色 -->
+  <!-- 别人的主页：球星卡（2026-12-29 用户选的白边实体卡）。四周一圈白边，正方形照片完整显示、不渐隐；下面一条淡紫放名字和比赛等级，数据写在白边上。
+       没照片、没同意公开展示的用名字首字做大底字（都由 pl-av 决定），照片区收矮（sc-low） -->
   <block wx:elif="{{view.profile}}">
     <view class="sc-ph-w"><pl-av class="sc-ph init" uid="{{view.profile.uid}}" name="{{view.profile.name}}" preview full /></view>
-    <view class="sc-sh"></view>
     <view class="sc-top">
       <view class="sc-bug"><text class="sc-bug-n">LULU 网球</text><text class="sc-bug-y num">{{year}}</text></view>
       <view wx:if="{{champ}}" class="sc-ch">冠军<text wx:if="{{champ > 1}}" class="sc-ch-n num">×{{champ}}</text></view>
     </view>
-    <!-- 有比赛等级就不写自评等级；确认还没有比赛等级的才写。比赛数据没读到时先不写，免得闪一下 -->
-    <view class="sc-tx {{statsKnown && view.level.match === '待定级' ? 'sc-self' : ''}}">
+    <view class="sc-tx">
       <view class="sc-l">
         <view class="sc-nm {{nameCls}}">{{view.profile.name}}</view>
         <view class="sc-tags">
-          <text wx:if="{{view.profile.gender === '性别未填'}}" class="pc-tag">性别未填</text>
-          <text wx:if="{{view.level.tier}}" class="pc-tag">{{view.level.tier}}</text>
-          <text wx:if="{{view.level.provisional}}" class="pc-tag hl">定级中 {{view.level.played}}/{{view.level.need}}</text>
-          <text wx:if="{{report}}" class="pc-tag sc-lime">{{report.tag}}</text>
+          <text wx:if="{{view.profile.gender === '性别未填'}}" class="sc-tg">性别未填</text>
+          <text wx:if="{{view.level.tier}}" class="sc-tg">{{view.level.tier}}</text>
+          <text wx:if="{{view.level.provisional}}" class="sc-tg">定级中 {{view.level.played}}/{{view.level.need}}</text>
+          <text wx:if="{{report}}" class="sc-tg">{{report.tag}}</text>
         </view>
       </view>
+      <!-- 有比赛等级就不写自评等级；确认还没有比赛等级的才写。比赛数据没读到时先不写，免得闪一下 -->
       <view class="sc-r">
         <view class="pc-lv-lbl cap on-dark">比赛等级</view>
         <view class="pc-lv num {{view.level.match === '待定级' ? 'none' : ''}} {{endOne ? 'e1' : ''}}">{{view.level.match}}</view>
@@ -61,12 +60,9 @@
     <!-- 没打过正式比赛的不画；比赛数据还没读到时照样画、格子先空着，免得读完卡片突然变高 -->
     <view wx:if="{{!statsKnown || view.stats.matches !== '暂无'}}" class="sc-bar">
       <view class="sc-s"><text class="n num {{statsKnown && view.stats.rank === '未公开' ? 'none' : ''}}">{{statsKnown ? view.stats.rank : ''}}</text><text class="l cap">排名</text></view>
-      <view class="sc-s"><text class="n num">{{statsKnown ? view.stats.matches : ''}}</text><text class="l cap">场数</text></view>
+      <view class="sc-s"><text class="n num">{{statsKnown ? view.stats.matches : ''}}</text><text class="l cap">场</text></view>
       <view class="sc-s"><text class="n num">{{statsKnown ? view.stats.rate : ''}}</text><text class="l cap">胜率</text></view>
-      <view wx:if="{{form.length}}" class="sc-f">
-        <view class="sc-fs"><view wx:for="{{form}}" wx:key="i" class="pc-fd {{item.w ? 'w' : ''}}">{{item.w ? '胜' : '负'}}</view></view>
-        <text class="l cap">近 {{form.length}} 场</text>
-      </view>
+      <view wx:if="{{form.length}}" class="sc-fs"><view wx:for="{{form}}" wx:key="i" class="pc-fd {{item.w ? 'w' : ''}}">{{item.w ? '胜' : '负'}}</view></view>
     </view>
   </block>
 

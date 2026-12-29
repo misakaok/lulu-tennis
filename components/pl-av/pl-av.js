@@ -68,12 +68,13 @@ Component({
     // 点开看大图：列表里显示的是缩略图，这里取原图（取不到就用现在这张）
     // 只在「preview 且有照片」时绑定（catchtap，见 wxml），点击不会再触发外面卡片的跳转
     async onTap() {
-      if (!this.data.url) return;
+      const have = this.data.big || this.data.url;
+      if (!have) return;
       const show = (u) => wx.previewImage({ urls: [u], current: u, showmenu: false });
-      if (!this.fileID) return show(this.data.url);
+      if (!this.fileID) return show(have);
       if (this.opening) return;
       this.opening = true;
-      try { show((await P.full(this.fileID)) || this.data.url); } finally { this.opening = false; }
+      try { show((await P.full(this.fileID)) || have); } finally { this.opening = false; }
     },
   },
 });
