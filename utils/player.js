@@ -86,53 +86,6 @@ function trendView(history) {
   };
 }
 
-// 交手与搭档速览：「我」和这位球员的正式比赛关系：
-//   - 隔网交手（分在两边，单打、双打都算）：胜负只数正常完赛的，弃权 / 退赛单独列出不计数
-//   - 单打交手 / 双打交手 / 共同搭档（分在同一边）拆分统计，供球友主页顶部速览条展示
-const H2H_ROWS = 5;
-const isDoubleMatch = (m) => m && (m.type === 'double' || (m.a && m.a.length > 1) || (m.b && m.b.length > 1));
-function h2hView(matches, myKey, myName, key, name, tagsOf) {
-  if (!myKey || !key || myKey === key) return null;
-  const list = [];
-  const partnerList = [];
-  R.newestFirst(matches).forEach((m) => { // 新的在前，和水平分同一套先后
-    const mine = sideOf(m, myKey, myName), theirs = sideOf(m, key, name);
-    if (!mine || !theirs) return;
-    if (mine !== theirs) list.push({ m, mine });
-    else partnerList.push({ m, mine });
-  });
-  const normal = list.filter((x) => isNormal(x.m));
-  let win = 0, sPlayed = 0, sWin = 0, dPlayed = 0, dWin = 0;
-  normal.forEach(({ m, mine }) => {
-    const won = m.winner === mine;
-    if (won) win++;
-    if (isDoubleMatch(m)) { dPlayed++; if (won) dWin++; }
-    else { sPlayed++; if (won) sWin++; }
-  });
-  const pNormal = partnerList.filter((x) => isNormal(x.m));
-  const pWin = pNormal.filter(({ m, mine }) => m.winner === mine).length;
-  const single = { played: sPlayed, win: sWin, lose: sPlayed - sWin };
-  const double = { played: dPlayed, win: dWin, lose: dPlayed - dWin };
-  const partner = {
-    played: pNormal.length,
-    win: pWin,
-    lose: pNormal.length - pWin,
-    rate: pNormal.length ? Math.round((pWin / pNormal.length) * 100) : 0,
-  };
-  const chips = [];
-  if (single.played) chips.push({ k: 'single', label: '单打交手', text: `${single.win} 胜 ${single.lose} 负`, sub: `${single.played} 场`, tone: '' });
-  if (double.played) chips.push({ k: 'double', label: '双打交手', text: `${double.win} 胜 ${double.lose} 负`, sub: `${double.played} 场`, tone: '' });
-  if (partner.played) chips.push({ k: 'partner', label: '做搭档', text: `${partner.win} 胜 ${partner.lose} 负`, sub: `胜率 ${partner.rate}%`, tone: 'lime' });
-  const rows = list.map((x) => x.m)
-    .slice(0, H2H_ROWS).map((m) => matchRow(m, myKey, myName, {}, tagsOf));
-  return {
-    played: normal.length, win, lose: normal.length - win, total: list.length,
-    single, double, partner,
-    chips,
-    rows, cols: rowCols(rows, '我胜'),
-  };
-}
-
 // 双打搭档统计：和每位搭档一起打的正常完赛场数、胜负、胜率（按搭档的统计身份累计）。
 // 「最佳搭档」= 一起打满 PARTNER_MIN 场的搭档里胜率最高的（一样就取场数多的）
 const PARTNER_MIN = 3, PARTNER_ROWS = 5;
@@ -457,7 +410,6 @@ function rivalsView(nemesis, prey, profiles, who) {
   return out.length ? out : null;
 }
 
-// 返回值里的 tagsOf（全部比赛的亮点标签）只给调用方算交手记录用，不要整个 setData
 function playerView(profiles, players, matches, uid) {
   const p = uid && profiles ? profiles[uid] : null;
   if (!p) return { profile: null, rows: [] };
@@ -506,7 +458,6 @@ function playerView(profiles, players, matches, uid) {
     style: stv,
     partners: pv,
     relations: relationsView(cv.nemesis, cv.prey, pv && pv.best, profiles),
-    tagsOf,
   };
 }
 
@@ -601,10 +552,10 @@ function inlineTags(rows) {
   });
 }
 
-function rowCols(rows, winText) {
+function rowCols(rows) {
   let tag = 56; // 标签 22rpx 字：每字 22 + 左右内边距 20，最少 56
-  (rows || []).forEach((r) => { tag = Math.max(tag, (r.outcomeTag || winText || '胜').length * 22 + 20); });
+  (rows || []).forEach((r) => { tag = Math.max(tag, (r.outcomeTag || '胜').length * 22 + 20); });
   return { tag };
 }
 
-module.exports = { radarSvgUri, rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, h2hView, partnersView, relationsView, rivalsView, NONE };
+module.exports = { radarSvgUri, rowCols, inlineTags, playerView, matchRow, sideOf, careerView, trendView, heatmapView, clutchView, styleView, STYLE_MIN, annualView, partnersView, relationsView, rivalsView, NONE };

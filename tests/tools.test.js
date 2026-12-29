@@ -407,9 +407,9 @@ test('个人全部比赛页（pages/history）：单双打、胜负、日期多�
     assert.ok(!/日常比赛|'daily'|st\.daily/.test(noComments(read(f))), f);
   });
   assert.ok(!/bindtap="setFilter"/.test(wxml));
-  // 全部比赛、球员主页的近期比赛和交手记录（2026-12-27 改版）：活动名只在一组的第一场上面写一次，标签在轮次 / 搭档那行后面，最多 2 个
+  // 全部比赛、球员主页的近期比赛（2026-12-27 改版）：活动名只在一组的第一场上面写一次，标签在轮次 / 搭档那行后面，最多 2 个
   for (const f of ['pkg-manage/history/history.wxml', 'components/player-home/player-home.wxml']) {
-    const x = read(f), n = f.indexOf('history') >= 0 ? 1 : 2;
+    const x = read(f), n = 1;
     assert.strictEqual((x.match(/<view wx:if="\{\{item\.head\}\}" class="mr-hd">/g) || []).length, n, f);
     assert.strictEqual((x.match(/<text wx:if="\{\{item\.sub\}\}" class="mr-st">\{\{item\.sub\}\}<\/text>\s*<text wx:for="\{\{item\.tags\}\}"[^>]*class="mr-tag"/g) || []).length, n, f);
     // 2026-12-28 改版：活动名放浅底条，不写「vs」，比分大数字靠右

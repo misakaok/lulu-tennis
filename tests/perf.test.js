@@ -67,6 +67,7 @@ test('球员主页：球友主页渲染层只拿最近 5 场（不传全部 rows
   assert.deepStrictEqual(other.data.recent.map((x) => x.id), other.view.rows.slice(0, 5).map((x) => x.id));
   assert.ok(Array.isArray(ov.career.badges) && ov.career.badges.length >= 21, '球友主页照常直接展开徽章');
   assert.ok(other.sets.every((o) => !o.view || !('rows' in o.view)));
+  assert.deepStrictEqual(Object.keys(other.data.report || {}), ['tag'], '看别人只传头卡上的球风标签，不传球风数据摘要');
 
   // 2. 「我的」页（mine=true）：跳过 recent、重复 report 和未展开的 21 枚徽章
   const me = host(def, { uid: 'alice', mine: true }, def.methods);
@@ -515,7 +516,7 @@ test('战绩页、排行页、球员主页、球风数据、全部比赛、比�
   const home = host(ph, { uid: 'bob' }, ph.methods);
   home.triggerEvent = () => {};
   await home.load();
-  assert.ok(home.data.h2h && home.data.isSelf === false, '第一帧就有我和 TA 的交手记录（本人 ID 先用本机记着的）');
+  assert.ok(home.data.recent.length && home.data.isSelf === false, '第一帧就有近期比赛，也认得出不是本人（本人 ID 先用本机记着的）');
   const n = home.sets.length;
   await home.load();
   assert.strictEqual(home.sets.length, n + 1, '再读一次同一批数据：只有 loaded 一次 setData');

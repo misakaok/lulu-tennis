@@ -85,43 +85,6 @@ test('旧缓存里的比赛没有统计身份时，仍按名字计算（不报�
   assert.strictEqual(rt.players.A.name, 'A');
 });
 
-test('交手记录：按用户 ID、只算分在两边的比赛（搭档不算）；弃权不计胜负；同名账号不混', () => {
-  const players = [{ name: 'Ann', uid: 'ann', self: true }, { name: 'Bob', uid: 'bob', self: true }, { name: 'Cat', uid: 'cat', self: true }, { name: 'Dan', uid: 'dan', self: true }];
-  const raw = [
-    m('h1', ['Ann'], ['Bob'], ['ann'], ['bob'], 'a', 4, 1, '2026-10-01'),
-    m('h2', ['Bob'], ['Ann'], ['bob'], ['ann'], 'a', 4, 2, '2026-10-02'),
-    m('h3', ['Ann', 'Bob'], ['Cat', 'Dan'], ['ann', 'bob'], ['cat', 'dan'], 'a', 4, 0, '2026-10-03'), // 搭档：不算交手
-    m('h4', ['Ann', 'Cat'], ['Bob', 'Dan'], ['ann', 'cat'], ['bob', 'dan'], 'b', 3, 4, '2026-10-04'), // 双打对手：算
-    Object.assign(m('h5', ['Ann'], ['Bob'], ['ann'], ['bob'], 'a', 0, 0, '2026-10-05'), { sets: [], outcome: 'walkover' }),
-    m('h6', ['Bob'], ['Ann'], ['bob2'], ['ann'], 'a', 4, 0, '2026-10-06'), // 另一个也叫 Bob 的账号：不算
-  ];
-  const ms = ID.normalizeMatches(raw, players);
-  const h = PV.h2hView(ms, 'ann', 'Ann', 'bob', 'Bob');
-  assert.deepStrictEqual([h.played, h.win, h.lose, h.total], [3, 1, 2, 4]);
-  assert.deepStrictEqual(h.rows.map((x) => x.id), ['h5', 'h4', 'h2', 'h1']);
-  assert.strictEqual(h.rows[0].outcomeTag, '弃权胜');
-  assert.strictEqual(h.rows[2].score, '2-4'); // 比分从「我」的角度看
-  // 反过来看，胜负正好相反
-  const r = PV.h2hView(ms, 'bob', 'Bob', 'ann', 'Ann');
-  assert.deepStrictEqual([r.played, r.win, r.lose], [3, 2, 1]);
-  assert.strictEqual(PV.h2hView(ms, 'ann', 'Ann', 'ann', 'Ann'), null);
-  assert.strictEqual(PV.h2hView(ms, '', '', 'bob', 'Bob'), null);
-  assert.deepStrictEqual(PV.h2hView(ms, 'cat', 'Cat', 'dan', 'Dan').rows.map((x) => x.id), ['h4']); // h3 是搭档，只有 h4 是对手
-  // 2026-12-14 球友主页「我和 TA」：拆分单打交手 / 双打交手 / 做搭档统计
-  assert.deepStrictEqual(h.single, { played: 2, win: 1, lose: 1 });
-  assert.deepStrictEqual(h.double, { played: 1, win: 0, lose: 1 });
-  assert.deepStrictEqual(h.partner, { played: 1, win: 1, lose: 0, rate: 100 });
-  assert.deepStrictEqual(h.chips.map((c) => [c.k, c.text, c.sub]), [
-    ['single', '1 胜 1 负', '2 场'],
-    ['double', '0 胜 1 负', '1 场'],
-    ['partner', '1 胜 0 负', '胜率 100%'],
-  ]);
-  // 只有做过搭档、没有隔网交手过：chips 只出「做搭档」
-  const onlyPartner = PV.h2hView([ms[2]], 'ann', 'Ann', 'bob', 'Bob');
-  assert.strictEqual(onlyPartner.total, 0);
-  assert.deepStrictEqual(onlyPartner.partner, { played: 1, win: 1, lose: 0, rate: 100 });
-  assert.deepStrictEqual(onlyPartner.chips.map((c) => c.k), ['partner']);
-});
 test('等级走势：取最近 30 场，和等级历史一致；刻度和柱子同一把尺（刻度 0.5 一档，首尾和最高写两位小数）；不足 2 场不显示', () => {
   const players = [{ name: 'Ann', uid: 'ann', self: true, level: 3 }, { name: 'Bob', uid: 'bob', self: true, level: 3 }];
   const raw = [];

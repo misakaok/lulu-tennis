@@ -202,12 +202,11 @@ test('比赛亮点标签：爆冷、逆转、终结连胜、抢七、送蛋；�
   const b = CA.career(ms, 'ub', 'B', [], rt.pre);
   assert.deepStrictEqual([b.comebacks, b.tbWins, b.bagels, b.upsets], [1, 1, 1, 0]);
   assert.strictEqual(CA.career(ms, 'ue', 'E', [], rt.pre).upsets, 1);
-  // 球员主页的比赛行和交手记录带上标签
+  // 球员主页的比赛行带上标签
   const prof = { ua: { name: 'A' }, ub: { name: 'B' } }, players = [{ name: 'A', uid: 'ua' }, { name: 'B', uid: 'ub' }];
   const v = PV.playerView(prof, players, ms, 'ua');
   assert.deepStrictEqual(v.rows.find((r) => r.id === ms[3]._id).tags.map((t) => t.k), ['comeback', 'stop', 'tb', 'bagel']);
   assert.deepStrictEqual(v.rows.find((r) => r.id === ms[0]._id).tags, []);
-  assert.strictEqual(PV.h2hView(ms, 'ub', 'B', 'ua', 'A', v.tagsOf).rows.find((r) => r.id === ms[3]._id).tags.length, 4);
 });
 
 

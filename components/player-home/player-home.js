@@ -4,13 +4,9 @@
 const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
-const RT = require('../../utils/rating');
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
 const RECENT = 5;
-// 交手记录的行和近期比赛一样排（h2hView 每次返回新对象，可以直接改）
-const h2hOf = (h) => { if (h) h.rows = PV.inlineTags(h.rows); return h; };
-
 Component({
   options: { addGlobalClass: true },
   properties: {
@@ -19,12 +15,11 @@ Component({
     mine: { type: Boolean, value: false }, // 「我的」页：不显示近期比赛（生涯成就里留一个「全部比赛」入口）；球风与年度数据的入口交给页面的入口列表（summary 事件）
   },
   data: {
-    loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, h2h: null, rivals: null,
+    loaded: false, cached: false, isSelf: false, view: null, recent: [], form: [], total: 0, allBadges: false, rivals: null,
     badgeSheet: false, badgeOnlyGot: false, sheetBadges: [], // 「我的」页生涯成就底部弹层（按需传 21 枚徽章，平时不占 setData）
     joinDays: 0, // 「我的」页：加入 LULU 第几天
     statsKnown: false, // 比赛数据真的读到了（本机有缓存或云端读完）：才能断定「没打过正式比赛」，收起球员卡的数据框
-    report: null, // 球风与年度数据二级页入口摘要
-    simOpen: false, simGames: 6, simPresets: [], simIdx: 2, simRes: null, // 别人的主页：「如果和 TA 打一场」水平分模拟
+    report: null, // 看别人时头卡上的球风标签 { tag }；没解锁是 null
   },
   lifetimes: { attached() { if (this.data.uid) this.load(); } },
   pageLifetimes: {
@@ -48,7 +43,7 @@ Component({
       // 本机有比赛缓存时，「还没有正式比赛」的生涯成就卡也马上显示（cached），不用等云端（2026-11-24 用户嫌「我的」页这块出来慢）；
       // 没有缓存（第一次打开）才等云端读完，免得有比赛的人先闪一下空卡
       // 这次启动已经读到过战绩：直接用内存里的共享数据画，和下面 load 拿到的是同一批数组，没变就不再重算、不再重画（2026-12-08 提速）；
-      //   本人 ID 也先用本机记着的（和 myOpenid 读到的一样），交手记录、「编辑资料」第一帧就到位，云端回来不用因为 ID 变了再算一遍
+      //   本人 ID 也先用本机记着的（和 myOpenid 读到的一样），「编辑资料」第一帧就到位，云端回来不用因为 ID 变了再算一遍
       if (this.myId === undefined) this.myId = (db.cachedOpenid && db.cachedOpenid()) || '';
       if (this.viewUid !== uid) {
         const now = db.sharedNow ? db.sharedNow() : null;
@@ -80,16 +75,7 @@ Component({
       }
       this.srcRef = { pf: profiles, p: players, m: matches, uid, me: myId };
       const v = PV.playerView(profiles, players, matches, uid);
-      const tagsOf = v.tagsOf; delete v.tagsOf; // 全部比赛的亮点标签：只用来算交手记录，不放进 setData
       this.view = v; this.viewUid = uid;
-      // 看别人的主页时：我和 TA 的交手记录（按用户 ID）+ 模拟交手底数
-      const me = this.myId && this.myId !== uid && profiles ? profiles[this.myId] : null;
-      this.simCtx = me && v.profile ? {
-        ratings: RT.ratingsOf(matches || [], players || []),
-        players: players || [],
-        myId: this.myId, myName: me.name, oppId: uid, oppName: v.profile.name,
-      } : null;
-      const simPatch = this.simCtx ? this.buildSim(this.data.simGames, this.data.simIdx) : { simPresets: [], simRes: null };
       // 球员卡上的比赛等级、场数、胜率直接显示，不再从 0 滚上去（2026-12-06 安卓卡顿）
       // 渲染层只要真正展示的字段：全部比赛与深度图表（含等级走势）放在二级页 pages/report，减轻主页渲染体积；
       // 「我的」页不展示近期比赛与组件内球风卡，21 枚徽章留到点开弹层时再下发（this.careerBadges）
@@ -105,19 +91,14 @@ Component({
       }
       let report = null;
       if (v.profile && (v.rows.length > 0 || v.trend || v.heatmap || v.relations || v.partners)) {
-        const bits = [];
-        if (v.heatmap) bits.push(`${v.heatmap.year} 出勤 ${v.heatmap.days} 天`);
-        if (v.clutch && v.clutch.tb.played) bits.push(`抢七 ${v.clutch.tb.rate}`);
-        if (v.partners && v.partners.best) bits.push(`最佳拍档 ${v.partners.best.name}`);
         report = {
-          sub: bits.join(' · '),
           tag: v.style && v.style.unlocked && v.style.tags[0] ? v.style.tags[0]
             : (v.style ? `${v.style.played}/${v.style.need} 场解锁球风` : ''),
           unlocked: !!(v.style && v.style.unlocked),
         };
       } else if (this.data.mine) {
-        // 「我的」页：还没资料、还没比赛也显示球风数据入口，点进去是锁着的雷达（2026-12-05 用户选的）；看别人的主页照旧有数据才显示
-        report = { sub: '', tag: `${v.style ? v.style.played : 0}/${PV.STYLE_MIN} 场解锁球风`, unlocked: false };
+        // 「我的」页：还没资料、还没比赛也显示球风数据入口，点进去是锁着的雷达（2026-12-05 用户选的）；看别人的主页只在头卡显示球风标签
+        report = { tag: `${v.style ? v.style.played : 0}/${PV.STYLE_MIN} 场解锁球风`, unlocked: false };
       }
       // 「我的」页球风数据卡：小雷达（白底浅色画法；没解锁是虚线）+ 五个维度的分数（没解锁只给名字，分数和条都空着）；
       //   同一次顺带把近 30 场胜负、当前比赛等级与今年场次交给「我的」页 Bento 卡片（零额外请求）
@@ -144,12 +125,11 @@ Component({
       const cv = v.profile ? v.career : null;
       const rivals = cv && !mine ? PV.rivalsView(cv.nemesis, cv.prey, profiles, isSelf ? '你' : v.profile.name) : null;
       const recent = mine ? [] : PV.inlineTags(v.rows.slice(0, RECENT));
-      const patch = Object.assign({
+      const patch = {
         rivals,
-        h2h: me && v.profile ? h2hOf(PV.h2hView(matches, this.myId, me.name, uid, v.profile.name, tagsOf)) : null,
-        view: shown, report: mine ? null : report, isSelf, statsKnown: !!known,
+        view: shown, report: !mine && report && report.unlocked ? { tag: report.tag } : null, isSelf, statsKnown: !!known,
         recent, cols: PV.rowCols(recent), form, total: v.rows.length,
-      }, simPatch);
+      };
       if (mine && this.data.badgeSheet) patch.sheetBadges = this.careerBadges;
       setChanged(this, patch);
       // 「我的」页：球风数据与生涯成就的入口在页面的 Bento 网格里（pages/me），把摘要交给页面；点了还是调这里的 openReport / openBadges。
@@ -161,28 +141,6 @@ Component({
       }
     },
 
-    buildSim(setGames, idx) {
-      const c = this.simCtx;
-      if (!c) return { simPresets: [], simRes: null };
-      const sg = setGames === 4 ? 4 : 6;
-      const presets = RT.scorePresets(sg).map(([a, b]) => ({ a, b, label: `${a}:${b}` }));
-      const i = idx >= 0 && idx < presets.length ? idx : 2;
-      const p = presets[i];
-      const res = RT.simulateMatch(c.ratings, c.players, {
-        aKeys: [c.myId], bKeys: [c.oppId], aNames: [c.myName], bNames: [c.oppName],
-        mySide: 'a', myKey: c.myId, gamesA: p.a, gamesB: p.b, setGames: sg,
-      });
-      return { simGames: sg, simPresets: presets, simIdx: i, simRes: res };
-    },
-    toggleSim() { this.setData({ simOpen: !this.data.simOpen }); },
-    setSimGames(e) {
-      const g = Number(e.currentTarget.dataset.g) === 4 ? 4 : 6;
-      this.setData(this.buildSim(g, this.data.simIdx));
-    },
-    pickSim(e) {
-      const i = Number(e.currentTarget.dataset.i);
-      this.setData(this.buildSim(this.data.simGames, i));
-    },
     openReport() {
       if (!this.data.uid) return;
       nav.go('/pkg-tools/report/report?uid=' + encodeURIComponent(this.data.uid)); // 球风数据页里又能点进球员主页，来回点会叠满 10 层

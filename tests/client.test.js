@@ -410,8 +410,7 @@ test('共享数据只读：各页面用到的统计、等级、亮点、生涯�
   const st = S.playerStats(m, p);
   H.matchTags(m, st.ratings); S.boards(m, st.ratings, 'all', '2026-10'); S.genderFinder(p);
   computeRank(SE.inSeason(m, '2026'), 'all'); R.computeRatings(m, R.startLevelsFrom(p));
-  const v = PV.playerView(c.db.profilesOf(p), p, m, 'alice');
-  PV.h2hView(m, 'alice', 'Alice', 'bob', 'Bob', v.tagsOf);
+  PV.playerView(c.db.profilesOf(p), p, m, 'alice');
   d.forEach((x) => { E.progressOf(x, m); E.scheduleOf(x, m); });
   // 活动详情、活动录分页（2026-11-24 起用共享版）：对阵、场次冲突、退赛／弃权、找某一场
   const SC = require(path.join(ROOT, 'pkg-manage/utils/slot-conflict.js')), WV = require(path.join(ROOT, 'utils/withdraw-view.js'));

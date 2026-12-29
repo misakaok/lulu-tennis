@@ -435,7 +435,8 @@ test('年度打球黄绿热力格（PV.heatmapView）：按当年每天场数着
   assert.strictEqual(PV.heatmapView(norm, 'eve', 'Eve', '2026-11-25'), null, '当年 0 场返回 null');
   const xml = read('components/player-home/player-home.wxml');
   const rpt = read('pkg-tools/report/report.wxml');
-  assert.ok(/球风数据/.test(xml) && !/球风与年度数据/.test(xml) && /bindtap="openReport"/.test(xml) && /如果和 TA 打一场/.test(xml));
+  assert.ok(!/openReport|rp-card/.test(xml) && /class="pc-style">\{\{report\.tag\}\}</.test(xml) && !/我和 TA|如果和 TA 打一场|h2h|sim-/.test(xml), '球友主页不放球风数据入口（头卡只留球风标签，球风数据只在「我的」页看），也不放「我和 TA」交手和试算');
+  assert.ok(/openReport/.test(read('pages/me/me.wxml') + read('pages/me/me.js')), '「我的」页照样能点进球风数据');
   assert.ok(/打球热力图/.test(rpt) && /bindtouchend="hmEnd"/.test(rpt) && !/<scroll-view[^>]*>\s*(<!--[^>]*-->\s*)?<canvas/.test(rpt) && /五维球风/.test(rpt));
 });
 
@@ -893,6 +894,4 @@ test('同日排序与连胜一致性（P1-9）：同日倒序输入下 annualVie
   const wantDesc = ['m_a', 'm_b', 'm_m', 'm_z', 'm0'];
   assert.deepStrictEqual(pvRev.rows.map((r) => r.id), wantDesc, 'playerView.rows 同日按 tsOf 降序，不按 _id 字典序');
   assert.deepStrictEqual(pvFwd.rows.map((r) => r.id), wantDesc, 'playerView.rows 正序输入同样按 tsOf 降序');
-  assert.deepStrictEqual(PV.h2hView(rev, 'ann', 'Ann', 'cat', 'Cat').rows.map((r) => r.id), wantDesc, 'h2hView 同日按 tsOf 降序');
-  assert.deepStrictEqual(PV.h2hView(fwd, 'ann', 'Ann', 'cat', 'Cat').rows.map((r) => r.id), wantDesc, 'h2hView 正序输入同样按 tsOf 降序');
 });
