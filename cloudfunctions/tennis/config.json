@@ -4,12 +4,5 @@
       "security.msgSecCheck",
       "security.mediaCheckAsync"
     ]
-  },
-  "triggers": [
-    {
-      "name": "weatherWarm",
-      "type": "timer",
-      "config": "0 7 * * * * *"
-    }
-  ]
+  }
 }

@@ -11,7 +11,7 @@
       <view class="hero-info">
         <view wx:if="{{r.status}}" class="hero-top"><text class="hero-st">{{r.status}}</text></view>
         <view class="hero-name">{{r.name}}</view>
-        <view wx:if="{{r.bought || r.tags.length}}" class="hero-sub"><text wx:if="{{r.bought}}" class="hero-date">{{r.bought}} 购入</text><text wx:for="{{r.tags}}" wx:key="*this" class="hero-tag">{{item}}</text></view>
+        <view wx:if="{{r.bought}}" class="hero-sub"><text class="hero-date">{{r.bought}} 购入</text></view>
       </view>
       <rk-art class="hero-ph" fine brand="{{r.brand}}" model="{{r.model}}" look="{{r.look}}" />
     </view>

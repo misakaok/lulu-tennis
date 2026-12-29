@@ -44,7 +44,7 @@ function lightOf(hex) {
 const pale = (hex) => lightOf(hex) > 0.72;
 const NO_COLOR = '#ECECF2'; // 没记拍线颜色
 
-/** 一组拍线。展台、配重页按真实粗细（配重页浅色的垫一道灰边）；小图里只画成淡淡一层，浅色的换成灰的，不然浅底上看不见 */
+/** 一组拍线。展台、球拍详情按真实粗细（详情页浅色的垫一道灰边）；小图里只画成淡淡一层，浅色的换成灰的，不然浅底上看不见 */
 function stringPath(d, hex, c) {
   if (c.t) return `<path d="${d}" stroke="${pale(hex) ? '#A5A5BA' : hex}" stroke-width="12" stroke-opacity="0.8"/>`;
   if (c.d) return `<path d="${d}" stroke="${hex}" stroke-width="8"/>`;

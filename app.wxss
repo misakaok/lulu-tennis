@@ -129,7 +129,7 @@ page {
 
 
 /*
- * 动画：2026-12-06 用户要求除了活动首页顶部轮播（pages/draw）、「报名中」呼吸光点（.pulse）、球拍页小狗颠球挂件（pages/racket）以外，
+ * 动画：2026-12-06 用户要求除了活动首页顶部轮播（pages/draw）、「报名中」呼吸光点（.pulse）以外，
  * 所有页面都不做动画和过渡（入场、淡入、滑块滑动、按下渐变、数字滚动、抛硬币旋转、页面平滑滚动都去掉了），不要加回。
  *   hover-class="tap-on"      按钮、选项、卡片按下时略微变淡（立刻变，不渐变）
  *   hover-class="tap-row-on"  卡片里的行按下时变淡
@@ -145,7 +145,7 @@ page {
 .load-dots view { width: 14rpx; height: 14rpx; margin: 0 8rpx; border-radius: 50%; background: #8484B6; }
 /* 按下变淡、松手恢复（不缩小、不渐变：2026-12-06） */
 /* 5 个 tab 页最后放一个 .tb-gap：自绘标签栏（custom-tab-bar，高 100rpx + 底部安全区）浮在页面最底下，留出同样高的空白，最后一行不被挡住。
-   tab 页里贴底的东西（底部弹层、悬浮挂件）也要从这个高度往上算 */
+   tab 页里贴底的东西（底部弹层）也要从这个高度往上算 */
 .tb-gap { height: calc(100rpx + env(safe-area-inset-bottom)); }
 .tap-on { opacity: 0.86; }
 .tap-row-on { opacity: 0.5; }

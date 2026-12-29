@@ -2,7 +2,7 @@
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
 const db = require('../../utils/db');
-const Lab = require('../utils/racket-lab');
+const { stringLogStats } = require('../utils/string-stats');
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 // 头卡「上次穿线」：数字和单位分开画，和旁边两格一样是大数字，「天前 / 个月前」写成小字；「今天 / 昨天」没有数字，整词小一档
 const agoParts = (last) => {
@@ -85,7 +85,7 @@ Page({
     this.drawn = true; // 画过有效内容：之后刷新失败不冲成整页报错
     const todayStr = today();
     const s = K.summary(r, logs, todayStr);
-    const st = Lab.stringLogStats(rackets, logs, this.cachedMatches || [], this.myId || '', this.data.id, todayStr);
+    const st = stringLogStats(rackets, logs, this.cachedMatches || [], this.myId || '', this.data.id);
     wx.setNavigationBarTitle({ title: K.racketTitle(r) });
     this.rows = s.timeline.map((l) => rowOf(l, st.byId));
     const reminders = s.reminders.map((x) => Object.assign({}, x, {
@@ -93,7 +93,7 @@ Page({
     }));
     setChanged(this, {
       loading: false, error: '',
-      r: { no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), retired: r.status === 'retired', bought: r.bought, tags: r.tags || [] }, // 「在用」是默认状态不标，和球拍列表一样只标备用 / 已退役
+      r: { no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs), title: K.racketTitle(r), name: K.racketName(r), status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), retired: r.status === 'retired', bought: r.bought }, // 「在用」是默认状态不标，和球拍列表一样只标备用 / 已退役
       s: { stringCount: s.stringCount, maintCount: s.maintCount, ago: agoParts(s.lastString), cost: s.cost ? money(s.cost) : '', reminders },
       p: playView(r, s, st.current),
       shown: this.filtered(this.data.filter), // 和上面一起设：分开设时中间一帧 shown 还是空的，有记录的球拍会先闪一下「还没有记录」

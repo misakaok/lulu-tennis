@@ -550,7 +550,7 @@ class Game {
     CP.courtPlan(pd, items, r.pick(['', this.date]), DAY0);
     const v = WV.withdrawView(pd, items, () => false);
     assert.strictEqual(v.rows.length, items.filter((x) => x.done && ['walkover', 'retired', 'void'].includes(x.outcome)).length);
-    ['full', 'compact', 'summary'].forEach((mode) => DP.buildModel(pd, ms, { mode, nameOf: r.chance(0.5) ? (n) => n : undefined }));
+    ['full', 'compact'].forEach((mode) => DP.buildModel(pd, ms, { mode, nameOf: r.chance(0.5) ? (n) => n : undefined }));
     CUP.fromDraw(d, ms, this.uidOf);
     if (items.length) SC.slotConflicts(pd, ms, this.uidOf, r.pick(items).key, { date: r.pick(['', this.date]), time: r.pick(['', '10:00', '10:20']), court: r.pick(['', '1 号场']) }, r.chance(0.7) ? { stepMins: 30, gapMins: 5, courtTypes: { '1 号场': 's' } } : undefined);
   }

@@ -1,14 +1,12 @@
-// 个人涨球与装备实验室 + 管理员提效 测试：
-//   1. 球拍/球线 × 战绩交叉分析 + 双拍对比器 + 气温/拍面磅数参考器（pkg-tools/utils/racket-lab.js）
-//   2. 成长档案：个人赛季目标进度条（pkg-manage/utils/training.js；存云端，手机上的旧记录传上去）
-//   3. 常用活动模板库：保存/覆盖/上限/删除/套用（pkg-manage/utils/templates.js）
-//   4. 管理员运营统计与一键导出：时间段/水平成局率、30/90天活跃、年度总结与 CSV（pkg-manage/utils/ops.js）
+// 个人涨球 + 管理员提效 测试：
+//   1. 成长档案：个人赛季目标进度条（pkg-manage/utils/training.js；存云端，手机上的旧记录传上去）
+//   2. 常用活动模板库：保存/覆盖/上限/删除/套用（pkg-manage/utils/templates.js）
+//   3. 管理员运营统计与一键导出：时间段/水平成局率、30/90天活跃、年度总结与 CSV（pkg-manage/utils/ops.js）
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const C = require('../utils/cup');
 const ID = require('../utils/ident');
-const Lab = require('../pkg-tools/utils/racket-lab');
 const TR = require('../pkg-manage/utils/training');
 const GOAL_ANY = (k) => (k === 'matches' ? TR.GOAL_MATCH_OPTS : require('../pkg-manage/utils/growth').GOAL_HOUR_OPTS).filter((x) => x > 0)[0];
 const TPL = require('../pkg-manage/utils/templates');
@@ -31,116 +29,6 @@ function withWxStorage(fn) {
   try { return fn(store); }
   finally { if (had) global.wx = old; else delete global.wx; }
 }
-
-test('装备实验室：球拍/球线 × 战绩交叉分析（按拍对比、0~8h vs 8h+ 衰减、球线寿命与胜率）', () => {
-  const players = [
-    { uid: 'me', name: '小雨', level: 3.5, shown: true },
-    { uid: 'op', name: '阿哲', level: 3.5, shown: true },
-  ];
-  const rackets = [
-    { id: 'r1', no: 1, brand: 'wilson', model: 'Blade', status: 'active' },
-    { id: 'r2', no: 2, brand: 'yonex', model: 'EZONE', status: 'active' },
-  ];
-  const logs = [
-    // r1 在 10-01 穿 ALU Power，10-02/10-05 打 4h（新鲜期 0~8h），10-10 再加 6h → 累计 10h（进入 8h+ 衰减期）
-    { id: 's1', racketId: 'r1', kind: 'string', date: '2026-10-01', main: { brand: 'luxilon', model: 'ALU Power' }, mains: 50, crosses: 48, cost: 120 },
-    { id: 'p1', racketId: 'r1', kind: 'play', date: '2026-10-02', minutes: 120 },
-    { id: 'p2', racketId: 'r1', kind: 'play', date: '2026-10-05', minutes: 120 },
-    { id: 'p3', racketId: 'r1', kind: 'play', date: '2026-10-10', minutes: 360 },
-    { id: 's2', racketId: 'r1', kind: 'string', date: '2026-10-20', main: { brand: 'luxilon', model: 'ALU Power' }, mains: 50, crosses: 48, tags: ['断线了'] },
-    // r2 在 10-12 穿 RPM Blast 并打 90 分钟
-    { id: 's3', racketId: 'r2', kind: 'string', date: '2026-10-12', main: { brand: 'babolat', model: 'RPM Blast' }, mains: 52, crosses: 52 },
-    { id: 'p4', racketId: 'r2', kind: 'play', date: '2026-10-12', minutes: 90 },
-  ];
-  const raw = [
-    // 10-02（r1 新鲜期 2h）胜
-    { _id: 'm1', date: '2026-10-02', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['me'], bIds: ['op'], winner: 'a', sets: [{ a: 6, b: 2 }] },
-    // 10-05（r1 新鲜期 4h）胜
-    { _id: 'm2', date: '2026-10-05', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['me'], bIds: ['op'], winner: 'a', sets: [{ a: 6, b: 3 }] },
-    // 10-10（r1 衰减期 10h）负
-    { _id: 'm3', date: '2026-10-10', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['me'], bIds: ['op'], winner: 'b', sets: [{ a: 4, b: 6 }] },
-    // 10-12（r2 新鲜期 1.5h）负
-    { _id: 'm4', date: '2026-10-12', type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['me'], bIds: ['op'], winner: 'b', sets: [{ a: 3, b: 6 }] },
-  ];
-  const ms = ID.normalizeMatches(raw, players);
-  const res = Lab.crossAnalyze(rackets, logs, ms, 'me', '2026-11-26');
-  assert.strictEqual(res.linkedMatches, 4);
-  const r1Row = res.racketRows.find((x) => x.id === 'r1');
-  const r2Row = res.racketRows.find((x) => x.id === 'r2');
-  assert.deepStrictEqual([r1Row.played, r1Row.win, r1Row.rate], [3, 2, 67]);
-  assert.deepStrictEqual([r2Row.played, r2Row.win, r2Row.rate], [1, 0, 0]);
-  // 新鲜期 0~8h：m1(胜)、m2(胜)、m4(负) → 3 场 2 胜 67%；衰减期 8h+：m3(负) → 1 场 0 胜 0%
-  assert.deepStrictEqual([res.fresh.played, res.fresh.win, res.fresh.rate], [3, 2, 67]);
-  assert.deepStrictEqual([res.worn.played, res.worn.win, res.worn.rate], [1, 0, 0]);
-  // 两边不满 5 场：只说还差多少，不下结论（2026-12-05）
-  assert.strictEqual(res.decayNote, '已关联 4 场带线龄的比赛（3 / 1），两边各满 5 场再对比');
-  // 各满 5 场：只陈述两边胜率，不写「及时换线提升明显」这类因果结论
-  const more = [];
-  for (let i = 0; i < 6; i++) {
-    const d = '2026-09-' + String(10 + i);
-    more.push({ id: 'sx' + i, racketId: 'r2', kind: 'string', date: d, main: { brand: 'babolat', model: 'RPM Blast' }, mains: 52, crosses: 52 });
-    more.push({ id: 'px' + i, racketId: 'r2', kind: 'play', date: d, minutes: 60 });
-  }
-  const ms2 = ID.normalizeMatches(raw.concat(Array.from({ length: 6 }, (_, i) => ({ _id: 'x' + i, date: '2026-09-' + String(10 + i), type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['me'], bIds: ['op'], winner: i < 5 ? 'a' : 'b', sets: [{ a: 6, b: 4 }] })),
-    Array.from({ length: 4 }, (_, i) => ({ _id: 'y' + i, date: '2026-10-1' + (5 + i), type: 'single', a: ['小雨'], b: ['阿哲'], aIds: ['me'], bIds: ['op'], winner: 'b', sets: [{ a: 4, b: 6 }] }))), players);
-  const logs2 = logs.concat(more, [15, 16, 17, 18].map((d) => ({ id: 'pz' + d, racketId: 'r1', kind: 'play', date: '2026-10-' + d, minutes: 30 })));
-  const res2 = Lab.crossAnalyze(rackets, logs2, ms2, 'me', '2026-11-26');
-  assert.ok(res2.fresh.played >= Lab.MIN_N && res2.worn.played >= Lab.MIN_N, JSON.stringify([res2.fresh, res2.worn]));
-  assert.match(res2.decayNote, /^穿线 8h 内胜率 \d+%，8h 后 \d+%$/);
-  assert.ok(!/明显|偏爱|容错/.test(res2.decayNote));
-  // 球线寿命与断线统计
-  const alu = res.stringRows.find((s) => /ALU Power/.test(s.name));
-  assert.strictEqual(alu.count, 2);
-  assert.strictEqual(alu.broken, 1);
-  assert.strictEqual(alu.played, 3);
-  assert.match(alu.lifeText, /均打 10h/);
-  // 还没有带线龄的比赛：头卡不写引导说明；只穿过一次算不出寿命：不写（前面已有「穿线 1 次」）；没关联场次写「0 场」（2026-12-07）
-  const none = Lab.crossAnalyze(rackets, [logs.find((l) => l.kind === 'string')], [], 'me', '2026-11-26');
-  assert.strictEqual(none.decayNote, '');
-  assert.deepStrictEqual([none.stringRows[0].count, none.stringRows[0].lifeText], [1, '']);
-  const xml = require('fs').readFileSync(require('path').join(__dirname, '../pkg-tools/racket-lab/racket-lab.wxml'), 'utf8');
-  assert.ok(/wx:if="\{\{cross\.decayNote\}\}"/.test(xml) && xml.indexOf('无关联场次') < 0 && xml.indexOf("'0 场'") >= 0);
-});
-
-test('装备实验室：双拍参数配重对比器 & 穿线磅数经验参考（2026-12-05 核对：参考库只放空拍参数、挥重要实测，磅数不按拍面加减）', () => {
-  const cmp = Lab.compareRackets(
-    { name: 'Blade 98', brand: 'wilson', model: 'Blade', weight: 305, balance: 320, sw: 324, head: 98, pattern: '16×19', top: 2 },
-    { name: 'EZONE 100', brand: 'yonex', model: 'EZONE', weight: 300, balance: 320, sw: 319, head: 100, pattern: '16×19' },
-  );
-  assert.strictEqual(cmp.a.weight, 307);
-  assert.ok(cmp.a.sw > cmp.b.sw + 10);
-  assert.strictEqual(cmp.rows.length, 5);
-  assert.ok(cmp.tips.length >= 1);
-
-  // 没填实测挥重：不拿通用值冒充，只显示铅片带来的增量；没有型号参考数据的提示按实测改（2026-12-05）
-  const noSw = Lab.compareRackets({ name: 'A', weight: 305, balance: 320, head: 98, top: 2 }, { name: 'B', weight: 300, balance: 320, head: 100, generic: true });
-  const swRow = noSw.rows.find((r) => r.k === '挥重');
-  assert.deepStrictEqual([swRow.a, swRow.b, swRow.diff, swRow.winA], ['铅 +6.4', '—', '填实测挥重才能比', false]);
-  assert.ok(noSw.tips.some((t) => /拍 B没有型号参考数据/.test(t)));
-  // 参数接近又没填挥重：不写「填上实测挥重能比得更准」（表里已有），没有提示时整块不显示（2026-12-07）
-  const same = Lab.compareRackets({ name: 'A', weight: 300, balance: 320, head: 100 }, { name: 'B', weight: 300, balance: 320, head: 100 });
-  assert.deepStrictEqual(same.tips, []);
-  assert.ok(/<view wx:if="\{\{cmp\.tips\.length\}\}" class="cmp-tips">/.test(require('fs').readFileSync(require('path').join(__dirname, '../pkg-tools/racket-lab/racket-lab.wxml'), 'utf8')));
-  // 参考库：空拍参数、不带挥重；Burn 100 是 16×19；没列的系列用通用值
-  assert.ok(Object.values(Lab.RACKET_SPECS).every((x) => x.ref && !('sw' in x)) && Lab.COMPARE_PRESETS.every((x) => !('sw' in x)));
-  assert.strictEqual(Lab.RACKET_SPECS['wilson|Burn'].pattern, '16×19');
-  assert.deepStrictEqual([Lab.specOfRacket({ brand: 'volkl', model: 'V-Cell' }).generic, Lab.specOfRacket({ brand: 'wilson', model: 'Blade' }).ref], [true, 'Blade 98 16×19']);
-
-  const coldPoly = Lab.recommendTension({ temp: 'cold', material: 'poly', style: 'power', arm: 'sensitive' });
-  const hotMulti = Lab.recommendTension({ temp: 'hot', material: 'multi', style: 'control', arm: 'normal' });
-  assert.ok(coldPoly.mainRec < hotMulti.mainRec, '低温聚酯护手的磅数低于高温多丝控球');
-  // 拍面大小不再加减（2026-12-05）；写明是经验参考
-  assert.strictEqual(Lab.recommendTension({ head: 97 }).mainRec, Lab.recommendTension({ head: 105 }).mainRec);
-  assert.ok(coldPoly.notes.some((n) => /按常见经验估算/.test(n)) && !('headDeltaText' in coldPoly));
-  assert.ok(!/拍面大小|headDeltaText|ten\.head/.test(read('pkg-tools/racket-lab/racket-lab.wxml')), '磅数参考不再选拍面');
-  assert.ok(coldPoly.mainRec >= 40 && hotMulti.mainRec <= 60);
-  // 竖线、横线分开写大数字，不再写一个只对竖线成立的范围；常温不加减，不写「常温基准 0 磅」（2026-12-27）
-  const tx = read('pkg-tools/racket-lab/racket-lab.wxml');
-  assert.ok(/tenRes\.mainRec/.test(tx) && /tenRes\.crossRec/.test(tx) && !/rangeText|splitText/.test(tx) && /wx:if="\{\{tenRes\.tempDelta\}\}"/.test(tx));
-  assert.strictEqual(Lab.recommendTension({ temp: 'mild' }).tempDelta, 0);
-  assert.match(coldPoly.tempDeltaText, /-2\.5/);
-  assert.match(hotMulti.tempDeltaText, /\+2/);
-});
 
 test('训练打卡、赛季目标改存云端（2026-12-04）：手机上的旧记录分批传上去，全部传完才删本机的（只删本人的）；传失败留着下次再传', async () => {
   const store = {};
@@ -321,16 +209,10 @@ test('运营统计年份（2026-12-04）：只有活动记录的往年也能选�
 
 test('新页面与入口合规：禁分享、零俱乐部字样、成员管理已用「运营统计」替换「数据核对」', () => {
   const app = JSON.parse(read('app.json'));
-  assert.ok(app.subpackages.find((s) => s.root === 'pkg-tools').pages.includes('racket-lab/racket-lab'));
   assert.ok(!app.subpackages.find((s) => s.root === 'pkg-manage').pages.includes('ops/ops'));
-  const cfg = JSON.parse(read('pkg-tools/racket-lab/racket-lab.json'));
-  const js = read('pkg-tools/racket-lab/racket-lab.js');
-  const xml = read('pkg-tools/racket-lab/racket-lab.wxml');
-  assert.strictEqual(cfg.enableShareAppMessage, false);
-  assert.strictEqual(cfg.enableShareTimeline, false);
-  assert.ok(/wx\.hideShareMenu\(/.test(js) && !/onShareAppMessage|onShareTimeline/.test(js));
-  assert.ok(!/俱乐部/.test(xml + js));
-  assert.ok(/openLab/.test(read('pages/racket/racket.wxml')));
+  // 装备实验室、铅片配重 2026-12-29 用户要求删除：页面和入口都没有
+  assert.ok(!/racket-lab|racket-tune/.test(read('app.json')) && ['racket-lab', 'racket-tune'].every((d) => !fs.existsSync(path.join(root, 'pkg-tools', d))));
+  assert.ok(!/openLab|openTune|eq-tool/.test(read('pages/racket/racket.wxml') + read('pages/racket/racket.js') + read('pages/racket/racket.wxss')));
   // 训练打卡 2026-12-29 用户要求删除；赛季目标在成长档案的弹层里
   assert.ok(/openGoalSheet/.test(read('pkg-manage/growth/growth.wxml')));
   assert.ok(!app.subpackages.find((s) => s.root === 'pkg-manage').pages.includes('training/training') && !fs.existsSync(path.join(root, 'pkg-manage/training')));
@@ -350,27 +232,6 @@ test('运营统计：只打开过小程序、没留过昵称的不算成员，�
   assert.deepStrictEqual([rep.overview.totalMembers, rep.overview.active30, rep.overview.active30Rate], [2, 2, 100]);
   assert.ok(!/成员 v/.test(rep.exports.membersCsv));
   assert.strictEqual(rep.exports.membersCsv.trim().split('\n').length, 3, '表头加两位成员');
-});
-
-test('装备实验室：从球拍详情删拍、加记录返回后重读；正在对比的那支被删了换成还在的', async () => {
-  const fs = require('fs'), vm = require('vm'), path = require('path'), { createRequire } = require('module');
-  const file = path.join(__dirname, '../pkg-tools/racket-lab/racket-lab.js');
-  let def, rackets = ['r1', 'r2', 'r3'].map((id, i) => ({ id, no: i + 1, brand: 'wilson', model: 'Blade', status: 'main' }));
-  const deps = {
-    '../../utils/db': { cachedOpenid: () => 'me', cachedMatches: () => [], matchesShared: async () => [], myOpenid: async () => 'me' },
-    '../../utils/rackets': { load: async () => ({ rackets, logs: [] }), cachedList: () => null },
-  };
-  vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => deps[id] || createRequire(file)(id), wx: { hideShareMenu() {} }, console, Page: (d) => { def = d; } });
-  const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o, cb) { Object.assign(this.data, o); if (cb) cb(); } });
-  const wait = () => new Promise((r) => setTimeout(r, 5));
-  p.onLoad({}); p.onShow(); await wait();
-  assert.deepStrictEqual([p.data.sideA.id, p.data.sideB.id], ['r1', 'r2']);
-  rackets = rackets.slice(1);
-  p.onShow(); await wait();
-  assert.deepStrictEqual([p.data.myOptions.length, p.data.sideA.id, p.data.sideB.id], [2, 'r3', 'r2']);
-  rackets = [];
-  p.onShow(); await wait();
-  assert.deepStrictEqual([p.data.sideA.id, p.data.sideA.name, p.data.sideB.name], [undefined, 'Blade 98 16×19', 'EZONE 100']);
 });
 
 module.exports = T;

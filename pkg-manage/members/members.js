@@ -1,7 +1,7 @@
 // 成员管理（仅管理员；管理员身份由云函数环境变量 ADMIN_OPENIDS 决定，云函数逐个操作校验）
 //   成员：移除（填原因；只是移出名单、不再能被选进报名 / 活动 / 积分，TA 照样能打开小程序，不删历史记录）、恢复已移除的（「历史球友」导入 2026-12-03 删掉了；以前导入的成员仍标「历史球友导入」）
 //   待审核、邀请（球队口令）12-17 随准入页一起删掉了：谁打开都直接用
-//   运营统计：活动时段/水平成局率、成员近 30/90 天活跃出勤、年度结构化报表与 CSV 一键复制
+//   运营统计：成员近 30/90 天活跃出勤、各时段/水平的活动平均人数、年度结构化报表与 CSV 一键复制
 const cloud = require('../../utils/cloud');
 const db = require('../../utils/db');
 const pick = require('../../utils/pick');
@@ -18,8 +18,8 @@ const MAIN_TABS = ['active', 'ops']; // 「历史球友」分页 2026-12-03 删�
 const ACTIVE_PAGE = 10; // 成员列表默认显示 10 人，上拉触底每次再加载 10 人（2026-12-03 用户要求；不放「加载更多」条）
 const MORE_MS = 600; // 上拉后先显示跳动的小点，约 0.6 秒再出下一批（和排行榜一样）
 const OPS_TABS = [
-  { value: 'draws', label: '成局率' },
   { value: 'members', label: '出勤活跃' },
+  { value: 'draws', label: '活动人数' }, // 原来是「成局率」，几乎总是 100%，12-29 改成看平均人数
   { value: 'export', label: '年度导出' },
 ];
 const OPS_FILTERS = [
@@ -29,12 +29,22 @@ const OPS_FILTERS = [
   { value: 'cold', label: '90天未出勤' },
 ];
 
+// 「活动人数」每行：平均人数，横条按这张卡里人最多的一行画；场次只算成局的，没成局的另外写
+function peopleRows(list) {
+  const max = Math.max(1, ...list.map((b) => b.avgPeople));
+  return list.map((b) => {
+    const miss = b.total - b.formed;
+    const note = !b.formed ? `${miss} 场没成局` : `${b.formed} 场${miss ? ` · 另有 ${miss} 场没成局` : ''}`;
+    return { id: b.id, label: b.label, note, people: b.formed ? `${b.avgPeople} 人` : '—', w: Math.round((b.avgPeople / max) * 100) };
+  });
+}
+
 Page({
   data: {
     tab: 'active', tabIdx: 0, d: null, loading: true,
     activeList: [], activeMore: false, activeLoading: false, noGender: 0, onlyNoGender: false,
     // 运营统计标签页
-    opsTabs: OPS_TABS, opsTab: 'draws', opsTabIdx: 0,
+    opsTabs: OPS_TABS, opsTab: 'members', opsTabIdx: 0, opsSlots: [], opsLevels: [],
     opsFilters: OPS_FILTERS, opsFilter: 'all', opsMembers: [], opsMore: false, opsLoading: false, opsCount: 0,
     opsReport: null, opsYear: new Date().getFullYear(),
     opsExpKind: 'summary', opsExpText: '',
@@ -86,7 +96,7 @@ Page({
     });
   },
 
-  /* ---------- 运营统计（成局率 / 出勤活跃 / 年度导出） ---------- */
+  /* ---------- 运营统计（出勤活跃 / 活动人数 / 年度导出） ---------- */
   async loadOps(force) {
     if (!force && this.opsRaw) { this.computeOps(this.data.opsYear); return; }
     const seq = this.opsSeq = (this.opsSeq || 0) + 1;
@@ -129,7 +139,7 @@ Page({
     const members = (this.d && this.d.active) || [];
     const report = Ops.opsReport(Object.assign({ today: todayStr(), year, members }, this.opsRaw));
     const opsExpText = this.pickOpsExport(report, this.data.opsExpKind);
-    this.setData(Object.assign({ opsReport: report, opsYear: report.year, opsExpText }, this.opsView(report.memberRows)), () => this.fillScreen());
+    this.setData(Object.assign({ opsReport: report, opsYear: report.year, opsExpText, opsSlots: peopleRows(report.bySlot), opsLevels: peopleRows(report.byLevel) }, this.opsView(report.memberRows)), () => this.fillScreen());
   },
   // 出勤明细：和成员列表一样先显示前 opsLimit 人（默认 10），上拉触底再加载（2026-12-04）；刷新保持已展开的人数，切筛选回到前 10 人
   opsView(rows = this.data.opsReport ? this.data.opsReport.memberRows : [], flt = this.data.opsFilter) {

@@ -17,8 +17,6 @@
         "racket-view/racket-view",
         "racket-edit/racket-edit",
         "racket-log/racket-log",
-        "racket-tune/racket-tune",
-        "racket-lab/racket-lab",
         "draw-poster/draw-poster"
       ]
     },

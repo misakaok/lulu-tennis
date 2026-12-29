@@ -443,12 +443,6 @@ const firstMatchesOrNull = () => (latest.matches ? latest.matches.official : cac
 // 这次启动已经从云端读到过的比赛和球员（共享版，只读）；还没读到过返回 null（页面改读本机缓存）
 const sharedNow = () => (latest.matches && latest.players ? { official: latest.matches.official, all: latest.matches.all, players: latest.players } : null);
 
-// 撤销 / 删除比赛：一律经云函数 revokeMatch（校验确认状态、对后续场次的影响，并留档）。
-// 返回 { needReason: true, impact } 时，需要填写原因（和确认影响）后带上再调一次
-function removeMatch(id, extra) {
-  return require('./cloud').call('revokeMatch', Object.assign({ matchId: id }, extra || {}));
-}
-
 /* ---------- 球员 / 个人资料 ---------- */
 // 球员列表：本人设置的资料（self: true）带用户 ID（uid = _openid）。
 // 同名只显示一条；如果有两个账号用了同一个昵称，这个名字不绑定任何 ID（ambiguous），避免冒用。
@@ -785,7 +779,7 @@ async function cancelSignup(drawId) {
 
 module.exports = {
   myOpenid,
-  fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, removeMatch, getMatch,
+  fetchMatches, cachedMatches, cachedMatchesOrNull, cachedMatchesAll, matchesShared, matchesAllShared, playersShared, profilesOf, drawsShared, fetchVerified, getVerified, getMatch,
   fetchPlayersFull, cachedPlayersFull, cachedProfiles, peekShared, sharedNow, firstMatchesOrNull, firstDraws, cachedHome, keepHome, dropHome,
   getMyProfile, cachedProfile, cachedOpenid, saveMyProfile, setShown,
   cachedDraws, getDraw, fetchDrawDetail, prefetchDrawDetail, peekDrawDetail, prefetchMatchState, fetchMatchState, cachedDrawSignups, addDraw, generateDraw, updateDrawInfo, updateDrawSettings, removeDraw, restoreDraw, pinDraw, setFillByes, closeDraw, recentRemoved, dismissRemoved, withoutRemoved, setFixtureSlot, setFixtureSlots, setBout,

@@ -345,43 +345,4 @@ Page({
     db.prefetchMatchState(id);
     wx.navigateTo({ url: '/pkg-manage/match/match?id=' + id });
   },
-
-  once(name, fn) {
-    if (this[name]) return undefined;
-    this[name] = true;
-    const done = () => { this[name] = false; };
-    return Promise.resolve().then(fn).then((v) => { done(); return v; }, (e) => { done(); throw e; });
-  },
-
-  onLong(e) {
-    const id = e.currentTarget.dataset.id;
-    if (!id) return undefined;
-    return this.once('longLock', async () => {
-      const picked = await new Promise((done) => wx.showActionSheet({
-        itemList: ['删除这条记录'],
-        itemColor: '#e5484d',
-        success: () => done(true),
-        fail: () => done(false),
-      }));
-      if (!picked) return;
-      const confirmed = await new Promise((done) => wx.showModal({
-        title: '确定删除？',
-        content: '删除后所有人都看不到这条记录了',
-        confirmColor: '#e5484d',
-        success: (r) => done(!!r.confirm),
-        fail: () => done(false),
-      }));
-      if (!confirmed) return;
-      try {
-        const res = await db.removeMatch(id);
-        // 需要填原因 / 确认对后续场次的影响：到比赛详情里撤销
-        if (res && (res.needReason || res.needConfirm)) { wx.navigateTo({ url: '/pkg-manage/match/match?id=' + id }); return; }
-        wx.showToast({ title: '已删除' });
-        await this.load(); // 删除会作废缓存（utils/cloud.js），这里拿到的是新数据
-      } catch (err) {
-        console.error(err);
-        wx.showModal({ title: '删除失败', content: err.message || '请稍后再试', showCancel: false });
-      }
-    });
-  },
 });

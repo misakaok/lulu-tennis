@@ -594,8 +594,8 @@ test('P1-11 · 遭遇赛周边全链路：未公布阵容时的下一场 / 排�
   assert.strictEqual(pm.rounds[1].matches[0].tieNote, '局数 6:4', '长图 1:1 对阵卡带局数说明');
   assert.strictEqual(pm.championMembers.length, 3);
   // 长图（2026-12-27）：遭遇赛三个名字写全——冠军三人并排、每次对抗占满一行，不再用半宽卡片截断；决赛 1:1 写明局数
-  assert.deepStrictEqual([pm.summary.finalScore, pm.summary.finalNote], ['1-1', '局数 6:4']);
-  for (const model of [pm, DP.buildModel(dKo, koMs, { mode: 'summary' })]) {
+  assert.deepStrictEqual([pm.finalScore, pm.finalNote], ['1-1', '局数 6:4']);
+  for (const model of [pm, DP.buildModel(dKo, koMs, { mode: 'compact' })]) {
     const texts = [];
     const ctx = new Proxy({}, { get: (o, k) => (k in o ? o[k] : k === 'measureText' ? (t) => ({ width: Array.from(t).length * parseInt(/(\d+)px/.exec(o.font)[1], 10) * 0.55 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'fillText' ? (t) => texts.push(String(t)) : /^(drawImage)$/.test(k) ? undefined : () => {}), set: (o, k, v) => { o[k] = v; return true; } });
     assert.strictEqual(DP.paint(ctx, model, ''), DP.measureHeight(model));

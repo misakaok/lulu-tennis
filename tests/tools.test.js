@@ -1,4 +1,4 @@
-// 实用工具与数据闭环测试：一键复刻上次活动、五维球风与关键分统计、球拍贴铅片配重计算、战绩按日期筛选
+// 实用工具与数据闭环测试：一键复刻上次活动、五维球风与关键分统计、战绩按日期筛选
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -132,47 +132,7 @@ test('关键分统计（PV.clutchView）与五维球风（PV.styleView）：满 
   assert.strictEqual(rptCfg.enableShareTimeline, false);
 });
 
-test('球拍贴铅片配重计算（K.tuneRacket）：按标准 27 英寸力学公式算新总重、新平衡点、HL/HH 点数与挥重增量', () => {
-  const base = K.tuneRacket({ weight: 300, balance: 320 });
-  assert.deepStrictEqual([base.newWeight, base.newBalance, base.added, base.swDelta], [300, 320, 0, 0]);
-  assert.match(base.balTag, /头轻/);
-  // 12 点加 2g：平衡点上移（头重方向），每 1g 约 +3.2 挥重 → 2g 约 +6.4
-  const top = K.tuneRacket({ weight: 300, balance: 320, top: 2 });
-  assert.strictEqual(top.newWeight, 302);
-  assert.ok(top.newBalance > 322 && top.balDiff > 2);
-  assert.ok(top.swDelta >= 6.2 && top.swDelta <= 6.6);
-  // 手柄加 10g：明显变头轻，挥重几乎不变（< 0.3）
-  const tail = K.tuneRacket({ weight: 300, balance: 320, handle: 10 });
-  assert.strictEqual(tail.newWeight, 310);
-  assert.ok(tail.balDiff < -8);
-  assert.ok(tail.swDelta < 0.3);
-  // 入口与合规：球拍页有配重计算入口；活动详情没有「场边工具」和双打排班（12-27 删除，没人用）
-  assert.ok(/bindtap="openTune"/.test(read('pages/racket/racket.wxml')));
-  // 示意图画本人的球拍（球拍页同一套画法），圆点按这支拍的拍面大小算；没有球拍画通用的（2026-12-28）
-  const txml = read('pkg-tools/racket-tune/racket-tune.wxml');
-  assert.ok(/<rk-art class="dg-rk"[^>]*look="\{\{rk\.look\}\}" upright \/>/.test(txml) && /'\?id=' \+ encodeURIComponent\(c\.id\)/.test(read('pages/racket/racket.js')));
-  {
-    const file = require.resolve('../pkg-tools/racket-tune/racket-tune.js'), saved = global.wx, savedPage = global.Page, RK = require('../utils/rackets'), list = RK.cachedList;
-    const open = (rackets, q) => {
-      let g;
-      global.Page = (d) => { g = d; };
-      global.wx = { hideShareMenu() {} };
-      RK.cachedList = () => (rackets ? { rackets, logs: [] } : null);
-      delete require.cache[file];
-      require(file);
-      g.setData = function (o) { Object.assign(this.data, o); };
-      g.onLoad(q);
-      return g.data;
-    };
-    try {
-      const rs = [{ id: 'r0', brand: 'head', model: 'Speed', status: 'retired' }, { id: 'r1', brand: 'wilson', model: 'Clash', status: 'active' }, { id: 'r2', brand: 'tecnifibre', model: 'TF40', status: 'spare' }];
-      assert.strictEqual(open(rs, { id: 'r2' }).rk.brand, 'tecnifibre', '画点进来的那支');
-      assert.strictEqual(open(rs, undefined).rk.brand, 'wilson', '没带就画第一支没退役的');
-      const none = open(null, undefined);
-      assert.deepStrictEqual([none.rk.name, none.rk.brand, none.r.newWeight], ['', 'other', 300]);
-      Object.keys(none.pos).forEach((k) => assert.ok(/^left:\d+rpx;top:\d+rpx$/.test(none.pos[k]), k));
-    } finally { global.wx = saved; global.Page = savedPage; RK.cachedList = list; delete require.cache[file]; }
-  }
+test('删掉的场边工具、双打排班、AA 算账没有加回来', () => {
   assert.ok(!/openTools|场边工具/.test(read('pages/draw-view/draw-view.wxml') + read('pages/draw-view/draw-view.js')));
   assert.ok(!fs.existsSync(path.join(root, 'pkg-tools/mixer')) && !/mixer/.test(read('app.json')));
   const noComments = (t) => t.replace(/<!--[\s\S]*?-->|\/\/.*$/gm, '');
@@ -782,6 +742,7 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
     assert.deepStrictEqual([dp.data.front, dp.data.cvH, dp.data.canSave], [front0, fullCvH, true], '画好之前旧版留在上面、高度不变、按钮不变灰');
     assert.ok(dp.data.cvHs[1 - front0] < fullCvH, '下面那块先换成精简版的高度');
     assert.deepStrictEqual(selected, ['#dp-cv-' + (1 - front0)]);
+    assert.strictEqual(dp.data.parked, 1 - front0, '新版在卡片外面画，显示着的那块不动');
     dp.savePoster();
     assert.deepStrictEqual(savedPaths, [], '新版还没画好：旧版那张不能当新版存');
     // 还没画好又点回完整版、再点精简版：前两次作废，只换上最后一次画的
@@ -791,6 +752,7 @@ test('活动高清对阵 / 战果长图（utils/draw-poster.js + pkg-tools/draw-
     await new Promise((r) => setImmediate(r));
     assert.strictEqual(dp.data.mode, 'compact');
     assert.strictEqual(dp.data.front, 1 - front0, '画好后两块对调');
+    assert.strictEqual(dp.data.parked, front0, '旧的那块挪出卡片，不会盖在新图上');
     assert.ok(dp.data.cvH < fullCvH && dp.data.cvH === dp.data.cvHs[dp.data.front], '换上来的同时卡片换成精简版高度');
     assert.strictEqual(dp.data.canSave, true);
     assert.strictEqual(timers.size, 0, '不靠计时器');
@@ -1141,7 +1103,7 @@ test('P2 · 年度战报图两位小数等级防贴边', () => {
   assert.ok(lvLeft - nameRight >= 24 - 1e-6, `昵称右缘(${nameRight})与等级左缘(${lvLeft})至少留 24px 间距`);
 });
 
-test('活动完赛「一屏战报图」（mode: summary）：覆盖冠亚军、四强、统计与精彩数据速览，未同意公开展示的人全程脱敏为「球友」', () => {
+test('战果长图：没同意公开展示的人全程写「球友」，只画同意了的人的照片；没有「单站战报」（12-29 用户要求删）', () => {
   const DP = require('../pkg-tools/utils/draw-poster');
   const Mask = require('../pkg-tools/utils/mask');
   const noop = () => {};
@@ -1184,18 +1146,9 @@ test('活动完赛「一屏战报图」（mode: summary）：覆盖冠亚军、�
   };
   const nameOf = Mask.masker(people, profiles, 'viewer');
 
-  const model = DP.buildModel(d, ms, { mode: 'summary', nameOf });
-  assert.strictEqual(model.mode, 'summary');
+  const model = DP.buildModel(d, ms, { nameOf });
   assert.strictEqual(model.champion, '张三');
   assert.ok(/^球友/.test(model.runnerUp), '未同意公开的亚军必须脱敏');
-  assert.strictEqual(model.summary.finalScore, '7-6(5)');
-  assert.strictEqual(model.summary.semis.length, 2);
-  assert.deepStrictEqual(model.summary.stats.map((x) => x.v), ['4', '3', '29']);
-  assert.ok(model.summary.highlights.some((h) => h.tag === '抢七焦点战'));
-  assert.ok(model.summary.highlights.some((h) => h.tag === '完胜零封'));
-
-  const hSum = DP.measureHeight(model);
-  assert.ok(hSum >= 760 && hSum <= 1400, `一屏战报图高度应在一屏区间内，当前=${hSum}`);
   const rec = makeRec();
   const drawnPhotos = [];
   rec.ctx.drawImage = (img) => drawnPhotos.push(img.who);
@@ -1204,33 +1157,11 @@ test('活动完赛「一屏战报图」（mode: summary）：覆盖冠亚军、�
     王五: { width: 100, height: 100, who: '王五' },
   });
   const joined = rec.texts.join('\n');
-  assert.ok(joined.includes('本站冠军') && joined.includes('张三') && joined.includes('本站数据速览'));
-  assert.ok(drawnPhotos.includes('张三') && drawnPhotos.includes('王五'), '冠军和四强的已授权头像都要画上');
-  assert.ok(!joined.includes('李四') && !joined.includes('赵六'), '未同意公开的真实名字绝不能出现在一屏战报图任何位置');
+  assert.ok(joined.includes('冠军') && joined.includes('张三'));
+  assert.ok(drawnPhotos.includes('张三') && drawnPhotos.includes('王五'), '同意公开的人头像都要画上');
+  assert.ok(!joined.includes('李四') && !joined.includes('赵六'), '未同意公开的真实名字绝不能出现在图上任何位置');
 
-  // 边界 1：B 方夺冠时最后一轮比分从冠军视角翻转（6-4 而非 4-6）；单边抢七缺值不误显示 (0)
-  const bWinMs = [
-    ms[0], ms[1],
-    { _id: 'm3b', drawId: 'sum1', drawKey: '1-0', type: 'single', a: ['张三'], b: ['李四'], ea: '张三', eb: '李四', winner: 'b', sets: [{ a: 4, b: 6 }, { a: 6, b: 7, tbA: 5, tbB: '' }] },
-  ];
-  const bWinModel = DP.buildModel(d, bWinMs, { mode: 'summary' });
-  assert.strictEqual(bWinModel.champion, '李四');
-  assert.strictEqual(bWinModel.summary.finalScore, '6-4 / 7-6', 'B 方夺冠比分翻转且缺省单边抢七不出 (0)');
-  assert.ok(!bWinModel.summary.highlights.some((h) => h.tag === '抢七焦点战'), '缺省单边抢七小分不误标抢七焦点战');
-
-  // 边界 2：已公开展示的球友活动后改过昵称（a 为新昵称、aRaw 为对阵快照名），战报精彩数据均保留真名不误打码；重复 drawKey 去重只算最新一条
-  const renamedMs = [
-    { _id: 'm1_old', drawId: 'sum1', drawKey: '0-0', type: 'single', a: ['张三新名'], b: ['王五'], aRaw: ['张三'], bRaw: ['王五'], ea: '张三', eb: '王五', winner: 'a', sets: [{ a: 6, b: 4 }], createdAt: 100 },
-    { _id: 'm1_new', drawId: 'sum1', drawKey: '0-0', type: 'single', a: ['张三新名'], b: ['王五'], aRaw: ['张三'], bRaw: ['王五'], ea: '张三', eb: '王五', winner: 'a', sets: [{ a: 6, b: 0 }], createdAt: 200 },
-    ms[1],
-    { _id: 'm3_ren', drawId: 'sum1', drawKey: '1-0', type: 'single', a: ['张三新名'], b: ['李四'], aRaw: ['张三'], bRaw: ['李四'], ea: '张三', eb: '李四', winner: 'a', sets: [{ a: 7, b: 6, tbA: 7, tbB: 5 }], createdAt: 300 },
-  ];
-  const rnModel = DP.buildModel(d, renamedMs, { mode: 'summary', nameOf });
-  assert.strictEqual(rnModel.summary.stats[2].v, '29', '同一 drawKey 改过比分去重，只算最新 6-0 + 6-4 + 7-6 = 29 局');
-  assert.ok(rnModel.summary.highlights.every((h) => !h.text.includes('张三新名')), '按对阵快照名匹配授权');
-  assert.ok(rnModel.summary.highlights.some((h) => h.tag === '抢七焦点战' && h.text.includes('张三') && !h.text.includes('李四')), '已公开球友改名后不被误脱敏成「球友」，未公开对手仍脱敏');
-
-  // 边界 3（回归审计）：遭遇赛（type: 'team'）单站战报按 3 人队伍汇总单双打胜负场，且已公开展示的双打组合不被误脱敏为单个「球友」
+  // 边界 3（回归审计）：遭遇赛（type: 'team'）队名按成员逐个换，同意公开的队员保留真名
   const teamDraw = {
     _id: 'tm1', title: '惊喜遭遇赛', mode: 'groups', groupCount: 1, type: 'team', status: 'drawn', date: '2026-12-26',
     entrants: ['张三 / 王五 / 李四', '赵六 / 孙七 / 周八'],
@@ -1250,12 +1181,16 @@ test('活动完赛「一屏战报图」（mode: summary）：覆盖冠亚军、�
     { _id: 'tm_s', drawId: 'tm1', drawKey: 'g0-0-1s', type: 'single', a: ['李四'], b: ['赵六'], ea: '李四', eb: '赵六', winner: 'a', sets: [{ a: 4, b: 3 }] },
     { _id: 'tm_d', drawId: 'tm1', drawKey: 'g0-0-1d', type: 'double', a: ['张三', '王五'], b: ['孙七', '周八'], ea: '张三 / 王五', eb: '孙七 / 周八', winner: 'a', sets: [{ a: 4, b: 2 }] },
   ];
-  const tmModel = DP.buildModel(teamDraw, teamMatches, { mode: 'summary', nameOf: teamNameOf });
-  const lead = tmModel.summary.highlights.find((h) => h.tag === '全胜领跑');
-  assert.ok(lead && lead.text.includes('张三 / 王五 / 球友1 · 2 胜 0 负'), '按 3 人队伍汇总 2 胜且保留已公开队员真名：' + JSON.stringify(tmModel.summary.highlights));
+  const tmModel = DP.buildModel(teamDraw, teamMatches, { nameOf: teamNameOf });
+  assert.ok(JSON.stringify(tmModel.groups).includes('张三 / 王五 / 球友1'), JSON.stringify(tmModel.groups));
   assert.ok(!JSON.stringify(tmModel).includes('李四') && !JSON.stringify(tmModel).includes('赵六'));
 
-  // 边界 4（回归审计）：录分页比分锁定后收起「修改比分」（发起人录入锁对发起人仍保留直接改）
+  // 「单站战报」已删：页面没有这一栏，旧参数当完整版
+  const dpSrc = ['pkg-tools/draw-poster/draw-poster.wxml', 'pkg-tools/draw-poster/draw-poster.js', 'pkg-tools/utils/draw-poster.js'].map(read).join('\n');
+  assert.ok(!/单站战报|summary/.test(dpSrc));
+  assert.strictEqual(DP.buildModel(d, ms, { mode: 'summary' }).mode, 'full');
+
+  // （回归审计）录分页比分锁定后收起「修改比分」（发起人录入锁对发起人仍保留直接改）
   const scSrc = read('pkg-manage/score/score.js'), scXml = read('pkg-manage/score/score.wxml');
   assert.ok(/done && canEdit && !editLocked/.test(scXml) && /bind:state="onSocialState"/.test(scXml));
   let scDef;

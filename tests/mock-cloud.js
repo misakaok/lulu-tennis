@@ -8,7 +8,6 @@ const Module = require('module');
 const path = require('path');
 
 const FN_PATH = path.resolve(__dirname, '../cloudfunctions/tennis/index.js');
-const WEATHER_PATH = path.resolve(__dirname, '../cloudfunctions/tennis/weather-api.js');
 
 module.exports = function createEnv() {
   const env = { store: {}, openid: '', queries: 0, clock: 1000, deletedFiles: [], deleteFails: [], textChecks: [], mediaChecks: [] };
@@ -147,18 +146,6 @@ module.exports = function createEnv() {
     } },
   };
 
-  // 和风天气接口（cloudfunctions/tennis/weather-api.js）不发外网请求：env.weatherOff 当作没配置密钥；
-  //   env.weather(path) 返回接口的 JSON（抛错就是这次查询失败）；每次真正调用的 path 记在 env.weatherCalls
-  env.weatherCalls = [];
-  const weatherApi = {
-    configured: () => !env.weatherOff,
-    get: async (p) => {
-      env.weatherCalls.push(p);
-      if (!env.weather) throw new Error('mock：没有设置 env.weather');
-      return env.weather(p);
-    },
-    parse: () => { throw new Error('mock'); },
-  };
   env.coll = coll;
   env.put = (n, doc) => { coll(n)[doc._id] = clone(doc); return doc; };
   env.load = (file) => {
@@ -166,7 +153,6 @@ module.exports = function createEnv() {
     const orig = Module._resolveFilename;
     Module._resolveFilename = function (req, ...a) { return req === 'wx-server-sdk' ? 'wx-server-sdk' : orig.call(this, req, ...a); };
     require.cache['wx-server-sdk'] = { id: 'wx-server-sdk', filename: 'wx-server-sdk', loaded: true, exports: sdk };
-    require.cache[WEATHER_PATH] = { id: WEATHER_PATH, filename: WEATHER_PATH, loaded: true, exports: weatherApi };
     delete require.cache[target];
     try { env.fn = require(target); } finally { Module._resolveFilename = orig; }
     return env.fn;

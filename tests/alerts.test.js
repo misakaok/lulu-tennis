@@ -481,7 +481,7 @@ test('自绘标签栏（12-13 方案 B）：和 app.json 的 tab 顺序、图标
   delete global.wx;
 });
 
-test('自绘标签栏浮在页面最底下（12-13 用户说「我的」页最后一行「运营统计」被挡住）：5 个 tab 页最后留同样高的 .tb-gap；排行筛选弹层、球拍挂件从标签栏上面算', () => {
+test('自绘标签栏浮在页面最底下（12-13 用户说「我的」页最后一行「运营统计」被挡住）：5 个 tab 页最后留同样高的 .tb-gap；排行筛选弹层从标签栏上面算', () => {
   const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   const bar = /\.tb \{[^}]*height: (\d+)rpx;[^}]*padding-bottom: env\(safe-area-inset-bottom\)/.exec(read('custom-tab-bar/index.wxss'));
   assert.ok(bar, '标签栏：固定高度 + 底部安全区');
@@ -497,7 +497,6 @@ test('自绘标签栏浮在页面最底下（12-13 用户说「我的」页最�
   assert.ok(dx.indexOf('tb-gap') > dx.indexOf('<block wx:else>'));
   assert.ok(new RegExp(`\\.fs \\{[^}]*bottom: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/rank/rank.wxss')), '筛选弹层贴在标签栏上面');
   assert.ok(new RegExp(`\\.cr-sh \\{[^}]*bottom: calc\\(${h}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('components/player-home/player-home.wxss')), '「我的」页生涯成就弹层贴在标签栏上面');
-  assert.ok(new RegExp(`\\.ball-dock \\{[^}]*bottom: calc\\(${h + 24}rpx \\+ env\\(safe-area-inset-bottom\\)\\)`).test(read('pages/racket/racket.wxss')), '颠球挂件在标签栏上面 24rpx（12-27 真机看贴着太低）');
 });
 
 test('P0-4 · 朋友圈单页模式（场景 1154）隐藏自绘标签栏且拦截跳转', () => {

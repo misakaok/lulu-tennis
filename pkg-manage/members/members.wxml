@@ -38,17 +38,17 @@
     </view>
   </block>
 
-  <!-- 运营统计：成局率 / 出勤活跃 / 年度导出 -->
+  <!-- 运营统计：出勤活跃 / 活动人数 / 年度导出 -->
   <block wx:elif="{{tab === 'ops'}}">
     <block wx:if="{{opsReport}}">
       <view class="ops-hero">
         <view class="ops-hin">
           <view class="ops-hk">运营概览</view>
           <view class="ops-hgrid">
-            <view class="ohg"><view class="ohg-n num">{{opsReport.overview.totalMembers}}</view><view class="ohg-l">正式成员</view></view>
+            <view class="ohg"><view class="ohg-n num">{{opsReport.overview.totalMembers}}</view><view class="ohg-l">成员</view></view>
             <view class="ohg ohg-bl"><view class="ohg-n num">{{opsReport.overview.active30Rate}}%</view><view class="ohg-l">30天活跃</view></view>
             <view class="ohg ohg-bl"><view class="ohg-n num">{{opsReport.overview.active90Rate}}%</view><view class="ohg-l">90天活跃</view></view>
-            <view class="ohg ohg-bl"><view class="ohg-n num">{{opsReport.overview.formRate}}%</view><view class="ohg-l">活动成局率</view></view>
+            <view class="ohg ohg-bl"><view class="ohg-n num">{{opsReport.overview.formedTotal}}</view><view class="ohg-l">活动场数</view></view>
           </view>
         </view>
       </view>
@@ -59,31 +59,28 @@
       </view>
 
       <block wx:if="{{opsTab === 'draws'}}">
-        <!-- 每行：时段 … 成局 / 人数，百分比单独一列固定宽度靠右，上下对齐 -->
+        <!-- 每行：时段 … 场数，平均人数单独一列固定宽度靠右，上下对齐 -->
         <view class="card">
-          <view class="card-title row-t">
-            <text>按时间段</text>
-            <text class="ops-sub-t">共 {{opsReport.overview.settledDraws}} 场</text>
-          </view>
-          <view wx:if="{{!opsReport.bySlot.length}}" class="muted">还没有可以统计的活动</view>
-          <view wx:for="{{opsReport.bySlot}}" wx:key="id" class="bk-row">
+          <view class="card-title row-t"><text>按时间段</text><text class="ops-sub-t">平均每场</text></view>
+          <view wx:if="{{!opsSlots.length}}" class="muted">还没有可以统计的活动</view>
+          <view wx:for="{{opsSlots}}" wx:key="id" class="bk-row">
             <view class="bk-top">
               <text class="bk-l">{{item.label}}</text>
-              <text class="bk-r">成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text><text class="bk-p">{{item.rate}}%</text>
+              <text class="bk-r">{{item.note}}</text><text class="bk-p">{{item.people}}</text>
             </view>
-            <view class="bk-bar"><view class="bk-fill" style="width:{{item.rate}}%"></view></view>
+            <view class="bk-bar"><view class="bk-fill" style="width:{{item.w}}%"></view></view>
           </view>
         </view>
 
         <!-- 按建议水平：只有一档（比如都没设建议水平）时没有比较的意义，整张卡不显示 -->
-        <view wx:if="{{opsReport.byLevel.length > 1}}" class="card">
-          <view class="card-title">按建议水平</view>
-          <view wx:for="{{opsReport.byLevel}}" wx:key="id" class="bk-row">
+        <view wx:if="{{opsLevels.length > 1}}" class="card">
+          <view class="card-title row-t"><text>按建议水平</text><text class="ops-sub-t">平均每场</text></view>
+          <view wx:for="{{opsLevels}}" wx:key="id" class="bk-row">
             <view class="bk-top">
               <text class="bk-l">{{item.label}}</text>
-              <text class="bk-r">成局 {{item.formed}}/{{item.total}} · 均 {{item.avgPeople}} 人</text><text class="bk-p">{{item.rate}}%</text>
+              <text class="bk-r">{{item.note}}</text><text class="bk-p">{{item.people}}</text>
             </view>
-            <view class="bk-bar"><view class="bk-fill" style="width:{{item.rate}}%"></view></view>
+            <view class="bk-bar"><view class="bk-fill" style="width:{{item.w}}%"></view></view>
           </view>
         </view>
       </block>

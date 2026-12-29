@@ -1,4 +1,4 @@
-// 页面层的几处回归：战绩页长按撤销、球员战绩 / 成长档案首次打开、退赛被拒后再申请、已删除活动的比赛改分
+// 页面层的几处回归：战绩页不能长按删除、球员战绩 / 成长档案首次打开、退赛被拒后再申请、已删除活动的比赛改分
 // 页面在 vm 里跑（假的 wx）；需要真实数据的用 tests/mock-cloud.js 的内存数据库 + 真实的 utils/db.js
 const assert = require('assert');
 const fs = require('fs');
@@ -99,56 +99,19 @@ function renderWxml(xml, data) {
   return out.join(' ');
 }
 
-/* ---------- 战绩页长按撤销 ---------- */
-test('战绩页长按删除：云端要求确认影响（needConfirm）或填原因（needReason）时去比赛详情处理，不提示「已删除」', async () => {
-  for (const [res, goDetail] of [[{ needConfirm: true, impact: [{ stage: '决赛', a: 'A', b: 'B' }] }, true], [{ needReason: true }, true], [{ ok: true, removed: 1 }, false]]) {
-    const navs = [], toasts = []; let loads = 0;
-    const wx = {
-      getStorageSync: () => '', showActionSheet: (o) => o.success({ tapIndex: 0 }), showModal: (o) => o.success({ confirm: true }),
-      navigateTo: (o) => navs.push(o.url), showToast: (o) => toasts.push(o.title),
-    };
-    const p = loadPage('pages/index/index.js', wx, { '../../utils/db': { removeMatch: async (id) => { assert.strictEqual(id, 'm1'); return res; } } });
-    p.load = () => { loads++; };
-    p.onLong({ currentTarget: { dataset: { id: 'm1' } } });
-    await flush();
-    if (goDetail) {
-      assert.deepStrictEqual(navs, ['/pkg-manage/match/match?id=m1'], JSON.stringify(res));
-      assert.ok(!toasts.includes('已删除'), '没删掉就不能提示已删除');
-      assert.strictEqual(loads, 0);
-    } else {
-      assert.deepStrictEqual(navs, []); assert.deepStrictEqual(toasts, ['已删除']); assert.strictEqual(loads, 1);
-    }
-  }
+test('战绩页不能长按删除（12-29 用户要求，怕误删）：删比分只在比赛详情里「撤销赛果」', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.ok(!/longpress|onLong/.test(read('pages/index/index.wxml') + read('pages/index/index.js')));
+  assert.ok(/bindtap="revoke">撤销/.test(read('pkg-manage/components/match-social/match-social.wxml')));
 });
-test('战绩页长按删除：非发起人管理员撤销会推翻后续场次的活动比赛，真实云函数返回 needConfirm，页面不提示「已删除」、记录仍在', async () => {
+
+test('活动天气已删（12-29 用户要求）：详情页不显示、不查，云函数没有天气操作和定时任务', async () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  ['pages/draw-view/draw-view.js', 'pages/draw-view/draw-view.wxml', 'pages/draw-view/draw-view.wxss', 'utils/event.js', 'utils/cloud.js', 'cloudfunctions/tennis/index.js', 'cloudfunctions/tennis/config.json']
+    .forEach((f) => assert.ok(!/weather|wt-/i.test(read(f)), f));
   const env = createEnv(); env.load();
-  env.members([['alice', 'Alice'], ['bob', 'Bob'], ['carl', 'Carl'], ['eve', 'Eve'], ['admin', 'Admin']]);
-  const D = require('../utils/draw');
-  const E = require('../utils/event');
-  const ents = ['Alice', 'Bob', 'Carl', 'Eve'];
-  env.put('draws', { _id: 'd5', _openid: 'owner', title: '周末赛', status: 'drawn', type: 'single', mode: 'bracket', size: 4, entrants: ents, lines: D.makeBracket(ents, [], 4) });
-  ents.forEach((n) => env.put('signups', { _id: 's_' + n, _openid: n.toLowerCase(), drawId: 'd5', name: n }));
-  const sch = () => E.scheduleOf(Object.assign({}, env.coll('draws').d5), Object.values(env.coll('matches')).filter((x) => x.drawId === 'd5'));
-  const won = (f, who) => [f.aMembers[0] === who ? { a: 4, b: 1 } : { a: 1, b: 4 }];
-  const semis = sch().filter((x) => x.ready);
-  const ids = [];
-  for (const f of semis) ids.push((await env.call(f.aMembers[0].toLowerCase(), 'recordEventMatch', { drawId: 'd5', key: f.key, sets: won(f, f.aMembers[0]) })).matchId);
-  const fin = sch().find((x) => x.ready && !semis.some((s) => s.key === x.key));
-  assert.ok((await env.call(fin.aMembers[0].toLowerCase(), 'recordEventMatch', { drawId: 'd5', key: fin.key, sets: won(fin, fin.aMembers[0]) })).ok);
-  const old = process.env.ADMIN_OPENIDS;
-  process.env.ADMIN_OPENIDS = 'admin';
-  try {
-    const navs = [], toasts = [];
-    const c = realClient(env, 'admin');
-    Object.assign(c.wx, { showActionSheet: (o) => o.success({ tapIndex: 0 }), showModal: (o) => o.success({ confirm: true }), navigateTo: (o) => navs.push(o.url), showToast: (o) => toasts.push(o.title) });
-    const p = loadPage('pages/index/index.js', c.wx, {});
-    p.load = () => {};
-    p.onLong({ currentTarget: { dataset: { id: ids[0] } } });
-    await flush(60);
-    assert.deepStrictEqual(navs, ['/pkg-manage/match/match?id=' + ids[0]]);
-    assert.ok(!toasts.includes('已删除'));
-    assert.ok(env.coll('matches')[ids[0]], '记录没有被删');
-  } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
+  assert.strictEqual((await env.call('alice', 'drawWeather', { drawId: 'd1' })).ok, false);
+  assert.strictEqual((await env.fn.main({ Type: 'Timer', TriggerName: 'weatherWarm' })).ok, false);
 });
 
 /* ---------- 首次打开：本机缓存还没写完 ---------- */

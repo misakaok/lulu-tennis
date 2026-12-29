@@ -1,4 +1,4 @@
-/* 画法见 rk-art.js；方框的大小、圆角、底色由页面的 class 决定。画布宽高 1:2，几层图完全重合；配重页的圆点按竖放的 104% 算位置，改这里要一起改 */
+/* 画法见 rk-art.js；方框的大小、圆角、底色由页面的 class 决定。画布宽高 1:2，几层图完全重合 */
 .rka { position: relative; overflow: hidden; flex: none; background: #E9E9F4; }
 .rka.laid { overflow: visible; } /* 影子比方框大一点 */
 .rka-in { position: absolute; left: 24%; top: -2%; width: 52%; height: 104%; }

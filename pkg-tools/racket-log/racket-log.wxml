@@ -46,13 +46,6 @@
         </picker>
       </view>
     </view>
-
-    <view class="card">
-      <view class="card-title feel">手感<view class="stars"><text wx:for="{{stars}}" wx:key="*this" class="star {{item <= feel ? 'on' : ''}}" data-v="{{item}}" bindtap="setFeel">★</text></view></view>
-      <view class="opts">
-        <view wx:for="{{tagOpts}}" wx:key="t" class="opt {{item.on ? 'on' : ''}}" hover-class="tap-on" data-t="{{item.t}}" bindtap="toggleTag">{{item.t}}</view>
-      </view>
-    </view>
   </block>
 
   <view wx:else class="card">

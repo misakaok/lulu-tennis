@@ -1,4 +1,5 @@
-// 记录 / 编辑一次穿线或维护（只有本人可见）。球线、维护项目、备注、颜色都从固定选项里选；磅数用选择器，费用只能填数字。
+// 记录 / 编辑一次穿线或维护（只有本人可见）。球线、维护项目、颜色都从固定选项里选；磅数用选择器，费用只能填数字。
+//   手感星级和标签 2026-12-29 用户要求删除：以前记过的，编辑保存时原样带回。
 //   新记穿线时，默认带上这支拍上一次的球线、磅数和颜色；新记手胶 / 底胶带上上一次的颜色。
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
@@ -24,13 +25,15 @@ const pickView = (p) => {
 };
 const pickOf = (v) => (v.bi >= 0 && v.mi >= 0 ? { brand: K.STRING_BRANDS[v.bi].k, model: v.models[v.mi] } : null);
 
+const itemsOf = (keys) => keys.map((k) => ({ k, n: K.MAINT_ITEMS[k] }));
+
 Page({
   data: {
     id: '', racketId: '', kind: 'string', ready: false, error: '', today: '', title: '',
     date: '', sbNames: SB_NAMES, tNames: T_NAMES, main: pickView(null), hybrid: false, cross: pickView(null),
-    ti: TENSIONS.indexOf(DEFAULT_T), ci: TENSIONS.indexOf(DEFAULT_T), cost: '', feel: 0, stars: [1, 2, 3, 4, 5],
-    items: Object.keys(K.MAINT_ITEMS).map((k) => ({ k, n: K.MAINT_ITEMS[k] })), mitem: '',
-    tagOpts: [], saving: false, removing: false,
+    ti: TENSIONS.indexOf(DEFAULT_T), ci: TENSIONS.indexOf(DEFAULT_T), cost: '',
+    items: itemsOf(K.MAINT_PICK), mitem: '',
+    saving: false, removing: false,
     sColors: S_COLORS, gColors: G_COLORS, sNames: K.STRING_COLORS, gNames: K.GRIP_COLORS, scolor: '', ccolor: '', gcolor: '', colorItems: K.COLOR_ITEMS,
   },
 
@@ -63,14 +66,17 @@ Page({
         });
       }
       // 从球拍页的到期提醒点进来：先选好那一项（手胶、底胶连上次的颜色一起带上）
-      if (!log && kind === 'maint' && K.MAINT_ITEMS[q.item]) this.setItem({ currentTarget: { dataset: { k: q.item } } });
+      if (!log && kind === 'maint' && K.MAINT_PICK.indexOf(q.item) >= 0) this.setItem({ currentTarget: { dataset: { k: q.item } } });
       if (log) {
-        this.tags = log.tags || [];
-        this.setData({ date: log.date, cost: typeof log.cost === 'number' ? String(log.cost) : '', feel: log.feel || 0, mitem: log.item || '' });
-        if (log.kind === 'maint') this.setData({ gcolor: K.GRIP_COLORS[log.color] ? log.color : '' });
+        this.old = { feel: log.feel || 0, tags: log.tags || [] };
+        this.setData({ date: log.date, cost: typeof log.cost === 'number' ? String(log.cost) : '', mitem: log.item || '' });
+        if (log.kind === 'maint') {
+          this.setData({ gcolor: K.GRIP_COLORS[log.color] ? log.color : '' });
+          // 以前记的护线管、避震器这些：编辑时照样列出来，不会变成没选
+          if (K.MAINT_ITEMS[log.item] && K.MAINT_PICK.indexOf(log.item) < 0) this.setData({ items: itemsOf(K.MAINT_PICK.concat(log.item)) });
+        }
       }
       this.setData({ ready: true });
-      this.refreshTags();
     };
     // 从球拍详情点进来：60 秒内存里刚读过的（API.peekList，不读本机存的旧结果）找得到这支拍 / 这条记录就直接填好，不等云端
     const pre = API.peekList ? API.peekList() : null;
@@ -78,10 +84,6 @@ Page({
     API.load().then(open).catch((e) => this.setData({ error: e.message || '读取失败' }));
   },
 
-  refreshTags() {
-    const on = this.tags || [];
-    this.setData({ tagOpts: K.STRING_TAGS.map((t) => ({ t, on: on.indexOf(t) >= 0 })) });
-  },
   onDate(e) { this.setData({ date: e.detail.value }); },
   onBrand(e) {
     const which = e.currentTarget.dataset.w, b = K.STRING_BRANDS[Number(e.detail.value)];
@@ -97,7 +99,6 @@ Page({
   },
   onCrosses(e) { this.setData({ ci: Number(e.detail.value) }); },
   onCost(e) { this.setData({ cost: e.detail.value }); },
-  setFeel(e) { const v = Number(e.currentTarget.dataset.v); this.setData({ feel: this.data.feel === v ? 0 : v }); },
   setItem(e) {
     const k = e.currentTarget.dataset.k;
     const patch = { mitem: k };
@@ -113,15 +114,6 @@ Page({
     const f = e.currentTarget.dataset.f, k = e.currentTarget.dataset.k;
     this.setData({ [f]: this.data[f] === k ? '' : k });
   },
-  toggleTag(e) {
-    const t = e.currentTarget.dataset.t, tags = (this.tags || []).slice(), i = tags.indexOf(t);
-    if (i >= 0) tags.splice(i, 1);
-    else if (tags.length >= K.MAX_TAGS) { wx.showToast({ title: `最多选 ${K.MAX_TAGS} 个`, icon: 'none' }); return; }
-    else tags.push(t);
-    this.tags = tags;
-    this.refreshTags();
-  },
-
   build() {
     const d = this.data;
     const cost = String(d.cost || '').trim();
@@ -132,8 +124,9 @@ Page({
     if (!main) return { ok: false, msg: '请选择球线' };
     const cross = d.hybrid ? pickOf(d.cross) : null;
     if (d.hybrid && !cross) return { ok: false, msg: '请选择横线的球线' };
+    const old = this.old || { feel: 0, tags: [] };
     return K.cleanLog(Object.assign(base, {
-      main, cross, mains: TENSIONS[d.ti], crosses: TENSIONS[d.ci], feel: d.feel, tags: this.tags || [],
+      main, cross, mains: TENSIONS[d.ti], crosses: TENSIONS[d.ci], feel: old.feel, tags: old.tags,
       color: d.scolor || null, crossColor: d.hybrid ? d.ccolor || null : null,
     }), d.today);
   },

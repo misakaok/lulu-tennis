@@ -748,7 +748,7 @@ test('P1-10 · 活动/战绩/排行/我的/player-home 补齐 loadSeq 防乱序�
 });
 
 /* ---------- P1-11：高危写操作弹窗前防连点锁 + fail 防死锁 ---------- */
-test('P1-11 · match-social / 战绩页长按 / 活动详情弹窗期防连点且 fail 正确释放锁', async () => {
+test('P1-11 · match-social / 活动详情弹窗期防连点且 fail 正确释放锁', async () => {
   // 1) match-social：revoke / respond / rule / cancelRequest 均走 actLock，弹窗与选原因期间拒绝重入，fail 不死锁
   {
     const modals = [], calls = [];
@@ -810,45 +810,7 @@ test('P1-11 · match-social / 战绩页长按 / 活动详情弹窗期防连点�
     assert.strictEqual(ruleCalls, 2);
   }
 
-  // 2) pages/index/index.js：onLong 防连点（showActionSheet / showModal 期间拒重入，fail 释放锁）
-  {
-    const sheets = [], modals = [], removed = [];
-    const def = loadDef('pages/index/index.js', {
-      '../../utils/db': { removeMatch: async (id) => { removed.push(id); return { ok: true }; } },
-    }, {
-      showActionSheet: (o) => sheets.push(o),
-      showModal: (o) => modals.push(o),
-      showToast() {},
-    });
-    const p = page(def);
-    p.load = async () => {};
-    const ev = { currentTarget: { dataset: { id: 'm9' } } };
-    const t1 = p.onLong(ev);
-    assert.strictEqual(p.onLong(ev), undefined, 'ActionSheet 打开期间连点被拦截');
-    await flush();
-    assert.strictEqual(sheets.length, 1);
-    sheets[0].fail();
-    await t1;
-    // fail 后解锁，再点走完 ActionSheet → Modal fail → 解锁 → 完整删除
-    const t2 = p.onLong(ev);
-    await flush();
-    sheets[1].success({ tapIndex: 0 });
-    await flush();
-    assert.strictEqual(modals.length, 1);
-    assert.strictEqual(p.onLong(ev), undefined, 'Modal 打开期间连点被拦截');
-    modals[0].fail();
-    await t2;
-    assert.strictEqual(removed.length, 0);
-    const t3 = p.onLong(ev);
-    await flush();
-    sheets[2].success({ tapIndex: 0 });
-    await flush();
-    modals[1].success({ confirm: true });
-    await t3;
-    assert.deepStrictEqual(removed, ['m9']);
-  }
-
-  // 3) pages/draw-view/draw-view.js：toggleFill / closeDraw / reopenDraw / revealLineups / remove 弹窗期全链防连点 + fail 解锁
+  // 2) pages/draw-view/draw-view.js：toggleFill / closeDraw / reopenDraw / revealLineups / remove 弹窗期全链防连点 + fail 解锁
   {
     const modals = [];
     let fillCalls = 0, closeCalls = 0, revealCalls = 0, pickGate = null;

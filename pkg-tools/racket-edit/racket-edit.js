@@ -1,6 +1,7 @@
-// 添加 / 编辑球拍（只有本人可见）：品牌、型号、购入日期、状态、备注和提醒间隔全部从固定选项里选，没有文字输入。
+// 添加 / 编辑球拍（只有本人可见）：品牌、型号、购入日期、状态和提醒间隔全部从固定选项里选，没有文字输入。
 // 球拍没有昵称，按添加顺序由云端自动编号（「N 号拍」）。删除球拍会连同它的穿线 / 维护记录一起删除。
 // 顶部是按品牌 / 系列配色的球拍示意图（组件 rk-art），选完品牌、型号马上变；没有照片上传。
+// 备注标签 2026-12-29 用户要求删除：以前选过的，保存时原样带回。
 const API = require('../../utils/rackets');
 const K = require('../../utils/racket');
 const nav = require('../../utils/nav');
@@ -16,7 +17,7 @@ Page({
   data: {
     id: '', ready: false, error: '', today: '', look: null,
     brandNames: BRAND_NAMES, brandKeys: BRAND_KEYS, bi: -1, models: [], mi: -1, pickName: '',
-    bought: '', status: 'active', STATUS: K.STATUS, tagOpts: [], maxTags: K.MAX_TAGS,
+    bought: '', status: 'active', STATUS: K.STATUS,
     dayNames: DAY_NAMES, reminds: [], hourNames: HOUR_NAMES, hi: 0, saving: false, removing: false,
   },
 
@@ -49,10 +50,8 @@ Page({
     this.refresh();
   },
   refresh() {
-    const on = this.tags || [];
     this.setData({
-      tagOpts: K.RACKET_TAGS.map((t) => ({ t, on: on.indexOf(t) >= 0 })),
-      reminds: Object.keys(K.REMIND_ITEMS).map((k) => {
+      reminds: K.REMIND_PICK.map((k) => {
         const i = Math.max(0, K.REMIND_DAYS.indexOf(this.remind[k] || 0));
         return { k, label: K.REMIND_ITEMS[k], i, text: DAY_NAMES[i], on: i > 0 };
       }),
@@ -70,14 +69,6 @@ Page({
   onBought(e) { this.setData({ bought: e.detail.value }); },
   clearBought() { this.setData({ bought: '' }); },
   setStatus(e) { this.setData({ status: e.currentTarget.dataset.v }); },
-  toggleTag(e) {
-    const t = e.currentTarget.dataset.t, tags = (this.tags || []).slice(), i = tags.indexOf(t);
-    if (i >= 0) tags.splice(i, 1);
-    else if (tags.length >= K.MAX_TAGS) { wx.showToast({ title: `最多选 ${K.MAX_TAGS} 个`, icon: 'none' }); return; }
-    else tags.push(t);
-    this.tags = tags;
-    this.refresh();
-  },
   onRemind(e) {
     this.remind[e.currentTarget.dataset.k] = K.REMIND_DAYS[Number(e.detail.value)];
     this.refresh();

@@ -503,7 +503,7 @@ test('写入后缓存作废：撤销的比赛马上看不到', async () => {
   const old = process.env.ADMIN_OPENIDS;
   process.env.ADMIN_OPENIDS = 'alice';
   try {
-  await c.db.removeMatch('dm1');
+  await require(path.join(ROOT, 'utils/cloud.js')).call('revokeMatch', { matchId: 'dm1' });
   } finally { if (old === undefined) delete process.env.ADMIN_OPENIDS; else process.env.ADMIN_OPENIDS = old; }
   assert.strictEqual((await c.db.matchesAllShared()).length, before - 1);
 });

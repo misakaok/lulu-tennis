@@ -60,7 +60,7 @@
 .bk-top { display: flex; align-items: baseline; justify-content: space-between; }
 .bk-l { flex: 1; min-width: 0; font-size: 26rpx; font-weight: 700; color: #2E2E4A; }
 .bk-r { font-size: 22rpx; color: #70708C; }
-.bk-p { flex: none; width: 84rpx; text-align: right; font-size: 26rpx; font-weight: 700; color: #4F4F7D; font-variant-numeric: tabular-nums; }
+.bk-p { flex: none; width: 112rpx; text-align: right; font-size: 26rpx; font-weight: 700; color: #4F4F7D; font-variant-numeric: tabular-nums; }
 .bk-bar { height: 12rpx; border-radius: 6rpx; background: #EFEFF6; overflow: hidden; margin-top: 10rpx; }
 .bk-fill { height: 100%; border-radius: 6rpx; background: linear-gradient(90deg, #8484B6, #B1B1D8); }
 

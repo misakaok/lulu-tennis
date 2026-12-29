@@ -69,13 +69,13 @@ test('提醒和统计：从最近一次记录算，没有记录从购入日期�
   const by = {}; s.reminders.forEach((x) => { by[x.item] = x; });
   assert.deepStrictEqual([by.string.due, by.string.state, by.string.left], ['2026-11-19', 'soon', 2]);
   assert.deepStrictEqual([by.overgrip.due, by.overgrip.state], ['2026-11-24', 'soon']);
-  assert.deepStrictEqual([by.grip.due, by.grip.state], ['2026-07-09', 'over'], '没有底胶记录：从购入日期算');
-  assert.strictEqual(s.reminders[0].item, 'grip', '已到期的排最前');
-  assert.strictEqual(s.due, 3);
+  assert.deepStrictEqual([by.grip, s.due], [undefined, 2], '底胶不再提醒（12-29）');
+  const noGrip = K.summary(r, logs.filter((l) => l.kind === 'string'), TODAY).reminders;
+  assert.deepStrictEqual([noGrip[0].item, noGrip[0].due, noGrip[0].state], ['overgrip', '2026-01-24', 'over'], '没有手胶记录：从购入日期算；已到期的排最前');
   assert.strictEqual(K.summary(Object.assign({}, r, { bought: '' }), [], TODAY).reminders[0].state, 'none');
   assert.strictEqual(K.summary(Object.assign({}, r, { status: 'retired' }), logs, TODAY).reminders.length, 0);
   const due = K.dueTotal([r, { id: 'r2', no: 2, brand: 'head', model: 'Speed', status: 'retired', remind: {} }], logs, TODAY);
-  assert.strictEqual(due, 3, '退役的不算');
+  assert.strictEqual(due, 2, '退役的不算');
   assert.strictEqual(K.racketName({ brand: 'other', model: K.OTHER }), '其他');
   assert.strictEqual(K.racketName({ brand: 'head', model: K.OTHER }), 'Head 其他型号');
 });
@@ -287,14 +287,14 @@ test('球拍示意图画成本人的样子（2026-12-05）：手柄画手胶、�
   const banded = A.artFor('wilson', 'Blade', { grip: 'blue', under: 'pink' });
   assert.ok(S.svgOf(banded).indexOf(`fill="${A.GRIP_HEX.pink}"`) >= 0 && (S.svgOf(c).match(new RegExp(`fill="${A.GRIP_HEX.pink}"`, 'g')) || []).length === 2, '没露底胶：顶上那圈和手柄同色');
   assert.notStrictEqual(S.uriOf(banded), S.uriOf(A.artFor('wilson', 'Blade', { grip: 'blue', under: 'yellow' })), '只换底胶也是另一张图');
-  // 页面：本人的球拍都按记的颜色画（球拍页、详情、编辑、装备实验室）
+  // 页面：本人的球拍都按记的颜色画（球拍页、详情、编辑）
   const fs = require('fs'), path = require('path');
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  ['pages/racket/racket.wxml', 'pkg-tools/racket-view/racket-view.wxml', 'pkg-tools/racket-edit/racket-edit.wxml', 'pkg-tools/racket-lab/racket-lab.wxml'].forEach((f) => {
-    (read(f).match(/<rk-art [\s\S]*?\/>/g) || []).filter((t) => !/cmp-art/.test(t)).forEach((t) => assert.ok(/look="\{\{[\w.]+\}\}"/.test(t), f + ' ' + t));
+  ['pages/racket/racket.wxml', 'pkg-tools/racket-view/racket-view.wxml', 'pkg-tools/racket-edit/racket-edit.wxml'].forEach((f) => {
+    (read(f).match(/<rk-art [\s\S]*?\/>/g) || []).forEach((t) => assert.ok(/look="\{\{[\w.]+\}\}"/.test(t), f + ' ' + t));
   });
   assert.ok(/look: K\.lookOf\(r, logs\)/.test(read('pages/racket/racket.js')) && /look: K\.lookOf\(r, logs\)/.test(read('pkg-tools/racket-view/racket-view.js')));
-  assert.ok(/look: K\.lookOf\(r, allLogs\)/.test(read('pkg-tools/utils/racket-lab.js')) && /look: K\.lookOf\(r, logs\)/.test(read('pkg-tools/racket-edit/racket-edit.js')));
+  assert.ok(/look: K\.lookOf\(r, logs\)/.test(read('pkg-tools/racket-edit/racket-edit.js')));
 });
 
 test('记录的颜色（2026-12-05）：只认固定选项；手胶 / 底胶记颜色，别的维护项目清掉；穿线竖线、横线（只在混穿时）；没带字段不写（旧版小程序编辑保留）', () => {
@@ -410,6 +410,63 @@ test('页面：记录穿线 / 维护可以选颜色（固定选项，再点一�
   // 时间线：手胶写颜色，穿线写在磅数后面
   const v = read('pkg-tools/racket-view/racket-view.js');
   assert.ok(/sub: K\.colorText\(l\)/.test(v) && /\[K\.tensionText\(l\), K\.colorText\(l\)\]\.filter\(Boolean\)\.join\(' · '\)/.test(v));
+});
+
+test('记录穿线没有手感和标签，维护只有手胶 / 底胶 / 其他维护，提醒只有穿线 / 手胶，球拍没有备注标签（12-29 用户要求）；编辑旧记录时以前填的原样保留', async () => {
+  const fs = require('fs'), path = require('path');
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.ok(!/手感|class="star|tagOpts/.test(read('pkg-tools/racket-log/racket-log.wxml')));
+  const API = require('../utils/rackets'), peek = API.peekList, saved = global.wx, file = require.resolve('../pkg-tools/racket-log/racket-log.js');
+  const logs = [
+    Object.assign(str({ feel: 4, tags: ['耐打', '断线了'] }), { id: 's1', racketId: 'r1' }),
+    { id: 'm1', racketId: 'r1', kind: 'maint', item: 'damper', date: '2026-11-01', cost: 30 },
+  ];
+  const open = (q) => {
+    let pg;
+    global.Page = (o) => { pg = o; };
+    global.wx = { hideShareMenu() {}, setNavigationBarTitle() {}, showToast() {} };
+    API.peekList = () => ({ rackets: [Object.assign({ id: 'r1', no: 1 }, racket())], logs });
+    delete require.cache[file];
+    require(file);
+    pg.data = JSON.parse(JSON.stringify(pg.data));
+    pg.setData = function (o) { Object.assign(this.data, o); };
+    pg.onLoad(q);
+    return pg;
+  };
+  try {
+    const names = (p) => p.data.items.map((x) => x.n);
+    const s = open({ id: 's1' }).build();
+    assert.deepStrictEqual([s.ok, s.rec.feel, s.rec.tags], [true, 4, ['耐打', '断线了']], '改旧的穿线：手感、标签还在');
+    const n = open({ racket: 'r1', kind: 'string' }).build();
+    assert.deepStrictEqual([n.ok, n.rec.feel, n.rec.tags], [true, 0, []], '新记的不带上一次的手感');
+    const m = open({ id: 'm1' }), mr = m.build();
+    assert.deepStrictEqual([names(m), m.data.mitem, mr.ok, mr.rec.item], [['手胶', '底胶', '其他维护', '避震器'], 'damper', true, 'damper'], '改旧的避震器：照样列出来');
+    assert.deepStrictEqual(names(open({ racket: 'r1', kind: 'maint' })), ['手胶', '底胶', '其他维护']);
+  } finally { API.peekList = peek; global.wx = saved; delete global.Page; delete require.cache[file]; }
+  // 提醒：以前给避震器、护线管设过的不再提醒，设置也不动；云端照样认（旧版小程序还能存）
+  const r = Object.assign({ id: 'r1', no: 1 }, racket({ remind: { overgrip: 14, damper: 30, grommet: 30 } }));
+  const sum = K.summary(r, [], TODAY);
+  assert.deepStrictEqual([sum.reminders.map((x) => x.item), sum.due], [['overgrip'], 1]);
+  assert.ok(K.cleanRacket(racket({ remind: { damper: 30 } }), TODAY).ok);
+  // 编辑球拍：没有备注标签和说明小字；以前选过的备注、设过的底胶提醒保存时原样带回
+  assert.ok(!/备注|示意图|tagOpts/.test(read('pkg-tools/racket-edit/racket-edit.wxml')) && !/r\.tags/.test(read('pkg-tools/racket-view/racket-view.wxml') + read('pages/racket/racket.js')));
+  const ef = require.resolve('../pkg-tools/racket-edit/racket-edit.js'), saveR = API.saveRacket;
+  let sent = null, ep;
+  try {
+    global.Page = (o) => { ep = o; };
+    global.wx = { hideShareMenu() {}, setNavigationBarTitle() {}, showToast() {}, navigateBack() {} };
+    API.peekList = () => ({ rackets: [Object.assign({ id: 'r1', no: 1 }, racket({ tags: ['新拍', '训练用'], remind: { string: 90, grip: 180 } }))], logs: [] });
+    API.saveRacket = async (id, rec) => { sent = rec; return id; };
+    delete require.cache[ef];
+    require(ef);
+    ep.data = JSON.parse(JSON.stringify(ep.data));
+    ep.setData = function (o) { Object.assign(this.data, o); };
+    ep.onLoad({ id: 'r1' });
+    assert.deepStrictEqual(ep.data.reminds.map((x) => x.label), ['穿线', '手胶']);
+    await ep.save();
+    assert.deepStrictEqual([sent.tags, sent.remind], [['新拍', '训练用'], { string: 90, grip: 180 }]);
+    await new Promise((done) => setTimeout(done, 520)); // 等保存后返回的定时器跑完，再还原 wx
+  } finally { API.peekList = peek; API.saveRacket = saveR; global.wx = saved; delete global.Page; delete require.cache[ef]; }
 });
 
 test('球拍示意图：每个品牌、每个系列都有配色，「其他」用品牌默认配色，没选品牌用主题色；不再有照片上传', async () => {
@@ -822,7 +879,7 @@ test('球拍示意图去底色要写两层类名（.a .b）：组件 rk-art 自�
     });
   });
   ['pages', 'components', 'pkg-tools', 'pkg-manage'].forEach(walk);
-  assert.ok(seen >= 3, '至少查到球拍页、详情、配重三处');
+  assert.ok(seen >= 3, '至少查到三处');
   assert.deepStrictEqual(bad, []);
 });
 
@@ -886,14 +943,24 @@ test('球拍页方案 B（2026-12-14）：顶部快切胶囊 + 淡紫竖立球�
   assert.strictEqual((xml.match(/class="hero [^>]*bg-host[^>]*>\s*<image class="bg-img" src="\/images\/bg-racket\.jpg" mode="aspectFill" \/>/g) || []).length, 2, '有球拍和空卡铺同一张场地图（2026-12-28）');
   assert.ok(/upright laid \/>/.test(xml) && !/st-glow|\.hero::(before|after)/.test(xml + css), '球拍影子落在场地上，不叠光晕和网纹');
   assert.ok(/class="hero hero-empty bg-host"[^>]*bindtap="add"/.test(xml) && /还没有球拍/.test(xml), '空状态淡紫展台引导添加');
-  // 还没有球拍：和有球拍的同一套版面（展台 + 穿线卡 + 装备统计），不画球拍（2026-12-27 用户要求）
+  // 还没有球拍：和有球拍的同一套版面（展台 + 穿线卡），不画球拍（2026-12-27 用户要求）；三个数都是空的不显示装备统计（12-29）
   const emptyHero = xml.slice(xml.indexOf('hero hero-empty'), xml.indexOf('高对比白卡'));
   assert.ok(!/<rk-art/.test(emptyHero) && /class="st-top"/.test(emptyHero) && /class="st-foot"/.test(emptyHero) && /wx:if="\{\{!cur\}\}" class="card str-card"/.test(xml));
   {
     const ep = rackKit({ store: { my_openid: 'alice' } }).page();
     ep.show({ rackets: [], logs: [] });
     ep.setProgMode({ currentTarget: { dataset: { m: 'days' } } });
-    assert.deepStrictEqual([ep.data.cur, ep.data.progMode, ep.data.curProg, !!ep.data.st], [null, 'days', null, true]);
+    assert.deepStrictEqual([ep.data.cur, ep.data.progMode, ep.data.curProg, !!ep.data.st], [null, 'days', null, false]);
+    const one = { id: 'r1', no: 1, brand: 'wilson', model: 'Clash', status: 'active' };
+    ep.show({ rackets: [one], logs: [] });
+    assert.strictEqual(ep.data.st, null, '有球拍、没记录也不显示');
+    const str = { id: 's1', racketId: 'r1', kind: 'string', date: new Date().getFullYear() + '-01-01', main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 };
+    ep.show({ rackets: [one], logs: [str] });
+    assert.strictEqual(ep.data.st, null, '只穿过一次线、没填花费：三个数都是空的，不显示');
+    ep.show({ rackets: [one], logs: [Object.assign({ cost: 120 }, str)] });
+    assert.strictEqual(ep.data.st.costText, '¥120', '填了花费就显示');
+    ep.show({ rackets: [one], logs: [{ id: 'p1', racketId: 'r1', kind: 'play', date: new Date().getFullYear() + '-01-01', minutes: 60 }] });
+    assert.strictEqual(ep.data.st.hoursText, '1h', '记了打球时长就显示');
   }
   assert.ok(/class="card str-card"/.test(xml) && /bindtap="setProgMode"/.test(xml) && /class="str-coil"/.test(xml), '高对比白卡当前穿线 + 时长/天数切换 + 矢量球线盘');
   assert.ok(!/clearAll|清除全部球拍|danger-zone/.test(xml + css), '球拍列表页不放清除全部按钮，在每支球拍详情里按拍删除');
@@ -901,11 +968,10 @@ test('球拍页方案 B（2026-12-14）：顶部快切胶囊 + 淡紫竖立球�
   const vxml = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.wxml'), 'utf8');
   const vjs = fs.readFileSync(path.join(__dirname, '../pkg-tools/racket-view/racket-view.js'), 'utf8');
   assert.ok(/<view wx:if="\{\{r\.status\}\}" class="hero-top"><text class="hero-st">/.test(vxml) && /status: r\.status === 'active' \? ''/.test(vjs), '详情页头卡也不标「在用」（2026-12-08）');
-  assert.ok(/\.ball-add \.ball-btn \{[^}]*rk-idle-ball/.test(css) && /\.ball-add \.ball-sh \{[^}]*rk-idle-sh/.test(css) && /\.ball-add \.ball-rk \{[^}]*rk-idle-rk/.test(css), '右下角 LULU 挂件持续颠球且球影、LULU 同步微动');
   assert.ok(/class="card eq-card"/.test(xml) && /装备统计/.test(xml), '球拍页展示装备年度花费与换线统计卡');
 });
 
-test('装备年度花费与换线 / 断线周期统计（K.yearlyStats）：拆解穿线与维护花费、计算相邻穿线平均天数与时长、统计断线与常用球线', () => {
+test('装备年度花费与换线周期统计（K.yearlyStats）：拆解穿线与维护花费、计算相邻穿线平均天数与时长、常用球线；不再统计断线（12-29）', () => {
   const rs = [
     { id: 'r1', no: 1, brand: 'wilson', model: 'Clash', status: 'active' },
     { id: 'r2', no: 2, brand: 'yonex', model: 'Percept', status: 'active' },
@@ -923,7 +989,7 @@ test('装备年度花费与换线 / 断线周期统计（K.yearlyStats）：拆�
   assert.strictEqual(st.year, '2026');
   assert.deepStrictEqual([st.stringCost, st.maintCost, st.yearCost, st.allCost], [280, 25, 305, 455]);
   assert.deepStrictEqual([st.yearStrings, st.yearMaints, st.yearPlayMin, st.yearPlayHours], [2, 1, 390, '6.5']);
-  assert.deepStrictEqual([st.brokenYear, st.brokenAll], [2, 2]);
+  assert.ok(!('brokenYear' in st) && !('brokenAll' in st));
   // r1 两次相邻间隔：2025-12-20 → 2026-01-10 (21 天)、2026-01-10 → 2026-02-10 (31 天) → 平均 26 天；期间时长只有第二段有 300 分钟 = 5h
   assert.deepStrictEqual([st.avgDays, st.avgHours], [26, '5']);
   assert.deepStrictEqual(st.topString, { name: 'Luxilon ALU Power', short: 'ALU Power', count: 2 });
@@ -938,7 +1004,7 @@ test('装备年度花费与换线 / 断线周期统计（K.yearlyStats）：拆�
   assert.deepStrictEqual([empty.yearCost, empty.avgDays, empty.avgHours, empty.topString, empty.hasData], [0, null, '', null, false]);
 });
 
-test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回，点击直接跳页不抖动，切走 Tab 暂停动画', async () => {
+test('球拍页：没有颠球小狗（12-30 用户要求删），添加球拍是右下角的圆按钮；球拍卡跟着屏幕长高；到期标签直达', async () => {
   const fs = require('fs'), path = require('path'), vm = require('vm');
   const { createRequire } = require('module');
   const clock = require('./fake-clock')();
@@ -954,44 +1020,22 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
       Page: (d) => { def = d; }, setTimeout, clearTimeout, console,
     });
     const p = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); } });
-    // 悬浮颠球挂件：滑动时半隐贴边（只触发一次 setData），停滑 420ms 后滑回；还没有球拍时挂件也在（2026-12-05），照样贴边
-    let scrollSets = 0;
-    const origSet = p.setData.bind(p);
-    p.setData = (o, cb) => { if ('scrolling' in o) scrollSets++; origSet(o); if (cb) cb(); }; // 和真机一样执行回调
+    p.setData = (o, cb) => { Object.assign(p.data, o); if (cb) cb(); }; // 和真机一样执行回调
     assert.strictEqual(p.data.cards.length, 0);
     const rxml = fs.readFileSync(path.join(__dirname, '../pages/racket/racket.wxml'), 'utf8');
-    assert.ok(/<view wx:if="\{\{!loading && !error\}\}" class="ball-dock /.test(rxml) && /class="page \{\{!loading && !error \? 'with-dock' : ''\}\}"/.test(rxml), '没有球拍也显示挂件，页面底部留出位置');
-    p.onPageScroll(); p.onPageScroll(); p.onPageScroll();
-    assert.deepStrictEqual([p.data.scrolling, scrollSets], [true, 1], '连续滑动只切一次 scrolling');
-    await clock.wait(450);
-    assert.deepStrictEqual([p.data.scrolling, scrollSets], [false, 2], '停滑后平滑滑回');
-    // 停在页面最底下：缩小坐在右下角，不挡「铅片配重」，往上滑再回来；没有球拍时不缩（2026-12-27）
-    let bottom = 800;
-    pageWx.getWindowInfo = () => ({ windowHeight: 800 });
-    pageWx.createSelectorQuery = () => ({ in() { return this; }, select() { return this; }, boundingClientRect(cb) { this.cb = cb; return this; }, exec() { this.cb({ bottom }); } });
-    const stop = async () => { p.onPageScroll(); await clock.wait(450); return [p.data.scrolling, p.data.atEnd]; };
-    assert.deepStrictEqual(await stop(), [false, false], '没有球拍：不缩');
-    p.data.st = { chips: [] };
-    assert.deepStrictEqual(await stop(), [false, true]);
-    bottom = 900;
-    assert.deepStrictEqual(await stop(), [false, false]);
-    p.data.st = null;
-    // 点击直接进添加球拍页，且如果贴边会立刻复位
-    p.onPageScroll();
+    const rcss = fs.readFileSync(path.join(__dirname, '../pages/racket/racket.wxss'), 'utf8');
+    assert.ok(!/ball-|art-lulu|onPageScroll/.test(rxml + rcss + fs.readFileSync(file, 'utf8')) && !fs.existsSync(path.join(__dirname, '../images/art-lulu.png')), '小狗和它的图都删了');
+    assert.ok(/<block wx:if="\{\{cur\}\}">\s*<view class="rk-add-gap"><\/view>\s*<view class="rk-add"[^>]*bindtap="add"/.test(rxml) && !/class="rk-tab rk-add/.test(rxml) && /\.rk-add \{\s*position: fixed; right: 28rpx; bottom: calc\(124rpx \+ env\(safe-area-inset-bottom\)\)/.test(rcss), '添加按钮在右下角、不放顶上那排（12-30 用户要求），只有一支球拍也有');
+    assert.ok(/min-height: calc\(100vh - 100rpx - env\(safe-area-inset-bottom\)\)/.test(rcss) && /\.filled > \.hero \{ flex: 1 0 auto;/.test(rcss), '屏幕高时球拍卡长高，底下不空一大块');
     p.add();
-    assert.deepStrictEqual([p.data.scrolling, nav], [false, ['/pkg-tools/racket-edit/racket-edit']], '点击直接进添加页，不抖动');
+    assert.deepStrictEqual(nav, ['/pkg-tools/racket-edit/racket-edit']);
     // 「在用」不标；球拍卡不写「上次穿线 / 维护 / 打球 / 还没有记录」那一行（2026-12-08），列表页头卡也不写（2026-12-10，在球拍详情里看）
     const rk = { id: 'r1', no: 1, brand: 'wilson', model: 'Clash', status: 'active' };
     p.show({ rackets: [rk, Object.assign({}, rk, { id: 'r2', no: 2, status: 'spare' })], logs: [] });
     assert.deepStrictEqual(p.data.cards.map((c) => [c.status, 'last' in c]), [['', false], ['备用', false]]);
-    // 大屏一屏放得下、没滑过：读完就看一次在不在最底下（2026-12-28）；旧基础库没有 getWindowInfo 也能量
-    rkApi.load = async () => ({ rackets: [rk], logs: [] });
-    bottom = 800; delete pageWx.getWindowInfo; pageWx.getSystemInfoSync = () => ({ windowHeight: 800 });
-    p.setData({ atEnd: false });
-    await p.load();
-    assert.strictEqual(p.data.atEnd, true, '刚打开就缩小，不挡「铅片配重」');
+    assert.ok(!/addLog|class="quick/.test(rxml), '球拍页底下不放快捷记录按钮（12-29 试过，用户觉得丑）');
     const ymd = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-    p.show({ rackets: [rk], logs: [{ id: 'l3', racketId: 'r1', kind: 'string', date: ymd(1), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52 }] });
+    p.show({ rackets: [rk], logs: [{ id: 'l3', racketId: 'r1', kind: 'string', date: ymd(1), main: { brand: 'wilson', model: 'NXT' }, mains: 52, crosses: 52, cost: 100 }] });
     assert.ok(!('last' in p.data.cards[0]), '球拍卡不写上次穿线');
     assert.ok(!/rk-last|item\.last\b/.test(fs.readFileSync(path.join(__dirname, '../pages/racket/racket.wxml'), 'utf8')), '球拍卡没有最近一条记录那一行');
     assert.ok(!p.data.st.chips.some((c) => c.indexOf('常用') >= 0), '只穿过 1 次不算常用');
@@ -1003,19 +1047,11 @@ test('球拍页 LULU 悬浮颠球挂件：滑动时半隐贴边、停滑滑回�
     nav.length = 0;
     ['overgrip', 'string'].forEach((k) => p.logDue({ currentTarget: { dataset: { k } } }));
     assert.deepStrictEqual(nav, ['/pkg-tools/racket-log/racket-log?racket=r1&kind=maint&item=overgrip', '/pkg-tools/racket-log/racket-log?racket=r1&kind=string']);
-    // 切走 Tab 暂停循环动画，切回恢复
-    p.onHide();
-    assert.strictEqual(p.data.paused, true, 'onHide 暂停后台无限循环动画');
-    p.load = () => {};
-    p.onShow();
-    assert.strictEqual(p.data.paused, false, 'onShow 恢复动画');
-    const css = fs.readFileSync(path.join(__dirname, '..', 'pages/racket/racket.wxss'), 'utf8');
-    assert.ok(!/filter:\s*drop-shadow/.test(css) && /animation-play-state:\s*paused/.test(css), '无实时模糊投影滤镜且支持后台暂停');
   });
 });
 
-test('球拍「穿线配方 × 实战胜率」打通（Lab.crossAnalyze + Lab.stringLogStats）：按球线+磅数拆分配方、标出实战顺手配方、磅数区间对比与单盘线在位战绩', () => {
-  const Lab = require('../pkg-tools/utils/racket-lab');
+test('球拍详情：每盘线在位期间的战绩（string-stats）；当天记了打球时长的算那支拍，没记又有两支在用的不算', () => {
+  const Lab = require('../pkg-tools/utils/string-stats');
   const rackets = [{ id: 'r1', no: 1, brand: 'head', model: 'Speed', status: 'active', bought: '2026-01-01' }];
   const logs = [
     // 第 1 盘：RPM Blast 46/46（偏低磅），2 场 1 胜 1 负
@@ -1040,45 +1076,20 @@ test('球拍「穿线配方 × 实战胜率」打通（Lab.crossAnalyze + Lab.st
     mk('m6', '2026-11-15', false, 2, 6),
   ];
 
-  const cross = Lab.crossAnalyze(rackets, logs, matches, 'u1', '2026-12-01');
-  assert.strictEqual(cross.recipeRows.length, 3, '同款 RPM Blast 不同磅数拆成 2 套独立配方');
-  assert.strictEqual(cross.showStringSummary, true, '存在同线多磅数时才展示按球线型号汇总');
-  const best = cross.recipeRows.find((x) => x.best);
-  assert.ok(best && /RPM Blast/.test(best.string) && /50.*48/.test(best.tension), '3 场全胜的 50/48 磅配方标为「顺手」');
-  assert.deepStrictEqual([best.played, best.win, best.lose, best.rate, best.feelText, best.broken], [3, 3, 0, 100, '5★', 1]);
-  assert.ok(K.STRING_TAGS.includes('断线了'), '断线标签与 utils/racket.js 固定选项一致');
-
-  assert.strictEqual(cross.hasTensionCompare, true, '三个磅数区间均有实战，展示磅数区间对比');
-  const mid = cross.tensionBands.find((b) => b.k === 'mid');
-  assert.deepStrictEqual([mid.label, mid.played, mid.win, mid.rate, mid.best], ['48～51.5 磅', 3, 3, 100, true]);
-
-  // 相同引用复用缓存，避免球拍详情页重复全量计算
-  assert.strictEqual(Lab.crossAnalyze(rackets, logs, matches, 'u1', '2026-12-01'), cross, '输入引用未变时命中单槽缓存');
-
   // 单支球拍详情每盘穿线在位实战统计
-  const sl = Lab.stringLogStats(rackets, logs, matches, 'u1', 'r1', '2026-12-01');
+  const sl = Lab.stringLogStats(rackets, logs, matches, 'u1', 'r1');
   assert.strictEqual(sl.byId.s2.text, '实战 3 场 · 3 胜 0 负（100%）');
   assert.strictEqual(sl.byId.s2.good, true);
   assert.strictEqual(sl.byId.s1.text, '实战 2 场 · 1 胜 1 负（50%）');
   assert.strictEqual(sl.current.text, '实战 1 场 · 0 胜 1 负（0%）', '最新一盘线 s3 的在位实战摘要');
+  // 多一支在用的拍：只认当天记过打球时长的（m3）；买球拍之前的比赛不算
+  const two = Lab.stringLogStats(rackets.concat({ id: 'r2', no: 2, brand: 'yonex', model: 'EZONE', status: 'active' }), logs, matches, 'u1', 'r1');
+  assert.deepStrictEqual(Object.keys(two.byId).map((k) => [k, two.byId[k].played]), [['s2', 1]]);
+  const late = Lab.stringLogStats([Object.assign({}, rackets[0], { bought: '2026-11-01' })], logs, matches, 'u1', 'r1');
+  assert.deepStrictEqual(Object.keys(late.byId).sort().map((k) => [k, late.byId[k].played]), [['s2', 2], ['s3', 1]]);
 });
 
 module.exports = T;
-
-test('配重页的圆点按球拍外形算位置：和组件竖放时的画布占比（104%）、方框位置一致，拍头大的往外', () => {
-  const fs = require('fs'), path = require('path');
-  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const js = read('pkg-tools/racket-tune/racket-tune.js');
-  assert.ok(/\.rka-in \{[^}]*top: -2%; width: 52%; height: 104%;/.test(read('components/rk-art/rk-art.wxss')) && /const CM = \(520 \* 1\.04\) \/ 76;/.test(js));
-  assert.ok(/\.dg \.dg-rk \{[^}]*left: 130rpx; top: -91rpx; width: 520rpx; height: 520rpx; transform: rotate\(-90deg\)/.test(read('pkg-tools/racket-tune/racket-tune.wxss')), '方框中心在 (390, 169)');
-  const posOf = new Function('S', 'A', js.slice(js.indexOf('const CM ='), js.indexOf('const PRESETS')) + 'return posOf;')(require('../utils/racket-svg'), require('../utils/racket-art'));
-  const xy = (t) => t.match(/-?\d+(?=rpx)/g).map(Number);
-  const mid = posOf('wilson', 'Clash'), big = posOf('babolat', 'Boost');
-  assert.deepStrictEqual([xy(mid.top)[1], xy(mid.throat)[1], xy(mid.handle)[1]], [169, 169, 169], '拍顶、拍喉、手柄在中线上');
-  assert.strictEqual(xy(mid.nine)[1] + xy(mid.three)[1], 338, '3 点、9 点上下对称');
-  assert.ok(xy(mid.top)[0] < xy(mid.nine)[0] && xy(mid.nine)[0] < xy(mid.throat)[0] && xy(mid.throat)[0] < xy(mid.handle)[0], '拍头朝左');
-  assert.ok(xy(big.nine)[1] < xy(mid.nine)[1], '大拍面的圆点更靠外');
-});
 
 test('球拍小图不画拍线细节（12-28：缩小后糊成杂点）：没写 fine / laid 的用 -t 光影图、拍线画淡；大图和淡紫底上的写 fine', () => {
   const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -1089,7 +1100,7 @@ test('球拍小图不画拍线细节（12-28：缩小后糊成杂点）：没写
   const small = light({}), fine = light({ fine: true }), laid = light({ laid: true });
   assert.deepStrictEqual([small[0], fine[0], laid[0]], ['thin-t', 'thin', 'thin']);
   assert.ok(small[1] !== fine[1] && fine[1] !== laid[1]);
-  assert.ok(/<rk-art class="dg-rk" fine /.test(read('pkg-tools/racket-tune/racket-tune.wxml')) && /<rk-art class="hero-ph" fine /.test(read('pkg-tools/racket-view/racket-view.wxml')));
+  assert.ok(/<rk-art class="hero-ph" fine /.test(read('pkg-tools/racket-view/racket-view.wxml')));
 });
 
 test('拍臂换色（throat 涂装）只有一刀，横着绕拍臂、在接口下面；硬换色的地方留一点过渡（以前几道细条顺着拍臂拉长，像划痕，12-28）', () => {

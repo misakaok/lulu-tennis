@@ -22,5 +22,6 @@
 .dp-cv { position: absolute; left: 0; top: 0; width: 686rpx; display: block; }
 .dp-cv.front { z-index: 2; }
 .dp-cv.back { z-index: 1; pointer-events: none; }
+.dp-cv.parked { left: -800rpx; } /* 不用的那块挪出卡片，层级没换过来也盖不住新图 */
 
 .dp-foot-btn { margin-top: 26rpx; }

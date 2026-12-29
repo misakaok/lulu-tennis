@@ -2,8 +2,7 @@
 //   支持全部 4 种活动形式：淘汰赛（bracket）、小组赛（groups）、小组赛＋淘汰赛（groups_ko）、红蓝对抗（redblue）。
 const E = require('../../utils/event');
 const C = require('../../utils/cup');
-const H = require('../../utils/highlight');
-const { colorOf, initialOf, isNormal } = require('../../utils/rules');
+const { colorOf, initialOf } = require('../../utils/rules');
 
 const W = 750;
 const PAD = 36;
@@ -57,28 +56,11 @@ function formatPlace(d) {
 }
 
 // 整理绘图模型（纯数据，便于计算精准画布总高度和单测校验）
-function scoreStrOf(sets) {
-  const numOpt = (v) => (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
-  return (sets || []).map((s) => {
-    const a = Number(s.a), b = Number(s.b);
-    if (!Number.isFinite(a) || !Number.isFinite(b)) return '';
-    const ta = numOpt(s.tbA), tb = numOpt(s.tbB);
-    const minTb = ta !== null && tb !== null ? Math.min(ta, tb) : null;
-    return `${a}-${b}${minTb !== null ? `(${minTb})` : ''}`;
-  }).filter(Boolean).join(' / ');
-}
-
-const hasTbNum = (v) => v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v));
-function isTiebreakSet(s) {
-  // 对齐 utils/highlight.js（hasTb）：只认真实记录的抢七小分，不靠局分差 1 猜
-  return !!(s && hasTbNum(s.tbA) && hasTbNum(s.tbB));
-}
-
 function buildModel(draw, matches, opts) {
   const d = draw || {};
   const ms = matches || [];
   const o = opts || {};
-  const mode = o.mode === 'summary' ? 'summary' : (o.mode === 'compact' || o.compact ? 'compact' : 'full');
+  const mode = o.mode === 'compact' || o.compact ? 'compact' : 'full';
   const compact = mode === 'compact';
   // 外传名字（pkg-tools/utils/mask.js）：没同意公开展示的人写「球友」。nameOf 按个人换，双打队名按成员逐个换再拼起来
   const who = typeof o.nameOf === 'function' ? o.nameOf : null;
@@ -129,10 +111,8 @@ function buildModel(draw, matches, opts) {
   else if (progress.done > 0) { statusText = `进行中 · ${progress.done}/${progress.total} 场`; }
 
   let runnerUp = '';
-  let runnerUpMembers = [];
   let finalScore = '';
   let finalNote = '';
-  let semis = [];
   let groups = [];
   let rounds = [];
   let third = null;
@@ -143,7 +123,7 @@ function buildModel(draw, matches, opts) {
     const names = (l) => (who ? l.map(who) : l.slice()); // 双打的两个人临时搭，不在 draws.teams 里，按场上的人逐个换
     const side = (x) => ({ score: x.score, games: x.games, names: names(x.members) });
     rb = { red: side(v.red), blue: side(v.blue), winner: v.winner, text: E.redblueText(v), byGames: v.over && v.red.score === v.blue.score, matches: [] };
-    if (mode !== 'summary') rb.matches = v.fixtures.map((f) => ({
+    rb.matches = v.fixtures.map((f) => ({
       label: f.stage,
       slot: slotsMap[f.key] || '',
       aName: E.teamLabel(names(f.aMembers)),
@@ -245,14 +225,8 @@ function buildModel(draw, matches, opts) {
         const fin = lastRd && lastRd.matches && lastRd.matches[0];
         if (fin && fin.done) {
           runnerUp = fin.winner === 'a' ? fin.bName : fin.aName;
-          runnerUpMembers = fin.winner === 'a' ? fin.bMembers : fin.aMembers;
           const rawFin = v.rounds && v.rounds[v.rounds.length - 1] && v.rounds[v.rounds.length - 1].matches && v.rounds[v.rounds.length - 1].matches[0];
-          if (rawFin && rawFin.sets && rawFin.sets.length) {
-            const champSets = fin.winner === 'b'
-              ? rawFin.sets.map((s) => ({ a: s.b, b: s.a, tbA: s.tbB, tbB: s.tbA }))
-              : rawFin.sets;
-            finalScore = scoreStrOf(champSets);
-          } else if (isTeam && rawFin && rawFin.tie && Array.isArray(rawFin.tie.wins)) {
+          if (isTeam && rawFin && rawFin.tie && Array.isArray(rawFin.tie.wins)) {
             const wA = rawFin.tie.wins[0], wB = rawFin.tie.wins[1];
             const cw = fin.winner === 'b' ? wB : wA;
             const lw = fin.winner === 'b' ? wA : wB;
@@ -265,165 +239,8 @@ function buildModel(draw, matches, opts) {
           }
         }
       }
-      if (rounds.length >= 2) {
-        const semiRd = rounds[rounds.length - 2];
-        if (semiRd && semiRd.matches && semiRd.matches.length === 2) {
-          semiRd.matches.forEach((sm) => {
-            if (!sm.done || sm.auto) return;
-            const loser = sm.winner === 'a' ? sm.bName : sm.aName;
-            const lMem = sm.winner === 'a' ? sm.bMembers : sm.aMembers;
-            if (loser && loser !== '轮空' && loser !== '待定') semis.push({ name: loser, members: lMem });
-          });
-        }
-      }
     }
   }
-
-  // 一屏单站战报数据（全部人名严格经 who / mem / ent 脱敏）
-  let totalGames = 0;
-  let tbCount = 0;
-  let bagelCount = 0;
-  let closest = null;
-  let biggest = null;
-  const winBoard = Object.create(null);
-  const teamOfMember = Object.create(null);
-  if (isTeam) {
-    (d.entrants || []).forEach((tName) => {
-      E.membersOf(d, tName).forEach((mName) => { if (mName && !teamOfMember[mName]) teamOfMember[mName] = tName; });
-    });
-  }
-  const addBoard = (rawName, rawMembers, won, gf, ga) => {
-    if (!rawName) return;
-    const key = rawName;
-    let r = winBoard[key];
-    if (!r) {
-      const hasEntry = !!(d.teams && Object.prototype.hasOwnProperty.call(d.teams, rawName)) || (d.entrants || []).indexOf(rawName) >= 0;
-      const members = hasEntry ? mem(rawName)
-        : (Array.isArray(rawMembers) && rawMembers.length ? (who ? rawMembers.map(who) : rawMembers.slice()) : mem(rawName));
-      r = winBoard[key] = { raw: rawName, name: E.teamLabel(members), members, win: 0, lose: 0, diff: 0 };
-    }
-    if (won) r.win++; else r.lose++;
-    r.diff += (gf - ga);
-  };
-  const normMatches = E.dedupe(ms || []).filter((x) => {
-    if (!x) return false;
-    if (d._id && x.drawId && x.drawId !== d._id) return false;
-    return isNormal(x) && (x.winner === 'a' || x.winner === 'b') && Array.isArray(x.sets) && x.sets.length > 0;
-  });
-  normMatches.forEach((x) => {
-    let ga = 0, gb = 0, hasTb = false;
-    x.sets.forEach((s) => {
-      const a = Number(s.a), b = Number(s.b);
-      if (!Number.isFinite(a) || !Number.isFinite(b)) return;
-      ga += a; gb += b;
-      if (isTiebreakSet(s)) { tbCount++; hasTb = true; }
-    });
-    const bagels = H.bagelSets(x, 'a') + H.bagelSets(x, 'b');
-    const hasBagel = bagels > 0;
-    bagelCount += bagels;
-    totalGames += ga + gb;
-    // 优先取 aRaw / bRaw（与 d.entrants 及 Mask.masker 对齐），避免已公开展示的球友改名后被误脱敏为「球友」
-    const aArr = Array.isArray(x.aRaw) && x.aRaw.length ? x.aRaw : (Array.isArray(x.a) ? x.a : []);
-    const bArr = Array.isArray(x.bRaw) && x.bRaw.length ? x.bRaw : (Array.isArray(x.b) ? x.b : []);
-    const aLabel = aArr.length ? E.teamLabel(who ? aArr.map(who) : aArr) : '';
-    const bLabel = bArr.length ? E.teamLabel(who ? bArr.map(who) : bArr) : '';
-    const winLabel = x.winner === 'a' ? aLabel : bLabel;
-    const loseLabel = x.winner === 'a' ? bLabel : aLabel;
-    const sc = scoreStrOf(x.winner === 'a' ? x.sets : x.sets.map((s) => ({ a: s.b, b: s.a, tbA: s.tbB, tbB: s.tbA })));
-    const margin = Math.abs(ga - gb);
-    const sumG = ga + gb;
-    if (winLabel && loseLabel && sc) {
-      const cRank = (hasTb ? 0 : 100) + margin * 10 - sumG * 0.01;
-      if (!closest || cRank < closest.rank) {
-        closest = { id: x._id || sc, rank: cRank, hasTb, title: hasTb ? '抢七焦点战' : '全场最胶着', line: `${winLabel}  ${sc}  ${loseLabel}` };
-      }
-      if (margin >= 3) {
-        const bRank = margin * 100 + (hasBagel ? 50 : 0);
-        if (!biggest || bRank > biggest.rank) {
-          biggest = { id: x._id || sc, rank: bRank, hasBagel, title: hasBagel ? '完胜零封' : '最大分差', line: `${winLabel}  ${sc}  ${loseLabel}` };
-        }
-      }
-    }
-    if (isRb) {
-      aArr.forEach((n) => addBoard(n, [n], x.winner === 'a', ga, gb));
-      bArr.forEach((n) => addBoard(n, [n], x.winner === 'b', gb, ga));
-    } else if (isTeam) {
-      const ta = aArr.map((n) => teamOfMember[n]).find(Boolean) || x.ea || (aArr.length ? E.teamLabel(aArr) : '');
-      const tb = bArr.map((n) => teamOfMember[n]).find(Boolean) || x.eb || (bArr.length ? E.teamLabel(bArr) : '');
-      if (ta && tb) {
-        addBoard(ta, aArr, x.winner === 'a', ga, gb);
-        addBoard(tb, bArr, x.winner === 'b', gb, ga);
-      }
-    } else {
-      const ea = x.ea || (aArr.length ? E.teamLabel(aArr) : '');
-      const eb = x.eb || (bArr.length ? E.teamLabel(bArr) : '');
-      if (ea && eb) {
-        addBoard(ea, aArr, x.winner === 'a', ga, gb);
-        addBoard(eb, bArr, x.winner === 'b', gb, ga);
-      }
-    }
-  });
-
-  const highlights = [];
-  if (closest) highlights.push({ tag: closest.title, text: closest.line, lime: closest.hasTb });
-  if (biggest && (!closest || biggest.id !== closest.id)) highlights.push({ tag: biggest.title, text: biggest.line, lime: false });
-  const statBits = [];
-  if (tbCount) statBits.push(`${tbCount} 次抢七`);
-  if (bagelCount) statBits.push(`${bagelCount} 盘零封`);
-  if (statBits.length && highlights.length < 3) {
-    highlights.push({ tag: '关键数据', text: `本站共打出 ${statBits.join(' · ')}`, lime: false });
-  }
-  const boardList = Object.values(winBoard).sort((x, y) => y.win - x.win || y.diff - x.diff || x.lose - y.lose);
-  if (highlights.length < 3 && boardList.length && boardList[0].win >= 2) {
-    const top = boardList[0];
-    const diffStr = top.diff > 0 ? `+${top.diff}` : `${top.diff}`;
-    highlights.push({
-      tag: top.lose === 0 ? '全胜领跑' : '最多胜场',
-      text: `${top.name} · ${top.win} 胜 ${top.lose} 负（净胜 ${diffStr} 局）`,
-      lime: top.lose === 0,
-    });
-  }
-
-  // 小组赛用的简明榜（最多展示 4 条）
-  let topRows = [];
-  if (!progress.champion) {
-    if (groups.length === 1 && groups[0].table.length) {
-      topRows = groups[0].table.slice(0, 3).map((r, i) => ({
-        badge: r.rank ? `第 ${r.rank} 名` : '—',
-        name: r.name,
-        members: r.members,
-        stat: `${r.win}胜${r.lose}负 · ${r.diffText}`,
-        hi: i === 0,
-      }));
-    } else if (groups.length > 1) {
-      topRows = groups.map((g) => {
-        const leader = g.table[0];
-        return leader ? {
-          badge: `${g.name}第 1`,
-          name: leader.name,
-          members: leader.members,
-          stat: `${leader.win}胜${leader.lose}负 · ${leader.diffText}`,
-          hi: g.done === g.total && g.total > 0,
-        } : null;
-      }).filter(Boolean).slice(0, 4);
-    }
-  }
-
-  const summary = {
-    stats: [
-      { v: `${entCnt}`, l: isDouble ? '参加队伍' : '参加人数' },
-      { v: progress.total && progress.done === progress.total ? `${progress.done}` : `${progress.done}/${progress.total}`, l: '完赛场次' },
-      { v: totalGames ? `${totalGames}` : '—', l: '累计局数' },
-    ],
-    finalScore,
-    finalNote,
-    runnerUpMembers,
-    semis: semis.slice(0, 2),
-    topRows,
-    highlights: highlights.slice(0, 3),
-    done: progress.done,
-    total: progress.total,
-  };
 
   const subParts = [modeLbl, E.typeText(d), catLbl, entCnt ? `${entCnt} ${unit}` : '', when].filter(Boolean);
   return {
@@ -446,7 +263,8 @@ function buildModel(draw, matches, opts) {
     rounds,
     third,
     rb,
-    summary,
+    finalScore, // 遭遇赛决赛比分（冠军在前），写在冠军卡下面
+    finalNote,
   };
 }
 
@@ -481,14 +299,7 @@ function roundLayout(m, rd) {
   const rows = Math.ceil(rd.matches.length / cols);
   return { cols, cardH, h: rows * cardH + Math.max(0, rows - 1) * MATCH_GAP };
 }
-// 战报里亚军 + 四强的高度：遭遇赛一队一行，其他两张卡并排
-function podiumHeight(m, sm) {
-  const semis = (sm.semis || []).length;
-  if (m.isTeam) return 20 + ((m.runnerUp ? 1 : 0) + semis) * 60;
-  return semis >= 2 ? 132 : 108;
-}
-
-// 红蓝对抗总比分卡：两队大比分 + 名单两栏（长图和战报共用）
+// 红蓝对抗总比分卡：两队大比分 + 名单两栏
 const RB_ROW = 44;
 const rbHeight = (rb) => 168 + Math.max(rb.red.names.length, rb.blue.names.length) * RB_ROW + 24;
 function drawRedblue(ctx, rb, y) {
@@ -542,31 +353,7 @@ function drawRedblue(ctx, rb, y) {
   return h;
 }
 
-function measureSummaryHeight(m) {
-  const sm = m.summary || { stats: [], semis: [], topRows: [], highlights: [] };
-  let y = PAD;
-  y += HERO_H_BASE + (m.place ? 30 : 0) + (m.tags.length ? 46 : 0) + SEC_GAP;
-  if (m.champion) {
-    const hasSub = !!(m.runnerUp || (sm.semis && sm.semis.length));
-    const subH = podiumHeight(m, sm);
-    y += 196 + (hasSub ? 14 + subH : 0) + SEC_GAP;
-  } else if (m.rb) {
-    y += rbHeight(m.rb) + SEC_GAP;
-  } else if (sm.topRows && sm.topRows.length) {
-    y += 62 + sm.topRows.length * 64 + 18 + SEC_GAP;
-  }
-  y += 116 + SEC_GAP; // 3 列核心数据条
-  if (sm.highlights && sm.highlights.length) {
-    y += 60 + sm.highlights.length * 76 + 18 + SEC_GAP;
-  } else {
-    y += 88 + SEC_GAP;
-  }
-  y += 58;
-  return Math.max(760, Math.round(y));
-}
-
 function measureHeight(m) {
-  if (m && m.mode === 'summary') return measureSummaryHeight(m);
   let y = PAD;
   y += HERO_H_BASE + (m.place ? 30 : 0) + (m.tags.length ? 46 : 0) + SEC_GAP;
   if (m.champion) y += champH(m) + SEC_GAP;
@@ -901,12 +688,14 @@ function drawTieCard(ctx, f, x, y, w, h, spotlight) {
   });
   drawTieScore(ctx, f, cx, y + 56, 40);
   // 比分下面：场次名、比局数的说明；没打的写时间场地
-  const lines = [f.label, f.done ? f.tieNote : ''].filter(Boolean);
+  // 「局数 5:5 · 看双打」中间一行放不下（两边是名字），拆成两行；三行时排紧一点
+  const lines = [f.label].concat(f.done && f.tieNote ? f.tieNote.split(' · ') : []).filter(Boolean);
+  const top = lines.length > 2 ? 88 : 92, step = lines.length > 2 ? 21 : 24;
   ctx.textAlign = 'center';
   lines.forEach((t, i) => {
     ctx.fillStyle = i || !f.label ? '#6E6EA3' : '#84849E';
     ctx.font = `17px ${FONT}`;
-    ctx.fillText(fitText(ctx, t, half * 2 + 6), cx, y + 92 + i * 24);
+    ctx.fillText(fitText(ctx, t, half * 2 + 6), cx, y + top + i * step);
   });
   if (!f.done && f.slot) {
     ctx.fillStyle = '#6E6EA3';
@@ -1011,297 +800,6 @@ function paintBody(ctx, model, genDate) {
   }
   y += heroH + SEC_GAP;
 
-  // ── 一屏单站战报模式 ──
-  if (m.mode === 'summary') {
-    const sm = m.summary || { stats: [], semis: [], topRows: [], highlights: [] };
-
-    // A. 冠军 / 焦点领奖台
-    if (m.champion) {
-      const hasSub = !!(m.runnerUp || (sm.semis && sm.semis.length));
-      // 冠军大卡（柔和黄绿渐变底 + 品牌边框）
-      roundRect(ctx, PAD, y, CARD_W, 196, 28);
-      const cg = ctx.createLinearGradient(PAD, y, PAD + CARD_W, y + 196);
-      cg.addColorStop(0, '#F6FBE0');
-      cg.addColorStop(1, '#FFFFFF');
-      ctx.fillStyle = cg;
-      ctx.fill();
-      ctx.strokeStyle = '#C9E33A';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      // 顶部：冠军徽章 + 决赛比分
-      roundRect(ctx, PAD + 26, y + 24, 96, 38, 19);
-      ctx.fillStyle = '#C9E33A';
-      ctx.fill();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#2E3600';
-      ctx.font = `bold 21px ${FONT}`;
-      ctx.fillText('本站冠军', PAD + 26 + 48, y + 43);
-
-      if (sm.finalScore) {
-        ctx.font = `bold 20px ${NUM_FONT}`;
-        const fTxt = `决赛 ${m.isTeam ? sm.finalScore.replace('-', ':') : sm.finalScore}${sm.finalNote ? ` · ${sm.finalNote}` : ''}`;
-        const fw = ctx.measureText(fTxt).width + 28;
-        roundRect(ctx, PAD + CARD_W - 26 - fw, y + 24, fw, 38, 19);
-        ctx.fillStyle = '#EFEFF8';
-        ctx.fill();
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#4F4F7D';
-        ctx.fillText(fTxt, PAD + CARD_W - 26 - fw / 2, y + 43);
-      }
-
-      // 主体：大头像 + 冠军名
-      let cx = PAD + 28;
-      if (m.isTeam) drawTrio(ctx, m.championMembers, PAD + 20, CARD_W - 40, y + 104, 32, 28);
-      else {
-      if (m.championMembers && m.championMembers.length) {
-        const avW = drawAvatars(ctx, m.championMembers, cx + 34, y + 124, 34);
-        cx += avW + 20;
-      }
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#2E2E4A';
-      ctx.font = `bold 42px ${FONT}`;
-      ctx.fillText(fitText(ctx, m.champion, PAD + CARD_W - cx - 26), cx, y + 118);
-      ctx.fillStyle = '#587400';
-      ctx.font = `21px ${FONT}`;
-      ctx.fillText(m.isDouble ? '默契夺冠组合' : '单站最高荣誉', cx, y + 156);
-      }
-      y += 196;
-
-      // 下方并排：亚军 + 四强（四强每位都画头像 + 名字，2 位四强纵向排两行避免挤占截断）
-      if (hasSub) {
-        y += 14;
-        const hasSemi = !!(sm.semis && sm.semis.length);
-        const multiSemi = hasSemi && sm.semis.length >= 2;
-        const subH = podiumHeight(m, sm);
-        const subW = hasSemi && m.runnerUp ? (CARD_W - 14) / 2 : CARD_W;
-        let sx = PAD;
-        if (m.isTeam) {
-          // 遭遇赛：亚军、四强一队一行，三个名字写全
-          roundRect(ctx, PAD, y, CARD_W, subH, 24);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(132, 132, 182, 0.16)';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-          const list = (m.runnerUp ? [{ tag: '亚军', name: m.runnerUp, members: sm.runnerUpMembers }] : [])
-            .concat((sm.semis || []).map((x) => ({ tag: '四强', name: x.name, members: x.members })));
-          list.forEach((x, i) => {
-            const cy = y + 10 + i * 60 + 30;
-            roundRect(ctx, PAD + 24, cy - 15, 66, 30, 15);
-            ctx.fillStyle = x.tag === '亚军' ? '#E6E6F4' : '#F2F2F8';
-            ctx.fill();
-            ctx.textAlign = 'center';
-            ctx.fillStyle = x.tag === '亚军' ? '#4F4F7D' : '#70708C';
-            ctx.font = `bold 18px ${FONT}`;
-            ctx.fillText(x.tag, PAD + 57, cy + 0.5);
-            const tx = PAD + 108 + drawAvatars(ctx, x.members, PAD + 108 + 20, cy, 20) + 14;
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#2E2E4A';
-            ctx.fillText(teamText(ctx, x.members, x.name, PAD + CARD_W - 24 - tx, 24, 18, x.tag === '亚军'), tx, cy + 0.5);
-          });
-        }
-        if (m.runnerUp && !m.isTeam) {
-          roundRect(ctx, sx, y, subW, subH, 24);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(132, 132, 182, 0.16)';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          roundRect(ctx, sx + 20, y + 16, 66, 28, 14);
-          ctx.fillStyle = '#EFEFF8';
-          ctx.fill();
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#4F4F7D';
-          ctx.font = `bold 18px ${FONT}`;
-          ctx.fillText('亚军', sx + 20 + 33, y + 30);
-
-          const ruCy = multiSemi ? y + 86 : y + 72;
-          const ruR = multiSemi ? 20 : 18;
-          let rx = sx + 20;
-          if (sm.runnerUpMembers && sm.runnerUpMembers.length) {
-            const aw = drawAvatars(ctx, sm.runnerUpMembers, rx + ruR, ruCy, ruR);
-            rx += aw + 12;
-          }
-          ctx.textAlign = 'left';
-          ctx.fillStyle = '#2E2E4A';
-          ctx.font = `bold 26px ${FONT}`;
-          ctx.fillText(fitText(ctx, m.runnerUp, sx + subW - rx - 18), rx, ruCy);
-          sx += subW + 14;
-        }
-        if (hasSemi && !m.isTeam) {
-          const rw = m.runnerUp ? subW : CARD_W;
-          roundRect(ctx, sx, y, rw, subH, 24);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(132, 132, 182, 0.16)';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          roundRect(ctx, sx + 20, y + 16, 66, 28, 14);
-          ctx.fillStyle = '#F2F2F8';
-          ctx.fill();
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#70708C';
-          ctx.font = `bold 18px ${FONT}`;
-          ctx.fillText('四强', sx + 20 + 33, y + 30);
-
-          sm.semis.forEach((s, si) => {
-            const r = multiSemi ? 14 : 18;
-            const cy = multiSemi ? (y + 68 + si * 36) : (y + 72);
-            let tx = sx + 20;
-            if (s.members && s.members.length) {
-              const aw = drawAvatars(ctx, s.members, tx + r, cy, r);
-              tx += aw + 10;
-            }
-            ctx.textAlign = 'left';
-            ctx.fillStyle = '#323252';
-            ctx.font = `bold ${multiSemi ? 22 : 24}px ${FONT}`;
-            ctx.fillText(fitText(ctx, s.name, sx + rw - tx - 18), tx, cy);
-          });
-        }
-        y += subH;
-      }
-      y += SEC_GAP;
-    } else if (m.rb) {
-      y += drawRedblue(ctx, m.rb, y) + SEC_GAP;
-    } else if (sm.topRows && sm.topRows.length) {
-      const th = 62 + sm.topRows.length * 64 + 18;
-      roundRect(ctx, PAD, y, CARD_W, th, 28);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(132, 132, 182, 0.16)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#323252';
-      ctx.font = `bold 25px ${FONT}`;
-      ctx.fillText('各组领跑与排名', PAD + 26, y + 34);
-
-      let ry = y + 62;
-      sm.topRows.forEach((r, idx) => {
-        if (idx > 0) {
-          ctx.beginPath();
-          ctx.moveTo(PAD + 26, ry);
-          ctx.lineTo(PAD + CARD_W - 26, ry);
-          ctx.strokeStyle = '#F2F2F8';
-          ctx.lineWidth = 1;
-          ctx.stroke();
-        }
-        const midY = ry + 32;
-        roundRect(ctx, PAD + 26, midY - 16, 86, 32, 16);
-        ctx.fillStyle = r.hi ? '#C9E33A' : '#EFEFF8';
-        ctx.fill();
-        ctx.textAlign = 'center';
-        ctx.fillStyle = r.hi ? '#2E3600' : '#4F4F7D';
-        ctx.font = `bold 18px ${FONT}`;
-        ctx.fillText(r.badge, PAD + 26 + 43, midY + 0.5);
-
-        let nx = PAD + 126;
-        if (r.members && r.members.length) {
-          const aw = drawAvatars(ctx, r.members, nx + 16, midY, 16);
-          nx += aw + 12;
-        }
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#6E6EA3';
-        ctx.font = `bold 21px ${NUM_FONT}`;
-        const stW = ctx.measureText(r.stat).width;
-        ctx.fillText(r.stat, PAD + CARD_W - 26, midY + 0.5);
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#2E2E4A';
-        ctx.font = `bold 25px ${FONT}`;
-        ctx.fillText(fitText(ctx, r.name, PAD + CARD_W - 42 - stW - nx), nx, midY + 0.5);
-        ry += 64;
-      });
-      y += th + SEC_GAP;
-    }
-
-    // B. 3 列核心数据条
-    const stats = sm.stats || [];
-    const colGap = 14;
-    const colW = (CARD_W - colGap * 2) / 3;
-    stats.slice(0, 3).forEach((st, idx) => {
-      const bx = PAD + idx * (colW + colGap);
-      roundRect(ctx, bx, y, colW, 116, 24);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(132, 132, 182, 0.14)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#4F4F7D';
-      ctx.font = `bold 40px ${NUM_FONT}`;
-      ctx.fillText(st.v, bx + colW / 2, y + 48);
-      ctx.fillStyle = '#70708C';
-      ctx.font = `20px ${FONT}`;
-      ctx.fillText(st.l, bx + colW / 2, y + 88);
-    });
-    ctx.textAlign = 'left';
-    y += 116 + SEC_GAP;
-
-    // C. 精彩数据速览
-    if (sm.highlights && sm.highlights.length) {
-      const hh = 60 + sm.highlights.length * 76 + 18;
-      roundRect(ctx, PAD, y, CARD_W, hh, 28);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(132, 132, 182, 0.14)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#323252';
-      ctx.font = `bold 25px ${FONT}`;
-      ctx.fillText('本站数据速览', PAD + 26, y + 34);
-
-      let hy = y + 60;
-      sm.highlights.forEach((hl) => {
-        roundRect(ctx, PAD + 22, hy + 6, CARD_W - 44, 62, 18);
-        ctx.fillStyle = hl.lime ? '#F4F9E3' : '#F6F6FB';
-        ctx.fill();
-
-        ctx.font = `bold 18px ${FONT}`;
-        const tw = ctx.measureText(hl.tag).width + 24;
-        roundRect(ctx, PAD + 36, hy + 21, tw, 32, 16);
-        ctx.fillStyle = hl.lime ? '#C9E33A' : '#E6E6F4';
-        ctx.fill();
-        ctx.textAlign = 'center';
-        ctx.fillStyle = hl.lime ? '#2E3600' : '#4F4F7D';
-        ctx.fillText(hl.tag, PAD + 36 + tw / 2, hy + 37.5);
-
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#2E2E4A';
-        ctx.font = `bold 22px ${FONT}`;
-        const tx = PAD + 36 + tw + 14;
-        ctx.fillText(fitText(ctx, hl.text, PAD + CARD_W - 36 - tx), tx, hy + 37.5);
-        hy += 76;
-      });
-      y += hh + SEC_GAP;
-    } else {
-      roundRect(ctx, PAD, y, CARD_W, 88, 24);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fill();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#70708C';
-      ctx.font = `22px ${FONT}`;
-      ctx.fillText('待开打 · 录分后自动汇总本站战报', W / 2, y + 44);
-      ctx.textAlign = 'left';
-      y += 88 + SEC_GAP;
-    }
-
-    // D. 底部页脚
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#9090AA';
-    ctx.font = `20px ${FONT}`;
-    ctx.fillText(`LULU 网球 · 单站战报${genDate ? ' · ' + genDate : ''}`, W / 2, H - 28);
-    ctx.textAlign = 'left';
-    return H;
-  }
-
   // ── 2. 冠军高光横幅（完赛出冠军时展示） ──
   if (m.champion) {
     roundRect(ctx, PAD, y, CARD_W, champH(m), 28);
@@ -1317,7 +815,7 @@ function paintBody(ctx, model, genDate) {
     if (m.isTeam) {
       drawTrio(ctx, m.championMembers, PAD + 116, CARD_W - 132, y + 50, 32, 26);
       if (m.runnerUp) {
-        const { finalScore: fin = '', finalNote: note = '' } = m.summary || {};
+        const { finalScore: fin = '', finalNote: note = '' } = m;
         ctx.textAlign = 'center';
         ctx.fillStyle = '#70708C';
         ctx.fillText(teamText(ctx, null, `决赛${fin ? ' ' + fin.replace('-', ':') : ''}${note ? `（${note}）` : ''} 胜 ${m.runnerUp}`, CARD_W - 60, 21, 17, false), W / 2, y + 152);

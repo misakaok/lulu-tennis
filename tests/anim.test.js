@@ -41,11 +41,11 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   // 排行页不做动画（2026-12-06 用户要求去掉领奖台入场；12-14 改版为方案 C 紧凑型体育播报台）；表格（名次行、胜率条）也不做
   const rkw = fs.readFileSync(path.join(__dirname, '..', 'pages', 'rank', 'rank.wxml'), 'utf8');
   assert.ok(/class="stage bg-host"/.test(rkw) && /class="c-hero /.test(rkw) && /class="c-run"/.test(rkw) && !/animation-delay|pod-in|medal-in|base-in|ani-/.test(rkw), '排行榜播报台不做入场动画');
-  // 球拍页的球拍卡片不做入场动画（2026-12-06 用户要求去掉）；右下角小狗颠球照旧
+  // 球拍页的球拍卡片不做入场动画（2026-12-06 用户要求去掉）
   // 球拍详情也不做动画（2026-12-06 用户要求：点进去不要动画）
   assert.ok(!/ani-|animation/.test(read('pkg-tools/racket-view/racket-view.wxml') + read('pkg-tools/racket-view/racket-view.wxss')), '球拍详情不做动画');
   const rkx = read('pages/racket/racket.wxml');
-  assert.ok(!/ani-|animation-delay/.test(rkx) && /animation: rk-idle-ball/.test(read('pages/racket/racket.wxss')), '球拍卡片不做入场动画，小狗照旧颠球');
+  assert.ok(!/ani-|animation/.test(rkx + read('pages/racket/racket.wxss')), '球拍页不做动画（颠球小狗 12-30 用户要求删）');
   assert.ok(/class="tr \{\{item\.key === myKey \? 'me' : ''\}\}" data-key/.test(rkw), '排行榜表格行不要入场动画');
   // 点球员进主页不加按下反馈（2026-12-13 用户说点头像闪一下白：行按下变淡到一半，跳转时还没恢复）：播报台（冠军 / 亚季军）、榜单行、蛋榜名字
   assert.ok(!/class="(?:tr|c-hero|c-lead|c-run|eg-p)[^"]*"[^>]*hover-class/.test(rkw) && (rkw.match(/bindtap="tapPlayer"/g) || []).length === 4, '排行页点球员不加按下反馈');
@@ -78,7 +78,7 @@ test('页面接入：战绩、排行、球拍切 tab 回来都不重播（无 pl
   assert.ok(!/ani-wait/.test(fs.readFileSync(path.join(__dirname, '..', 'app.wxss'), 'utf8')), 'app.wxss 不再有 .ani-wait*');
 });
 
-test('只留三处动画（2026-12-06 用户要求）：活动首页顶部轮播、「报名中」呼吸光点、球拍页小狗颠球；其余页面不做动画和过渡、不平滑滚动', () => {
+test('只留两处动画（2026-12-06 用户要求）：活动首页顶部轮播、「报名中」呼吸光点；其余页面不做动画和过渡、不平滑滚动', () => {
   const fs = require('fs');
   const path = require('path');
   const root = path.join(__dirname, '..');
@@ -89,7 +89,7 @@ test('只留三处动画（2026-12-06 用户要求）：活动首页顶部轮播
   files.filter((f) => f.endsWith('.wxss')).forEach((f) => {
     const rel = path.relative(root, f), css = strip(fs.readFileSync(f, 'utf8'));
     const lines = css.split('\n').filter((l) => /animation|@keyframes|transition|will-change/.test(l));
-    const allowed = rel === 'app.wxss' ? /ani-pulse/ : rel === path.join('pages', 'draw', 'draw.wxss') ? /hero-slide|hero-dot-i/ : rel === path.join('pages', 'racket', 'racket.wxss') ? /rk-idle|ball-|transition: transform 0\.28s|^\s*transition:/ : null;
+    const allowed = rel === 'app.wxss' ? /ani-pulse/ : rel === path.join('pages', 'draw', 'draw.wxss') ? /hero-slide|hero-dot-i/ : null;
     lines.forEach((l) => assert.ok(allowed && allowed.test(l), rel + ' 不应有动画：' + l.trim()));
   });
   files.filter((f) => f.endsWith('.wxml')).forEach((f) => {
@@ -106,7 +106,6 @@ test('只留三处动画（2026-12-06 用户要求）：活动首页顶部轮播
   assert.match(css, /\.pulse::after \{[^}]*animation: ani-pulse 2\.2s ease-out infinite; \}/);
   assert.match(fs.readFileSync(path.join(root, 'pages/draw/draw.wxml'), 'utf8'), /<view wx:if="\{\{item\.st === 'sign' && !\(item\.sign && item\.sign\.full\)\}\}" class="pulse"><\/view>\{\{item\.status\.text\}\}/);
   assert.match(fs.readFileSync(path.join(root, 'pages/draw/draw.wxss'), 'utf8'), /\.hero-slide\.on \{[^}]*transition: opacity 0\.6s ease; \}/, '首页轮播照旧');
-  assert.match(fs.readFileSync(path.join(root, 'pages/racket/racket.wxss'), 'utf8'), /\.ball-add \.ball-btn \{ animation: rk-idle-ball/, '小狗照旧颠球');
   assert.match(css, /\n\.tap-on \{ opacity: 0\.86; \}/, '按下立刻变淡，不渐变');
   assert.match(css, /\.num \{ font-family: "DIN Alternate", "Avenir Next Condensed", "Roboto Condensed", -apple-system, Roboto, sans-serif;/);
   // 毛玻璃块：半透明底不低于 0.16（不支持模糊的老机型照样看得清）。
@@ -246,7 +245,7 @@ test('战绩页背景与记分牌（2026-11-25）：我的战绩卡对角柔光�
   const xml = read('pages/index/index.wxml'), css = read('pages/index/index.wxss');
   const rule = (sel) => { const m = css.match(new RegExp('\\n' + sel.replace(/[.:()]/g, '\\$&') + ' \\{([^}]*)\\}')); return m ? m[1] : ''; };
   // 页顶淡紫柔幕去掉了（2026-12-28 用户要求）：导航栏下面直接是页面灰底
-  ['pages/index/index', 'pages/rank/rank', 'pages/racket/racket', 'pages/me/me', 'pkg-tools/report/report', 'pkg-tools/racket-lab/racket-lab', 'pkg-tools/racket-tune/racket-tune'].forEach((p) => {
+  ['pages/index/index', 'pages/rank/rank', 'pages/racket/racket', 'pages/me/me', 'pkg-tools/report/report'].forEach((p) => {
     const s = read(p + '.wxss');
     assert.ok(!/\.page::before|(?:^|\n)page \{/.test(s), p + ' 页顶不垫柔幕、不改页面底色');
   });

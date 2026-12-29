@@ -25,6 +25,7 @@ Page({
     cvH: 1000, // 卡片高度 = 上面那块画布的高度
     cvHs: [1000, 1000], // 两块画布各自的高度
     front: 0, // 显示着的那块
+    parked: -1, // 挪到卡片外面的那块（-1 = 没有）
     busy: false,
     canSave: false,
   },
@@ -33,8 +34,6 @@ Page({
     wx.hideShareMenu({ fail() {} });
     this.id = decodeURIComponent((options && options.id) || '');
     if (!this.id) { this.setData({ error: '未指定活动' }); return; }
-    const initMode = options && options.mode === 'summary' ? 'summary' : 'full';
-    if (initMode !== 'full') this.setData({ mode: initMode });
     // 先出图，再后台核对云端最新比分。
     // 从活动详情点进来时，活动、报名、球员资料和战绩这次启动 60 秒内刚从云端读过（内存里的，不是本机存储）：
     //   直接按这份最新授权画带照片的图、马上能存；后台核对的结果没变就不重画（2026-12-04 用户嫌每次点进来都闪一下：
@@ -170,7 +169,7 @@ Page({
 
   setMode(e) {
     const m = e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.v;
-    const next = m === 'summary' ? 'summary' : m === 'compact' ? 'compact' : 'full';
+    const next = m === 'compact' ? 'compact' : 'full';
     if (next === this.data.mode && (this.posterPath || this.data.busy)) return; // 上次没画出来：再点一下同一个就重画
     // 旧版留在上面照常显示，新版在下面那块画好再换上来（drawNow）
     this.setData({ mode: next }, () => this.drawNow(true));
@@ -188,7 +187,7 @@ Page({
 
     const H = DP.measureHeight(model);
     const cvH = Math.round((STAGE_W_RPX * H) / DP.W);
-    const navTitle = mode === 'summary' ? '单站战报图' : (model.statusLime ? '活动战果图' : '活动对阵图');
+    const navTitle = model.statusLime ? '活动战果图' : '活动对阵图';
     if (navTitle !== this.lastTitle) {
       this.lastTitle = navTitle;
       wx.setNavigationBarTitle({ title: navTitle });
@@ -222,7 +221,11 @@ Page({
           const swap = () => {
             if (stale() || !paintedOk) return;
             this.hasPainted = true;
-            this.setData({ front: back, cvH });
+            // 换好之后把旧的那块挪出卡片：只靠 z-index 时层级可能没跟着换，短的旧图会盖在长的新图上，看着像两张叠在一起
+            this.setData({ front: back, cvH, parked: -1 }, () => {
+              const park = () => { if (!this.gone && this.data.front === back) this.setData({ parked: 1 - back }); };
+              if (typeof wx.nextTick === 'function') wx.nextTick(park); else setTimeout(park, 40);
+            });
           };
           const painted = () => { paintedOk = true; };
           let out;
@@ -250,6 +253,7 @@ Page({
       statusText: model.statusText,
       hasGroups: model.hasGroups,
       cvHs,
+      parked: back, // 在卡片外面画，画好再挪进来
       // 画出过图之后，卡片高度等新图画好、换上来时才变（painted）；按钮也不先变灰再变亮（posterPath 空着时点了只提示还在生成）
       ...(this.hasPainted ? {} : { cvH }),
       ...(this.profilesFresh ? {} : { canSave: false }),

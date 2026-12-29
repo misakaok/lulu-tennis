@@ -1,8 +1,0 @@
-{
-  "navigationBarTitleText": "装备实验室",
-  "usingComponents": {
-    "rk-art": "/components/rk-art/rk-art"
-  },
-  "enableShareAppMessage": false,
-  "enableShareTimeline": false
-}

@@ -77,7 +77,7 @@
 
   <block wx:for="{{groups}}" wx:key="date" wx:for-item="g" wx:for-index="gi">
     <block wx:if="{{!pickDate}}"><view class="date">{{g.label}}</view></block>
-    <view wx:for="{{g.items}}" wx:key="_id" class="mc win-{{item.winner}}" data-id="{{item._id}}" bindtap="openMatch" bindlongpress="onLong">
+    <view wx:for="{{g.items}}" wx:key="_id" class="mc win-{{item.winner}}" data-id="{{item._id}}" bindtap="openMatch">
       <view class="mc-meta">
         <view class="mc-ev">
           <text class="mc-ev-t">{{item.eventTitle}}</text>

@@ -31,13 +31,8 @@ picker { display: block; }
 .tn { display: flex; margin: 0 -8rpx; }
 .tn-i { flex: 1; margin: 0 8rpx; }
 .tn-b { display: flex; justify-content: space-between; align-items: center; height: 88rpx; padding: 0 24rpx; border-radius: 20rpx; background: #F6F6FB; }
-/* 手感：星星和标题同一行 */
-.feel { display: flex; justify-content: space-between; align-items: center; }
-.stars { display: flex; margin-right: -8rpx; }
-.star { font-size: 48rpx; line-height: 1.2; color: #DCDCEA; padding: 0 8rpx; }
-.star.on { color: #8484B6; }
-/* 维护项目、手感标签：四个一排，一样宽 */
+/* 维护项目：三个一排，一样宽 */
 .opts { display: flex; flex-wrap: wrap; margin: 0 -7rpx -14rpx; }
-.opt { box-sizing: border-box; width: calc(25% - 14rpx); height: 68rpx; line-height: 64rpx; margin: 0 7rpx 14rpx; text-align: center; font-size: 26rpx; color: #5C5C76; background: #F6F6FB; border: 2rpx solid transparent; border-radius: 34rpx; }
+.opt { box-sizing: border-box; width: calc(33.33% - 14rpx); height: 68rpx; line-height: 64rpx; margin: 0 7rpx 14rpx; text-align: center; font-size: 26rpx; color: #5C5C76; background: #F6F6FB; border: 2rpx solid transparent; border-radius: 34rpx; }
 .opt.on { color: #6E6EA3; background: #EFEFF6; border-color: #A3A3CB; font-weight: 700; }
 .del { margin-top: 24rpx; }

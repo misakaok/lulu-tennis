@@ -396,21 +396,20 @@ test('活动详情：总比分卡（比分条、名单里本人高亮）；没�
   assert.ok(/const noWd = E\.isTeam\(this\.d\) \|\| E\.isRedblue\(this\.d\)/.test(js));
 });
 
-test('战果长图：大比分、两队名单、各场比分；没同意公开展示的写「球友」；单站战报也有总比分', () => {
+test('战果长图：大比分、两队名单、各场比分；没同意公开展示的写「球友」', () => {
   const nameOf = (n) => (n === 'Bob' || n === 'Dora' ? '球友' : n);
   const draw = (m) => {
     const texts = [], noop = () => {};
     const ctx = new Proxy({ measureText: (s) => ({ width: String(s || '').length * 14 }), fillText: (s) => texts.push(String(s)), createLinearGradient: () => ({ addColorStop: noop }) }, { get: (t, k) => (k in t ? t[k] : noop), set: (t, k, v) => { t[k] = v; return true; } });
     return { h: DP.paint(ctx, m, '2026-11-22'), texts };
   };
-  const full = DP.buildModel(doneDraw(), RECS, { nameOf }), sum = DP.buildModel(doneDraw(), RECS, { nameOf, mode: 'summary' });
+  const full = DP.buildModel(doneDraw(), RECS, { nameOf });
   assert.deepStrictEqual([full.statusText, full.champion, full.rb.red.score, full.rb.blue.score, full.rb.text, full.rb.byGames], ['最终战果', '', 1, 2, '蓝队胜', false]);
   assert.deepStrictEqual(full.rb.matches.map((x) => x.label), ['第 1 场 · 双打', '第 2 场 · 单打', '第 3 场 · 单打']);
-  assert.ok(!/Bob|Dora/.test(JSON.stringify([full, sum])), '名字都换掉了');
-  const a = draw(full), b = draw(sum);
+  assert.ok(!/Bob|Dora/.test(JSON.stringify(full)), '名字都换掉了');
+  const a = draw(full);
   assert.ok(['红队', '蓝队', '蓝队胜', '第 1 场 · 双打'].every((t) => a.texts.includes(t)), a.texts.join('|'));
-  assert.ok(b.texts.includes('蓝队胜') && !b.texts.includes('第 1 场 · 双打'));
-  assert.ok(a.h > b.h - 400 && a.h === DP.measureHeight(full));
+  assert.strictEqual(a.h, DP.measureHeight(full));
   // 总分一样时写的是两队各赢了几局，叫「局数」，不叫「净胜局」
   Object.assign(full.rb, { byGames: true });
   assert.ok(draw(full).texts.includes(`蓝队胜 · 局数 ${full.rb.red.games}:${full.rb.blue.games}`));

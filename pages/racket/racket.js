@@ -50,14 +50,11 @@ function progOf(r, s, t) {
 function cardOf(r, logs, t) {
   const s = K.summary(r, logs, t);
   const alerts = s.reminders.filter((x) => x.state === 'over' || x.state === 'soon').slice(0, 3).map((x) => ({ k: x.item, t: `${x.label} · ${x.state === 'over' ? '已到期' : '快到了'}`, cls: x.state === 'over' ? 'bad' : 'warn' }));
-  const subParts = [];
-  if (Array.isArray(r.tags) && r.tags.length) subParts.push(r.tags.slice(0, 3).join(' · '));
-  else if (r.bought) subParts.push(`购于 ${r.bought}`);
   const prog = progOf(r, s, t);
   return {
     id: r.id, no: r.no, brand: r.brand, model: r.model, look: K.lookOf(r, logs),
     title: K.racketTitle(r), name: K.racketName(r), tabLabel: tabLabelOf(r),
-    sub: subParts.join(' · '),
+    sub: r.bought ? `购于 ${r.bought}` : '',
     retired: r.status === 'retired',
     status: r.status === 'active' ? '' : (K.STATUS[r.status] || ''), // 「在用」是默认状态不标，只标备用 / 已退役（2026-12-03）
     stringCount: s.stringCount, maintCount: s.maintCount,
@@ -70,6 +67,7 @@ function cardOf(r, logs, t) {
 
 function statsView(rackets, logs, t) {
   const y = K.yearlyStats(rackets, logs, t);
+  if (!(y.yearCost > 0) && y.avgDays === null && !(y.yearPlayMin > 0)) return null; // 花费、平均换线、打球时长都是空的：整张卡不显示（12-29 用户要求）
   const chips = [];
   if (y.yearCost > 0) {
     const parts = [];
@@ -78,7 +76,6 @@ function statsView(rackets, logs, t) {
     if (parts.length) chips.push(parts.join(' · '));
   }
   if (y.avgHours) chips.push(`每条线均打 ${y.avgHours}h`);
-  if (!y.brokenYear && y.brokenAll > 0) chips.push(`累计断线 ${y.brokenAll} 次`);
   // 常用球线：同一款至少穿过 2 次才算常用；只写型号（品牌太长，2026-12-07）
   if (y.topString && y.topString.count >= 2) chips.push(`常用球线 ${y.topString.short} · ${y.topString.count} 次`);
   return {
@@ -86,13 +83,13 @@ function statsView(rackets, logs, t) {
     costText: y.yearCost > 0 ? `¥${y.yearCost}` : '¥0',
     avgText: y.avgDays !== null ? `${y.avgDays} 天` : '—',
     hoursText: y.yearPlayMin > 0 ? `${y.yearPlayHours}h` : '0h',
-    badge: y.brokenYear > 0 ? `今年断线 ${y.brokenYear} 次` : (y.allCost > y.yearCost ? `累计 ¥${y.allCost}` : ''),
+    badge: y.allCost > y.yearCost ? `累计 ¥${y.allCost}` : '',
     chips,
   };
 }
 
 Page({
-  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, progMode: 'hours', curProg: null, st: null, scrolling: false, atEnd: false, paused: false },
+  data: { loading: true, error: '', cards: [], curIdx: 0, cur: null, progMode: 'hours', curProg: null, st: null },
 
   onLoad() {
     wx.hideShareMenu(); // 私人数据不能分享
@@ -103,42 +100,7 @@ Page({
   onShow() {
     require('../../utils/tabbar').sync(this, 3);
     require('../../utils/alerts').applyBadges(true); // 从非 tab 页回来时补设角标（在非 tab 页设会失败）
-    if (this.data.paused) this.setData({ paused: false });
     this.load();
-  },
-  onHide() { this.stopDock(true); },
-  onUnload() { this.stopDock(true); },
-  stopDock(pause) {
-    clearTimeout(this.scrollTimer); this.scrollTimer = null;
-    const patch = {};
-    if (this.data.scrolling) patch.scrolling = false;
-    if (pause && !this.data.paused) patch.paused = true;
-    if (Object.keys(patch).length) this.setData(patch);
-  },
-  // 上下滑动时半隐贴右边（只切一次状态，不逐帧 setData）；停滑 420ms 后滑回右下角；
-  //   停在页面最底下就缩小坐在右下角（atEnd），不挡最后一张卡的数字和按钮（2026-12-27），往上滑再回来
-  onPageScroll() {
-    if (!this.data.scrolling) this.setData({ scrolling: true });
-    clearTimeout(this.scrollTimer);
-    this.scrollTimer = setTimeout(() => {
-      this.scrollTimer = null;
-      this.checkEnd();
-    }, 420);
-  },
-  // 量页尾那块空白是不是整块露出来了；量的时候又开始滑、或已经切走，就不管这次的结果
-  checkEnd() {
-    const done = (atEnd) => {
-      if (this.scrollTimer || this.data.paused) return;
-      const patch = {};
-      if (this.data.scrolling) patch.scrolling = false;
-      if (atEnd !== this.data.atEnd) patch.atEnd = atEnd;
-      if (Object.keys(patch).length) this.setData(patch);
-    };
-    if (!this.data.st) { done(false); return; } // 还没有球拍：底下没有要让开的卡片
-    try {
-      const h = (wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync()).windowHeight;
-      wx.createSelectorQuery().in(this).select('.tb-gap').boundingClientRect((r) => done(!!r && r.bottom <= h + 12)).exec();
-    } catch (e) { done(false); }
   },
   onPullDownRefresh() {
     require('../../utils/memo').invalidate();
@@ -152,7 +114,6 @@ Page({
       if (seq !== this.loadSeq) return;
       this.show({ rackets, logs });
       API.applyBadge(rackets, logs);
-      this.checkEnd(); // 刚打开（大屏一屏放得下、不用滑）、增删球拍后页面高度变了：看是不是已经在最底下
     } catch (e) {
       if (seq !== this.loadSeq) return;
       // 已经画过（本机上次的记录或之前读到的）：保留着，只轻提示；从来没画出来过才整页显示读取失败
@@ -206,12 +167,8 @@ Page({
     this.setData({ progMode: mode, curProg: cur ? cur.prog[mode] : null });
   },
   retry() { this.setData({ loading: true, error: '' }); this.load(); },
-  // 点击添加球拍（空态按钮与右下角悬浮 LULU 挂件共用）：直接跳转，不打断颠球循环
-  add() {
-    clearTimeout(this.scrollTimer); this.scrollTimer = null;
-    if (this.data.scrolling) this.setData({ scrolling: false });
-    wx.navigateTo({ url: '/pkg-tools/racket-edit/racket-edit' });
-  },
+  // 添加球拍：右下角圆按钮、还没有球拍时的空卡
+  add() { wx.navigateTo({ url: '/pkg-tools/racket-edit/racket-edit' }); },
   open(e) {
     const id = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.id) || (this.data.cur && this.data.cur.id);
     if (id) wx.navigateTo({ url: '/pkg-tools/racket-view/racket-view?id=' + encodeURIComponent(id) });
@@ -221,6 +178,4 @@ Page({
     const k = e.currentTarget.dataset.k, id = this.data.cur && this.data.cur.id;
     if (id) wx.navigateTo({ url: `/pkg-tools/racket-log/racket-log?racket=${encodeURIComponent(id)}&kind=${k === 'string' ? 'string' : 'maint&item=' + k}` });
   },
-  openLab() { wx.navigateTo({ url: '/pkg-tools/racket-lab/racket-lab' }); },
-  openTune() { const c = this.data.cur; wx.navigateTo({ url: '/pkg-tools/racket-tune/racket-tune' + (c && c.id ? '?id=' + encodeURIComponent(c.id) : '') }); },
 });

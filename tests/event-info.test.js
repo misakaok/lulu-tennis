@@ -737,8 +737,10 @@ test('成员管理：运营统计「出勤活跃」的成员明细也是先显�
   v.setData({ tab: 'ops' });
   v.computeOps(v.data.opsYear);
   assert.deepStrictEqual([v.data.opsMembers.length, v.data.opsMore, v.data.opsCount], [10, true, 23], '默认 10 人，标题写全部人数');
+  assert.deepStrictEqual([v.data.opsTab, v.data.opsTabs.map((x) => x.label)], ['members', ['出勤活跃', '活动人数', '年度导出']], '打开先看出勤活跃');
+  v.setOpsTab({ currentTarget: { dataset: { v: 'draws' } } });
   v.onReachBottom();
-  assert.strictEqual(v.data.opsLoading, false, '还在「成局率」时触底不加载');
+  assert.strictEqual(v.data.opsLoading, false, '在「活动人数」时触底不加载');
   v.setOpsTab({ currentTarget: { dataset: { v: 'members' } } });
   v.onReachBottom();
   assert.deepStrictEqual([v.data.opsMembers.length, v.data.opsLoading], [10, true], '触底：先出跳动的小点');
@@ -754,6 +756,22 @@ test('成员管理：运营统计「出勤活跃」的成员明细也是先显�
   assert.deepStrictEqual([v.data.opsMembers.length, v.data.opsLoading], [10, false], '加载中切走：不再加载、小点收起');
   const mw = fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.wxml'), 'utf8');
   assert.ok(/wx:if="\{\{opsLoading\}\}" class="load-dots"/.test(mw) && /\{\{opsCount\}\} 人/.test(mw));
+});
+
+test('成员管理：运营统计「活动人数」按平均人数画横条，没成局的另外写，不再显示成局率', () => {
+  const v = load('pkg-manage/members/members.js', { showToast() {} }, 'Page', { '../../utils/cloud': viaCall({ call: async () => ({}) }) });
+  const sd = v.setData; v.setData = function (p, cb) { sd.call(this, p); if (cb) cb(); };
+  const names = (n) => Array.from({ length: n }, (_, i) => '球友' + i);
+  v.opsRaw = { matches: [], players: [], stops: [], dropped: [{ date: '2026-11-15', startTime: '15:00', level: null }, { date: '2026-11-18', startTime: '19:30', level: null }],
+    draws: [{ _id: 'a', date: '2026-11-14', startTime: '09:00', status: 'drawn', entrants: names(8) }, { _id: 'b', date: '2026-11-14', startTime: '15:00', status: 'drawn', entrants: names(16) }] };
+  v.computeOps(2026);
+  const row = (l) => { const r = v.data.opsSlots.find((x) => x.label === l); return [r.note, r.people, r.w]; };
+  assert.deepStrictEqual(row('周末上午'), ['1 场', '8 人', 50]);
+  assert.deepStrictEqual(row('周末下午'), ['1 场 · 另有 1 场没成局', '16 人', 100]);
+  const none = v.data.opsSlots.find((x) => x.people === '—');
+  assert.deepStrictEqual([none.note, none.w], ['1 场没成局', 0]);
+  const xml = fs.readFileSync(path.join(__dirname, '../pkg-manage/members/members.wxml'), 'utf8');
+  assert.ok(!/成局率|正式成员|item\.rate|formRate/.test(xml) && /overview\.formedTotal\}\}<\/view><view class="ohg-l">活动场数/.test(xml));
 });
 
 test('管理员代报名：选人弹层多选（单打多人、双打连选多队、搭档界面取消退回、点已选撤整队），确定后逐条调用 adminAddSignup 并只刷新一次名单', async () => {

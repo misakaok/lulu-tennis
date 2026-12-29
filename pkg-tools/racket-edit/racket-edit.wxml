@@ -5,7 +5,6 @@
     <rk-art class="pic" brand="{{bi >= 0 ? brandKeys[bi] : ''}}" model="{{mi >= 0 ? models[mi] : ''}}" look="{{look}}" />
     <view class="ph-r">
       <view class="ph-t">{{pickName || '选好品牌和型号'}}</view>
-      <view class="ph-s">示意图，不是实物照片</view>
     </view>
   </view>
 
@@ -35,19 +34,15 @@
 
   <view class="card">
     <view class="card-title">提醒间隔</view>
-    <picker wx:for="{{reminds}}" wx:key="k" mode="selector" range="{{dayNames}}" value="{{item.i}}" data-k="{{item.k}}" bindchange="onRemind">
-      <view class="line"><text class="label">{{item.label}}</text><view class="picker {{item.on ? '' : 'ph'}}">{{item.text}} <text class="arrow">›</text></view></view>
-    </picker>
-    <picker mode="selector" range="{{hourNames}}" value="{{hi}}" bindchange="onHours">
-      <view class="line last"><text class="label">穿线（按打球时长）</text><view class="picker {{hi > 0 ? '' : 'ph'}}">{{hourNames[hi]}} <text class="arrow">›</text></view></view>
-    </picker>
-  </view>
-
-  <view class="card">
-    <view class="card-title">备注<text class="sub">可选，最多 {{maxTags}} 个</text></view>
-    <view class="tags">
-      <view wx:for="{{tagOpts}}" wx:key="t" class="tag {{item.on ? 'on' : ''}}" hover-class="tap-on" data-t="{{item.t}}" bindtap="toggleTag">{{item.t}}</view>
-    </view>
+    <!-- 顺序：穿线、穿线（按打球时长）、手胶；两个穿线挨着 -->
+    <block wx:for="{{reminds}}" wx:key="k">
+      <picker mode="selector" range="{{dayNames}}" value="{{item.i}}" data-k="{{item.k}}" bindchange="onRemind">
+        <view class="line {{index === reminds.length - 1 ? 'last' : ''}}"><text class="label">{{item.label}}</text><view class="picker {{item.on ? '' : 'ph'}}">{{item.text}} <text class="arrow">›</text></view></view>
+      </picker>
+      <picker wx:if="{{item.k === 'string'}}" mode="selector" range="{{hourNames}}" value="{{hi}}" bindchange="onHours">
+        <view class="line"><text class="label">穿线（按打球时长）</text><view class="picker {{hi > 0 ? '' : 'ph'}}">{{hourNames[hi]}} <text class="arrow">›</text></view></view>
+      </picker>
+    </block>
   </view>
 
   <view class="btn-primary {{saving ? 'disabled' : ''}}" hover-class="tap-on" bindtap="save">{{saving ? '保存中…' : '保存'}}</view>

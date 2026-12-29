@@ -13,7 +13,7 @@ Component({
     look: { type: Object, value: null },
     upright: { type: Boolean, value: false }, // 竖放（默认斜放）
     laid: { type: Boolean, value: false }, // 平放在场地上：右下方有影子（球拍页展台）
-    fine: { type: Boolean, value: false }, // 大图和淡紫底上的（配重页、球拍详情）：画出拍线细节；没写 fine、laid 的都按小图画
+    fine: { type: Boolean, value: false }, // 大图和淡紫底上的（球拍详情）：画出拍线细节；没写 fine、laid 的都按小图画
   },
   // 复合监听：切拍时 brand / model / look / upright 同时变只生成一次 SVG、只调一次 setData
   observers: {

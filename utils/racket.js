@@ -38,6 +38,7 @@ const STRING_BRANDS = [
 ];
 const STATUS = { active: '在用', spare: '备用', retired: '已退役' };
 const MAINT_ITEMS = { overgrip: '手胶', grip: '底胶', grommet: '护线管', guard: '护框贴', damper: '避震器', weight: '配重调整', other: '其他维护' };
+const MAINT_PICK = ['overgrip', 'grip', 'other']; // 新记录只能选这几项（12-29 用户要求精简）；其余几项留着给以前的记录和旧版小程序用
 // 颜色（可选，2026-12-05）：手胶 / 底胶记颜色，穿线记竖线、横线的颜色；球拍示意图按最近一次的颜色画手柄和拍线
 //   （画法用的色值在 utils/racket-art.js）。只从下面的固定选项里选
 const COLOR_ITEMS = { overgrip: 1, grip: 1 };
@@ -45,8 +46,11 @@ const GRIP_COLORS = { white: '白色', black: '黑色', gray: '灰色', yellow: 
 const STRING_COLORS = { natural: '本色', white: '白色', black: '黑色', gray: '银灰', yellow: '黄色', gold: '金色', green: '绿色', blue: '蓝色', red: '红色', orange: '橙色', purple: '紫色', pink: '粉色' };
 // 可以设提醒的项目：穿线 + 常换的维护项目
 const REMIND_ITEMS = { string: '穿线', overgrip: '手胶', grip: '底胶', grommet: '护线管', guard: '护框贴', damper: '避震器' };
+const REMIND_PICK = ['string', 'overgrip']; // 现在只提醒这几项；以前给别的项目设过的不再提醒
 const REMIND_DAYS = [0, 7, 14, 21, 30, 45, 60, 90, 120, 180, 365]; // 0 = 不提醒
+// 球拍备注 12-29 起不能再选、也不显示，只给以前的记录和旧版小程序用
 const RACKET_TAGS = ['新拍', '二手', '比赛用', '训练用', '加了配重', '拍框有磕碰', '手感好', '偏重', '偏轻'];
+// 手感星级和下面的标签 12-29 起不能再选，只给以前的记录和旧版小程序用
 const STRING_TAGS = ['弹性好', '控制好', '旋转好', '耐打', '手感硬', '手感软', '掉磅快', '断线了'];
 const TENSION_MIN = 30, TENSION_MAX = 70; // 磅
 const COST_MAX = 9999;
@@ -291,7 +295,7 @@ function summary(racket, logs, today) {
   const play = playOf(racket, plays, last);
   const reminders = [];
   if (racket.status !== 'retired') {
-    Object.keys(REMIND_ITEMS).forEach((item) => {
+    REMIND_PICK.forEach((item) => {
       const every = (racket.remind || {})[item] || 0;
       const hours = item === 'string' ? play.target : 0;
       if (!every && !hours) return;
@@ -331,8 +335,8 @@ function dueTotal(rackets, logs, today) {
 }
 
 /**
- * 装备年度花费与换线 / 断线周期统计（纯私人统计，直接复用现有 rackets / racket_logs，不加新集合）：
- * - 当年花费（总花费 / 穿线花费 / 维护花费）、当年穿线 / 维护次数、当年打球总时长、当年断线次数（标签含「断线了」）
+ * 装备年度花费与换线周期统计（纯私人统计，直接复用现有 rackets / racket_logs，不加新集合）：
+ * - 当年花费（总花费 / 穿线花费 / 维护花费）、当年穿线 / 维护次数、当年打球总时长
  * - 全部记录里的平均换线周期（按每支拍相邻两次穿线的间隔天数与期间打球时长平均）、最常用球线
  */
 function yearlyStats(rackets, logs, today) {
@@ -344,7 +348,7 @@ function yearlyStats(rackets, logs, today) {
   const round2 = (n) => Math.round(n * 100) / 100;
 
   let stringCost = 0, maintCost = 0, allCost = 0;
-  let yearStrings = 0, yearMaints = 0, yearPlayMin = 0, brokenYear = 0, brokenAll = 0;
+  let yearStrings = 0, yearMaints = 0, yearPlayMin = 0;
   const strFreq = {};
 
   mine.forEach((l) => {
@@ -352,9 +356,7 @@ function yearlyStats(rackets, logs, today) {
     const cost = typeof l.cost === 'number' ? l.cost : 0;
     allCost += cost;
     if (l.kind === 'string') {
-      const broken = Array.isArray(l.tags) && l.tags.indexOf('断线了') >= 0;
-      if (broken) brokenAll++;
-      if (inYear) { yearStrings++; stringCost += cost; if (broken) brokenYear++; }
+      if (inYear) { yearStrings++; stringCost += cost; }
       const sn = stringText(l);
       if (sn) {
         const cur = strFreq[sn] || { name: sn, short: stringShort(l), count: 0, last: '' };
@@ -395,55 +397,10 @@ function yearlyStats(rackets, logs, today) {
   return {
     year, yearCost, stringCost, maintCost, allCost,
     yearStrings, yearMaints, yearPlayMin, yearPlayHours: hoursText(yearPlayMin),
-    avgDays, avgHours, brokenYear, brokenAll,
+    avgDays, avgHours,
     topString: topString ? { name: topString.name, short: topString.short, count: topString.count } : null,
     hasData: !!(yearCost || yearStrings || yearMaints || yearPlayMin || avgDays !== null || topString),
   };
-}
-
-// 球拍贴铅片配重计算（标准 27 英寸 = 685.8mm 球拍力学公式；纯前端工具，无存储）
-// 四个经典配重位置距拍底距离（mm）：12 点拍顶 665、3/9 点拍框两侧 510、拍喉三角区 340、手柄内部 60
-const TUNE_POS = { top: 665, side: 510, throat: 340, handle: 60 };
-const RACKET_MID_MM = 342.9; // 27 英寸球拍中点（13.5 英寸）
-const PT_MM = 3.175;         // 1 pt = 1/8 英寸
-function tuneRacket(input) {
-  const x = input || {};
-  const clampN = (v, lo, hi, def) => {
-    const n = Number(v);
-    return isFinite(n) && n > 0 ? Math.max(lo, Math.min(hi, n)) : def;
-  };
-  const lead = (v) => {
-    const n = Number(v);
-    return isFinite(n) && n > 0 ? Math.min(40, Math.round(n * 10) / 10) : 0;
-  };
-  const r1 = (n) => Math.round(n * 10) / 10;
-  const weight = r1(clampN(x.weight, 200, 400, 300));
-  const balance = r1(clampN(x.balance, 280, 380, 320));
-  const top = lead(x.top), side = lead(x.side), throat = lead(x.throat), handle = lead(x.handle);
-  const added = r1(top + side + throat + handle);
-  const newWeight = r1(weight + added);
-  const newBalance = r1((weight * balance + top * TUNE_POS.top + side * TUNE_POS.side + throat * TUNE_POS.throat + handle * TUNE_POS.handle) / newWeight);
-  const balDiff = r1(newBalance - balance);
-  const ptsRaw = (RACKET_MID_MM - newBalance) / PT_MM;
-  const ptsHalf = Math.round(Math.abs(ptsRaw) * 2) / 2;
-  const balTag = Math.abs(ptsRaw) < 0.25 ? '均衡' : ptsRaw > 0 ? `${ptsHalf} pts 头轻` : `${ptsHalf} pts 头重`;
-  // 挥重增量 ΔSW (kg·cm²，标准 10cm 支点)：(m / 1000) * (d_cm - 10)^2
-  const swOf = (g, mm) => (g / 1000) * Math.pow(mm / 10 - 10, 2);
-  const swDelta = r1(swOf(top, TUNE_POS.top) + swOf(side, TUNE_POS.side) + swOf(throat, TUNE_POS.throat) + swOf(handle, TUNE_POS.handle));
-
-  let feel;
-  if (added === 0) feel = '';
-  else {
-    const notes = [];
-    if (balDiff >= 3) notes.push('明显偏向头重，发力更穿透');
-    else if (balDiff <= -3) notes.push('更偏头轻，挥拍与网前更灵活');
-    else notes.push('平衡点基本保持原手感');
-    if (side >= 2) notes.push('3/9 点增稳、甜区扩大');
-    if (swDelta >= 12) notes.push('挥重涨幅较大，建议循序渐进试打');
-    else if (swDelta >= 5) notes.push('挥重适度提升，击球更扎实');
-    feel = notes.join('；');
-  }
-  return { weight, balance, top, side, throat, handle, added, newWeight, newBalance, balDiff, balTag, swDelta, feel };
 }
 
 // 按比赛局分估算打球时长（分钟，5 分钟取整，25～180 分钟，兜底 60 分钟）：用于录完比赛后顺手记入球拍打球时长
@@ -464,9 +421,9 @@ function liveRackets(rackets) {
 }
 
 module.exports = {
-  OTHER, RACKET_BRANDS, STRING_BRANDS, STATUS, MAINT_ITEMS, COLOR_ITEMS, GRIP_COLORS, STRING_COLORS, REMIND_ITEMS, REMIND_DAYS, REMIND_HOURS, RACKET_TAGS, STRING_TAGS,
+  OTHER, RACKET_BRANDS, STRING_BRANDS, STATUS, MAINT_ITEMS, MAINT_PICK, COLOR_ITEMS, GRIP_COLORS, STRING_COLORS, REMIND_ITEMS, REMIND_PICK, REMIND_DAYS, REMIND_HOURS, RACKET_TAGS, STRING_TAGS,
   TENSION_MIN, TENSION_MAX, COST_MAX, MAX_TAGS, MAX_RACKETS, MAX_LOGS, SOON_DAYS, PLAY_MIN, PLAY_MAX, SOON_RATIO,
   validDate, addDays, daysBetween, modelsOf, cleanRacket, cleanLog,
-  racketName, racketTitle, stringText, stringShort, colorText, lookOf, tensionText, everyText, agoText, hoursText, minutesText, hoursEveryText, summary, dueTotal, yearlyStats, tuneRacket,
+  racketName, racketTitle, stringText, stringShort, colorText, lookOf, tensionText, everyText, agoText, hoursText, minutesText, hoursEveryText, summary, dueTotal, yearlyStats,
   estimateMatchMins, liveRackets,
 };

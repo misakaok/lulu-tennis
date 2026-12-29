@@ -6,17 +6,11 @@
   </view>
 
   <block wx:elif="{{ready}}">
-    <!-- 分组类活动可切换「完整版 / 精简版 / 单站战报」，其他活动可切换「对阵长图 / 单站战报」 -->
+    <!-- 分组类活动可切换「完整版 / 精简版」，其他活动只有一种 -->
     <view wx:if="{{hasGroups}}" class="seg dp-seg has-thumb">
-      <view class="seg-track"><view class="seg-thumb" style="width:33.3333%;transform:translateX({{mode === 'summary' ? 200 : mode === 'compact' ? 100 : 0}}%)" /></view>
+      <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{mode === 'compact' ? 100 : 0}}%)" /></view>
       <view class="seg-item {{mode === 'full' ? 'on' : ''}}" data-v="full" bindtap="setMode">完整版</view>
       <view class="seg-item {{mode === 'compact' ? 'on' : ''}}" data-v="compact" bindtap="setMode">精简版</view>
-      <view class="seg-item {{mode === 'summary' ? 'on' : ''}}" data-v="summary" bindtap="setMode">单站战报</view>
-    </view>
-    <view wx:else class="seg dp-seg has-thumb">
-      <view class="seg-track"><view class="seg-thumb" style="width:50%;transform:translateX({{mode === 'summary' ? 100 : 0}}%)" /></view>
-      <view class="seg-item {{mode !== 'summary' ? 'on' : ''}}" data-v="full" bindtap="setMode">对阵长图</view>
-      <view class="seg-item {{mode === 'summary' ? 'on' : ''}}" data-v="summary" bindtap="setMode">单站战报</view>
     </view>
 
     <!-- 顶部操作条（放在画布上方，避免原生画布遮挡按钮） -->
@@ -31,9 +25,9 @@
 
     <!-- 高清画布预览区（高度按实际内容精准自适应） -->
     <view class="dp-stage" style="height:{{cvH}}rpx" bindtap="previewPoster">
-      <!-- 两块画布轮流用：上面那块显示着，新版在下面被盖住的那块画好再换上来（不盖「生成中」遮罩、不淡出淡入，切换完全不闪） -->
-      <canvas type="2d" id="dp-cv-0" class="dp-cv {{front === 0 ? 'front' : 'back'}}" style="height:{{cvHs[0]}}rpx"></canvas>
-      <canvas type="2d" id="dp-cv-1" class="dp-cv {{front === 1 ? 'front' : 'back'}}" style="height:{{cvHs[1]}}rpx"></canvas>
+      <!-- 两块画布轮流用：上面那块显示着，新版在卡片外面那块画好再换上来，旧的随后挪出去（不盖「生成中」遮罩、不淡出淡入，切换完全不闪） -->
+      <canvas type="2d" id="dp-cv-0" class="dp-cv {{front === 0 ? 'front' : 'back'}} {{parked === 0 ? 'parked' : ''}}" style="height:{{cvHs[0]}}rpx"></canvas>
+      <canvas type="2d" id="dp-cv-1" class="dp-cv {{front === 1 ? 'front' : 'back'}} {{parked === 1 ? 'parked' : ''}}" style="height:{{cvHs[1]}}rpx"></canvas>
     </view>
 
     <!-- 滑到最底也能顺手保存 -->

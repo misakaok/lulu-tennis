@@ -1264,29 +1264,6 @@ function progressOf(d, matches) {
   return { done: s.filter((x) => x.done).length, total: s.length, champion, thirdPending };
 }
 
-// 活动天气（2026-12-10，和风天气）：要不要查、查哪种。前端（要不要调云函数）和云函数（查哪份预报）同一套。
-//   只给没删、没提前结束、选了地图位置、还没开打、7 天内（今天算第 1 天）的活动；时间一律按北京时间。
-//   有开打时间、离开打不到 22 小时：查逐小时（开打那一小时起 3 个整点，24 小时预报盖得住）；其余查逐天（按活动日期）。
-//   没写开打时间的活动当天过完才算开打。返回 null 表示不显示天气
-const WEATHER_DAYS = 7, WEATHER_HOURLY_MS = 22 * 3600 * 1000, WEATHER_HOURS = 3, CST_MS = 8 * 3600 * 1000;
-function weatherPlan(d, now) {
-  if (!d || d.deleted || d.endedAt || !locationOf(d.location)) return null;
-  if (typeof d.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) return null;
-  const [y, m, dd] = d.date.split('-').map(Number);
-  const hm = typeof d.startTime === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.startTime) ? d.startTime.split(':').map(Number) : null;
-  const dayStart = Date.UTC(y, m - 1, dd) - CST_MS; // 活动那天 0 点（北京时间）
-  const start = hm ? dayStart + (hm[0] * 60 + hm[1]) * 60000 : dayStart + 24 * 3600 * 1000;
-  const today = new Date(now + CST_MS).toISOString().slice(0, 10);
-  const todayStart = Date.UTC(...today.split('-').map((x, i) => Number(x) - (i === 1 ? 1 : 0))) - CST_MS;
-  if (!(now < start) || dayStart - todayStart >= WEATHER_DAYS * 24 * 3600 * 1000) return null;
-  if (hm && start - now <= WEATHER_HOURLY_MS) {
-    const hours = [];
-    for (let i = 0; i < WEATHER_HOURS; i++) hours.push(new Date(dayStart + CST_MS + (hm[0] + i) * 3600 * 1000).toISOString().slice(0, 13)); // 'YYYY-MM-DDTHH'（北京时间）
-    return { kind: 'hourly', date: d.date, hours, night: hm[0] >= 18 };
-  }
-  return { kind: 'daily', date: d.date, night: !!hm && hm[0] >= 18 };
-}
-
 // 常打时间（12-29 用户要求，资料页选填、可多选，存 players.freeAt）：发活动选日期时显示那天有几个人方便，挑人时单独分一组、排在前面。
 //   只有本人和管理员看得到（云函数 freeCounts）。前端和云函数同一套
 const FREE_TIMES = [{ v: 'wd', t: '工作日晚上' }, { v: 'sat', t: '周六' }, { v: 'sun', t: '周日' }];
@@ -1302,7 +1279,6 @@ function freeSlotOf(date, startTime, today) {
 
 module.exports = {
   FREE_TIMES, freeTimesOf, freeSlotOf,
-  weatherPlan, WEATHER_DAYS,
   TITLE_MAX, REASONS, reasonOf, COURTS, courtOf, locationOf, placeOf, titleOf, publicDraw, publicMatch,
   CATEGORIES, categoryOf, categoryText, capacityOf, waitingOf, signupStatus, LEVELS, levelRangeOf, levelRangeText, levelError,
   TEAM_SEP, cfgOf, formatText, mtbText, teamLabel, membersOf, tsOf, dedupe, indexFor, flipSets, scoreText, resultFor,

@@ -359,8 +359,6 @@ test('打开就直接用（12-17）：没有准入页、球队口令、邀请和
   assert.ok(/^<!--[^]*?-->\n<view wx:if="\{\{timeline\}\}" class="page">/.test(xml) && !/guest|authPending|openTool/.test(xml));
   const dj = read('pages/draw/draw.js');
   assert.ok(!/GUEST_TOOLS|AUTH_FALLBACK_MS|authPending|this\.guest/.test(dj));
-  // 装备实验室：只有成员模式（不再有访客只开两个分页）
-  assert.ok(!/PUBLIC_TABS|guest/.test(read('pkg-tools/racket-lab/racket-lab.js')));
   // 「我的」tab 不再有小红点（只给加入申请用过）
   assert.ok(!/ME_TAB|meDot/.test(read('utils/member.js') + read('utils/alerts.js')));
 });
