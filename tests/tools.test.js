@@ -977,7 +977,7 @@ test('对阵图画球友照片：只画同意了最新版说明的人和本人�
     entrants: ['小雨', '阿哲', '林晨', '我自己'], lines: [{ name: '小雨' }, { name: '阿哲' }, { name: '林晨' }, { name: '我自己' }],
     uidOf: { 小雨: 'u1', 阿哲: 'u2', 林晨: 'u3', 我自己: 'me' },
   };
-  // 照片只认这次云端资料里的 photo（通过检测、正在公开的）；本人检测中的新照片（ownSrc）不画
+  // 照片只认这次云端资料里的 photo（通过检测、正在公开的）；检测中的新照片不画
   const profiles = { u1: { shown: true, shownVer: 2, photo: 'cloud://x/u1.jpg' }, u2: { shown: true, photo: 'cloud://x/u2.jpg' }, u3: { shown: true, shownVer: 2 }, me: { shown: false, photo: 'cloud://x/me.jpg' } };
   // 1. 页面挑出要画照片的人
   const file = path.join(root, 'pkg-tools/draw-poster/draw-poster.js');
@@ -985,7 +985,6 @@ test('对阵图画球友照片：只画同意了最新版说明的人和本人�
   let def;
   vm.runInNewContext(read('pkg-tools/draw-poster/draw-poster.js'), {
     require: (id) => (id === '../../utils/db' ? {} : id === '../../utils/photo' ? {
-      ownSrc: (uid) => (uid === 'me' ? '/local/pending-me.jpg' : ''),
       fileOf: () => 'cloud://x/stale-cache.jpg',
       peek: () => '', resolve: async (f) => (/hang/.test(f) ? new Promise(() => {}) : 'https://tmp/' + f.slice(-6)),
     } : req(id)),

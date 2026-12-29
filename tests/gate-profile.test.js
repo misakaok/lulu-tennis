@@ -52,7 +52,7 @@ function profile(store, nav, saved, modal, existing) {
       saveMyProfile: async (p) => { saved.push(plain(p)); },
     },
     '../../utils/cloud': { call: async () => ({}) },
-    '../../utils/photo': { ownSrc: () => '', peek: () => '', fileOf: () => '', applyMine() {} },
+    '../../utils/photo': { peek: () => '', fileOf: () => '', applyMine() {}, subs: new Set() },
     '../../utils/member': { statusCached: async () => ({ name: '小林' }) },
   }, { getCurrentPages: () => (store.__pages || [{}]) });
 }
@@ -142,7 +142,7 @@ test('资料页：自己点勾过又取消、已有资料的老成员保存，�
   const r = load('pkg-manage/profile/profile.js', w, {
     '../../utils/db': { cachedProfile: () => null, getMyProfile: async () => null, myOpenid: async () => 'lin', saveMyProfile: async (x) => { saved3.push(plain(x)); } },
     '../../utils/cloud': { call: async () => ({}) },
-    '../../utils/photo': { ownSrc: () => '', peek: () => '', fileOf: () => '', applyMine() {} },
+    '../../utils/photo': { peek: () => '', fileOf: () => '', applyMine() {}, subs: new Set() },
     '../../utils/member': { statusCached: async () => ({ name: '小林' }) },
   }, { getCurrentPages: () => [{}] });
   r.onLoad({}); await tick();
@@ -164,7 +164,7 @@ test('资料页：只同意过旧版说明的老成员显示「说明已更新 �
         setShown: async (v) => { if (opt && opt.fail) throw new Error('网络异常'); sets.push(v); }, saveMyProfile: async (x) => { saved.push(plain(x)); }, fetchPlayersFull: async () => [],
       },
       '../../utils/cloud': { call: async () => ({}) },
-      '../../utils/photo': { ownSrc: () => '', peek: () => '', fileOf: () => '', applyMine() {} },
+      '../../utils/photo': { peek: () => '', fileOf: () => '', applyMine() {}, subs: new Set() },
       '../../utils/member': { statusCached: async () => ({ name: '小林' }) },
     }, { getCurrentPages: () => [{}] });
     return { p, modal };

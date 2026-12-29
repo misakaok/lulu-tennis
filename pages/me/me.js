@@ -130,7 +130,8 @@ Page({
   onPullDownRefresh() {
     require('../../utils/memo').invalidate(); // 下拉刷新：不用内存缓存（管理员刚更正 / 撤下的积分也马上看到）
     const c = this.selectComponent('#home');
-    Promise.all([this.refreshAll(), c ? c.load() : null]).then(() => wx.stopPullDownRefresh());
+    // 有照片在检测的顺便查一次结果，通过了马上换上（没有就不调云函数）
+    Promise.all([this.refreshAll(), c ? c.load() : null, require('../../utils/photo').syncMine(true)]).then(() => wx.stopPullDownRefresh());
   },
 
   // 合并 onShow / 下拉刷新的 5 路数据读取：并发拉取后统一做一次 diff，最多 1 次 setData（缓存未变 0 次）

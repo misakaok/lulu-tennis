@@ -48,47 +48,32 @@ test('积分榜里没公开的人写「球友」、不带用户 ID：不按名�
   const { P, restore } = client(async () => ({ files: {} }));
   try {
     P.setPlayers([{ name: '球友', uid: 'u1', photo: 'f1' }], { u1: { photo: 'f1' } });
-    P.setMine({ uid: 'u1', name: '球友', fileID: 'new', src: 'wxfile://new.jpg' });
-    assert.deepStrictEqual([P.fileOf('', '球友'), P.ownSrc('', '球友')], ['', '']);
-    assert.deepStrictEqual([P.fileOf('u1', '球友'), P.ownSrc('u1', '球友')], ['f1', 'wxfile://new.jpg'], '有 ID 的照常');
+    assert.deepStrictEqual([P.fileOf('', '球友'), P.fileOf('u1', '球友')], ['', 'f1'], '有 ID 的照常');
   } finally { restore(); }
 });
-test('本人马上看到：上传后本人（按 ID 或名字）看到新照片，别人不受影响；通过后换成正式照片', async () => {
+test('先审后显：检测中连本人也只看到原来的照片，不留任何新照片的地址；通过后马上换上，没通过不变', async () => {
   const { P, restore } = client(async () => { throw new Error('不应调用云函数'); });
   try {
     P.setPlayers([{ name: 'Alice', uid: 'alice', photo: 'old' }], { alice: { photo: 'old' } });
-    P.setMine({ uid: 'alice', name: 'Alice', fileID: 'new', src: 'wxfile://new.jpg' });
-    assert.strictEqual(P.ownSrc('alice', 'Alice'), 'wxfile://new.jpg');
-    assert.strictEqual(P.ownSrc('', 'Alice'), 'wxfile://new.jpg');
-    assert.strictEqual(P.ownSrc('bob', 'Bob'), '');
-    assert.strictEqual(P.ownSrc('bob', 'Alice'), '', '有 ID 时只按 ID 认');
-    P.setPlayers([{ name: 'Alice', uid: 'alice', photo: 'old' }], { alice: { photo: 'old' } });
-    assert.strictEqual(P.ownSrc('alice', ''), 'wxfile://new.jpg', '还在检测：继续显示新照片');
-    P.setPlayers([{ name: 'Alice', uid: 'alice', photo: 'new' }], { alice: { photo: 'new' } });
-    assert.strictEqual(P.ownSrc('alice', ''), '', '通过后不再单独显示');
-    assert.strictEqual(P.fileOf('alice', ''), 'new');
-  } finally { restore(); }
-});
-test('本人马上看到：查到检测结果后更新——检测中用本人专用链接，没通过就不再显示，通过就直接用正式照片', async () => {
-  const { P, restore } = client(async () => { throw new Error('不应调用云函数'); });
-  try {
-    P.setPlayers([], { alice: { photo: 'old' } });
-    P.applyMine('alice', 'Alice', { state: 'checking', pending: 'p1', pendingUrl: 'https://own/p1' });
-    assert.strictEqual(P.ownSrc('alice'), 'https://own/p1');
+    let n = 0;
+    P.subs.add({ refresh() { n++; } });
+    const old = () => assert.deepStrictEqual([P.checking(), P.fileOf('alice', ''), P.fileOf('', 'Alice'), P.peek('p1')], [true, 'old', 'old', '']);
+    P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p1', src: 'wxfile://p1.jpg' }); old();
+    P.applyMine('alice', 'Alice', { state: 'checking', photo: 'old', pending: 'p1', pendingUrl: 'https://own/p1' }); old();
+    assert.strictEqual(n, 0, '还没结果：头像不用重画');
     P.applyMine('alice', 'Alice', { state: 'reject', photo: 'old' });
-    assert.strictEqual(P.ownSrc('alice'), '');
-    assert.strictEqual(P.fileOf('alice'), 'old', '没通过：仍是原来的照片');
-    P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p2', src: 'wxfile://p2.jpg' });
-    P.applyMine('alice', 'Alice', { state: 'checking', pending: 'p2', pendingUrl: 'https://own/p2' });
-    assert.strictEqual(P.ownSrc('alice'), 'wxfile://p2.jpg', '本机文件还在就接着用');
+    assert.deepStrictEqual([P.checking(), P.fileOf('alice'), n], [false, 'old', 1], '没通过：仍是原来的照片');
+    P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p2' });
     P.applyMine('alice', 'Alice', { state: '', photo: 'p2', url: 'https://ok/p2' });
-    assert.strictEqual(P.ownSrc('alice'), '');
-    assert.strictEqual(P.fileOf('alice'), 'p2');
-    assert.strictEqual(P.fileOf('', 'Alice'), 'p2');
+    assert.deepStrictEqual([P.checking(), P.fileOf('alice'), P.fileOf('', 'Alice'), n], [false, 'p2', 'p2', 2]);
     assert.strictEqual(P.peek('p2'), 'https://ok/p2', '不用等下一次读资料，也不用再取链接');
   } finally { restore(); }
+  // 检测中的照片没有别的露出入口
+  const read = (f) => require('fs').readFileSync(path.join(__dirname, '..', f), 'utf8');
+  for (const f of ['utils/photo.js', 'components/pl-av/pl-av.js', 'pkg-manage/profile/profile.js', 'pkg-manage/profile/profile.wxml', 'pages/me/me.js']) assert.ok(!/ownSrc|pendingUrl/.test(read(f)), f);
+  assert.ok(!/show\((path|square|this\.photoTemp)/.test(read('pkg-manage/profile/profile.js')), '头像框不显示刚选的照片');
 });
-test('本人马上看到：重启后只有本机记着有照片在检测才查 myPhoto', async () => {
+test('照片检测：重启后只有本机记着有照片在检测才查 myPhoto', async () => {
   const mem = {};
   global.wx = { getStorageSync: (k) => mem[k], setStorageSync: (k, v) => { mem[k] = v; }, removeStorageSync: (k) => { delete mem[k]; } };
   let calls = 0;
@@ -99,17 +84,17 @@ test('本人马上看到：重启后只有本机记着有照片在检测才查 m
     mem.photo_pending = { uid: 'alice', name: 'Alice', fileID: 'p1', at: Date.now() };
     await P.syncMine(true);
     assert.strictEqual(calls, 1);
-    assert.strictEqual(P.ownSrc('alice'), 'https://own/p1');
+    assert.deepStrictEqual([P.checking(), P.fileOf('alice')], [true, '']);
     mem.photo_pending.at = Date.now() - 4 * 86400000;
     await P.syncMine(true);
     assert.strictEqual(calls, 1, '超过 3 天不再查');
     assert.ok(!mem.photo_pending);
-    P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p3', src: 'wxfile://p3.jpg' });
+    P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p3' });
     assert.ok(mem.photo_pending);
   } finally { restore(); delete global.wx; }
 });
 
-test('本人马上看到：认的是服务端复制的那份；启动后第一次拿到球员资料就查一次检测状态', async () => {
+test('照片检测：认的是服务端复制的那份；启动后第一次拿到球员资料就查一次检测状态', async () => {
   const mem = { photo_pending: { uid: 'alice', name: 'Alice', fileID: 'snap1', at: Date.now() } };
   global.wx = { getStorageSync: (k) => mem[k], setStorageSync: (k, v) => { mem[k] = v; }, removeStorageSync: (k) => { delete mem[k]; } };
   const calls = [];
@@ -119,9 +104,9 @@ test('本人马上看到：认的是服务端复制的那份；启动后第一�
     P.setPlayers([], { alice: { photo: 'old' } });
     await tick();
     assert.deepStrictEqual(calls, ['myPhoto'], '只查一次');
-    assert.strictEqual(P.ownSrc('alice'), 'https://own/snap1');
+    assert.deepStrictEqual([P.checking(), P.fileOf('alice')], [true, 'old']);
     P.setPlayers([], { alice: { photo: 'snap1' } });
-    assert.strictEqual(P.ownSrc('alice'), '', '正式照片就是这份：不再单独显示');
+    assert.deepStrictEqual([P.checking(), P.fileOf('alice')], [false, 'snap1'], '正式照片就是这份：不再等');
   } finally { restore(); delete global.wx; }
 });
 /* ---------- 缩略图本机缓存 ---------- */
@@ -396,6 +381,171 @@ test('头像组件：能看大图且有照片时用 catchtap（不触发外面�
   assert.strictEqual(views.length, 2);
   assert.ok(/wx:if="\{\{preview && url\}\}"/.test(views[0]) && /catchtap="onTap"/.test(views[0]));
   assert.ok(/wx:else/.test(views[1]) && !/bindtap|catchtap/.test(views[1]));
+});
+
+/* ---------- 检测结果尽快反映到本机 ---------- */
+// 假时钟：只接管 1 秒以上的定时器，advance(秒) 按时间顺序触发；短的照常走
+function fakeClock() {
+  const real = [global.setTimeout, global.clearTimeout];
+  let now = 0, id = 0;
+  const jobs = new Map();
+  global.setTimeout = (fn, ms, ...a) => { if (!(ms >= 1000)) return real[0](fn, ms, ...a); jobs.set('f' + ++id, { at: now + ms, fn }); return 'f' + id; };
+  global.clearTimeout = (x) => { if (!jobs.delete(x)) real[1](x); };
+  return {
+    left: () => jobs.size,
+    async advance(s) {
+      const end = now + s * 1000;
+      for (;;) {
+        const [k, j] = [...jobs].filter(([, x]) => x.at <= end).sort((x, y) => x[1].at - y[1].at)[0] || [];
+        if (!j) break;
+        now = j.at; jobs.delete(k); j.fn();
+        await new Promise((r) => real[0](r, 5));
+      }
+      now = end;
+    },
+    restore() { [global.setTimeout, global.clearTimeout] = real; },
+  };
+}
+const memWx = (more) => { const mem = {}; return Object.assign({ mem, getStorageSync: (k) => mem[k], setStorageSync: (k, v) => { mem[k] = v; }, removeStorageSync: (k) => { delete mem[k]; } }, more); };
+
+test('检测结果：上传后 3 / 8 / 20 / 60 秒查，之后 3 / 10 分钟还查；出了结果就不再查', async () => {
+  global.wx = memWx();
+  const clock = fakeClock();
+  let calls = 0, state = 'checking';
+  const { P, restore } = client(async () => { calls++; return state === 'checking' ? { state, pending: 'p1', pendingUrl: 'https://own/p1' } : { state, photo: '' }; });
+  const up = () => P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p1' });
+  try {
+    up();
+    const seen = [];
+    for (const s of [2, 1, 5, 12, 40, 120, 420]) { await clock.advance(s); seen.push(calls); }
+    assert.deepStrictEqual(seen, [0, 1, 2, 3, 4, 5, 6]);
+    assert.strictEqual(P.checking(), true);
+    P.setMine(null); calls = 0; up(); state = 'reject';
+    await clock.advance(3);
+    assert.deepStrictEqual([P.checking(), global.wx.mem.photo_pending, clock.left()], [false, undefined, 0]);
+    await clock.advance(700);
+    assert.strictEqual(calls, 1);
+  } finally { restore(); clock.restore(); delete global.wx; }
+});
+
+// 资料页 + 真的 utils/photo.js；server.r 是云端 myPhoto 现在的结果
+async function withProfile(fn) {
+  const toasts = [], server = { r: { photo: 'old', url: 'https://ok/old', state: '' }, calls: 0 };
+  global.wx = memWx({ hideShareMenu() {}, showLoading() {}, hideLoading() {}, showToast: (o) => toasts.push(o), showModal() {}, cloud: { uploadFile: async () => ({ fileID: 'up1' }) } });
+  const clock = fakeClock();
+  const { P, restore } = client(async (a) => {
+    if (a === 'setPhoto') { server.r = { photo: 'old', url: 'https://ok/old', state: 'checking', pending: 'p1', pendingUrl: 'https://own/p1' }; return { pending: 'p1' }; }
+    server.calls++; return server.r;
+  });
+  const db = require('../utils/db'), old = [db.myOpenid, db.cachedProfile, db.getMyProfile, P.toSquare, global.Page];
+  const f = require.resolve('../pkg-manage/profile/profile');
+  let def; global.Page = (o) => { def = o; };
+  try {
+    delete require.cache[f]; require(f);
+    const me = { name: 'Alice', gender: 'f', level: 3, shown: true, shownVer: 2 };
+    [db.myOpenid, db.cachedProfile, db.getMyProfile] = [async () => 'alice', () => me, async () => me];
+    P.toSquare = async () => 'wxfile://sq.jpg';
+    const pg = Object.assign({}, def, { data: JSON.parse(JSON.stringify(def.data)), setData(o) { Object.assign(this.data, o); }, canvas: async () => ({}) });
+    pg.onLoad({}); await tick();
+    server.calls = 0;
+    await fn({ pg, P, clock, server, toasts });
+  } finally {
+    restore(); clock.restore(); delete require.cache[f];
+    [db.myOpenid, db.cachedProfile, db.getMyProfile, P.toSquare, global.Page] = old; delete global.wx;
+  }
+}
+const REJECT = { photo: 'old', url: 'https://ok/old', state: 'reject', pending: '', pendingUrl: '' };
+
+// 从点「从相册选」走到上传完；shots 记下这期间头像框每次 setData 后显示过的地址
+const swap = async (pg, P) => {
+  const shots = new Set(), set = pg.setData;
+  pg.setData = function (o) { set.call(this, o); [this.data.photoShow, this.data.photoBase].forEach((u) => u && shots.add(u)); };
+  P.pick = async () => 'wxfile://crop.jpg';
+  await pg.pick('album'); await tick();
+  return shots;
+};
+const TXT = { checking: '照片安全检测中，通过后自动显示（一般几秒内）', bad: '最近上传的照片没有通过检测，请换一张' };
+
+test('资料页先审后显：选好、上传、检测中头像框一直是原来的照片，提示「已提交安全检测」；没通过几秒后自动写明，新照片从没露出过', async () => {
+  for (const state of ['reject', 'error']) await withProfile(async ({ pg, P, clock, server, toasts }) => {
+    const shots = await swap(pg, P);
+    assert.deepStrictEqual(toasts.map((t) => [t.title, t.icon]), [['已提交安全检测', 'none']]);
+    assert.deepStrictEqual([pg.data.photoState, pg.data.photoNew, pg.data.hasPhoto, pg.data.stateText], ['checking', false, true, TXT.checking]);
+    await clock.advance(3);
+    assert.deepStrictEqual([server.calls, pg.data.photoState], [1, 'checking'], '还没结果：页面不多查');
+    server.r = Object.assign({}, REJECT, { state });
+    await clock.advance(5);
+    assert.deepStrictEqual([pg.data.photoState, pg.data.stateText], [state, TXT.bad]);
+    await clock.advance(700);
+    assert.strictEqual(server.calls, 3, '出了结果就不再查');
+    assert.deepStrictEqual([...shots], ['https://ok/old']);
+  });
+});
+
+test('资料页：检测通过后自动换上新照片、「检测中」消失；离开页面、删掉照片后不再刷新；等结果期间晚到的旧结果不用', async () => {
+  await withProfile(async ({ pg, P, clock, server }) => {
+    const shots = await swap(pg, P);
+    server.r = { photo: 'p1', url: 'https://ok/p1', state: '', pending: '', pendingUrl: '' };
+    await clock.advance(3);
+    assert.deepStrictEqual([pg.data.photoState, pg.data.stateText, pg.data.photoShow, P.fileOf('alice')], ['', '', 'https://ok/p1', 'p1']);
+    assert.deepStrictEqual([...shots], ['https://ok/old', 'https://ok/p1']);
+  });
+  await withProfile(async ({ pg, P, clock, server }) => {
+    await swap(pg, P);
+    pg.onUnload();
+    server.r = REJECT;
+    await clock.advance(3);
+    assert.deepStrictEqual([P.subs.has(pg), server.calls, pg.data.photoState, P.checking()], [false, 1, 'checking', false]);
+  });
+  await withProfile(async ({ pg, P, server }) => {
+    await swap(pg, P);
+    global.wx.showModal = (o) => o.success({ confirm: true });
+    const db = require('../utils/db'), keep = db.playersShared;
+    db.playersShared = async () => [];
+    try { await pg.removePhoto(); await tick(); } finally { db.playersShared = keep; }
+    assert.deepStrictEqual([server.calls, pg.data.photoState, pg.data.photoShow, P.checking()], [0, '', '', false]);
+  });
+  await withProfile(async ({ pg, P, server }) => {
+    server.r = REJECT;
+    const late = pg.loadPhoto(); // 上一张的结果还在路上
+    pg.photoSeq = (pg.photoSeq || 0) + 1; // 这时新的一张传好了
+    P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p9' });
+    pg.setData({ photoState: 'checking' });
+    await late;
+    assert.deepStrictEqual([P.checking(), pg.data.photoState], [true, 'checking']);
+  });
+});
+
+test('资料页：第一次设置资料选的照片、没传上去的照片也不显示，只写状态；点「不换了」就撤下', () => withProfile(async ({ pg, P }) => {
+  pg.setData({ isNew: true });
+  const shots = await swap(pg, P);
+  assert.deepStrictEqual([pg.data.photoNew, pg.photoTemp, pg.data.photoState], [true, 'wxfile://crop.jpg', '']);
+  pg.undoPhoto();
+  assert.deepStrictEqual([pg.data.photoNew, pg.photoTemp], [false, '']);
+  pg.setData({ isNew: false });
+  P.toSquare = async () => { throw new Error('网络异常'); };
+  await swap(pg, P);
+  assert.deepStrictEqual([pg.data.photoNew, pg.data.photoState, pg.data.saving], [true, '', false], '留着，点「保存修改」重试');
+  assert.deepStrictEqual([...shots], ['https://ok/old']);
+  const xml = require('fs').readFileSync(path.join(__dirname, '../pkg-manage/profile/profile.wxml'), 'utf8');
+  assert.ok(/photoNew && isNew\}\}" class="ph-pill">新照片已选好 · 点「完成」后上传</.test(xml) && /photoNew && !saving\}\}" class="ph-pill bad">新照片还没上传 · 点「保存修改」重试</.test(xml));
+}));
+
+test('「我的」页下拉刷新：有照片在检测就查一次结果，出了结果就不再等；没有就不调云函数', async () => {
+  let stopped = 0, calls = 0, def;
+  global.wx = memWx({ stopPullDownRefresh: () => { stopped++; } });
+  const { P, restore } = client(async () => { calls++; return { state: 'reject', photo: '' }; });
+  const f = require.resolve('../pages/me/me'), oldPage = global.Page;
+  global.Page = (o) => { def = o; };
+  try {
+    delete require.cache[f]; require(f);
+    const pg = Object.assign({}, def, { selectComponent: () => null, refreshAll: async () => {} });
+    pg.onPullDownRefresh(); await tick();
+    assert.deepStrictEqual([calls, stopped], [0, 1]);
+    P.setMine({ uid: 'alice', name: 'Alice', fileID: 'p1' });
+    pg.onPullDownRefresh(); await tick();
+    assert.deepStrictEqual([calls, stopped, P.checking()], [1, 2, false]);
+  } finally { restore(); global.Page = oldPage; delete require.cache[f]; delete global.wx; }
 });
 
 module.exports = T;

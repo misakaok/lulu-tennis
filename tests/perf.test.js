@@ -572,7 +572,7 @@ test('活动首页读完数据后趁空闲先算好水平分和亮点（2026-12-
 test('高频组件合并 observers 与单次 setData（pl-av / rk-art / member-sheet）+「我的」页 refreshAll 合流单次 setData', async () => {
   // 1. <pl-av>：复合 observers，attached 一次同时写入 initial / color / url / wait / g
   const plDef = loadDef('components/pl-av/pl-av.js', {
-    '../../utils/photo': { ownSrc: () => '', fileOf: () => '', peek: () => '', subs: new Set() },
+    '../../utils/photo': { fileOf: () => '', peek: () => '', subs: new Set() },
   });
   assert.ok(plDef.observers && plDef.observers['uid, name, gender'], 'pl-av 使用复合 observers');
   assert.ok(!plDef.properties.uid.observer && !plDef.properties.name.observer && !plDef.properties.gender.observer, 'pl-av 不再写三个独立 observer');

@@ -5,8 +5,8 @@
 //   先按最新资料删掉本机文件，不会多显示。
 //   没有照片、链接拿不到、加载出错时，组件 components/pl-av 显示「彩色圆 + 名字首字」。
 //   上传：相册 / 拍照 → 1:1 裁剪 → 画布缩放成 1080×1080 的 JPG → 上传到 avatars/<用户 ID>/ → 云函数 setPhoto 提交检测。
-//   本人马上看到：检测期间本人在所有页面看到自己的新照片（本机文件，重启后经云函数 myPhoto 取本人专用链接），
-//   其他球友等检测通过、players.photo 换成这张之后才看到。
+//   先审后显：检测通过、players.photo 换成这张之后才显示，之前连本人也看不到（所有页面照旧显示原来的照片或名字首字）；
+//   这里只记「有照片在检测」，隔一会儿查一次 myPhoto，通过了马上换上。
 const SIZE = 1080;                 // 照片边长（像素）
 const QUALITY = 0.9;               // JPG 质量
 const SAFE_MS = 25 * 60 * 1000;    // 链接缓存 25 分钟，早于云函数发的链接过期（30 分钟）
@@ -57,28 +57,25 @@ function seed() {
   syncMine();
 }
 
-/* ---------- 本人检测中的照片（只在本机显示给自己） ---------- */
-let mine = null;     // { uid, name, fileID, src }
+/* ---------- 本人检测中的照片（只记编号，不显示） ---------- */
+let mine = null;     // { uid, name, fileID }
 let synced = false;
-const POLL_MS = [60, 180, 600].map((s) => s * 1000); // 上传后过一会儿查一下结果：通过就换成正式照片，没通过就不再显示
+// 上传后查检测结果：通过就换上新照片。先查得勤；微信也可能几分钟才出结果，后面慢查的不要去掉
+const POLL_MS = [3, 8, 20, 60, 180, 600].map((s) => s * 1000);
 let polls = [];
 const store = (v) => { try { if (v) wx.setStorageSync(MINE_KEY, v); else wx.removeStorageSync(MINE_KEY); } catch (e) {} };
 function setMine(v) {
   const before = mine && mine.fileID;
-  mine = v && v.src ? v : null;
+  mine = v && v.fileID ? { uid: v.uid, name: v.name || '', fileID: v.fileID } : null;
   if (!mine || mine.fileID !== before) { polls.forEach(clearTimeout); polls = []; }
   if (mine && !polls.length) polls = POLL_MS.map((ms) => setTimeout(() => { if (mine) syncMine(true); }, ms));
   if (v && v.uid) store({ uid: v.uid, name: v.name || '', fileID: v.fileID || '', at: Date.now() });
   else if (!v) store(null);
-  refreshAll();
+  if (!mine) refreshAll(); // 出结果了（或删掉了）：头像和资料页更新
 }
-// 本人的头像：有检测中的新照片就返回它的显示地址，否则 ''
 // 没有用户 ID 的「球友」是没同意公开展示的人的代称（积分榜等）：不按名字找，免得真有人昵称叫「球友」时全显示成 TA 的照片
 const anon = (uid, name) => !uid && name === '球友';
-function ownSrc(uid, name) {
-  if (!mine || anon(uid, name)) return '';
-  return (uid ? uid === mine.uid : !!name && name === mine.name) ? mine.src : '';
-}
+const checking = () => !!mine; // 本人有照片在检测（资料页用来判断出没出结果）
 // 本人在资料页删除照片后立即清掉内存里自己的公开照片（不等最新球员资料回来），头像马上换回首字；检测中的新照片也一起作废
 function clearOwn(uid) {
   if (uid && byUid) {
@@ -88,7 +85,7 @@ function clearOwn(uid) {
   }
   setMine(null); // 顺带让所有头像重新取一次
 }
-// 启动后第一次显示头像时：本机记着有照片在检测，就查一次 myPhoto（本人专用链接，30 分钟）
+// 启动后第一次显示头像时：本机记着有照片在检测，就查一次 myPhoto
 async function syncMine(force) {
   if (synced && !force) return;
   synced = true;
@@ -102,12 +99,12 @@ async function syncMine(force) {
     applyMine(flag.uid, flag.name, r);
   } catch (e) { console.warn('[照片] 查询检测状态失败', e && e.message); }
 }
-// 按 myPhoto 的结果更新：还在检测就显示本人专用链接；通过、没通过、删除了都不再单独显示
+// 按 myPhoto 的结果更新：还在检测就接着等；通过了马上换成新照片，没通过、删除了就不再等
 function applyMine(uid, name, r) {
-  if (r && r.state === 'checking' && r.pendingUrl) {
-    if (!mine || mine.fileID !== r.pending) setMine({ uid, name, fileID: r.pending || '', src: r.pendingUrl }); // 本机文件还在就接着用
+  if (r && r.state === 'checking' && r.pending) {
+    if (!mine || mine.fileID !== r.pending) setMine({ uid, name, fileID: r.pending });
   } else if (mine) {
-    // 刚通过检测：先把正式照片记上（不等下一次读球员资料），免得本人先看到旧照片
+    // 刚通过检测：先把正式照片记上（不等下一次读球员资料），免得还显示旧照片
     if (r && r.photo && r.photo === mine.fileID) {
       seed();
       byUid[uid] = r.photo;
@@ -358,4 +355,4 @@ async function upload(filePath, uid) {
   return Object.assign({}, r, { fileID: r.pending || fileID });
 }
 
-module.exports = { SIZE, warm, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, pickMany, toSquare, toSize, upload, setMine, ownSrc, syncMine, applyMine };
+module.exports = { SIZE, warm, setPlayers, fileOf, clearOwn, peek, resolve, full, invalidate, subs, pick, pickMany, toSquare, toSize, upload, setMine, checking, syncMine, applyMine };

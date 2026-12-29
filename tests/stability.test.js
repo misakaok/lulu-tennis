@@ -279,7 +279,7 @@ function profilePage(db, consent) {
   const def = loadDef('pkg-manage/profile/profile.js', {
     '../../utils/db': Object.assign({ cachedProfile: () => null, myOpenid: async () => 'me', setShown: async () => {}, fetchPlayersFull: async () => [] }, db),
     '../../utils/cloud': { call: async () => ({ url: '', state: '' }) },
-    '../../utils/photo': { ownSrc: () => '', peek: () => '', fileOf: () => '', applyMine() {}, setMine() {} },
+    '../../utils/photo': { peek: () => '', fileOf: () => '', applyMine() {}, setMine() {}, subs: new Set() },
     '../../utils/member': { statusCached: async () => ({ name: '' }) },
   }, wx);
   return page(def);
@@ -372,7 +372,7 @@ test('资料页：无缓存打开已有资料时，云端返回前提前勾选�
   const def = loadDef('pkg-manage/profile/profile.js', {
     '../../utils/db': { cachedProfile: () => null, getMyProfile: async () => null, myOpenid: async () => 'me' },
     '../../utils/cloud': { call: async () => ({ url: '', state: '' }) },
-    '../../utils/photo': { ownSrc: () => '', peek: () => '', fileOf: () => '', applyMine() {}, setMine() {} },
+    '../../utils/photo': { peek: () => '', fileOf: () => '', applyMine() {}, setMine() {}, subs: new Set() },
     '../../utils/member': { statusCached: () => memStatus.p },
   }, wx);
   const q = page(def);
@@ -394,7 +394,7 @@ test('资料页：无缓存打开已有资料时，云端返回前提前勾选�
   const def2 = loadDef('pkg-manage/profile/profile.js', {
     '../../utils/db': { cachedProfile: () => null, getMyProfile: () => late.p, myOpenid: async () => 'me', saveMyProfile: async (x) => { saved2.push(x); }, fetchPlayersFull: async () => [] },
     '../../utils/cloud': { call: async () => ({ url: '', state: '' }) },
-    '../../utils/photo': { ownSrc: () => '', peek: () => '', fileOf: () => '', applyMine() {}, setMine() {} },
+    '../../utils/photo': { peek: () => '', fileOf: () => '', applyMine() {}, setMine() {}, subs: new Set() },
     '../../utils/member': { statusCached: async () => ({ name: '' }) },
   }, wx2);
   const r = page(def2);

@@ -1,14 +1,14 @@
 <view class="page pf-page">
   <view wx:if="{{tip}}" class="tip">{{tip}}</view>
 
-  <!-- 照片：1:1 裁剪，1080×1080 高清；同意公开展示、检测通过后其他成员才看得到
+  <!-- 照片：1:1 裁剪，1080×1080 高清；同意公开展示、检测通过后才显示（通过前自己也看不到，状态写在下面）
        点照片或右下角相机角标弹出菜单（从相册选 / 拍照 / 查看大图 / 删除照片）
        名片（2026-12-28 用户选的方案 A）：左边照片，右边昵称、性别，合成一张紫色横卡；照片的状态写在下面 -->
   <view class="card ph-card">
     <view class="ph-main">
       <view class="ph-wrap" hover-class="tap-on" bindtap="photoMenu">
         <view class="ph-ring">
-          <!-- 先显示本机缩略图（photoBase），原图 / 新照片（photoShow）加载完再盖上：进页面不闪 -->
+          <!-- 先显示本机缩略图（photoBase），原图（photoShow）加载完再盖上：进页面不闪 -->
           <view wx:if="{{photoShow || photoBase}}" class="photo ph-stack">
             <image wx:if="{{photoBase}}" class="ph-img on" src="{{photoBase}}" mode="aspectFill" binderror="baseErr" />
             <image wx:if="{{photoShow}}" class="ph-img {{photoReady || !photoBase ? 'on' : ''}}" src="{{photoShow}}" mode="aspectFill" bindload="photoLoaded" />
@@ -29,7 +29,8 @@
         </view>
       </view>
     </view>
-    <view wx:if="{{photoNew && isNew}}" class="ph-pill">新照片 · 点「完成」后上传</view>
+    <view wx:if="{{photoNew && isNew}}" class="ph-pill">新照片已选好 · 点「完成」后上传</view>
+    <view wx:elif="{{photoNew && !saving}}" class="ph-pill bad">新照片还没上传 · 点「保存修改」重试</view>
     <view wx:elif="{{stateText && !photoNew}}" class="ph-pill {{photoState === 'checking' ? '' : 'bad'}}">{{stateText}}</view>
     <view wx:elif="{{hasPhoto && !shown}}" class="ph-pill bad">没有开启公开展示，照片只有你自己能看到</view>
     <view wx:if="{{photoNew && !saving}}" class="ph-ops"><view class="btn-line ph-op" hover-class="tap-on" bindtap="undoPhoto">不换了</view></view>

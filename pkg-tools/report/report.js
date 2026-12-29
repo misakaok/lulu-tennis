@@ -246,7 +246,7 @@ Page({
   onUnload() { this.unloaded = true; this.stopPosterTimer(); clearTimeout(this.hmTimer); },
   stopPosterTimer() { if (this.posterTimer) { clearTimeout(this.posterTimer); this.posterTimer = null; } },
 
-  // 战报图会存进相册、转发出去：只画通过检测、正在公开的照片，检测中的新照片（P.ownSrc）不画。
+  // 战报图会存进相册、转发出去：只画通过检测、正在公开的照片，检测中的新照片不画。
   //   照片只认这次云端读到的最新资料（freshProfiles，没同意公开展示的不带 photo）：本机缩略图 24 小时内确认过就先显示（utils/photo.js），
   //   但外传的图不能用本机缓存的旧资料判断（2026-12-05）。还没读到就不画照片
   async resolvePosterAvatar() {

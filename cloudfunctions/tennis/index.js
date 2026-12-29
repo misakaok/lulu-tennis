@@ -1226,7 +1226,7 @@ async function expireCheck(c) {
   await removeFiles(files);
 }
 
-// 本人看自己的照片和最近一次提交的检测状态（检测中的照片只有本人能看到预览）
+// 本人看自己的照片和最近一次提交的检测状态。pendingUrl 只给线上旧版（2.0.1）用：新版先审后显，检测中连本人也不显示
 async function myPhoto(_d, uid) {
   const me = await profileOf(uid);
   const photo = (me && me.photo) || '';

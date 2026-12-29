@@ -1,5 +1,6 @@
 // 编辑球员资料：照片、昵称、性别、网球等级（自评）
-//   照片：相册 / 拍照 → 1:1 裁剪 → 缩放成 1080×1080 → 上传 → 微信图片检测通过后才对其他球友显示（utils/photo.js、云函数 setPhoto）
+//   照片：相册 / 拍照 → 1:1 裁剪 → 缩放成 1080×1080 → 上传 → 微信图片检测通过后才显示（utils/photo.js、云函数 setPhoto）；
+//   先审后显：选好、上传、检测期间头像框都保持原来的照片或首字，不显示新照片，只用文字说明
 // 比赛场数、胜率、排名由比赛记录自动计算，这里不能改。
 // 所有关联（战绩、报名）都按用户 ID，改昵称、换照片不影响。
 const db = require('../../utils/db');
@@ -12,15 +13,15 @@ const E = require('../../utils/event');
 const nav = require('../../utils/nav');
 
 const STATE_TEXT = {
-  checking: '你已经能看到新照片了；检测通过后其他球友也能看到（一般几分钟内）',
+  checking: '照片安全检测中，通过后自动显示（一般几秒内）',
   reject: '最近上传的照片没有通过检测，请换一张',
-  error: '最近上传的照片检测出错，请重新上传',
+  error: '最近上传的照片没有通过检测，请换一张',
 };
 
 Page({
   data: {
     name: '', gender: '', level: R.DEFAULT_LEVEL, levels: R.SELF_LEVELS, isNew: true, saving: false, tip: '',
-    photoShow: '', photoNew: false,
+    photoShow: '', photoNew: false, // photoNew：选好了还没上传（第一次设置资料 / 上次没传成功）
     photoBase: '', photoReady: false, // 进页面先显示的本人头像（本机缩略图），原图（photoShow）加载完再盖上，不闪
     hasPhoto: false, stateText: '', initial: '', color: '#C9C9DE',
     shown: false, // 公开展示授权（utils/consent.js）：不默认勾选
@@ -37,14 +38,21 @@ Page({
     db.getMyProfile().then((x) => { if (x) this.fill(x); else this.prefill(); }).catch((e) => console.error(e));
     this.quickPhoto();
     this.loadPhoto();
+    P.subs.add(this); // utils/photo.js 查到检测结果后会调 refresh()
+  },
+  onUnload() { P.subs.delete(this); },
+  // 停在这一页时检测出了结果：重新读一次，换上新照片或没通过的说明
+  refresh() {
+    if (this.data.photoState !== 'checking' || this.photoLoading || P.checking()) return;
+    this.loadPhoto();
   },
 
-  // 先用手里现成的本人头像（检测中的新照片 / 本机缩略图 / 已取过的链接）垫底，不等联网
+  // 先用手里现成的本人头像（本机缩略图 / 已取过的链接）垫底，不等联网
   async quickPhoto() {
     try {
       const uid = await db.myOpenid();
-      const base = P.ownSrc(uid, '') || P.peek(P.fileOf(uid, ''));
-      if (base && !this.data.photoBase && !this.photoTemp) this.setData({ photoBase: base });
+      const base = P.peek(P.fileOf(uid, ''));
+      if (base && !this.data.photoBase) this.setData({ photoBase: base });
     } catch (e) {}
   },
   // 换显示的照片：换了地址就先藏起来，等加载完（photoLoaded）再显示
@@ -83,15 +91,18 @@ Page({
     }).catch(() => {});
   },
 
-  // 当前照片和最近一次检测的状态（检测中的照片只有自己能看到预览）
+  // 当前照片和最近一次检测的状态。等结果期间又传了新的 / 删掉了（photoSeq 变了）：这次的结果不用
   async loadPhoto() {
+    this.photoLoading = true;
+    const seq = this.photoSeq;
     try {
-      const r = await cloud.call('myPhoto');
-      this.photo = r;
-      P.applyMine(await db.myOpenid(), this.data.name || (db.cachedProfile() || {}).name || '', r); // 顺便更新「本人马上看到」：通过 / 没通过就不再单独显示
-      const url = r.pendingUrl || r.url || '';
-      if (!this.photoTemp) this.show(url, Object.assign({ hasPhoto: !!url, stateText: STATE_TEXT[r.state] || '', photoState: r.state || '' }, url ? {} : { photoBase: '' }));
+      const r = await cloud.call('myPhoto'), uid = await db.myOpenid();
+      if (seq !== this.photoSeq) return;
+      P.applyMine(uid, this.data.name || (db.cachedProfile() || {}).name || '', r); // 通过了：所有页面的头像一起换上
+      const url = r.url || '';
+      this.show(url, Object.assign({ hasPhoto: !!url || r.state === 'checking', stateText: STATE_TEXT[r.state] || '', photoState: r.state || '' }, url ? {} : { photoBase: '' }));
     } catch (e) { console.warn('[照片] 读取失败', e && e.message); }
+    finally { this.photoLoading = false; }
   },
 
   /* ---------- 照片 ---------- */
@@ -103,7 +114,7 @@ Page({
     if (this.data.hasPhoto && !this.data.photoNew) items.push({ t: '删除照片', fn: () => this.removePhoto() });
     wx.showActionSheet({ itemList: items.map((x) => x.t), success: (r) => items[r.tapIndex] && items[r.tapIndex].fn(), fail() {} });
   },
-  // 选好、裁好就直接上传（已经有资料的）：不用再点「保存」，返回其他页面马上看到；第一次设置资料的，保存资料时一起上传
+  // 选好、裁好就直接上传（已经有资料的）：不用再点「保存」；第一次设置资料的，保存资料时一起上传
   async pick(source) {
     if (!this.data.shown && !(await this.agree('上传照片需要同意公开展示'))) return; // 照片就是给其他成员看的：先授权
     let path;
@@ -113,8 +124,7 @@ Page({
     }
     if (!path) return;
     this.photoTemp = path;
-    this.show(path, { photoNew: true });
-    if (!this.data.isNew) this.uploadNow();
+    if (this.data.isNew) this.setData({ photoNew: true }); else this.uploadNow();
   },
   async uploadNow() {
     if (this.data.saving) return;
@@ -123,10 +133,11 @@ Page({
     try {
       await this.uploadPhoto();
       wx.hideLoading();
-      wx.showToast({ title: '照片已设置', icon: 'success' });
+      wx.showToast({ title: '已提交安全检测', icon: 'none' });
     } catch (e) {
       wx.hideLoading();
       console.error(e);
+      this.setData({ photoNew: true });
       wx.showModal({ title: '照片没有上传成功', content: (e.message || '请稍后再试') + '。可以点「保存修改」重试。', showCancel: false });
     } finally {
       this.setData({ saving: false });
@@ -134,8 +145,7 @@ Page({
   },
   undoPhoto() {
     this.photoTemp = '';
-    const r = this.photo || {};
-    this.show(r.pendingUrl || r.url || '', { photoNew: false });
+    this.setData({ photoNew: false });
   },
   previewPhoto() {
     const u = this.data.photoShow || this.data.photoBase;
@@ -148,7 +158,8 @@ Page({
     try {
       await cloud.call('setPhoto', { fileID: '' });
       this.photoTemp = '';
-      this.photo = { url: '', pendingUrl: '', state: '' };
+      this.photoSeq = (this.photoSeq || 0) + 1;
+      this.setData({ photoState: '' });
       const uid = await db.myOpenid().catch(() => (db.cachedOpenid ? db.cachedOpenid() : ''));
       P.clearOwn(uid); // 马上清掉内存里自己的照片，头像立刻换回首字
       this.setData({ photoShow: '', photoBase: '', photoNew: false, hasPhoto: false, stateText: '', photoState: '' });
@@ -173,10 +184,10 @@ Page({
     const square = await P.toSquare(await this.canvas(), this.photoTemp);
     const uid = await db.myOpenid();
     const r = await P.upload(square, uid);
-    P.setMine({ uid, name: (this.data.name || '').trim(), fileID: r.fileID, src: square }); // 本人马上在所有页面看到新照片
+    this.photoSeq = (this.photoSeq || 0) + 1;
+    P.setMine({ uid, name: (this.data.name || '').trim(), fileID: r.fileID }); // 记下在等结果，过一会儿自动查
     this.photoTemp = '';
-    this.photo = Object.assign({}, this.photo, { pendingUrl: square, state: 'checking' });
-    this.show(square, { photoNew: false, hasPhoto: true, stateText: STATE_TEXT.checking, photoState: 'checking' });
+    this.setData({ photoNew: false, hasPhoto: true, stateText: STATE_TEXT.checking, photoState: 'checking' });
   },
 
   /* ---------- 公开展示授权 ---------- */
@@ -265,7 +276,7 @@ Page({
       if (withPhoto) { step = '照片'; wx.showLoading({ title: '上传照片', mask: true }); await this.uploadPhoto(); }
       wx.hideLoading();
       if (withPhoto) {
-        await new Promise((done) => wx.showModal({ title: '已保存', content: '你现在就能看到新照片；照片检测通过后，其他球友也能看到（一般几分钟内）。', showCancel: false, complete: done }));
+        await new Promise((done) => wx.showModal({ title: '已保存', content: '照片已提交安全检测，通过后自动显示（一般几秒内）。', showCancel: false, complete: done }));
       } else wx.showToast({ title: '已保存', icon: 'success' });
       this.leaving = true; // 等着离开的这段时间再点「完成」不重复保存
       setTimeout(() => {

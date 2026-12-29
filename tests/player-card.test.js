@@ -352,7 +352,7 @@ test('头像照片晚到（冷启动等最新球员资料）：先显示不带�
     const c = Object.assign({}, def.methods, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { uid: 'u1', name: '何同学' }), setData(o) { Object.assign(this.data, o); } });
     return c;
   };
-  const base = { ownSrc: () => '', fileOf: () => 'f1', full: async () => '', subs: new Set() };
+  const base = { fileOf: () => 'f1', full: async () => '', subs: new Set() };
   let release;
   const late = mk(Object.assign({}, base, { peek: () => '', resolve: () => new Promise((r) => { release = r; }) }));
   late.refresh();
