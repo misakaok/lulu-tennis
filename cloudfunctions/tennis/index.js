@@ -1189,7 +1189,7 @@ async function bannerRemove({ id }, uid) {
   return {};
 }
 const bannerOrder = (a, b) => (b.order || 0) - (a.order || 0) || (a._id < b._id ? -1 : 1);
-// 所有人：检测通过的；管理员带 manage: true：连检测中、没通过的一起，但没通过检测的只给状态、不给照片链接（检测超过 1 小时没结果的判为出错）
+// 所有人：检测通过的；管理员带 manage: true：连检测中、没通过的一起，但这两种都只给状态、不给照片链接（检测超过 1 小时没结果的判为出错）
 async function bannerList({ manage }, uid) {
   if (manage === true && !isAdmin(uid)) deny('只有管理员可以操作');
   const all = manage === true;
