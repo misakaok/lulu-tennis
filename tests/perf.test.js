@@ -52,6 +52,21 @@ test('打包忽略 .claude 目录（本机的 Claude 设置不进小程序包）
   assert.ok(cfg.packOptions.ignore.some((x) => x.type === 'folder' && x.value === '.claude'));
 });
 
+test('球友主页的冠军列表只列最近 3 个，生涯成就的总数照常是全部；「我的」页列全部（2026-12-29）', async () => {
+  const { players } = fixture(3);
+  const matches = [1, 2, 3, 4, 5].map((i) => ({ _id: 't' + i, createdAt: i, drawId: 'd' + i, drawTitle: '第' + i + '站', stage: '决赛', date: '2026-0' + i + '-01', type: 'single', a: ['Bob'], b: ['Alice'], aKeys: ['bob'], bKeys: ['alice'], winner: 'a', sets: [{ a: 4, b: 1 }] }));
+  const profiles = profilesOf(players);
+  const dbMock = { cachedMatchesOrNull: () => null, cachedProfiles: () => ({}), cachedPlayersFull: () => [], playersShared: async () => players, matchesShared: async () => matches, myOpenid: async () => 'alice', profilesOf: () => profiles };
+  const def = loadDef('components/player-home/player-home.js', { '../../utils/db': dbMock });
+  const other = host(def, { uid: 'bob', mine: false }, def.methods);
+  await other.load();
+  assert.deepStrictEqual(other.data.view.career.titles.map((x) => x.title), ['第5站', '第4站', '第3站']);
+  assert.deepStrictEqual([other.data.view.career.cells[0].l, other.data.view.career.cells[0].n], ['冠军', '5']);
+  const me = host(def, { uid: 'bob', mine: true }, def.methods);
+  await me.load();
+  assert.strictEqual(me.data.view.career.titles.length, 5);
+});
+
 test('球员主页：球友主页渲染层只拿最近 5 场（不传全部 rows）；「我的」页进一步跳过 recent / 重复 report / 未展开的 21 枚徽章，点开弹层再按需传 sheetBadges', async () => {
   const { players, matches } = fixture(30);
   const profiles = profilesOf(players);
@@ -568,49 +583,6 @@ test('活动首页读完数据后趁空闲先算好水平分和亮点（2026-12-
   now = { official: matches.slice(), all: matches, players }; // 等的期间又读到了新的
   timers[1].f();
   assert.strictEqual(calls.length, 2, '期间数据又变了：这次不算，等下次读完');
-});
-
-test('<pl-av full>（球星卡大图）：先用缩略图垫着，原图到了再盖上；不再公开就两张一起撤掉；不加 full 的头像不取原图显示；原图坏了照样看缩略图', async () => {
-  let file = 'f1';
-  const def = loadDef('components/pl-av/pl-av.js', { '../../utils/photo': { fileOf: () => file, peek: (f) => (f ? 'thumb' : ''), full: async () => 'origin', resolve: async () => '', subs: new Set() } });
-  const av = host(def, { uid: 'u1', name: '小明', full: true }, def.methods);
-  def.lifetimes.attached.call(av);
-  assert.deepStrictEqual([av.data.url, av.data.big], ['thumb', '']);
-  await new Promise((r) => setImmediate(r));
-  assert.deepStrictEqual([av.data.url, av.data.big], ['thumb', 'origin']);
-  av.onBigErr();
-  assert.deepStrictEqual([av.data.url, av.data.big], ['thumb', '']);
-  av.refresh();
-  await new Promise((r) => setImmediate(r));
-  assert.strictEqual(av.data.big, 'origin');
-  file = ''; av.refresh(); // 关了公开展示、删了照片
-  assert.deepStrictEqual([av.data.url, av.data.big, av.data.initial], ['', '', '小']);
-  file = 'f1';
-  const small = host(def, { uid: 'u1', name: '小明', preview: true }, def.methods);
-  def.lifetimes.attached.call(small);
-  await new Promise((r) => setImmediate(r));
-  assert.strictEqual(small.data.big, '');
-});
-
-test('<pl-av full>：原图比缩略图先到、或缩略图坏了只剩原图，都算有照片：外层不重建、不露首字，点了照样看大图', async () => {
-  let thumb; const seen = [];
-  let origin = 'origin';
-  const def = loadDef('components/pl-av/pl-av.js', { '../../utils/photo': { fileOf: () => 'f1', peek: () => '', full: async () => origin, resolve: () => new Promise((r) => { thumb = r; }), invalidate() {}, subs: new Set() } }, { previewImage: (o) => seen.push(o.current) });
-  const av = host(def, { uid: 'u1', name: '小明', full: true, preview: true }, def.methods);
-  const tick = () => new Promise((r) => setImmediate(r));
-  const outer = () => !!(av.data.preview && (av.data.url || av.data.big)); // 和 wxml 外层条件一样
-  def.lifetimes.attached.call(av);
-  await tick();
-  assert.deepStrictEqual([av.data.url, av.data.big, outer()], ['', 'origin', true], '原图先到');
-  thumb('thumb'); await tick();
-  assert.deepStrictEqual([av.data.url, av.data.big, outer()], ['thumb', 'origin', true], '缩略图后到：外层还是同一块');
-  av.onErr(); thumb(''); await tick();
-  assert.deepStrictEqual([av.data.url, av.data.big, outer()], ['', 'origin', true]);
-  origin = ''; // 链接一时取不到：用正显示着的原图
-  await av.onTap();
-  assert.deepStrictEqual(seen, ['origin']);
-  const x = fs.readFileSync(path.join(__dirname, '../components/pl-av/pl-av.wxml'), 'utf8');
-  assert.ok(x.includes('wx:if="{{preview && (url || big)}}"') && x.includes('<text wx:if="{{!url && !big && !wait}}">'));
 });
 
 test('高频组件合并 observers 与单次 setData（pl-av / rk-art / member-sheet）+「我的」页 refreshAll 合流单次 setData', async () => {

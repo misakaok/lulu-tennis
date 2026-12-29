@@ -21,13 +21,12 @@ Component({
     name: { type: String, value: '' },
     preview: { type: Boolean, value: false },
     gender: { type: String, value: '' },
-    full: { type: Boolean, value: false }, // 大图位置（球员卡）用：缩略图先垫着，原图下载好了盖在上面
   },
   // 复合监听：uid / name / gender 同时变更时合并为一次 refresh + 单次 setData（挂载前不提前触发）
   observers: {
     'uid, name, gender': function () { if (this._ready) this.refresh(); },
   },
-  data: { url: '', initial: '', color: '#C9C9DE', g: '', wait: false, big: '' },
+  data: { url: '', initial: '', color: '#C9C9DE', g: '', wait: false },
   lifetimes: {
     attached() { this._ready = true; P.subs.add(this); this.refresh(); },
     detached() { this._ready = false; P.subs.delete(this); },
@@ -43,9 +42,9 @@ Component({
         g: genderOf(gender),
       };
       d.wait = !!fileID && !d.url;
-      if (fileID !== this.fileID) { this.retried = false; if (this.data.big) d.big = ''; } // 换了照片、不再公开：原图一起撤掉
+      if (fileID !== this.fileID) this.retried = false;
       this.fileID = fileID;
-      if (d.url !== this.data.url || d.initial !== this.data.initial || d.color !== this.data.color || d.wait !== this.data.wait || d.g !== this.data.g || d.big !== undefined) this.setData(d);
+      if (d.url !== this.data.url || d.initial !== this.data.initial || d.color !== this.data.color || d.wait !== this.data.wait || d.g !== this.data.g) this.setData(d);
       if (fileID && !d.url) {
         P.resolve(fileID).then((url) => {
           if (this.fileID !== fileID) return;
@@ -53,10 +52,8 @@ Component({
           else if (!url && this.data.wait) this.setData({ wait: false }); // 拿不到链接：显示首字
         });
       }
-      if (fileID && this.data.full && !this.data.big) P.full(fileID).then((u) => { if (u && this._ready && this.fileID === fileID) this.setData({ big: u }); });
-      else if (fileID && this.data.preview) P.full(fileID); // 能点开看大图的（球员主页 / 「我的」顶部）：先把原图链接取好，点开不用等
+      if (fileID && this.data.preview) P.full(fileID); // 能点开看大图的（球员主页 / 「我的」顶部）：先把原图链接取好，点开不用等
     },
-    onBigErr() { this.setData({ big: '' }); }, // 原图没下载下来：照样看缩略图
     onErr() {
       const fileID = this.fileID;
       this.setData({ url: '', wait: false });
@@ -68,13 +65,12 @@ Component({
     // 点开看大图：列表里显示的是缩略图，这里取原图（取不到就用现在这张）
     // 只在「preview 且有照片」时绑定（catchtap，见 wxml），点击不会再触发外面卡片的跳转
     async onTap() {
-      const have = this.data.big || this.data.url;
-      if (!have) return;
+      if (!this.data.url) return;
       const show = (u) => wx.previewImage({ urls: [u], current: u, showmenu: false });
-      if (!this.fileID) return show(have);
+      if (!this.fileID) return show(this.data.url);
       if (this.opening) return;
       this.opening = true;
-      try { show((await P.full(this.fileID)) || have); } finally { this.opening = false; }
+      try { show((await P.full(this.fileID)) || this.data.url); } finally { this.opening = false; }
     },
   },
 });

@@ -4,12 +4,10 @@
 const nav = require('../../utils/nav');
 const db = require('../../utils/db');
 const PV = require('../../utils/player');
-const P = require('../../utils/photo');
 const { setChanged } = require('../../utils/set-changed'); // 云端读完只传变了的字段（安卓上少重画）
 
+const TITLES = 3; // 球友主页的冠军列表只列最近几个（总数写在生涯成就那行），「我的」页弹层列全部
 const RECENT = 5;
-// 球星卡上的名字字号：汉字算 1、字母数字算 0.6；超过 5 个字缩一档，超过 7 个再缩、可以换成两行
-const nameClsOf = (n) => { const w = String(n || '').split('').reduce((a, c) => a + (c.charCodeAt(0) < 256 ? 0.6 : 1), 0); return w > 7 ? 'xs' : w > 5 ? 'sm' : ''; };
 Component({
   options: { addGlobalClass: true },
   properties: {
@@ -22,7 +20,6 @@ Component({
     badgeSheet: false, badgeOnlyGot: false, sheetBadges: [], // 「我的」页生涯成就底部弹层（按需传 21 枚徽章，平时不占 setData）
     joinDays: 0, // 「我的」页：加入 LULU 第几天
     statsKnown: false, // 比赛数据真的读到了（本机有缓存或云端读完）：才能断定「没打过正式比赛」，收起球员卡的数据框
-    year: '', champ: 0, nameCls: '', endOne: false, noPic: false, // 看别人的球星卡：年份、冠军次数、名字字号（长名字缩小）、等级数字以 1 结尾、没有可显示的照片（卡片收矮）
     report: null, // 看别人时头卡上的球风标签 { tag }；没解锁是 null
   },
   lifetimes: { attached() { if (this.data.uid) this.load(); } },
@@ -91,6 +88,7 @@ Component({
       if (fullCareer) {
         const sc = Object.assign({}, fullCareer);
         if (this.data.mine) delete sc.badges;
+        else sc.titles = (sc.titles || []).slice(0, TITLES);
         shown.career = sc;
       }
       let report = null;
@@ -128,7 +126,6 @@ Component({
       const recent = mine ? [] : PV.inlineTags(v.rows.slice(0, RECENT));
       const patch = {
         view: shown, report: !mine && report && report.unlocked ? { tag: report.tag } : null, isSelf, statsKnown: !!known,
-        year: String(new Date().getFullYear()), champ: !mine && v.career && v.career.titles ? v.career.titles.length : 0, nameCls: nameClsOf(v.profile && v.profile.name), endOne: !mine && /1$/.test((v.level && v.level.match) || ''), noPic: !mine && !!v.profile && !P.fileOf(uid, v.profile.name),
         sd: !mine && v.profile ? PV.sdView(v.career, v.partners, profiles, v.bestWin) : null,
         recent, cols: PV.rowCols(recent), form, total: v.rows.length,
       };

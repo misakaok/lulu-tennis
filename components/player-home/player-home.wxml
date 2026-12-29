@@ -1,5 +1,5 @@
 <!-- 球员卡（卡面不写标题）：头像 / 首字圆、昵称、比赛等级最突出；打过正式比赛的下方有排名、场数、胜率。全部由正式战绩自动计算，只在小程序里展示 -->
-<view class="pcard bg-host {{mine ? 'pcard-me' : view.profile ? 'pcard-star' : ''}} {{noPic ? 'sc-low' : ''}} {{view.profile ? '' : 'pcard-empty'}} {{view.profile && statsKnown && view.stats.matches === '暂无' ? 'pcard-new' : ''}}">
+<view class="pcard bg-host {{mine ? 'pcard-me' : ''}} {{view.profile ? '' : 'pcard-empty'}} {{view.profile && statsKnown && view.stats.matches === '暂无' ? 'pcard-new' : ''}}">
   <image class="bg-img" src="/images/bg-card.jpg" mode="aspectFill" />
 
   <!-- 「我的」页（2026-12-10 改版，12-13 精简为方案 A）：头像小、名字下面写加入天数；「比赛等级」小字下面是大数字，
@@ -32,52 +32,59 @@
     <view wx:elif="{{isSelf}}" class="pc-cta" hover-class="tap-on" catchtap="edit">完善球员资料 ›</view>
   </block>
 
-  <!-- 别人的主页：球星卡（2026-12-29 用户选的白边实体卡）。四周一圈白边，正方形照片完整显示、不渐隐；下面一条淡紫放名字和比赛等级，数据写在白边上。
-       没照片、没同意公开展示的用名字首字做大底字（都由 pl-av 决定），照片区收矮（sc-low） -->
-  <block wx:elif="{{view.profile}}">
-    <view class="sc-ph-w"><pl-av class="sc-ph init" uid="{{view.profile.uid}}" name="{{view.profile.name}}" preview full /></view>
-    <view class="sc-top">
-      <view class="sc-bug"><text class="sc-bug-n">LULU 网球</text><text class="sc-bug-y num">{{year}}</text></view>
-      <view wx:if="{{champ}}" class="sc-ch">冠军<text wx:if="{{champ > 1}}" class="sc-ch-n num">×{{champ}}</text></view>
-    </view>
-    <view class="sc-tx">
-      <view class="sc-l">
-        <view class="sc-nm {{nameCls}}">{{view.profile.name}}</view>
-        <view class="sc-tags">
-          <text wx:if="{{view.profile.gender === '性别未填'}}" class="sc-tg">性别未填</text>
-          <text wx:if="{{view.level.tier}}" class="sc-tg">{{view.level.tier}}</text>
-          <text wx:if="{{view.level.provisional}}" class="sc-tg">定级中 {{view.level.played}}/{{view.level.need}}</text>
-          <text wx:if="{{report}}" class="sc-tg">{{report.tag}}</text>
-        </view>
-      </view>
-      <!-- 有比赛等级就不写自评等级；确认还没有比赛等级的才写。比赛数据没读到时先不写，免得闪一下 -->
-      <view class="sc-r">
-        <view class="pc-lv-lbl cap on-dark">比赛等级</view>
-        <view class="pc-lv num {{view.level.match === '待定级' ? 'none' : ''}} {{endOne ? 'e1' : ''}}">{{view.level.match}}</view>
-        <view wx:if="{{statsKnown && view.level.match === '待定级'}}" class="pc-self">自评等级 <text class="b num {{view.level.self === '待定级' ? 'none' : ''}}">{{view.level.self}}</text></view>
-      </view>
-    </view>
-    <!-- 没打过正式比赛的不画；比赛数据还没读到时照样画、格子先空着，免得读完卡片突然变高 -->
-    <view wx:if="{{!statsKnown || view.stats.matches !== '暂无'}}" class="sc-bar">
-      <view class="sc-s"><text class="n num {{statsKnown && view.stats.rank === '未公开' ? 'none' : ''}}">{{statsKnown ? view.stats.rank : ''}}</text><text class="l cap">排名</text></view>
-      <view class="sc-s"><text class="n num">{{statsKnown ? view.stats.matches : ''}}</text><text class="l cap">场</text></view>
-      <view class="sc-s"><text class="n num">{{statsKnown ? view.stats.rate : ''}}</text><text class="l cap">胜率</text></view>
-      <view wx:if="{{form.length}}" class="sc-fs"><view wx:for="{{form}}" wx:key="i" class="pc-fd {{item.w ? 'w' : ''}}">{{item.w ? '胜' : '负'}}</view></view>
-    </view>
-  </block>
-
   <block wx:else>
     <view class="pc-top">
-      <view class="pc-photo-wrap"><view class="pc-photo"></view></view>
+      <view class="pc-photo-wrap"><pl-av wx:if="{{view.profile}}" class="pc-photo init" uid="{{view.profile.uid}}" name="{{view.profile.name}}" gender="{{view.profile.gender}}" preview /><view wx:else class="pc-photo init" style="background:#C5C5DA"></view></view>
       <view class="pc-main">
+        <!-- 昵称和右侧胶囊同一行：本人显示「编辑资料」，别人的主页右上角空着（球风主标签写在下面标签行，只是标签不能点；球风数据只在「我的」页看），长昵称自动省略 -->
         <view class="pc-head">
-          <view class="pc-name">{{isSelf || !loaded ? '未设置资料' : '球员未设置资料'}}</view>
-          <view wx:if="{{isSelf}}" class="pc-edit" hover-class="tap-on" catchtap="edit">完善资料</view>
+          <view wx:if="{{view.profile}}" class="pc-name">{{view.profile.name}}</view>
+          <view wx:elif="{{isSelf || !loaded}}" class="pc-name">未设置资料</view>
+          <view wx:else class="pc-name">球员未设置资料</view>
+          <view wx:if="{{isSelf}}" class="pc-edit" hover-class="tap-on" catchtap="edit">{{view.profile ? '编辑资料' : '完善资料'}}</view>
         </view>
-        <view class="pc-tags"><text class="pc-tag">{{isSelf || !loaded ? '还没有完善资料' : '这位球员还没有完善资料'}}</text></view>
+        <block wx:if="{{view.profile}}">
+          <view class="pc-tags">
+            <text wx:if="{{view.profile.gender === '性别未填'}}" class="pc-tag">性别未填</text>
+            <text wx:if="{{view.level.tier}}" class="pc-tag">{{view.level.tier}}</text>
+            <text wx:if="{{view.level.provisional}}" class="pc-tag hl">定级中 {{view.level.played}}/{{view.level.need}}</text>
+            <text wx:if="{{!isSelf && report}}" class="pc-tag">{{report.tag}}</text>
+          </view>
+          <view wx:if="{{form.length}}" class="pc-form">
+            <text class="pc-fl">近 {{form.length}} 场</text>
+            <view wx:for="{{form}}" wx:key="i" class="pc-fd {{item.w ? 'w' : ''}}">{{item.w ? '胜' : '负'}}</view>
+          </view>
+        </block>
+        <block wx:elif="{{isSelf || !loaded}}">
+          <view class="pc-tags"><text class="pc-tag">还没有完善资料</text></view>
+        </block>
+        <block wx:else>
+          <view class="pc-tags"><text class="pc-tag">这位球员还没有完善资料</text></view>
+        </block>
       </view>
     </view>
-    <view wx:if="{{isSelf}}" class="pc-cta" hover-class="tap-on" catchtap="edit">完善球员资料 ›</view>
+
+    <block wx:if="{{view.profile}}">
+      <!-- 比赛等级（正式比赛算出）和自评等级（资料里填的）分开标注；没有的写「待定级」 -->
+      <view class="pc-level">
+        <!-- 「我的」：和「比赛等级」同一行靠右（2026-12-10 用户选的，放在标签行太挤），卡片不变高 -->
+        <view>
+          <view class="pc-lv-lbl cap on-dark">比赛等级</view>
+          <view class="pc-lv num {{view.level.match === '待定级' ? 'none' : ''}}">{{view.level.match}}</view>
+        </view>
+        <view class="pc-lv-side">
+          <view class="pc-self">自评等级 <text class="b num {{view.level.self === '待定级' ? 'none' : ''}}">{{view.level.self}}</text></view>
+        </view>
+      </view>
+      <!-- 没打过正式比赛的不画数据框（「待定级」和下面的近期比赛已经说明了），卡片矮一截。
+           比赛数据还没读到（第一次打开、本机没缓存）时照样画框、格子先空着，免得打过比赛的人先被当成新人、读完卡片突然变高 -->
+      <view wx:if="{{!statsKnown || view.stats.matches !== '暂无'}}" class="pc-stats">
+        <view class="pcs"><text class="n num {{statsKnown && view.stats.rank === '未公开' ? 'none' : ''}}">{{statsKnown ? view.stats.rank : ''}}</text><text class="l cap on-dark">排名</text></view>
+        <view class="pcs"><text class="n num">{{statsKnown ? view.stats.matches : ''}}</text><text class="l cap on-dark">场数</text></view>
+        <view class="pcs"><text class="n num">{{statsKnown ? view.stats.rate : ''}}</text><text class="l cap on-dark">胜率</text></view>
+      </view>
+    </block>
+    <view wx:elif="{{isSelf}}" class="pc-cta" hover-class="tap-on" catchtap="edit">完善球员资料 ›</view>
   </block>
 </view>
 
@@ -157,7 +164,7 @@
       <view wx:if="{{!view.career.got && !allBadges}}" class="bd-none">还没有达成的徽章</view>
     </view>
 
-    <!-- 只列冠军 -->
+    <!-- 只列冠军，最近 3 个 -->
     <view wx:if="{{view.career.titles.length}}" class="cr-list">
       <view wx:for="{{view.career.titles}}" wx:key="index" class="cr-line"><view class="cr-k"><text class="ui-tag lime">冠军</text></view><text class="cr-v">{{item.title}}</text><text class="cr-d">{{item.date}}</text></view>
     </view>

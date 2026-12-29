@@ -128,7 +128,7 @@ function bestWinOf(mine, key, name, rated) {
 }
 
 // 球友主页「单打 · 双打」卡：各几胜几负（没打过的那项不给）+ 一起打得最多的搭档（满 PARTNER_MIN 场才算「常搭档」，有账号才带 uid、能点）+ 最佳胜场。
-//   只算正常完赛，和球星卡上的场数、胜率同一个口径；一场都没打过返回 null，整张卡不显示
+//   只算正常完赛，和头卡上的场数、胜率同一个口径；一场都没打过返回 null，整张卡不显示
 function sdView(career, partners, profiles, best) {
   const rows = [['单打', career && career.single], ['双打', career && career.double]]
     .filter((x) => x[1] && x[1].played > 0).map(([k, t]) => ({ k, win: t.win, lose: t.played - t.win }));

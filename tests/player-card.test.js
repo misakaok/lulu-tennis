@@ -31,15 +31,13 @@ for (let i = 0; i < 6; i++) {
 raw.push(m('d0', ['Dan'], ['Cat'], ['dan'], ['cat'], 'a', '2026-10-20'));
 const ms = ID.normalizeMatches(raw, players);
 
-test('「我的」球员卡（12-13 方案 A）与球友主页：都不显示上一场涨跌；「我的」卡不放自评等级和「定级中」标签，近 5 场上面写「近 5 场」；球友主页有比赛等级就不显示自评等级', () => {
+test('「我的」球员卡（12-13 方案 A）与球友主页：都不显示上一场涨跌；「我的」卡不放自评等级和「定级中」标签，近 5 场上面写「近 5 场」；球友主页保留自评等级', () => {
   const xml = read('components/player-home/player-home.wxml');
-  const mine = xml.slice(xml.indexOf('<block wx:if="{{mine}}">'), xml.indexOf('<block wx:elif="{{view.profile}}">'));
-  const other = xml.slice(xml.indexOf('<block wx:elif="{{view.profile}}">'));
+  const mine = xml.slice(xml.indexOf('<block wx:if="{{mine}}">'), xml.indexOf('<block wx:else>'));
+  const other = xml.slice(xml.indexOf('<block wx:else>'));
   assert.ok(!/自评等级|上一场|定级中|view\.level\.self|view\.level\.last|provisional/.test(mine), '「我的」卡不放自评等级、上一场、定级中');
   assert.ok(/<text class="pm-fl">近 \{\{form\.length\}\} 场<\/text>/.test(mine));
-  assert.ok(!/上一场|view\.level\.last|pc-last/.test(other), '球友主页不显示上一场');
-  assert.ok(other.includes(`<view wx:if="{{statsKnown && view.level.match === '待定级'}}" class="pc-self">自评等级`), '球友主页：确认没有比赛等级的才显示自评等级，数据没读到时先不显示');
-  assert.strictEqual(other.split('view.level.self}}').length, 2, '自评等级只有这一处');
+  assert.ok(/自评等级/.test(other) && !/上一场|view\.level\.last|pc-last/.test(other), '球友主页保留自评等级、不显示上一场');
 });
 
 test('「我的」头卡写「加入 LULU 第 N 天」：只给本人、按北京时间的日期算（加入当天是第 1 天）；第一帧用本机记着的，退出成员身份时一起清掉', () => {
@@ -191,12 +189,12 @@ test('球员卡界面：卡面不写标题；头像 / 首字圆（<pl-av>）、�
   const xml = read('components/player-home/player-home.wxml');
   const card = xml.slice(xml.indexOf('<view class="pcard'), xml.indexOf('class="foot-note"'));
   assert.ok(!/LULU 球员卡/.test(xml), '卡面不写「LULU 球员卡」标题（用户觉得显得 low）');
-  assert.ok(/<pl-av class="sc-ph init" uid="\{\{view\.profile\.uid\}\}" name="\{\{view\.profile\.name\}\}" preview full \/>/.test(card), '照片 / 首字圆走 pl-av（按公开展示授权下发）');
+  assert.ok(/<pl-av wx:if="\{\{view\.profile\}\}" class="pc-photo init" uid="\{\{view\.profile\.uid\}\}" name="\{\{view\.profile\.name\}\}"/.test(card), '照片 / 首字圆走 pl-av（按公开展示授权下发）');
   assert.ok(/\{\{view\.profile\.name\}\}/.test(card));
   assert.ok(card.indexOf('比赛等级') < card.indexOf('自评等级'));
-  const stats = card.slice(card.indexOf('sc-bar'));
-  assert.deepStrictEqual([...stats.matchAll(/<text class="l cap">([^<{]+)<\/text>/g)].map((x) => x[1]), ['排名', '场', '胜率']);
-  assert.match(card, /<view wx:if="\{\{!statsKnown \|\| view\.stats\.matches !== '暂无'\}\}" class="sc-bar">/, '确认没打过正式比赛才不画数据框（不显示三格「暂无」）；数据还没读到时照样画框');
+  const stats = card.slice(card.indexOf('pc-stats'));
+  assert.deepStrictEqual([...stats.matchAll(/<text class="l cap on-dark">([^<]+)<\/text>/g)].map((x) => x[1]), ['排名', '场数', '胜率']);
+  assert.match(card, /<view wx:if="\{\{!statsKnown \|\| view\.stats\.matches !== '暂无'\}\}" class="pc-stats">/, '确认没打过正式比赛才不画数据框（不显示三格「暂无」）；数据还没读到时照样画框');
   assert.match(card, /\{\{statsKnown \? view\.stats\.rank : ''\}\}/, '数据还没读到时格子空着，不写「暂无」');
   assert.match(card, /view\.profile && statsKnown && view\.stats\.matches === '暂无' \? 'pcard-new'/, '新人卡的底部留白也要等数据读到');
   assert.ok(!/还没有正式比赛</.test(card), '卡上不再重复写「还没有正式比赛」');
@@ -371,7 +369,7 @@ test('头像照片晚到（冷启动等最新球员资料）：先显示不带�
   nophoto.refresh();
   assert.deepStrictEqual([nophoto.data.wait, nophoto.data.initial], [false, '何'], '没照片的人：照旧首字圆');
   const wxml = read('components/pl-av/pl-av.wxml');
-  assert.ok(/background:\{\{wait \? '#EFEFF6' : color\}\}/.test(wxml) && /<text wx:if="\{\{!url && !big && !wait\}\}">/.test(wxml) && !/fade/.test(wxml + read('components/pl-av/pl-av.js').replace(/\/\/[^\n]*/g, '')), '照片到了直接显示、不淡入（2026-12-06 安卓卡）');
+  assert.ok(/background:\{\{wait \? '#EFEFF6' : color\}\}/.test(wxml) && /<text wx:if="\{\{!url && !wait\}\}">/.test(wxml) && !/fade/.test(wxml + read('components/pl-av/pl-av.js').replace(/\/\/[^\n]*/g, '')), '照片到了直接显示、不淡入（2026-12-06 安卓卡）');
 });
 
 test('「我的」生涯成就空卡：本机有比赛缓存时马上显示（cached），不等云端；没有缓存（第一次打开）才等云端读完', async () => {
@@ -393,23 +391,6 @@ test('「我的」生涯成就空卡：本机有比赛缓存时马上显示（ca
   };
   assert.deepStrictEqual(await run([]), [{ cached: true, loaded: false, statsKnown: true }, true, true], '有缓存（没有比赛）：云端还没回来就显示，可以断定没打过比赛');
   assert.deepStrictEqual(await run(null), [{ cached: false, loaded: false, statsKnown: false }, true, true], '没有缓存：等云端，读完才断定（之前数据框照画、格子空着）');
-});
-
-test('球星卡没有可显示的照片时收矮：和头像组件用同一个判断（P.fileOf）；有照片照旧；「我的」页不受影响', () => {
-  const file = path.resolve(__dirname, '../components/player-home/player-home.js');
-  const noPic = (uid, photo, mine) => {
-    let def;
-    vm.runInNewContext(fs.readFileSync(file, 'utf8'), { require: (id) => (id === '../../utils/db' ? {} : id === '../../utils/photo' ? { fileOf: (u) => (u === uid ? photo : 'other') } : createRequire(file)(id)), Component: (d) => { def = d; }, console, wx: {} });
-    const c = Object.assign({}, def.methods, { data: Object.assign(JSON.parse(JSON.stringify(def.data)), { uid, mine }), setData(o) { Object.assign(this.data, o); } });
-    c.render(profiles, players, ms, uid, true);
-    return c.data.noPic;
-  };
-  assert.deepStrictEqual([noPic('ann', '', false), noPic('ann', 'cloud://a.jpg', false), noPic('ann', '', true), noPic('nobody', '', false)], [true, false, false, false]);
-  const xml = read('components/player-home/player-home.wxml'), css = read('components/player-home/player-home.wxss');
-  assert.ok(xml.includes("{{noPic ? 'sc-low' : ''}}"));
-  const h = (sel) => Number(new RegExp('\\n' + sel.replace(/\./g, '\\.') + ' \\{[^}]*height: (\\d+)rpx').exec(css)[1]);
-  assert.strictEqual(h('.sc-ph-w'), 750 - 28 * 2 - 16 * 2, '照片区是正方形（页边 28、白边 16）：上传时裁成 1:1，这里不再裁');
-  assert.ok(h('.sc-low .sc-ph-w') < h('.sc-ph-w'));
 });
 
 test('比赛详情页：点双方头像或名字进入球员主页（点自己跳「我的」，没绑定账号轻提示）', () => {
@@ -454,7 +435,7 @@ test('年度打球黄绿热力格（PV.heatmapView）：按当年每天场数着
   assert.strictEqual(PV.heatmapView(norm, 'eve', 'Eve', '2026-11-25'), null, '当年 0 场返回 null');
   const xml = read('components/player-home/player-home.wxml');
   const rpt = read('pkg-tools/report/report.wxml');
-  assert.ok(!/openReport|rp-card/.test(xml) && /class="sc-tg">\{\{report\.tag\}\}</.test(xml) && !/我和 TA|如果和 TA 打一场|h2h|sim-/.test(xml), '球友主页不放球风数据入口（头卡只留球风标签，球风数据只在「我的」页看），也不放「我和 TA」交手和试算');
+  assert.ok(!/openReport|rp-card/.test(xml) && /class="pc-tag">\{\{report\.tag\}\}</.test(xml) && !/pc-style/.test(xml) && !/我和 TA|如果和 TA 打一场|h2h|sim-/.test(xml), '球友主页不放球风数据入口（头卡只留球风标签、和等级标签排一起，右上角空着，球风数据只在「我的」页看），也不放「我和 TA」交手和试算');
   assert.ok(/openReport/.test(read('pages/me/me.wxml') + read('pages/me/me.js')), '「我的」页照样能点进球风数据');
   assert.ok(/打球热力图/.test(rpt) && /bindtouchend="hmEnd"/.test(rpt) && !/<scroll-view[^>]*>\s*(<!--[^>]*-->\s*)?<canvas/.test(rpt) && /五维球风/.test(rpt));
 });
